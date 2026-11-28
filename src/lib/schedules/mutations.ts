@@ -3,6 +3,7 @@ import { runSerializableTransaction } from '@/lib/db-utils';
 import { AppError } from '@/lib/errors';
 import { assertPageableUser } from '@/lib/authorization';
 import { logAudit } from '@/lib/audit';
+import { recordLayerRoster, type RosterChangeTiming } from './layer-rosters';
 
 type TransactionClient = Prisma.TransactionClient;
 
@@ -107,7 +108,8 @@ async function normalizeLayerPositions(
 export async function addScheduleLayerUser(
   layerId: string,
   userId: string,
-  client?: TransactionClient
+  client?: TransactionClient,
+  timing: RosterChangeTiming = 'next-handoff'
 ) {
   try {
     return await inScheduleTransaction(client, async tx => {
@@ -161,6 +163,7 @@ export async function addScheduleLayerUser(
         data: { layerId, userId, position },
         select: { id: true, position: true },
       });
+      await recordLayerRoster(tx, layerId, timing);
 
       return {
         scheduleId: layer.scheduleId,
@@ -190,7 +193,8 @@ export async function moveScheduleLayerUser(
   layerId: string,
   userId: string,
   direction: 'up' | 'down',
-  client?: TransactionClient
+  client?: TransactionClient,
+  timing: RosterChangeTiming = 'next-handoff'
 ) {
   return inScheduleTransaction(client, async tx => {
     const layer = await tx.onCallLayer.findUnique({
@@ -234,6 +238,7 @@ export async function moveScheduleLayerUser(
       where: { id: target.id },
       data: { position: current.position },
     });
+    await recordLayerRoster(tx, layerId, timing);
 
     return { scheduleId: layer.scheduleId, layerId, userId, direction };
   });
@@ -242,7 +247,8 @@ export async function moveScheduleLayerUser(
 export async function removeScheduleLayerUser(
   layerId: string,
   userId: string,
-  client?: TransactionClient
+  client?: TransactionClient,
+  timing: RosterChangeTiming = 'next-handoff'
 ) {
   return inScheduleTransaction(client, async tx => {
     const layer = await tx.onCallLayer.findUnique({
@@ -264,6 +270,7 @@ export async function removeScheduleLayerUser(
 
     if (deletion.count > 0) {
       await normalizeLayerPositions(tx, layerId);
+      await recordLayerRoster(tx, layerId, timing);
     }
 
     return {
@@ -464,7 +471,11 @@ export async function cancelScheduleOverrideMutation(
         })
       : await client.onCallOverride.deleteMany({ where: { id: overrideId, scheduleId } });
     if (changed.count !== 1) throw new AppError({ code: 'SCHEDULE_OVERRIDE_NOT_FOUND' });
-    return { ...override, end: inProgress ? now : override.end, outcome: inProgress ? 'ENDED' : 'DELETED' };
+    return {
+      ...override,
+      end: inProgress ? now : override.end,
+      outcome: inProgress ? 'ENDED' : 'DELETED',
+    };
   });
 }
 

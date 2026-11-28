@@ -12,6 +12,7 @@
  *    recipient list. "The database was unreachable" and "nobody is on call"
  *    lead to opposite escalation decisions, so they must stay distinguishable.
  */
+import { layerRostersQuery, toLayerRosters } from '@/lib/schedules/layer-rosters';
 import type { EscalationTargetType } from '@prisma/client';
 import prisma from '../prisma';
 import {
@@ -161,6 +162,13 @@ async function resolveScheduleTarget(
               include: { user: true },
               orderBy: { position: 'asc' },
             },
+            rosters: layerRostersQuery({
+              name: true,
+              avatarUrl: true,
+              gender: true,
+              status: true,
+              role: true,
+            }),
           },
         },
         overrides: {
@@ -210,6 +218,7 @@ type ScheduleLayerRow = {
   restrictions?: unknown;
   priority?: number | null;
   order?: number | null;
+  rosters?: Parameters<typeof toLayerRosters<RosterUserRow>>[0];
   users: Array<{
     userId: string;
     position?: number | null;
@@ -221,6 +230,14 @@ type ScheduleLayerRow = {
       role?: string | null;
     } | null;
   }>;
+};
+
+type RosterUserRow = {
+  name?: string | null;
+  avatarUrl?: string | null;
+  gender?: string | null;
+  status?: string | null;
+  role?: string | null;
 };
 
 type ScheduleOverrideRow = {
@@ -285,6 +302,12 @@ function effectiveOnCallUserIds(schedule: ScheduleForCoverage, atTime: Date): st
             gender: entry.user?.gender,
           },
         })),
+      // Rosters keep every member in place; one who cannot be paged is covered by the next.
+      rosters: toLayerRosters(
+        layer.rosters,
+        user => ({ name: user?.name || '', avatarUrl: user?.avatarUrl, gender: user?.gender }),
+        pageable
+      ),
     };
   });
 
