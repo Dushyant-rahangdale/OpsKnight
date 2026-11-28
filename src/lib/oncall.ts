@@ -7,7 +7,7 @@ import {
   type LocalDateTimeParts,
 } from './timezone';
 
-type LayerUser = {
+export type LayerUser = {
   userId: string;
   user: {
     name: string;
@@ -18,6 +18,17 @@ type LayerUser = {
     emailNotificationsEnabled?: boolean;
   };
   position: number;
+  /** False for a deactivated account: its turn is covered by the next active member. */
+  active?: boolean;
+};
+
+/** One version of a layer's ordered membership, in force from `effectiveFrom`. */
+export type LayerRosterInput = {
+  effectiveFrom: Date;
+  /** Member position whose turn rotation slot `baseIndex` is. */
+  startPosition: number;
+  baseIndex: number;
+  members: LayerUser[];
 };
 
 export type LayerRestrictions = {
@@ -36,6 +47,8 @@ export type LayerInput = {
   restrictions?: LayerRestrictions | null;
   priority?: number;
   users: LayerUser[];
+  /** Membership history. Without it the current `users` apply to the whole timeline. */
+  rosters?: LayerRosterInput[];
 };
 
 export type OverrideInput = {
@@ -280,18 +293,18 @@ function splitBlockByRestrictions(
   return result;
 }
 
-function generateLayerBlocks(
+type RotationSlot = { index: number; start: Date; end: Date; nextStart: Date };
+
+/**
+ * Walks the rotation slots of a layer that touch the window. A slot runs from its rotation start
+ * to its shift end (`end`); `nextStart` is the following rotation boundary (the handoff).
+ */
+function* rotationSlots(
   layer: LayerInput,
   windowStart: Date,
   windowEnd: Date,
   timeZone: string
-): OnCallBlock[] {
-  const sortedUsers = [...layer.users].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
-
-  if (sortedUsers.length === 0) {
-    return [];
-  }
-
+): Generator<RotationSlot> {
   const rotationMs = layer.rotationLengthHours * 60 * 60 * 1000;
   const shiftHours = layer.shiftLengthHours || layer.rotationLengthHours;
   const shiftMs = shiftHours * 60 * 60 * 1000;
@@ -303,7 +316,7 @@ function generateLayerBlocks(
     !Number.isFinite(rotationMs) ||
     !Number.isFinite(shiftMs)
   ) {
-    return [];
+    return;
   }
 
   const layerStart = layer.start;
@@ -312,10 +325,8 @@ function generateLayerBlocks(
   const effectiveWindowStart = new Date(windowStart.getTime() - maxShiftMs);
 
   if (layerEnd && effectiveWindowStart >= layerEnd) {
-    return [];
+    return;
   }
-
-  const blocks: OnCallBlock[] = [];
 
   // Seek close to the requested range using elapsed time, then intentionally
   // rewind across the largest civil-time jump supported by the resolver. This
@@ -367,8 +378,8 @@ function generateLayerBlocks(
     );
     const nextRotationStart = rawNextRotationStart;
 
-    if (rotationStart >= windowEnd) break;
-    if (layerEnd && rotationStart >= layerEnd) break;
+    if (rotationStart >= windowEnd) return;
+    if (layerEnd && rotationStart >= layerEnd) return;
 
     let rawEnd: Date;
     if (shiftHours === layer.rotationLengthHours) {
@@ -385,56 +396,7 @@ function generateLayerBlocks(
     const blockEnd = layerEnd && rawEnd > layerEnd ? layerEnd : rawEnd;
 
     if (blockEnd > rotationStart && blockEnd > effectiveWindowStart) {
-      const user = sortedUsers[index % sortedUsers.length];
-      const clampedStart = rotationStart < windowStart ? windowStart : rotationStart;
-      const clampedEnd = blockEnd > windowEnd ? windowEnd : blockEnd;
-
-      if (clampedStart < clampedEnd) {
-        if (layer.restrictions) {
-          const { daysOfWeek, startHour, endHour } = layer.restrictions;
-          const subBlocks = splitBlockByRestrictions(
-            clampedStart,
-            clampedEnd,
-            timeZone,
-            daysOfWeek,
-            startHour,
-            endHour
-          );
-          for (const sub of subBlocks) {
-            blocks.push({
-              id: `${layer.id}-${index}-${sub.start.getTime()}`,
-              start: sub.start,
-              end: sub.end,
-              userId: user.userId,
-              userName: user.user.name,
-              userEmail: user.user.email,
-              userAvatar: user.user.avatarUrl,
-              userGender: user.user.gender,
-              userTimeZone: user.user.timeZone,
-              userEmailNotificationsEnabled: user.user.emailNotificationsEnabled,
-              layerId: layer.id,
-              layerName: layer.name,
-              source: 'rotation',
-            });
-          }
-        } else {
-          blocks.push({
-            id: `${layer.id}-${index}`,
-            start: clampedStart,
-            end: clampedEnd,
-            userId: user.userId,
-            userName: user.user.name,
-            userEmail: user.user.email,
-            userAvatar: user.user.avatarUrl,
-            userGender: user.user.gender,
-            userTimeZone: user.user.timeZone,
-            userEmailNotificationsEnabled: user.user.emailNotificationsEnabled,
-            layerId: layer.id,
-            layerName: layer.name,
-            source: 'rotation',
-          });
-        }
-      }
+      yield { index, start: rotationStart, end: blockEnd, nextStart: nextRotationStart };
     }
 
     monotonicBoundaryMs = rawNextMs;
@@ -442,10 +404,139 @@ function generateLayerBlocks(
     rawRotationStart = rawNextRotationStart;
   }
 
-  if (index - initialIndex >= maxIterations) {
-    throw new RangeError(
-      'Requested on-call schedule window exceeds the safe rotation expansion limit.'
-    );
+  throw new RangeError(
+    'Requested on-call schedule window exceeds the safe rotation expansion limit.'
+  );
+}
+
+/** The rotation slot (index and handoff boundaries) in effect at `at`, or null if there is none. */
+export function rotationSlotAt(
+  layer: LayerInput,
+  at: Date,
+  timeZone: string
+): { index: number; start: Date; nextStart: Date } | null {
+  const zone = isValidTimeZone(timeZone) ? timeZone : 'UTC';
+  for (const slot of rotationSlots(layer, at, new Date(at.getTime() + 1), zone)) {
+    if (slot.start <= at && at < slot.nextStart) return slot;
+    if (slot.start > at) return slot;
+  }
+  return null;
+}
+
+/** Membership revisions, oldest first. A layer without stored revisions has one from the beginning. */
+export function normalizedLayerRosters(layer: LayerInput): LayerRosterInput[] {
+  const byPosition = (a: LayerUser, b: LayerUser) => (a.position ?? 0) - (b.position ?? 0);
+  if (!layer.rosters?.length) {
+    return [
+      {
+        effectiveFrom: new Date(-8.64e15),
+        startPosition: 0,
+        baseIndex: 0,
+        members: [...layer.users].sort(byPosition),
+      },
+    ];
+  }
+  return [...layer.rosters]
+    .sort((a, b) => a.effectiveFrom.getTime() - b.effectiveFrom.getTime())
+    .map(revision => ({ ...revision, members: [...revision.members].sort(byPosition) }));
+}
+
+/** The member whose turn slot `index` is under the revision in effect at `at`, ignoring activity. */
+export function scheduledMemberAt(
+  revisions: LayerRosterInput[],
+  index: number,
+  at: Date
+): { member: LayerUser; position: number; revision: LayerRosterInput } | null {
+  const revision = [...revisions].reverse().find(item => item.effectiveFrom <= at) ?? revisions[0];
+  const count = revision?.members.length ?? 0;
+  if (!count) return null;
+  const position =
+    (((revision.startPosition + index - revision.baseIndex) % count) + count) % count;
+  // eslint-disable-next-line security/detect-object-injection -- position is a bounded integer index
+  return { member: revision.members[position], position, revision };
+}
+
+/**
+ * Who covers the slot. A deactivated member's turn passes to the next active member in order for
+ * that slot only, so nobody else's turn moves.
+ */
+function coveringMember(
+  revisions: LayerRosterInput[],
+  index: number,
+  at: Date
+): LayerUser | null {
+  const scheduled = scheduledMemberAt(revisions, index, at);
+  if (!scheduled) return null;
+  const { members } = scheduled.revision;
+  for (let step = 0; step < members.length; step++) {
+    const member = members[(scheduled.position + step) % members.length];
+    if (member.active !== false) return member;
+  }
+  return null;
+}
+
+function generateLayerBlocks(
+  layer: LayerInput,
+  windowStart: Date,
+  windowEnd: Date,
+  timeZone: string
+): OnCallBlock[] {
+  const revisions = normalizedLayerRosters(layer);
+  const blocks: OnCallBlock[] = [];
+
+  for (const slot of rotationSlots(layer, windowStart, windowEnd, timeZone)) {
+    // A change applied "now" starts mid-slot: the slot is split at that instant.
+    const cuts = [
+      slot.start.getTime(),
+      ...revisions
+        .map(revision => revision.effectiveFrom.getTime())
+        .filter(time => time > slot.start.getTime() && time < slot.end.getTime()),
+      slot.end.getTime(),
+    ];
+    for (const [cut, endMs] of cuts.slice(1).entries()) {
+      const startMs = cuts.at(cut) as number;
+      const segmentStart = new Date(startMs);
+      const segmentEnd = new Date(endMs);
+      const user = coveringMember(revisions, slot.index, segmentStart);
+      if (!user) continue;
+      const blockId =
+        cut === 0 ? `${layer.id}-${slot.index}` : `${layer.id}-${slot.index}-r${startMs}`;
+      const clampedStart = segmentStart < windowStart ? windowStart : segmentStart;
+      const clampedEnd = segmentEnd > windowEnd ? windowEnd : segmentEnd;
+      if (clampedStart >= clampedEnd) continue;
+
+      const toBlock = (id: string, start: Date, end: Date): OnCallBlock => ({
+        id,
+        start,
+        end,
+        userId: user.userId,
+        userName: user.user.name,
+        userEmail: user.user.email,
+        userAvatar: user.user.avatarUrl,
+        userGender: user.user.gender,
+        userTimeZone: user.user.timeZone,
+        userEmailNotificationsEnabled: user.user.emailNotificationsEnabled,
+        layerId: layer.id,
+        layerName: layer.name,
+        source: 'rotation',
+      });
+
+      if (layer.restrictions) {
+        const { daysOfWeek, startHour, endHour } = layer.restrictions;
+        for (const sub of splitBlockByRestrictions(
+          clampedStart,
+          clampedEnd,
+          timeZone,
+          daysOfWeek,
+          startHour,
+          endHour
+        )) {
+          blocks.push(toBlock(`${blockId}-${sub.start.getTime()}`, sub.start, sub.end));
+        }
+      } else {
+        blocks.push(toBlock(blockId, clampedStart, clampedEnd));
+      }
+    }
   }
 
   return blocks;

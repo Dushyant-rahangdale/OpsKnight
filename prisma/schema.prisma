@@ -594,6 +594,7 @@ model User {
   overrides                   OnCallOverride[]             @relation("OverrideUser")
   overrideReplacements        OnCallOverride[]             @relation("OverrideReplacesUser")
   layerAssignments            OnCallLayerUser[]
+  layerRosterMemberships      OnCallLayerRosterMember[]
   runbooksCreated             Runbook[]                    @relation("RunbookCreatedBy")
   runbookVersionsCreated      RunbookVersion[]             @relation("RunbookVersionCreatedBy")
   runbookVersionsPublished    RunbookVersion[]             @relation("RunbookVersionPublishedBy")
@@ -2095,8 +2096,37 @@ model OnCallLayer {
   updatedAt           DateTime          @updatedAt
   schedule            OnCallSchedule    @relation(fields: [scheduleId], references: [id])
   users               OnCallLayerUser[]
+  rosters             OnCallLayerRoster[]
 
   @@index([scheduleId])
+}
+
+/// One version of a layer's ordered membership. Each change starts a new roster at the next
+/// handoff (or immediately), so past and current shifts never re-map.
+model OnCallLayerRoster {
+  id            String                    @id @default(cuid())
+  layerId       String
+  effectiveFrom DateTime
+  /// Member position whose turn rotation slot `baseIndex` is.
+  startPosition Int
+  baseIndex     Int
+  createdAt     DateTime                  @default(now())
+  layer         OnCallLayer               @relation(fields: [layerId], references: [id], onDelete: Cascade)
+  members       OnCallLayerRosterMember[]
+
+  @@index([layerId, effectiveFrom])
+}
+
+model OnCallLayerRosterMember {
+  id       String            @id @default(cuid())
+  rosterId String
+  userId   String
+  position Int
+  roster   OnCallLayerRoster @relation(fields: [rosterId], references: [id], onDelete: Cascade)
+  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([rosterId, position])
+  @@index([userId])
 }
 
 model OnCallLayerUser {
