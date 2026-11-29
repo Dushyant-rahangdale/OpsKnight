@@ -382,7 +382,7 @@ export function IntelligenceSettingsForm({
             {pending ? 'Saving…' : 'Save settings'}
           </Button>
         )}
-        <UnsavedNotice />
+        <UnsavedNotice state={state} />
         <Status state={state} />
       </div>
     </form>
@@ -520,7 +520,7 @@ export function IntelligencePolicyForm({
             {pending ? 'Publishing…' : 'Publish new version'}
           </Button>
         )}
-        <UnsavedNotice />
+        <UnsavedNotice state={state} />
         <Status state={state} />
       </div>
     </form>
@@ -564,7 +564,7 @@ export function TriagePolicyForm({
             {pending ? 'Publishing…' : 'Save triage setting'}
           </Button>
         )}
-        <UnsavedNotice />
+        <UnsavedNotice state={state} />
         <Status state={state} />
       </div>
     </form>

@@ -465,7 +465,7 @@ export function NoisePolicyForm({
           <Button type="submit" disabled={pending || !canManage}>
             {pending ? 'Publishing…' : 'Publish new version'}
           </Button>
-          <UnsavedNotice />
+          <UnsavedNotice state={state} />
           <Status state={state} />
           {state.ok && selectedServiceId && (
             <a

@@ -459,7 +459,7 @@ export function AiSettingsForm({
             {pending ? 'Saving…' : 'Save'}
           </Button>
         )}
-        <UnsavedNotice />
+        <UnsavedNotice state={state} />
         <Status state={state} />
       </div>
     </form>

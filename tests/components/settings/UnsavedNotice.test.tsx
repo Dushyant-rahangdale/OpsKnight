@@ -8,7 +8,7 @@ describe('UnsavedNotice', () => {
       <form>
         <label htmlFor="n">Name</label>
         <input id="n" />
-        <UnsavedNotice />
+        <UnsavedNotice state={{ message: '', ok: false }} />
       </form>
     );
     expect(screen.queryByText('You have unsaved changes.')).not.toBeInTheDocument();
@@ -16,21 +16,43 @@ describe('UnsavedNotice', () => {
     expect(screen.getByRole('status')).toHaveTextContent('You have unsaved changes.');
   });
 
-  it('goes away when the form is reset, and ignores edits outside its form', () => {
+  it('goes away only when a save succeeds, and stays after a failed save or a form reset', () => {
+    const idle = { message: '', ok: false };
+    const view = render(
+      <form>
+        <input aria-label="Inside" />
+        <UnsavedNotice state={idle} />
+      </form>
+    );
+    fireEvent.input(screen.getByLabelText('Inside'), { target: { value: 'a' } });
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    // React resets a form's own fields after every action; that is not a save.
+    fireEvent.reset(screen.getByLabelText('Inside').closest('form') as HTMLFormElement);
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    const rerender = (state: { message: string; ok: boolean }) =>
+      view.rerender(
+        <form>
+          <input aria-label="Inside" />
+          <UnsavedNotice state={state} />
+        </form>
+      );
+    rerender({ message: 'Check the fields.', ok: false });
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    rerender({ message: 'Saved.', ok: true });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('ignores edits outside its form', () => {
     render(
       <>
         <input aria-label="Elsewhere" />
         <form>
           <input aria-label="Inside" />
-          <UnsavedNotice />
+          <UnsavedNotice state={{ message: '', ok: false }} />
         </form>
       </>
     );
     fireEvent.input(screen.getByLabelText('Elsewhere'), { target: { value: 'a' } });
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    fireEvent.input(screen.getByLabelText('Inside'), { target: { value: 'a' } });
-    expect(screen.getByRole('status')).toBeInTheDocument();
-    fireEvent.reset(screen.getByLabelText('Inside').closest('form') as HTMLFormElement);
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
@@ -38,7 +60,7 @@ describe('UnsavedNotice', () => {
     render(
       <form>
         <input aria-label="Inside" />
-        <UnsavedNotice />
+        <UnsavedNotice state={{ message: '', ok: false }} />
       </form>
     );
     const clean = new Event('beforeunload', { cancelable: true });

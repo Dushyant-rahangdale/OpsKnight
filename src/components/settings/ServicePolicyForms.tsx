@@ -131,7 +131,7 @@ export function ServicePolicyForm({
                 : 'Create override'}
           </Button>
         )}
-        <UnsavedNotice />
+        <UnsavedNotice state={state} />
         <Status state={state} />
       </div>
     </form>

@@ -207,7 +207,7 @@ export default async function IntelligenceSettingsPage() {
               ) : !capabilities.trigramAvailable ? (
                 <ToneHint tone="elevated">
                   {
-                    'Matching by words only. For better matching of typos and similar titles, ask a database administrator to run: CREATE EXTENSION pg_trgm; (search works without it).'
+                    'Matching by terms only. For better matching of typos and similar titles, ask a database administrator to run: CREATE EXTENSION pg_trgm; (search works without it).'
                   }
                 </ToneHint>
               ) : undefined

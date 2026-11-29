@@ -9,7 +9,12 @@ import { testPrisma as db } from '../../helpers/test-db';
 /** Installing pg_trgm after the migrations ran must still switch similarity to the trigram tier. */
 const runScript = () =>
   execFileSync('node', ['scripts/create-squire-search-indexes.cjs'], {
-    env: { ...process.env },
+    // The script prefers DIRECT_DATABASE_URL, so pin both to the validated test database.
+    env: {
+      ...process.env,
+      DATABASE_URL: process.env.DATABASE_URL,
+      DIRECT_DATABASE_URL: process.env.DATABASE_URL,
+    },
     encoding: 'utf8',
   });
 

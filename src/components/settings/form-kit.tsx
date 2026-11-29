@@ -74,33 +74,37 @@ export function ViewOnlyNotice({ what = 'these settings' }: { what?: string }) {
 
 /**
  * "You have unsaved changes", for a settings form. Put it inside the form: it listens for edits to the fields
- * around it, shows a quiet line until the form is submitted or reset, and warns before the tab is closed while
- * something is unsaved. A save that fails keeps the line, because nothing was saved.
+ * around it, shows a quiet line until a save succeeds (pass the form's action state), and warns before the tab is
+ * closed while something is unsaved. A save that fails keeps the line, because nothing was saved.
  */
-export function UnsavedNotice() {
+export function UnsavedNotice({ state }: { state: { message: string; ok: boolean } }) {
   const marker = useRef<HTMLSpanElement>(null);
   const [dirty, setDirty] = useState(false);
   useEffect(() => {
     const form = marker.current?.closest('form');
     if (!form) return;
     const edit = () => setDirty(true);
-    const clear = () => setDirty(false);
     form.addEventListener('input', edit);
     form.addEventListener('change', edit);
-    form.addEventListener('reset', clear);
     return () => {
       form.removeEventListener('input', edit);
       form.removeEventListener('change', edit);
-      form.removeEventListener('reset', clear);
     };
   }, []);
+  // Only a successful save clears it. A failed one keeps the edits, and React resets the form's own fields after
+  // every action, so a reset event is no sign that anything was saved. (Adjusted while rendering, the way React
+  // recommends for state that follows a prop.)
+  const [seen, setSeen] = useState(state);
+  if (state !== seen) {
+    setSeen(state);
+    if (state.ok && state.message) setDirty(false);
+  }
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
-  // A successful publish remounts the form (see the policy form key), which starts clean again.
   return (
     <span ref={marker}>
       {dirty && (
