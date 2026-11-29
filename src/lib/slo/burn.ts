@@ -145,7 +145,10 @@ export async function getSloBurn(
       ...(excludeIncidentId ? { id: { not: excludeIncidentId } } : {}),
       createdAt: { lte: now },
       OR: [{ resolvedAt: null }, { resolvedAt: { gte: new Date(slowStart) } }],
-      status: { not: 'SUPPRESSED' },
+      // Same rule as SLO evaluation (computeUptime): every incident is downtime until resolved
+      // except one held by declared maintenance. shortcut: the whole held incident is left out,
+      // not only its overlap with the window.
+      maintenanceWindowId: null,
     },
     orderBy: { createdAt: 'desc' },
     take: MAX_INCIDENTS,

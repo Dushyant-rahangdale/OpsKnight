@@ -420,8 +420,9 @@ export async function backfillDirectImpacts(input: {
     prisma.incident.findMany({
       where: {
         createdAt: { gte: input.since },
-        // Same as the live engine: held, suppressed and snoozed incidents never impact.
-        status: { notIn: ['SUPPRESSED', 'SNOOZED'] },
+        // Impact history follows the uptime rule (src/lib/uptime.ts): a snoozed incident is still
+        // an outage. Suppressed incidents (noise or maintenance) never impact.
+        status: { not: 'SUPPRESSED' },
         ...(input.after
           ? {
               OR: [

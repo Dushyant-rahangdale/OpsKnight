@@ -53,7 +53,8 @@ export async function getObjectiveForecasts(
                 serviceId,
                 createdAt: { lte: now },
                 OR: [{ resolvedAt: null }, { resolvedAt: { gte: since } }],
-                status: { not: 'SUPPRESSED' },
+                // Same rule as SLO evaluation: only maintenance-held incidents are not downtime.
+                maintenanceWindowId: null,
               },
               orderBy: { createdAt: 'desc' },
               take: MAX_INCIDENTS,

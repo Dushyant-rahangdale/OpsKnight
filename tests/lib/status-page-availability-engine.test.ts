@@ -342,3 +342,33 @@ describe('availability engine sweep-line scale', () => {
     }
   });
 });
+
+describe('public availability follows the shared uptime rule', () => {
+  const start = new Date('2026-11-01T00:00:00.000Z');
+  const end = new Date('2026-11-02T00:00:00.000Z');
+  const hour = (h: number) => new Date(start.getTime() + h * 3600_000);
+  const incident = (status: string, extra: Record<string, unknown> = {}) => ({
+    serviceId: 'svc',
+    createdAt: hour(2),
+    resolvedAt: hour(8),
+    urgency: 'HIGH',
+    status,
+    ...extra,
+  });
+  const downtimeHours = (incidents: ReturnType<typeof incident>[]) =>
+    serviceAvailability(
+      buildServiceHealthSegments({ serviceId: 'svc', incidents, maintenance: [], start, end }),
+      start,
+      end
+    ).downtimeMs / 3600_000;
+
+  it('counts a snoozed incident as downtime: snoozing does not end the outage', () => {
+    expect(downtimeHours([incident('SNOOZED', { resolvedAt: null })])).toBe(22);
+  });
+
+  it('leaves out suppressed incidents and incidents held by declared maintenance', () => {
+    expect(downtimeHours([incident('SUPPRESSED')])).toBe(0);
+    expect(downtimeHours([incident('RESOLVED', { maintenanceWindowId: 'mw-1' })])).toBe(0);
+    expect(downtimeHours([incident('RESOLVED')])).toBe(6);
+  });
+});

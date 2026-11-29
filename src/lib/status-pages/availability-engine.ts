@@ -17,6 +17,8 @@ export type PublicHistoryIncident = {
   updatedAt?: Date | null;
   urgency: string;
   status: string;
+  /** Set when declared maintenance held the incident: that is planned, not downtime. */
+  maintenanceWindowId?: string | null;
 };
 
 /**
@@ -109,10 +111,12 @@ export function buildServiceHealthSegments({
   };
 
   for (const incident of incidents) {
+    // As in service uptime (src/lib/uptime.ts), a snoozed incident is an outage until resolved.
+    // Suppressed incidents are never announced publicly, and maintenance is not downtime.
     if (
       incident.serviceId !== serviceId ||
       incident.status === 'SUPPRESSED' ||
-      incident.status === 'SNOOZED'
+      incident.maintenanceWindowId
     )
       continue;
     add(
