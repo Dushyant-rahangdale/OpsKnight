@@ -1779,7 +1779,7 @@ test('service objectives retain immutable versions through UI create edit and ar
   await createSection.getByLabel('Measurement', { exact: true }).selectOption('MTTA');
   await createSection.getByLabel('Name', { exact: true }).fill(name);
   await createSection.getByLabel('Target', { exact: true }).fill('20');
-  await createSection.getByLabel('Comparison', { exact: true }).selectOption('LESS_THAN_OR_EQUAL');
+  await expect(createSection.getByLabel('Comparison', { exact: true })).toHaveValue('At most');
   await createSection.getByRole('button', { name: 'Create objective', exact: true }).click();
   const objectiveRow = (label: string) =>
     page
@@ -1798,6 +1798,10 @@ test('service objectives retain immutable versions through UI create edit and ar
     orderBy: { version: 'asc' },
   });
   expect(versions.map(version => version.target)).toEqual([20, 15]);
+  expect(versions.map(version => version.comparator)).toEqual([
+    'LESS_THAN_OR_EQUAL',
+    'LESS_THAN_OR_EQUAL',
+  ]);
   expect(versions[0].activeTo).not.toBeNull();
   expect(versions[1].activeTo).toBeNull();
   await row.getByRole('button', { name: 'Archive objective', exact: true }).click();
