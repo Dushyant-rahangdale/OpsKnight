@@ -27,6 +27,8 @@ vi.mock('@/lib/oncall-shifts', () => ({
   getActiveOnCallShifts: vi.fn(),
 }));
 
+vi.mock('@/lib/audit', () => ({ logAudit: vi.fn().mockResolvedValue(undefined) }));
+
 // Mock logger
 vi.mock('@/lib/logger', () => ({
   logger: {
@@ -148,6 +150,15 @@ describe('oncall-handoff', () => {
         data: { assigneeId: 'user-b' },
       });
       expect(prisma.incidentEvent.create).toHaveBeenCalledTimes(1);
+      const { logAudit } = await import('@/lib/audit');
+      expect(logAudit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'incident.reassigned_on_handoff',
+          entityId: 'inc-1',
+          oldValue: { assigneeId: 'user-a' },
+          newValue: { assigneeId: 'user-b' },
+        })
+      );
     });
 
     it('does NOT create duplicate reassignment or timeline events if incident is already assigned to incoming responder', async () => {

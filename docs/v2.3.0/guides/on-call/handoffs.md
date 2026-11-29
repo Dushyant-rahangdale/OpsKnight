@@ -43,6 +43,8 @@ The **on call until** time shown on mobile, in the dashboard on-call widget and 
 
 Taking a responder out of a layer, or deactivating a user who is in one, moves later handoffs to other people because the layer picks responders by position. The console previews that for the next 4 weeks before it asks you to confirm; see [Build a schedule](./build-schedule).
 
+At a rotation, OpsKnight moves only incidents that are still **Open** (triggered, nobody has acknowledged) from the outgoing responder to the incoming one. Acknowledged, snoozed, suppressed and resolved incidents always stay with their current assignee, so nobody loses an incident mid-mitigation. Each move adds an incident timeline entry naming the old and new assignee and the shift handoff as the reason, and an `incident.reassigned_on_handoff` audit log entry. There is no setting to turn the open-incident move off.
+
 ## Verify it worked
 
 At/after the boundary, confirm current on-call is the expected responder and run a controlled [on-call test](./test-on-call). Check timeline/delivery evidence rather than only preview.

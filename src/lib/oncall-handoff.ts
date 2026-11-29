@@ -5,6 +5,7 @@ import { createInAppNotifications } from './in-app-notifications';
 import { getBaseUrl } from './env-validation';
 import { generateShiftReminderEmailHTML, generateShiftHandoffEmailHTML } from './email';
 import { enqueueCentralNotification } from './notification-control-plane';
+import { logAudit } from './audit';
 import { sendHandoffSummaries } from './intelligence/handoff/dispatch';
 
 export interface ShiftHandoffResult {
@@ -211,7 +212,13 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
               serviceId: { in: serviceIds },
               status: 'OPEN',
             },
-            select: { id: true, title: true, status: true, assigneeId: true },
+            select: {
+              id: true,
+              title: true,
+              status: true,
+              assigneeId: true,
+              assignee: { select: { name: true } },
+            },
           });
 
           // Only hand off incidents owned by responders who actually left this schedule.
@@ -229,15 +236,29 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
             if (count === 0) continue;
             reassigned.push(incident);
 
-            if (typeof prisma.incidentEvent?.create === 'function') {
-              await prisma.incidentEvent.create({
-                data: {
-                  incidentId: incident.id,
-                  type: 'ASSIGNMENT',
-                  message: `Shift rotation handoff: auto-reassigned to incoming responder (${incomingShift.user.name || incomingShift.userId}) for schedule "${incomingShift.schedule.name}".`,
-                },
-              });
-            }
+            const fromName = incident.assignee?.name || incident.assigneeId;
+            const toName = incomingShift.user.name || incomingShift.userId;
+            const reason = `shift handoff on schedule "${incomingShift.schedule.name}"`;
+            await prisma.incidentEvent.create({
+              data: {
+                incidentId: incident.id,
+                type: 'ASSIGNMENT',
+                message: `Reassigned from ${fromName} to ${toName}: ${reason}. Acknowledged incidents are never moved.`,
+              },
+            });
+            await logAudit({
+              action: 'incident.reassigned_on_handoff',
+              entityType: 'INCIDENT',
+              entityId: incident.id,
+              source: 'SYSTEM',
+              oldValue: { assigneeId: incident.assigneeId },
+              newValue: { assigneeId: incomingShift.userId },
+              details: {
+                reason: 'shift_handoff',
+                scheduleId,
+                scheduleName: incomingShift.schedule.name,
+              },
+            });
             result.incidentsReassigned++;
           }
 
