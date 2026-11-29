@@ -85,6 +85,7 @@ import {
   addIncidentDetailWatcher,
   removeIncidentDetailWatcher,
   reopenIncidentDetail,
+  reopenResolvedIncidentDetail,
   setIncidentDetailRole,
   suppressIncidentDetail,
   updateIncidentDetailDescription,
@@ -1012,6 +1013,11 @@ export default async function IncidentDetailScreen({
         onUnsnooze={handleReopen}
         onSuppress={handleSuppress}
         onUnsuppress={handleReopen}
+        onReopen={reopenResolvedIncidentDetail.bind(null, id)}
+        // Only a resolved page needs the owner choices; the lists are already loaded above.
+        reopenAssignees={
+          incident.status === 'RESOLVED' ? { users: pageableUsers, teams } : undefined
+        }
         resolvingIncident={{
           id: incident.id,
           title: incident.title,

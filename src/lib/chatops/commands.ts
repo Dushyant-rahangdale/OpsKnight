@@ -51,6 +51,35 @@ export async function executeChatOpsCommand(input: ChatOpsCommandInput): Promise
         idempotency,
         input.eventMessage
       );
+    case 'REOPEN': {
+      const { executeChatOpsReopen } = await import('@/lib/incidents/chatops-lifecycle');
+      const reason = command.reason?.trim() || undefined;
+      return executeChatOpsReopen({
+        incidentId: command.incidentId,
+        actor,
+        ...(reason ? { reason } : {}),
+        ...(idempotency ? { idempotency } : {}),
+        eventMessage:
+          input.eventMessage ?? providerEventMessage(provider, actor.name, 'Reopened', reason),
+      });
+    }
+    case 'UNACKNOWLEDGE':
+    case 'UNSNOOZE': {
+      const { executeChatOpsLifecycleCommand } = await import('@/lib/incidents/chatops-lifecycle');
+      return executeChatOpsLifecycleCommand({
+        incidentId: command.incidentId,
+        command: command.kind,
+        actor,
+        ...(idempotency ? { idempotency } : {}),
+        eventMessage:
+          input.eventMessage ??
+          providerEventMessage(
+            provider,
+            actor.name,
+            command.kind === 'UNACKNOWLEDGE' ? 'Unacknowledged' : 'Unsnoozed'
+          ),
+      });
+    }
     case 'ASSIGN':
       return executeAssign(provider, actor, command.incidentId, command.targetUserId, idempotency);
     case 'NOTE':

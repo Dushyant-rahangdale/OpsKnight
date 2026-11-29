@@ -5,6 +5,7 @@ import {
   chatOpsLifecycleErrorMessage,
   executeChatOpsLifecycleCommand,
   executeChatOpsAssignment,
+  executeChatOpsReopen,
 } from '@/lib/incidents/chatops-lifecycle';
 
 const { runSerializableTransaction, enqueueIncidentUpdateSideEffects } = vi.hoisted(() => ({
@@ -48,6 +49,7 @@ vi.mock('@/lib/slack-signature', () => ({
 vi.mock('@/lib/incidents/chatops-lifecycle', () => ({
   executeChatOpsLifecycleCommand: vi.fn(),
   executeChatOpsAssignment: vi.fn().mockResolvedValue({ changed: true }),
+  executeChatOpsReopen: vi.fn(),
   chatOpsLifecycleErrorMessage: vi.fn(error =>
     error instanceof Error ? error.message : 'Unable to update incident.'
   ),
@@ -173,6 +175,56 @@ describe('Slack interactive lifecycle actions', () => {
       eventMessage: 'Resolved via Slack button by Alice',
     });
     expect(prisma.incidentEvent.create).not.toHaveBeenCalled();
+  });
+
+  it('reopens a resolved card through the ChatOps reopen command and says so', async () => {
+    vi.mocked(executeChatOpsReopen).mockResolvedValue({
+      incidentId: 'inc-1',
+      command: 'REOPEN',
+      source: 'CHATOPS',
+      previousStatus: 'RESOLVED',
+      status: 'OPEN',
+      changed: true,
+      assignment: null,
+    });
+
+    const body = await (await handleSlackActionRequest(payload('reopen'))).json();
+
+    expect(body.text).toContain('reopened by <@U123>');
+    expect(executeChatOpsReopen).toHaveBeenCalledWith({
+      incidentId: 'inc-1',
+      actor: { id: 'user-1', name: 'Alice' },
+      eventMessage: 'Reopened via Slack button by Alice',
+    });
+  });
+
+  it('tells the second clicker the incident was already reopened', async () => {
+    vi.mocked(executeChatOpsReopen).mockResolvedValue({
+      incidentId: 'inc-1',
+      command: 'REOPEN',
+      source: 'CHATOPS',
+      previousStatus: 'OPEN',
+      status: 'OPEN',
+      changed: false,
+      assignment: null,
+    });
+
+    const body = await (await handleSlackActionRequest(payload('reopen'))).json();
+
+    expect(body.text).toBe('ℹ️ Incident is already open: it was reopened already');
+  });
+
+  it('answers a refused reopen (another change got there first) with the reason', async () => {
+    vi.mocked(executeChatOpsReopen).mockRejectedValue(
+      new Error(
+        'Incident changed from RESOLVED to ACKNOWLEDGED; refresh before applying this update.'
+      )
+    );
+
+    const body = await (await handleSlackActionRequest(payload('reopen'))).json();
+
+    expect(body.response_type).toBe('ephemeral');
+    expect(body.text).toContain('Incident changed from RESOLVED to ACKNOWLEDGED');
   });
 
   it('routes snooze through the lifecycle adapter with the durable timer owned by the lifecycle transaction', async () => {

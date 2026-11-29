@@ -365,8 +365,8 @@
       "idempotentHint": true,
       "openWorldHint": true
     },
-    "inputSchemaSha256": "89f2a5ad4c15f1d8f104c2bc3635e27dfbe38d25a18e4d9b862d5b19aca41940",
-    "descriptionSha256": "553138c7084f0f2aebbed9cfe62481bb0ddb3c2c330b0de28e7d51a218c4c19a"
+    "inputSchemaSha256": "89562dc04aa4d92404c47d4e19788aa5807937f841febd858cc6137070c4dbe2",
+    "descriptionSha256": "3d05fa7797036284bbb8958721635d0ec3b17c02281e82681ffec39cc9a37367"
   },
   {
     "name": "incident_resolve",

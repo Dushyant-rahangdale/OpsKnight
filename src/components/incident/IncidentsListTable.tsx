@@ -25,6 +25,7 @@ import {
   bulkUnsuppress,
   bulkUpdateUrgency,
   bulkUpdateStatus,
+  bulkReopen,
 } from '@/app/(app)/incidents/bulk-actions';
 import { useToast } from '@/hooks/use-product-notification';
 import Pagination from './Pagination';
@@ -42,6 +43,7 @@ import SLABreachWarningBadge from './SLABreachWarningBadge';
 import { useRealtime } from '@/hooks/useRealtime';
 import { useIncidentSlaState } from '@/hooks/useIncidentSlaState';
 import EmptyState from '@/components/ui/EmptyState';
+import { MAX_REOPEN_REASON_LENGTH } from '@/lib/incidents/reopen-reason';
 import IncidentListBadges from '@/components/incident/intelligence/IncidentListBadges';
 import type { IncidentListBadges as IncidentListBadgesMap } from '@/lib/intelligence/incident-ux/list-badges';
 import {
@@ -102,7 +104,8 @@ type IncidentsListTableProps = {
 };
 
 type IncidentStatus = 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED' | 'SNOOZED' | 'SUPPRESSED';
-type BulkActionMode = 'resolve' | 'reassign' | 'priority' | 'snooze' | 'urgency' | 'status' | null;
+type BulkActionMode =
+  'resolve' | 'reopen' | 'reassign' | 'priority' | 'snooze' | 'urgency' | 'status' | null;
 type BulkActionName =
   | 'acknowledge'
   | 'resolve'
@@ -113,7 +116,8 @@ type BulkActionName =
   | 'suppress'
   | 'unsuppress'
   | 'urgency'
-  | 'status';
+  | 'status'
+  | 'reopen';
 
 function statusTone(status: IncidentStatus) {
   return toneClasses(incidentStatusTone(status));
@@ -358,6 +362,7 @@ export default function IncidentsListTable({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkAction, setBulkAction] = useState<BulkActionMode>(null);
   const [bulkResolutionNote, setBulkResolutionNote] = useState('');
+  const [bulkReopenReason, setBulkReopenReason] = useState('');
   // A picked select value waits here for confirmation: a closed select changes on arrow keys.
   const [pendingBulkChange, setPendingBulkChange] = useState<{
     action: BulkActionName;
@@ -759,7 +764,8 @@ export default function IncidentsListTable({
 
     startTransition(async () => {
       try {
-        let result: { success: boolean; count?: number; error?: string } | undefined;
+        let result:
+          { success: boolean; count?: number; skipped?: number; error?: string } | undefined;
 
         const ids = Array.from(selectedIds);
 
@@ -778,13 +784,24 @@ export default function IncidentsListTable({
           result = await bulkUpdateUrgency(ids, value as 'HIGH' | 'MEDIUM' | 'LOW');
         else if (action === 'status' && value)
           result = await bulkUpdateStatus(ids, value as IncidentStatus);
+        else if (action === 'reopen' && typeof value === 'string')
+          result = await bulkReopen(ids, value);
         else return;
 
         if (result?.success) {
-          showToast(`${result.count} incident(s) updated successfully`, 'success');
+          const skipped = result.skipped
+            ? ` ${result.skipped} skipped: ${
+                action === 'reopen' ? 'not resolved' : 'resolved incidents need Reopen'
+              }.`
+            : '';
+          showToast(
+            `${result.count} incident(s) ${action === 'reopen' ? 'reopened' : 'updated successfully'}.${skipped}`,
+            'success'
+          );
           setSelectedIds(new Set());
           setBulkAction(null);
           setBulkResolutionNote('');
+          setBulkReopenReason('');
           setLastSelectedIndex(null);
           router.refresh();
         } else {
@@ -938,7 +955,11 @@ export default function IncidentsListTable({
                     className="bg-white text-primary hover:bg-white/90"
                     disabled={isPending || bulkResolutionNote.trim().length < 10}
                     onClick={() =>
-                      requestBulkChange('resolve', bulkResolutionNote.trim(), 'Resolve with this note')
+                      requestBulkChange(
+                        'resolve',
+                        bulkResolutionNote.trim(),
+                        'Resolve with this note'
+                      )
                     }
                   >
                     Resolve
@@ -949,6 +970,45 @@ export default function IncidentsListTable({
                     onClick={() => {
                       setBulkAction(null);
                       setBulkResolutionNote('');
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              )}
+
+              {bulkAction === 'reopen' && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={bulkReopenReason}
+                    onChange={e => setBulkReopenReason(e.target.value)}
+                    maxLength={MAX_REOPEN_REASON_LENGTH}
+                    disabled={isPending}
+                    placeholder="Reason (optional)"
+                    aria-label="Reopen reason for the selected incidents"
+                    className="h-9 w-72 rounded-md bg-white text-slate-900 px-2 text-sm shadow-xs"
+                  />
+                  <Button
+                    size="sm"
+                    className="bg-white text-primary hover:bg-white/90"
+                    disabled={isPending}
+                    onClick={() =>
+                      requestBulkChange(
+                        'reopen',
+                        bulkReopenReason.trim(),
+                        'Reopen the resolved ones (escalation starts again)'
+                      )
+                    }
+                  >
+                    Reopen
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setBulkAction(null);
+                      setBulkReopenReason('');
                     }}
                   >
                     Cancel
@@ -1135,6 +1195,14 @@ export default function IncidentsListTable({
                         }}
                       >
                         Unsuppress
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={e => {
+                          e.preventDefault();
+                          setBulkAction('reopen');
+                        }}
+                      >
+                        Reopen
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem

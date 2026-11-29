@@ -55,6 +55,8 @@ export interface LifecycleSideEffectContext {
   status: IncidentStatus;
   transitionAt: string;
   snoozedUntil: string | null;
+  /** Who made the change; absent on payloads written before it was recorded. */
+  actorId?: string | null;
 }
 export interface EventSideEffectPayload {
   task: 'EVENT_SIDE_EFFECT';
@@ -81,6 +83,7 @@ export interface LifecycleOutboxInput {
   status: IncidentStatus;
   transitionAt: Date;
   snoozedUntil?: Date | null;
+  actorId?: string | null;
 }
 export interface IncidentCreationOutboxInput {
   incidentId: string;
@@ -158,6 +161,9 @@ export function getLifecycleSideEffects(
     if (input.status === 'RESOLVED') effects.add('LIFECYCLE_WAR_ROOM_ARCHIVE');
     if (input.status === 'SNOOZED' || input.status === 'SUPPRESSED')
       effects.add('LIFECYCLE_WAR_ROOM_SYNC');
+    // The chat reply already tells the channel, so no status sync here. A reopen still needs its war
+    // room back: the reply went to wherever the command was typed, and an archived room cannot hear it.
+    if (input.command === 'REOPEN') effects.add('LIFECYCLE_WAR_ROOM_ENSURE');
     return Array.from(effects);
   }
   if (input.status === 'RESOLVED') effects.add('LIFECYCLE_WAR_ROOM_ARCHIVE');
@@ -477,6 +483,7 @@ export async function enqueueLifecycleSideEffects(
     status: input.status,
     transitionAt: input.transitionAt.toISOString(),
     snoozedUntil: input.snoozedUntil?.toISOString() ?? null,
+    ...(input.actorId ? { actorId: input.actorId } : {}),
   };
   await enqueueSideEffects(tx, input.incidentId, getLifecycleSideEffects(input), lifecycle);
   await enqueueEscalationResume(tx, input);

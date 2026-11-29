@@ -71,3 +71,34 @@ it('shows a toast instead of throwing when Suppress from the overflow menu fails
   await waitFor(() => expect(mocks.error).toHaveBeenCalledTimes(1));
   expect(onSuppress).toHaveBeenCalledTimes(1);
 });
+
+it('offers Reopen on a resolved incident (desktop bar and phone bottom bar) and sends the reason', async () => {
+  const onReopen = vi.fn().mockResolvedValue({ changed: true });
+  renderBar({
+    currentStatus: 'RESOLVED',
+    onReopen,
+    resolvingIncident: { id: 'inc-1', title: 'Checkout errors', service: { name: 'Payments' } },
+    reopenAssignees: { users: [], teams: [] },
+  });
+
+  const buttons = screen.getAllByRole('button', { name: /Reopen/ });
+  expect(buttons).toHaveLength(2);
+  fireEvent.click(buttons[0]);
+  fireEvent.change(await screen.findByLabelText(/Reason/), {
+    target: { value: '  Errors are back  ' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /Reopen Incident/ }));
+
+  await waitFor(() => expect(onReopen).toHaveBeenCalledWith({ reason: 'Errors are back' }));
+});
+
+it('hides Reopen from people who may not manage the incident', () => {
+  renderBar({
+    currentStatus: 'RESOLVED',
+    canManage: false,
+    canAcknowledge: true,
+    onReopen: vi.fn(),
+  });
+
+  expect(screen.queryByRole('button', { name: /Reopen/ })).toBeNull();
+});

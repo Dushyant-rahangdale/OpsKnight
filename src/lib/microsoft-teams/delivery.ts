@@ -38,8 +38,9 @@ export function deriveMicrosoftTeamsCardState(incident: {
   acknowledgedAt?: Date | null;
   resolvedAt?: Date | null;
 }): { eventType: 'triggered' | 'acknowledged' | 'resolved'; disableActions: boolean } {
+  // A resolved card keeps its Reopen action; the card builder offers nothing else in that phase.
   if (incident.status === 'RESOLVED' || incident.resolvedAt)
-    return { eventType: 'resolved', disableActions: true };
+    return { eventType: 'resolved', disableActions: false };
   if (incident.acknowledgedAt) return { eventType: 'acknowledged', disableActions: false };
   return { eventType: 'triggered', disableActions: false };
 }

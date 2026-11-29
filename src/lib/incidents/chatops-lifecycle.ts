@@ -20,6 +20,7 @@ import {
 } from '@/lib/incidents/lifecycle';
 import { enqueueIncidentUpdateSideEffects, enqueueWarRoomSideEffects } from '@/lib/event-outbox';
 import { clipEventMessage } from '@/lib/incidents/event-message';
+import { applyIncidentReopen, type ReopenIncidentResult } from '@/lib/incidents/reopen';
 import { normalizeIncidentPriority } from '@/lib/incidents/priority';
 import { authorizationActorFromUser } from '@/lib/authorization-actors';
 import { effectiveAccessSelect } from '@/lib/access/effective';
@@ -40,7 +41,7 @@ import {
 
 export type ChatOpsLifecycleCommand = Extract<
   IncidentLifecycleCommand,
-  'ACKNOWLEDGE' | 'RESOLVE' | 'SNOOZE'
+  'ACKNOWLEDGE' | 'RESOLVE' | 'SNOOZE' | 'UNACKNOWLEDGE' | 'UNSNOOZE'
 >;
 
 export type ChatOpsLifecycleActor = {
@@ -685,6 +686,36 @@ export async function executeChatOpsLifecycleCommand(
           snoozedUntil: input.snoozedUntil,
           snoozeReason: input.snoozeReason,
           eventMessage: input.eventMessage,
+        }),
+    });
+    return execution.value;
+  });
+}
+
+/**
+ * Slack and Teams reopen: incident.manage on this incident, checked in the reopen's own transaction.
+ * `changed: false` with status OPEN means it was already reopened (a second click or another surface).
+ */
+export async function executeChatOpsReopen(input: {
+  incidentId: string;
+  actor: ChatOpsLifecycleActor;
+  reason?: string;
+  eventMessage?: string;
+  idempotency?: IdempotencyContext;
+}): Promise<ReopenIncidentResult> {
+  return runSerializableTransaction(async tx => {
+    await authorizeChatOpsIncidentInTransaction(tx, input.incidentId, input.actor.id, 'MANAGE');
+    const execution = await executeIdempotentOperation(tx, {
+      scope: 'chatops-lifecycle:reopen',
+      context: input.idempotency,
+      payload: { incidentId: input.incidentId, reason: input.reason ?? null },
+      execute: () =>
+        applyIncidentReopen(tx, {
+          incidentId: input.incidentId,
+          source: 'CHATOPS',
+          actor: input.actor,
+          reason: input.reason,
+          ...(input.eventMessage ? { eventMessage: clipEventMessage(input.eventMessage) } : {}),
         }),
     });
     return execution.value;

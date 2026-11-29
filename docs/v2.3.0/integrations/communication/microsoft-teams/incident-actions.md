@@ -11,7 +11,13 @@ reader:
 verification:
   level: test
   verified_at: 2026-09-28
-  evidence: [src/app/api/microsoft-teams/messages/route.ts, src/lib/microsoft-teams/auth.ts, tests/lib/microsoft-teams-actions.test.ts, tests/lib/microsoft-teams-cards.test.ts]
+  evidence:
+    [
+      src/app/api/microsoft-teams/messages/route.ts,
+      src/lib/microsoft-teams/auth.ts,
+      tests/lib/microsoft-teams-actions.test.ts,
+      tests/lib/microsoft-teams-cards.test.ts,
+    ]
 ---
 
 # Use Microsoft Teams incident actions
@@ -48,9 +54,11 @@ Confirm the incident, current status, service, urgency, assignee, and priority. 
 
 OpsKnight applies the same authorization and lifecycle transition as the UI, records the actor/timeline, applies escalation/notification effects, and reconciles all card projections. A stale or concurrent action is evaluated against current state.
 
+A resolved incident's card offers only **Reopen** (and the link to the incident). Open it, add an optional reason (up to 500 characters) and select **Reopen incident**. Reopening needs the incident manage permission on that incident. Escalation starts again from the first level and responders get an **Incident Reopened** notification. If someone already reopened it, Teams tells you so instead of reopening it twice. A card in an archived war room offers no actions; use the service channel card or the incident page.
+
 ## Verify it worked
 
-After acknowledging, assigning, escalating, or resolving, verify the authoritative OpsKnight status, actor, timeline, escalation effect, and all cards. Preserve activity ID/service URL when reporting failure, but never credentials/tokens.
+After acknowledging, assigning, escalating, resolving or reopening, verify the authoritative OpsKnight status, actor, timeline, escalation effect, and all cards. Preserve activity ID/service URL when reporting failure, but never credentials/tokens.
 
 ## Change or undo the action
 

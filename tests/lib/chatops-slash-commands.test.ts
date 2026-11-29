@@ -18,6 +18,7 @@ import {
   executeChatOpsAssignment,
   executeChatOpsPage,
   executeChatOpsRole,
+  executeChatOpsReopen,
 } from '@/lib/incidents/chatops-lifecycle';
 import { sendIncidentNotifications } from '@/lib/user-notifications';
 
@@ -80,6 +81,7 @@ vi.mock('@/lib/incidents/chatops-lifecycle', () => ({
   executeChatOpsRole: vi.fn().mockResolvedValue({ changed: true, userName: 'Alice' }),
   executeChatOpsAssignment: vi.fn().mockResolvedValue({ changed: true }),
   executeChatOpsPage: vi.fn().mockResolvedValue({ changed: true, targetName: 'Alice' }),
+  executeChatOpsReopen: vi.fn(),
   authorizeChatOpsIncident: vi.fn().mockResolvedValue(undefined),
   chatOpsLifecycleErrorMessage: vi.fn(error =>
     error instanceof Error ? error.message : 'Unable to update incident.'
@@ -351,6 +353,65 @@ describe('ChatOps Slash Command Dispatcher', () => {
       actor: { id: 'usr-alice', name: 'Alice' },
       resolutionNote: 'Restarted service pods',
       eventMessage: 'Resolved via Slack ChatOps by Alice: Restarted service pods',
+    });
+  });
+
+  describe('/incident reopen', () => {
+    beforeEach(() => {
+      vi.mocked(prisma.incident.findFirst).mockResolvedValue({
+        id: 'inc-104',
+        title: 'Payments API Failure',
+        status: 'RESOLVED',
+        service: { id: 'srv-1', name: 'Payments' },
+      } as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+    });
+    const reopenResult = (changed: boolean) => ({
+      incidentId: 'inc-104',
+      command: 'REOPEN' as const,
+      source: 'CHATOPS' as const,
+      previousStatus: changed ? ('RESOLVED' as const) : ('OPEN' as const),
+      status: 'OPEN' as const,
+      changed,
+      assignment: null,
+    });
+
+    it('reopens with the reason and says so in channel', async () => {
+      vi.mocked(executeChatOpsReopen).mockResolvedValue(reopenResult(true));
+
+      const result = await handleSlashCommand({ ...basePayload, text: 'reopen Errors are back' });
+
+      expect(result.response_type).toBe('in_channel');
+      expect(result.text).toContain('Incident Reopened');
+      expect(result.text).toContain('Errors are back');
+      expect(executeChatOpsReopen).toHaveBeenCalledWith({
+        incidentId: 'inc-104',
+        actor: { id: 'usr-alice', name: 'Alice' },
+        reason: 'Errors are back',
+        eventMessage: 'Reopened via Slack by Alice: Errors are back',
+      });
+    });
+
+    it('answers privately when it is already open', async () => {
+      vi.mocked(executeChatOpsReopen).mockResolvedValue(reopenResult(false));
+
+      const result = await handleSlashCommand({ ...basePayload, text: 'reopen' });
+
+      expect(result.response_type).toBe('ephemeral');
+      expect(result.text).toContain('already open');
+    });
+
+    it('refuses a reason over 500 characters without calling the command', async () => {
+      const result = await handleSlashCommand({
+        ...basePayload,
+        text: `reopen ${'x'.repeat(501)}`,
+      });
+
+      expect(result.response_type).toBe('ephemeral');
+      expect(executeChatOpsReopen).not.toHaveBeenCalled();
+    });
+
+    it('is listed in help', () => {
+      expect(SLACK_INCIDENT_COMMAND_USAGE_HINT).toContain('reopen [reason]');
     });
   });
 

@@ -288,4 +288,32 @@ describe('buildMicrosoftTeamsIncidentCard', () => {
     const resActions = (resCard.actions as Array<{ title: string }>) || [];
     expect(resActions.some(action => action.title === 'Escalate')).toBe(false);
   });
+
+  it('offers only Reopen (with an optional reason) next to the link on a resolved card, gated by canReopen', () => {
+    const resolvedCard = (capabilities?: Record<string, boolean>) =>
+      buildMicrosoftTeamsIncidentCard(
+        {
+          incident: incident({ status: 'RESOLVED', resolvedAt: new Date() }),
+          eventType: 'resolved',
+        },
+        {
+          interactive: {
+            destinationId: 'dest-1',
+            messageGeneration: 4,
+            ...(capabilities ? { capabilities } : {}),
+          },
+        }
+      ).actions as Array<{ title: string; type: string; card?: Record<string, any> }>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+    const actions = resolvedCard({ canReopen: true, canResolve: true, canRead: true });
+    expect(actions.map(action => action.title)).toEqual(['Reopen', 'View Incident ↗']);
+    const submit = actions[0].card?.actions[0];
+    expect(submit).toMatchObject({ verb: 'opsknight.incident.reopen', associatedInputs: 'auto' });
+    expect(actions[0].card?.body[0]).toMatchObject({ id: 'reason', maxLength: 500 });
+    // Shared channel card: shown, the invoke re-checks the clicker.
+    expect(resolvedCard().map(action => action.title)).toEqual(['Reopen', 'View Incident ↗']);
+    expect(resolvedCard({ canReopen: false }).map(action => action.title)).toEqual([
+      'View Incident ↗',
+    ]);
+  });
 });

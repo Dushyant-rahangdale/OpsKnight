@@ -248,3 +248,91 @@ describe('ChatOps lifecycle adapter', () => {
     });
   });
 });
+
+describe('ChatOps dispatcher: reopen, unacknowledge, unsnooze', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.tx.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      role: 'ADMIN',
+      status: 'ACTIVE',
+      teamMemberships: [],
+    });
+    mocks.tx.incident.findUnique.mockResolvedValue({
+      id: 'inc-1',
+      assigneeId: null,
+      teamId: null,
+      visibility: 'PUBLIC',
+      watchers: [],
+      service: { teamId: 'team-1', escalationPolicyId: null },
+    });
+    vi.mocked(applyIncidentLifecycleCommand).mockResolvedValue({
+      incidentId: 'inc-1',
+      command: 'REOPEN',
+      source: 'CHATOPS',
+      previousStatus: 'RESOLVED',
+      status: 'OPEN',
+      changed: true,
+    });
+  });
+
+  it('reopens through the canonical command, pinned to RESOLVED, naming the channel and reason', async () => {
+    const { executeChatOpsCommand } = await import('@/lib/chatops/commands');
+    const result = (await executeChatOpsCommand({
+      provider: 'SLACK',
+      actor: { id: 'user-1', name: 'Alice' },
+      command: { kind: 'REOPEN', incidentId: 'inc-1', reason: ' Back again ' },
+    })) as { changed: boolean };
+
+    expect(result.changed).toBe(true);
+    expect(applyIncidentLifecycleCommand).toHaveBeenCalledWith(mocks.tx, {
+      incidentId: 'inc-1',
+      command: 'REOPEN',
+      source: 'CHATOPS',
+      actor: { id: 'user-1', name: 'Alice' },
+      expectedStatus: 'RESOLVED',
+      reason: 'Back again',
+      eventMessage: 'Reopened via Slack by Alice: Back again',
+    });
+  });
+
+  it('refuses a chat reopen without incident.manage on that incident', async () => {
+    mocks.tx.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      role: 'USER',
+      status: 'ACTIVE',
+      teamMemberships: [],
+    });
+    const { executeChatOpsCommand } = await import('@/lib/chatops/commands');
+
+    await expect(
+      executeChatOpsCommand({
+        provider: 'MICROSOFT_TEAMS',
+        actor: { id: 'user-1', name: 'Alice' },
+        command: { kind: 'REOPEN', incidentId: 'inc-1' },
+      })
+    ).rejects.toMatchObject({ code: 'INCIDENT_ACCESS_DENIED' });
+    expect(applyIncidentLifecycleCommand).not.toHaveBeenCalled();
+  });
+
+  it.each(['UNACKNOWLEDGE', 'UNSNOOZE'] as const)(
+    'dispatches %s to the lifecycle engine with CHATOPS as the source',
+    async kind => {
+      const { executeChatOpsCommand } = await import('@/lib/chatops/commands');
+      await executeChatOpsCommand({
+        provider: 'SLACK',
+        actor: { id: 'user-1', name: 'Alice' },
+        command: { kind, incidentId: 'inc-1' },
+      });
+
+      expect(applyIncidentLifecycleCommand).toHaveBeenCalledWith(
+        mocks.tx,
+        expect.objectContaining({
+          command: kind,
+          source: 'CHATOPS',
+          eventMessage: `${kind === 'UNACKNOWLEDGE' ? 'Unacknowledged' : 'Unsnoozed'} via Slack by Alice`,
+        })
+      );
+    }
+  );
+});

@@ -362,6 +362,27 @@ describe('incident lifecycle command engine', () => {
     );
   });
 
+  it('keeps the actor in the reopen timeline text when a reason is given, and records who did it', async () => {
+    tx.incident.findUnique.mockResolvedValue(snapshot({ status: 'RESOLVED', resolvedAt: NOW }));
+
+    await applyIncidentLifecycleCommand(asTransactionClient(tx), {
+      incidentId: 'inc-reopen-reason',
+      command: 'REOPEN',
+      source: 'WEB',
+      actor: { id: 'user-9', name: 'Ada' },
+      reason: '  Errors are back  ',
+      now: NOW,
+    });
+
+    expect(tx.incident.update.mock.calls[0][0].data.events).toEqual({
+      create: { type: 'REOPENED', message: 'Incident reopened by Ada: Errors are back' },
+    });
+    expect(mocks.enqueueLifecycleSideEffects).toHaveBeenCalledWith(
+      asTransactionClient(tx),
+      expect.objectContaining({ command: 'REOPEN', actorId: 'user-9' })
+    );
+  });
+
   it('does not bill the time an incident sat RESOLVED to the SLA clock after a reopen', async () => {
     tx.incident.findUnique.mockResolvedValue(
       snapshot({

@@ -12,14 +12,17 @@ import { runSerializableTransaction } from '@/lib/db-utils';
 import { assignIncidentDomainCommand } from '@/lib/incidents/assignment';
 import { AuthorizationError, CAPABILITIES, isPageableRole } from '@/lib/authorization';
 import {
+  applyIncidentLifecycleTargetStatus,
   executeIncidentLifecycleBatch,
-  executeIncidentLifecycleTargetBatch,
   type IncidentLifecycleCommand,
   type IncidentLifecycleResult,
 } from '@/lib/incidents/lifecycle';
 import { isIncidentPriority } from '@/lib/incidents/priority';
 import { applyIncidentPriorityChange } from '@/lib/incidents/priority-command';
 import { requireResolutionNote } from '@/lib/incidents/resolution-note';
+import { applyIncidentReopen, normalizeReopenReason } from '@/lib/incidents/reopen';
+import { emitAuditEvent } from '@/lib/audit';
+import type { Prisma } from '@prisma/client';
 
 const MAX_BULK_SELECTION = 100;
 
@@ -49,7 +52,9 @@ async function assertCanActOnIncidents(incidentIds: string[]): Promise<void> {
   const readable = incidentReadWhere(await getCurrentAuthorizationActor());
   if (Object.keys(readable).length === 0) return;
   const unique = [...new Set(incidentIds)];
-  const visible = await prisma.incident.count({ where: { AND: [{ id: { in: unique } }, readable] } });
+  const visible = await prisma.incident.count({
+    where: { AND: [{ id: { in: unique } }, readable] },
+  });
   if (visible !== unique.length) {
     throw new AuthorizationError(
       'Unauthorized. You cannot act on one or more of the selected incidents.',
@@ -82,22 +87,28 @@ async function runBulkLifecycleCommand(
   return changedIncidentIds(results);
 }
 
-async function runBulkLifecycleTarget(
-  incidentIds: string[],
-  status: BulkLifecycleStatus,
-  actor: BulkLifecycleActor,
-  eventMessage: string
-): Promise<string[]> {
-  const results = await executeIncidentLifecycleTargetBatch(
-    incidentIds.map(incidentId => ({
-      incidentId,
-      status,
-      source: 'BULK' as const,
-      actor,
-      eventMessage,
-    }))
-  );
-  return changedIncidentIds(results);
+/** One audit row per incident a bulk command changed, written in the command's transaction. */
+async function auditBulkChanges(
+  tx: Prisma.TransactionClient,
+  results: readonly IncidentLifecycleResult[],
+  actor: { id: string; name?: string | null },
+  extra: Record<string, string | null> = {}
+): Promise<void> {
+  for (const result of results.filter(item => item.changed)) {
+    const command = (result.command ?? 'status_change').toLowerCase();
+    await emitAuditEvent(
+      {
+        action: `incident.${command}${command.endsWith('e') ? 'd' : 'ed'}`,
+        source: 'UI',
+        target: { type: 'INCIDENT', id: result.incidentId },
+        actor: { type: 'USER', id: actor.id, name: actor.name ?? null },
+        oldValue: { status: result.previousStatus },
+        newValue: { status: result.status, ...extra },
+        metadata: { channel: 'BULK' },
+      },
+      tx
+    );
+  }
 }
 
 export async function bulkAcknowledge(incidentIds: string[]) {
@@ -466,7 +477,13 @@ export async function bulkUpdateStatus(incidentIds: string[], status: BulkLifecy
     return { success: false, error: 'No incidents selected' };
   }
   if (status === 'RESOLVED') {
-    return { success: false, error: 'Use Resolve to close incidents: it asks for a resolution note.' };
+    return {
+      success: false,
+      error: 'Use Resolve to close incidents: it asks for a resolution note.',
+    };
+  }
+  if (incidentIds.length > MAX_BULK_SELECTION) {
+    return { success: false, error: `Select at most ${MAX_BULK_SELECTION} incidents.` };
   }
 
   try {
@@ -477,15 +494,39 @@ export async function bulkUpdateStatus(incidentIds: string[], status: BulkLifecy
 
   try {
     const user = await getCurrentUser();
-    const changedIds = await runBulkLifecycleTarget(
-      incidentIds,
-      status,
-      { id: user.id, name: user.name ?? undefined },
-      `Bulk status updated to ${status}${user ? ` by ${user.name}` : ''}`
-    );
+    const ids = [...new Set(incidentIds)];
+    const { changed, skipped } = await runSerializableTransaction(async tx => {
+      // "Open" here means unacknowledge, unsnooze or unsuppress. Reopening a resolved incident is
+      // its own action (Reopen, with its reason and notification), so resolved ones are skipped.
+      // Read in the same transaction, so one resolved meanwhile cannot slip through.
+      const resolved =
+        status === 'OPEN'
+          ? new Set(
+              (
+                await tx.incident.findMany({
+                  where: { id: { in: ids }, status: 'RESOLVED' },
+                  select: { id: true },
+                })
+              ).map(incident => incident.id)
+            )
+          : new Set<string>();
+      const results: IncidentLifecycleResult[] = [];
+      for (const incidentId of ids.filter(id => !resolved.has(id)))
+        results.push(
+          await applyIncidentLifecycleTargetStatus(tx, {
+            incidentId,
+            status,
+            source: 'BULK',
+            actor: { id: user.id, name: user.name ?? undefined },
+            eventMessage: `Bulk status updated to ${status}${user ? ` by ${user.name}` : ''}`,
+          })
+        );
+      await auditBulkChanges(tx, results, user);
+      return { changed: changedIncidentIds(results).length, skipped: resolved.size };
+    });
 
     revalidatePath('/incidents');
-    return { success: true, count: changedIds.length };
+    return { success: true, count: changed, skipped };
   } catch (error) {
     logger.error('Bulk status update failed', {
       component: 'bulk-actions',
@@ -494,5 +535,61 @@ export async function bulkUpdateStatus(incidentIds: string[], status: BulkLifecy
       status,
     });
     return { success: false, error: bulkFailureMessage(error, 'Failed to update status') };
+  }
+}
+
+/**
+ * Reopen the RESOLVED incidents of a selection, with one optional reason. Incidents that are not
+ * resolved are skipped and counted, never changed. One transaction, with an audit row per reopen.
+ */
+export async function bulkReopen(incidentIds: string[], reason?: string) {
+  if (!incidentIds || incidentIds.length === 0) {
+    return { success: false, error: 'No incidents selected' };
+  }
+  if (incidentIds.length > MAX_BULK_SELECTION) {
+    return { success: false, error: `Select at most ${MAX_BULK_SELECTION} incidents.` };
+  }
+
+  try {
+    await assertCanActOnIncidents(incidentIds);
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'Unauthorized' };
+  }
+
+  let normalizedReason: string | undefined;
+  try {
+    normalizedReason = normalizeReopenReason(typeof reason === 'string' ? reason : undefined);
+  } catch (error) {
+    return { success: false, error: bulkFailureMessage(error, 'Invalid reopen reason') };
+  }
+
+  try {
+    const user = await getCurrentUser();
+    const ids = [...new Set(incidentIds)];
+    const reopened = await runSerializableTransaction(async tx => {
+      const resolved = await tx.incident.findMany({
+        where: { id: { in: ids }, status: 'RESOLVED' },
+        select: { id: true },
+      });
+      const results = [];
+      for (const { id } of resolved)
+        results.push(
+          await applyIncidentReopen(tx, {
+            incidentId: id,
+            source: 'BULK',
+            actor: { id: user.id, name: user.name ?? undefined },
+            reason: normalizedReason,
+          })
+        );
+      await auditBulkChanges(tx, results, user, { reason: normalizedReason ?? null });
+      return changedIncidentIds(results).length;
+    });
+
+    revalidatePath('/incidents');
+    revalidatePath('/');
+    return { success: true, count: reopened, skipped: ids.length - reopened };
+  } catch (error) {
+    logger.error('Bulk reopen failed', { component: 'bulk-actions', error, incidentIds });
+    return { success: false, error: bulkFailureMessage(error, 'Failed to reopen incidents') };
   }
 }

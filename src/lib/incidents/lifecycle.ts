@@ -47,6 +47,8 @@ export interface IncidentLifecycleInput {
   snoozedUntil?: Date | null;
   snoozeReason?: string | null;
   eventMessage?: string;
+  /** REOPEN: appended to the default timeline text, which keeps naming the actor. */
+  reason?: string;
   /**
    * The page this acknowledgement arrived through, when the transport can name it (voice key press, push
    * action). Stamped on that one notification inside the acknowledgement transaction; `userId` keeps a
@@ -380,7 +382,10 @@ function eventForCommand(
         message: resolutionNote ? `Resolved: ${resolutionNote}` : `Incident resolved${suffix}`,
       };
     case 'REOPEN':
-      return { type: 'REOPENED', message: `Incident reopened${suffix}` };
+      return {
+        type: 'REOPENED',
+        message: `Incident reopened${suffix}${input.reason?.trim() ? `: ${input.reason.trim()}` : ''}`,
+      };
     case 'UNACKNOWLEDGE':
       return {
         type: 'STATUS_CHANGE',
@@ -808,6 +813,7 @@ export async function applyIncidentLifecycleCommand(
     status: targetStatus,
     transitionAt: now,
     snoozedUntil: input.command === 'SNOOZE' ? input.snoozedUntil : null,
+    actorId: input.actor?.id ?? null,
   });
 
   return {

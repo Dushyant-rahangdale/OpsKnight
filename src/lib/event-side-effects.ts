@@ -505,13 +505,19 @@ export async function processEventSideEffect(
       if (!(await sideEffectSnapshotStillCurrent(payload))) return;
       const { sendIncidentNotifications } = await import('./user-notifications');
       const lifecycle = lifecycleContext(payload);
+      const reopened = lifecycleSlackSubEvent(lifecycle) === 'reopened';
       requireDelivery(
         await sendIncidentNotifications(
           payload.incidentId,
           lifecycleNotificationEvent(lifecycle),
-          [],
+          // The person who reopened it already knows.
+          reopened && lifecycle.actorId ? [lifecycle.actorId] : [],
           undefined,
-          { eventAt: new Date(lifecycle.transitionAt), status: lifecycle.status }
+          {
+            eventAt: new Date(lifecycle.transitionAt),
+            status: lifecycle.status,
+            ...(reopened ? { intent: 'INCIDENT_REOPENED' as const } : {}),
+          }
         ),
         'lifecycle user notification'
       );

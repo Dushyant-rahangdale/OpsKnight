@@ -17,6 +17,7 @@ import { escapeSlack } from '@/lib/chatops/squire/render';
 import { replaceHandleMentions } from '@/lib/slack/mentions';
 import { UPDATE_SUBCOMMANDS, handleUpdateSlashCommand } from '@/lib/chatops/slash/update-commands';
 import { SLACK_COMMAND_USAGE_HINT } from '@/lib/slack/app-manifest';
+import { MAX_REOPEN_REASON_LENGTH } from '@/lib/incidents/reopen-reason';
 import {
   chatOpsLifecycleErrorMessage,
   executeChatOpsLifecycleCommand,
@@ -221,6 +222,7 @@ export const SLASH_HELP_LINES = [
   '*In a war-room channel*',
   '`/incident ack` — Acknowledge this incident',
   '`/incident resolve [summary]` — Resolve with optional summary',
+  '`/incident reopen [reason]` — Reopen this resolved incident',
   '`/incident note <message>` — Add an incident note',
   '`/incident who` — Show incident roles and who is on-call',
   '`/incident roles` — Show who holds each incident role',
@@ -506,6 +508,7 @@ export async function handleSlashCommand(payload: SlashCommandPayload): Promise<
     'ack',
     'acknowledge',
     'resolve',
+    'reopen',
     'note',
     'postmortem',
     'who',
@@ -620,6 +623,46 @@ export async function handleSlashCommand(payload: SlashCommandPayload): Promise<
       return {
         response_type: 'in_channel',
         text: `✅ *Incident Resolved* by <@${user_id}>\n_${escapeSlack(resolution)}_`,
+      };
+    }
+
+    case 'reopen': {
+      if (args.length > MAX_REOPEN_REASON_LENGTH) {
+        return {
+          response_type: 'ephemeral',
+          text: `⚠️ Keep the reason to ${MAX_REOPEN_REASON_LENGTH} characters or fewer.`,
+        };
+      }
+      let reopened;
+      try {
+        const { executeChatOpsCommand } = await import('@/lib/chatops/commands');
+        reopened = (await executeChatOpsCommand({
+          provider: 'SLACK',
+          actor: { id: actor!.id, name: actor!.name },
+          command: { kind: 'REOPEN', incidentId: incident.id, ...(args ? { reason: args } : {}) },
+          ...(idempotency ? { idempotency } : {}),
+        })) as { changed: boolean; status: string };
+      } catch (error) {
+        logger.warn('[ChatOps] Slash reopen rejected', {
+          incidentId: incident.id,
+          userId: actor!.id,
+          error,
+        });
+        rethrowIfTransient(error, payload);
+        return { response_type: 'ephemeral', text: `⚠️ ${chatOpsLifecycleErrorMessage(error)}` };
+      }
+
+      if (!reopened.changed) {
+        return {
+          response_type: 'ephemeral',
+          text: `ℹ️ Incident is already ${reopened.status.toLowerCase()}, so there is nothing to reopen.`,
+        };
+      }
+
+      // Notifications, escalation and the war room are restored by the lifecycle outbox.
+      return {
+        response_type: 'in_channel',
+        text: `🔁 *Incident Reopened* by <@${user_id}>\n_${incidentTitle}_${args ? `\n${escapeSlack(args)}` : ''}`,
       };
     }
 

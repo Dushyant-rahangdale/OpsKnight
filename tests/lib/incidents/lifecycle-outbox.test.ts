@@ -75,6 +75,24 @@ describe('unified lifecycle delivery matrix', () => {
       })
     ).toContain('LIFECYCLE_USER_NOTIFICATION');
   });
+  it.each(['WEB', 'CHATOPS', 'BULK'] as const)(
+    '%s reopen brings an archived war room back',
+    source => {
+      const effects = getLifecycleSideEffects({
+        command: 'REOPEN',
+        source,
+        previousStatus: 'RESOLVED',
+        status: 'OPEN',
+      });
+      expect(effects).toContain('LIFECYCLE_WAR_ROOM_ENSURE');
+      expect(effects).toContain('LIFECYCLE_USER_NOTIFICATION');
+    }
+  );
+  it('chat unacknowledge still posts no war-room status line (the chat reply says it)', () => {
+    expect(
+      getLifecycleSideEffects({ command: 'UNACKNOWLEDGE', source: 'CHATOPS', status: 'OPEN' })
+    ).not.toContain('LIFECYCLE_WAR_ROOM_SYNC');
+  });
   it.each(['SNOOZED', 'SUPPRESSED'] as const)(
     '%s refreshes the chat cards without paging anyone',
     status => {

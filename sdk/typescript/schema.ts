@@ -4433,6 +4433,8 @@ export interface OperationRequests {
     body: {
       note?: string;
       expectedStatus?: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED' | 'SNOOZED' | 'SUPPRESSED';
+      assigneeId?: string;
+      teamId?: string;
     };
   };
   createRunbook: {

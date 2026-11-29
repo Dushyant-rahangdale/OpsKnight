@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
     onCallLayer: { findFirst: vi.fn() },
   },
   applyLifecycle: vi.fn(),
+  assign: vi.fn(),
   addParticipant: vi.fn(),
   moveParticipant: vi.fn(),
   removeParticipant: vi.fn(),
@@ -35,6 +36,7 @@ vi.mock('@/lib/api-v2/audit', () => ({ logV2Audit: mocks.audit }));
 vi.mock('@/lib/incidents/lifecycle', () => ({
   applyIncidentLifecycleCommand: mocks.applyLifecycle,
 }));
+vi.mock('@/lib/incidents/assignment', () => ({ assignIncidentDomainCommand: mocks.assign }));
 vi.mock('@/lib/schedules/mutations', () => ({
   addScheduleLayerUser: mocks.addParticipant,
   moveScheduleLayerUser: mocks.moveParticipant,
@@ -166,6 +168,35 @@ describe('incident lifecycle adapters reuse canonical commands', () => {
     mocks.tx.incident.findFirst.mockResolvedValue(null);
     expect((await callIncident(reopen)).status).toBe(404);
     expect((await callIncident(reopen, { snoozedUntil: '2099-01-01T01:00:00Z' })).status).toBe(400);
+    expect(mocks.applyLifecycle).not.toHaveBeenCalled();
+  });
+  it('reopens with the note as the reason (the timeline keeps the actor) and an optional new owner', async () => {
+    mocks.assign.mockResolvedValue({ incidentId: 'incident', assigneeId: 'user-2', teamId: null });
+    const response = await callIncident(reopen, { note: 'Errors are back', assigneeId: 'user-2' });
+
+    expect(response.status).toBe(200);
+    expect(mocks.applyLifecycle).toHaveBeenCalledWith(mocks.tx, {
+      incidentId: 'incident',
+      command: 'REOPEN',
+      source: 'REST_API',
+      actor: { id: 'operator' },
+      expectedStatus: 'RESOLVED',
+      reason: 'Errors are back',
+    });
+    expect(mocks.assign).toHaveBeenCalledWith(
+      { incidentId: 'incident', assigneeId: 'user-2', teamId: null, actor: { id: 'operator' } },
+      mocks.tx
+    );
+    expect(mocks.audit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'incident.reopen',
+        details: expect.objectContaining({ assigneeId: 'user-2', changed: true }),
+      })
+    );
+  });
+  it('refuses a reopen to both a user and a team, or with a note over 500 characters', async () => {
+    expect((await callIncident(reopen, { assigneeId: 'u', teamId: 't' })).status).toBe(400);
+    expect((await callIncident(reopen, { note: 'x'.repeat(501) })).status).toBe(400);
     expect(mocks.applyLifecycle).not.toHaveBeenCalled();
   });
   it('propagates audit failure so the owner rolls back command and replay', async () => {

@@ -21,6 +21,7 @@ import {
 export const SQUIRE_ACTION_NAMES = [
   'acknowledge_incident',
   'resolve_incident',
+  'reopen_incident',
   'add_incident_note',
   'reassign_incident',
   'link_related_incident',
@@ -55,6 +56,7 @@ export const SQUIRE_ACTION_INPUTS = {
   resolve_incident: z
     .object({ incidentId, resolution: z.string().trim().min(10).max(1_000) })
     .strict(),
+  reopen_incident: z.object({ incidentId, reason: z.string().trim().max(500).optional() }).strict(),
   add_incident_note: z
     .object({ incidentId, content: z.string().trim().min(1).max(2_000) })
     .strict(),
@@ -100,6 +102,7 @@ export type SquireActionInput<N extends SquireActionName> = z.infer<
 export const SQUIRE_ACTION_KIND: Record<SquireActionName, 'WRITE' | 'NAVIGATE'> = {
   acknowledge_incident: 'WRITE',
   resolve_incident: 'WRITE',
+  reopen_incident: 'WRITE',
   add_incident_note: 'WRITE',
   reassign_incident: 'WRITE',
   link_related_incident: 'WRITE',
@@ -127,6 +130,7 @@ export const SNAPSHOT_FREE_ACTIONS: ReadonlySet<SquireActionName> = new Set([
 export const CHAT_CONFIRMABLE_ACTIONS: ReadonlySet<SquireActionName> = new Set([
   'acknowledge_incident',
   'resolve_incident',
+  'reopen_incident',
   'add_incident_note',
   'reassign_incident',
   'link_related_incident',
@@ -142,6 +146,8 @@ export const SQUIRE_ACTION_DESCRIPTIONS: Record<SquireActionName, string> = {
     'Propose acknowledging an open incident. Shown to the user as a card; it happens only if they confirm.',
   resolve_incident:
     'Propose resolving an incident with a resolution note of at least 10 characters describing what fixed it. The user must confirm.',
+  reopen_incident:
+    'Propose reopening a RESOLVED incident when the problem is back or it was closed too early, with an optional short reason. Escalation starts again. The user must confirm.',
   add_incident_note:
     'Propose adding a note to an incident timeline (for example a status update or a finding). The user must confirm.',
   reassign_incident:
@@ -163,6 +169,10 @@ export const SQUIRE_ACTION_JSON_SCHEMAS: Record<SquireActionName, Record<string,
   resolve_incident: objectSchema(
     { incidentId: idSchema(), resolution: { type: 'string', minLength: 10, maxLength: 1000 } },
     ['incidentId', 'resolution']
+  ),
+  reopen_incident: objectSchema(
+    { incidentId: idSchema(), reason: { type: 'string', maxLength: 500 } },
+    ['incidentId']
   ),
   add_incident_note: objectSchema(
     { incidentId: idSchema(), content: { type: 'string', minLength: 1, maxLength: 2000 } },

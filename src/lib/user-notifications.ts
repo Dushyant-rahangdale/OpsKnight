@@ -28,7 +28,7 @@ import { notificationEventKey } from './notification-identity';
 import { syncUserNotificationEndpoint } from './user-notification-endpoints';
 
 export type IncidentNotificationIntent =
-  'INCIDENT_UPDATED' | 'ASSIGNED_TO_USER' | 'ASSIGNED_TO_TEAM';
+  'INCIDENT_UPDATED' | 'INCIDENT_REOPENED' | 'ASSIGNED_TO_USER' | 'ASSIGNED_TO_TEAM';
 
 export type SendIncidentNotificationOptions = {
   intent?: IncidentNotificationIntent;
@@ -526,19 +526,23 @@ export async function sendIncidentNotifications(
         ? ASSIGNED_NOTIFICATION_TITLE
         : intent === 'ASSIGNED_TO_TEAM'
           ? 'Incident Assigned to Your Team'
-          : eventType === 'triggered'
-            ? 'New Incident'
-            : eventType === 'acknowledged'
-              ? 'Incident Acknowledged'
-              : eventType === 'resolved'
-                ? 'Incident Resolved'
-                : 'Incident Updated';
+          : intent === 'INCIDENT_REOPENED'
+            ? 'Incident Reopened'
+            : eventType === 'triggered'
+              ? 'New Incident'
+              : eventType === 'acknowledged'
+                ? 'Incident Acknowledged'
+                : eventType === 'resolved'
+                  ? 'Incident Resolved'
+                  : 'Incident Updated';
     const eventMessage =
       intent === 'ASSIGNED_TO_USER'
         ? `[${incidentRecord.service.name}] ${incidentRecord.title} has been assigned to you`
         : intent === 'ASSIGNED_TO_TEAM'
           ? `[${incidentRecord.service.name}] ${incidentRecord.title} has been assigned to your team`
-          : `[${incidentRecord.service.name}] ${incidentRecord.title}`;
+          : intent === 'INCIDENT_REOPENED'
+            ? `[${incidentRecord.service.name}] ${incidentRecord.title} was reopened`
+            : `[${incidentRecord.service.name}] ${incidentRecord.title}`;
     const notificationIncident = options.eventAt
       ? {
           ...incidentRecord,

@@ -1953,14 +1953,14 @@
     "reason": "Candidate in-process REST contract adapter; current role, scopes and resource authorization required.",
     "tool": "incident_reopen",
     "title": "Reopen an incident",
-    "agentDescription": "Reopen a resolved incident so it is open again and its escalation applies. Use when the person says the issue is back or was resolved too early.",
+    "agentDescription": "Reopen a resolved incident so it is open again and its escalation applies. Use when the person says the issue is back or was resolved too early. Optional note (the reason) and assigneeId (or 'me') or teamId hand it over in the same change.",
     "annotations": {
       "openWorldHint": true
     },
-    "routeSha256": "3f786933efbef81e232ced968f5b8f150d4865a8ba8d9e8b4b7479774c90b7d0",
+    "routeSha256": "ed694d74bfe2567a5ed2636a35704159c62d6495a693bb24e76498c3ef157941",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/integration/mcp-curated-incident-actions.test.ts",
-    "contractSha256": "bb1babbf26b25333943590df95aaaab7b99885cbae0e8f479cf83b8a646a9340",
+    "contractSha256": "7155d1be2ce867f0613f484c574ba7cf4d9fa9297d07ccc2ff4d6fd82fd356b2",
     "additionalScopes": ["incidents:read"],
     "actions": ["incident.manage"]
   },

@@ -58,7 +58,7 @@ CI notes from certifying this branch: the browser step is sensitive to slow shar
 
 Inventory (from `npm run --silent mcp:coverage`, 2026-11-09): 325 operations.
 
-- 147 generic candidates: 85 ordinary, plus 62 sensitive reads behind the administrator opt-in. Escalate (a new REST route), reopen and unsnooze run directly as reviewed R1 responder actions. Round 3 adds the user directory (`listUsers`, `getUser`) and integration health (`getIntegrationDiagnostics`) as R0 reads, the audit log (`listAuditLogs`) as a sensitive read, and `oncall_my_shifts` (a new REST route, `listMyOnCallShifts`). Directory and audit reads pass a per-operation field allowlist before redaction.
+- 147 generic candidates: 85 ordinary, plus 62 sensitive reads behind the administrator opt-in. Escalate (a new REST route), reopen and unsnooze run directly as reviewed R1 responder actions; reopen takes the same optional reason and new owner (`assigneeId`, which accepts `me`, or `teamId`) as REST. Round 3 adds the user directory (`listUsers`, `getUser`) and integration health (`getIntegrationDiagnostics`) as R0 reads, the audit log (`listAuditLogs`) as a sensitive read, and `oncall_my_shifts` (a new REST route, `listMyOnCallShifts`). Directory and audit reads pass a per-operation field allowlist before redaction.
 - 105 approval-gated: 85 R2 and 20 R3.
 - 1 native equivalent (approved runbook execution).
 - 72 open. The [exclusion review packet](./exclusion-review.md) proposes implementing 1 (`updateStatusPage`) and excluding 71. Audit and report exports stay closed: their rows require an API-key owner (`apiKeyId` is a NOT NULL foreign key) that an MCP principal does not have, and opening them needs a non-additive schema change. No exclusion is reviewed: `reviewedExclusions` is 0.

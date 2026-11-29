@@ -90,6 +90,26 @@ describe('incident notification fan-out', () => {
     });
     expect(mocks.sendNotification).not.toHaveBeenCalled();
   });
+  it('titles a reopen "Incident Reopened" and leaves out the person who reopened it', async () => {
+    mocks.incidentFindUnique.mockResolvedValue({
+      ...incident,
+      status: 'OPEN',
+      acknowledgedAt: null,
+      watchers: [{ userId: 'watcher-1', role: 'FOLLOWER' }],
+    });
+
+    await sendIncidentNotifications('inc-1', 'updated', ['user-1'], undefined, {
+      intent: 'INCIDENT_REOPENED',
+    });
+
+    expect(mocks.createInAppNotifications).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userIds: ['watcher-1'],
+        title: 'Incident Reopened',
+        message: '[Payments] Database latency was reopened',
+      })
+    );
+  });
   it('attempts every user-enabled channel independently', async () => {
     mocks.userFindMany.mockResolvedValue([
       {

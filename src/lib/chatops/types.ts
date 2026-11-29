@@ -26,7 +26,7 @@ export type ChatOpsCommand =
   | { kind: 'ACKNOWLEDGE'; incidentId: string }
   | { kind: 'RESOLVE'; incidentId: string; resolutionNote?: string }
   | { kind: 'SNOOZE'; incidentId: string; snoozedUntil: Date; snoozeReason?: string | null }
-  | { kind: 'REOPEN'; incidentId: string }
+  | { kind: 'REOPEN'; incidentId: string; reason?: string }
   | { kind: 'UNACKNOWLEDGE'; incidentId: string }
   | { kind: 'UNSNOOZE'; incidentId: string }
   | { kind: 'ASSIGN'; incidentId: string; targetUserId: string }

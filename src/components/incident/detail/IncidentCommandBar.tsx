@@ -30,6 +30,7 @@ import { WarRoomLauncher } from '@/components/incident/war-room/WarRoomLauncher'
 import type { IncidentCollaborationView } from '@/lib/incident-collaboration/types';
 import ResolveIncidentModal, { type ResolvingIncidentData } from '../ResolveIncidentModal';
 import SnoozeDurationDialog from './SnoozeDurationDialog';
+import ReopenIncidentDialog, { type ReopenIncidentInput } from './ReopenIncidentDialog';
 import IncidentTags from './IncidentTags';
 import StatusUpdateAction, { type IncidentStatusUpdateView } from './StatusUpdateAction';
 import { snoozeIncidentWithDuration } from '@/app/(app)/incidents/snooze-actions';
@@ -59,6 +60,7 @@ import {
   Flag,
   Settings2,
   ChevronDown,
+  RotateCcw,
 } from 'lucide-react';
 import { notify } from '@/lib/toast';
 
@@ -104,6 +106,13 @@ type IncidentCommandBarProps = {
   onUnsnooze: () => void | Promise<void>;
   onSuppress: () => void | Promise<void>;
   onUnsuppress: () => void | Promise<void>;
+  /** Reopen a RESOLVED incident (shown to people who may manage it). */
+  onReopen?: (input: ReopenIncidentInput) => Promise<{ changed: boolean }>;
+  /** Owner choices in the reopen dialog; empty hides the picker. */
+  reopenAssignees?: {
+    users: Array<{ id: string; name: string; email: string; avatarUrl?: string | null }>;
+    teams: Array<{ id: string; name: string }>;
+  };
   resolvingIncident: ResolvingIncidentData;
   postmortemHref: string;
   postmortemExists: boolean;
@@ -158,6 +167,8 @@ export default function IncidentCommandBar({
   onUnsnooze,
   onSuppress,
   onUnsuppress,
+  onReopen,
+  reopenAssignees,
   resolvingIncident,
   postmortemHref,
   postmortemExists,
@@ -170,6 +181,7 @@ export default function IncidentCommandBar({
   const router = useRouter();
   const [showSnoozeDialog, setShowSnoozeDialog] = useState(false);
   const [showResolveModal, setShowResolveModal] = useState(false);
+  const [showReopenDialog, setShowReopenDialog] = useState(false);
   const [showMobileMore, setShowMobileMore] = useState(false);
   const [showJiraDialog, setShowJiraDialog] = useState(false);
   const [jiraLinkKey, setJiraLinkKey] = useState('');
@@ -201,6 +213,7 @@ export default function IncidentCommandBar({
     !isAcknowledged && canAcknowledge && ((!isSuppressed && !isSnoozed) || isSnoozed);
   const showUnsnooze = canManage && isSnoozed;
   const showResolve = canResolve && !isResolved;
+  const showReopen = canManage && isResolved && Boolean(onReopen);
 
   const hasVisibleWarRoom = Boolean(collaboration?.visible);
 
@@ -537,18 +550,33 @@ export default function IncidentCommandBar({
         {canAct && (
           <div className="flex items-center gap-2 shrink-0">
             {isResolved ? (
-              <Link href={postmortemHref}>
-                <Button size="sm" className="h-8 gap-1.5 px-3.5 shadow-2xs text-xs font-semibold">
-                  <FileText className="h-3.5 w-3.5" />
-                  <span>
-                    {postmortemExists
-                      ? 'View Postmortem'
-                      : canManage
-                        ? 'Create Postmortem'
-                        : 'View Postmortem'}
-                  </span>
-                </Button>
-              </Link>
+              <>
+                {showReopen && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-incident-action="reopen"
+                    className="h-8 gap-1.5 px-3.5 font-medium shadow-2xs border-border/80 bg-background hover:bg-muted/40 text-foreground text-xs"
+                    onClick={() => setShowReopenDialog(true)}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Reopen</span>
+                  </Button>
+                )}
+                <Link href={postmortemHref}>
+                  <Button size="sm" className="h-8 gap-1.5 px-3.5 shadow-2xs text-xs font-semibold">
+                    <FileText className="h-3.5 w-3.5" />
+                    <span>
+                      {postmortemExists
+                        ? 'View Postmortem'
+                        : canManage
+                          ? 'Create Postmortem'
+                          : 'View Postmortem'}
+                    </span>
+                  </Button>
+                </Link>
+              </>
             ) : (
               <>
                 {showAcknowledge && (
@@ -619,12 +647,25 @@ export default function IncidentCommandBar({
       {canAct && (
         <div className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border bg-card/95 backdrop-blur-md px-3 py-2.5 flex items-center gap-2 pb-[calc(0.625rem+env(safe-area-inset-bottom))] text-card-foreground shadow-lg">
           {isResolved ? (
-            <Link href={postmortemHref} className="flex-1">
-              <Button className="w-full h-11 gap-2 text-sm font-semibold">
-                <FileText className="h-4 w-4" />
-                <span>{postmortemExists ? 'View Postmortem' : 'Postmortem'}</span>
-              </Button>
-            </Link>
+            <>
+              {showReopen && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="flex-1 min-w-0 h-11 gap-2 text-sm font-semibold truncate"
+                  onClick={() => setShowReopenDialog(true)}
+                >
+                  <RotateCcw className="h-4 w-4 shrink-0" />
+                  <span className="truncate">Reopen</span>
+                </Button>
+              )}
+              <Link href={postmortemHref} className="flex-1 min-w-0">
+                <Button className="w-full h-11 gap-2 text-sm font-semibold">
+                  <FileText className="h-4 w-4" />
+                  <span>{postmortemExists ? 'View Postmortem' : 'Postmortem'}</span>
+                </Button>
+              </Link>
+            </>
           ) : (
             <>
               {showAcknowledge && (
@@ -939,6 +980,21 @@ export default function IncidentCommandBar({
             </DialogFooter>
           </DialogContent>
         </Dialog>
+      )}
+
+      {showReopen && onReopen && (
+        <ReopenIncidentDialog
+          incident={{
+            id: incidentId,
+            title: resolvingIncident.title,
+            serviceName: resolvingIncident.service?.name ?? null,
+          }}
+          open={showReopenDialog}
+          onOpenChange={setShowReopenDialog}
+          onReopen={onReopen}
+          users={reopenAssignees?.users ?? []}
+          teams={reopenAssignees?.teams ?? []}
+        />
       )}
 
       {showSnoozeDialog && (

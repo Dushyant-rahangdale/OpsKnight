@@ -146,6 +146,44 @@ describe('Microsoft Teams invoke adapter', () => {
     );
   });
 
+  it('reopens through the provider-neutral command and tells a late clicker it was already reopened', async () => {
+    const { handleMicrosoftTeamsAdaptiveCardAction } = await import('@/lib/microsoft-teams/invoke');
+    const reopenActivity = activity({
+      value: {
+        action: {
+          type: 'Action.Execute',
+          verb: 'opsknight.incident.reopen',
+          data: {
+            v: 2,
+            incidentId: 'inc-1',
+            destinationId: 'dest-1',
+            messageGeneration: 1,
+            reason: 'Errors are back',
+          },
+        },
+      },
+    });
+
+    const reopened = await handleMicrosoftTeamsAdaptiveCardAction({
+      activity: reopenActivity,
+      verifiedTenantId: 'tenant-1',
+    });
+    expect(reopened).toMatchObject({ type: 'application/vnd.microsoft.card.adaptive' });
+    expect(executeChatOpsCommand).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: 'MICROSOFT_TEAMS',
+        command: { kind: 'REOPEN', incidentId: 'inc-1', reason: 'Errors are back' },
+      })
+    );
+
+    executeChatOpsCommand.mockResolvedValueOnce({ changed: false, status: 'OPEN' } as never);
+    const late = await handleMicrosoftTeamsAdaptiveCardAction({
+      activity: reopenActivity,
+      verifiedTenantId: 'tenant-1',
+    });
+    expect(JSON.stringify(late)).toContain('already open: it was reopened already');
+  });
+
   it('rejects a cross-channel or stale-generation card before identity or mutation', async () => {
     const { handleMicrosoftTeamsAdaptiveCardAction } = await import('@/lib/microsoft-teams/invoke');
     const wrongChannel = activity({

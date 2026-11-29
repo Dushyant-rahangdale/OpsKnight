@@ -324,6 +324,33 @@ export async function handleSlackActionRequest(payload: SlackActionPayload) {
         }
 
         responseMessage = `✅ Incident resolved by <@${slackUserId || 'responder'}>`;
+      } else if (actionType === 'reopen') {
+        let result;
+        try {
+          const { executeChatOpsCommand } = await import('@/lib/chatops/commands');
+          result = (await executeChatOpsCommand({
+            provider: 'SLACK',
+            actor: { id: actorUser.id, name: actorName },
+            command: { kind: 'REOPEN', incidentId },
+            ...(idempotency ? { idempotency } : {}),
+            eventMessage: `Reopened via Slack button by ${actorName}`,
+          })) as { changed: boolean; status: string };
+        } catch (error) {
+          logger.warn('[Slack Actions] Reopen rejected', {
+            incidentId,
+            userId: actorUser.id,
+            error,
+          });
+          rethrowIfTransient(error, payload);
+          return lifecycleFailureResponse(error);
+        }
+
+        if (!result.changed) {
+          const text = `ℹ️ Incident is already ${result.status.toLowerCase()}: it was reopened already`;
+          return reply(text, () => NextResponse.json({ text }));
+        }
+
+        responseMessage = `🔁 Incident reopened by <@${slackUserId || 'responder'}>`;
       } else if (actionType === 'assign_me') {
         if (slackUserId) {
           try {

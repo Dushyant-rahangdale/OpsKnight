@@ -366,6 +366,51 @@ describe('event durable side effects', () => {
     });
   });
 
+  it('sends a reopen as its own "Incident Reopened" notification that skips the person who reopened it', async () => {
+    sendIncidentNotificationsMock.mockResolvedValue({ success: true, outcome: 'DELIVERED' });
+    const lifecycle = {
+      command: 'REOPEN' as const,
+      source: 'CHATOPS' as const,
+      previousStatus: 'RESOLVED' as const,
+      status: 'OPEN' as const,
+      transitionAt: '2026-08-28T06:03:00.000Z',
+      snoozedUntil: null,
+    };
+
+    await processEventSideEffect(
+      payload('LIFECYCLE_USER_NOTIFICATION', 'PERSONAL_NOTIFICATION', {
+        ...lifecycle,
+        actorId: 'user-7',
+      })
+    );
+    // Payloads written before the actor was recorded still notify everyone.
+    await processEventSideEffect(
+      payload('LIFECYCLE_USER_NOTIFICATION', 'PERSONAL_NOTIFICATION', lifecycle)
+    );
+
+    const options = {
+      eventAt: new Date(lifecycle.transitionAt),
+      status: 'OPEN',
+      intent: 'INCIDENT_REOPENED',
+    };
+    expect(sendIncidentNotificationsMock).toHaveBeenNthCalledWith(
+      1,
+      'inc-1',
+      'updated',
+      ['user-7'],
+      undefined,
+      options
+    );
+    expect(sendIncidentNotificationsMock).toHaveBeenNthCalledWith(
+      2,
+      'inc-1',
+      'updated',
+      [],
+      undefined,
+      options
+    );
+  });
+
   it('recreates an archived war-room on reopen before syncing the OPEN state', async () => {
     prismaMock.incident.findUnique.mockResolvedValue({ status: 'OPEN' });
     createIncidentWarRoomMock.mockResolvedValue({

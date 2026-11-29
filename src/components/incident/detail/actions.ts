@@ -23,6 +23,8 @@ import {
   updateIncidentDescription,
   updateIncidentStatus,
 } from '@/app/(app)/incidents/actions';
+import { reopenIncidentAsOperator } from '@/lib/incidents/operator-lifecycle';
+import { MAX_REOPEN_REASON_LENGTH } from '@/lib/incidents/reopen-reason';
 
 const incidentIdSchema = z.string().trim().min(1).max(191);
 const noteSchema = z.string().trim().min(1).max(50_000);
@@ -53,6 +55,29 @@ export async function reopenIncidentDetail(incidentIdValue: string, fromStatus: 
     'OPEN',
     reopenFromSchema.parse(fromStatus)
   );
+}
+
+const reopenResolvedSchema = z
+  .object({
+    reason: z.string().trim().max(MAX_REOPEN_REASON_LENGTH).optional(),
+    assigneeId: z.string().trim().min(1).max(191).optional(),
+    teamId: z.string().trim().min(1).max(191).optional(),
+  })
+  .strict()
+  .refine(value => !(value.assigneeId && value.teamId), {
+    message: 'Reopen to either a person or a team, not both.',
+  });
+
+/** Reopen a RESOLVED incident (the Reopen dialog). `changed: false` means someone already reopened it. */
+export async function reopenResolvedIncidentDetail(
+  incidentIdValue: string,
+  input: z.input<typeof reopenResolvedSchema>
+): Promise<{ changed: boolean }> {
+  const { changed } = await reopenIncidentAsOperator(
+    incidentId(incidentIdValue),
+    reopenResolvedSchema.parse(input)
+  );
+  return { changed };
 }
 
 export async function suppressIncidentDetail(incidentIdValue: string) {

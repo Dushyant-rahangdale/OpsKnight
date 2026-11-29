@@ -17,7 +17,12 @@ import { CAPABILITIES, hasCapability, type AppRole } from '@/lib/authorization';
 import type { AuthorizationActor } from '@/lib/authorization-policy';
 import { addIncidentNoteDomainCommand } from '@/lib/incidents/notes';
 import { assignIncidentDomainCommand } from '@/lib/incidents/assignment';
-import { resolveIncidentWithNote, updateIncidentStatus } from '@/lib/incidents/operator-lifecycle';
+import {
+  reopenIncidentAsOperator,
+  resolveIncidentWithNote,
+  updateIncidentStatus,
+} from '@/lib/incidents/operator-lifecycle';
+import { reopenIncident } from '@/lib/incidents/reopen';
 import { decideRelationship, linkIncidents } from '../../correlation/commands';
 import { authorizeChatOpsIncidentInTransaction } from '@/lib/incidents/chatops-lifecycle';
 import {
@@ -303,6 +308,17 @@ async function run<N extends WriteAction>(
         { beforeTx, inTx: tx => complete(tx, 'Incident resolved.') }
       );
       return 'Incident resolved.';
+    }
+    case 'reopen_incident': {
+      const { incidentId, reason } = input as SquireActionInput<'reopen_incident'>;
+      await reopenIncidentAsOperator(
+        incidentId,
+        { reason },
+        'WEB',
+        { key: `squire:${proposalId}`, principalId: actor.id },
+        { beforeTx, inTx: tx => complete(tx, 'Incident reopened.') }
+      );
+      return 'Incident reopened.';
     }
     case 'add_incident_note': {
       const { incidentId, content } = input as SquireActionInput<'add_incident_note'>;
@@ -677,7 +693,9 @@ async function checkPreconditions(
     });
   if (!current) throw conflict();
   if (
-    (proposal.action === 'acknowledge_incident' || proposal.action === 'resolve_incident') &&
+    (proposal.action === 'acknowledge_incident' ||
+      proposal.action === 'resolve_incident' ||
+      proposal.action === 'reopen_incident') &&
     (current.status !== expected.incident.status ||
       current.escalationGeneration !== expected.incident.escalationGeneration)
   )
@@ -780,6 +798,19 @@ async function runFromChat<N extends WriteAction>(
         authorized('MANAGE')
       );
       return 'Incident resolved.';
+    }
+    case 'reopen_incident': {
+      requireOperator();
+      const { reason } = input as SquireActionInput<'reopen_incident'>;
+      await reopenIncident(
+        { incidentId, source: 'CHATOPS', actor: lifecycleActor, reason },
+        {
+          idempotency,
+          beforeTx: authorized('MANAGE'),
+          inTx: tx => complete(tx, 'Incident reopened.'),
+        }
+      );
+      return 'Incident reopened.';
     }
     case 'add_incident_note': {
       const { content } = input as SquireActionInput<'add_incident_note'>;

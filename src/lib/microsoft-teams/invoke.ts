@@ -419,6 +419,7 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
                 canEscalate: true,
                 canJoinResponder: true,
                 canTakeCommand: true,
+                canReopen: true,
               };
           const eventType =
             current.status === 'RESOLVED'
@@ -465,8 +466,8 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
               eventType,
             },
             {
-              disableActions:
-                current.status === 'RESOLVED' || Boolean(warRoom && warRoom.state !== 'READY'),
+              // A resolved card offers only Reopen (cards.ts); an archived war room offers nothing.
+              disableActions: Boolean(warRoom && warRoom.state !== 'READY'),
               meeting: meetingProjection,
               interactive: {
                 destinationId,
@@ -596,6 +597,20 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
                   ? 'You are now the incident commander.'
                   : 'You are already the incident commander.'
               );
+              break;
+            }
+            case 'REOPEN': {
+              const reopened = (await executeChatOpsCommand({
+                provider: 'MICROSOFT_TEAMS',
+                actor: { id: activeLink.userId, name: activeLink.displayName },
+                command: { kind: 'REOPEN', incidentId, reason: actionData.reason },
+                idempotency,
+              })) as { changed: boolean; status: string };
+              result = reopened.changed
+                ? await updatedCardOr('Incident reopened.')
+                : teamsActionSuccess(
+                    `Incident is already ${reopened.status.toLowerCase()}: it was reopened already.`
+                  );
               break;
             }
             case 'VIEW_RESPONDERS': {

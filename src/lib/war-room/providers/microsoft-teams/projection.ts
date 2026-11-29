@@ -277,6 +277,7 @@ export async function projectMicrosoftTeamsWarRoomCard(
     canEscalate: false,
     canJoinResponder: false,
     canTakeCommand: false,
+    canReopen: false,
     canRead: false,
   } as const;
   const { getIncidentMeeting } = await import('@/lib/incident-collaboration/meeting-store');

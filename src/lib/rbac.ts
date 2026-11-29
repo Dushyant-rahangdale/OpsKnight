@@ -498,6 +498,9 @@ export const assertCanEscalateIncident = (incidentId: string) =>
   assertIncidentOperator(incidentId, 'escalate', AUTHORIZATION_ACTIONS.INCIDENT_ESCALATE);
 export const assertCanResolveIncident = (incidentId: string) =>
   assertIncidentOperator(incidentId, 'resolve', AUTHORIZATION_ACTIONS.INCIDENT_RESOLVE);
+/** Same incident.manage rule as REST v2 `/reopen` and ChatOps; it may also hand the incident over. */
+export const assertCanReopenIncident = (incidentId: string) =>
+  assertIncidentOperator(incidentId, 'reopen', AUTHORIZATION_ACTIONS.INCIDENT_MANAGE);
 export const assertCanManageIncidentMeeting = (incidentId: string) =>
   assertIncidentOperator(incidentId, 'manage meetings for');
 export const assertCanManageWarRoom = (incidentId: string) =>
