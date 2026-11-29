@@ -531,7 +531,7 @@ async function applyEvent(
           });
           if (
             flappingHold &&
-            !(await checkAlertFlapping(dedup_key, serviceId, undefined, tx, envelope.receivedAt)).isFlapping
+            !(await checkAlertFlapping(dedup_key, serviceId, undefined, tx)).isFlapping
           ) {
             releasedFlappingHold = (
               await applyIncidentLifecycleCommand(tx, {
@@ -650,7 +650,7 @@ async function applyEvent(
       // Creation is not a lifecycle transition. A buffered upstream resolve may
       // legitimately create the incident directly in its terminal state.
       if (recentResolveAlert) {
-        const resolutionAt = processingLease ? envelope.receivedAt : new Date();
+        const resolutionAt = new Date();
         const resolvedSla = await resolveNewIncidentSlaContract(
           tx,
           {
@@ -967,9 +967,7 @@ async function applyEvent(
 
       // Initial OPEN/SUPPRESSED state is creation policy, not a transition of an
       // existing incident, so it intentionally remains in the ingestion path.
-      // The clock starts when OpsKnight accepted the alert, not when a backlogged worker got to it,
-      // so SLA, support hours and escalation include queue time (MTTA measures what responders saw).
-      const incidentCreatedAt = processingLease ? envelope.receivedAt : new Date();
+      const incidentCreatedAt = new Date();
       const newSla = await resolveNewIncidentSlaContract(
         tx,
         {

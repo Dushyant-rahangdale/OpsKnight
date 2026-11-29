@@ -31,12 +31,10 @@ export async function checkAlertFlapping(
   dedupKey: string,
   serviceId: string,
   config: FlappingConfig = DEFAULT_CONFIG,
-  db: Pick<Prisma.TransactionClient, '$queryRaw' | '$executeRawUnsafe'> = prisma,
-  /** When the alert was received; a queued alert is judged against its own time, not now. */
-  at: Date = new Date()
+  db: Pick<Prisma.TransactionClient, '$queryRaw' | '$executeRawUnsafe'> = prisma
 ): Promise<{ isFlapping: boolean; transitionCount: number }> {
   try {
-    const windowStart = new Date(at.getTime() - config.windowSeconds * 1000);
+    const windowStart = new Date(Date.now() - config.windowSeconds * 1000);
 
     // A newly active service can be absent from PostgreSQL's statistics. With
     // both predicates in one scan, that underestimate chooses the service/date

@@ -219,13 +219,6 @@ At incident creation, OpsKnight classifies the signal, selects the service or
 workspace priority rule (or base targets), and freezes the result. Both phases
 breach only when elapsed SLA time is strictly greater than the target.
 
-The clock starts when OpsKnight accepted the alert, not when a worker processed it. If ingestion
-is backlogged, the incident's creation time, its SLA targets, the support-hours check and the
-first escalation step all use that accepted time, so time spent in the queue counts against the
-targets and a delayed first step pages as soon as the incident exists. The provider's own
-timestamp is not used for the clock, because sender clocks and delayed batches are not
-trustworthy.
-
 | Incident outcome | ACK result | Resolution result |
 | --- | --- | --- |
 | Acknowledged within target, resolved within target | Met | Met |
