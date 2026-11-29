@@ -250,7 +250,7 @@
     "@sendgrid/mail": "^8.1.6",
     "nodemailer": "10.1.4",
     "resend": "^6.41.0",
-    "twilio": "^5.13.1"
+    "twilio": "^6.3.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.13.0",
