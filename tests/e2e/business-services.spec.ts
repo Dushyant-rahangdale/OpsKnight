@@ -124,7 +124,8 @@ test.describe.serial('business services', () => {
     await expect(page.locator('#main-content').getByRole('heading', { level: 1 })).toHaveText(
       `${prefix}Checkout`
     );
-    await expect(page.getByRole('list', { name: 'Why it has this status' })).toContainText(
+    const statusReasons = page.getByRole('region', { name: 'Why this status' });
+    await expect(statusReasons.getByRole('list')).toContainText(
       'checkout-api has an open high-urgency incident'
     );
     await expect(page.getByRole('link', { name: incidentTitle }).first()).toBeVisible();

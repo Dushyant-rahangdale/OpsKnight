@@ -43,9 +43,9 @@ test('remote request requires a different native reviewer and commits one recove
   const register = registration.getByRole('button', { name: 'Register client', exact: true });
   await registration.getByLabel('Display name', { exact: true }).fill(name);
   await registration.getByLabel('Exact redirect URI').fill(redirectUri);
-  // Each scope's accessible name ends with its scope string, e.g. "View runbooks READ runbooks:read".
-  for (const scope of [/ runbooks:execute$/, / runbooks:read$/])
-    await registration.getByRole('checkbox', { name: scope }).check();
+  for (const name of ['Run runbooks after approval', 'View runbooks']) {
+    await registration.getByRole('checkbox', { name, exact: true }).check();
+  }
   await register.click();
   const client = main.getByRole('row').filter({ hasText: name });
   await expect(client).toHaveCount(1);
