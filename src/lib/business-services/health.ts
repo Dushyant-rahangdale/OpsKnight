@@ -8,7 +8,7 @@ import type {
   BusinessServiceTier,
   IncidentUrgency,
 } from '@prisma/client';
-import { downstreamDistances, type DependencyEdge } from '@/lib/intelligence/dependencies/graph';
+import { type DependencyEdge } from '@/lib/intelligence/dependencies/graph';
 import { publicStatusForIncidentUrgency } from '@/lib/status-pages/status-presentation';
 import type { BsStatus, BusinessServiceHealth, ImpactReason } from './contract';
 
@@ -195,29 +195,30 @@ export function meetsThreshold(
   return threshold.maxPriority !== null && priority !== null && priority <= threshold.maxPriority;
 }
 
-/** Edges reachable from `serviceId` within `maxDepth`, so downstreamDistances walks a tiny graph. */
-function walkEdges(
+/** Services that depend on `serviceId` within `maxDepth`, bounded to `maxNodes`. */
+function downstreamDistancesFromAdjacency(
   byUpstream: ReadonlyMap<string, readonly string[]>,
   serviceId: string,
-  maxDepth: number
-) {
-  const edges: DependencyEdge[] = [];
-  const seen = new Set([serviceId]);
+  maxDepth: number,
+  maxNodes = 200
+): Map<string, number> {
+  const distances = new Map<string, number>();
+  const seen = new Set<string>([serviceId]);
   let frontier = [serviceId];
-  for (let depth = 1; depth <= maxDepth && frontier.length; depth += 1) {
+  for (let depth = 1; depth <= maxDepth && frontier.length > 0; depth += 1) {
     const next: string[] = [];
-    for (const upstream of frontier) {
-      for (const downstream of byUpstream.get(upstream) ?? []) {
-        edges.push({ upstreamServiceId: upstream, downstreamServiceId: downstream });
-        if (!seen.has(downstream)) {
-          seen.add(downstream);
-          next.push(downstream);
-        }
+    for (const current of frontier) {
+      for (const downstream of byUpstream.get(current) ?? []) {
+        if (seen.has(downstream)) continue;
+        if (distances.size >= maxNodes) return distances;
+        seen.add(downstream);
+        distances.set(downstream, depth);
+        next.push(downstream);
       }
     }
     frontier = next;
   }
-  return edges;
+  return distances;
 }
 
 /** The incident behind a reason of the business service's own; NESTED ones belong to the child. */
@@ -329,8 +330,7 @@ export function computeHealth(inputs: HealthInputs): Map<string, BusinessService
   const walkDepth = Math.max(...inputs.businessServices.map(hopDepth), 1);
   const dependentsOf = (serviceId: string) =>
     byUpstream.has(serviceId)
-      ? downstreamDistances(walkEdges(byUpstream, serviceId, walkDepth), serviceId, walkDepth)
-          .distances
+      ? downstreamDistancesFromAdjacency(byUpstream, serviceId, walkDepth)
       : new Map<string, number>();
   const hopsByBs = new Map(inputs.businessServices.map(bs => [bs.id, hopDepth(bs)]));
   const dependents = new Map<string, Map<string, number>>();
@@ -397,18 +397,20 @@ export function computeHealth(inputs: HealthInputs): Map<string, BusinessService
       const customer = customerReportsReason(bs, reportsByBs.get(bs.id) ?? [], inputs.now);
       if (customer) reasons.push(customer);
     }
-    const criticalIds = new Set(critical.map(member => member.serviceId));
-    const impactedCritical = [...(impactedMembers.get(bs.id) ?? [])].filter(id =>
-      criticalIds.has(id)
-    );
-    const quorum = quorumStatus(bs, impactedCritical.length, critical.length);
-    if (quorum) {
-      // The fraction of critical members impacted replaces worst-of for their reasons.
-      for (const [i, reason] of reasons.entries()) {
-        if (reason.kind !== 'DIRECT' && reason.kind !== 'DEPENDENCY') continue;
-        const member = reason.kind === 'DIRECT' ? reason.serviceId : reason.viaServiceId;
-        // eslint-disable-next-line security/detect-object-injection -- key is a closed typed union / internal name, never request input
-        if (criticalIds.has(member)) reasons[i] = { ...reason, status: quorum };
+    if (bs.quorumPartialPct != null || bs.quorumMajorPct != null) {
+      const criticalIds = new Set(critical.map(member => member.serviceId));
+      const impactedCritical = [...(impactedMembers.get(bs.id) ?? [])].filter(id =>
+        criticalIds.has(id)
+      );
+      const quorum = quorumStatus(bs, impactedCritical.length, critical.length);
+      if (quorum) {
+        // The fraction of critical members impacted replaces worst-of for their reasons.
+        for (const [i, reason] of reasons.entries()) {
+          if (reason.kind !== 'DIRECT' && reason.kind !== 'DEPENDENCY') continue;
+          const member = reason.kind === 'DIRECT' ? reason.serviceId : reason.viaServiceId;
+          // eslint-disable-next-line security/detect-object-injection -- key is a closed typed union / internal name, never request input
+          if (criticalIds.has(member)) reasons[i] = { ...reason, status: quorum };
+        }
       }
     }
     reasons.sort(byWorst);
