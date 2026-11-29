@@ -104,21 +104,31 @@ export async function withJiraIssueMutationFence<T>(
 }
 
 /**
- * Hold the shared Jira workspace fence for a complete provider-facing workflow.
- * The callback may use ordinary Prisma clients; the transaction exists to own
- * the cluster-wide advisory lock and to re-check enabled state after waiting.
+ * Run a provider-facing Jira workflow once the workspace is confirmed enabled. The shared fence is
+ * taken in a short transaction first, so a workflow waits out an in-progress lifecycle change
+ * (disable, credential change) and then re-checks the workspace. The workflow itself runs with no
+ * transaction open: a slow Atlassian never holds database connections. Writes it makes to links
+ * and mappings are still refused at the database boundary if Jira was disabled meanwhile.
  */
 export async function withJiraWorkspaceProviderFence<T>(work: () => Promise<T>): Promise<T> {
-  return runJiraProviderTransaction(async tx => {
-    await acquireJiraWorkspaceProviderFence(tx);
-    return work();
+  await runJiraProviderTransaction(tx => acquireJiraWorkspaceProviderFence(tx));
+  return withJiraBulkhead(work);
+}
+
+/** Short fenced transaction for the checks before and the writes after a Jira call. */
+export async function runJiraProviderTransaction<T>(
+  work: (tx: Prisma.TransactionClient) => Promise<T>
+): Promise<T> {
+  return prisma.$transaction(work, {
+    maxWait: JIRA_PROVIDER_FENCE_MAX_WAIT_MS,
+    timeout: JIRA_ISSUE_MUTATION_FENCE_TIMEOUT_MS,
   });
 }
 
 /**
- * Bulkhead for Jira workflows that hold a database connection across provider HTTP. When Atlassian
- * slows down, at most this many such workflows run per process, so they cannot pin the whole pool
- * and starve unrelated incident traffic. The rest wait here, holding no connection.
+ * Bulkhead for Jira HTTP. When Atlassian slows down, at most this many calls run per process, so
+ * a backlog cannot exhaust sockets or Atlassian's rate limit; the rest wait here, then get a
+ * retryable 429.
  */
 export const JIRA_MAX_CONCURRENT_PROVIDER_WORKFLOWS = Math.max(
   1,
@@ -158,16 +168,10 @@ function releaseJiraBulkhead(): void {
   else active--;
 }
 
-/** The one way to open a transaction that spans Jira provider I/O: bulkheaded, fenced timeouts. */
-export async function runJiraProviderTransaction<T>(
-  work: (tx: Prisma.TransactionClient) => Promise<T>
-): Promise<T> {
+export async function withJiraBulkhead<T>(work: () => Promise<T>): Promise<T> {
   await acquireJiraBulkhead();
   try {
-    return await prisma.$transaction(work, {
-      maxWait: JIRA_PROVIDER_FENCE_MAX_WAIT_MS,
-      timeout: JIRA_PROVIDER_FENCE_TIMEOUT_MS,
-    });
+    return await work();
   } finally {
     releaseJiraBulkhead();
   }

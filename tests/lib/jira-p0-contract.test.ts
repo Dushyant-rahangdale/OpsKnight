@@ -65,8 +65,8 @@ vi.mock('@/lib/jira-capabilities', async importOriginal => {
 vi.mock('@/lib/jira-concurrency', () => ({
   JIRA_PROVIDER_FENCE_MAX_WAIT_MS: 5_000,
   JIRA_PROVIDER_FENCE_TIMEOUT_MS: 40_000,
-  runJiraProviderTransaction: (work: (tx: unknown) => Promise<unknown>) =>
-    mocks.transaction(work),
+  runJiraProviderTransaction: (work: (tx: unknown) => Promise<unknown>) => mocks.transaction(work),
+  withJiraBulkhead: (work: () => Promise<unknown>) => work(),
   acquireJiraWorkspaceProviderFence: mocks.acquireJiraWorkspaceProviderFence,
   acquireJiraActionItemLinkFence: mocks.acquireJiraActionItemLinkFence,
   withJiraWorkspaceProviderFence: mocks.withJiraWorkspaceProviderFence,
@@ -152,10 +152,9 @@ describe('Jira P0 production action contract', () => {
         expect(call[0].where).toEqual({ id: 'action-1', postmortem: readable });
       }
       expect(mocks.actionItemFindUnique).toHaveBeenCalledTimes(2);
-      expect(mocks.externalIssueFindFirst.mock.calls.map(call => call[0].where.actionItem)).toEqual([
-        { postmortem: readable },
-        { postmortem: readable },
-      ]);
+      expect(mocks.externalIssueFindFirst.mock.calls.map(call => call[0].where.actionItem)).toEqual(
+        [{ postmortem: readable }, { postmortem: readable }]
+      );
     });
 
     it('rejects stale Create Jira requests when the action item is already linked', async () => {

@@ -14,6 +14,7 @@ import {
   acquireJiraExternalIssueLinkFence,
   acquireJiraWorkspaceProviderFence,
   runJiraProviderTransaction,
+  withJiraBulkhead,
 } from '@/lib/jira-concurrency';
 import {
   assertProviderAdmitted,
@@ -275,6 +276,44 @@ function operationFailureMessage(error: unknown): string {
   return (error instanceof Error ? error.message : String(error)).slice(0, 1000);
 }
 
+/** A Jira call failed after its provider failure was recorded and the operation released. */
+class ProviderCallFailedError extends Error {
+  constructor(readonly cause: unknown) {
+    super('Jira provider call failed');
+  }
+}
+
+/**
+ * An action item can own one Jira ticket. If another one (Create or Link Existing) won, the
+ * operation fails terminally. Runs under the per-action-item fence, before and after the Jira call.
+ */
+async function markAlreadyLinked(
+  tx: Prisma.TransactionClient,
+  id: string,
+  leaseToken: string,
+  input: JiraCreateOperationInput
+): Promise<{ kind: 'already-linked'; externalKey: string } | null> {
+  if (!input.actionItemId) return null;
+  // Serialize Create Jira with Link Existing for this exact action item.
+  await acquireJiraActionItemLinkFence(tx, input.actionItemId);
+  const existingLink = await tx.externalIssueLink.findFirst({
+    where: { provider: 'JIRA', actionItemId: input.actionItemId },
+    select: { externalKey: true },
+  });
+  if (!existingLink) return null;
+  const failed = await tx.externalOperation.updateMany({
+    where: { id, status: 'PROCESSING', leaseToken },
+    data: {
+      status: 'FAILED',
+      lastError: `Action item is already linked to Jira issue ${existingLink.externalKey}.`,
+      leaseToken: null,
+      leaseExpiresAt: null,
+    },
+  });
+  if (failed.count !== 1) throw new Error('External operation lease was lost');
+  return { kind: 'already-linked', externalKey: existingLink.externalKey };
+}
+
 async function releaseFailedOperation(
   id: string,
   leaseToken: string,
@@ -353,29 +392,34 @@ export async function processExternalOperation(id: string): Promise<JiraIssueSum
       // is shared by all issues in the configured Jira workspace.
       await assertProviderAdmitted(JIRA_PROVIDER_KEY);
 
-      const outcome = await runJiraProviderTransaction(async tx => {
-        await acquireJiraWorkspaceProviderFence(tx);
-
-        try {
+      // Re-check the workspace after any lifecycle change, then call Jira with no transaction
+      // open, so a slow Atlassian never holds database connections.
+      await runJiraProviderTransaction(tx => acquireJiraWorkspaceProviderFence(tx));
+      try {
+        await withJiraBulkhead(async () => {
           if (!(await hasJiraCommentMarker(input.externalKey as string, marker))) {
             await addJiraComment(input.externalKey as string, `${input.comment}\n\n[${marker}]`);
           }
-        } catch (error) {
-          const failure = jiraProviderFailureOptions(error);
-          if (failure) await recordProviderFailure(JIRA_PROVIDER_KEY, failure);
-          await tx.externalOperation.updateMany({
-            where: { id, status: 'PROCESSING', leaseToken },
-            data: {
-              status: operationFailureStatus(operation.attempts),
-              nextAttemptAt: new Date(Date.now() + operationRetryDelayMs(error)),
-              lastError: operationFailureMessage(error),
-              leaseToken: null,
-              leaseExpiresAt: null,
-            },
-          });
-          return { ok: false as const, error };
-        }
+        });
+      } catch (error) {
+        const failure = jiraProviderFailureOptions(error);
+        if (failure) await recordProviderFailure(JIRA_PROVIDER_KEY, failure);
+        await prisma.externalOperation.updateMany({
+          where: { id, status: 'PROCESSING', leaseToken },
+          data: {
+            status: operationFailureStatus(operation.attempts),
+            nextAttemptAt: new Date(Date.now() + operationRetryDelayMs(error)),
+            lastError: operationFailureMessage(error),
+            leaseToken: null,
+            leaseExpiresAt: null,
+          },
+        });
+        throw new ProviderCallFailedError(error);
+      }
 
+      // The comment carries its marker, so a retry after a lost commit never posts it twice.
+      await runJiraProviderTransaction(async tx => {
+        await acquireJiraWorkspaceProviderFence(tx);
         const completed = await tx.externalOperation.updateMany({
           where: { id, status: 'PROCESSING', leaseToken },
           data: {
@@ -386,14 +430,12 @@ export async function processExternalOperation(id: string): Promise<JiraIssueSum
           },
         });
         if (completed.count !== 1) throw new Error('External operation lease was lost');
-
         await recordProviderSuccess(JIRA_PROVIDER_KEY);
-        return { ok: true as const };
       });
-
-      if (!outcome.ok) throw outcome.error;
       return null;
     } catch (error) {
+      // The provider failure was already recorded and the lease released.
+      if (error instanceof ProviderCallFailedError) throw error.cause;
       // Pre-I/O control-plane errors must not poison provider health. Release
       // the operation lease so the durable queue can retry after admission or
       // lifecycle state recovers.
@@ -407,122 +449,117 @@ export async function processExternalOperation(id: string): Promise<JiraIssueSum
   try {
     await assertProviderAdmitted(JIRA_PROVIDER_KEY);
 
-    const outcome = await runJiraProviderTransaction(async tx => {
+    // Phase 1 (short transaction): workspace and action-item checks before any Jira call.
+    const alreadyLinked = (tx: Prisma.TransactionClient) =>
+      markAlreadyLinked(tx, id, leaseToken, input);
+    const precheck = await runJiraProviderTransaction(async tx => {
       await acquireJiraWorkspaceProviderFence(tx);
-
-      if (input.actionItemId) {
-        // Serialize Create Jira with Link Existing for this exact action item.
-        await acquireJiraActionItemLinkFence(tx, input.actionItemId);
-
-        const existingLink = await tx.externalIssueLink.findFirst({
-          where: { provider: 'JIRA', actionItemId: input.actionItemId },
-          select: { externalKey: true },
-        });
-        if (existingLink) {
-          const failed = await tx.externalOperation.updateMany({
-            where: { id, status: 'PROCESSING', leaseToken },
-            data: {
-              status: 'FAILED',
-              lastError: `Action item is already linked to Jira issue ${existingLink.externalKey}.`,
-              leaseToken: null,
-              leaseExpiresAt: null,
-            },
-          });
-          if (failed.count !== 1) throw new Error('External operation lease was lost');
-          return { kind: 'already-linked' as const, externalKey: existingLink.externalKey };
-        }
-      }
-
+      return alreadyLinked(tx);
+    });
+    const createAndRecord = async () => {
+      // Phase 2: Jira I/O with no transaction open. Reconcile first on every retry: if Jira
+      // accepted an earlier request but the response or DB commit was lost, adopt that issue
+      // instead of creating a duplicate.
       let issue: JiraIssueSummary;
       try {
-        // Reconcile first on every retry. If Jira accepted an earlier request
-        // but the response or DB commit was lost, adopt that issue instead of
-        // creating a duplicate.
-        issue =
-          (await findJiraIssueByCorrelationLabel(marker)) ||
-          (await createJiraIssue({
-            ...input,
-            labels: Array.from(new Set([...(input.labels || []), marker])),
-          }));
+        issue = await withJiraBulkhead(
+          async () =>
+            (await findJiraIssueByCorrelationLabel(marker)) ||
+            (await createJiraIssue({
+              ...input,
+              labels: Array.from(new Set([...(input.labels || []), marker])),
+            }))
+        );
       } catch (error) {
         const failure = jiraProviderFailureOptions(error);
         if (failure) await recordProviderFailure(JIRA_PROVIDER_KEY, failure);
         throw error;
       }
 
-      await acquireJiraExternalIssueLinkFence(tx, 'JIRA', issue.key);
-      const existingIssueLink = await tx.externalIssueLink.findFirst({
-        where: {
-          provider: 'JIRA',
-          OR: [{ externalId: issue.id }, { externalKey: issue.key }],
-        },
-        select: { id: true, incidentId: true, actionItemId: true, externalKey: true },
-      });
+      // Phase 3 (short transaction): re-check everything that may have changed during the call,
+      // then record the link. A retry of this phase finds the issue again by its marker.
+      return runJiraProviderTransaction(async tx => {
+        await acquireJiraWorkspaceProviderFence(tx);
+        const lost = await alreadyLinked(tx);
+        if (lost) return lost;
+        await acquireJiraExternalIssueLinkFence(tx, 'JIRA', issue.key);
+        const existingIssueLink = await tx.externalIssueLink.findFirst({
+          where: {
+            provider: 'JIRA',
+            OR: [{ externalId: issue.id }, { externalKey: issue.key }],
+          },
+          select: { id: true, incidentId: true, actionItemId: true, externalKey: true },
+        });
 
-      const sameOwner =
-        existingIssueLink &&
-        existingIssueLink.incidentId === (input.incidentId ?? null) &&
-        existingIssueLink.actionItemId === (input.actionItemId ?? null);
+        const sameOwner =
+          existingIssueLink &&
+          existingIssueLink.incidentId === (input.incidentId ?? null) &&
+          existingIssueLink.actionItemId === (input.actionItemId ?? null);
 
-      if (existingIssueLink && !sameOwner) {
-        const failed = await tx.externalOperation.updateMany({
+        if (existingIssueLink && !sameOwner) {
+          const failed = await tx.externalOperation.updateMany({
+            where: { id, status: 'PROCESSING', leaseToken },
+            data: {
+              status: 'FAILED',
+              lastError: `Jira issue ${existingIssueLink.externalKey} is already owned by another OpsKnight entity.`,
+              leaseToken: null,
+              leaseExpiresAt: null,
+            },
+          });
+          if (failed.count !== 1) throw new Error('External operation lease was lost');
+          return {
+            kind: 'ownership-conflict' as const,
+            externalKey: existingIssueLink.externalKey,
+          };
+        }
+
+        if (existingIssueLink) {
+          await tx.externalIssueLink.update({
+            where: { id: existingIssueLink.id },
+            data: {
+              externalKey: issue.key,
+              externalUrl: issue.url,
+              externalStatus: issue.status ?? null,
+              externalAssignee: issue.assignee ?? null,
+              syncState: 'SYNCED',
+              lastSyncedAt: new Date(),
+            },
+          });
+        } else {
+          await tx.externalIssueLink.create({
+            data: {
+              provider: 'JIRA',
+              incidentId: input.incidentId ?? null,
+              actionItemId: input.actionItemId ?? null,
+              externalId: issue.id,
+              externalKey: issue.key,
+              externalUrl: issue.url,
+              externalStatus: issue.status ?? null,
+              externalAssignee: issue.assignee ?? null,
+              syncState: 'SYNCED',
+              lastSyncedAt: new Date(),
+            },
+          });
+        }
+
+        const completed = await tx.externalOperation.updateMany({
           where: { id, status: 'PROCESSING', leaseToken },
           data: {
-            status: 'FAILED',
-            lastError: `Jira issue ${existingIssueLink.externalKey} is already owned by another OpsKnight entity.`,
+            status: 'COMPLETED',
+            externalId: issue.id,
+            externalKey: issue.key,
+            resultPayload: issue as Prisma.InputJsonObject,
             leaseToken: null,
             leaseExpiresAt: null,
           },
         });
-        if (failed.count !== 1) throw new Error('External operation lease was lost');
-        return { kind: 'ownership-conflict' as const, externalKey: existingIssueLink.externalKey };
-      }
+        if (completed.count !== 1) throw new Error('External operation lease was lost');
 
-      if (existingIssueLink) {
-        await tx.externalIssueLink.update({
-          where: { id: existingIssueLink.id },
-          data: {
-            externalKey: issue.key,
-            externalUrl: issue.url,
-            externalStatus: issue.status ?? null,
-            externalAssignee: issue.assignee ?? null,
-            syncState: 'SYNCED',
-            lastSyncedAt: new Date(),
-          },
-        });
-      } else {
-        await tx.externalIssueLink.create({
-          data: {
-            provider: 'JIRA',
-            incidentId: input.incidentId ?? null,
-            actionItemId: input.actionItemId ?? null,
-            externalId: issue.id,
-            externalKey: issue.key,
-            externalUrl: issue.url,
-            externalStatus: issue.status ?? null,
-            externalAssignee: issue.assignee ?? null,
-            syncState: 'SYNCED',
-            lastSyncedAt: new Date(),
-          },
-        });
-      }
-
-      const completed = await tx.externalOperation.updateMany({
-        where: { id, status: 'PROCESSING', leaseToken },
-        data: {
-          status: 'COMPLETED',
-          externalId: issue.id,
-          externalKey: issue.key,
-          resultPayload: issue as Prisma.InputJsonObject,
-          leaseToken: null,
-          leaseExpiresAt: null,
-        },
+        await recordProviderSuccess(JIRA_PROVIDER_KEY);
+        return { kind: 'completed' as const, issue };
       });
-      if (completed.count !== 1) throw new Error('External operation lease was lost');
-
-      await recordProviderSuccess(JIRA_PROVIDER_KEY);
-      return { kind: 'completed' as const, issue };
-    });
+    };
+    const outcome = precheck ?? (await createAndRecord());
 
     if (outcome.kind === 'already-linked') {
       throw new TerminalJiraOperationError(
