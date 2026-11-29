@@ -133,7 +133,6 @@ export default function TeamMemberRosterTable({
           notify.error(res.error);
         } else {
           notify.success(`Role updated to ${role}`);
-          router.refresh();
         }
       } catch {
         notify.error('Failed to update role');
@@ -152,7 +151,6 @@ export default function TeamMemberRosterTable({
           notify.error(res.error);
         } else {
           notify.success(enabled ? 'Team notifications enabled' : 'Team notifications muted');
-          router.refresh();
         }
       } catch {
         notify.error('Failed to update notifications');

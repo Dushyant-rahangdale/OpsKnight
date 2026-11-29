@@ -51,6 +51,8 @@ vi.mock('@/lib/jira', () => ({
 vi.mock('@/lib/jira-concurrency', () => ({
   JIRA_PROVIDER_FENCE_MAX_WAIT_MS: 5_000,
   JIRA_PROVIDER_FENCE_TIMEOUT_MS: 40_000,
+  runJiraProviderTransaction: (work: (tx: unknown) => Promise<unknown>) => mocks.transaction(work),
+  withJiraBulkhead: (work: () => Promise<unknown>) => work(),
   acquireJiraWorkspaceProviderFence: mocks.acquireJiraWorkspaceProviderFence,
   acquireJiraActionItemLinkFence: mocks.acquireJiraActionItemLinkFence,
   acquireJiraExternalIssueLinkFence: mocks.acquireJiraExternalIssueLinkFence,
@@ -138,7 +140,13 @@ describe('durable Jira provider concurrency contract', () => {
     });
     mocks.tx.externalIssueLink.findFirst.mockImplementation(async () => {
       ownershipChecks += 1;
-      callOrder.push(ownershipChecks === 1 ? 'owner-check' : 'external-key-recheck');
+      callOrder.push(
+        ownershipChecks === 1
+          ? 'owner-check'
+          : ownershipChecks === 2
+            ? 'owner-recheck'
+            : 'external-key-recheck'
+      );
       return null;
     });
     mocks.findJiraIssueByCorrelationLabel.mockImplementation(async () => {
@@ -165,12 +173,17 @@ describe('durable Jira provider concurrency contract', () => {
     const result = await processExternalOperation('op-1');
 
     expect(result?.key).toBe('OPS-101');
+    // Jira is called between two short transactions, never inside one: the fences and the
+    // owner check run again after the call, before the link is recorded.
     expect(callOrder).toEqual([
       'workspace-fence',
       'action-item-fence',
       'owner-check',
       'reconcile-provider',
       'create-provider',
+      'workspace-fence',
+      'action-item-fence',
+      'owner-recheck',
       'external-key-fence',
       'external-key-recheck',
       'persist-link',
@@ -194,6 +207,7 @@ describe('durable Jira provider concurrency contract', () => {
 
   it('fails instead of transferring a Jira issue already owned by another entity', async () => {
     mocks.tx.externalIssueLink.findFirst
+      .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({
         id: 'link-other',
@@ -253,5 +267,22 @@ describe('durable Jira provider concurrency contract', () => {
         }),
       })
     );
+  });
+
+  it('records nothing when another own ticket won while Jira was being called', async () => {
+    mocks.tx.externalIssueLink.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ externalKey: 'OPS-7' });
+    mocks.findJiraIssueByCorrelationLabel.mockResolvedValue({
+      id: 'jira-1',
+      key: 'OPS-101',
+      url: 'https://acme.atlassian.net/browse/OPS-101',
+      status: 'To Do',
+    });
+
+    await expect(processExternalOperation('op-1')).rejects.toThrow(
+      'already linked to Jira issue OPS-7'
+    );
+    expect(mocks.tx.externalIssueLink.create).not.toHaveBeenCalled();
   });
 });

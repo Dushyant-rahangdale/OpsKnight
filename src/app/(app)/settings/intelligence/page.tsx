@@ -206,7 +206,9 @@ export default async function IntelligenceSettingsPage() {
                 'Unavailable'
               ) : !capabilities.trigramAvailable ? (
                 <ToneHint tone="elevated">
-                  pg_trgm is not installed; full-text search is used
+                  {
+                    'Matching by terms only. For better matching of typos and similar titles, ask a database administrator to run: CREATE EXTENSION pg_trgm; (search works without it).'
+                  }
                 </ToneHint>
               ) : undefined
             }

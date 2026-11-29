@@ -70,6 +70,8 @@ describe('Slack Channels API', () => {
       refreshToken: null,
       tokenExpiresAt: null,
       enterpriseId: null,
+      disconnectedAt: null,
+      restoreServiceIds: [],
       createdAt: new Date(),
       updatedAt: new Date(),
     });

@@ -116,8 +116,15 @@ export default async function IntelligenceAssistantPage({
         }
         about={
           <p>
-            Everything is set here: no environment variables. The assistant reads only what you can
-            open. Proposed changes require your confirmation and use the same permissions as the
+            Looking for a specific AI feature, such as summaries, briefings or reminders? See{' '}
+            <Link
+              href="/settings/intelligence/features"
+              className="font-medium text-foreground underline underline-offset-4"
+            >
+              AI features
+            </Link>
+            . Everything is set here: no environment variables. The assistant reads only what you
+            can open. Proposed changes require your confirmation and use the same permissions as the
             application. Usage, spend and budgets are under{' '}
             <Link
               href={intelligenceSettingsHref('evaluation', 'usage')}

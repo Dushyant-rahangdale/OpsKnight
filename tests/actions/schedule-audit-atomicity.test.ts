@@ -112,7 +112,12 @@ describe('schedule actions write the audit record in the change transaction', ()
     // The change runs inside that same transaction, so a failing audit rolls it back.
     expect(m.addScheduleLayerUser).toHaveBeenCalledWith('layer-1', 'user-2', m.tx);
     expect(m.moveScheduleLayerUser).toHaveBeenCalledWith('layer-1', 'user-2', 'up', m.tx);
-    expect(m.removeScheduleLayerUser).toHaveBeenCalledWith('layer-1', 'user-2', m.tx);
+    expect(m.removeScheduleLayerUser).toHaveBeenCalledWith(
+      'layer-1',
+      'user-2',
+      m.tx,
+      'next-handoff'
+    );
   });
 
   it('a failed audit surfaces as an error from the action, not a committed change', async () => {

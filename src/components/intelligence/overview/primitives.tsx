@@ -327,6 +327,7 @@ export function FeatureOff({
   actionLabel = 'Turn on in settings',
   icon = <PowerOff aria-hidden="true" />,
   variant = 'panel',
+  askText,
 }: {
   title: string;
   adminHint: string;
@@ -336,10 +337,12 @@ export function FeatureOff({
   /** A rendered icon element. */
   icon?: ReactNode;
   variant?: 'panel' | 'banner';
+  /** What people who cannot open the settings are told, for example who to ask. */
+  askText?: string;
 }) {
   const description = canManage
     ? adminHint
-    : 'Ask an administrator if you would like it turned on.';
+    : (askText ?? 'Ask an administrator if you would like it turned on.');
   const action = canManage ? (
     <Button
       asChild

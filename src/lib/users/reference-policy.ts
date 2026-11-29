@@ -27,6 +27,8 @@ export const USER_REFERENCE_POLICY = {
   overrides: { deactivate: 'REPORT', delete: 'BLOCK' },
   overrideReplacements: { deactivate: 'REPORT', delete: 'BLOCK' },
   layerAssignments: { deactivate: 'REPORT', delete: 'BLOCK' },
+  // Roster history: a deactivated member keeps their place and the next member covers them.
+  layerRosterMemberships: { deactivate: 'KEEP', delete: 'CASCADE' },
   policyChecks: { deactivate: 'KEEP', delete: 'SET_NULL' },
   runbooksCreated: { deactivate: 'KEEP', delete: 'SET_NULL' },
   runbookVersionsCreated: { deactivate: 'KEEP', delete: 'SET_NULL' },

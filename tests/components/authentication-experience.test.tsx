@@ -436,9 +436,13 @@ describe('enterprise authentication experience', () => {
     await waitFor(() =>
       expect(screen.getByLabelText('Saved provider configuration')).toBeEnabled()
     );
-    const savedConfigSelect = await screen.findByLabelText('Saved provider configuration', {
-      timeout: 5000,
-    });
+    const savedConfigSelect = await screen.findByLabelText(
+      'Saved provider configuration',
+      undefined,
+      {
+        timeout: 5000,
+      }
+    );
     fireEvent.change(savedConfigSelect, {
       target: { value: 'saved-defaults' },
     });

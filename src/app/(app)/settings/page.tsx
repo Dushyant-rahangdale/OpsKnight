@@ -22,6 +22,9 @@ import {
   FileLock2,
   HeartPulse,
   History,
+  Brain,
+  Sparkles,
+  Layers,
   type LucideIcon,
 } from 'lucide-react';
 import { SlackLogo, JiraLogo, MicrosoftTeamsLogo } from '@/components/common/BrandLogos';
@@ -61,6 +64,16 @@ const itemIcons = new Map<string, LucideIcon | React.ComponentType<{ className?:
   ['notifications-admin', Bell],
   ['notification-operations', Activity],
   ['notification-history', Bell],
+  ['intelligence', Brain],
+  ['intelligence-setup', Sparkles],
+  ['intelligence-noise-controls', Bell],
+  ['intelligence-services', Layers],
+  ['intelligence-assistant', Bot],
+  ['ai-features', Sparkles],
+  ['intelligence-results-spend', Activity],
+  ['squire-action-history', History],
+  ['squire-feedback', MessageSquare],
+  ['squire', Brain],
 ]);
 
 const notConnected: IntegrationStatus = { state: 'not_connected', label: 'Not connected' };

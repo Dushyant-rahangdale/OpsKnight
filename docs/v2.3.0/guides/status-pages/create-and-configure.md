@@ -48,6 +48,10 @@ The page workspace builds a public/preview snapshot from mapped services, incide
 
 Creating a page (`status_page.created`) and making a page the default (`status_page.updated`) are recorded in the [audit log](../administration/audit-logs) with the acting administrator.
 
+### How status, history and uptime are calculated
+
+Each service's current status, history bars and 30- and 90-day uptime come from its public incidents. An incident is an outage from its creation until it is resolved, whatever its status in between: a snoozed incident still shows and still counts, and snoozing an incident later never erases a past outage. This is the same rule as service uptime in Analytics. Two things never count against a public page: suppressed incidents (noise controls or a maintenance window held them, and they are never announced publicly) and maintenance. Private incidents never appear on a status page, so a service's public uptime can be higher than its uptime in Analytics.
+
 ## Verify the page
 
 Open the exact public URL in a private browser. Confirm access behavior, branding, service order/status, announcement visibility, and absence of private fields. Trigger and resolve a synthetic incident and verify the projected update.

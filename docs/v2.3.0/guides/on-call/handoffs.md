@@ -41,7 +41,11 @@ Within 60 minutes before a shift starts, the incoming responder (when not alread
 
 The **on call until** time shown on mobile, in the dashboard on-call widget and in reminder emails is the real handoff: where the rotation or the next override takes over, even when that is days away (a weekly rotation with five days left shows the end of those five days). OpsKnight looks up to a year ahead to find it.
 
-Taking a responder out of a layer, or deactivating a user who is in one, moves later handoffs to other people because the layer picks responders by position. The console previews that for the next 4 weeks before it asks you to confirm; see [Build a schedule](./build-schedule).
+Taking a responder out of a layer changes the order from the next handoff; the current shift and past shifts stay as they were. A deactivated user keeps their place and the next active responder covers their turns. The console previews the next 4 weeks before it asks you to confirm; see [Build a schedule](./build-schedule).
+
+At a handoff on a schedule used by an escalation policy, OpsKnight moves the outgoing responder's **triggered** (unacknowledged) incidents on that policy's services to the incoming responder. Each incident goes to the person now on call on the same layer the outgoing responder was on. An **acknowledged** incident is never moved: someone is working it, and acknowledging it is how you keep it. A move made at the same moment as an acknowledgement or a manual reassignment loses to it. Every move adds an assignment entry to the incident timeline and an `incident.reassigned.handoff` audit entry (from and to user, schedule). The incoming responder gets a summary of the incidents they took over, and the outgoing responder gets a notice of how many moved.
+
+At a rotation, OpsKnight moves only incidents that are still **Open** (triggered, nobody has acknowledged) from the outgoing responder to the incoming one. Acknowledged, snoozed, suppressed and resolved incidents always stay with their current assignee, so nobody loses an incident mid-mitigation. Each move adds an incident timeline entry naming the old and new assignee and the shift handoff as the reason, and an `incident.reassigned_on_handoff` audit log entry. There is no setting to turn the open-incident move off.
 
 ## Verify it worked
 

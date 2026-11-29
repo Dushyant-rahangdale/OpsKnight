@@ -30,13 +30,16 @@ import {
   effectiveIncidentEnd,
   healthAt,
   healthSegmentsToPublic,
-  serviceAvailability,
+  availabilityFromDowntime,
+  clipDowntime,
+  recordedDowntime,
 } from './availability-engine';
 import { projectPublicBranding, projectPublicPresentation } from './branding';
 import { publicUptimeGrade } from './presentation';
 import { deriveOverallPublicHealth, getWorstPublicStatus } from './status-presentation';
 import { buildBusinessHierarchy } from './business-hierarchy';
 import { buildPublicBusinessServices, expandAffectedServiceIds } from './business-services';
+import type { TimeInterval } from '@/lib/metrics/domain/interval';
 import { activeStatusOverride } from './status-override';
 import { parsePublicStatusPageSnapshot } from './public-contract-schema';
 import {
@@ -58,10 +61,16 @@ const STALE_DIRTY_FAIL_CLOSED_SECONDS = 300;
 /** Listed active incidents per snapshot; matches the largest configurable display budget. */
 const MAX_ACTIVE_SNAPSHOT_INCIDENTS = 100;
 
+/** Unresolved and publicly visible: a snoozed incident is still an outage. */
+const isActiveIncident = (status: string) =>
+  status === 'OPEN' || status === 'ACKNOWLEDGED' || status === 'SNOOZED';
+
 export type StatusPageSnapshot = PublicStatusPageSnapshot;
 
 function mapMaintenanceRows(
   rows: Array<{
+    id?: string;
+    maintenanceWindowId?: string | null;
     startDate: Date;
     endDate: Date | null;
     affectedServiceIds: unknown;
@@ -76,6 +85,8 @@ function mapMaintenanceRows(
       membersByBusinessService
     );
     return {
+      ...(item.id ? { id: item.id } : {}),
+      ...(item.maintenanceWindowId ? { maintenanceWindowId: item.maintenanceWindowId } : {}),
       startDate: item.startDate,
       endDate: item.endDate,
       affectedServiceIds: ids ?? [],
@@ -202,6 +213,8 @@ export async function buildStatusPageSnapshot(
     });
   const needsHistory = visibility.showUptimeHistory;
   const maintenanceSelect = {
+    id: true,
+    maintenanceWindowId: true,
     startDate: true,
     endDate: true,
     affectedServiceIds: true,
@@ -276,7 +289,8 @@ export async function buildStatusPageSnapshot(
       where: {
         serviceId: { in: ids },
         visibility: 'PUBLIC',
-        status: { in: ['OPEN', 'ACKNOWLEDGED'] },
+        // A snoozed incident still drives component status, so it is listed with it.
+        status: { in: ['OPEN', 'ACKNOWLEDGED', 'SNOOZED'] },
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: MAX_ACTIVE_SNAPSHOT_INCIDENTS,
@@ -292,7 +306,7 @@ export async function buildStatusPageSnapshot(
             createdAt: { lt: window.start },
             OR: [
               { resolvedAt: { gte: window.start } },
-              { resolvedAt: null, status: { in: ['OPEN', 'ACKNOWLEDGED'] } },
+              { resolvedAt: null, status: { in: ['OPEN', 'ACKNOWLEDGED', 'SNOOZED'] } },
               { resolvedAt: null, status: 'RESOLVED', updatedAt: { gte: window.start } },
             ],
           },
@@ -305,8 +319,8 @@ export async function buildStatusPageSnapshot(
     const seen = new Set(activeIncidents.map(i => i.id));
     const dedupedHistorical = historicalIncidents.filter(i => !seen.has(i.id));
     const activeFirst = (a: SnapshotIncident, b: SnapshotIncident) => {
-      const aActive = a.status === 'OPEN' || a.status === 'ACKNOWLEDGED' ? 0 : 1;
-      const bActive = b.status === 'OPEN' || b.status === 'ACKNOWLEDGED' ? 0 : 1;
+      const aActive = isActiveIncident(a.status) ? 0 : 1;
+      const bActive = isActiveIncident(b.status) ? 0 : 1;
       if (aActive !== bActive) return aActive - bActive;
       const t = b.createdAt.getTime() - a.createdAt.getTime();
       if (t !== 0) return t;
@@ -315,14 +329,14 @@ export async function buildStatusPageSnapshot(
     incidents = [...activeIncidents, ...dedupedHistorical].sort(activeFirst);
     // Trim historical overflow while preserving all active incidents
     if (incidents.length > activeIncidents.length + limits.maxIncidents) {
-      const active = incidents.filter(i => i.status === 'OPEN' || i.status === 'ACKNOWLEDGED');
-      const resolved = incidents.filter(i => !(i.status === 'OPEN' || i.status === 'ACKNOWLEDGED'));
+      const active = incidents.filter(i => isActiveIncident(i.status));
+      const resolved = incidents.filter(i => !isActiveIncident(i.status));
       incidents = [...active, ...resolved.slice(0, limits.maxIncidents)];
     }
   }
   const historyIncidentsByService =
     ids.length && needsHistory
-      ? await loadHistoryIncidentsByService(ids, earliestRequiredStart, now, db)
+      ? await loadHistoryIncidentsByService(ids, earliestRequiredStart, now, db, true)
       : emptyHistory;
   const currentMaintenanceRows = await db.statusPageAnnouncement.findMany({
     where: currentMaintenanceWhere,
@@ -384,8 +398,13 @@ export async function buildStatusPageSnapshot(
       ] as const;
     })
   );
+  const downtimeByService = new Map<string, TimeInterval[]>();
   const services = page.services.map(mapping => {
+    // Every incident counts toward uptime; the bars show only the ones that are not snoozed or suppressed.
     const serviceHistoryIncidents = historyIncidentsByService.get(mapping.serviceId) ?? [];
+    const serviceBarIncidents = serviceHistoryIncidents.filter(
+      item => item.status !== 'SNOOZED' && item.status !== 'SUPPRESSED'
+    );
     const serviceCurrentIncidents = currentIncidentsByService.get(mapping.serviceId) ?? [];
     const currentSegments = buildServiceHealthSegments({
       serviceId: mapping.serviceId,
@@ -397,7 +416,7 @@ export async function buildStatusPageSnapshot(
     const historySegments = needsHistory
       ? buildServiceHealthSegments({
           serviceId: mapping.serviceId,
-          incidents: serviceHistoryIncidents,
+          incidents: serviceBarIncidents,
           maintenance: maintenanceHistory,
           start: earliestRequiredStart,
           end: now,
@@ -417,12 +436,21 @@ export async function buildStatusPageSnapshot(
     const status = currentHealth.status;
     const statusSince =
       status === 'OPERATIONAL' ? recovered.statusSince : currentHealth.statusSince;
-    const availability30 = needsHistory
-      ? serviceAvailability(historySegments, uptimeWindowStarts.days30, now)
-      : null;
-    const availability90 = needsHistory
-      ? serviceAvailability(historySegments, uptimeWindowStarts.days90, now)
-      : null;
+    // Uptime follows the shared outage-interval rule, not the display segments (see recordedDowntime).
+    const downtime = needsHistory
+      ? recordedDowntime({
+          serviceId: mapping.serviceId,
+          incidents: serviceHistoryIncidents,
+          maintenance: maintenanceHistory,
+          start: earliestRequiredStart,
+          end: now,
+        })
+      : [];
+    downtimeByService.set(mapping.serviceId, downtime);
+    const availabilityOver = (from: Date) =>
+      availabilityFromDowntime(clipDowntime(downtime, from, now), from, now);
+    const availability30 = needsHistory ? availabilityOver(uptimeWindowStarts.days30) : null;
+    const availability90 = needsHistory ? availabilityOver(uptimeWindowStarts.days90) : null;
     const uptime30Percentage = availability30?.percentage ?? null;
     const uptime90Percentage = availability90?.percentage ?? null;
     const uptime90Grade = visibility.showMetrics
@@ -591,7 +619,8 @@ export async function buildStatusPageSnapshot(
               .map(member => member.serviceId)
               .sort((a, b) => (servicePosition.get(a) ?? 0) - (servicePosition.get(b) ?? 0)),
           })),
-          visibleServices
+          visibleServices,
+          downtimeByService
         )
       : undefined;
   // Support hierarchy between the business services listed on this page.

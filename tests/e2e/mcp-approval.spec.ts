@@ -63,13 +63,16 @@ test('remote request requires a different native reviewer and commits one recove
     code_challenge: createHash('sha256').update(verifier).digest('base64url'),
     resource: `${origin}/mcp`,
   }).toString();
-  await page.route(`${redirectUri}?**`, route =>
+  // Registration refreshes the settings tab. The OAuth client opens its own tab in the same session.
+  const consentPage = await page.context().newPage();
+  await consentPage.route(`${redirectUri}?**`, route =>
     route.fulfill({ status: 200, contentType: 'text/plain', body: 'Local callback.' })
   );
-  await page.goto(authorize.href);
-  await page.getByRole('button', { name: 'Allow', exact: true }).click();
-  await page.waitForURL(url => url.origin === new URL(redirectUri).origin);
-  const callback = new URL(page.url());
+  await consentPage.goto(authorize.href);
+  await consentPage.getByRole('button', { name: 'Allow', exact: true }).click();
+  await consentPage.waitForURL(url => url.origin === new URL(redirectUri).origin);
+  const callback = new URL(consentPage.url());
+  await consentPage.close();
   expect(callback.searchParams.get('state')).toBe(state);
   expect(callback.searchParams.get('iss')).toBe(`${origin}/oauth/mcp`);
   const exchange = await request.post('/oauth/mcp/token', {

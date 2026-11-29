@@ -61,13 +61,13 @@ async function seed() {
   });
 }
 
-async function signIn(browser: Browser, email: string): Promise<Page> {
+async function signIn(browser: Browser, email: string, destination: string): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
-  await page.goto('/login');
+  await page.goto(`/login?${new URLSearchParams({ callbackUrl: destination })}`);
   await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill(password);
   await page.locator('form button[type="submit"]').click();
-  await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 });
+  await expect(page).toHaveURL(destination, { timeout: 30_000 });
   return page;
 }
 
@@ -112,8 +112,11 @@ test.describe.serial('business services', () => {
   });
 
   test('admin: catalog → overview → status dashboard', async ({ browser }) => {
-    const page = await signIn(browser, adminEmail);
-    await page.goto(`/services/business?q=${encodeURIComponent(prefix)}`);
+    const page = await signIn(
+      browser,
+      adminEmail,
+      `/services/business?q=${encodeURIComponent(prefix)}`
+    );
     const row = page.getByRole('row', { name: `${prefix}Checkout` });
     await expect(row).toContainText(/outage|Degraded/, { timeout: 30_000 });
     await expect(row).toContainText('Tier 0');
@@ -147,8 +150,7 @@ test.describe.serial('business services', () => {
   });
 
   test('stakeholder: dashboard and overview without incident details', async ({ browser }) => {
-    const page = await signIn(browser, stakeholderEmail);
-    await page.goto('/status-dashboard');
+    const page = await signIn(browser, stakeholderEmail, '/status-dashboard');
     await expect(page.getByRole('link', { name: `${prefix}Checkout:` })).toBeVisible();
     await expect(page.getByText(incidentTitle)).toHaveCount(0);
     await page.goto(`/services/business/${businessServiceId}`);
