@@ -47,11 +47,14 @@ Every row shows its service count, for example "3 services", or how many are aff
 "1 of 3 services affected". On the expandable layout a full-width **Show services** bar under the history opens the row, and
 flips to **Hide services**. A row with active incidents shows a chip such as "1 active incident" that jumps to
 the incidents section. Technical services that are in no business service on the page appear under
-**Other services**.
+**Other services**. On the expandable layout that is one more card, closed unless one of its
+services is affected, so ungrouped services look like part of the page rather than an afterthought.
+To keep a service out of that card, add it to a business service or hide it from the page.
 
-While an incident is active, the incidents section stays above the services. A page with only
-resolved incidents lists them below the services, so a quiet history does not push the services off
-the first screen.
+Only **Active incidents** appear above the services, so an outage is the first thing a visitor
+reads. **Past incidents** (resolved ones from the last 14 days, with older ones behind **View
+incident history**) are listed below the services, so a long history never pushes the services off
+the first screen. A page with no active incident has no section above the services.
 
 With the expandable layout, **Expand groups by default (affected groups always open)** opens every
 row when the page loads. Off (the default), only affected rows start open.

@@ -99,18 +99,36 @@ same way automation rule sets are:
   captured the same way. Until a scope is captured its decisions record no version; evaluation itself is
   unaffected.
 
+## Choose what noise controls do
+
+Open **Settings, Intelligence, Noise controls**, pick **All services** or one service, and choose one of three
+cards:
+
+- **Off** changes nothing; every alert pages as before.
+- **Watch only** (SHADOW) records what would have been merged, held back or grouped, without changing
+  anything. Start here.
+- **On** applies the controls before anyone is paged.
+
+Under the cards, switch **Merge repeat alerts**, **Quiet flapping alerts** and **Group alert storms** on or off;
+**Fine-tune** under each holds its numbers. **Advanced** holds **Run before automation** and **Let dedup,
+flapping and storms touch HIGH urgency** (leave it off and high-urgency alerts always page). Select
+**Publish new version**; the page then shows the version and mode that went live, and the service's
+**Intelligence** tab shows the same mode.
+
+Choosing **On** without enough watching evidence asks you to confirm before it saves.
+
 ## Test before you turn it on
 
 _Test against history_ replays the saved controls over the last N days of alerts, read-only, and reports
 what would have been suppressed, grouped, downgraded or held, with examples. When HIGH urgency incidents
 were left alone because **Let dedup, flapping and storms touch HIGH urgency** is off, the result says how
 many. The run is recorded as an evaluation run. Use it with SHADOW to size thresholds, then turn ON per
-service. The setup checklist's **Turn on recommended** publishes SHADOW with dedup, flapping and storm
+service. **Start watching** in the [Intelligence setup guide](../../start/intelligence-in-3-minutes) publishes SHADOW with dedup, flapping and storm
 grouping enabled, so shadow mode records decisions from the start.
 
 ## KPIs and alerts
 
-The page shows alerts per incident (compression), pages avoided (applied) and what SHADOW would have
+The page shows alerts per incident (compression), pages prevented (applied) and what SHADOW would have
 avoided, downgrades and holds, the false-group rate (reversed over applied groupings) and heartbeat
 state. Metrics: `opsknight_prepaging_decisions_total{control,action,mode}`,
 `opsknight_prepaging_fail_open_total{reason}`, `opsknight_prepaging_lookups_total{route,outcome}`
