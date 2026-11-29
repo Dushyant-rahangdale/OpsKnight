@@ -31,6 +31,8 @@ export type SquireState =
   | 'error'
   | 'offline';
 
+export type SquireProp = 'none' | 'shield' | 'lantern';
+
 export interface OpsKnightSquireProps extends Omit<React.SVGProps<SVGSVGElement>, 'ref'> {
   state?: SquireState;
   variant?: 'full' | 'avatar';
@@ -40,6 +42,8 @@ export interface OpsKnightSquireProps extends Omit<React.SVGProps<SVGSVGElement>
   speed?: number;
   /** Respect the application motion preference in addition to the OS preference. */
   animated?: boolean;
+  /** Optional handheld prop attached directly to the right arm/hand rig. */
+  prop?: SquireProp;
   /** Accessible label. Pass "" to mark decorative. */
   label?: string;
 }
@@ -62,11 +66,13 @@ export function OpsKnightSquire({
   size,
   speed = 1,
   animated = true,
+  prop = 'none',
   label,
   className,
   style,
   ...rest
 }: OpsKnightSquireProps) {
+  const uid = React.useId().replace(/:/g, '');
   const px = size ?? (variant === 'avatar' ? 32 : 96);
   const dim = typeof px === 'number' ? `${px}px` : px;
   // State is a closed union; these labels are fixed application strings.
@@ -74,6 +80,7 @@ export function OpsKnightSquire({
   const a11y = label ?? LABELS[state];
   const duration = Number.isFinite(speed) && speed > 0 ? speed : 1;
   const decorative = a11y === '';
+  const activeProp = variant === 'full' ? prop : 'none';
   return (
     <svg
       viewBox={variant === 'avatar' ? '12 -3 96 92' : '0 0 120 120'}
@@ -81,6 +88,7 @@ export function OpsKnightSquire({
       className={['opsknight-squire', className].filter(Boolean).join(' ')}
       data-state={state}
       data-motion={animated ? 'on' : 'off'}
+      data-prop={activeProp}
       focusable="false"
       data-variant={variant}
       role={decorative ? undefined : 'img'}
@@ -89,6 +97,33 @@ export function OpsKnightSquire({
       style={{ width: dim, height: dim, ['--oksq-dur' as string]: duration, ...style }}
       {...rest}
     >
+      {activeProp !== 'none' && (
+        <defs>
+          <radialGradient id={`${uid}-lg`} cx="50%" cy="60%" r="60%">
+            <stop offset="0" stopColor="#fff7d6" />
+            <stop offset=".5" stopColor="#ffc25a" />
+            <stop offset="1" stopColor="#d97706" stopOpacity=".85" />
+          </radialGradient>
+          <linearGradient id={`${uid}-lm`} x1="0" x2="1">
+            <stop offset="0" stopColor="#52525b" />
+            <stop offset=".5" stopColor="#d4d4d8" />
+            <stop offset="1" stopColor="#3f3f46" />
+          </linearGradient>
+          <linearGradient id={`${uid}-sm`} x1="0" x2="1" y1="0" y2="1">
+            <stop offset="0" stopColor="#fb7185" />
+            <stop offset=".45" stopColor="#e11d48" />
+            <stop offset="1" stopColor="#881337" />
+          </linearGradient>
+          <linearGradient id={`${uid}-rim`} x1="0" x2="1">
+            <stop offset="0" stopColor="#a1a1aa" />
+            <stop offset=".5" stopColor="#f4f4f5" />
+            <stop offset="1" stopColor="#71717a" />
+          </linearGradient>
+          <clipPath id={`${uid}-sc`}>
+            <path d="M91 86 L104 90 V102 C104 111 98 117 91 120 C84 117 78 111 78 102 V90 Z" />
+          </clipPath>
+        </defs>
+      )}
       <ellipse className="oksq-shadow" cx="60" cy="117" rx="24" ry="2.6" />
       <g className="oksq-rig">
         <g className="oksq-body">
@@ -133,15 +168,138 @@ export function OpsKnightSquire({
           <ellipse className="oksq-armor" cx="39.5" cy="85" rx="8.5" ry="6.5" />
           <ellipse className="oksq-armor-shade" cx="80" cy="86" rx="9.5" ry="7.5" />
           <ellipse className="oksq-armor" cx="80.5" cy="85" rx="8.5" ry="6.5" />
-          {/* right arm (waves) */}
+          {/* right arm (waves or holds shield / lantern directly in hand) */}
           <g className="oksq-arm-r">
             <circle className="oksq-joint" cx="84" cy="90" r="4.5" />
             <rect className="oksq-armor" x="77.5" y="91" width="13" height="15" rx="6.5" />
             <g className="oksq-hand">
+              {activeProp === 'lantern' && (
+                <g className="oksq-lantern-hang">
+                  <path
+                    d="M80 110 Q84 103 88 110"
+                    fill="none"
+                    stroke="#a1a1aa"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  />
+                  <rect x="76" y="110" width="16" height="4" rx="1.5" fill={`url(#${uid}-lm)`} />
+                  <rect
+                    x="77"
+                    y="114"
+                    width="14"
+                    height="15"
+                    rx="2.5"
+                    fill={`url(#${uid}-lg)`}
+                    stroke="#b45309"
+                    strokeWidth="1"
+                  />
+                  <path
+                    className="oksq-lantern-flame"
+                    d="M84 117 C87 121 87 125 84 127 C81 125 81 121 84 117Z"
+                    fill="#fffbeb"
+                  />
+                  <rect x="76" y="129" width="16" height="4" rx="1.5" fill={`url(#${uid}-lm)`} />
+                </g>
+              )}
               <circle className="oksq-glove" cx="84" cy="108" r="6" />
               <ellipse className="oksq-glove" cx="78.6" cy="105.5" rx="2.4" ry="3.2" />
             </g>
+            {activeProp === 'shield' && (
+              <g className="oksq-shield-arm">
+                <path
+                  d="M91 86 L104 90 V102 C104 111 98 117 91 120 C84 117 78 111 78 102 V90 Z"
+                  fill={`url(#${uid}-rim)`}
+                />
+                <path
+                  d="M91 88.5 L101.5 91.8 V102 C101.5 109.5 96.5 114.5 91 117.2 C85.5 114.5 80.5 109.5 80.5 102 V91.8 Z"
+                  fill={`url(#${uid}-sm)`}
+                />
+                <path
+                  d="M91 93.5 V111 M84.5 100.5 H97.5"
+                  stroke="#fff1f2"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  opacity=".92"
+                />
+                <g clipPath={`url(#${uid}-sc)`}>
+                  <rect
+                    className="oksq-shield-shine"
+                    x="74"
+                    y="82"
+                    width="6"
+                    height="42"
+                    fill="#fff"
+                    opacity=".55"
+                  />
+                </g>
+                <path
+                  className="oksq-shield-glint g1"
+                  d="M101 87 L102.2 90 L105.2 91.2 L102.2 92.4 L101 95.4 L99.8 92.4 L96.8 91.2 L99.8 90 Z"
+                  fill="#fef08a"
+                />
+                <path
+                  className="oksq-shield-glint g2"
+                  d="M81 104 L82 106.4 L84.4 107.4 L82 108.4 L81 110.8 L80 108.4 L77.6 107.4 L80 106.4 Z"
+                  fill="#ffffff"
+                />
+              </g>
+            )}
           </g>
+          {/* left arm reaching across to buff the shield (visible only during polish pose) */}
+          {activeProp === 'shield' && (
+            <g className="oksq-polish-rig" aria-hidden="true">
+              <circle className="oksq-joint" cx="41" cy="92" r="4.5" />
+              <path
+                d="M41 92 L61 102"
+                fill="none"
+                stroke="var(--oksq-armor)"
+                strokeWidth="11.5"
+                strokeLinecap="round"
+              />
+              <path
+                d="M42 94.5 L60.5 103.5"
+                fill="none"
+                stroke="var(--oksq-armor-shade)"
+                strokeWidth="4.5"
+                strokeLinecap="round"
+              />
+              <circle className="oksq-joint" cx="61" cy="102" r="4.6" />
+              <g className="oksq-polish-forearm">
+                <path
+                  d="M61 102 L82 99"
+                  fill="none"
+                  stroke="var(--oksq-armor)"
+                  strokeWidth="10.5"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M62 104 L81.5 101"
+                  fill="none"
+                  stroke="var(--oksq-armor-shade)"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                />
+                <g className="oksq-polish-cloth">
+                  <path
+                    d="M84 95 C89 91 98 92 101 97 C103 102 98 108 90 107 C83 106 81 100 84 95 Z"
+                    fill="#fef3c7"
+                    stroke="#d97706"
+                    strokeWidth="1.4"
+                  />
+                  <path
+                    d="M87 98 Q93 96 97 101"
+                    fill="none"
+                    stroke="#f59e0b"
+                    strokeWidth="1.2"
+                    strokeLinecap="round"
+                    opacity="0.75"
+                  />
+                  <circle className="oksq-glove" cx="85" cy="98" r="5.2" />
+                  <ellipse className="oksq-glove" cx="89" cy="94.5" rx="3" ry="2.1" />
+                </g>
+              </g>
+            </g>
+          )}
         </g>
         {/* scarf */}
         <path

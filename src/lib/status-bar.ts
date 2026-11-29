@@ -11,6 +11,8 @@ export type StatusBarShift = {
 };
 
 export type MyIncidentCounts = { assigned: number; unacked: number };
+export type StatusBarSnapshot = { counts: MyIncidentCounts; health: WorkspaceHealth };
+export const STATUS_BAR_EVENT = 'opsknight:status-bar';
 
 export type ActiveMaintenance = {
   /** Distinct visible services in maintenance (bounded; see getWorkspaceHealth). */

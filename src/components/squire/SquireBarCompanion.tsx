@@ -2,55 +2,94 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CalendarClock, MessageSquareText } from 'lucide-react';
+import {
+  AlertTriangle,
+  Bell,
+  BellOff,
+  CalendarClock,
+  MessageSquareText,
+  Sparkles,
+} from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
 import OpsKnightSquire, { type SquireState } from './OpsKnightSquire';
 import { iconFor } from './SquireEmptyState';
-import { isDelivered, markDelivered, type SquireNote } from './squire-messages';
+import {
+  DEFAULT_QUICK_PROMPTS,
+  isDelivered,
+  isPatrolMuted,
+  markDelivered,
+  mutePatrols,
+  unmutePatrols,
+  type SquireBulletin,
+  type SquireNote,
+  type SquireNoteTone,
+} from './squire-messages';
 import { shortcutLabel } from './squire-voice';
 import './squire-bar.css';
 
 /**
- * Squire on duty: on desktop the assistant sleeps in the status bar's right-hand corner and, only when
- * the person has been idle for a while, does a short round of a squire's duties (keeps watch with a
- * lantern, tends the shield, and once per session offers help in a speech bubble) before going back to
- * sleep. A round never starts while the chat is open, the tab is hidden, someone is typing or working,
- * or reduced motion is requested; at most a few rounds play per session. Hovering wakes him up.
- *
- * He is also the messenger: notes (a one-time introduction, on-call heads-ups, "your answer is ready")
- * arrive in his speech bubble even with motion off; with motion he steps out to deliver them. He rests awake and
- * only dozes after a few quiet minutes, so a sleeping knight never reads as "switched off".
+ * Squire on duty: on desktop the mascot stands guard in the reserved corner of the status bar,
+ * cycles lively watchman expressions & mini-plays so he never looks static, and regularly patrols
+ * out along the bar with live operational banners (SLA risk, unacked queue, war rooms, coverage gaps).
+ * Hovering opens quick actions + inline ask; clicking or ⌘J opens full chat.
  */
 
 type Duty = 'watch' | 'polish' | 'scout' | 'message' | 'rest';
 type Pose = Duty | 'walk' | 'idle';
+type MiniPlay = 'scout' | 'polish' | 'think' | 'lantern' | 'wave';
 
-/** A round starts only after this long without pointer, key or scroll activity. */
-const IDLE_BEFORE_ROUND_MS = 30_000;
-/** Minimum gap between rounds, and the most rounds one browser session sees. */
-const ROUND_GAP_MS = 6 * 60_000;
-const MAX_ROUNDS_PER_SESSION = 3;
-const SESSION_KEY = 'opsknight.squire-bar.rounds';
+/** Delay before the first live info banner appears. */
+const PATROL_FIRST_MS = 75_000;
+/** Calm interval between live info banners (5 minutes) so banners never feel spammy. */
+const PATROL_INTERVAL_MS = 5 * 60_000;
+/** Time between resting micro-expressions/plays when idle at post. */
+const MICRO_PLAY_INTERVAL_MS = 20_000;
+/** Complete lantern patrol round runs cleanly by itself, well spaced from solo post plays. */
+const ROUND_FIRST_MS = 16_000;
+const ROUND_GAP_MS = 95_000;
+const IDLE_BEFORE_ROUND_MS = 12_000;
+/** Minimum calm breather after any finished activity before the next one begins. */
+const ACTIVITY_COOLDOWN_MS = 18_000;
 /** He dozes off after this long without activity, and wakes on the next pointer, key or scroll. */
 const DOZE_AFTER_MS = 2 * 60_000;
-/** How long a note stays up before he rolls the scroll away by himself. */
+/** How long a note or banner stays up before he rolls the scroll away by himself. */
 const NOTE_MS = 15_000;
 const INTRO_MS = 20_000;
+const BULLETIN_MS = 10_000;
+const QUICK_CLOSE_DELAY_MS = 180;
+const EMPTY_NOTES: readonly SquireNote[] = [];
+const EMPTY_BULLETINS: readonly SquireBulletin[] = [];
 
-const readRounds = () => {
-  try {
-    return Number(window.sessionStorage.getItem(SESSION_KEY)) || 0;
-  } catch {
-    return 0;
-  }
+const CALM_PLAYS: readonly MiniPlay[] = ['polish', 'think', 'wave', 'scout'];
+const ALERT_PLAYS: readonly MiniPlay[] = ['scout', 'think', 'lantern'];
+
+const TAG_TONE_CLASS: Record<SquireNoteTone, string> = {
+  critical: 'border-rose-500/40 bg-rose-500/15 text-rose-300',
+  elevated: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
+  info: 'border-sky-500/40 bg-sky-500/15 text-sky-300',
+  calm: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
 };
-const writeRounds = (value: number) => {
-  try {
-    window.sessionStorage.setItem(SESSION_KEY, String(value));
-  } catch {
-    // Storage can be blocked; rounds are then capped per page load only.
+
+const CARD_SURFACE =
+  'ok-inverse-surface relative rounded-2xl border border-border/90 bg-card/95 backdrop-blur-md text-card-foreground shadow-[0_14px_34px_-10px_rgb(0_0_0/0.55),inset_0_1px_0_rgb(255_255_255/0.05)]';
+
+function NoteToneIcon({ note }: { note: SquireNote }) {
+  if (note.tone === 'critical' || note.tone === 'elevated') {
+    return (
+      <AlertTriangle
+        className={`mt-0.5 size-4 shrink-0 ${note.tone === 'critical' ? 'text-rose-400' : 'text-amber-400'}`}
+        aria-hidden="true"
+      />
+    );
   }
-};
+  if (note.tone === 'calm') {
+    return <Sparkles className="mt-0.5 size-4 shrink-0 text-emerald-400" aria-hidden="true" />;
+  }
+  if (note.id.startsWith('ready:') || note.tag) {
+    return <MessageSquareText className="mt-0.5 size-4 shrink-0 text-sky-400" aria-hidden="true" />;
+  }
+  return <CalendarClock className="mt-0.5 size-4 shrink-0 text-rose-400" aria-hidden="true" />;
+}
 
 export default function SquireBarCompanion({
   name,
@@ -59,8 +98,11 @@ export default function SquireBarCompanion({
   onAsk,
   launcherState,
   animated,
-  notes = [],
+  notes = EMPTY_NOTES,
+  bulletins = EMPTY_BULLETINS,
   unread = false,
+  readyCount = 0,
+  quickPrompts = DEFAULT_QUICK_PROMPTS,
   statusLabel,
 }: {
   name: string;
@@ -75,8 +117,14 @@ export default function SquireBarCompanion({
   animated: boolean;
   /** Notes to deliver, most important first; each is shown once (see squire-messages). */
   notes?: readonly SquireNote[];
+  /** Live operational bulletins delivered periodically on patrol walks. */
+  bulletins?: readonly SquireBulletin[];
   /** An answer finished while the chat was closed. */
   unread?: boolean;
+  /** Number of completed background answers waiting to be read. */
+  readyCount?: number;
+  /** Up to 3 context-aware 1-click prompts shown in the hover quick menu. */
+  quickPrompts?: readonly string[];
   /** What the assistant is doing, for the hover title. */
   statusLabel?: string;
 }) {
@@ -94,12 +142,24 @@ export default function SquireBarCompanion({
   const [lantern, setLantern] = useState(false);
   const [shield, setShield] = useState(true);
   const [awake, setAwake] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [patrolMuted, setPatrolMuted] = useState(false);
+  const mountedAt = useRef(0);
   const lastActivity = useRef(0);
   const lastRound = useRef(0);
+  const lastPatrolAt = useRef(0);
+  const lastPlayAt = useRef(0);
+  const roundIdx = useRef(0);
+  const playIdx = useRef(0);
+  const bulletinIdx = useRef(0);
   const xRef = useRef<number | null>(null);
   const busy = useRef(false);
   const cancelled = useRef(false);
   const stageRef = useRef<HTMLDivElement>(null);
+  const actorRef = useRef<HTMLButtonElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const quickRef = useRef<HTMLDivElement>(null);
+  const quickCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The note's clock stops while the pointer or focus is on it; "Got it" ends it at once.
   const holding = useRef(false);
   const ended = useRef(false);
@@ -137,8 +197,8 @@ export default function SquireBarCompanion({
     };
   }, []);
 
-  // Home is the bar's right-hand corner.
-  const home = bar ? bar.right - 56 : null;
+  // Home sits cleanly inside the reserved right-hand corner of the status bar.
+  const home = bar ? bar.right - 60 : null;
   /** Snap to the post without walking (used when a round is cut short). */
   const snapHome = useCallback(() => {
     if (home === null) return;
@@ -155,7 +215,7 @@ export default function SquireBarCompanion({
   }, [home]);
 
   const motionAllowed = useCallback(
-    () => animated && !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    () => animated && !(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false),
     [animated]
   );
 
@@ -168,7 +228,7 @@ export default function SquireBarCompanion({
       stageRef.current?.classList.add('crouch');
       await wait(150);
       stageRef.current?.classList.remove('crouch');
-      const ms = Math.max(700, distance * (hurry ? 5 : 9));
+      const ms = Math.max(1200, distance * (hurry ? 9 : 13));
       setWalkMs(ms);
       setPose('walk');
       if (hurry) stageRef.current?.classList.add('hurry');
@@ -183,95 +243,157 @@ export default function SquireBarCompanion({
     [wait]
   );
 
+  const clearQuickTimer = useCallback(() => {
+    if (quickCloseTimer.current !== null) {
+      clearTimeout(quickCloseTimer.current);
+      quickCloseTimer.current = null;
+    }
+  }, []);
+
+  const openQuickMenu = useCallback(() => {
+    clearQuickTimer();
+    setPatrolMuted(isPatrolMuted());
+    setQuickOpen(true);
+  }, [clearQuickTimer]);
+
+  const scheduleQuickClose = useCallback(() => {
+    clearQuickTimer();
+    quickCloseTimer.current = setTimeout(() => {
+      if (!quickRef.current?.contains(document.activeElement)) setQuickOpen(false);
+    }, QUICK_CLOSE_DELAY_MS);
+  }, [clearQuickTimer]);
+
+  useEffect(() => () => clearQuickTimer(), [clearQuickTimer]);
+
   const round = useCallback(async () => {
     if (busy.current || !bar || home === null) return;
     const typing = document.activeElement?.matches(
       'input, textarea, select, [contenteditable="true"]'
     );
-    if (open || document.hidden || typing || !motionAllowed()) return;
-    const rounds = readRounds();
-    if (rounds >= MAX_ROUNDS_PER_SESSION) return;
+    if (open || document.hidden || typing || quickOpen || !motionAllowed()) return;
     busy.current = true;
     cancelled.current = false;
     lastRound.current = Date.now();
-    writeRounds(rounds + 1);
     const stop = () => cancelled.current;
     // He keeps to the right-hand part of the bar, away from the on-call and work items on the left.
     const at = (fraction: number) => bar.left + bar.width * fraction;
     try {
-      // Keep watch: a short walk with the lantern.
+      // Complete lantern patrol round: walk out, pause to keep watch, return to post with lantern.
+      const lookout = at(roundIdx.current % 2 === 0 ? 0.72 : 0.78);
+      roundIdx.current += 1;
       setShield(false);
       setLantern(true);
       setMood('listening');
-      await walkTo(at(0.72));
+      await walkTo(lookout);
       if (stop()) return;
-      await wait(700);
-      setLantern(false);
-      // Tend the shield until it gleams.
-      setFacing('right');
-      setShield(true);
-      setPose('polish');
-      setMood('idle');
-      await wait(2200);
+      setPose('watch');
+      await wait(4_600);
       if (stop()) return;
-      setMood('success');
-      setPose('idle');
-      await wait(900);
-      if (stop()) return;
-      // The first round of a session also brings a message offering help.
-      if (rounds === 0) {
-        setNote(null);
-        // Shield down while he talks, so the wave reads.
-        setShield(false);
-        setPose('message');
-        setMood('greeting');
-        setScrollOpen(true);
-        await wait(5000);
-        setScrollOpen(false);
-      }
+      if (home !== null) await walkTo(home);
     } finally {
-      setLantern(false);
-      setScrollOpen(false);
-      setMood('idle');
       // Cut short (the chat opened): straight back to the post, no walk while the chat is open.
       if (cancelled.current) snapHome();
-      else if (home !== null) await walkTo(home);
+      setLantern(false);
+      setScrollOpen(false);
       setFacing('right');
       setShield(true);
       setPose('rest');
       setMood('idle');
+      const doneAt = Date.now();
+      lastRound.current = doneAt;
+      lastPlayAt.current = doneAt;
       busy.current = false;
     }
-  }, [bar, home, open, motionAllowed, walkTo, wait, snapHome]);
+  }, [bar, home, open, quickOpen, motionAllowed, walkTo, wait, snapHome]);
 
-  /** Carry one note: step out (with motion), show the bubble, wait for a reply or the timeout, return. */
+  /** Rotate lively watchman expressions & mini-plays at his post so he never looks static. */
+  const playAtPost = useCallback(async () => {
+    if (busy.current || !bar || home === null) return;
+    if (open || document.hidden || dozing || awake || quickOpen || !motionAllowed()) return;
+    if (notes.some(item => !isDelivered(item))) return;
+    const pool = launcherState === 'alert' ? ALERT_PLAYS : CALM_PLAYS;
+    const kind = pool[playIdx.current % pool.length] ?? 'scout';
+    playIdx.current += 1;
+    busy.current = true;
+    cancelled.current = false;
+    try {
+      if (kind === 'scout') {
+        setShield(false);
+        setPose('scout');
+        setMood(launcherState === 'alert' ? 'alert' : 'listening');
+        await wait(4000);
+      } else if (kind === 'polish') {
+        setFacing('right');
+        setShield(true);
+        setPose('polish');
+        setMood('success');
+        await wait(6000);
+      } else if (kind === 'think') {
+        setShield(true);
+        setPose('idle');
+        setMood('thinking');
+        await wait(4000);
+      } else if (kind === 'lantern') {
+        setShield(false);
+        setLantern(true);
+        setPose('watch');
+        setMood(launcherState === 'alert' ? 'alert' : 'listening');
+        await wait(5200);
+      } else {
+        setShield(false);
+        setPose('message');
+        setMood('greeting');
+        await wait(2800);
+      }
+    } finally {
+      setLantern(false);
+      setFacing('right');
+      setShield(true);
+      setPose('rest');
+      setMood('idle');
+      lastPlayAt.current = Date.now();
+      busy.current = false;
+    }
+  }, [bar, home, open, dozing, awake, quickOpen, motionAllowed, notes, launcherState, wait]);
+
+  /** Carry one note or patrol bulletin: step out (with motion), show the banner, wait for reply or timeout, return. */
   const deliver = useCallback(
     async (next: SquireNote) => {
       if (busy.current || home === null || open) return false;
+      const isBulletin = Boolean(next.tag);
       busy.current = true;
       cancelled.current = false;
       ended.current = false;
       setDozing(false);
       try {
-        setMood('greeting');
+        setMood(next.mood ?? 'greeting');
         if (motionAllowed()) {
-          await walkTo(home - 64, true);
+          const carryLantern = next.tone === 'critical' || next.tone === 'elevated';
+          setShield(!carryLantern);
+          setLantern(carryLantern);
+          const patrolX =
+            isBulletin && bar ? Math.max(bar.left + bar.width * 0.62, home - 92) : home - 64;
+          await walkTo(patrolX, next.tone === 'critical' || !isBulletin);
           if (cancelled.current) return true;
           setFacing('right');
         }
         setNote(next);
+        setLantern(false);
         setShield(false);
         setPose('message');
+        clearQuickTimer();
+        setQuickOpen(false);
         setScrollOpen(true);
-        // Delivered only once it is on screen; a note cut short on the way is offered again.
-        markDelivered(next);
-        let left = next.id === 'intro' ? INTRO_MS : NOTE_MS;
+        // Fixed notes persist delivery; rotating bulletins cycle cleanly on patrol intervals.
+        if (!isBulletin) markDelivered(next);
+        let left = next.id === 'intro' ? INTRO_MS : isBulletin ? BULLETIN_MS : NOTE_MS;
         while (left > 0 && !ended.current && !cancelled.current) {
           const started = Date.now();
           await wait(Math.min(left, 250));
           if (!holding.current) left -= Date.now() - started;
         }
       } finally {
+        setLantern(false);
         setScrollOpen(false);
         setMood('idle');
         if (cancelled.current) snapHome();
@@ -280,11 +402,14 @@ export default function SquireBarCompanion({
         setShield(true);
         setPose('rest');
         busy.current = false;
-        setNoteTick(tick => tick + 1);
+        const now = Date.now();
+        lastPatrolAt.current = now;
+        lastPlayAt.current = now;
+        if (!isBulletin) setNoteTick(tick => tick + 1);
       }
       return true;
     },
-    [home, open, motionAllowed, walkTo, wait, snapHome]
+    [bar, home, open, motionAllowed, walkTo, wait, snapHome, clearQuickTimer]
   );
 
   /** Roll the scroll away now: ends the current wait, so he walks back as after a timeout. */
@@ -292,6 +417,26 @@ export default function SquireBarCompanion({
     ended.current = true;
     for (const done of [...waiters.current]) done();
   }, []);
+
+  /** Mute periodic patrol banners for a shift (4h) while keeping answers and on-call reminders active. */
+  const snoozePatrol = useCallback(() => {
+    mutePatrols();
+    setPatrolMuted(true);
+    dismiss();
+  }, [dismiss]);
+
+  useEffect(() => {
+    if (!scrollOpen || open) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      const focusedInside = scrollRef.current?.contains(document.activeElement) ?? false;
+      if (!focusedInside && document.querySelector('[role="dialog"]')) return;
+      dismiss();
+      if (focusedInside) actorRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [scrollOpen, open, dismiss]);
 
   // The first note still waiting is delivered after a short pause; hidden tabs and running rounds retry.
   useEffect(() => {
@@ -314,10 +459,15 @@ export default function SquireBarCompanion({
     };
   }, [bar, home, open, notes, deliver, noteTick]);
 
-  // Rounds start only when the person is idle, and never more often than ROUND_GAP_MS.
+  // Regular watchman patrols with important live banners, plus resting multi-expression plays.
   useEffect(() => {
     if (!bar) return;
-    lastActivity.current = Date.now();
+    const nowInit = Date.now();
+    if (!mountedAt.current) {
+      mountedAt.current = nowInit;
+      lastPlayAt.current = nowInit;
+      lastActivity.current = nowInit;
+    }
     const touch = () => {
       lastActivity.current = Date.now();
       setDozing(false);
@@ -327,170 +477,172 @@ export default function SquireBarCompanion({
       window.addEventListener(event, touch, { passive: true, capture: true });
     const check = setInterval(() => {
       const now = Date.now();
-      if (!busy.current && now - lastActivity.current >= DOZE_AFTER_MS) setDozing(true);
-      if (now - lastActivity.current < IDLE_BEFORE_ROUND_MS) return;
-      if (lastRound.current && now - lastRound.current < ROUND_GAP_MS) return;
-      void round();
+      const shouldDoze = launcherState === 'idle' && now - lastActivity.current >= DOZE_AFTER_MS;
+      if (!busy.current && shouldDoze) {
+        setDozing(true);
+      }
+      if (busy.current || open || document.hidden || quickOpen) return;
+      if (notes.some(item => !isDelivered(item))) return;
+
+      const patrolDue = lastPatrolAt.current
+        ? now - lastPatrolAt.current >= PATROL_INTERVAL_MS
+        : now - mountedAt.current >= PATROL_FIRST_MS;
+
+      if (bulletins.length > 0 && patrolDue && !isPatrolMuted(now)) {
+        const nextBulletin = bulletins[bulletinIdx.current % bulletins.length];
+        if (
+          nextBulletin &&
+          (!shouldDoze || nextBulletin.tone === 'critical' || nextBulletin.tone === 'elevated')
+        ) {
+          bulletinIdx.current += 1;
+          void deliver({ ...nextBulletin, keep: 'page', dismissLabel: 'Got it' });
+          return;
+        }
+      }
+
+      if (!motionAllowed() || dozing || shouldDoze) return;
+
+      const cooldownClear = now - lastPlayAt.current >= ACTIVITY_COOLDOWN_MS;
+      const roundDue = lastRound.current
+        ? now - lastRound.current >= ROUND_GAP_MS
+        : now - mountedAt.current >= ROUND_FIRST_MS;
+      if (cooldownClear && now - lastActivity.current >= IDLE_BEFORE_ROUND_MS && roundDue) {
+        void round();
+        return;
+      }
+
+      if (!awake && now - lastPlayAt.current >= MICRO_PLAY_INTERVAL_MS) {
+        void playAtPost();
+      }
     }, 5_000);
     return () => {
       clearInterval(check);
       for (const event of events) window.removeEventListener(event, touch, { capture: true });
     };
-  }, [bar, round]);
+  }, [
+    bar,
+    open,
+    quickOpen,
+    dozing,
+    awake,
+    launcherState,
+    notes,
+    bulletins,
+    deliver,
+    round,
+    playAtPost,
+    motionAllowed,
+  ]);
 
   // Opening the chat cuts the round short at once: props away, scroll closed, back at his post.
   useEffect(() => {
-    if (!open || !busy.current) return;
-    cancelled.current = true;
-    for (const done of [...waiters.current]) done();
-    setScrollOpen(false);
-    setLantern(false);
-    snapHome();
-  }, [open, snapHome]);
+    if (!open) return;
+    clearQuickTimer();
+    const resetQuick = setTimeout(() => setQuickOpen(false), 0);
+    if (busy.current) {
+      cancelled.current = true;
+      for (const done of [...waiters.current]) done();
+      setScrollOpen(false);
+      setLantern(false);
+      snapHome();
+    }
+    return () => clearTimeout(resetQuick);
+  }, [open, snapHome, clearQuickTimer]);
 
   if (!bar || x === null) return null;
 
-  // The launcher's own state wins: answering, offline, or an incident that needs attention.
-  const resting = pose === 'rest' && !open && launcherState === 'idle';
-  const shownState: SquireState =
-    open || launcherState !== 'idle'
-      ? launcherState === 'idle'
-        ? 'listening'
-        : launcherState
-      : resting
-        ? dozing && !awake
+  // Answering/offline freezes him at his post; alert keeps him awake while still letting patrols & plays run.
+  const locked = open || (launcherState !== 'idle' && launcherState !== 'alert');
+  const resting = pose === 'rest' && !locked;
+  const shownState: SquireState = locked
+    ? launcherState === 'idle'
+      ? 'listening'
+      : launcherState
+    : resting
+      ? launcherState === 'alert'
+        ? 'alert'
+        : dozing && !awake
           ? 'offline'
           : 'idle'
-        : mood;
-  const shownPose: Pose = open || launcherState !== 'idle' ? 'idle' : pose;
+      : mood;
+  const shownPose: Pose = locked ? 'idle' : pose;
+  const showQuick = quickOpen && !open && !scrollOpen;
+  const prompts = (quickPrompts.length > 0 ? quickPrompts : DEFAULT_QUICK_PROMPTS).slice(0, 3);
+  const actorLabel =
+    readyCount > 0
+      ? `Ask ${name}, ${readyCount} answer${readyCount === 1 ? '' : 's'} ready`
+      : unread
+        ? `Ask ${name}, an answer is ready`
+        : launcherState === 'alert'
+          ? `Ask ${name}, urgent incident open`
+          : `Ask ${name}`;
+
+  const submitQuick = (question: string) => {
+    clearQuickTimer();
+    setQuickOpen(false);
+    if (onAsk) onAsk(question);
+    else onOpen();
+  };
 
   return (
     <>
       <div
         className={`sqbar-glow${lantern ? ' on' : ''}`}
-        style={{ transform: `translateX(${x - 66}px)`, transitionDuration: `${walkMs}ms` }}
+        style={{ transform: `translateX(${x - 44}px)`, transitionDuration: `${walkMs}ms` }}
         aria-hidden="true"
       />
       <div
         ref={stageRef}
-        className={`sqbar-stage pose-${shownPose} face-${facing}${lantern ? ' lit' : ''}${resting && awake ? ' awake' : ''}${resting && dozing && !awake ? ' dozing' : ''}`}
+        className={`sqbar-stage pose-${shownPose} face-${facing} state-${shownState}${lantern ? ' lit' : ''}${resting && awake ? ' awake' : ''}${resting && launcherState === 'idle' && dozing && !awake ? ' dozing' : ''}`}
         style={{ transform: `translateX(${x}px)`, transitionDuration: `${walkMs}ms` }}
       >
         <button
+          ref={actorRef}
           type="button"
           className="sqbar-actor"
-          onClick={onOpen}
-          onPointerEnter={() => setAwake(true)}
-          onPointerLeave={() => setAwake(false)}
+          onClick={() => {
+            clearQuickTimer();
+            setQuickOpen(false);
+            onOpen();
+          }}
+          onPointerEnter={event => {
+            setAwake(true);
+            if (event.pointerType !== 'touch' && !open && !scrollOpen) openQuickMenu();
+          }}
+          onPointerLeave={() => {
+            setAwake(false);
+            scheduleQuickClose();
+          }}
           onFocus={() => setAwake(true)}
           onBlur={() => setAwake(false)}
-          aria-label={unread ? `Ask ${name}, an answer is ready` : `Ask ${name}`}
+          aria-label={actorLabel}
           title={`${statusLabel ? `${name}: ${statusLabel}` : `Ask ${name}`} · ${shortcutLabel()}`}
         >
-          {unread && <span className="sqbar-dot" aria-hidden="true" />}
           <span className="sqbar-contact" aria-hidden="true" />
           <OpsKnightSquire
             state={shownState}
             variant="full"
-            size={44}
+            size={48}
             animated={animated}
+            prop={lantern ? 'lantern' : shield ? 'shield' : 'none'}
             label=""
             aria-hidden="true"
           />
-          <svg
-            className={`sqbar-prop sqbar-lantern${lantern ? ' on' : ''}`}
-            viewBox="0 0 16 24"
-            aria-hidden="true"
-          >
-            <defs>
-              <radialGradient id="sqbar-lg" cx="50%" cy="60%" r="60%">
-                <stop offset="0" stopColor="#fff7d6" />
-                <stop offset=".5" stopColor="#ffc25a" />
-                <stop offset="1" stopColor="#d97706" stopOpacity=".8" />
-              </radialGradient>
-              <linearGradient id="sqbar-lm" x1="0" x2="1">
-                <stop offset="0" stopColor="#52525b" />
-                <stop offset=".5" stopColor="#d4d4d8" />
-                <stop offset="1" stopColor="#3f3f46" />
-              </linearGradient>
-            </defs>
-            <path d="M5 4 Q8 0 11 4" fill="none" stroke="#71717a" strokeWidth="1.3" />
-            <rect x="3" y="4" width="10" height="3" rx="1" fill="url(#sqbar-lm)" />
-            <rect
-              x="3.5"
-              y="7"
-              width="9"
-              height="12"
-              rx="2"
-              fill="url(#sqbar-lg)"
-              stroke="#a16207"
-              strokeWidth=".6"
-            />
-            <path
-              className="sqbar-flame"
-              d="M8 9 C10 12 10 15 8 17 C6 15 6 12 8 9Z"
-              fill="#fff4c2"
-            />
-            <rect x="3" y="19" width="10" height="3" rx="1" fill="url(#sqbar-lm)" />
-          </svg>
-          <svg
-            className={`sqbar-prop sqbar-shield${shield ? ' on' : ''}`}
-            viewBox="0 0 24 28"
-            aria-hidden="true"
-          >
-            <defs>
-              <linearGradient id="sqbar-sm" x1="0" x2="1" y1="0" y2="1">
-                <stop offset="0" stopColor="#fb7185" />
-                <stop offset=".45" stopColor="#e11d48" />
-                <stop offset="1" stopColor="#881337" />
-              </linearGradient>
-              <linearGradient id="sqbar-rim" x1="0" x2="1">
-                <stop offset="0" stopColor="#a1a1aa" />
-                <stop offset=".5" stopColor="#f4f4f5" />
-                <stop offset="1" stopColor="#71717a" />
-              </linearGradient>
-              <clipPath id="sqbar-sc">
-                <path d="M12 1 L22 4 V13 C22 20 17 24.5 12 27 C7 24.5 2 20 2 13 V4 Z" />
-              </clipPath>
-            </defs>
-            <path
-              d="M12 1 L22 4 V13 C22 20 17 24.5 12 27 C7 24.5 2 20 2 13 V4 Z"
-              fill="url(#sqbar-rim)"
-            />
-            <path
-              d="M12 3 L20 5.5 V13 C20 18.8 16 22.6 12 24.8 C8 22.6 4 18.8 4 13 V5.5 Z"
-              fill="url(#sqbar-sm)"
-            />
-            <path
-              d="M12 7 V20 M7 12 H17"
-              stroke="#fff1f2"
-              strokeWidth="2"
-              strokeLinecap="round"
-              opacity=".9"
-            />
-            <g clipPath="url(#sqbar-sc)">
-              <rect
-                className="sqbar-shine"
-                x="2"
-                y="-4"
-                width="5"
-                height="36"
-                fill="#fff"
-                opacity=".55"
-              />
-            </g>
-          </svg>
-          <span className="sqbar-cloth" aria-hidden="true" />
-          <span className="sqbar-zz" aria-hidden="true">
-            z
-          </span>
         </button>
+        {readyCount > 0 ? (
+          <span data-testid="squire-bar-ready-badge" className="sqbar-badge" aria-hidden="true">
+            {readyCount}
+          </span>
+        ) : (
+          unread && <span className="sqbar-dot" aria-hidden="true" />
+        )}
       </div>
       {/* Always mounted, so screen readers hear each note when it arrives. */}
       <p role="status" className="sr-only">
         {scrollOpen && note ? [note.title, note.text].filter(Boolean).join('. ') : ''}
       </p>
       <div
+        ref={scrollRef}
         className={`sqbar-scroll${scrollOpen ? ' open' : ''}${animated ? '' : ' still'}`}
         aria-hidden={!scrollOpen}
         // A note waits while the pointer or focus is on it (WCAG 2.2.1), so it is never timed out mid-read.
@@ -499,24 +651,24 @@ export default function SquireBarCompanion({
         onFocus={() => (holding.current = true)}
         onBlur={() => (holding.current = false)}
         // The bubble ends just past his right edge, so its tail points at him and it stays on the bar.
-        style={{ transform: `translateX(${x + 50}px) translateX(-100%)` }}
+        style={{ transform: `translateX(${x + 52}px) translateX(-100%)` }}
       >
         <div
-          className={`sqbar-bubble ok-inverse-surface relative ${note?.asks ? 'w-76' : 'w-max max-w-76'} rounded-2xl border border-border bg-card px-4 pb-3 pt-5 text-card-foreground shadow-[0_18px_40px_-12px_rgb(0_0_0/0.55)]`}
+          className={`sqbar-bubble ${CARD_SURFACE} ${note?.asks ? 'w-72 pt-4' : note ? 'w-max max-w-72 pt-3.5' : 'w-max max-w-72 pt-4'} px-3.5 pb-2.5`}
         >
-          {/* His pennant: the one heraldic touch, in his plume's crimson. */}
-          <span className="sqbar-pennant absolute -top-3 left-4 font-display text-xs font-semibold text-white">
+          {/* Trimmer heraldic pennant: Squire's signature touch without excess top whitespace. */}
+          <span className="sqbar-pennant absolute -top-2.5 left-3.5 font-display font-semibold text-white">
             {name}
           </span>
           <span
             aria-hidden="true"
-            className="absolute -bottom-[7px] right-[22px] size-3 rotate-45 border-b border-r border-border bg-card"
+            className="absolute -bottom-[7px] right-[24px] size-3 rotate-45 border-b border-r border-border/90 bg-card/95"
           />
           {note?.asks ? (
             <>
-              <p className="font-display text-base font-semibold leading-6">{note.title}</p>
-              <p className="mt-0.5 text-sm leading-5 text-muted-foreground">{note.text}</p>
-              <ul className="-mx-2 mt-2.5 space-y-0.5">
+              <p className="font-display text-[15px] font-semibold leading-5">{note.title}</p>
+              <p className="mt-0.5 text-[13px] leading-[1.35] text-muted-foreground">{note.text}</p>
+              <ul className="-mx-1.5 mt-2 space-y-0.5">
                 {note.asks.map(question => {
                   const Icon = iconFor(question);
                   return (
@@ -525,7 +677,7 @@ export default function SquireBarCompanion({
                         type="button"
                         onClick={() => onAsk?.(question)}
                         tabIndex={scrollOpen ? 0 : -1}
-                        className="flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                        className="flex min-h-8 w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-[13px] transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
                       >
                         <Icon className="size-4 shrink-0 text-rose-400" aria-hidden="true" />
                         {question}
@@ -534,9 +686,9 @@ export default function SquireBarCompanion({
                   );
                 })}
               </ul>
-              <div className="mt-2.5 flex items-center justify-between border-t border-border pt-2.5">
-                <span className="text-xs text-muted-foreground">
-                  <kbd className="rounded border border-border px-1 font-sans">
+              <div className="mt-2 flex items-center justify-between border-t border-border/70 pt-2">
+                <span className="text-[11px] text-muted-foreground">
+                  <kbd className="rounded border border-border/80 bg-background/60 px-1 font-sans text-[10px]">
                     {shortcutLabel()}
                   </kbd>{' '}
                   opens me anywhere
@@ -545,6 +697,7 @@ export default function SquireBarCompanion({
                   type="button"
                   size="sm"
                   variant="ghost"
+                  className="h-7 px-2 text-xs"
                   onClick={dismiss}
                   tabIndex={scrollOpen ? 0 : -1}
                 >
@@ -554,43 +707,87 @@ export default function SquireBarCompanion({
             </>
           ) : note ? (
             <>
-              <p className="flex gap-2.5 text-sm leading-5">
-                {note.id.startsWith('ready:') ? (
-                  <MessageSquareText
-                    className="mt-0.5 size-4 shrink-0 text-rose-400"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <CalendarClock
-                    className="mt-0.5 size-4 shrink-0 text-rose-400"
-                    aria-hidden="true"
-                  />
-                )}
+              {note.tag && (
+                <div className="-mt-0.5 mb-1.5 flex min-h-4 items-center justify-end gap-1.5 pl-16">
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold leading-none ${TAG_TONE_CLASS[note.tone ?? 'info']}`}
+                  >
+                    {note.tag}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={snoozePatrol}
+                    tabIndex={scrollOpen ? 0 : -1}
+                    aria-label="Mute patrol banners"
+                    title="Mute patrol banners for 4 hours"
+                    className="-mr-1 inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    <BellOff className="size-3" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+              <p className="flex items-start gap-2.5 text-[13px] leading-[1.45]">
+                <NoteToneIcon note={note} />
                 <span>{note.text}</span>
               </p>
-              <div className="mt-3 flex justify-end gap-2">
+              <div className="mt-2 flex items-center justify-end gap-1.5">
                 <Button
                   type="button"
                   size="sm"
                   variant="ghost"
+                  className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
                   onClick={dismiss}
                   tabIndex={scrollOpen ? 0 : -1}
                 >
                   {note.dismissLabel}
                 </Button>
                 {note.action &&
-                  ('open' in note.action ? (
+                  ('ask' in note.action ? (
+                    <>
+                      {note.action.href && (
+                        <Link
+                          href={note.action.href}
+                          prefetch={false}
+                          onClick={dismiss}
+                          tabIndex={scrollOpen ? 0 : -1}
+                          className="inline-flex h-7 items-center rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                        >
+                          {note.action.hrefLabel ?? 'Open'}
+                        </Link>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        className="h-7 px-2.5 text-xs"
+                        onClick={() => {
+                          const question =
+                            note.action && 'ask' in note.action ? note.action.ask : '';
+                          dismiss();
+                          if (question) onAsk?.(question);
+                          else onOpen();
+                        }}
+                        tabIndex={scrollOpen ? 0 : -1}
+                      >
+                        {note.action.label}
+                      </Button>
+                    </>
+                  ) : 'open' in note.action ? (
                     <Button
                       type="button"
                       size="sm"
                       variant="secondary"
-                      onClick={onOpen}
+                      className="h-7 px-2.5 text-xs"
+                      onClick={() => {
+                        dismiss();
+                        onOpen();
+                      }}
                       tabIndex={scrollOpen ? 0 : -1}
                     >
                       {note.action.label}
                     </Button>
                   ) : (
-                    <Button asChild size="sm" variant="secondary">
+                    <Button asChild size="sm" variant="secondary" className="h-7 px-2.5 text-xs">
                       <Link
                         href={note.action.href}
                         prefetch={false}
@@ -608,13 +805,95 @@ export default function SquireBarCompanion({
               type="button"
               onClick={onOpen}
               tabIndex={scrollOpen ? 0 : -1}
-              className="block w-full rounded-lg text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring"
+              className="block w-full rounded-lg text-left text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-ring"
             >
               Need a hand? Ask me anything.
             </button>
           )}
         </div>
       </div>
+      {showQuick && (
+        <div
+          ref={quickRef}
+          role="region"
+          aria-label={`Quick actions for ${name}`}
+          className={`sqbar-quick${animated ? '' : ' still'}`}
+          onPointerEnter={openQuickMenu}
+          onPointerLeave={scheduleQuickClose}
+          onFocus={clearQuickTimer}
+          onBlur={event => {
+            if (!event.currentTarget.contains(event.relatedTarget)) scheduleQuickClose();
+          }}
+          onKeyDown={event => {
+            if (event.key === 'Escape') {
+              event.stopPropagation();
+              clearQuickTimer();
+              setQuickOpen(false);
+              actorRef.current?.focus();
+            }
+          }}
+          style={{ transform: `translateX(${x + 52}px) translateX(-100%)` }}
+        >
+          <div className={`sqbar-quick-card ${CARD_SURFACE} w-max min-w-52 max-w-64 p-1.5`}>
+            <span
+              aria-hidden="true"
+              className="absolute -bottom-[7px] right-[24px] size-3 rotate-45 border-b border-r border-border/90 bg-card/95"
+            />
+            <div className="mb-1 flex items-center justify-between gap-2 border-b border-border/60 px-2 pb-1 pt-0.5 text-[11px] text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5 font-medium text-foreground/90">
+                <span className="size-1.5 rounded-full bg-rose-500" aria-hidden="true" />
+                Ask {name}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (patrolMuted) {
+                      unmutePatrols();
+                      setPatrolMuted(false);
+                    } else {
+                      mutePatrols();
+                      setPatrolMuted(true);
+                    }
+                  }}
+                  aria-label={patrolMuted ? 'Unmute patrol banners' : 'Mute patrol banners'}
+                  title={patrolMuted ? 'Resume patrol banners' : 'Mute patrol banners for 4 hours'}
+                  className={`inline-flex h-4 items-center gap-1 rounded px-1 text-[10px] transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring ${patrolMuted ? 'bg-amber-500/15 text-amber-300' : 'text-muted-foreground'}`}
+                >
+                  {patrolMuted ? (
+                    <>
+                      <Bell className="size-2.5" aria-hidden="true" />
+                      <span>Muted</span>
+                    </>
+                  ) : (
+                    <BellOff className="size-2.5" aria-hidden="true" />
+                  )}
+                </button>
+                <kbd className="rounded border border-border/80 bg-background/60 px-1 font-sans text-[10px]">
+                  {shortcutLabel()}
+                </kbd>
+              </span>
+            </div>
+            <ul className="space-y-0.5">
+              {prompts.map(question => {
+                const Icon = iconFor(question);
+                return (
+                  <li key={question}>
+                    <button
+                      type="button"
+                      onClick={() => submitQuick(question)}
+                      className="flex min-h-7 w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <Icon className="size-3.5 shrink-0 text-rose-400" aria-hidden="true" />
+                      <span className="truncate">{question}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      )}
     </>
   );
 }

@@ -3,7 +3,7 @@ import { CAPABILITIES, hasCapability } from '@/lib/authorization';
 import { getCurrentAuthorizationActor } from '@/lib/rbac';
 import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
 import SquireLauncher from '@/components/squire/LazySquireLauncher';
-import type { StatusBarShift } from '@/lib/status-bar';
+import type { MyIncidentCounts, StatusBarShift, WorkspaceHealth } from '@/lib/status-bar';
 
 async function loadStatus() {
   try {
@@ -28,10 +28,14 @@ async function loadStatus() {
  */
 export default async function SquireMount({
   shifts = [],
+  counts = null,
+  health = null,
   userName = null,
 }: {
   /** The person's upcoming on-call shifts, already loaded for the status bar; Squire gives heads-ups. */
   shifts?: StatusBarShift[];
+  counts?: MyIncidentCounts | null;
+  health?: WorkspaceHealth | null;
   userName?: string | null;
 }) {
   const status = await loadStatus();
@@ -46,6 +50,8 @@ export default async function SquireMount({
       canManageAi={status.canManageAi}
       pinBriefing
       shifts={shifts}
+      counts={counts}
+      health={health}
       userName={userName}
     />
   );
