@@ -35,6 +35,8 @@ import IntelligenceSetupChecklist from '@/components/settings/IntelligenceSetupC
 import { assessNoiseReadiness } from '@/lib/intelligence/noise-controls/manage';
 import { getSetupState } from '@/lib/intelligence/settings/setup';
 import { setupStage } from '@/lib/intelligence/settings/setup-contract';
+import { askAdminsText, listIntelligenceAdminNames } from '@/lib/intelligence/settings/admins';
+import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -73,12 +75,24 @@ export default async function IntelligenceOverviewPage({
     status.enabled ? getSetupState().catch(() => null) : null,
     status.enabled ? assessNoiseReadiness(null).catch(() => null) : null,
   ]);
+  // People who cannot turn it on are told who can.
+  const askText =
+    !status.enabled && !canManage
+      ? askAdminsText(await listIntelligenceAdminNames().catch(() => ({ names: [], more: false })))
+      : undefined;
+  // Squire is hidden from everyone while it is off; tell the people who can turn it on.
+  const squireHidden =
+    canManage &&
+    !(await getAiPublicStatus().then(
+      ai => ai.squireEnabled,
+      () => true
+    ));
   const props = { scope, range, canManage, status };
 
   return (
     <div className="space-y-4 sm:space-y-6">
       <PageHeader
-        eyebrow="AIOps"
+        eyebrow="Insights"
         title="Intelligence overview"
         icon={Brain}
         description="What Intelligence and the noise controls did for the incidents you can see."
@@ -108,8 +122,19 @@ export default async function IntelligenceOverviewPage({
           actionLabel="Get started"
 
           canManage={canManage}
+          askText={askText}
           icon={<Brain aria-hidden="true" />}
         />
+      )}
+
+      {squireHidden && (
+        <InlineNotice tone="info" title="Squire, the assistant, is turned off">
+          People cannot ask it questions.{' '}
+          <Link className="underline" href="/settings/intelligence/ai#assistant">
+            Turn it on under Assistant
+          </Link>
+          .
+        </InlineNotice>
       )}
 
       {setup && setupStage(setup) !== 'acting' && (

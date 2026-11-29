@@ -102,16 +102,19 @@ export default function IncidentInsightsInspector({
     setActive(current);
   }, [sections]);
 
-  const reveal = useCallback((id: string) => {
-    const element = document.getElementById(id);
-    if (!element || !body.current?.contains(element)) return false;
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    element.scrollIntoView?.({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
-    const section = id.startsWith('insights-') ? (id.slice(9) as InsightsSectionId) : null;
-    if (section && sections.includes(section)) setActive(section);
-    if (element.hasAttribute('tabindex')) element.focus({ preventScroll: true });
-    return true;
-  }, [sections]);
+  const reveal = useCallback(
+    (id: string) => {
+      const element = document.getElementById(id);
+      if (!element || !body.current?.contains(element)) return false;
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      element.scrollIntoView?.({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+      const section = id.startsWith('insights-') ? (id.slice(9) as InsightsSectionId) : null;
+      if (section && sections.includes(section)) setActive(section);
+      if (element.hasAttribute('tabindex')) element.focus({ preventScroll: true });
+      return true;
+    },
+    [sections]
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -205,39 +208,42 @@ export default function IncidentInsightsInspector({
               <Sparkles className="h-4.5 w-4.5" />
             </span>
             <div className="min-w-0 space-y-0.5">
-              <SheetTitle className="font-display text-base tracking-tight">Investigation</SheetTitle>
+              <SheetTitle className="font-display text-base tracking-tight">
+                Investigation
+              </SheetTitle>
               <SheetDescription className="text-xs leading-relaxed">
-                Leads from past incidents, changes and dependencies. Check before acting; nothing here
-                changes the incident on its own.
+                Leads from past incidents, changes and dependencies. Check before acting; nothing
+                here changes the incident on its own.
               </SheetDescription>
             </div>
           </div>
           {sections.length > 1 && (
-            <nav aria-label="Investigation steps" className="-mx-1 overflow-x-auto scrollbar-none">
+            <nav
+              aria-label="Sections in this panel"
+              className="-mx-1 overflow-x-auto scrollbar-none"
+            >
               <ol className="flex items-center gap-0.5 px-1">
                 {sections.map((section, index) => {
                   const current = (active ?? sections[0]) === section;
                   return (
                     <li key={section} className="flex shrink-0 items-center">
-                      {index > 0 && <span aria-hidden="true" className="mx-0.5 h-px w-3 bg-border" />}
+                      {index > 0 && (
+                        <span aria-hidden="true" className="mx-0.5 h-px w-3 bg-border" />
+                      )}
                       <button
                         type="button"
                         onClick={() => reveal(`insights-${section}`)}
-                        aria-current={current ? 'step' : undefined}
+                        aria-current={current ? 'true' : undefined}
                         className={`group inline-flex min-h-11 items-center gap-1.5 rounded-md px-1.5 text-xs font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${
                           bottom ? '' : 'sm:min-h-8'
                         } ${current ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
                       >
                         <span
                           aria-hidden="true"
-                          className={`flex h-5 w-5 items-center justify-center rounded-full border text-2xs font-semibold tabular-nums transition-colors ${
-                            current
-                              ? 'border-foreground bg-foreground text-background'
-                              : 'border-border bg-background group-hover:border-foreground/40'
+                          className={`h-2 w-2 rounded-full transition-colors ${
+                            current ? 'bg-foreground' : 'bg-border group-hover:bg-foreground/40'
                           }`}
-                        >
-                          {index + 1}
-                        </span>
+                        />
                         {INSIGHTS_SECTION_LABEL.get(section)}
                       </button>
                     </li>

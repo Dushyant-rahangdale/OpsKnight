@@ -41,6 +41,13 @@ export function buildSettingsBreadcrumbs(
   }
   const { item, section } = match;
   crumbs.push({ label: section.label, href: settingsSectionHref(section.id) });
+  if (
+    pathname.startsWith('/settings/intelligence/') &&
+    pathname !== '/settings/intelligence' &&
+    item.href !== '/settings/intelligence'
+  ) {
+    crumbs.push({ label: 'Intelligence', href: '/settings/intelligence' });
+  }
   const isDeepChild = pathname !== item.href;
   if (isDeepChild || trail?.length) {
     crumbs.push({ label: item.label, href: item.href });
