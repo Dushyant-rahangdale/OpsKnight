@@ -94,7 +94,8 @@ starts a new interval, so the time it was resolved is not counted as impact. Unm
 in the history, flagged, and are left out of the numbers.
 
 - **Uptime** is the share of the window with no impact, using the **union** of impact intervals,
-  so two overlapping incidents count once.
+  so two overlapping incidents count once. Planned maintenance is taken out of the downtime but does
+  not shorten the window, the same rule service uptime, status pages and burn rates use.
 - **Incident count** is distinct incidents. **MTTA** and **MTTR** average acknowledgement and
   resolution times over those incidents.
 - The numbers cover every interval in the window; the listed timeline shows the newest 500.
@@ -108,7 +109,10 @@ incident that already have history.
 
 Public status pages are different: they only reflect public incidents, so their business-service
 rows take the worst published member status, and their uptime is the union of the members'
-downtime.
+downtime. Every availability figure (status-page uptime, service uptime, SLO objectives, burn
+rates and error-budget forecasts) uses one outage-interval rule: an incident is an outage from creation
+until it is resolved, whatever its snoozed or suppressed state, overlapping outages count once, and
+planned maintenance windows are not downtime.
 
 ## Related
 

@@ -7,7 +7,13 @@ import type {
   PublicUptimeWindow,
 } from './public-contract';
 import { getWorstPublicStatus } from './status-presentation';
-import { serviceAvailability, type HealthSegment } from './availability-engine';
+import {
+  availabilityFromDowntime,
+  clipDowntime,
+  serviceAvailability,
+  type HealthSegment,
+} from './availability-engine';
+import type { TimeInterval } from '@/lib/metrics/domain/interval';
 
 const DAY_MS = 86_400_000;
 
@@ -105,7 +111,8 @@ function mergeHistory(members: readonly PublicStatusService[]): PublicStatusHist
  */
 function mergeUptimeWindow(
   windows: readonly PublicUptimeWindow[],
-  history: PublicStatusHistory | undefined
+  history: PublicStatusHistory | undefined,
+  memberDowntime?: readonly (readonly TimeInterval[])[]
 ): PublicUptimeWindow {
   const measured = windows.filter(window => window.percentage !== null);
   const worst = measured.reduce<PublicUptimeWindow | undefined>(
@@ -118,13 +125,22 @@ function mergeUptimeWindow(
   if (history && measured.length) {
     const end = Date.parse(history.rangeEnd);
     const start = Math.max(Date.parse(history.rangeStart), end - measuredDays * DAY_MS);
-    const segments: HealthSegment[] = history.segments.map(segment => ({
-      start: Date.parse(segment.startAt),
-      end: Date.parse(segment.endAt),
-      status: segment.status,
-    }));
-    percentage =
-      serviceAvailability(segments, new Date(start), new Date(end)).percentage ?? percentage;
+    if (memberDowntime) {
+      // Shared outage rule: the union of the members' downtime (maintenance already removed per member).
+      const from = new Date(start);
+      const to = new Date(end);
+      percentage =
+        availabilityFromDowntime(clipDowntime(memberDowntime.flat(), from, to), from, to)
+          .percentage ?? percentage;
+    } else {
+      const segments: HealthSegment[] = history.segments.map(segment => ({
+        start: Date.parse(segment.startAt),
+        end: Date.parse(segment.endAt),
+        status: segment.status,
+      }));
+      percentage =
+        serviceAvailability(segments, new Date(start), new Date(end)).percentage ?? percentage;
+    }
   }
   return {
     percentage,
@@ -155,7 +171,9 @@ function statusSinceFor(
  */
 export function buildPublicBusinessServices(
   groups: readonly BusinessServiceGroup[],
-  services: readonly PublicStatusService[]
+  services: readonly PublicStatusService[],
+  /** Each service's downtime by the shared outage rule; without it uptime falls back to the segments. */
+  downtimeByService?: ReadonlyMap<string, readonly TimeInterval[]>
 ): PublicBusinessService[] {
   const byId = new Map(services.map(service => [service.id, service]));
   return groups.flatMap(group => {
@@ -170,6 +188,9 @@ export function buildPublicBusinessServices(
     const statusSince = group.statusOverride ? undefined : statusSinceFor(status, members);
     const uptimeMembers = members.flatMap(member => (member.uptime ? [member.uptime] : []));
     const history = mergeHistory(members);
+    const memberDowntime = downtimeByService
+      ? members.map(member => downtimeByService.get(member.id) ?? [])
+      : undefined;
     return [
       {
         id: group.id,
@@ -189,11 +210,13 @@ export function buildPublicBusinessServices(
               uptime: {
                 days30: mergeUptimeWindow(
                   uptimeMembers.map(uptime => uptime.days30),
-                  history
+                  history,
+                  memberDowntime
                 ),
                 days90: mergeUptimeWindow(
                   uptimeMembers.map(uptime => uptime.days90),
-                  history
+                  history,
+                  memberDowntime
                 ),
               },
             }
