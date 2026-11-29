@@ -1809,6 +1809,9 @@ test('service objectives retain immutable versions through UI create edit and ar
     .getByRole('dialog', { name: /^Archive "/ })
     .getByRole('button', { name: 'Archive objective', exact: true })
     .click();
+  await expect
+    .poll(() => prisma.serviceObjective.count({ where: { name, activeTo: null } }))
+    .toBe(0);
   await expect(row).not.toBeVisible();
   const retained = await prisma.serviceObjective.findMany({ where: { name } });
   expect(retained).toHaveLength(2);
@@ -1834,9 +1837,12 @@ test('service objectives retain immutable versions through UI create edit and ar
     .getByRole('dialog', { name: /^Archive "/ })
     .getByRole('button', { name: 'Archive objective', exact: true })
     .click();
+  await expect
+    .poll(
+      async () =>
+        (await prisma.serviceObjective.findUniqueOrThrow({ where: { id: legacy.id } })).activeTo
+    )
+    .not.toBeNull();
   await expect(legacyRow).not.toBeVisible();
-  expect(
-    (await prisma.serviceObjective.findUniqueOrThrow({ where: { id: legacy.id } })).activeTo
-  ).not.toBeNull();
   await noOverflow(page);
 });
