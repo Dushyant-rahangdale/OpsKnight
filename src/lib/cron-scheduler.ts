@@ -643,10 +643,16 @@ async function runOnce() {
       import('./microsoft-teams/lifecycle').then(({ purgeDisconnectedMicrosoftTeams }) =>
         purgeDisconnectedMicrosoftTeams()
       ),
+      import('./analytics/cache').then(({ purgeExpiredAnalyticsCache }) =>
+        purgeExpiredAnalyticsCache()
+      ),
     ]).catch(error => {
-      logger.error('[Cron] Expired chat disconnect purge failed; continuing the tick', {
-        error: error instanceof Error ? error.message : String(error),
-      });
+      logger.error(
+        '[Cron] Expired disconnect or analytics cache purge failed; continuing the tick',
+        {
+          error: error instanceof Error ? error.message : String(error),
+        }
+      );
     });
 
     logger.info('[Cron] Secondary tasks processed', {

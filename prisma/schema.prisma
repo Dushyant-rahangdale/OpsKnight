@@ -7864,3 +7864,16 @@ model BusinessServiceReviewRun {
   @@unique([period, kind, recipientKey])
   @@index([period, createdAt])
 }
+
+/// Analytics results shared by every replica (stale-while-revalidate, keyed by the actor scope
+/// and filters). Valid only while the realtime change generation matches.
+model AnalyticsCacheEntry {
+  key        String   @id
+  value      Json
+  generation String
+  computedAt DateTime
+  staleUntil DateTime
+
+  @@index([staleUntil])
+}
+
