@@ -1205,16 +1205,7 @@ export default function SquireLauncher({
     () => buildNotes({ name, tone, shifts, now: clock, answerReady }),
     [name, tone, shifts, clock, answerReady]
   );
-  const unassignedCritical = useMemo(
-    () =>
-      realtime?.isRevoked
-        ? 0
-        : (realtime?.recentIncidents.filter(
-            row =>
-              row.status === 'OPEN' && row.urgency === 'HIGH' && !row.assignee && !row.assigneeId
-          ).length ?? 0),
-    [realtime?.isRevoked, realtime?.recentIncidents]
-  );
+  const unassignedCritical = liveHealth?.unassignedCritical ?? 0;
   const bulletins = useMemo(
     () =>
       liveCounts || liveHealth || unassignedCritical > 0

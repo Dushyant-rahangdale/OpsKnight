@@ -642,11 +642,24 @@ describe('Squire on the status bar', () => {
     });
     expect(document.querySelector('.sqbar-scroll.open')).toBeNull();
 
-    // Hover menu exposes Unmute control.
+    // Hover and keyboard focus both expose quick actions & Escape closes cleanly.
     const actor = screen.getByRole('button', { name: 'Ask Pip' });
     fireEvent.pointerOver(actor);
     fireEvent.click(screen.getByRole('button', { name: 'Unmute patrol banners' }));
     expect(isPatrolMuted()).toBe(false);
+
+    fireEvent.pointerOut(actor);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(220);
+    });
+    expect(screen.queryByRole('region', { name: 'Quick actions for Pip' })).toBeNull();
+
+    fireEvent.focus(actor);
+    const region = screen.getByRole('region', { name: 'Quick actions for Pip' });
+    expect(region).toBeInTheDocument();
+    fireEvent.keyDown(region, { key: 'Escape' });
+    expect(screen.queryByRole('region', { name: 'Quick actions for Pip' })).toBeNull();
+    expect(document.activeElement).toBe(actor);
   });
 
   it('renders all incident-ops props and celebrates All Clear with the emerald pennant', async () => {

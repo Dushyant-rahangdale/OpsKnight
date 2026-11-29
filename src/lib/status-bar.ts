@@ -39,6 +39,8 @@ export type WorkspaceHealth = {
     href: string | null;
   } | null;
   runbooksRunning: number;
+  /** Open high-urgency incidents still awaiting an assignee. */
+  unassignedCritical?: number;
   /** Admins only: the oldest pending ingestion receipt has waited past the threshold. */
   ingestionDelayed: boolean;
   /** Server read time, so elapsed labels render the same on server and client. */
@@ -53,6 +55,7 @@ export const EMPTY_HEALTH: WorkspaceHealth = {
   warRooms: null,
   statusPage: null,
   runbooksRunning: 0,
+  unassignedCritical: 0,
   ingestionDelayed: false,
   asOf: 0,
 };

@@ -78,6 +78,10 @@ describe('API Route - Status Bar', () => {
     } as never);
     vi.mocked(prisma.incident.groupBy).mockResolvedValue([] as never);
     vi.mocked(prisma.incident.count).mockResolvedValue(4 as never);
+    vi.mocked(prisma.incident.findMany).mockResolvedValue([
+      { status: 'OPEN', urgency: 'HIGH', assigneeId: null, createdAt: new Date() },
+      { status: 'OPEN', urgency: 'HIGH', assigneeId: 'u-1', createdAt: new Date() },
+    ] as never);
     vi.mocked(getCoverageGapSummary).mockResolvedValueOnce({
       count: 2,
       first: { id: 'sch-1', name: 'Primary' },
@@ -94,6 +98,7 @@ describe('API Route - Status Bar', () => {
     expect(data.health).toMatchObject({
       awaitingAck: 4,
       slaAtRisk: 0,
+      unassignedCritical: 1,
       coverageGap: { count: 2, scheduleId: 'sch-1', scheduleName: 'Primary' },
       maintenance: {
         count: 1,

@@ -1170,6 +1170,24 @@ describe('answers that finish in the background', () => {
       expect(
         screen.getByRole('button', { name: 'Why is alert ingestion delayed?' })
       ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'My open incidents' })).toBeInTheDocument();
+
+      act(() => {
+        window.dispatchEvent(
+          new CustomEvent(STATUS_BAR_EVENT, {
+            detail: {
+              counts: { assigned: 0, unacked: 0 },
+              health: {
+                ...EMPTY_HEALTH,
+                unassignedCritical: 2,
+                asOf: 300,
+              },
+            },
+          })
+        );
+      });
+
+      expect(screen.getByRole('button', { name: 'What is on fire?' })).toBeInTheDocument();
     } finally {
       bar.remove();
     }

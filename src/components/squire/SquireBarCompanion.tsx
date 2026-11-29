@@ -107,10 +107,10 @@ const PLAY_SPECS = new Map<
 ]);
 
 const TAG_TONE_CLASS: Record<SquireNoteTone, string> = {
-  critical: 'border-rose-500/40 bg-rose-500/15 text-rose-300',
-  elevated: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
-  info: 'border-sky-500/40 bg-sky-500/15 text-sky-300',
-  calm: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
+  critical: 'border-status-critical/40 bg-status-critical/15 text-status-critical-soft',
+  elevated: 'border-status-elevated/40 bg-status-elevated/15 text-status-elevated-soft',
+  info: 'border-status-info/40 bg-status-info/15 text-status-info-soft',
+  calm: 'border-status-ok/40 bg-status-ok/15 text-status-ok-soft',
 };
 
 const CARD_SURFACE =
@@ -120,18 +120,20 @@ function NoteToneIcon({ note }: { note: SquireNote }) {
   if (note.tone === 'critical' || note.tone === 'elevated') {
     return (
       <AlertTriangle
-        className={`mt-0.5 size-4 shrink-0 ${note.tone === 'critical' ? 'text-rose-400' : 'text-amber-400'}`}
+        className={`mt-0.5 size-4 shrink-0 ${note.tone === 'critical' ? 'text-status-critical' : 'text-status-elevated'}`}
         aria-hidden="true"
       />
     );
   }
   if (note.tone === 'calm') {
-    return <Sparkles className="mt-0.5 size-4 shrink-0 text-emerald-400" aria-hidden="true" />;
+    return <Sparkles className="mt-0.5 size-4 shrink-0 text-status-ok" aria-hidden="true" />;
   }
   if (note.id.startsWith('ready:') || note.tag) {
-    return <MessageSquareText className="mt-0.5 size-4 shrink-0 text-sky-400" aria-hidden="true" />;
+    return (
+      <MessageSquareText className="mt-0.5 size-4 shrink-0 text-status-info" aria-hidden="true" />
+    );
   }
-  return <CalendarClock className="mt-0.5 size-4 shrink-0 text-rose-400" aria-hidden="true" />;
+  return <CalendarClock className="mt-0.5 size-4 shrink-0 text-status-shift" aria-hidden="true" />;
 }
 
 export default function SquireBarCompanion({
@@ -193,6 +195,7 @@ export default function SquireBarCompanion({
   const [startle, setStartle] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [patrolMuted, setPatrolMuted] = useState(false);
+  const suppressFocusMenu = useRef(false);
   const mountedAt = useRef(0);
   const lastActivity = useRef(0);
   const lastRound = useRef(0);
@@ -680,6 +683,9 @@ export default function SquireBarCompanion({
           ref={actorRef}
           type="button"
           className="sqbar-actor"
+          onPointerDown={() => {
+            suppressFocusMenu.current = true;
+          }}
           onClick={() => {
             clearQuickTimer();
             setQuickOpen(false);
@@ -693,8 +699,25 @@ export default function SquireBarCompanion({
             setAwake(false);
             scheduleQuickClose();
           }}
-          onFocus={() => setAwake(true)}
-          onBlur={() => setAwake(false)}
+          onFocus={() => {
+            setAwake(true);
+            if (suppressFocusMenu.current) {
+              suppressFocusMenu.current = false;
+              return;
+            }
+            if (!open && !scrollOpen) openQuickMenu();
+          }}
+          onBlur={event => {
+            setAwake(false);
+            if (!quickRef.current?.contains(event.relatedTarget)) scheduleQuickClose();
+          }}
+          onKeyDown={event => {
+            if (event.key === 'Escape' && quickOpen) {
+              event.stopPropagation();
+              clearQuickTimer();
+              setQuickOpen(false);
+            }
+          }}
           aria-label={actorLabel}
           title={`${statusLabel ? `${name}: ${statusLabel}` : `Ask ${name}`} · ${shortcutLabel()}`}
         >
@@ -746,8 +769,8 @@ export default function SquireBarCompanion({
           />
           {note?.asks ? (
             <>
-              <p className="font-display text-[15px] font-semibold leading-5">{note.title}</p>
-              <p className="mt-0.5 text-[13px] leading-[1.35] text-muted-foreground">{note.text}</p>
+              <p className="font-display text-base font-semibold leading-5">{note.title}</p>
+              <p className="mt-0.5 text-sm leading-snug text-muted-foreground">{note.text}</p>
               <ul className="-mx-1.5 mt-2 space-y-0.5">
                 {note.asks.map(question => {
                   const Icon = iconFor(question);
@@ -757,9 +780,9 @@ export default function SquireBarCompanion({
                         type="button"
                         onClick={() => onAsk?.(question)}
                         tabIndex={scrollOpen ? 0 : -1}
-                        className="flex min-h-8 w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-[13px] transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                        className="flex min-h-8 w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
                       >
-                        <Icon className="size-4 shrink-0 text-rose-400" aria-hidden="true" />
+                        <Icon className="size-4 shrink-0 text-status-critical" aria-hidden="true" />
                         {question}
                       </button>
                     </li>
@@ -767,8 +790,8 @@ export default function SquireBarCompanion({
                 })}
               </ul>
               <div className="mt-2 flex items-center justify-between border-t border-border/70 pt-2">
-                <span className="text-[11px] text-muted-foreground">
-                  <kbd className="rounded border border-border/80 bg-background/60 px-1 font-sans text-[10px]">
+                <span className="text-2xs text-muted-foreground">
+                  <kbd className="rounded border border-border/80 bg-background/60 px-1 font-sans text-2xs">
                     {shortcutLabel()}
                   </kbd>{' '}
                   opens me anywhere
@@ -790,7 +813,7 @@ export default function SquireBarCompanion({
               {note.tag && (
                 <div className="-mt-0.5 mb-1.5 flex min-h-4 items-center justify-end gap-1.5 pl-16">
                   <span
-                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold leading-none ${TAG_TONE_CLASS[note.tone ?? 'info']}`}
+                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-2xs font-semibold leading-none ${TAG_TONE_CLASS[note.tone ?? 'info']}`}
                   >
                     {note.tag}
                   </span>
@@ -806,7 +829,7 @@ export default function SquireBarCompanion({
                   </button>
                 </div>
               )}
-              <p className="flex items-start gap-2.5 text-[13px] leading-[1.45]">
+              <p className="flex items-start gap-2.5 text-sm leading-snug">
                 <NoteToneIcon note={note} />
                 <span>{note.text}</span>
               </p>
@@ -885,7 +908,7 @@ export default function SquireBarCompanion({
               type="button"
               onClick={onOpen}
               tabIndex={scrollOpen ? 0 : -1}
-              className="block w-full rounded-lg text-left text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-ring"
+              className="block w-full rounded-lg text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring"
             >
               Need a hand? Ask me anything.
             </button>
@@ -909,6 +932,7 @@ export default function SquireBarCompanion({
               event.stopPropagation();
               clearQuickTimer();
               setQuickOpen(false);
+              suppressFocusMenu.current = true;
               actorRef.current?.focus();
             }
           }}
@@ -919,9 +943,9 @@ export default function SquireBarCompanion({
               aria-hidden="true"
               className="absolute -bottom-[7px] right-[26px] size-3 rotate-45 border-b border-r border-border/90 bg-card/95"
             />
-            <div className="mb-1 flex items-center justify-between gap-2 border-b border-border/60 px-2 pb-1 pt-0.5 text-[11px] text-muted-foreground">
+            <div className="mb-1 flex items-center justify-between gap-2 border-b border-border/60 px-2 pb-1 pt-0.5 text-2xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5 font-medium text-foreground/90">
-                <span className="size-1.5 rounded-full bg-rose-500" aria-hidden="true" />
+                <span className="size-1.5 rounded-full bg-status-critical" aria-hidden="true" />
                 Ask {name}
               </span>
               <span className="inline-flex items-center gap-1">
@@ -938,7 +962,7 @@ export default function SquireBarCompanion({
                   }}
                   aria-label={patrolMuted ? 'Unmute patrol banners' : 'Mute patrol banners'}
                   title={patrolMuted ? 'Resume patrol banners' : 'Mute patrol banners for 4 hours'}
-                  className={`inline-flex h-4 items-center gap-1 rounded px-1 text-[10px] transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring ${patrolMuted ? 'bg-amber-500/15 text-amber-300' : 'text-muted-foreground'}`}
+                  className={`inline-flex h-4 items-center gap-1 rounded px-1 text-2xs transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring ${patrolMuted ? 'bg-status-elevated/15 text-status-elevated-soft' : 'text-muted-foreground'}`}
                 >
                   {patrolMuted ? (
                     <>
@@ -949,7 +973,7 @@ export default function SquireBarCompanion({
                     <BellOff className="size-2.5" aria-hidden="true" />
                   )}
                 </button>
-                <kbd className="rounded border border-border/80 bg-background/60 px-1 font-sans text-[10px]">
+                <kbd className="rounded border border-border/80 bg-background/60 px-1 font-sans text-2xs">
                   {shortcutLabel()}
                 </kbd>
               </span>
@@ -964,7 +988,7 @@ export default function SquireBarCompanion({
                       onClick={() => submitQuick(question)}
                       className="flex min-h-7 w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs font-medium transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
                     >
-                      <Icon className="size-3.5 shrink-0 text-rose-400" aria-hidden="true" />
+                      <Icon className="size-3.5 shrink-0 text-status-critical" aria-hidden="true" />
                       <span className="truncate">{question}</span>
                     </button>
                   </li>
