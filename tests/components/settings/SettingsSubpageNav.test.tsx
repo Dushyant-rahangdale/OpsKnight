@@ -26,9 +26,9 @@ describe('SettingsSubpageNav', () => {
 
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
-    expect(screen.getByRole('link', { name: 'Workspace & Governance' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Incident response' })).toHaveAttribute(
       'href',
-      '/settings#workspace'
+      '/settings#response'
     );
     expect(screen.getByText('Incident Response Policy')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByTestId('mock-search-trigger')).toBeInTheDocument();
@@ -80,5 +80,14 @@ describe('buildSettingsBreadcrumbs', () => {
     expect(buildSettingsBreadcrumbs('/settings/notifications/operations').at(-1)).toEqual({
       label: 'Notification Operations',
     });
+  });
+
+  it('includes the Intelligence hub crumb on intelligence subpages', () => {
+    expect(buildSettingsBreadcrumbs('/settings/intelligence/evaluation')).toEqual([
+      { label: 'Settings', href: '/settings' },
+      { label: 'Intelligence & AI', href: '/settings#intelligence' },
+      { label: 'Intelligence', href: '/settings/intelligence' },
+      { label: 'Results and AI spend' },
+    ]);
   });
 });

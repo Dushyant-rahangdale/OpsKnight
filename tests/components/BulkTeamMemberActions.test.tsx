@@ -25,7 +25,9 @@ describe('BulkTeamMemberActions', () => {
 
   it('tries every selected person and names the ones that could not be added', async () => {
     const addMember = vi.fn(async (formData: FormData) =>
-      formData.get('userId') === 'u2' ? { error: 'Operational assignments require an active user.' } : undefined
+      formData.get('userId') === 'u2'
+        ? { error: 'Operational assignments require an active user.' }
+        : undefined
     );
     render(
       <BulkTeamMemberActions
@@ -47,14 +49,11 @@ describe('BulkTeamMemberActions', () => {
     expect(alert.textContent).toContain('Bob: Operational assignments require an active user.');
     expect(mocks.success).toHaveBeenCalledWith('Successfully added 2 members');
     // Only the failed person stays selected, so a retry targets just them.
-    expect(screen.getByRole('button', { name: 'Add 1 Member' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Add 1 Member' })).toBeTruthy();
   });
 
   it('keeps going when one add throws', async () => {
-    const addMember = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockResolvedValue(undefined);
+    const addMember = vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValue(undefined);
     render(
       <BulkTeamMemberActions
         teamId="team-1"

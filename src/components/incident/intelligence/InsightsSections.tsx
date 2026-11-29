@@ -69,7 +69,6 @@ const ITEM_CLASS = 'scroll-mt-4 py-2 target:rounded-md target:bg-accent/60';
  */
 function Section({
   id,
-  step,
   headingId,
   icon,
   title,
@@ -79,8 +78,6 @@ function Section({
   children,
 }: {
   id: InsightsSectionId;
-  /** Position in the trail (1-based), as shown in the inspector's step bar. */
-  step: number;
   /** Omit headingId and title when the content brings its own heading (impact card, AI summary). */
   headingId?: string;
   icon?: ReactNode;
@@ -100,26 +97,24 @@ function Section({
       className="group/step relative grid scroll-mt-4 grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3 pb-7 last:pb-1 focus-visible:outline-hidden"
     >
       <div className="relative flex justify-center" aria-hidden="true">
-        <span className="z-10 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-background font-display text-xs font-semibold tabular-nums text-foreground shadow-2xs group-focus-visible/step:ring-2 group-focus-visible/step:ring-ring">
-          {step}
-        </span>
+        <span className="z-10 mt-1.5 h-3 w-3 rounded-full border-2 border-border bg-background group-focus-visible/step:ring-2 group-focus-visible/step:ring-ring"></span>
         <span className="absolute top-7 bottom-0 w-px bg-border group-last/step:hidden" />
       </div>
       <div className="min-w-0 space-y-2.5 pt-0.5">
         {title && (
-        <div className="space-y-0.5">
-          <div className="flex min-h-6 items-center justify-between gap-2">
-            <h3
-              id={headingId}
-              className="flex items-center gap-2 font-display text-sm font-semibold tracking-tight text-foreground"
-            >
-              {icon}
-              {title}
-            </h3>
-            {action}
+          <div className="space-y-0.5">
+            <div className="flex min-h-6 items-center justify-between gap-2">
+              <h3
+                id={headingId}
+                className="flex items-center gap-2 font-display text-sm font-semibold tracking-tight text-foreground"
+              >
+                {icon}
+                {title}
+              </h3>
+              {action}
+            </div>
+            {note && <p className="text-xs leading-relaxed text-muted-foreground">{note}</p>}
           </div>
-          {note && <p className="text-xs leading-relaxed text-muted-foreground">{note}</p>}
-        </div>
         )}
         {bare ? (
           children
@@ -148,7 +143,6 @@ export default function InsightsSections({
   recurrence?: ReactNode;
 }) {
   const { incidentId } = insights;
-  const stepOf = (id: InsightsSectionId) => sections.indexOf(id) + 1;
   const has = (id: InsightsSectionId) => sections.includes(id);
   const incidentHref = (id: string) => `${routePrefix}/incidents/${id}`;
   // `id` omitted means the whole section: the handle then carries the incident id (see squire-bus).
@@ -202,7 +196,6 @@ export default function InsightsSections({
       {has('briefing') && insights.proactive && (
         <Section
           id="briefing"
-          step={stepOf('briefing')}
           headingId="briefing-step-heading"
           icon={<Sparkles className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
           title="Briefing"
@@ -230,7 +223,6 @@ export default function InsightsSections({
       {has('triage') && insights.triage && (
         <Section
           id="triage"
-          step={stepOf('triage')}
           headingId="triage-suggestions-heading"
           icon={<Compass className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
           title="Triage suggestions"
@@ -248,7 +240,6 @@ export default function InsightsSections({
       {has('similar') && insights.similar && (
         <Section
           id="similar"
-          step={stepOf('similar')}
           headingId="similar-incidents-heading"
           icon={<History className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
           title="Similar past incidents"
@@ -309,7 +300,10 @@ export default function InsightsSections({
                   </details>
                   <span className="flex-1" />
                   {insights.canGiveFeedback && (
-                    <MarkRelatedIncident incidentId={incidentId} otherIncidentId={item.incidentId} />
+                    <MarkRelatedIncident
+                      incidentId={incidentId}
+                      otherIncidentId={item.incidentId}
+                    />
                   )}
                   {insights.canGiveFeedback && (
                     <SimilarIncidentFeedback
@@ -331,91 +325,91 @@ export default function InsightsSections({
       )}
 
       {has('related') && (
-        <Section id="related" step={stepOf('related')} bare>
-        <div className="space-y-3">
-          {insights.group && (
-            <div className="space-y-1">
-              <IncidentGroupView
-                incidentId={incidentId}
-                group={insights.group}
-                routePrefix={routePrefix}
-              />
-              {!insights.group.parentHidden &&
-                ask('this group', 'Why were these incidents and alerts grouped together?', {
-                  kind: 'group',
-                  label: 'Group',
-                })}
-            </div>
-          )}
-          {insights.related && insights.related.length > 0 && (
-            <section
-              aria-labelledby="related-incidents-heading"
-              className="space-y-2 rounded-lg border border-border bg-card p-4"
-            >
-              <h3
-                id="related-incidents-heading"
-                className="flex items-center gap-2 text-sm font-semibold"
+        <Section id="related" bare>
+          <div className="space-y-3">
+            {insights.group && (
+              <div className="space-y-1">
+                <IncidentGroupView
+                  incidentId={incidentId}
+                  group={insights.group}
+                  routePrefix={routePrefix}
+                />
+                {!insights.group.parentHidden &&
+                  ask('this group', 'Why were these incidents and alerts grouped together?', {
+                    kind: 'group',
+                    label: 'Group',
+                  })}
+              </div>
+            )}
+            {insights.related && insights.related.length > 0 && (
+              <section
+                aria-labelledby="related-incidents-heading"
+                className="space-y-2 rounded-lg border border-border bg-card p-4"
               >
-                <Link2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                Related incidents
-              </h3>
-              <ul className="divide-y divide-border">
-                {insights.related.map(item => (
-                  <li
-                    key={item.relationshipId}
-                    id={`finding-${item.relationshipId}`}
-                    className={`${ITEM_CLASS} flex flex-wrap items-start justify-between gap-2`}
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <Link
-                        href={incidentHref(item.incidentId)}
-                        className="text-sm font-medium hover:underline"
-                      >
-                        {item.title}
-                      </Link>
-                      <p className="text-xs text-muted-foreground">
-                        {item.serviceName} · {formatDate(item.createdAt)} ·{' '}
-                        {item.status.toLowerCase()}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {item.automatic
-                          ? 'Automatically grouped after paging'
-                          : item.origin === 'HUMAN'
-                            ? 'Linked by a responder'
-                            : item.ruleId
-                              ? `Suggested by grouping rule “${item.ruleId}”`
-                              : 'Suggested by a grouping rule'}
-                        {item.decision === 'ACCEPTED' ? ' · confirmed' : ''}
-                      </p>
-                    </div>
-                    <div className="flex flex-col items-end gap-1">
-                      {insights.canGiveFeedback && (
-                        <RelatedIncidentActions
-                          incidentId={incidentId}
-                          relationshipId={item.relationshipId}
-                          decision={item.decision}
-                          automatic={item.automatic}
-                        />
-                      )}
-                      {ask(
-                        item.title,
-                        `Is ${quote(item.title)} a similar incident, and how is it related to this one?`,
-                        {
-                          kind: 'related',
-                          id: item.relationshipId,
-                          label: item.title,
-                        }
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <p className="text-xs text-muted-foreground">
-                Links never merge incidents or change routing, and each can be undone.
-              </p>
-            </section>
-          )}
-        </div>
+                <h3
+                  id="related-incidents-heading"
+                  className="flex items-center gap-2 text-sm font-semibold"
+                >
+                  <Link2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  Related incidents
+                </h3>
+                <ul className="divide-y divide-border">
+                  {insights.related.map(item => (
+                    <li
+                      key={item.relationshipId}
+                      id={`finding-${item.relationshipId}`}
+                      className={`${ITEM_CLASS} flex flex-wrap items-start justify-between gap-2`}
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <Link
+                          href={incidentHref(item.incidentId)}
+                          className="text-sm font-medium hover:underline"
+                        >
+                          {item.title}
+                        </Link>
+                        <p className="text-xs text-muted-foreground">
+                          {item.serviceName} · {formatDate(item.createdAt)} ·{' '}
+                          {item.status.toLowerCase()}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {item.automatic
+                            ? 'Automatically grouped after paging'
+                            : item.origin === 'HUMAN'
+                              ? 'Linked by a responder'
+                              : item.ruleId
+                                ? `Suggested by grouping rule “${item.ruleId}”`
+                                : 'Suggested by a grouping rule'}
+                          {item.decision === 'ACCEPTED' ? ' · confirmed' : ''}
+                        </p>
+                      </div>
+                      <div className="flex flex-col items-end gap-1">
+                        {insights.canGiveFeedback && (
+                          <RelatedIncidentActions
+                            incidentId={incidentId}
+                            relationshipId={item.relationshipId}
+                            decision={item.decision}
+                            automatic={item.automatic}
+                          />
+                        )}
+                        {ask(
+                          item.title,
+                          `Is ${quote(item.title)} a similar incident, and how is it related to this one?`,
+                          {
+                            kind: 'related',
+                            id: item.relationshipId,
+                            label: item.title,
+                          }
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs text-muted-foreground">
+                  Links never merge incidents or change routing, and each can be undone.
+                </p>
+              </section>
+            )}
+          </div>
         </Section>
       )}
 
@@ -424,7 +418,6 @@ export default function InsightsSections({
       {has('why') && insights.response && (
         <Section
           id="why"
-          step={stepOf('why')}
           headingId="response-intelligence-heading"
           icon={
             <GitCommitHorizontal className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
@@ -539,7 +532,6 @@ export default function InsightsSections({
       {has('runbooks') && insights.response && (
         <Section
           id="runbooks"
-          step={stepOf('runbooks')}
           headingId="runbooks-that-worked-heading"
           icon={<BookOpen className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
           title="Runbooks that have worked here"
@@ -572,7 +564,7 @@ export default function InsightsSections({
       )}
 
       {has('impact') && insights.impact && !isImpactEmpty(insights.impact) && (
-        <Section id="impact" step={stepOf('impact')} bare>
+        <Section id="impact" bare>
           <ImpactCardBody
             view={insights.impact}
             action={ask(
@@ -585,7 +577,7 @@ export default function InsightsSections({
       )}
 
       {has('summary') && (
-        <Section id="summary" step={stepOf('summary')} bare>
+        <Section id="summary" bare>
           <IncidentAiSummary incidentId={incidentId} canPostNote={insights.canPostNote} />
         </Section>
       )}

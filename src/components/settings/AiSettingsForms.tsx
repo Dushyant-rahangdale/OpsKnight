@@ -23,7 +23,7 @@ import { Button } from '@/components/ui/shadcn/button';
 import DeleteConfirmDialog from '@/components/ui/DeleteConfirmDialog';
 import { AI_SETTINGS_BOUNDS, type SquireLauncherStyle } from '@/lib/intelligence/ai/contract';
 import SquireAppearancePreview from '@/components/squire/SquireAppearancePreview';
-import { ActionMessage as Status, fieldClass } from '@/components/settings/form-kit';
+import { ActionMessage as Status, fieldClass, UnsavedNotice } from '@/components/settings/form-kit';
 
 const initial: AiActionState = { message: '', ok: false };
 
@@ -459,6 +459,7 @@ export function AiSettingsForm({
             {pending ? 'Saving…' : 'Save'}
           </Button>
         )}
+        <UnsavedNotice state={state} />
         <Status state={state} />
       </div>
     </form>
