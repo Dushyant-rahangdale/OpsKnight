@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { layerRostersQuery, toLayerRosters } from './layer-rosters';
 import { AppError } from '@/lib/errors';
 import {
   buildScheduleBlocks,
@@ -57,6 +58,15 @@ export async function previewScheduleLayer(
               },
             },
           },
+          rosters: layerRostersQuery({
+            name: true,
+            email: true,
+            avatarUrl: true,
+            gender: true,
+            timeZone: true,
+            emailNotificationsEnabled: true,
+            status: true,
+          }),
         },
       },
       overrides: {
@@ -150,7 +160,21 @@ export async function previewScheduleLayer(
             emailNotificationsEnabled: member.user.emailNotificationsEnabled,
           },
         })),
+      rosters: toLayerRosters(
+        layer.rosters,
+        user => ({
+          name: user?.name ?? 'Unknown User',
+          email: user?.email,
+          avatarUrl: user?.avatarUrl,
+          gender: user?.gender,
+          timeZone: user?.timeZone,
+          emailNotificationsEnabled: user?.emailNotificationsEnabled,
+        }),
+        user => user?.status === 'ACTIVE'
+      ),
     }));
+  // shortcut: the edited layer is previewed as if its new members applied to the whole window;
+  // once saved, the change takes effect from the next handoff. Preview per roster if users ask.
   const previewId = layerId ?? 'preview-layer';
   const priority =
     replaced?.priority ??

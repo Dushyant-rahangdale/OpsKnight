@@ -64,8 +64,10 @@ describe('LayerCard removing a responder', () => {
     expect(preview).toHaveBeenCalledWith('layer-1', 'u-ben');
     expect(removeLayerUser).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove responder' }));
-    await waitFor(() => expect(removeLayerUser).toHaveBeenCalledWith('layer-1', 'u-ben'));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove at next handoff' }));
+    await waitFor(() =>
+      expect(removeLayerUser).toHaveBeenCalledWith('layer-1', 'u-ben', 'next-handoff')
+    );
   });
 
   it('cancelling the confirmation leaves the responder in place', async () => {
@@ -80,7 +82,16 @@ describe('LayerCard removing a responder', () => {
   it('removes straight away when no shift changes owner', async () => {
     const { removeLayerUser } = card(async () => ({ changed: false, message: '' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove Ben from Primary' }));
-    await waitFor(() => expect(removeLayerUser).toHaveBeenCalledWith('layer-1', 'u-ben'));
-    expect(screen.queryByRole('button', { name: 'Remove responder' })).toBeNull();
+    await waitFor(() =>
+      expect(removeLayerUser).toHaveBeenCalledWith('layer-1', 'u-ben', 'next-handoff')
+    );
+    expect(screen.queryByRole('button', { name: 'Remove at next handoff' })).toBeNull();
+  });
+
+  it('can remove the person straight away when they cannot cover the current shift', async () => {
+    const { removeLayerUser } = card(async () => ({ changed: true, message: 'Ben is replaced.' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Ben from Primary' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove now' }));
+    await waitFor(() => expect(removeLayerUser).toHaveBeenCalledWith('layer-1', 'u-ben', 'now'));
   });
 });

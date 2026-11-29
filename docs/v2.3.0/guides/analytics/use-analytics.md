@@ -63,29 +63,33 @@ value is missing or zero. The Services table adds the change in incident count p
   the retention settings (`businessHoursTimeZone`, UTC by default), so it means the same thing
   for every viewer.
 
+## How fresh the numbers are
+
+Each section shows when its numbers were computed. Results are reused for 30 seconds, and for up to 5 minutes while a refresh runs in the background, and are recomputed as soon as incident data changes. Every replica shares the same results, so a multi-replica install computes a view once instead of once per replica, and two viewers on different replicas see the same numbers. **Refresh** forces new numbers for your view on every replica.
+
 ## Metric definitions
 
 These are the same definitions shown in each tile's info popover and used as the CSV headers.
 A metric with no qualifying incidents shows **No data**, never 0.
 
-| Metric                | Definition                                                                                                                                         |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Incidents             | Incidents created in the selected period that match the filters.                                                                                   |
-| Open now              | Incidents matching the filters that are open, acknowledged or snoozed right now, whenever they were created.                                       |
-| MTTA (median)         | Median time from creation to first acknowledgement, excluding SLA pauses. Unacknowledged incidents are excluded.                                   |
-| MTTA (p90)            | 90th percentile time to acknowledge: nine in ten incidents were acknowledged faster.                                                               |
-| MTTR (median)         | Median time from creation to resolution, excluding SLA pauses. Only resolved incidents count.                                                      |
-| MTTR (p90)            | 90th percentile time to resolve: nine in ten resolved incidents closed faster.                                                                     |
-| Ack SLA met           | Share of incidents acknowledged within the SLA target frozen on the incident at creation. Incidents still inside their target are not counted yet. |
-| Resolve SLA met       | Share of incidents resolved within the SLA target frozen on the incident at creation. Open incidents count once they pass their target.            |
-| Escalated             | Share of incidents with at least one escalation to a further responder or level.                                                                   |
-| After hours           | Share of incidents created outside business hours (Mon–Fri 08:00–18:00 in the workspace business-hours timezone).                                  |
-| Alerts per incident   | Alerts grouped into each incident on average. High values point at noisy, duplicated signals.                                                      |
-| Auto-resolved         | Share of resolved incidents closed by the source recovering, an automation or a timeout rather than a person.                                      |
-| Postmortems published | Share of resolved high-urgency incidents that have a published postmortem.                                                                         |
-| Open action items     | Postmortem action items not yet completed for incidents in the period.                                                                             |
-| Overdue action items  | Open action items whose due date has passed.                                                                                                       |
-| On-call hours         | Scheduled on-call time in the period, from schedule layers and overrides.                                                                          |
+| Metric                | Definition                                                                                                                                                                                                                                                                                                     |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Incidents             | Incidents created in the selected period that match the filters.                                                                                                                                                                                                                                               |
+| Open now              | Incidents matching the filters that are open, acknowledged or snoozed right now, whenever they were created.                                                                                                                                                                                                   |
+| MTTA (median)         | Median time from creation to first acknowledgement, excluding SLA pauses. Unacknowledged incidents are excluded.                                                                                                                                                                                               |
+| MTTA (p90)            | 90th percentile time to acknowledge: nine in ten incidents were acknowledged faster.                                                                                                                                                                                                                           |
+| MTTR (median)         | Median time from creation to resolution, excluding SLA pauses. Only resolved incidents count.                                                                                                                                                                                                                  |
+| MTTR (p90)            | 90th percentile time to resolve: nine in ten resolved incidents closed faster.                                                                                                                                                                                                                                 |
+| Ack SLA met           | Share of incidents acknowledged within the SLA target frozen on the incident at creation. Incidents still inside their target are not counted yet.                                                                                                                                                             |
+| Resolve SLA met       | Share of incidents resolved within the SLA target frozen on the incident at creation. Open incidents count once they pass their target.                                                                                                                                                                        |
+| Escalated             | Share of incidents with at least one escalation to a further responder or level.                                                                                                                                                                                                                               |
+| After hours           | Share of incidents created outside business hours (Mon–Fri 08:00–18:00 in the workspace business-hours timezone).                                                                                                                                                                                              |
+| Alerts per incident   | Alerts grouped into each incident on average. High values point at noisy, duplicated signals.                                                                                                                                                                                                                  |
+| Auto-resolved         | Share of resolved incidents closed by the source recovering, an automation or a timeout rather than a person.                                                                                                                                                                                                  |
+| Postmortems published | Share of resolved high-urgency incidents that have a published postmortem.                                                                                                                                                                                                                                     |
+| Open action items     | Postmortem action items not yet completed for incidents in the period.                                                                                                                                                                                                                                         |
+| Overdue action items  | Open action items whose due date has passed.                                                                                                                                                                                                                                                                   |
+| On-call hours         | Scheduled on-call time in the period, from schedule layers and overrides.                                                                                                                                                                                                                                      |
 | Uptime                | Share of the period with no open incident on the service, from each incident's creation until it is resolved, even if it was snoozed or suppressed later. Time inside the service's recorded maintenance windows is not counted as downtime. Overlaps count once; a new service is measured from its creation. |
 
 ## Export CSV

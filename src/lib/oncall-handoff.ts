@@ -1,11 +1,11 @@
 import prisma from '@/lib/prisma';
 import { logger } from './logger';
+import { logAudit } from './audit';
 import { getActiveOnCallShifts } from './oncall-shifts';
 import { createInAppNotifications } from './in-app-notifications';
 import { getBaseUrl } from './env-validation';
 import { generateShiftReminderEmailHTML, generateShiftHandoffEmailHTML } from './email';
 import { enqueueCentralNotification } from './notification-control-plane';
-import { logAudit } from './audit';
 import { sendHandoffSummaries } from './intelligence/handoff/dispatch';
 
 export interface ShiftHandoffResult {
@@ -225,19 +225,23 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
           const incidentsToReassign = activeIncidents.filter(
             incident => incident.assigneeId && outgoingUserIds.has(incident.assigneeId)
           );
+          // Only reassign to someone who is really coming on, not whoever sorts first.
+          incomingShifts.sort((a, b) => a.userId.localeCompare(b.userId));
 
           const reassigned: typeof incidentsToReassign = [];
           for (const incident of incidentsToReassign) {
+            const outgoingUserId = incident.assigneeId as string;
+            const incoming = incomingFor(outgoingUserId, schedulePastShifts, incomingShifts);
             const fromName = incident.assignee?.name || incident.assigneeId;
-            const toName = incomingShift.user.name || incomingShift.userId;
-            const reason = `shift handoff on schedule "${incomingShift.schedule.name}"`;
+            const toName = incoming.user.name || incoming.userId;
+            const reason = `shift handoff on schedule "${incoming.schedule.name}"`;
             // The move, its timeline entry and its audit row commit together: a failed write leaves the incident
             // with its owner, so a retry sees it again and the audit trail never lacks a reassignment.
             const moved = await prisma.$transaction(async tx => {
               // Compare-and-set: skip if acknowledged or manually reassigned since the read.
               const { count } = await tx.incident.updateMany({
-                where: { id: incident.id, status: 'OPEN', assigneeId: incident.assigneeId },
-                data: { assigneeId: incomingShift.userId },
+                where: { id: incident.id, status: 'OPEN', assigneeId: outgoingUserId },
+                data: { assigneeId: incoming.userId },
               });
               if (count === 0) return false;
               await tx.incidentEvent.create({
@@ -253,12 +257,15 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
                   entityType: 'INCIDENT',
                   entityId: incident.id,
                   source: 'SYSTEM',
-                  oldValue: { assigneeId: incident.assigneeId },
-                  newValue: { assigneeId: incomingShift.userId },
+                  actorId: null,
+                  oldValue: { assigneeId: outgoingUserId },
+                  newValue: { assigneeId: incoming.userId },
                   details: {
                     reason: 'shift_handoff',
                     scheduleId,
-                    scheduleName: incomingShift.schedule.name,
+                    scheduleName: incoming.schedule.name,
+                    fromUserId: outgoingUserId,
+                    toUserId: incoming.userId,
                   },
                 },
                 tx
@@ -266,71 +273,98 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
               return true;
             });
             if (!moved) continue;
-            reassigned.push(incident);
+            reassigned.push({ ...incident, assigneeId: incoming.userId });
             result.incidentsReassigned++;
           }
 
-          // Send handoff summary digest to incoming responder only if incidents were reassigned
-          if (reassigned.length > 0) {
+          // The outgoing responder hears that their unacknowledged incidents moved, and to whom.
+          const movedFrom = new Map<string, number>();
+          for (const incident of incidentsToReassign) {
+            if (!reassigned.some(item => item.id === incident.id)) continue;
+            movedFrom.set(incident.assigneeId!, (movedFrom.get(incident.assigneeId!) ?? 0) + 1);
+          }
+          for (const [userId, count] of movedFrom) {
             await createInAppNotifications({
-              userIds: [incomingShift.userId],
+              userIds: [userId],
               type: 'INCIDENT',
-              title: 'Shift Handoff: Active Incidents',
-              message: `You took over on-call for "${incomingShift.schedule.name}" with ${reassigned.length} active incident(s).`,
+              title: 'Shift Handoff: Incidents handed over',
+              message: `Your shift on "${incomingShift.schedule.name}" ended; ${count} unacknowledged incident(s) moved to the incoming responder. Acknowledge an incident to keep it.`,
               entityType: 'SCHEDULE',
               entityId: scheduleId,
             });
+          }
 
-            // Send Shift Handoff Summary Email to incoming responder
-            if (incomingShift.user.email) {
-              try {
-                const baseUrl = getBaseUrl();
-                const scheduleUrl = `${baseUrl}/schedules/${scheduleId}`;
-                const subject = `🔄 [Shift Handoff] You are now On-Call for "${incomingShift.schedule.name}" (${reassigned.length} active incidents)`;
-                const html = await generateShiftHandoffEmailHTML({
-                  userName: incomingShift.user.name || 'Team Member',
-                  scheduleName: incomingShift.schedule.name,
-                  scheduleUrl,
-                  activeIncidents: reassigned.map(inc => ({
-                    id: inc.id,
-                    title: inc.title,
-                    status: inc.status,
-                    incidentUrl: `${baseUrl}/incidents/${inc.id}`,
-                  })),
-                  timeZone: incomingShift.user.timeZone || 'UTC',
-                });
-                const text = `Shift Handoff: You are now on-call for "${incomingShift.schedule.name}" with ${reassigned.length} active incident(s).\n\nSchedule: ${scheduleUrl}`;
+          // Send handoff summary digest to each incoming responder who received incidents
+          if (reassigned.length > 0) {
+            const reassignedByUser = new Map<string, typeof reassigned>();
+            for (const incident of reassigned) {
+              const list = reassignedByUser.get(incident.assigneeId!) ?? [];
+              list.push(incident);
+              reassignedByUser.set(incident.assigneeId!, list);
+            }
 
-                await enqueueCentralNotification(
-                  {
-                    category: 'SYSTEM',
-                    channel: 'EMAIL',
-                    recipientType: 'USER',
-                    recipientId: incomingShift.userId,
-                    recipientAddress: incomingShift.user.email,
-                    userId: incomingShift.userId,
-                    templateKey: 'oncall-shift-handoff',
-                    sourceType: 'ON_CALL_SCHEDULE',
-                    sourceId: scheduleId,
-                    eventKey: `${scheduleId}-${incomingShift.userId}-${incomingShift.start.getTime()}-handoff`,
-                    displayMessage: `Shift handoff digest for ${incomingShift.schedule.name}`,
-                    priority: 2,
-                    payload: {
-                      kind: 'EMAIL',
-                      to: incomingShift.user.email,
-                      subject,
-                      html,
-                      text,
+            for (const [userId, userIncidents] of reassignedByUser) {
+              const targetShift = incomingShifts.find(s => s.userId === userId) ?? incomingShift;
+              await createInAppNotifications({
+                userIds: [userId],
+                type: 'INCIDENT',
+                title: 'Shift Handoff: Active Incidents',
+                message: `You took over on-call for "${targetShift.schedule.name}" with ${userIncidents.length} active incident(s).`,
+                entityType: 'SCHEDULE',
+                entityId: scheduleId,
+              });
+
+              // Send Shift Handoff Summary Email to incoming responder
+              if (targetShift.user.email) {
+                try {
+                  const baseUrl = getBaseUrl();
+                  const scheduleUrl = `${baseUrl}/schedules/${scheduleId}`;
+                  const subject = `🔄 [Shift Handoff] You are now On-Call for "${targetShift.schedule.name}" (${userIncidents.length} active incidents)`;
+                  const html = await generateShiftHandoffEmailHTML({
+                    userName: targetShift.user.name || 'Team Member',
+                    scheduleName: targetShift.schedule.name,
+                    scheduleUrl,
+                    activeIncidents: userIncidents.map(inc => ({
+                      id: inc.id,
+                      title: inc.title,
+                      status: inc.status,
+                      incidentUrl: `${baseUrl}/incidents/${inc.id}`,
+                    })),
+                    timeZone: targetShift.user.timeZone || 'UTC',
+                  });
+                  const text = `Shift Handoff: You are now on-call for "${targetShift.schedule.name}" with ${userIncidents.length} active incident(s).\n\nSchedule: ${scheduleUrl}`;
+
+                  await enqueueCentralNotification(
+                    {
+                      category: 'SYSTEM',
+                      channel: 'EMAIL',
+                      recipientType: 'USER',
+                      recipientId: userId,
+                      recipientAddress: targetShift.user.email,
+                      userId,
+                      templateKey: 'oncall-shift-handoff',
+                      sourceType: 'ON_CALL_SCHEDULE',
+                      sourceId: scheduleId,
+                      eventKey: `${scheduleId}-${userId}-${targetShift.start.getTime()}-handoff`,
+                      displayMessage: `Shift handoff digest for ${targetShift.schedule.name}`,
+                      priority: 2,
+                      payload: {
+                        kind: 'EMAIL',
+                        to: targetShift.user.email,
+                        subject,
+                        html,
+                        text,
+                      },
                     },
-                  },
-                  { dispatchImmediately: true }
-                );
-              } catch (emailErr) {
-                logger.warn('[OnCall Handoff] Failed to send shift handoff email', {
-                  error: emailErr,
-                  userId: incomingShift.userId,
-                  scheduleId,
-                });
+                    { dispatchImmediately: true }
+                  );
+                } catch (emailErr) {
+                  logger.warn('[OnCall Handoff] Failed to send shift handoff email', {
+                    error: emailErr,
+                    userId,
+                    scheduleId,
+                  });
+                }
               }
             }
           }
@@ -342,4 +376,20 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
   }
 
   return result;
+}
+
+type HandoffShift = Awaited<ReturnType<typeof getActiveOnCallShifts>>[number];
+
+/**
+ * Who takes over from `outgoingUserId`: the person now on the same layer they were on, so a
+ * schedule with several layers hands each incident to its own layer's successor. Falls back to
+ * the first incoming responder in a stable order.
+ */
+function incomingFor(
+  outgoingUserId: string,
+  pastShifts: HandoffShift[],
+  incomingShifts: HandoffShift[]
+): HandoffShift {
+  const layerId = pastShifts.find(shift => shift.userId === outgoingUserId)?.layerId;
+  return (layerId && incomingShifts.find(shift => shift.layerId === layerId)) || incomingShifts[0];
 }

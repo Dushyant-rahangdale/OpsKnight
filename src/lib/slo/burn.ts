@@ -21,16 +21,21 @@ export interface Interval {
   end: number;
 }
 
-/** Minutes covered by the union of `intervals`, clipped to [windowStart, windowEnd]; no maintenance. */
+/** Minutes covered by the union of `intervals`, clipped to [windowStart, windowEnd], minus any maintenance. */
 export function mergedDowntimeMinutes(
   intervals: readonly Interval[],
   windowStart: number,
-  windowEnd: number
+  windowEnd: number,
+  maintenanceIntervals: readonly Interval[] = []
 ): number {
   return downtimeMinutesBetween({
     windowStart,
     windowEnd,
     incidents: intervals.map(i => ({ createdAt: new Date(i.start), resolvedAt: new Date(i.end) })),
+    maintenanceWindows: maintenanceIntervals.map(m => ({
+      start: new Date(m.start),
+      end: new Date(m.end),
+    })),
   });
 }
 
@@ -127,22 +132,25 @@ export async function getSloBurn(
   const end = now.getTime();
   const slowStart = end - BURN_WINDOWS_MINUTES.slow * 60_000;
   const fastStart = end - BURN_WINDOWS_MINUTES.fast * 60_000;
-  const incidents = await client.incident.findMany({
-    where: {
-      serviceId,
-      ...(excludeIncidentId ? { id: { not: excludeIncidentId } } : {}),
-      createdAt: { lte: now },
-      OR: [{ resolvedAt: null }, { resolvedAt: { gte: new Date(slowStart) } }],
-    },
-    orderBy: { createdAt: 'desc' },
-    take: MAX_INCIDENTS,
-    select: { createdAt: true, resolvedAt: true, updatedAt: true, status: true },
-  });
-  const windows = await client.maintenanceWindowService.findMany({
-    where: { serviceId, startsAt: { lt: now }, endsAt: { gt: new Date(slowStart) } },
-    take: 1000,
-    select: { startsAt: true, endsAt: true },
-  });
+  const [incidents, windows] = await Promise.all([
+    client.incident.findMany({
+      where: {
+        serviceId,
+        ...(excludeIncidentId ? { id: { not: excludeIncidentId } } : {}),
+        createdAt: { lte: now },
+        OR: [{ resolvedAt: null }, { resolvedAt: { gte: new Date(slowStart) } }],
+        status: { not: 'SUPPRESSED' },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: MAX_INCIDENTS,
+      select: { createdAt: true, resolvedAt: true, updatedAt: true, status: true },
+    }),
+    client.maintenanceWindowService.findMany({
+      where: { serviceId, startsAt: { lt: now }, endsAt: { gt: new Date(slowStart) } },
+      take: 1000,
+      select: { startsAt: true, endsAt: true },
+    }),
+  ]);
   const downtimeInput = {
     incidents,
     maintenanceWindows: windows.map(w => ({ start: w.startsAt, end: w.endsAt })),

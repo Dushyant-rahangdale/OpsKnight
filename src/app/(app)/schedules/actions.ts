@@ -2,11 +2,7 @@
 
 import prisma from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
-import {
-  assertAdmin,
-  assertAdminOrResponder,
-  assertCanCreateScheduleOverride,
-} from '@/lib/rbac';
+import { assertAdmin, assertAdminOrResponder, assertCanCreateScheduleOverride } from '@/lib/rbac';
 import { logAudit } from '@/lib/audit';
 import { createInAppNotifications, getScheduleUserIds } from '@/lib/in-app-notifications';
 import { parseDateTimeInTimeZone, isValidTimeZone } from '@/lib/timezone';
@@ -27,7 +23,10 @@ import {
   type ScheduleDependency,
 } from '@/lib/schedules/mutations';
 import { runSerializableTransaction } from '@/lib/db-utils';
-import { previewRotationChange, type RotationImpact } from '@/lib/schedules/rotation-change-preview';
+import {
+  previewRotationChange,
+  type RotationImpact,
+} from '@/lib/schedules/rotation-change-preview';
 import { z } from 'zod';
 import {
   createScheduleLayer,
@@ -382,22 +381,28 @@ export async function createLayer(
   try {
     await runSerializableTransaction(async tx => {
       const created = await createScheduleLayer(
-        tx, scheduleId,
+        tx,
+        scheduleId,
         {
-          name: checked.values.name, start: startDate, end: endDate,
+          name: checked.values.name,
+          start: startDate,
+          end: endDate,
           rotationLengthHours: checked.values.rotationLengthHours,
           shiftLengthHours: checked.values.shiftLengthHours,
           restrictions: restrictions ?? null,
         },
         responderIds
       );
-      await logAudit({
-        action: 'schedule.layer.created',
-        entityType: 'SCHEDULE',
-        entityId: scheduleId,
-        actorId,
-        details: { layerId: created.id, name },
-      }, tx);
+      await logAudit(
+        {
+          action: 'schedule.layer.created',
+          entityType: 'SCHEDULE',
+          entityId: scheduleId,
+          actorId,
+          details: { layerId: created.id, name },
+        },
+        tx
+      );
     });
 
     const scheduleName = await getScheduleName(scheduleId);
@@ -427,13 +432,16 @@ export async function deleteLayer(
   try {
     const layer = await runSerializableTransaction(async tx => {
       const removed = await deleteScheduleLayer(tx, scheduleId, layerId);
-      await logAudit({
-        action: 'schedule.layer.deleted',
-        entityType: 'SCHEDULE',
-        entityId: scheduleId,
-        actorId,
-        details: { layerId, name: removed.name },
-      }, tx);
+      await logAudit(
+        {
+          action: 'schedule.layer.deleted',
+          entityType: 'SCHEDULE',
+          entityId: scheduleId,
+          actorId,
+          details: { layerId, name: removed.name },
+        },
+        tx
+      );
       return removed;
     });
 
@@ -598,22 +606,29 @@ export async function updateLayer(
   try {
     await runSerializableTransaction(async tx => {
       await updateScheduleLayer(
-        tx, layerMeta.scheduleId, layerId,
+        tx,
+        layerMeta.scheduleId,
+        layerId,
         {
-          name: checked.values.name, start: startDate, end: endDate,
+          name: checked.values.name,
+          start: startDate,
+          end: endDate,
           rotationLengthHours: checked.values.rotationLengthHours,
           shiftLengthHours: checked.values.shiftLengthHours,
           restrictions: restrictions ?? null,
         },
         expectedRevision
       );
-      await logAudit({
-        action: 'schedule.layer.updated',
-        entityType: 'SCHEDULE',
-        entityId: layerMeta.scheduleId,
-        actorId,
-        details: { layerId, name },
-      }, tx);
+      await logAudit(
+        {
+          action: 'schedule.layer.updated',
+          entityType: 'SCHEDULE',
+          entityId: layerMeta.scheduleId,
+          actorId,
+          details: { layerId, name },
+        },
+        tx
+      );
     });
 
     const scheduleName = await getScheduleName(layerMeta.scheduleId);
@@ -675,14 +690,21 @@ export async function moveLayerPrecedence(
       const reordered = [...layers];
       const [movedLayer] = reordered.splice(currentIndex, 1);
       reordered.splice(targetIndex, 0, movedLayer);
-      const result = await reorderScheduleLayers(tx, layer.scheduleId, reordered.map(candidate => candidate.id));
-      await logAudit({
-        action: 'schedule.layer.precedence_updated',
-        entityType: 'SCHEDULE',
-        entityId: result.scheduleId,
-        actorId,
-        details: { layerId, direction },
-      }, tx);
+      const result = await reorderScheduleLayers(
+        tx,
+        layer.scheduleId,
+        reordered.map(candidate => candidate.id)
+      );
+      await logAudit(
+        {
+          action: 'schedule.layer.precedence_updated',
+          entityType: 'SCHEDULE',
+          entityId: result.scheduleId,
+          actorId,
+          details: { layerId, direction },
+        },
+        tx
+      );
       return result;
     });
     revalidatePath(`/schedules/${result.scheduleId}`);
@@ -744,7 +766,10 @@ export async function previewLayerUserRemoval(
   });
   if (!input.success) return { changed: false, message: '' };
   try {
-    return await previewRotationChange({ layerId: input.data.layerId, userIds: [input.data.userId] });
+    return await previewRotationChange({
+      layerId: input.data.layerId,
+      userIds: [input.data.userId],
+    });
   } catch {
     return {
       changed: true,
@@ -755,8 +780,11 @@ export async function previewLayerUserRemoval(
 
 export async function removeLayerUser(
   layerId: string,
-  userId: string
+  userId: string,
+  timing: 'next-handoff' | 'now' = 'next-handoff'
 ): Promise<ScheduleFormState | undefined> {
+  const when = z.enum(['next-handoff', 'now']).safeParse(timing);
+  if (!when.success) return { error: 'Choose when the change takes effect.' };
   let actorId: string;
   try {
     actorId = (await assertAdminOrResponder()).id;
@@ -766,7 +794,7 @@ export async function removeLayerUser(
 
   try {
     const result = await runSerializableTransaction(async tx => {
-      const removed = await removeScheduleLayerUser(layerId, userId, tx);
+      const removed = await removeScheduleLayerUser(layerId, userId, tx, when.data);
       if (removed.removed) {
         await logAudit(
           {
@@ -774,7 +802,7 @@ export async function removeLayerUser(
             entityType: 'SCHEDULE',
             entityId: removed.scheduleId,
             actorId,
-            details: { layerId, userId },
+            details: { layerId, userId, effective: when.data },
           },
           tx
         );
@@ -898,9 +926,7 @@ export async function deleteOverride(
       await logAudit(
         {
           action:
-            cancelled.outcome === 'ENDED'
-              ? 'schedule.override.ended'
-              : 'schedule.override.deleted',
+            cancelled.outcome === 'ENDED' ? 'schedule.override.ended' : 'schedule.override.deleted',
           entityType: 'SCHEDULE',
           entityId: scheduleId,
           actorId,
@@ -998,4 +1024,3 @@ export async function deleteSchedule(scheduleId: string): Promise<DeleteSchedule
     };
   }
 }
-

@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { layerRostersQuery, planLayerRoster, toLayerRosters } from './layer-rosters';
 import {
   buildScheduleBlocks,
   getFinalScheduleBlocks,
@@ -84,14 +85,39 @@ export function previewScheduleChange(
   const zone = isValidTimeZone(schedule.timeZone) ? schedule.timeZone : 'UTC';
   const priorities = new Map(schedule.layers.map(layer => [layer.id, layer.priority ?? 0]));
   const evaluate = (layers: LayerInput[], overrides: OverrideInput[]) =>
-    getFinalScheduleBlocks(buildScheduleBlocks(layers, overrides, now, windowEnd, zone), priorities);
+    getFinalScheduleBlocks(
+      buildScheduleBlocks(layers, overrides, now, windowEnd, zone),
+      priorities
+    );
   const removed = new Set(removal.userIds);
   const after = evaluate(
-    schedule.layers.map(layer =>
-      removal.layerId && layer.id !== removal.layerId
-        ? layer
-        : { ...layer, users: layer.users.filter(member => !removed.has(member.userId)) }
-    ),
+    schedule.layers.map(layer => {
+      if (removal.layerId && layer.id !== removal.layerId) return layer;
+      const users = layer.users.filter(member => !removed.has(member.userId));
+      if (!removal.layerId) {
+        // Deactivation: the person keeps their place and the next member covers their turns.
+        return {
+          ...layer,
+          users,
+          rosters: layer.rosters?.map(roster => ({
+            ...roster,
+            members: roster.members.map(member =>
+              removed.has(member.userId) ? { ...member, active: false } : member
+            ),
+          })),
+        };
+      }
+      // Removal from a layer takes effect at the next handoff, exactly as saving it will.
+      const plan = planLayerRoster(
+        layer,
+        users.map(member => member.userId),
+        'next-handoff',
+        now,
+        zone
+      );
+      if (!plan) return { ...layer, users };
+      return { ...layer, users, rosters: plan.roster ? [...plan.kept, plan.roster] : plan.kept };
+    }),
     removal.layerId
       ? schedule.overrides
       : schedule.overrides.filter(override => !removed.has(override.userId))
@@ -137,9 +163,9 @@ export function summarizeRotationChange(
 ): RotationImpact {
   const changed = results.filter(result => result.changes.length > 0);
   if (changed.length === 0) return { changed: false, message: '' };
-  const blocks = changed.slice(0, MAX_SCHEDULES_LISTED).map(result =>
-    describeSchedule(result.schedule, result.changes, now).join('\n')
-  );
+  const blocks = changed
+    .slice(0, MAX_SCHEDULES_LISTED)
+    .map(result => describeSchedule(result.schedule, result.changes, now).join('\n'));
   if (changed.length > MAX_SCHEDULES_LISTED) {
     blocks.push(`and ${changed.length - MAX_SCHEDULES_LISTED} more schedules`);
   }
@@ -172,6 +198,7 @@ async function loadSchedules(scheduleIds: string[], now: Date): Promise<PreviewS
             select: { userId: true, position: true, user: { select: { name: true } } },
             orderBy: [{ position: 'asc' }, { id: 'asc' }],
           },
+          rosters: layerRostersQuery({ name: true, status: true }),
         },
         orderBy: [{ priority: 'desc' }, { createdAt: 'asc' }],
       },
@@ -194,6 +221,11 @@ async function loadSchedules(scheduleIds: string[], now: Date): Promise<PreviewS
     layers: row.layers.map(layer => ({
       ...layer,
       restrictions: layer.restrictions as LayerInput['restrictions'],
+      rosters: toLayerRosters(
+        layer.rosters,
+        user => ({ name: user?.name ?? '' }),
+        user => user?.status === 'ACTIVE'
+      ),
     })),
   }));
 }
@@ -223,7 +255,10 @@ export async function previewRotationChange(
   if (scheduleIds.length === 0) return { changed: false, message: '' };
   const schedules = await loadSchedules(scheduleIds, now);
   return summarizeRotationChange(
-    schedules.map(schedule => ({ schedule, changes: previewScheduleChange(schedule, removal, now) })),
+    schedules.map(schedule => ({
+      schedule,
+      changes: previewScheduleChange(schedule, removal, now),
+    })),
     now
   );
 }

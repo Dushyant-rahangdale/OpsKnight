@@ -42,8 +42,8 @@ export async function getObjectiveForecasts(
   // The window is at most a year; reading per service over that bound keeps it one query per service.
   const since = new Date(now.getTime() - 366 * DAY_MS);
   const serviceIds = [...new Set(eligible.map(objective => objective.serviceId!))];
-  const incidentsByService = new Map(
-    await Promise.all(
+  const [incidentsByServiceEntries, maintenanceRows] = await Promise.all([
+    Promise.all(
       serviceIds.map(
         async serviceId =>
           [
@@ -53,6 +53,9 @@ export async function getObjectiveForecasts(
                 serviceId,
                 createdAt: { lte: now },
                 OR: [{ resolvedAt: null }, { resolvedAt: { gte: since } }],
+                // Same rule as SLO evaluation: active suppressed incidents are not downtime;
+                // maintenance intervals are subtracted so post-maintenance outages count.
+                status: { not: 'SUPPRESSED' },
               },
               orderBy: { createdAt: 'desc' },
               take: MAX_INCIDENTS,
@@ -66,14 +69,24 @@ export async function getObjectiveForecasts(
             }),
           ] as const
       )
-    )
-  );
+    ),
+    prisma.maintenanceWindowService.findMany({
+      where: {
+        serviceId: { in: serviceIds },
+        startsAt: { lt: now },
+        endsAt: { gt: since },
+      },
+      select: { serviceId: true, startsAt: true, endsAt: true },
+    }),
+  ]);
 
-  const windows = await prisma.maintenanceWindowService.findMany({
-    where: { serviceId: { in: serviceIds }, startsAt: { lt: now }, endsAt: { gt: since } },
-    take: 50_000,
-    select: { serviceId: true, startsAt: true, endsAt: true },
-  });
+  const incidentsByService = new Map(incidentsByServiceEntries);
+  const maintenanceByService = new Map<string, Array<{ startsAt: Date; endsAt: Date }>>();
+  for (const row of maintenanceRows) {
+    const list = maintenanceByService.get(row.serviceId) ?? [];
+    list.push({ startsAt: row.startsAt, endsAt: row.endsAt });
+    maintenanceByService.set(row.serviceId, list);
+  }
 
   const forecasts = new Map<string, BudgetForecast>();
   for (const objective of eligible) {
@@ -81,11 +94,7 @@ export async function getObjectiveForecasts(
       objective,
       incidentsByService.get(objective.serviceId!) ?? [],
       now,
-      {
-        maintenanceWindows: windows
-          .filter(w => w.serviceId === objective.serviceId)
-          .map(w => ({ start: w.startsAt, end: w.endsAt })),
-      }
+      maintenanceByService.get(objective.serviceId!) ?? []
     );
     if (forecast) forecasts.set(objective.id, forecast);
   }

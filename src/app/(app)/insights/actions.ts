@@ -10,5 +10,5 @@ export async function refreshAnalytics(search: string): Promise<void> {
   await assertCapability(CAPABILITIES.REPORT_READ);
   const query = z.string().max(4000).parse(search);
   const actor = await getCurrentAuthorizationActor();
-  invalidateAnalyticsCache(actor, parseAnalyticsParams(new URLSearchParams(query)));
+  await invalidateAnalyticsCache(actor, parseAnalyticsParams(new URLSearchParams(query)));
 }

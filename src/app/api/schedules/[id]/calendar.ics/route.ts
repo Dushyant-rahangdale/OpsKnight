@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { buildScheduleBlocks, getFinalScheduleBlocks, type LayerRestrictions } from '@/lib/oncall';
+import { layerRostersQuery, toLayerRosters } from '@/lib/schedules/layer-rosters';
 import { assertCanViewSchedule } from '@/lib/rbac';
 
 function escapeICalText(value: string): string {
@@ -44,6 +45,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
             },
             orderBy: { position: 'asc' },
           },
+          rosters: layerRostersQuery({ name: true, avatarUrl: true, gender: true, status: true }),
         },
       },
       overrides: {
@@ -86,6 +88,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         gender: u.user.gender,
       },
     })),
+    rosters: toLayerRosters(
+      layer.rosters,
+      user => ({ name: user?.name ?? '', avatarUrl: user?.avatarUrl, gender: user?.gender }),
+      user => user?.status === 'ACTIVE'
+    ),
   }));
 
   const typedOverrides = schedule.overrides.map(override => ({

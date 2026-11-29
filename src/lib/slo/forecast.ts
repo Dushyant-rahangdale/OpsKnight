@@ -25,14 +25,26 @@ export interface BudgetForecast {
   topIncidents: Array<{ incidentId: string; minutes: number }>;
 }
 
+export type ForecastMaintenanceWindow =
+  { start: Date; end: Date } | { startsAt: Date; endsAt: Date };
+
+function normalizeMaintenance(w: ForecastMaintenanceWindow): { start: Date; end: Date } {
+  if ('startsAt' in w) {
+    return { start: w.startsAt, end: w.endsAt };
+  }
+  return { start: w.start, end: w.end };
+}
+
 export function forecastErrorBudget(
   objective: { target: number; windowType: string; windowValue: number | null },
   incidents: ReadonlyArray<OutageIncident & { id: string }>,
   now: Date,
-  context: {
-    createdAt?: Date | null;
-    maintenanceWindows?: ReadonlyArray<{ start: Date; end: Date }>;
-  } = {}
+  context:
+    | {
+        createdAt?: Date | null;
+        maintenanceWindows?: ReadonlyArray<ForecastMaintenanceWindow>;
+      }
+    | ReadonlyArray<ForecastMaintenanceWindow> = {}
 ): BudgetForecast | null {
   const budgetMinutes = objectiveBudgetMinutes(
     objective.target,
@@ -44,8 +56,19 @@ export function forecastErrorBudget(
   const windowDays = objectiveBudgetMinutes(0, objective.windowType, objective.windowValue)! / 1440;
   const end = now.getTime();
   const windowStart = end - windowDays * DAY_MS;
+
+  const rawWindows = Array.isArray(context) ? context : (context.maintenanceWindows ?? []);
+  const createdAt = Array.isArray(context) ? undefined : context.createdAt;
+  const maintenanceWindows = rawWindows.map(normalizeMaintenance);
+
   const downtime = (list: readonly OutageIncident[], from: number) =>
-    downtimeMinutesBetween({ ...context, incidents: list, windowStart: from, windowEnd: end });
+    downtimeMinutesBetween({
+      createdAt,
+      incidents: list,
+      maintenanceWindows,
+      windowStart: from,
+      windowEnd: end,
+    });
   const consumedMinutes = round1(downtime(incidents, windowStart));
   const recentDays = Math.min(FORECAST_BURN_DAYS, windowDays);
   const recent = downtime(incidents, end - recentDays * DAY_MS);

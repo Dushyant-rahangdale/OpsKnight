@@ -108,9 +108,9 @@ export function getAnalyticsSectionWithTime<K extends AnalyticsSectionKey>(
 }
 
 /** Forces fresh numbers for this actor and filter set on the next read. */
-export function invalidateAnalyticsCache(
+export async function invalidateAnalyticsCache(
   actor: AuthorizationActor,
   params: AnalyticsParams
-): number {
+): Promise<number> {
   return invalidateCached(filterCacheKey(buildAnalyticsScope(actor, params), params));
 }
