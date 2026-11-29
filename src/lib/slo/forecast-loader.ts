@@ -53,23 +53,39 @@ export async function getObjectiveForecasts(
                 serviceId,
                 createdAt: { lte: now },
                 OR: [{ resolvedAt: null }, { resolvedAt: { gte: since } }],
-                status: { not: 'SUPPRESSED' },
               },
               orderBy: { createdAt: 'desc' },
               take: MAX_INCIDENTS,
-              select: { id: true, createdAt: true, resolvedAt: true },
+              select: {
+                id: true,
+                createdAt: true,
+                resolvedAt: true,
+                updatedAt: true,
+                status: true,
+              },
             }),
           ] as const
       )
     )
   );
 
+  const windows = await prisma.maintenanceWindowService.findMany({
+    where: { serviceId: { in: serviceIds }, startsAt: { lt: now }, endsAt: { gt: since } },
+    take: 50_000,
+    select: { serviceId: true, startsAt: true, endsAt: true },
+  });
+
   const forecasts = new Map<string, BudgetForecast>();
   for (const objective of eligible) {
     const forecast = forecastErrorBudget(
       objective,
       incidentsByService.get(objective.serviceId!) ?? [],
-      now
+      now,
+      {
+        maintenanceWindows: windows
+          .filter(w => w.serviceId === objective.serviceId)
+          .map(w => ({ start: w.startsAt, end: w.endsAt })),
+      }
     );
     if (forecast) forecasts.set(objective.id, forecast);
   }

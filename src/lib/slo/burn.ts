@@ -1,11 +1,13 @@
 import 'server-only';
 import prisma from '@/lib/prisma';
+import { downtimeMinutesBetween } from '@/lib/uptime';
 
 /**
  * Error-budget burn rate for a service's availability objectives, over the two classic windows. A burn
  * rate of 1 consumes exactly the budget over the objective's period; 14.4 over one hour or 6 over six
- * hours are the usual fast- and slow-burn pages. Downtime is the time the service had at least one open
- * incident (intervals merged), which is the same notion the uptime objective measures.
+ * hours are the usual fast- and slow-burn pages. Downtime is the shared rule in lib/uptime.ts
+ * (recorded incident intervals merged, planned maintenance removed), the same one the uptime objective
+ * and the public status page measure.
  */
 
 export const BURN_WINDOWS_MINUTES = { fast: 60, slow: 360 } as const;
@@ -19,31 +21,17 @@ export interface Interval {
   end: number;
 }
 
-/** Minutes covered by the union of `intervals`, clipped to [windowStart, windowEnd]. */
+/** Minutes covered by the union of `intervals`, clipped to [windowStart, windowEnd]; no maintenance. */
 export function mergedDowntimeMinutes(
   intervals: readonly Interval[],
   windowStart: number,
   windowEnd: number
 ): number {
-  const clipped = intervals
-    .map(interval => ({
-      start: Math.max(interval.start, windowStart),
-      end: Math.min(interval.end, windowEnd),
-    }))
-    .filter(interval => interval.end > interval.start)
-    .sort((a, b) => a.start - b.start);
-  let total = 0;
-  let current: Interval | null = null;
-  for (const interval of clipped) {
-    if (current && interval.start <= current.end) {
-      current.end = Math.max(current.end, interval.end);
-    } else {
-      if (current) total += current.end - current.start;
-      current = { ...interval };
-    }
-  }
-  if (current) total += current.end - current.start;
-  return total / 60_000;
+  return downtimeMinutesBetween({
+    windowStart,
+    windowEnd,
+    incidents: intervals.map(i => ({ createdAt: new Date(i.start), resolvedAt: new Date(i.end) })),
+  });
 }
 
 /** Burn rate = budget consumed in the window divided by the budget the window is allowed. */
@@ -145,19 +133,23 @@ export async function getSloBurn(
       ...(excludeIncidentId ? { id: { not: excludeIncidentId } } : {}),
       createdAt: { lte: now },
       OR: [{ resolvedAt: null }, { resolvedAt: { gte: new Date(slowStart) } }],
-      status: { not: 'SUPPRESSED' },
     },
     orderBy: { createdAt: 'desc' },
     take: MAX_INCIDENTS,
-    select: { createdAt: true, resolvedAt: true },
+    select: { createdAt: true, resolvedAt: true, updatedAt: true, status: true },
   });
-  const intervals: Interval[] = incidents.map(incident => ({
-    start: incident.createdAt.getTime(),
-    end: incident.resolvedAt?.getTime() ?? end,
-  }));
+  const windows = await client.maintenanceWindowService.findMany({
+    where: { serviceId, startsAt: { lt: now }, endsAt: { gt: new Date(slowStart) } },
+    take: 1000,
+    select: { startsAt: true, endsAt: true },
+  });
+  const downtimeInput = {
+    incidents,
+    maintenanceWindows: windows.map(w => ({ start: w.startsAt, end: w.endsAt })),
+  };
   const downtime = {
-    fast: mergedDowntimeMinutes(intervals, fastStart, end),
-    slow: mergedDowntimeMinutes(intervals, slowStart, end),
+    fast: downtimeMinutesBetween({ ...downtimeInput, windowStart: fastStart, windowEnd: end }),
+    slow: downtimeMinutesBetween({ ...downtimeInput, windowStart: slowStart, windowEnd: end }),
   };
   const rows: ObjectiveBurn[] = objectives.map(objective => {
     const fastBurn = burnRate(downtime.fast, BURN_WINDOWS_MINUTES.fast, objective.target);

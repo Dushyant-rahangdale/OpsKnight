@@ -46,13 +46,13 @@ describe('weightedDowntime', () => {
     expect(downtimeMs).toBeCloseTo(0.25 * H + 2 * H);
     expect(windowMs).toBe(10 * H);
   });
-  it('removes planned maintenance from impact and from the denominator', () => {
+  it('removes planned maintenance from impact without shortening the window', () => {
     const { downtimeMs, windowMs } = weightedDowntime(
       [{ start: 0, end: 4 * H, weight: 1 }],
       [{ start: 2 * H, end: 6 * H }],
       bounds
     );
     expect(downtimeMs).toBeCloseTo(2 * H);
-    expect(windowMs).toBe(6 * H);
+    expect(windowMs).toBe(10 * H);
   });
 });

@@ -63,7 +63,10 @@ row when the page loads. Off (the default), only affected rows start open.
 
 - **Status** is the worst current status of the business service's services on this page.
 - **History** shows, for every moment in the last 90 days, the worst status of any of them.
-- **Uptime** is the uptime of its least available service; incident counts are added up.
+- **Uptime** is the share of the window in which none of its services was in an outage. The services'
+  outage intervals are merged, so overlapping incidents count once, and planned maintenance is not
+  downtime. It is the same availability rule as service uptime, SLO objectives and burn rates. Incident
+  counts are added up.
 
 Only services published on this page count. Hide a technical service under its business service
 in the editor to keep it out of the business service's status.

@@ -31,6 +31,7 @@ import { businessServiceReadWhere } from './commands';
 import { needsWhere } from './scorecard';
 import {
   computeErrorBudget,
+  outageMs,
   URGENCY_DOWNTIME_WEIGHT,
   weightedDowntime,
   type ErrorBudget,
@@ -45,24 +46,7 @@ export function unionDurationMs(
   intervals: ReadonlyArray<{ start: number; end: number }>,
   window: { from: number; to: number }
 ): number {
-  const clipped = intervals
-    .map(({ start, end }) => ({
-      start: Math.max(start, window.from),
-      end: Math.min(end, window.to),
-    }))
-    .filter(({ start, end }) => end > start)
-    .sort((a, b) => a.start - b.start);
-  let total = 0;
-  let current: { start: number; end: number } | null = null;
-  for (const interval of clipped) {
-    if (current && interval.start <= current.end) {
-      current.end = Math.max(current.end, interval.end);
-      continue;
-    }
-    if (current) total += current.end - current.start;
-    current = { ...interval };
-  }
-  return current ? total + current.end - current.start : total;
+  return outageMs(intervals, window);
 }
 
 async function assertVisible(businessServiceId: string, actor: AuthorizationActor) {

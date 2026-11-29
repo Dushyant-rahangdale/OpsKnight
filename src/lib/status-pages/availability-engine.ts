@@ -1,4 +1,10 @@
 import type { PublicServiceStatus, PublicStatusHistorySegment } from './public-contract';
+import { downtimeIntervals } from '@/lib/uptime';
+import {
+  intersectInterval,
+  intervalDurationMs,
+  type TimeInterval,
+} from '@/lib/metrics/domain/interval';
 import { getWorstPublicStatus, publicStatusForIncidentUrgency } from './status-presentation';
 
 /**
@@ -24,8 +30,7 @@ export type PublicHistoryIncident = {
  * Never infer that from array emptiness at call sites — use `maintenanceScopeFromAffectedIds`.
  */
 export type MaintenanceScope =
-  | { type: 'ALL_SERVICES' }
-  | { type: 'SERVICES'; serviceIds: readonly string[] };
+  { type: 'ALL_SERVICES' } | { type: 'SERVICES'; serviceIds: readonly string[] };
 
 export type PublicHistoryMaintenance = {
   startDate: Date;
@@ -266,7 +271,8 @@ export type ServiceAvailability = {
 };
 
 /**
- * Availability over a window, from the same segments that drive history.
+ * Availability over a window from merged display segments. Kept for callers that only hold segments
+ * (and UNKNOWN-aware fallbacks); the status page itself uses recordedDowntime + availabilityFromDowntime.
  *
  * Known time: operational, maintenance, degraded, partial, major.
  * UNKNOWN time is excluded from the known denominator so a fully-unknown window is not 100%.
@@ -308,4 +314,55 @@ export function serviceUptimePercent(
   end: Date
 ): number | null {
   return serviceAvailability(segments, start, end).percentage;
+}
+
+/**
+ * The service's downtime over [start, end] by the shared outage rule (lib/uptime.ts), from the raw
+ * incidents and maintenance rather than the merged display segments. The segments rank an incident above
+ * concurrent maintenance for the bar colour; downtime does not: maintenance time is never downtime, and
+ * snoozed or suppressed incidents stay outages until resolved. The bars themselves are unchanged.
+ */
+export function recordedDowntime({
+  serviceId,
+  incidents,
+  maintenance,
+  start,
+  end,
+}: {
+  serviceId: string;
+  incidents: PublicHistoryIncident[];
+  maintenance: PublicHistoryMaintenance[];
+  start: Date;
+  end: Date;
+}): TimeInterval[] {
+  if (end <= start) return [];
+  return downtimeIntervals({
+    period: { start, end },
+    incidents: incidents.filter(incident => incident.serviceId === serviceId),
+    maintenanceWindows: maintenance
+      .filter(item => maintenanceAppliesToService(scopeOf(item), serviceId))
+      .map(item => ({ start: item.startDate, end: item.endDate ?? end })),
+  });
+}
+
+/** Downtime intervals cut to [start, end]. */
+export function clipDowntime(downtime: readonly TimeInterval[], start: Date, end: Date) {
+  return downtime.flatMap(interval => intersectInterval(interval, { start, end }) ?? []);
+}
+
+/** Availability over [start, end] from downtime intervals already clipped to it; null for an empty window. */
+export function availabilityFromDowntime(
+  downtime: readonly TimeInterval[],
+  start: Date,
+  end: Date
+): ServiceAvailability {
+  const total = end.getTime() - start.getTime();
+  if (total <= 0) return { percentage: null, knownMs: 0, unknownMs: 0, downtimeMs: 0 };
+  const downtimeMs = intervalDurationMs([...downtime]);
+  return {
+    percentage: Math.max(0, Math.min(100, ((total - downtimeMs) / total) * 100)),
+    knownMs: total,
+    unknownMs: 0,
+    downtimeMs,
+  };
 }
