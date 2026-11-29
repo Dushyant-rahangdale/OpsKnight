@@ -1570,6 +1570,18 @@ describe('PostgreSQL ingestion durability', () => {
     }
   });
 
+  it('starts the incident clock when the event was received, not when a backlogged worker processed it', async () => {
+    const key = `backlogged-${Date.now()}`;
+    const queued = envelope(key);
+    queued.receivedAt = new Date(Date.now() - 10 * 60 * 1000);
+    await acceptPostgresEvent(queued);
+    await consumeIngestionBatch(1);
+    const incident = await prisma.incident.findFirstOrThrow({
+      where: { dedupKey: { endsWith: key } },
+    });
+    expect(incident.createdAt.getTime()).toBe(queued.receivedAt.getTime());
+  });
+
   it('protects both severity lanes during single-slot refills without bypassing same-key predecessors', async () => {
     const ordinary = envelope('oldest-ordinary');
     ordinary.event.payload.severity = 'warning';
