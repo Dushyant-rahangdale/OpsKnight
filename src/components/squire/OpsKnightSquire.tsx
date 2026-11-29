@@ -31,7 +31,8 @@ export type SquireState =
   | 'error'
   | 'offline';
 
-export type SquireProp = 'none' | 'shield' | 'lantern';
+export type SquireProp =
+  'none' | 'shield' | 'lantern' | 'spyglass' | 'scroll' | 'horn' | 'coffee' | 'checklist' | 'flag';
 
 export interface OpsKnightSquireProps extends Omit<React.SVGProps<SVGSVGElement>, 'ref'> {
   state?: SquireState;
@@ -141,6 +142,21 @@ export function OpsKnightSquire({
               <stop offset=".5" stopColor="#f4f4f5" />
               <stop offset="1" stopColor="#71717a" />
             </linearGradient>
+            <linearGradient id={`${uid}-gold`} x1="0" x2="1" y1="0" y2="1">
+              <stop offset="0" stopColor="#fef08a" />
+              <stop offset=".5" stopColor="#f59e0b" />
+              <stop offset="1" stopColor="#b45309" />
+            </linearGradient>
+            <linearGradient id={`${uid}-paper`} x1="0" x2="1" y1="0" y2="1">
+              <stop offset="0" stopColor="#fffbeb" />
+              <stop offset=".55" stopColor="#fef3c7" />
+              <stop offset="1" stopColor="#e7d3a8" />
+            </linearGradient>
+            <linearGradient id={`${uid}-em`} x1="0" x2="1" y1="0" y2="1">
+              <stop offset="0" stopColor="#34d399" />
+              <stop offset=".55" stopColor="#10b981" />
+              <stop offset="1" stopColor="#047857" />
+            </linearGradient>
             <clipPath id={`${uid}-sc`}>
               <path d="M91 86 L104 90 V102 C104 111 98 117 91 120 C84 117 78 111 78 102 V90 Z" />
             </clipPath>
@@ -150,162 +166,414 @@ export function OpsKnightSquire({
       <ellipse className="oksq-shadow" cx="60" cy="118.5" rx="22" ry="2.4" />
       <g className="oksq-rig">
         <g className="oksq-body">
-          <path
-            className="oksq-cape"
-            d="M47 80C37 84 27 96 17 113C26 110.5 33 112 41 116.5L54 95Z"
-          />
-          <path
-            className="oksq-cape-shade"
-            d="M41 116.5L54 95L49 91C43 99 39 107 36 114.5C38 115 39.5 115.7 41 116.5Z"
-          />
-          {/* left arm & sculpted gauntlet hand */}
-          <g className="oksq-arm-l">
-            <circle className="oksq-joint" cx="37" cy="92" r="4.3" />
-            <rect className="oksq-armor" x="31.5" y="92.5" width="11" height="11" rx="5.5" />
-            <rect x="31.5" y="92.5" width="11" height="11" rx="5.5" fill={`url(#${uid}-ao)`} />
-            <rect x="31.5" y="92.5" width="11" height="11" rx="5.5" fill={`url(#${uid}-spec)`} />
-            <rect className="oksq-rim" x="30.8" y="101.8" width="12.4" height="3" rx="1.5" />
-            <path
-              className="oksq-glove"
-              d="M31.6 104.5 H39.6 C40.2 105.6 41.4 105.1 42.3 105.6 C43.6 106.4 43.3 108.5 41.6 108.9 C41.6 111.5 39.8 113.5 36.8 113.5 C33.3 113.5 31.2 110.8 31.6 104.5 Z"
-            />
-            <path
-              d="M35.2 112 Q35.6 109.5 35.8 108 M38 112.2 Q38.4 109.8 38.6 108.2"
-              fill="none"
-              stroke="#1e293b"
-              strokeWidth="0.95"
-              strokeLinecap="round"
-              opacity="0.38"
-            />
-            <ellipse cx="34.8" cy="107" rx="2.4" ry="1.1" fill="#fff" opacity="0.22" />
-          </g>
-          {/* visible armored legs + cuffed knight boots grounded above shadow */}
-          <g className="oksq-feet" aria-hidden="true">
-            <g className="oksq-leg oksq-leg-l">
-              <rect className="oksq-armor" x="44.5" y="99" width="10" height="12.5" rx="5" />
-              <rect x="44.5" y="99" width="10" height="12.5" rx="5" fill={`url(#${uid}-ao)`} />
-              <rect className="oksq-rim" x="43.5" y="109" width="12" height="3" rx="1.5" />
-              <path
-                className="oksq-glove"
-                d="M43.5 111.5 H55.5 C57.5 111.5 58.8 113 58.8 115.2 C58.8 117.2 57.2 118.5 54.8 118.5 H44.2 C42.4 118.5 41.8 116.6 42.8 114 Z"
-              />
-              <ellipse cx="52.5" cy="113.8" rx="3" ry="1.1" fill="#fff" opacity="0.26" />
-            </g>
-            <g className="oksq-leg oksq-leg-r">
-              <rect className="oksq-armor" x="65.5" y="99" width="10" height="12.5" rx="5" />
-              <rect x="65.5" y="99" width="10" height="12.5" rx="5" fill={`url(#${uid}-ao)`} />
-              <rect className="oksq-rim" x="64.5" y="109" width="12" height="3" rx="1.5" />
-              <path
-                className="oksq-glove"
-                d="M64.5 111.5 H76.5 C78.5 111.5 79.8 113 79.8 115.2 C79.8 117.2 78.2 118.5 75.8 118.5 H65.2 C63.4 118.5 62.8 116.6 63.8 114 Z"
-              />
-              <ellipse cx="73.5" cy="113.8" rx="3" ry="1.1" fill="#fff" opacity="0.26" />
-            </g>
-          </g>
-          {/* torso (compact chibi tunic so legs stride visibly below hem) */}
-          <path
-            className="oksq-armor-shade"
-            d="M41 84C41 80 50 77 60 77S79 80 79 84L80.5 97C80.5 102 72 104.8 60 104.8S39.5 102 39.5 97Z"
-          />
-          <path
-            className="oksq-armor"
-            d="M42.5 84C42.5 80.5 50.5 78 60 78S77.5 80.5 77.5 84L79 95.5C79 99.8 71 102.5 60 102.5S41 99.8 41 95.5Z"
-          />
-          <path
-            d="M42.5 84C42.5 80.5 50.5 78 60 78S77.5 80.5 77.5 84L79 95.5C79 99.8 71 102.5 60 102.5S41 99.8 41 95.5Z"
-            fill={`url(#${uid}-spec)`}
-          />
-          <path
-            className="oksq-lantern-bounce"
-            d="M42.5 84C42.5 80.5 50.5 78 60 78S77.5 80.5 77.5 84L79 95.5C79 99.8 71 102.5 60 102.5S41 99.8 41 95.5Z"
-            fill={`url(#${uid}-lbounce)`}
-          />
-          <path className="oksq-seam" d="M44.5 99C50 101 70 101 75.5 99" />
-          {/* chest crest */}
-          <g className="oksq-crest">
-            <circle className="oksq-crest-ring" cx="60" cy="91.5" r="7.8" />
-            <path
-              className="oksq-rim"
-              d="M52.5 85H67.5V91.5C67.5 96.4 64 99.5 60 101.2C56 99.5 52.5 96.4 52.5 91.5Z"
-            />
+          <g className="oksq-cape">
             <path
               className="oksq-red"
-              d="M54.6 87H65.4V91.5C65.4 95 62.8 97.4 60 98.8C57.2 97.4 54.6 95 54.6 91.5Z"
+              d="M47 80C36 85 25 97 16 114.5C25.5 111.5 33.5 113 42 117L55 95Z"
             />
-            <path className="oksq-red-hi" d="M54.6 87H60V98.8C57.2 97.4 54.6 95 54.6 91.5Z" />
+            <path
+              className="oksq-red-shade"
+              d="M42 117L55 95L49.5 91C43.5 99 39.2 107.5 36.2 114.8C38.4 115.3 40.2 116 42 117Z"
+            />
           </g>
-          <ellipse className="oksq-armor-shade" cx="40" cy="86" rx="9.5" ry="7.5" />
-          <ellipse className="oksq-armor" cx="39.5" cy="85" rx="8.5" ry="6.5" />
-          <ellipse cx="39.5" cy="85" rx="8.5" ry="6.5" fill={`url(#${uid}-spec)`} />
-          <ellipse className="oksq-armor-shade" cx="80" cy="86" rx="9.5" ry="7.5" />
-          <ellipse className="oksq-armor" cx="80.5" cy="85" rx="8.5" ry="6.5" />
-          <ellipse cx="80.5" cy="85" rx="8.5" ry="6.5" fill={`url(#${uid}-spec)`} />
-          <ellipse
-            className="oksq-lantern-bounce"
-            cx="80.5"
-            cy="85"
-            rx="8.5"
-            ry="6.5"
-            fill={`url(#${uid}-lbounce)`}
-          />
-          {/* right arm & sculpted gauntlet hand (waves or grips shield / lantern) */}
-          <g className="oksq-arm-r">
-            <circle className="oksq-joint" cx="84" cy="90" r="4.3" />
-            <rect className="oksq-armor" x="78.5" y="90.5" width="11" height="12" rx="5.5" />
-            <rect x="78.5" y="90.5" width="11" height="12" rx="5.5" fill={`url(#${uid}-ao)`} />
-            <rect x="78.5" y="90.5" width="11" height="12" rx="5.5" fill={`url(#${uid}-spec)`} />
-            <rect
+          {/* left arm: two-segment shoulder + elbow/gauntlet for overlapping swing */}
+          <g className="oksq-arm-l">
+            <circle className="oksq-joint" cx="37" cy="89.5" r="4.1" />
+            <rect className="oksq-armor" x="32.2" y="89" width="9.6" height="10.5" rx="4.8" />
+            <rect x="32.2" y="89" width="9.6" height="10.5" rx="4.8" fill={`url(#${uid}-ao)`} />
+            <rect x="32.2" y="89" width="9.6" height="10.5" rx="4.8" fill={`url(#${uid}-spec)`} />
+            <g className="oksq-forearm oksq-forearm-l">
+              <circle className="oksq-joint" cx="37" cy="98.5" r="3.6" />
+              <rect className="oksq-armor" x="31.8" y="97.5" width="10.4" height="8" rx="4" />
+              <rect x="31.8" y="97.5" width="10.4" height="8" rx="4" fill={`url(#${uid}-ao)`} />
+              <rect className="oksq-rim" x="30.8" y="103.2" width="12.4" height="2.8" rx="1.4" />
+              <g className="oksq-hand-l">
+                <path
+                  className="oksq-glove"
+                  d="M31.6 105.6 H39.6 C40.2 106.7 41.4 106.2 42.3 106.7 C43.6 107.5 43.3 109.6 41.6 110 C41.6 112.5 39.8 114.4 36.8 114.4 C33.3 114.4 31.2 111.8 31.6 105.6 Z"
+                />
+                <path
+                  d="M35.2 112.9 Q35.6 110.4 35.8 108.9 M38 113.1 Q38.4 110.7 38.6 109.1"
+                  fill="none"
+                  stroke="#1e293b"
+                  strokeWidth="0.95"
+                  strokeLinecap="round"
+                  opacity="0.38"
+                />
+                <ellipse cx="34.8" cy="108" rx="2.4" ry="1.1" fill="#fff" opacity="0.24" />
+              </g>
+            </g>
+          </g>
+          {/* two-segment legs: hip-pivoted thigh + knee-pivoted boot for realistic stride & crouch */}
+          <g className="oksq-feet" aria-hidden="true">
+            <g className="oksq-leg oksq-leg-l">
+              <rect className="oksq-armor" x="44.8" y="97" width="9.4" height="12.5" rx="4.7" />
+              <rect x="44.8" y="97" width="9.4" height="12.5" rx="4.7" fill={`url(#${uid}-ao)`} />
+              <g className="oksq-boot oksq-boot-l">
+                <circle className="oksq-joint" cx="49.5" cy="107.5" r="4" />
+                <rect className="oksq-rim" x="43.8" y="108" width="11.4" height="3" rx="1.5" />
+                <path
+                  className="oksq-glove"
+                  d="M43.8 110.5 H55.2 C57.4 110.5 58.8 112.2 58.8 114.6 C58.8 116.8 57.1 118.4 54.5 118.4 H44.3 C42.5 118.4 41.9 116.4 42.9 113.8 Z"
+                />
+                <ellipse cx="52.6" cy="113.4" rx="3" ry="1.1" fill="#fff" opacity="0.28" />
+              </g>
+            </g>
+            <g className="oksq-leg oksq-leg-r">
+              <rect className="oksq-armor" x="65.8" y="97" width="9.4" height="12.5" rx="4.7" />
+              <rect x="65.8" y="97" width="9.4" height="12.5" rx="4.7" fill={`url(#${uid}-ao)`} />
+              <g className="oksq-boot oksq-boot-r">
+                <circle className="oksq-joint" cx="70.5" cy="107.5" r="4" />
+                <rect className="oksq-rim" x="64.8" y="108" width="11.4" height="3" rx="1.5" />
+                <path
+                  className="oksq-glove"
+                  d="M64.8 110.5 H76.2 C78.4 110.5 79.8 112.2 79.8 114.6 C79.8 116.8 78.1 118.4 75.5 118.4 H65.3 C63.5 118.4 62.9 116.4 63.9 113.8 Z"
+                />
+                <ellipse cx="73.6" cy="113.4" rx="3" ry="1.1" fill="#fff" opacity="0.28" />
+              </g>
+            </g>
+          </g>
+          {/* torso unit with independent lean/weight & secondary pauldrons */}
+          <g className="oksq-torso">
+            <path
+              className="oksq-armor-shade"
+              d="M41 84C41 80 50 77 60 77S79 80 79 84L80.5 97C80.5 102 72 104.8 60 104.8S39.5 102 39.5 97Z"
+            />
+            <path
+              className="oksq-armor"
+              d="M42.5 84C42.5 80.5 50.5 78 60 78S77.5 80.5 77.5 84L79 95.5C79 99.8 71 102.5 60 102.5S41 99.8 41 95.5Z"
+            />
+            <path
+              d="M42.5 84C42.5 80.5 50.5 78 60 78S77.5 80.5 77.5 84L79 95.5C79 99.8 71 102.5 60 102.5S41 99.8 41 95.5Z"
+              fill={`url(#${uid}-spec)`}
+            />
+            <path
               className="oksq-lantern-bounce"
-              x="78.5"
-              y="90.5"
-              width="11"
-              height="12"
-              rx="5.5"
+              d="M42.5 84C42.5 80.5 50.5 78 60 78S77.5 80.5 77.5 84L79 95.5C79 99.8 71 102.5 60 102.5S41 99.8 41 95.5Z"
               fill={`url(#${uid}-lbounce)`}
             />
-            <rect className="oksq-rim" x="77.8" y="100.8" width="12.4" height="3" rx="1.5" />
-            <g className="oksq-hand">
-              {activeProp === 'lantern' && (
-                <g className="oksq-lantern-hang">
-                  <path
-                    d="M80 109 Q84 102 88 109"
-                    fill="none"
-                    stroke="#a1a1aa"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                  />
-                  <rect x="76" y="110" width="16" height="4" rx="1.5" fill={`url(#${uid}-lm)`} />
-                  <rect
-                    x="77"
-                    y="114"
-                    width="14"
-                    height="15"
-                    rx="2.5"
-                    fill={`url(#${uid}-lg)`}
-                    stroke="#b45309"
-                    strokeWidth="1"
-                  />
-                  <path
-                    className="oksq-lantern-flame"
-                    d="M84 117 C87 121 87 125 84 127 C81 125 81 121 84 117Z"
-                    fill="#fffbeb"
-                  />
-                  <rect x="76" y="129" width="16" height="4" rx="1.5" fill={`url(#${uid}-lm)`} />
-                </g>
-              )}
+            <path
+              className="oksq-belt"
+              d="M41.5 98.5Q60 101.5 78.5 98.5V101.6Q60 104.4 41.5 101.6Z"
+            />
+            <rect className="oksq-rim" x="55.5" y="98.6" width="9" height="4.2" rx="1.6" />
+            <rect className="oksq-red" x="58.4" y="99.7" width="3.2" height="2" rx="0.8" />
+            {/* chest crest */}
+            <g className="oksq-crest">
+              <circle className="oksq-crest-ring" cx="60" cy="91.2" r="7.6" />
               <path
-                className="oksq-glove"
-                d="M89.4 103.8 H81.4 C80.8 104.9 79.6 104.4 78.7 104.9 C77.4 105.7 77.7 107.8 79.4 108.2 C79.4 110.8 81.2 112.8 84.2 112.8 C87.7 112.8 89.8 110.1 89.4 103.8 Z"
+                className="oksq-rim"
+                d="M52.8 84.8H67.2V90.8C67.2 95.4 63.8 98.2 60 99.8C56.2 98.2 52.8 95.4 52.8 90.8Z"
               />
               <path
-                d="M83 111.5 Q82.6 109 82.4 107.5 M85.8 111.3 Q85.4 109 85.2 107.5"
-                fill="none"
-                stroke="#1e293b"
-                strokeWidth="0.95"
-                strokeLinecap="round"
-                opacity="0.38"
+                className="oksq-red"
+                d="M54.8 86.7H65.2V90.8C65.2 94.1 62.7 96.3 60 97.6C57.3 96.3 54.8 94.1 54.8 90.8Z"
               />
-              <ellipse cx="86" cy="106.4" rx="2.4" ry="1.1" fill="#fff" opacity="0.22" />
+              <path className="oksq-red-hi" d="M54.8 86.7H60V97.6C57.3 96.3 54.8 94.1 54.8 90.8Z" />
+            </g>
+            <g className="oksq-pauldron-l">
+              <ellipse className="oksq-armor-shade" cx="40" cy="86" rx="9.5" ry="7.5" />
+              <ellipse className="oksq-armor" cx="39.5" cy="85" rx="8.5" ry="6.5" />
+              <ellipse cx="39.5" cy="85" rx="8.5" ry="6.5" fill={`url(#${uid}-spec)`} />
+            </g>
+            <g className="oksq-pauldron-r">
+              <ellipse className="oksq-armor-shade" cx="80" cy="86" rx="9.5" ry="7.5" />
+              <ellipse className="oksq-armor" cx="80.5" cy="85" rx="8.5" ry="6.5" />
+              <ellipse cx="80.5" cy="85" rx="8.5" ry="6.5" fill={`url(#${uid}-spec)`} />
+              <ellipse
+                className="oksq-lantern-bounce"
+                cx="80.5"
+                cy="85"
+                rx="8.5"
+                ry="6.5"
+                fill={`url(#${uid}-lbounce)`}
+              />
+            </g>
+          </g>
+          {/* right arm: shoulder + articulated elbow/hand (waves, holds shield, or swings lantern) */}
+          <g className="oksq-arm-r">
+            <circle className="oksq-joint" cx="84" cy="89.5" r="4.1" />
+            <rect className="oksq-armor" x="79.2" y="89" width="9.6" height="10.5" rx="4.8" />
+            <rect x="79.2" y="89" width="9.6" height="10.5" rx="4.8" fill={`url(#${uid}-ao)`} />
+            <rect x="79.2" y="89" width="9.6" height="10.5" rx="4.8" fill={`url(#${uid}-spec)`} />
+            <g className="oksq-forearm oksq-forearm-r">
+              <circle className="oksq-joint" cx="84" cy="98.5" r="3.6" />
+              <rect className="oksq-armor" x="78.8" y="97.5" width="10.4" height="8" rx="4" />
+              <rect x="78.8" y="97.5" width="10.4" height="8" rx="4" fill={`url(#${uid}-ao)`} />
+              <rect
+                className="oksq-lantern-bounce"
+                x="78.8"
+                y="97.5"
+                width="10.4"
+                height="8"
+                rx="4"
+                fill={`url(#${uid}-lbounce)`}
+              />
+              <rect className="oksq-rim" x="77.8" y="103.2" width="12.4" height="2.8" rx="1.4" />
+              <g className="oksq-hand">
+                {activeProp === 'lantern' && (
+                  <g className="oksq-lantern-hang">
+                    <path
+                      d="M80 109 Q84 102 88 109"
+                      fill="none"
+                      stroke="#a1a1aa"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                    />
+                    <rect x="76" y="110" width="16" height="4" rx="1.5" fill={`url(#${uid}-lm)`} />
+                    <rect
+                      x="77"
+                      y="114"
+                      width="14"
+                      height="15"
+                      rx="2.5"
+                      fill={`url(#${uid}-lg)`}
+                      stroke="#b45309"
+                      strokeWidth="1"
+                    />
+                    <path
+                      className="oksq-lantern-flame"
+                      d="M84 117 C87 121 87 125 84 127 C81 125 81 121 84 117Z"
+                      fill="#fffbeb"
+                    />
+                    <rect x="76" y="129" width="16" height="4" rx="1.5" fill={`url(#${uid}-lm)`} />
+                  </g>
+                )}
+                {activeProp === 'spyglass' && (
+                  <g className="oksq-spyglass" transform="rotate(66 84.5 109.5)">
+                    <rect
+                      x="82.4"
+                      y="101"
+                      width="4.2"
+                      height="7"
+                      rx="1"
+                      fill={`url(#${uid}-rim)`}
+                    />
+                    <rect
+                      x="81.6"
+                      y="107"
+                      width="5.8"
+                      height="10.5"
+                      rx="1.2"
+                      fill={`url(#${uid}-gold)`}
+                    />
+                    <rect
+                      x="80.7"
+                      y="117"
+                      width="7.6"
+                      height="8"
+                      rx="1.2"
+                      fill={`url(#${uid}-gold)`}
+                    />
+                    <rect
+                      x="80"
+                      y="124.2"
+                      width="9"
+                      height="3.6"
+                      rx="1.2"
+                      fill={`url(#${uid}-rim)`}
+                    />
+                    <ellipse cx="84.5" cy="127.8" rx="3.4" ry="1.1" fill="#38bdf8" />
+                    <path
+                      className="oksq-prop-glint"
+                      d="M89.5 126 L90.4 128 L92.4 128.9 L90.4 129.8 L89.5 131.8 L88.6 129.8 L86.6 128.9 L88.6 128 Z"
+                      fill="#bae6fd"
+                    />
+                  </g>
+                )}
+                {activeProp === 'horn' && (
+                  <g className="oksq-horn" transform="rotate(66 84.5 109.5)">
+                    <rect
+                      x="82.8"
+                      y="101.5"
+                      width="3.4"
+                      height="3.5"
+                      rx="1"
+                      fill={`url(#${uid}-rim)`}
+                    />
+                    <path
+                      d="M82.8 105 L86.2 105 L88 120.5 L92.2 127.2 Q84.5 129.4 76.8 127.2 L81 120.5 Z"
+                      fill={`url(#${uid}-gold)`}
+                    />
+                    <ellipse cx="84.5" cy="127.3" rx="6.2" ry="1.4" fill="#92400e" />
+                    <path
+                      className="oksq-horn-wave w1"
+                      d="M78.5 131 Q84.5 134 90.5 131"
+                      fill="none"
+                      stroke="#fcd34d"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      className="oksq-horn-wave w2"
+                      d="M76 135 Q84.5 139 93 135"
+                      fill="none"
+                      stroke="#f59e0b"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                    />
+                  </g>
+                )}
+                {activeProp === 'coffee' && (
+                  <g className="oksq-coffee" transform="rotate(130 84.5 109.5)">
+                    <path
+                      d="M87.5 107.6 C91.2 107.6 91.2 112.6 87.5 112.6"
+                      fill="none"
+                      stroke="#e2e8f0"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                    <rect
+                      x="77.2"
+                      y="104.5"
+                      width="10.8"
+                      height="11"
+                      rx="2.4"
+                      fill="#f8fafc"
+                      stroke="#94a3b8"
+                      strokeWidth="0.8"
+                    />
+                    <rect
+                      x="77.6"
+                      y="109.2"
+                      width="10"
+                      height="2.4"
+                      fill="#e11d48"
+                      opacity="0.85"
+                    />
+                    <ellipse cx="82.6" cy="105.4" rx="4.2" ry="1.2" fill="#451a03" />
+                    <path
+                      className="oksq-steam s1"
+                      d="M80.5 103 C79.5 100.8 81.8 99.6 80.6 97.4"
+                      fill="none"
+                      stroke="#e2e8f0"
+                      strokeWidth="1.3"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      className="oksq-steam s2"
+                      d="M84.4 102.6 C83.4 100.4 85.7 99.2 84.5 97"
+                      fill="none"
+                      stroke="#cbd5e1"
+                      strokeWidth="1.2"
+                      strokeLinecap="round"
+                    />
+                  </g>
+                )}
+                {activeProp === 'checklist' && (
+                  <g className="oksq-checklist" transform="rotate(82 84.5 109.5)">
+                    <rect
+                      x="77"
+                      y="97.5"
+                      width="16"
+                      height="19.5"
+                      rx="2.2"
+                      fill="#334155"
+                      stroke="#475569"
+                      strokeWidth="0.8"
+                    />
+                    <rect x="82" y="96" width="6" height="3" rx="1" fill={`url(#${uid}-gold)`} />
+                    <rect x="78.8" y="99.8" width="12.4" height="15.2" rx="1.2" fill="#f8fafc" />
+                    <path
+                      d="M80.6 103.5 L81.8 104.7 L83.8 102.5 M80.6 108 L81.8 109.2 L83.8 107"
+                      fill="none"
+                      stroke="#10b981"
+                      strokeWidth="1.3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d="M85.2 103.8 H89.6 M85.2 108.2 H89.6 M81 112.4 H89.6"
+                      stroke="#94a3b8"
+                      strokeWidth="1.2"
+                      strokeLinecap="round"
+                    />
+                    <g className="oksq-quill">
+                      <path
+                        d="M85.2 111.5 L89.5 106.2 L92.6 104.2 C91.8 107 90.2 109.5 87.2 111.4 Z"
+                        fill="#fef08a"
+                        stroke="#d97706"
+                        strokeWidth="0.7"
+                      />
+                    </g>
+                  </g>
+                )}
+                {activeProp === 'scroll' && (
+                  <g className="oksq-scroll" transform="rotate(64 84.5 109.5)">
+                    <rect
+                      x="79.5"
+                      y="98.5"
+                      width="10"
+                      height="22"
+                      rx="3"
+                      fill={`url(#${uid}-paper)`}
+                      stroke="#b45309"
+                      strokeWidth="0.9"
+                    />
+                    <ellipse
+                      cx="84.5"
+                      cy="99.6"
+                      rx="4.2"
+                      ry="1.4"
+                      fill="#fde68a"
+                      stroke="#b45309"
+                      strokeWidth="0.8"
+                    />
+                    <ellipse cx="84.5" cy="119.4" rx="4.2" ry="1.4" fill="#d97706" opacity="0.55" />
+                    <rect x="79.3" y="107.8" width="10.4" height="3" rx="0.8" fill="#e11d48" />
+                    <circle
+                      cx="84.5"
+                      cy="109.3"
+                      r="2.6"
+                      fill="#fb7185"
+                      stroke="#9f1239"
+                      strokeWidth="0.9"
+                    />
+                  </g>
+                )}
+                {activeProp === 'flag' && (
+                  <g className="oksq-flag" transform="rotate(98 84.5 109.5)">
+                    <rect
+                      x="83.6"
+                      y="77.5"
+                      width="1.8"
+                      height="39"
+                      rx="0.9"
+                      fill={`url(#${uid}-rim)`}
+                    />
+                    <circle cx="84.5" cy="76.5" r="1.9" fill={`url(#${uid}-gold)`} />
+                    <g className="oksq-pennant">
+                      <path
+                        d="M85.2 78.6 H102 L98.5 83.6 L102 88.6 H85.2 Z"
+                        fill={`url(#${uid}-em)`}
+                        stroke="#047857"
+                        strokeWidth="0.8"
+                      />
+                      <path
+                        d="M89 83.6 L91.2 85.8 L95.2 81.4"
+                        fill="none"
+                        stroke="#ecfdf5"
+                        strokeWidth="1.7"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </g>
+                  </g>
+                )}
+                <path
+                  className="oksq-glove"
+                  d="M89.4 105.6 H81.4 C80.8 106.7 79.6 106.2 78.7 106.7 C77.4 107.5 77.7 109.6 79.4 110 C79.4 112.5 81.2 114.4 84.2 114.4 C87.7 114.4 89.8 111.8 89.4 105.6 Z"
+                />
+                <path
+                  d="M83 112.9 Q82.6 110.4 82.4 108.9 M85.8 112.7 Q85.4 110.4 85.2 108.9"
+                  fill="none"
+                  stroke="#1e293b"
+                  strokeWidth="0.95"
+                  strokeLinecap="round"
+                  opacity="0.38"
+                />
+                <ellipse cx="86" cy="108" rx="2.4" ry="1.1" fill="#fff" opacity="0.24" />
+              </g>
             </g>
             {activeProp === 'shield' && (
               <g className="oksq-shield-arm">
@@ -424,17 +692,19 @@ export function OpsKnightSquire({
             </g>
           )}
         </g>
-        {/* scarf */}
-        <path
-          className="oksq-cape"
-          d="M37.5 80.5C45 74.5 75 74.5 82.5 80.5C77 87 43 87 37.5 80.5Z"
-        />
-        <path
-          className="oksq-cape-shade"
-          d="M40 82.2C48 85.6 72 85.6 80 82.2C74 86.6 46 86.6 40 82.2Z"
-        />
-        <circle className="oksq-rim" cx="60" cy="84" r="3.6" />
-        <circle className="oksq-armor" cx="59.4" cy="83.4" r="1.6" />
+        {/* collar scarf + clasp separated from trailing cloak */}
+        <g className="oksq-scarf">
+          <path
+            className="oksq-red"
+            d="M37.5 80.5C45 74.5 75 74.5 82.5 80.5C77 87 43 87 37.5 80.5Z"
+          />
+          <path
+            className="oksq-red-shade"
+            d="M40 82.2C48 85.6 72 85.6 80 82.2C74 86.6 46 86.6 40 82.2Z"
+          />
+          <circle className="oksq-rim" cx="60" cy="84" r="3.6" />
+          <circle className="oksq-armor" cx="59.4" cy="83.4" r="1.6" />
+        </g>
         {/* head */}
         <g className="oksq-head">
           <g className="oksq-plume">

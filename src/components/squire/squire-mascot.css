@@ -76,7 +76,8 @@
 .opsknight-squire .oksq-fin {
   fill: var(--oksq-rim);
 }
-.opsknight-squire .oksq-joint {
+.opsknight-squire .oksq-joint,
+.opsknight-squire .oksq-belt {
   fill: var(--oksq-joint);
 }
 .opsknight-squire .oksq-glove {
@@ -234,15 +235,52 @@
     transform 0.25s ease,
     opacity 0.2s;
 }
-/* arm pivots */
+/* hierarchical joint pivots mapped to viewBox coordinates */
 .opsknight-squire .oksq-arm-r {
   transform-box: view-box;
-  transform-origin: 84px 90px;
+  transform-origin: 84px 89.5px;
   transition: transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
 }
 .opsknight-squire .oksq-arm-l {
   transform-box: view-box;
-  transform-origin: 37px 92px;
+  transform-origin: 37px 89.5px;
+}
+.opsknight-squire .oksq-forearm-r {
+  transform-box: view-box;
+  transform-origin: 84px 98.5px;
+  transition: transform 0.28s ease-out;
+}
+.opsknight-squire .oksq-forearm-l {
+  transform-box: view-box;
+  transform-origin: 37px 98.5px;
+}
+.opsknight-squire .oksq-torso {
+  transform-box: view-box;
+  transform-origin: 60px 100px;
+}
+.opsknight-squire .oksq-pauldron-l {
+  transform-box: view-box;
+  transform-origin: 40px 85px;
+}
+.opsknight-squire .oksq-pauldron-r {
+  transform-box: view-box;
+  transform-origin: 80px 85px;
+}
+.opsknight-squire .oksq-leg,
+.opsknight-squire .oksq-boot {
+  transform-box: view-box;
+}
+.opsknight-squire .oksq-leg-l {
+  transform-origin: 49.5px 98.5px;
+}
+.opsknight-squire .oksq-leg-r {
+  transform-origin: 70.5px 98.5px;
+}
+.opsknight-squire .oksq-boot-l {
+  transform-origin: 49.5px 107.5px;
+}
+.opsknight-squire .oksq-boot-r {
+  transform-origin: 70.5px 107.5px;
 }
 .opsknight-squire .oksq-head {
   transform-box: view-box;
@@ -253,8 +291,8 @@
   transform-box: view-box;
   transform-origin: 47px 22px;
 }
-.opsknight-squire[data-state='greeting'] .oksq-arm-r,
-.opsknight-squire[data-state='success'] .oksq-arm-r {
+.opsknight-squire[data-state='greeting'][data-prop='none'] .oksq-arm-r,
+.opsknight-squire[data-state='success'][data-prop='none'] .oksq-arm-r {
   transform: rotate(-140deg);
 }
 .opsknight-squire[data-state='listening'] .oksq-head {
@@ -270,18 +308,28 @@
   .opsknight-squire .oksq-rig {
     animation: oksq-float calc(4s * var(--oksq-dur)) ease-in-out infinite;
   }
+  .opsknight-squire .oksq-torso {
+    animation: oksq-torso-breathe calc(4s * var(--oksq-dur)) ease-in-out infinite;
+  }
   .opsknight-squire .oksq-shadow {
     animation: oksq-shadow calc(4s * var(--oksq-dur)) ease-in-out infinite;
   }
   .opsknight-squire .oksq-eye {
     animation: oksq-blink calc(5s * var(--oksq-dur)) ease-in-out infinite;
   }
+  /* overlapping follow-through delay on the plume crest */
   .opsknight-squire .oksq-plume {
-    animation: oksq-sway calc(4s * var(--oksq-dur)) ease-in-out infinite;
+    animation: oksq-sway calc(4s * var(--oksq-dur)) ease-in-out calc(0.22s * var(--oksq-dur)) infinite;
   }
-  /* greeting: wave */
-  .opsknight-squire[data-state='greeting'] .oksq-arm-r {
+  /* greeting: articulated wave with forearm overlap & pauldron lift */
+  .opsknight-squire[data-state='greeting'][data-prop='none'] .oksq-arm-r {
     animation: oksq-wave calc(1.2s * var(--oksq-dur)) ease-in-out infinite;
+  }
+  .opsknight-squire[data-state='greeting'][data-prop='none'] .oksq-forearm-r {
+    animation: oksq-forearm-wave calc(1.2s * var(--oksq-dur)) ease-in-out calc(-0.14s * var(--oksq-dur)) infinite;
+  }
+  .opsknight-squire[data-state='greeting'][data-prop='none'] .oksq-pauldron-r {
+    transform: rotate(-5deg) translateY(-1px);
   }
   /* listening: ear rings ripple */
   .opsknight-squire[data-state='listening'] .oksq-ear-ring {
@@ -290,7 +338,10 @@
   .opsknight-squire[data-state='listening'] .oksq-eye {
     animation: oksq-nod calc(1.4s * var(--oksq-dur)) ease-in-out infinite;
   }
-  /* thinking: eyes look around, dots bounce */
+  /* thinking: eyes look around, head tilts pensively, dots bounce */
+  .opsknight-squire[data-state='thinking'] .oksq-head {
+    animation: oksq-think-head calc(2.8s * var(--oksq-dur)) ease-in-out infinite;
+  }
   .opsknight-squire[data-state='thinking'] .oksq-eyes-open {
     animation: oksq-look calc(2.4s * var(--oksq-dur)) ease-in-out infinite;
   }
@@ -313,18 +364,25 @@
   .opsknight-squire[data-state='speaking'] .oksq-head {
     animation: oksq-bob calc(0.9s * var(--oksq-dur)) ease-in-out infinite;
   }
-  /* success: hop, sparkles, fist pump */
+  /* success: squash -> jump -> knee-tuck -> landing cushion + sparkles */
   .opsknight-squire[data-state='success'] .oksq-rig {
-    animation: oksq-hop calc(0.9s * var(--oksq-dur)) cubic-bezier(0.3, 1.5, 0.5, 1) infinite;
+    animation: oksq-hop calc(0.92s * var(--oksq-dur)) cubic-bezier(0.28, 1.4, 0.5, 1) infinite;
+  }
+  .opsknight-squire[data-state='success'] .oksq-boot-l,
+  .opsknight-squire[data-state='success'] .oksq-boot-r {
+    animation: oksq-hop-knee calc(0.92s * var(--oksq-dur)) ease-in-out infinite;
+  }
+  .opsknight-squire[data-state='success'] .oksq-cape {
+    animation: oksq-hop-cape calc(0.92s * var(--oksq-dur)) ease-out infinite;
   }
   .opsknight-squire[data-state='success'] .oksq-spark {
-    animation: oksq-twinkle calc(0.9s * var(--oksq-dur)) ease-in-out infinite;
+    animation: oksq-twinkle calc(0.92s * var(--oksq-dur)) ease-in-out infinite;
   }
   .opsknight-squire[data-state='success'] .oksq-spark.s2 {
-    animation-delay: calc(-0.45s * var(--oksq-dur));
+    animation-delay: calc(-0.46s * var(--oksq-dur));
   }
   .opsknight-squire[data-state='success'] .oksq-crest-ring {
-    animation: oksq-ripple calc(0.9s * var(--oksq-dur)) ease-out infinite;
+    animation: oksq-ripple calc(0.92s * var(--oksq-dur)) ease-out infinite;
   }
   /* alert: shake, plume flick, crest pulse */
   .opsknight-squire[data-state='alert'] .oksq-head {
@@ -406,13 +464,40 @@
     transform: rotate(-5deg);
   }
 }
+@keyframes oksq-torso-breathe {
+  0%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: scale(1.016, 0.986);
+  }
+}
 @keyframes oksq-wave {
   0%,
   100% {
-    transform: rotate(-140deg);
+    transform: rotate(-138deg);
   }
   50% {
-    transform: rotate(-165deg);
+    transform: rotate(-162deg);
+  }
+}
+@keyframes oksq-forearm-wave {
+  0%,
+  100% {
+    transform: rotate(-8deg);
+  }
+  50% {
+    transform: rotate(-26deg);
+  }
+}
+@keyframes oksq-think-head {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(5deg) translateY(-0.8px);
   }
 }
 @keyframes oksq-ripple {
@@ -484,10 +569,36 @@
 @keyframes oksq-hop {
   0%,
   100% {
-    transform: translateY(0);
+    transform: none;
   }
-  35% {
-    transform: translateY(-6px);
+  14% {
+    transform: translateY(1px) scale(1.04, 0.95);
+  }
+  44% {
+    transform: translateY(-6.5px) scale(0.97, 1.04);
+  }
+  74% {
+    transform: translateY(1px) scale(1.03, 0.96);
+  }
+}
+@keyframes oksq-hop-knee {
+  0%,
+  14%,
+  72%,
+  100% {
+    transform: none;
+  }
+  44% {
+    transform: rotate(24deg);
+  }
+}
+@keyframes oksq-hop-cape {
+  0%,
+  100% {
+    transform: none;
+  }
+  44% {
+    transform: skewX(8deg) scaleY(1.04);
   }
 }
 @keyframes oksq-twinkle {

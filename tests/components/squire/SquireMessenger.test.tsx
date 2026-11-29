@@ -10,6 +10,7 @@ vi.mock('next/link', () => ({
   ),
 }));
 
+import OpsKnightSquire, { type SquireProp } from '@/components/squire/OpsKnightSquire';
 import SquireBarCompanion from '@/components/squire/SquireBarCompanion';
 import SquireComposer from '@/components/squire/SquireComposer';
 import SquireMessage from '@/components/squire/SquireMessage';
@@ -517,6 +518,13 @@ describe('Squire on the status bar', () => {
     expect(stage().querySelector('.oksq-feet')).not.toBeNull();
     expect(stage().querySelector('.oksq-leg-l')).not.toBeNull();
     expect(stage().querySelector('.oksq-leg-r')).not.toBeNull();
+    expect(stage().querySelector('.oksq-boot-l')).not.toBeNull();
+    expect(stage().querySelector('.oksq-boot-r')).not.toBeNull();
+    expect(stage().querySelector('.oksq-forearm-l')).not.toBeNull();
+    expect(stage().querySelector('.oksq-forearm-r')).not.toBeNull();
+    expect(stage().querySelector('.oksq-torso')).not.toBeNull();
+    expect(stage().querySelector('.oksq-belt')).not.toBeNull();
+    expect(stage().querySelector('.oksq-scarf')).not.toBeNull();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5_000);
@@ -639,6 +647,38 @@ describe('Squire on the status bar', () => {
     fireEvent.pointerOver(actor);
     fireEvent.click(screen.getByRole('button', { name: 'Unmute patrol banners' }));
     expect(isPatrolMuted()).toBe(false);
+  });
+
+  it('renders all incident-ops props and celebrates All Clear with the emerald pennant', async () => {
+    const propsAndSelectors: Array<[SquireProp, string]> = [
+      ['spyglass', '.oksq-spyglass'],
+      ['scroll', '.oksq-scroll'],
+      ['horn', '.oksq-horn'],
+      ['coffee', '.oksq-coffee'],
+      ['checklist', '.oksq-checklist'],
+      ['flag', '.oksq-flag'],
+    ];
+    for (const [prop, selector] of propsAndSelectors) {
+      const { container, unmount } = render(<OpsKnightSquire prop={prop} state="idle" animated />);
+      expect(container.querySelector('svg')).toHaveAttribute('data-prop', prop);
+      expect(container.querySelector(selector)).not.toBeNull();
+      unmount();
+    }
+
+    window.localStorage.setItem('opsknight.squire.delivered', JSON.stringify(['intro']));
+    const view = render(
+      <SquireBarCompanion name="Pip" open={false} onOpen={vi.fn()} launcherState="alert" animated />
+    );
+    view.rerender(
+      <SquireBarCompanion name="Pip" open={false} onOpen={vi.fn()} launcherState="idle" animated />
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    const stage = document.querySelector('.sqbar-stage')!;
+    expect(stage.className).toContain('pose-flag');
+    expect(stage.querySelector('svg')).toHaveAttribute('data-prop', 'flag');
+    expect(stage.querySelector('.oksq-flag')).not.toBeNull();
   });
 });
 

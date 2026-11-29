@@ -11,7 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
-import OpsKnightSquire, { type SquireState } from './OpsKnightSquire';
+import OpsKnightSquire, { type SquireProp, type SquireState } from './OpsKnightSquire';
 import { iconFor } from './SquireEmptyState';
 import {
   DEFAULT_QUICK_PROMPTS,
@@ -34,9 +34,30 @@ import './squire-bar.css';
  * Hovering opens quick actions + inline ask; clicking or ⌘J opens full chat.
  */
 
-type Duty = 'watch' | 'polish' | 'admire' | 'scout' | 'message' | 'rest';
+type Duty =
+  | 'watch'
+  | 'polish'
+  | 'admire'
+  | 'scout'
+  | 'spyglass'
+  | 'horn'
+  | 'sip'
+  | 'note'
+  | 'flag'
+  | 'message'
+  | 'rest';
 type Pose = Duty | 'walk' | 'idle';
-type MiniPlay = 'scout' | 'polish' | 'think' | 'lantern' | 'wave';
+type MiniPlay =
+  | 'scout'
+  | 'polish'
+  | 'think'
+  | 'lantern'
+  | 'wave'
+  | 'spyglass'
+  | 'horn'
+  | 'coffee'
+  | 'checklist'
+  | 'flag';
 
 /** Delay before the first live info banner appears. */
 const PATROL_FIRST_MS = 75_000;
@@ -60,8 +81,30 @@ const QUICK_CLOSE_DELAY_MS = 180;
 const EMPTY_NOTES: readonly SquireNote[] = [];
 const EMPTY_BULLETINS: readonly SquireBulletin[] = [];
 
-const CALM_PLAYS: readonly MiniPlay[] = ['polish', 'think', 'wave', 'scout'];
-const ALERT_PLAYS: readonly MiniPlay[] = ['scout', 'think', 'lantern'];
+const CALM_PLAYS: readonly MiniPlay[] = [
+  'polish',
+  'coffee',
+  'flag',
+  'checklist',
+  'spyglass',
+  'wave',
+];
+const ALERT_PLAYS: readonly MiniPlay[] = ['scout', 'horn', 'spyglass', 'checklist', 'lantern'];
+
+const PLAY_SPECS = new Map<
+  Exclude<MiniPlay, 'polish'>,
+  { pose: Pose; prop: SquireProp; mood?: SquireState; ms: number }
+>([
+  ['scout', { pose: 'scout', prop: 'none', ms: 4000 }],
+  ['spyglass', { pose: 'spyglass', prop: 'spyglass', ms: 4200 }],
+  ['horn', { pose: 'horn', prop: 'horn', mood: 'alert', ms: 3600 }],
+  ['coffee', { pose: 'sip', prop: 'coffee', mood: 'greeting', ms: 4400 }],
+  ['checklist', { pose: 'note', prop: 'checklist', mood: 'thinking', ms: 4400 }],
+  ['flag', { pose: 'flag', prop: 'flag', mood: 'success', ms: 4000 }],
+  ['think', { pose: 'idle', prop: 'shield', mood: 'thinking', ms: 4000 }],
+  ['lantern', { pose: 'watch', prop: 'lantern', ms: 5200 }],
+  ['wave', { pose: 'message', prop: 'none', mood: 'greeting', ms: 2800 }],
+]);
 
 const TAG_TONE_CLASS: Record<SquireNoteTone, string> = {
   critical: 'border-rose-500/40 bg-rose-500/15 text-rose-300',
@@ -144,8 +187,7 @@ export default function SquireBarCompanion({
   // Bumped after a delivery (or a failed attempt) so the next waiting note gets its turn.
   const [noteTick, setNoteTick] = useState(0);
   const [scrollOpen, setScrollOpen] = useState(false);
-  const [lantern, setLantern] = useState(false);
-  const [shield, setShield] = useState(true);
+  const [prop, setProp] = useState<SquireProp>('shield');
   const [awake, setAwake] = useState(false);
   const [cheer, setCheer] = useState(false);
   const [startle, setStartle] = useState(false);
@@ -157,6 +199,7 @@ export default function SquireBarCompanion({
   const lastPatrolAt = useRef(0);
   const lastPlayAt = useRef(0);
   const prevReady = useRef(readyCount);
+  const prevLauncher = useRef(launcherState);
   const roundIdx = useRef(0);
   const playIdx = useRef(0);
   const bulletinIdx = useRef(0);
@@ -206,7 +249,7 @@ export default function SquireBarCompanion({
   }, []);
 
   // Home sits cleanly inside the reserved right-hand corner of the status bar.
-  const home = bar ? bar.right - 60 : null;
+  const home = bar ? bar.right - 68 : null;
   /** Snap to the post without walking (used when a round is cut short). */
   const snapHome = useCallback(() => {
     if (home === null) return;
@@ -308,8 +351,7 @@ export default function SquireBarCompanion({
       // Complete lantern patrol round: walk out, pause to keep watch, return to post with lantern.
       const lookout = at(roundIdx.current % 2 === 0 ? 0.72 : 0.78);
       roundIdx.current += 1;
-      setShield(false);
-      setLantern(true);
+      setProp('lantern');
       setMood('listening');
       await walkTo(lookout);
       if (stop()) return;
@@ -320,10 +362,9 @@ export default function SquireBarCompanion({
     } finally {
       // Cut short (the chat opened): straight back to the post, no walk while the chat is open.
       if (cancelled.current) snapHome();
-      setLantern(false);
       setScrollOpen(false);
       setFacing('right');
-      setShield(true);
+      setProp('shield');
       setPose('rest');
       setMood('idle');
       const doneAt = Date.now();
@@ -334,58 +375,57 @@ export default function SquireBarCompanion({
   }, [bar, home, open, quickOpen, motionAllowed, walkTo, wait, snapHome]);
 
   /** Rotate lively watchman expressions & mini-plays at his post so he never looks static. */
-  const playAtPost = useCallback(async () => {
-    if (busy.current || !bar || home === null) return;
-    if (open || document.hidden || dozing || awake || quickOpen || !motionAllowed()) return;
-    if (notes.some(item => !isDelivered(item))) return;
-    const pool = launcherState === 'alert' ? ALERT_PLAYS : CALM_PLAYS;
-    const kind = pool[playIdx.current % pool.length] ?? 'scout';
-    playIdx.current += 1;
-    busy.current = true;
-    cancelled.current = false;
-    try {
-      if (kind === 'scout') {
-        setShield(false);
-        setPose('scout');
-        setMood(launcherState === 'alert' ? 'alert' : 'listening');
-        await wait(4000);
-      } else if (kind === 'polish') {
-        setFacing('right');
-        setShield(true);
-        setPose('polish');
-        setMood('success');
-        await wait(5200);
-        if (!cancelled.current) {
-          setPose('admire');
-          await wait(1800);
+  const playAtPost = useCallback(
+    async (override?: MiniPlay) => {
+      if (busy.current || !bar || home === null) return;
+      if (open || document.hidden || dozing || awake || quickOpen || !motionAllowed()) return;
+      if (notes.some(item => !isDelivered(item))) return;
+      const pool = launcherState === 'alert' ? ALERT_PLAYS : CALM_PLAYS;
+      const kind = override ?? pool[playIdx.current % pool.length] ?? 'scout';
+      if (!override) playIdx.current += 1;
+      busy.current = true;
+      cancelled.current = false;
+      try {
+        if (kind === 'polish') {
+          setFacing('right');
+          setProp('shield');
+          setPose('polish');
+          setMood('success');
+          await wait(5200);
+          if (!cancelled.current) {
+            setPose('admire');
+            await wait(1800);
+          }
+        } else {
+          const spec = PLAY_SPECS.get(kind) ?? { pose: 'scout', prop: 'none', ms: 4000 };
+          setFacing('right');
+          setProp(spec.prop);
+          setPose(spec.pose);
+          setMood(spec.mood ?? (launcherState === 'alert' ? 'alert' : 'listening'));
+          await wait(spec.ms);
         }
-      } else if (kind === 'think') {
-        setShield(true);
-        setPose('idle');
-        setMood('thinking');
-        await wait(4000);
-      } else if (kind === 'lantern') {
-        setShield(false);
-        setLantern(true);
-        setPose('watch');
-        setMood(launcherState === 'alert' ? 'alert' : 'listening');
-        await wait(5200);
-      } else {
-        setShield(false);
-        setPose('message');
-        setMood('greeting');
-        await wait(2800);
+      } finally {
+        setFacing('right');
+        setProp('shield');
+        setPose('rest');
+        setMood('idle');
+        lastPlayAt.current = Date.now();
+        busy.current = false;
       }
-    } finally {
-      setLantern(false);
-      setFacing('right');
-      setShield(true);
-      setPose('rest');
-      setMood('idle');
-      lastPlayAt.current = Date.now();
-      busy.current = false;
-    }
-  }, [bar, home, open, dozing, awake, quickOpen, motionAllowed, notes, launcherState, wait]);
+    },
+    [bar, home, open, dozing, awake, quickOpen, motionAllowed, notes, launcherState, wait]
+  );
+
+  // Wave the All-Clear pennant proudly when transitioning from urgent alert back to calm.
+  useEffect(() => {
+    const previous = prevLauncher.current;
+    prevLauncher.current = launcherState;
+    if (previous !== 'alert' || launcherState !== 'idle') return;
+    const timer = setTimeout(() => {
+      void playAtPost('flag');
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [launcherState, playAtPost]);
 
   /** Carry one note or patrol bulletin: step out (with motion), show the banner, wait for reply or timeout, return. */
   const deliver = useCallback(
@@ -408,9 +448,7 @@ export default function SquireBarCompanion({
         }
         setMood(next.mood ?? 'greeting');
         if (motionAllowed()) {
-          const carryLantern = urgent;
-          setShield(!carryLantern);
-          setLantern(carryLantern);
+          setProp(urgent ? 'lantern' : 'scroll');
           const patrolX =
             isBulletin && bar ? Math.max(bar.left + bar.width * 0.62, home - 92) : home - 64;
           await walkTo(patrolX, next.tone === 'critical' || !isBulletin);
@@ -418,8 +456,7 @@ export default function SquireBarCompanion({
           setFacing('right');
         }
         setNote(next);
-        setLantern(false);
-        setShield(false);
+        setProp('none');
         setPose('message');
         clearQuickTimer();
         setQuickOpen(false);
@@ -434,13 +471,13 @@ export default function SquireBarCompanion({
         }
       } finally {
         setStartle(false);
-        setLantern(false);
+        setProp('none');
         setScrollOpen(false);
         setMood('idle');
         if (cancelled.current) snapHome();
         else if (motionAllowed()) await walkTo(home);
         setFacing('right');
-        setShield(true);
+        setProp('shield');
         setPose('rest');
         busy.current = false;
         const now = Date.now();
@@ -585,7 +622,7 @@ export default function SquireBarCompanion({
       cancelled.current = true;
       for (const done of [...waiters.current]) done();
       setScrollOpen(false);
-      setLantern(false);
+      setProp('shield');
       snapHome();
     }
     return () => clearTimeout(resetQuick);
@@ -608,6 +645,7 @@ export default function SquireBarCompanion({
           : 'idle'
       : mood;
   const shownPose: Pose = locked ? 'idle' : pose;
+  const lit = prop === 'lantern';
   const showQuick = quickOpen && !open && !scrollOpen;
   const prompts = (quickPrompts.length > 0 ? quickPrompts : DEFAULT_QUICK_PROMPTS).slice(0, 3);
   const actorLabel =
@@ -629,13 +667,13 @@ export default function SquireBarCompanion({
   return (
     <>
       <div
-        className={`sqbar-glow${lantern ? ' on' : ''}`}
-        style={{ transform: `translateX(${x - 44}px)`, transitionDuration: `${walkMs}ms` }}
+        className={`sqbar-glow${lit ? ' on' : ''}`}
+        style={{ transform: `translateX(${x - 48}px)`, transitionDuration: `${walkMs}ms` }}
         aria-hidden="true"
       />
       <div
         ref={stageRef}
-        className={`sqbar-stage pose-${shownPose} face-${facing} state-${shownState}${lantern ? ' lit' : ''}${startle ? ' startle' : ''}${resting && awake ? ' awake' : ''}${resting && cheer ? ' cheer' : ''}${resting && launcherState === 'idle' && dozing && !awake ? ' dozing' : ''}`}
+        className={`sqbar-stage pose-${shownPose} face-${facing} state-${shownState}${lit ? ' lit' : ''}${startle ? ' startle' : ''}${resting && awake ? ' awake' : ''}${resting && cheer ? ' cheer' : ''}${resting && launcherState === 'idle' && dozing && !awake ? ' dozing' : ''}`}
         style={{ transform: `translateX(${x}px)`, transitionDuration: `${walkMs}ms` }}
       >
         <button
@@ -664,9 +702,9 @@ export default function SquireBarCompanion({
           <OpsKnightSquire
             state={shownState}
             variant="full"
-            size={48}
+            size={56}
             animated={animated}
-            prop={lantern ? 'lantern' : shield ? 'shield' : 'none'}
+            prop={prop}
             label=""
             aria-hidden="true"
           />
@@ -693,7 +731,7 @@ export default function SquireBarCompanion({
         onFocus={() => (holding.current = true)}
         onBlur={() => (holding.current = false)}
         // The bubble ends just past his right edge, so its tail points at him and it stays on the bar.
-        style={{ transform: `translateX(${x + 52}px) translateX(-100%)` }}
+        style={{ transform: `translateX(${x + 60}px) translateX(-100%)` }}
       >
         <div
           className={`sqbar-bubble ${CARD_SURFACE} ${note?.asks ? 'w-72 pt-4' : note ? 'w-max max-w-72 pt-3.5' : 'w-max max-w-72 pt-4'} px-3.5 pb-2.5`}
@@ -704,7 +742,7 @@ export default function SquireBarCompanion({
           </span>
           <span
             aria-hidden="true"
-            className="absolute -bottom-[7px] right-[24px] size-3 rotate-45 border-b border-r border-border/90 bg-card/95"
+            className="absolute -bottom-[7px] right-[26px] size-3 rotate-45 border-b border-r border-border/90 bg-card/95"
           />
           {note?.asks ? (
             <>
@@ -874,12 +912,12 @@ export default function SquireBarCompanion({
               actorRef.current?.focus();
             }
           }}
-          style={{ transform: `translateX(${x + 52}px) translateX(-100%)` }}
+          style={{ transform: `translateX(${x + 60}px) translateX(-100%)` }}
         >
           <div className={`sqbar-quick-card ${CARD_SURFACE} w-max min-w-52 max-w-64 p-1.5`}>
             <span
               aria-hidden="true"
-              className="absolute -bottom-[7px] right-[24px] size-3 rotate-45 border-b border-r border-border/90 bg-card/95"
+              className="absolute -bottom-[7px] right-[26px] size-3 rotate-45 border-b border-r border-border/90 bg-card/95"
             />
             <div className="mb-1 flex items-center justify-between gap-2 border-b border-border/60 px-2 pb-1 pt-0.5 text-[11px] text-muted-foreground">
               <span className="inline-flex items-center gap-1.5 font-medium text-foreground/90">
