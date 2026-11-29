@@ -26,9 +26,9 @@ describe('SettingsSubpageNav', () => {
 
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
-    expect(screen.getByRole('link', { name: 'Workspace & Governance' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Incident response' })).toHaveAttribute(
       'href',
-      '/settings#workspace'
+      '/settings#response'
     );
     expect(screen.getByText('Incident Response Policy')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByTestId('mock-search-trigger')).toBeInTheDocument();
