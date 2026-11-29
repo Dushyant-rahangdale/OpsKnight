@@ -12,7 +12,8 @@ reader:
 verification:
   level: source
   verified_at: 2026-09-29
-  evidence: [src/app/api/slack/oauth/route.ts, src/app/api/slack/oauth/callback/route.ts, src/lib/slack.ts]
+  evidence:
+    [src/app/api/slack/oauth/route.ts, src/app/api/slack/oauth/callback/route.ts, src/lib/slack.ts]
 ---
 
 # Disconnect or reconnect Slack
@@ -47,7 +48,9 @@ For disconnect, confirm tests/delivery no longer succeed and remove obsolete rou
 
 ## Change or undo it
 
-Reconnect through OAuth to restore a deliberately disconnected workspace. If the wrong workspace was connected, disconnect it before authorizing the correct one; do not leave ambiguous cross-workspace routing.
+**Disconnect** can be undone for 7 days. It switches the workspace off (notifications, slash commands and war rooms stop) and unlinks it from services, but keeps the channel destinations, the encrypted token and the list of services that used it. Until the window ends, the Slack page shows **Restore Slack**, which turns the workspace back on and links those services again, unless one has been linked to another workspace since. After 7 days the workspace and its destinations are removed. **Remove now** removes it immediately, and `DELETE /api/slack/disconnect?permanent=1` does the same.
+
+Uninstalling the app in Slack revokes the token, so OpsKnight removes the workspace at once and nothing can be restored. Connecting through OAuth again ends a pending disconnect, but it does not relink the old services. If the wrong workspace was connected, disconnect it before authorizing the correct one; do not leave ambiguous cross-workspace routing.
 
 ## Troubleshooting
 
@@ -61,4 +64,3 @@ Reconnect through OAuth to restore a deliberately disconnected workspace. If the
 
 - [Send a test](./send-test)
 - [Troubleshoot Slack](./troubleshooting)
-

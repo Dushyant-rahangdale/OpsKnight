@@ -77,19 +77,22 @@ const props: MicrosoftTeamsIntegrationPageProps = {
 describe('Microsoft Teams disconnect confirmation', () => {
   beforeEach(() => {
     refresh.mockClear();
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}', { status: 200 }))
+    );
   });
 
-  it('states exactly what is deleted and needs the name typed before it deletes anything', async () => {
+  it('states what is kept for 7 days and needs the name typed before it disconnects', async () => {
     render(<MicrosoftTeamsIntegrationPage {...props} />);
     fireEvent.click(screen.getByRole('button', { name: /^Disconnect$/ }));
 
-    expect(screen.getByText(/cannot be undone/i)).toBeInTheDocument();
+    expect(screen.getByText(/kept\s+for 7 days so you can restore them/i)).toBeInTheDocument();
     expect(screen.getByText(/3 bot installations/)).toBeInTheDocument();
     expect(screen.getByText(/2 channel mappings/)).toBeInTheDocument();
     expect(screen.getByText(/the card ledger/)).toBeInTheDocument();
 
-    const confirm = screen.getByRole('button', { name: /Disconnect and delete/i });
+    const confirm = screen.getByRole('button', { name: /Disconnect Teams/i });
     expect(confirm).toBeDisabled();
     fireEvent.click(confirm);
     expect(fetch).not.toHaveBeenCalled();
@@ -101,6 +104,19 @@ describe('Microsoft Teams disconnect confirmation', () => {
     fireEvent.click(confirm);
     await waitFor(() =>
       expect(fetch).toHaveBeenCalledWith('/api/settings/microsoft-teams', { method: 'DELETE' })
+    );
+  });
+
+  it('offers Restore while a disconnect can be undone', async () => {
+    render(
+      <MicrosoftTeamsIntegrationPage
+        {...props}
+        config={{ ...props.config!, disconnectedAt: new Date().toISOString() }}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Restore Teams' }));
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith('/api/settings/microsoft-teams', { method: 'PUT' })
     );
   });
 });

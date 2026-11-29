@@ -92,6 +92,8 @@ export type MicrosoftTeamsIntegrationPageProps = {
     warRoomsEnabled: boolean;
     defaultMeetingOrganizerUpn?: string | null;
     clientSecretExpiresAt?: string | Date | null;
+    /** Set while a disconnect can still be undone. */
+    disconnectedAt?: string | Date | null;
   } | null;
   destinations: DestinationRow[];
   appManifestJson: string;
@@ -224,7 +226,8 @@ export default function MicrosoftTeamsIntegrationPage({
         return { error: data?.error || 'Failed to disconnect Microsoft Teams' };
       }
       toast.success('Microsoft Teams disconnected', {
-        description: 'Credentials, installations, channel destinations and the card ledger were removed.',
+        description:
+          'Everything is kept for 7 days, so you can restore it; after that it is removed.',
       });
       router.refresh();
     } catch (err) {
@@ -234,6 +237,25 @@ export default function MicrosoftTeamsIntegrationPage({
     } finally {
       setDisconnecting(false);
     }
+  };
+
+  const onRestore = async () => {
+    const res = await fetch('/api/settings/microsoft-teams', { method: 'PUT' });
+    if (res.ok) {
+      toast.success('Microsoft Teams restored');
+      router.refresh();
+      return;
+    }
+    const data = await res.json().catch(() => ({}));
+    toast.error(data?.error?.message || data?.error || 'Failed to restore Microsoft Teams');
+  };
+
+  const onRemoveNow = async () => {
+    const res = await fetch('/api/settings/microsoft-teams?permanent=1', { method: 'DELETE' });
+    if (res.ok) {
+      toast.success('Microsoft Teams removed');
+      router.refresh();
+    } else toast.error('Failed to remove Microsoft Teams');
   };
 
   const filteredDestinations = destinations.filter(d => {
@@ -309,6 +331,35 @@ export default function MicrosoftTeamsIntegrationPage({
       ),
     },
   ];
+
+  // A disconnect stays undoable for 7 days: offer Restore instead of the settings tabs.
+  if (config?.disconnectedAt) {
+    const restoreUntil = new Date(new Date(config.disconnectedAt).getTime() + 7 * 86_400_000);
+    return (
+      <div
+        role="status"
+        className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40"
+      >
+        <p className="text-sm font-medium text-amber-900 dark:text-amber-100">
+          Microsoft Teams was disconnected. Notifications and cards to Teams are off.
+        </p>
+        <p className="text-sm text-amber-800 dark:text-amber-200">
+          Restore it with its installations, channels and service routing until{' '}
+          {restoreUntil.toLocaleString()}. After that it is removed and you set Teams up again.
+        </p>
+        {isAdmin && (
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => void onRestore()}>
+              Restore Teams
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => void onRemoveNow()}>
+              Remove now
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -794,7 +845,7 @@ export default function MicrosoftTeamsIntegrationPage({
         open={confirmDisconnect}
         onOpenChange={setConfirmDisconnect}
         title="Disconnect Microsoft Teams?"
-        confirmText="Disconnect and delete"
+        confirmText="Disconnect Teams"
         requireMatchText={TEAMS_DISCONNECT_CONFIRM_NAME}
         matchPrompt={`Type ${TEAMS_DISCONNECT_CONFIRM_NAME} to confirm`}
         disabled={disconnecting}
@@ -802,25 +853,25 @@ export default function MicrosoftTeamsIntegrationPage({
         description={
           // The dialog description renders a paragraph, so the list is made of block spans.
           <span className="block space-y-2">
-            <span className="block">This permanently deletes, and it cannot be undone:</span>
+            <span className="block">
+              Services stop routing to Teams and in-flight war rooms are settled. These are kept for
+              7 days so you can restore them, then deleted:
+            </span>
             <span className="block pl-3">
               • the Azure AD app credentials and Microsoft Teams settings
             </span>
             <span className="block pl-3">
-              • {installationCount} bot installation{installationCount === 1 ? '' : 's'}: every team
-              must install the bot again
+              • {installationCount} bot installation{installationCount === 1 ? '' : 's'}
             </span>
             <span className="block pl-3">
-              • {destinations.length} channel mapping{destinations.length === 1 ? '' : 's'}: every
-              service must be linked to its channel again
+              • {destinations.length} channel mapping{destinations.length === 1 ? '' : 's'}
             </span>
             <span className="block pl-3">
-              • the card ledger: OpsKnight can no longer update or reply to cards it already posted
-              in Teams
+              • the card ledger, which lets OpsKnight update cards it already posted
             </span>
             <span className="block">
-              Services stop routing to Teams and in-flight war rooms are settled. You can connect
-              again with fresh credentials, but none of the above comes back.
+              Restore brings them back with the same service routing. Deliveries and war-room steps
+              cancelled by the disconnect are not replayed.
             </span>
           </span>
         }

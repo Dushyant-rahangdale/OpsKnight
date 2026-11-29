@@ -1151,6 +1151,10 @@ model SlackIntegration {
   /// When the rotating bot token expires; null for non-rotating (long-lived) tokens.
   tokenExpiresAt DateTime?
   enabled       Boolean            @default(true)
+  /// Set by Disconnect: the workspace is off but restorable until the undo window ends.
+  disconnectedAt    DateTime?
+  /// Services that were bound when it was disconnected, re-bound by Restore.
+  restoreServiceIds String[]         @default([])
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt
   services      Service[]          @relation("ServiceSlackIntegration")
@@ -1204,6 +1208,10 @@ model MicrosoftTeamsConfig {
   defaultMeetingOrganizerUpn   String?
   /// Admin-recorded expiry of the Entra client secret; drives the settings warning banner.
   clientSecretExpiresAt        DateTime?
+  /// Set by Disconnect: Teams is off but restorable until the undo window ends.
+  disconnectedAt               DateTime?
+  /// What Disconnect switched off (services routed to Teams, enabled flags), for Restore.
+  restoreState                 Json?
   createdAt                    DateTime                 @default(now())
   updatedAt                    DateTime                 @updatedAt
   updatedBy                    String?
