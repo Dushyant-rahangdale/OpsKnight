@@ -5,6 +5,7 @@ import type { DynamicOnCallShift } from '@/lib/oncall-shifts';
 // Mock prisma
 vi.mock('@/lib/prisma', () => ({
   default: {
+    $transaction: vi.fn(),
     escalationPolicy: {
       findMany: vi.fn(),
     },
@@ -49,6 +50,9 @@ describe('oncall-handoff', () => {
     vi.clearAllMocks();
     const { default: prisma } = await import('@/lib/prisma');
     vi.mocked(prisma.incident.updateMany).mockResolvedValue({ count: 1 });
+    // The reassignment, its timeline entry and its audit row run in one transaction on the same client.
+    vi.mocked(prisma.$transaction).mockImplementation((async (run: (tx: unknown) => unknown) =>
+      run(prisma)) as never);
   });
 
   describe('processUpcomingShiftReminders', () => {
@@ -157,7 +161,8 @@ describe('oncall-handoff', () => {
           entityId: 'inc-1',
           oldValue: { assigneeId: 'user-a' },
           newValue: { assigneeId: 'user-b' },
-        })
+        }),
+        expect.anything()
       );
     });
 

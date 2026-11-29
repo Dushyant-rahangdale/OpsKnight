@@ -325,7 +325,7 @@ export async function buildStatusPageSnapshot(
   }
   const historyIncidentsByService =
     ids.length && needsHistory
-      ? await loadHistoryIncidentsByService(ids, earliestRequiredStart, now, db)
+      ? await loadHistoryIncidentsByService(ids, earliestRequiredStart, now, db, true)
       : emptyHistory;
   const currentMaintenanceRows = await db.statusPageAnnouncement.findMany({
     where: currentMaintenanceWhere,
@@ -389,7 +389,11 @@ export async function buildStatusPageSnapshot(
   );
   const downtimeByService = new Map<string, TimeInterval[]>();
   const services = page.services.map(mapping => {
+    // Every incident counts toward uptime; the bars show only the ones that are not snoozed or suppressed.
     const serviceHistoryIncidents = historyIncidentsByService.get(mapping.serviceId) ?? [];
+    const serviceBarIncidents = serviceHistoryIncidents.filter(
+      item => item.status !== 'SNOOZED' && item.status !== 'SUPPRESSED'
+    );
     const serviceCurrentIncidents = currentIncidentsByService.get(mapping.serviceId) ?? [];
     const currentSegments = buildServiceHealthSegments({
       serviceId: mapping.serviceId,
@@ -401,7 +405,7 @@ export async function buildStatusPageSnapshot(
     const historySegments = needsHistory
       ? buildServiceHealthSegments({
           serviceId: mapping.serviceId,
-          incidents: serviceHistoryIncidents,
+          incidents: serviceBarIncidents,
           maintenance: maintenanceHistory,
           start: earliestRequiredStart,
           end: now,

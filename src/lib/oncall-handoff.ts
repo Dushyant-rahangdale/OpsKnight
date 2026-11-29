@@ -228,37 +228,45 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
 
           const reassigned: typeof incidentsToReassign = [];
           for (const incident of incidentsToReassign) {
-            // Compare-and-set: skip if acknowledged or manually reassigned since the read.
-            const { count } = await prisma.incident.updateMany({
-              where: { id: incident.id, status: 'OPEN', assigneeId: incident.assigneeId },
-              data: { assigneeId: incomingShift.userId },
-            });
-            if (count === 0) continue;
-            reassigned.push(incident);
-
             const fromName = incident.assignee?.name || incident.assigneeId;
             const toName = incomingShift.user.name || incomingShift.userId;
             const reason = `shift handoff on schedule "${incomingShift.schedule.name}"`;
-            await prisma.incidentEvent.create({
-              data: {
-                incidentId: incident.id,
-                type: 'ASSIGNMENT',
-                message: `Reassigned from ${fromName} to ${toName}: ${reason}. Acknowledged incidents are never moved.`,
-              },
+            // The move, its timeline entry and its audit row commit together: a failed write leaves the incident
+            // with its owner, so a retry sees it again and the audit trail never lacks a reassignment.
+            const moved = await prisma.$transaction(async tx => {
+              // Compare-and-set: skip if acknowledged or manually reassigned since the read.
+              const { count } = await tx.incident.updateMany({
+                where: { id: incident.id, status: 'OPEN', assigneeId: incident.assigneeId },
+                data: { assigneeId: incomingShift.userId },
+              });
+              if (count === 0) return false;
+              await tx.incidentEvent.create({
+                data: {
+                  incidentId: incident.id,
+                  type: 'ASSIGNMENT',
+                  message: `Reassigned from ${fromName} to ${toName}: ${reason}. Acknowledged incidents are never moved.`,
+                },
+              });
+              await logAudit(
+                {
+                  action: 'incident.reassigned_on_handoff',
+                  entityType: 'INCIDENT',
+                  entityId: incident.id,
+                  source: 'SYSTEM',
+                  oldValue: { assigneeId: incident.assigneeId },
+                  newValue: { assigneeId: incomingShift.userId },
+                  details: {
+                    reason: 'shift_handoff',
+                    scheduleId,
+                    scheduleName: incomingShift.schedule.name,
+                  },
+                },
+                tx
+              );
+              return true;
             });
-            await logAudit({
-              action: 'incident.reassigned_on_handoff',
-              entityType: 'INCIDENT',
-              entityId: incident.id,
-              source: 'SYSTEM',
-              oldValue: { assigneeId: incident.assigneeId },
-              newValue: { assigneeId: incomingShift.userId },
-              details: {
-                reason: 'shift_handoff',
-                scheduleId,
-                scheduleName: incomingShift.schedule.name,
-              },
-            });
+            if (!moved) continue;
+            reassigned.push(incident);
             result.incidentsReassigned++;
           }
 

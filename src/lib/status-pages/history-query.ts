@@ -19,7 +19,12 @@ export async function loadHistoryIncidentsByService(
   serviceIds: string[],
   earliestRequiredStart: Date,
   now: Date,
-  db: Prisma.TransactionClient | typeof prisma = prisma
+  db: Prisma.TransactionClient | typeof prisma = prisma,
+  /**
+   * Include SNOOZED and SUPPRESSED incidents. The uptime figure follows the shared outage-interval rule, where an
+   * incident's status does not matter, so it needs them; the bars are built without them.
+   */
+  includeMuted = false
 ): Promise<Map<string, HistoryIncident[]>> {
   const byService = new Map<string, HistoryIncident[]>();
   let cursor: string | undefined;
@@ -29,7 +34,7 @@ export async function loadHistoryIncidentsByService(
       where: {
         serviceId: { in: serviceIds },
         visibility: 'PUBLIC',
-        status: { notIn: ['SUPPRESSED', 'SNOOZED'] },
+        ...(includeMuted ? {} : { status: { notIn: ['SUPPRESSED', 'SNOOZED'] } }),
         createdAt: { lt: now },
         OR: [
           { resolvedAt: { gte: earliestRequiredStart } },
