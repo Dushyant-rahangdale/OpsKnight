@@ -81,4 +81,13 @@ describe('buildSettingsBreadcrumbs', () => {
       label: 'Notification Operations',
     });
   });
+
+  it('includes the Intelligence hub crumb on intelligence subpages', () => {
+    expect(buildSettingsBreadcrumbs('/settings/intelligence/evaluation')).toEqual([
+      { label: 'Settings', href: '/settings' },
+      { label: 'Intelligence & AI', href: '/settings#intelligence' },
+      { label: 'Intelligence', href: '/settings/intelligence' },
+      { label: 'Results and AI spend' },
+    ]);
+  });
 });
