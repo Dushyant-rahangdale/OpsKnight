@@ -1,61 +1,45 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createAvatar, type Style } from '@dicebear/core';
-import {
-  adventurer,
-  avataaars,
-  bigEars,
-  bigSmile,
-  bottts,
-  botttsNeutral,
-  croodles,
-  dylan,
-  funEmoji,
-  glass,
-  identicon,
-  initials,
-  lorelei,
-  micah,
-  miniavs,
-  notionists,
-  openPeeps,
-  personas,
-  pixelArt,
-  rings,
-  shapes,
-  thumbs,
-  toonHead,
-} from '@dicebear/collection';
+import { Avatar, Style } from '@dicebear/core';
+import { get } from '@dicebear/styles';
+import { GENERATED_AVATAR_VERSION } from '@/lib/avatar';
 import { logger } from '@/lib/logger';
 
-// Locally compiled DiceBear style engines (in-process generation, no external network calls). A Map, so a
-// request's `style` is looked up by key and can never reach an inherited property.
-const STYLE_ENGINES = new Map<string, Style<object>>(
-  Object.entries({
-    initials,
-    shapes,
-    personas,
-    identicon,
-    avataaars,
-    bottts,
-    thumbs,
-    lorelei,
-    notionists,
-    'open-peeps': openPeeps,
-    micah,
-    miniavs,
-    'pixel-art': pixelArt,
-    rings,
-    glass,
-    adventurer,
-    'big-ears': bigEars,
-    'big-smile': bigSmile,
-    'bottts-neutral': botttsNeutral,
-    croodles,
-    dylan,
-    'fun-emoji': funEmoji,
-    'toon-head': toonHead,
-  })
-);
+const supportedStyles = new Set([
+  'initials',
+  'shapes',
+  'personas',
+  'identicon',
+  'avataaars',
+  'bottts',
+  'thumbs',
+  'lorelei',
+  'notionists',
+  'open-peeps',
+  'micah',
+  'miniavs',
+  'pixel-art',
+  'rings',
+  'glass',
+  'adventurer',
+  'big-ears',
+  'big-smile',
+  'bottts-neutral',
+  'croodles',
+  'dylan',
+  'fun-emoji',
+  'toon-head',
+]);
+const styleEngines = new Map<string, Style>();
+
+async function loadStyle(name: string): Promise<Style> {
+  const cached = styleEngines.get(name);
+  if (cached) return cached;
+  const definition = await get(name);
+  if (!definition) throw new Error(`Unrecognized avatar style: ${name}`);
+  const style = new Style(definition);
+  styleEngines.set(name, style);
+  return style;
+}
 
 function sanitizeXml(str: string): string {
   return str
@@ -106,28 +90,29 @@ export async function GET(request: NextRequest) {
   // Validate backgroundColor is a valid hex color (6 chars, alphanumeric only)
   const bgColor = /^[a-fA-F0-9]{6}$/.test(backgroundColor) ? backgroundColor : '6366f1';
 
-  // Resolve style engine
-  const styleEngine = STYLE_ENGINES.get(styleParam) ?? initials;
+  const styleName = supportedStyles.has(styleParam) ? styleParam : 'initials';
 
   const securityHeaders = {
     'Content-Type': 'image/svg+xml; charset=utf-8',
-    'Cache-Control': 'public, max-age=31536000, immutable',
+    'Cache-Control':
+      searchParams.get('v') === GENERATED_AVATAR_VERSION
+        ? 'public, max-age=31536000, immutable'
+        : 'public, max-age=86400',
     'X-Content-Type-Options': 'nosniff',
     'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
   };
 
   try {
-    const avatar = createAvatar(styleEngine, {
+    const avatar = new Avatar(await loadStyle(styleName), {
       seed: sanitizedSeed,
       backgroundColor: [bgColor],
-      radius,
+      borderRadius: radius,
     });
 
     const svg = avatar.toString();
 
-    // If style is initials and Dicebear generated empty text (e.g. for numeric seeds like "2"),
-    // fall back to clean SVG with seed initials/number so user never gets a blank avatar.
-    if (styleParam === 'initials' && /<text[^>]*>\s*<\/text>/.test(svg)) {
+    // DiceBear omits the text element when the seed has no initials, such as a numeric seed.
+    if (styleName === 'initials' && !/<text\b[^>]*>\s*[^<\s]/.test(svg)) {
       const fallbackSvg = generateFallbackSvg(sanitizedSeed, bgColor, radius);
       return new NextResponse(fallbackSvg, {
         headers: securityHeaders,

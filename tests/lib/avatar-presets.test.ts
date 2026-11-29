@@ -37,7 +37,8 @@ describe('avatar library', () => {
       const response = await GET(new NextRequest(`http://localhost${preset.url}`));
       expect(response.status, preset.url).toBe(200);
       expect(response.headers.get('content-type')).toContain('image/svg+xml');
-      expect(await response.text()).toContain('<svg');
+      expect(await response.text(), preset.url).toContain('data-dicebear-component');
+      expect(response.headers.get('cache-control')).toContain('immutable');
     }
   });
 
@@ -65,11 +66,20 @@ describe('isSameAvatar', () => {
 });
 
 describe('/api/avatar', () => {
-  it('does not fail on a literal percent sign in the seed', async () => {
+  it('keeps legacy generated URLs usable with a bounded cache lifetime', async () => {
+    const response = await GET(
+      new NextRequest('http://localhost/api/avatar?style=bottts&seed=Ada&backgroundColor=6366f1')
+    );
+    expect(await response.text()).toContain('data-dicebear-component');
+    expect(response.headers.get('cache-control')).toBe('public, max-age=86400');
+  });
+
+  it('renders a numeric fallback after cleaning a literal percent sign', async () => {
     const response = await GET(
       new NextRequest('http://localhost/api/avatar?style=initials&seed=100%25')
     );
     expect(response.status).toBe(200);
+    expect(await response.text()).toContain('>10</text>');
   });
 
   it('keeps initials in other scripts instead of dropping them', async () => {
