@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod/v3';
 import { AppError } from '@/lib/errors';
 import { assertPageableUser } from '@/lib/authorization';
+import { recordLayerRoster, resetLayerRosters } from './layer-rosters';
 
 const layerValuesSchema = z
   .object({
@@ -134,6 +135,7 @@ export async function createScheduleLayer(
     },
     select: { id: true },
   });
+  await recordLayerRoster(tx, layer.id);
   return tx.onCallLayer.findUniqueOrThrow({
     where: { id: layer.id },
     include: { users: { orderBy: { position: 'asc' }, select: { userId: true, position: true } } },
@@ -149,12 +151,22 @@ export async function updateScheduleLayer(
 ) {
   const existing = await tx.onCallLayer.findFirst({
     where: { id: layerId, scheduleId },
-    select: { id: true, revision: true },
+    select: {
+      id: true,
+      revision: true,
+      start: true,
+      rotationLengthHours: true,
+      shiftLengthHours: true,
+    },
   });
   if (!existing) throw new AppError({ code: 'SCHEDULE_LAYER_NOT_FOUND' });
   if (expectedRevision !== undefined && existing.revision !== expectedRevision) {
     throw new AppError({ code: 'PRECONDITION_FAILED' });
   }
+  const renumbersSlots =
+    (values.start !== undefined && values.start.getTime() !== existing.start.getTime()) ||
+    (values.rotationLengthHours !== undefined &&
+      values.rotationLengthHours !== existing.rotationLengthHours);
   const result = await tx.onCallLayer.updateMany({
     where: {
       id: layerId,
@@ -167,6 +179,7 @@ export async function updateScheduleLayer(
     },
   });
   if (result.count !== 1) throw new AppError({ code: 'PRECONDITION_FAILED' });
+  if (renumbersSlots) await resetLayerRosters(tx, layerId);
   return tx.onCallLayer.findUniqueOrThrow({
     where: { id: layerId },
     include: { users: { orderBy: { position: 'asc' }, select: { userId: true, position: true } } },

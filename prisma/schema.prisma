@@ -594,6 +594,7 @@ model User {
   overrides                   OnCallOverride[]             @relation("OverrideUser")
   overrideReplacements        OnCallOverride[]             @relation("OverrideReplacesUser")
   layerAssignments            OnCallLayerUser[]
+  layerRosterMemberships      OnCallLayerRosterMember[]
   runbooksCreated             Runbook[]                    @relation("RunbookCreatedBy")
   runbookVersionsCreated      RunbookVersion[]             @relation("RunbookVersionCreatedBy")
   runbookVersionsPublished    RunbookVersion[]             @relation("RunbookVersionPublishedBy")
@@ -1150,6 +1151,10 @@ model SlackIntegration {
   /// When the rotating bot token expires; null for non-rotating (long-lived) tokens.
   tokenExpiresAt DateTime?
   enabled       Boolean            @default(true)
+  /// Set by Disconnect: the workspace is off but restorable until the undo window ends.
+  disconnectedAt    DateTime?
+  /// Services that were bound when it was disconnected, re-bound by Restore.
+  restoreServiceIds String[]         @default([])
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt
   services      Service[]          @relation("ServiceSlackIntegration")
@@ -1203,6 +1208,10 @@ model MicrosoftTeamsConfig {
   defaultMeetingOrganizerUpn   String?
   /// Admin-recorded expiry of the Entra client secret; drives the settings warning banner.
   clientSecretExpiresAt        DateTime?
+  /// Set by Disconnect: Teams is off but restorable until the undo window ends.
+  disconnectedAt               DateTime?
+  /// What Disconnect switched off (services routed to Teams, enabled flags), for Restore.
+  restoreState                 Json?
   createdAt                    DateTime                 @default(now())
   updatedAt                    DateTime                 @updatedAt
   updatedBy                    String?
@@ -2095,8 +2104,37 @@ model OnCallLayer {
   updatedAt           DateTime          @updatedAt
   schedule            OnCallSchedule    @relation(fields: [scheduleId], references: [id])
   users               OnCallLayerUser[]
+  rosters             OnCallLayerRoster[]
 
   @@index([scheduleId])
+}
+
+/// One version of a layer's ordered membership. Each change starts a new roster at the next
+/// handoff (or immediately), so past and current shifts never re-map.
+model OnCallLayerRoster {
+  id            String                    @id @default(cuid())
+  layerId       String
+  effectiveFrom DateTime
+  /// Member position whose turn rotation slot `baseIndex` is.
+  startPosition Int
+  baseIndex     Int
+  createdAt     DateTime                  @default(now())
+  layer         OnCallLayer               @relation(fields: [layerId], references: [id], onDelete: Cascade)
+  members       OnCallLayerRosterMember[]
+
+  @@index([layerId, effectiveFrom])
+}
+
+model OnCallLayerRosterMember {
+  id       String            @id @default(cuid())
+  rosterId String
+  userId   String
+  position Int
+  roster   OnCallLayerRoster @relation(fields: [rosterId], references: [id], onDelete: Cascade)
+  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([rosterId, position])
+  @@index([userId])
 }
 
 model OnCallLayerUser {
@@ -7826,3 +7864,16 @@ model BusinessServiceReviewRun {
   @@unique([period, kind, recipientKey])
   @@index([period, createdAt])
 }
+
+/// Analytics results shared by every replica (stale-while-revalidate, keyed by the actor scope
+/// and filters). Valid only while the realtime change generation matches.
+model AnalyticsCacheEntry {
+  key        String   @id
+  value      Json
+  generation String
+  computedAt DateTime
+  staleUntil DateTime
+
+  @@index([staleUntil])
+}
+
