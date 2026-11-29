@@ -57,8 +57,17 @@ export function forecastErrorBudget(
   const end = now.getTime();
   const windowStart = end - windowDays * DAY_MS;
 
-  const rawWindows = Array.isArray(context) ? context : (context.maintenanceWindows ?? []);
-  const createdAt = Array.isArray(context) ? undefined : context.createdAt;
+  const isWindowList = (
+    c:
+      | {
+          createdAt?: Date | null;
+          maintenanceWindows?: ReadonlyArray<ForecastMaintenanceWindow>;
+        }
+      | ReadonlyArray<ForecastMaintenanceWindow>
+  ): c is ReadonlyArray<ForecastMaintenanceWindow> => Array.isArray(c);
+
+  const rawWindows = isWindowList(context) ? context : (context.maintenanceWindows ?? []);
+  const createdAt = isWindowList(context) ? undefined : context.createdAt;
   const maintenanceWindows = rawWindows.map(normalizeMaintenance);
 
   const downtime = (list: readonly OutageIncident[], from: number) =>
