@@ -9,6 +9,8 @@ import prisma from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
+import { isAppError } from '@/lib/errors';
+import { jsonError } from '@/lib/api-response';
 import { restoreSlackIntegration, softDisconnectSlackIntegration } from '@/lib/slack/disconnect';
 
 export async function DELETE(request: NextRequest) {
@@ -166,11 +168,10 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json({ success: true });
   } catch (caught: unknown) {
-    const error = caught as Error;
-    if (error.message?.includes('Unauthorized')) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-    }
-    logger.error('[Slack] Restore error', { error: error.message });
+    if (isAppError(caught)) return jsonError(caught);
+    logger.error('[Slack] Restore error', {
+      error: caught instanceof Error ? caught.message : String(caught),
+    });
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
