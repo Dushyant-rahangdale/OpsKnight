@@ -185,7 +185,7 @@
         },
         {
           "heading": "Urgency and priority are different",
-          "text": "Urgency controls interruption behavior: Urgency Engagement behavior --- --- HIGH Critical traffic that can bypass normal interruption deferral MEDIUM Standard responder paging and notification behavior LOW Deferable behavior that can wait until configured support hours Priority expresses business impact: Priority Meaning --- --- P1 Crisis; critical business impact requiring immediate response P2 H"
+          "text": "Urgency controls interruption behavior: Urgency Engagement behavior -------- --------------------------------------------------------------- HIGH Critical traffic that can bypass normal interruption deferral MEDIUM Standard responder paging and notification behavior LOW Deferable behavior that can wait until configured support hours Priority expresses business impact: Priority Meaning -------- ---"
         },
         {
           "heading": "Visibility",
@@ -197,7 +197,7 @@
         },
         {
           "heading": "Lifecycle states",
-          "text": "The supported operational states are: State Meaning --- --- OPEN Active and unacknowledged; escalation can run ACKNOWLEDGED Active response accepted; escalation completed/stopped SNOOZED Active but temporarily paused until a future time SUPPRESSED Active but intentionally excluded from active escalation RESOLVED Active response ended with resolution context Supported commands are Acknowledge, Reso"
+          "text": "The supported operational states are: State Meaning -------------- -------------------------------------------------------- OPEN Active and unacknowledged; escalation can run ACKNOWLEDGED Active response accepted; escalation completed/stopped SNOOZED Active but temporarily paused until a future time SUPPRESSED Active but intentionally excluded from active escalation RESOLVED Active response ended "
         },
         {
           "heading": "Escalation generations prevent stale work",
@@ -2134,7 +2134,7 @@
         },
         {
           "heading": "Design priority objectives",
-          "text": "Priority describes business impact and selects an SLA contract: Priority Product meaning Example policy use—not a shipped default --- --- --- P1 Crisis Critical business impact requiring immediate response Complete outage, safety/security crisis, or widespread customer failure P2 High Major impact requiring rapid coordinated response Major degradation with no acceptable workaround P3 Medium Materi"
+          "text": "Priority describes business impact and selects an SLA contract: Priority Product meaning Example policy use—not a shipped default ------------------ -------------------------------------------------------- ----------------------------------------------------------------------- P1 Crisis Critical business impact requiring immediate response Complete outage, safety/security crisis, or widespread cus"
         },
         {
           "heading": "Configure SLA objectives",
@@ -2142,7 +2142,7 @@
         },
         {
           "heading": "Configure alert classification",
-          "text": "Open Alert Classification . Each row maps one normalized inbound severity to an SLA priority and a notification urgency. Choose the priority mode Mode Result --- --- A specific P1 – P5 value SET : assign that priority when the row applies. Use urgency fallback FALLBACK : derive priority from the resolved urgency for this row. No automatic priority CLEAR : deliberately leave priority empty and bloc"
+          "text": "Open Alert Classification . Each row maps one normalized inbound severity to an SLA priority and a notification urgency. Choose the priority mode Mode Result -------------------------- ----------------------------------------------------------------------------- A specific P1 – P5 value SET : assign that priority when the row applies. Use urgency fallback FALLBACK : derive priority from the resolv"
         },
         {
           "heading": "Understand classification precedence",
@@ -2158,7 +2158,7 @@
         },
         {
           "heading": "How SLA selection and breaches work",
-          "text": "At incident creation, OpsKnight classifies the signal, selects the service or workspace priority rule (or base targets), and freezes the result. Both phases breach only when elapsed SLA time is strictly greater than the target. Incident outcome ACK result Resolution result --- --- --- Acknowledged within target, resolved within target Met Met Acknowledged after ACK target Breached Determined indep"
+          "text": "At incident creation, OpsKnight classifies the signal, selects the service or workspace priority rule (or base targets), and freezes the result. Both phases breach only when elapsed SLA time is strictly greater than the target. Incident outcome ACK result Resolution result -------------------------------------------------- ------------------------------------------------- -------------------------"
         },
         {
           "heading": "Turn on SLA warnings for a service",
@@ -6160,7 +6160,7 @@
         },
         {
           "heading": "Choose and consent permissions",
-          "text": "The generated package always requests ChannelSettings.Read.Group for team/channel discovery. Routine cards are sent using Bot Framework Connector transport, not Graph ChannelMessage.Send.Group . Optional features add resource-specific consent (RSC): Feature RSC permission --- --- Read team settings TeamSettings.Read.Group Create war-room channels Channel.Create.Group Verify app installation consen"
+          "text": "The generated package always requests ChannelSettings.Read.Group for team/channel discovery. Routine cards are sent using Bot Framework Connector transport, not Graph ChannelMessage.Send.Group . Optional features add resource-specific consent (RSC): Feature RSC permission ------------------------------- --------------------------------------------------- Read team settings TeamSettings.Read.Group "
         },
         {
           "heading": "Install the Teams application package",
@@ -6581,7 +6581,7 @@
         },
         {
           "heading": "Configure the command",
-          "text": "Three commands work in any channel; the rest work in an incident war room: Command What it does --- --- /incident declare Opens a form to declare a new incident (see below). /incident list [service] Your open incidents, or a service's. If none are assigned to you, it shows the latest open incidents you can see and says so. /incident oncall [service] Who is on call for a service. /incident ack Ackn"
+          "text": "Three commands work in any channel; the rest work in an incident war room: Command What it does ----------------------------------------------------------------------------- ------------------------------------------------------------------------------------------------------------------------------------------------------ /incident declare Opens a form to declare a new incident (see below). /inci"
         },
         {
           "heading": "Complete the action",
@@ -12541,7 +12541,7 @@
         },
         {
           "heading": "Behaviour changes to prepare for",
-          "text": "Database TLS now verifies certificates Earlier releases treated sslmode=verify-ca and sslmode=verify-full like prefer : the certificate was never verified and the connection could fall back to plaintext. 2.3.0 applies libpq semantics: sslmode 2.3.0 behaviour --- --- disable No TLS. allow / prefer Negotiated like libpq; the certificate is not verified. require TLS, certificate not verified unless s"
+          "text": "Database TLS now verifies certificates Earlier releases treated sslmode=verify-ca and sslmode=verify-full like prefer : the certificate was never verified and the connection could fall back to plaintext. 2.3.0 applies libpq semantics: sslmode 2.3.0 behaviour --------------------------- -----------------------------------------------------------------------------------------------------------------"
         },
         {
           "heading": "Slack and Microsoft Teams ChatOps",
