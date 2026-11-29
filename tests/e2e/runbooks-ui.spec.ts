@@ -1013,8 +1013,7 @@ test('server pagination, administrator labels, effective capabilities and budget
       slug: `pagination-${Date.now()}-${index}`,
     })),
   });
-  await page.getByRole('textbox', { name: 'Search runbooks' }).fill(prefix);
-  await page.getByRole('button', { name: 'Apply filters' }).click();
+  await page.getByRole('searchbox', { name: 'Search runbooks' }).fill(prefix);
   await expect(page).toHaveURL(/q=Pagination/);
   await expect(page.getByRole('navigation', { name: 'Runbook pagination' })).toContainText(
     'Page 1 of 2 · 21 results'
