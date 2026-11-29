@@ -49,7 +49,7 @@ export interface DynamicOnCallShift {
     emailNotificationsEnabled?: boolean;
   };
   scheduleId: string;
-  /** Winning layer of the effective block. Set by window reads only. */
+  /** Winning layer of the effective block. */
   layerId?: string;
   schedule: {
     id: string;
@@ -226,6 +226,7 @@ export async function getActiveOnCallShifts(
           emailNotificationsEnabled: block.userEmailNotificationsEnabled,
         },
         scheduleId: schedule.id,
+        layerId: block.layerId,
         schedule: {
           id: schedule.id,
           name: schedule.name,

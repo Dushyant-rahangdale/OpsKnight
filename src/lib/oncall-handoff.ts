@@ -1,5 +1,6 @@
 import prisma from '@/lib/prisma';
 import { logger } from './logger';
+import { logAudit } from './audit';
 import { getActiveOnCallShifts } from './oncall-shifts';
 import { createInAppNotifications } from './in-app-notifications';
 import { getBaseUrl } from './env-validation';
@@ -218,27 +219,64 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
           const incidentsToReassign = activeIncidents.filter(
             incident => incident.assigneeId && outgoingUserIds.has(incident.assigneeId)
           );
+          // Only reassign to someone who is really coming on, not whoever sorts first.
+          incomingShifts.sort((a, b) => a.userId.localeCompare(b.userId));
 
           const reassigned: typeof incidentsToReassign = [];
           for (const incident of incidentsToReassign) {
-            // Compare-and-set: skip if acknowledged or manually reassigned since the read.
-            const { count } = await prisma.incident.updateMany({
-              where: { id: incident.id, status: 'OPEN', assigneeId: incident.assigneeId },
-              data: { assigneeId: incomingShift.userId },
-            });
-            if (count === 0) continue;
-            reassigned.push(incident);
-
-            if (typeof prisma.incidentEvent?.create === 'function') {
-              await prisma.incidentEvent.create({
+            const outgoingUserId = incident.assigneeId as string;
+            const incoming = incomingFor(outgoingUserId, schedulePastShifts, incomingShifts);
+            // One transaction: the move, its timeline entry and its audit row land together.
+            // Compare-and-set skips an incident acknowledged or reassigned since the read.
+            const moved = await prisma.$transaction(async tx => {
+              const { count } = await tx.incident.updateMany({
+                where: { id: incident.id, status: 'OPEN', assigneeId: outgoingUserId },
+                data: { assigneeId: incoming.userId },
+              });
+              if (count === 0) return false;
+              await tx.incidentEvent.create({
                 data: {
                   incidentId: incident.id,
                   type: 'ASSIGNMENT',
-                  message: `Shift rotation handoff: auto-reassigned to incoming responder (${incomingShift.user.name || incomingShift.userId}) for schedule "${incomingShift.schedule.name}".`,
+                  message: `Shift rotation handoff: auto-reassigned to incoming responder (${incoming.user.name || incoming.userId}) for schedule "${incoming.schedule.name}".`,
                 },
               });
-            }
+              await logAudit(
+                {
+                  action: 'incident.reassigned.handoff',
+                  entityType: 'INCIDENT',
+                  entityId: incident.id,
+                  actorId: null,
+                  details: {
+                    scheduleId,
+                    fromUserId: outgoingUserId,
+                    toUserId: incoming.userId,
+                  },
+                },
+                tx
+              );
+              return true;
+            });
+            if (!moved) continue;
+            reassigned.push({ ...incident, assigneeId: incoming.userId });
             result.incidentsReassigned++;
+          }
+
+          // The outgoing responder hears that their unacknowledged incidents moved, and to whom.
+          const movedFrom = new Map<string, number>();
+          for (const incident of incidentsToReassign) {
+            if (!reassigned.some(item => item.id === incident.id)) continue;
+            movedFrom.set(incident.assigneeId!, (movedFrom.get(incident.assigneeId!) ?? 0) + 1);
+          }
+          for (const [userId, count] of movedFrom) {
+            await createInAppNotifications({
+              userIds: [userId],
+              type: 'INCIDENT',
+              title: 'Shift Handoff: Incidents handed over',
+              message: `Your shift on "${incomingShift.schedule.name}" ended; ${count} unacknowledged incident(s) moved to the incoming responder. Acknowledge an incident to keep it.`,
+              entityType: 'SCHEDULE',
+              entityId: scheduleId,
+            });
           }
 
           // Send handoff summary digest to incoming responder only if incidents were reassigned
@@ -313,4 +351,20 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
   }
 
   return result;
+}
+
+type HandoffShift = Awaited<ReturnType<typeof getActiveOnCallShifts>>[number];
+
+/**
+ * Who takes over from `outgoingUserId`: the person now on the same layer they were on, so a
+ * schedule with several layers hands each incident to its own layer's successor. Falls back to
+ * the first incoming responder in a stable order.
+ */
+function incomingFor(
+  outgoingUserId: string,
+  pastShifts: HandoffShift[],
+  incomingShifts: HandoffShift[]
+): HandoffShift {
+  const layerId = pastShifts.find(shift => shift.userId === outgoingUserId)?.layerId;
+  return (layerId && incomingShifts.find(shift => shift.layerId === layerId)) || incomingShifts[0];
 }
