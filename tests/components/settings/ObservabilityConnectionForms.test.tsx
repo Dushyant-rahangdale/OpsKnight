@@ -108,7 +108,9 @@ describe('connection buttons', () => {
   it('runs a test read and shows the result', async () => {
     render(<TestConnectionButton id="c1" name="Prod Prometheus" />);
     fireEvent.click(screen.getByRole('button', { name: 'Test Prod Prometheus' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Connected in 12 ms.');
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Connected in 12 ms.');
+    });
     expect((actions.test.mock.calls[0] as unknown as [unknown, FormData])[1].get('id')).toBe('c1');
   });
 });
