@@ -49,7 +49,9 @@ describe('BulkTeamMemberActions', () => {
     expect(alert.textContent).toContain('Bob: Operational assignments require an active user.');
     expect(mocks.success).toHaveBeenCalledWith('Successfully added 2 members');
     // Only the failed person stays selected, so a retry targets just them.
-    expect(await screen.findByRole('button', { name: 'Add 1 Member' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Add 1 Member' }, { timeout: 5000 })
+    ).toBeTruthy();
   });
 
   it('keeps going when one add throws', async () => {

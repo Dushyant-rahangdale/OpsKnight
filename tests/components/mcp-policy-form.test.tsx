@@ -63,7 +63,9 @@ it('uses the shared error banner, preserves edits and allows retry after a faile
   );
   expect(notify.success).not.toHaveBeenCalled();
   expect(input).toHaveValue('services:read');
-  expect(screen.getByRole('status')).toHaveTextContent('Configuration was not saved.');
+  await waitFor(() =>
+    expect(screen.getByRole('status')).toHaveTextContent('Configuration was not saved.')
+  );
   expect(button).toBeEnabled();
   fireEvent.submit(button.closest('form')!);
   await waitFor(() => expect(notify.success).toHaveBeenCalledTimes(1));

@@ -1,6 +1,6 @@
 import { logger } from '@/lib/logger';
 import dns from 'dns';
-import { Agent } from 'undici';
+import { Agent, fetch as undiciFetch, type RequestInit as UndiciRequestInit } from 'undici';
 import type { LookupFunction } from 'node:net';
 
 /**
@@ -223,16 +223,34 @@ export async function assertSafeOutboundUrl(
   return url;
 }
 
+function dispatchSafeFetch(
+  url: URL,
+  init: RequestInit,
+  redirect: 'error' | 'manual'
+): Promise<Response> {
+  return undiciFetch(url, {
+    ...(init as unknown as UndiciRequestInit),
+    redirect,
+    dispatcher: safeOutboundDispatcher,
+  }) as unknown as Promise<Response>;
+}
+
 /** Fetch through a resolver that validates the addresses used by the socket. */
 export async function safeOutboundFetch(
   urlString: string,
   init: RequestInit = {}
 ): Promise<Response> {
   const url = await assertSafeOutboundUrl(urlString);
-  return fetch(url, {
-    ...init,
-    redirect: 'error',
-    // Node fetch supports Undici's dispatcher extension at runtime.
-    dispatcher: safeOutboundDispatcher,
-  } as RequestInit);
+  return dispatchSafeFetch(url, init, 'error');
+}
+
+/**
+ * Fetch a pre-validated outbound URL with manual redirect handling so callers
+ * can re-validate each redirect hop and strip credentials before following it.
+ */
+export function safeOutboundFetchManual(
+  url: URL,
+  init: Omit<RequestInit, 'redirect'> = {}
+): Promise<Response> {
+  return dispatchSafeFetch(url, init, 'manual');
 }
