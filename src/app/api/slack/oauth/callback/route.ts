@@ -204,6 +204,9 @@ export async function GET(request: NextRequest) {
       installedBy: user.id,
       scopes,
       enabled: true,
+      // Connecting again ends any pending disconnect; the old service bindings are not restored.
+      disconnectedAt: null,
+      restoreServiceIds: [],
       // Cleared on a reinstall without rotation, so a stale refresh token is never used.
       refreshToken: rotation ? await encrypt(rotation.refreshToken) : null,
       tokenExpiresAt: rotation?.tokenExpiresAt ?? null,

@@ -280,6 +280,7 @@ export default async function MicrosoftTeamsIntegrationRoute() {
                   (config as { defaultMeetingOrganizerUpn?: string | null })
                     .defaultMeetingOrganizerUpn ?? null,
                 clientSecretExpiresAt: config.clientSecretExpiresAt ?? null,
+                disconnectedAt: (config as { disconnectedAt?: Date | null }).disconnectedAt ?? null,
               }
             : null
         }

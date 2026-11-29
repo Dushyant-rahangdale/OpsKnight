@@ -19,11 +19,12 @@ export interface Interval {
   end: number;
 }
 
-/** Minutes covered by the union of `intervals`, clipped to [windowStart, windowEnd]. */
+/** Minutes covered by the union of `intervals`, clipped to [windowStart, windowEnd], minus any maintenance. */
 export function mergedDowntimeMinutes(
   intervals: readonly Interval[],
   windowStart: number,
-  windowEnd: number
+  windowEnd: number,
+  maintenanceIntervals: readonly Interval[] = []
 ): number {
   const clipped = intervals
     .map(interval => ({
@@ -32,9 +33,42 @@ export function mergedDowntimeMinutes(
     }))
     .filter(interval => interval.end > interval.start)
     .sort((a, b) => a.start - b.start);
+
+  if (clipped.length === 0) return 0;
+
+  const nonMaintenance: Interval[] = [];
+  if (maintenanceIntervals.length > 0) {
+    const maintenance = maintenanceIntervals
+      .map(m => ({
+        start: Math.max(m.start, windowStart),
+        end: Math.min(m.end, windowEnd),
+      }))
+      .filter(m => m.end > m.start)
+      .sort((a, b) => a.start - b.start);
+
+    for (const outage of clipped) {
+      let cursor = outage.start;
+      for (const m of maintenance) {
+        if (m.end <= cursor) continue;
+        if (m.start >= outage.end) break;
+        if (m.start > cursor) {
+          nonMaintenance.push({ start: cursor, end: Math.min(m.start, outage.end) });
+        }
+        cursor = Math.max(cursor, m.end);
+        if (cursor >= outage.end) break;
+      }
+      if (cursor < outage.end) {
+        nonMaintenance.push({ start: cursor, end: outage.end });
+      }
+    }
+  } else {
+    nonMaintenance.push(...clipped);
+  }
+
+  nonMaintenance.sort((a, b) => a.start - b.start);
   let total = 0;
   let current: Interval | null = null;
-  for (const interval of clipped) {
+  for (const interval of nonMaintenance) {
     if (current && interval.start <= current.end) {
       current.end = Math.max(current.end, interval.end);
     } else {
@@ -139,25 +173,41 @@ export async function getSloBurn(
   const end = now.getTime();
   const slowStart = end - BURN_WINDOWS_MINUTES.slow * 60_000;
   const fastStart = end - BURN_WINDOWS_MINUTES.fast * 60_000;
-  const incidents = await client.incident.findMany({
-    where: {
-      serviceId,
-      ...(excludeIncidentId ? { id: { not: excludeIncidentId } } : {}),
-      createdAt: { lte: now },
-      OR: [{ resolvedAt: null }, { resolvedAt: { gte: new Date(slowStart) } }],
-      status: { not: 'SUPPRESSED' },
-    },
-    orderBy: { createdAt: 'desc' },
-    take: MAX_INCIDENTS,
-    select: { createdAt: true, resolvedAt: true },
-  });
+  const [incidents, maintenanceRows] = await Promise.all([
+    client.incident.findMany({
+      where: {
+        serviceId,
+        ...(excludeIncidentId ? { id: { not: excludeIncidentId } } : {}),
+        createdAt: { lte: now },
+        OR: [{ resolvedAt: null }, { resolvedAt: { gte: new Date(slowStart) } }],
+        // Same rule as SLO evaluation (computeUptime): active suppressed incidents are not downtime;
+        // maintenance-held incidents that continue beyond maintenance count for their post-maintenance outage.
+        status: { not: 'SUPPRESSED' },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: MAX_INCIDENTS,
+      select: { createdAt: true, resolvedAt: true },
+    }),
+    client.maintenanceWindowService.findMany({
+      where: {
+        serviceId,
+        startsAt: { lt: now },
+        endsAt: { gt: new Date(slowStart) },
+      },
+      select: { startsAt: true, endsAt: true },
+    }),
+  ]);
+  const maintenanceIntervals: Interval[] = maintenanceRows.map(row => ({
+    start: row.startsAt.getTime(),
+    end: row.endsAt.getTime(),
+  }));
   const intervals: Interval[] = incidents.map(incident => ({
     start: incident.createdAt.getTime(),
     end: incident.resolvedAt?.getTime() ?? end,
   }));
   const downtime = {
-    fast: mergedDowntimeMinutes(intervals, fastStart, end),
-    slow: mergedDowntimeMinutes(intervals, slowStart, end),
+    fast: mergedDowntimeMinutes(intervals, fastStart, end, maintenanceIntervals),
+    slow: mergedDowntimeMinutes(intervals, slowStart, end, maintenanceIntervals),
   };
   const rows: ObjectiveBurn[] = objectives.map(objective => {
     const fastBurn = burnRate(downtime.fast, BURN_WINDOWS_MINUTES.fast, objective.target);

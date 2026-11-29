@@ -56,6 +56,12 @@ When both directions are enabled, verify origin markers prevent the same update
 from bouncing repeatedly. Do not fix a loop by disabling all synchronization
 without preserving the failing event and link evidence.
 
+## Jira is slow or "Jira is busy"
+
+Linking, creating, syncing and commenting call Jira with no database transaction open: OpsKnight checks the workspace in a short transaction, calls Jira, then records the result in another short transaction that checks again. A slow Jira therefore cannot tie up database connections or slow unrelated incident work. Each process makes at most four Jira calls at once (`JIRA_MAX_CONCURRENT_PROVIDER_WORKFLOWS`, default 4). Others wait up to five seconds and then fail with "Jira is busy right now" (HTTP 429, retryable). Queued operations retry on their own schedule, so nothing is lost.
+
+If an administrator disables Jira while a call is in flight, the call finishes but its result is not recorded. A create that reached Jira is found again by its correlation label when the operation retries after Jira is re-enabled, so no duplicate is made. If two people give one action item a Jira ticket at the same moment, the first to be recorded wins and the other is told the item is already linked; a ticket the loser created stays in Jira and can be deleted there.
+
 ## Verify and escalate
 
 Create a test issue from a non-production incident, change one supported field in

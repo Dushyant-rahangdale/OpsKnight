@@ -27,7 +27,8 @@ export interface BudgetForecast {
 export function forecastErrorBudget(
   objective: { target: number; windowType: string; windowValue: number | null },
   incidents: ReadonlyArray<{ id: string; createdAt: Date; resolvedAt: Date | null }>,
-  now: Date
+  now: Date,
+  maintenanceWindows: ReadonlyArray<{ startsAt: Date; endsAt: Date }> = []
 ): BudgetForecast | null {
   const budgetMinutes = objectiveBudgetMinutes(
     objective.target,
@@ -39,23 +40,30 @@ export function forecastErrorBudget(
   const windowDays = objectiveBudgetMinutes(0, objective.windowType, objective.windowValue)! / 1440;
   const end = now.getTime();
   const windowStart = end - windowDays * DAY_MS;
+  const maintenanceIntervals: Interval[] = maintenanceWindows.map(m => ({
+    start: m.startsAt.getTime(),
+    end: m.endsAt.getTime(),
+  }));
   const intervals: Array<Interval & { id: string }> = incidents.map(incident => ({
     id: incident.id,
     start: incident.createdAt.getTime(),
     end: incident.resolvedAt?.getTime() ?? end,
   }));
-  const consumedMinutes = round1(mergedDowntimeMinutes(intervals, windowStart, end));
+  const consumedMinutes = round1(
+    mergedDowntimeMinutes(intervals, windowStart, end, maintenanceIntervals)
+  );
   const recent = mergedDowntimeMinutes(
     intervals,
     end - Math.min(FORECAST_BURN_DAYS, windowDays) * DAY_MS,
-    end
+    end,
+    maintenanceIntervals
   );
   const burnPerDay = round1(recent / Math.min(FORECAST_BURN_DAYS, windowDays));
   const remainingMinutes = round1(Math.max(0, budgetMinutes - consumedMinutes));
   const topIncidents = intervals
     .map(interval => ({
       incidentId: interval.id,
-      minutes: round1(mergedDowntimeMinutes([interval], windowStart, end)),
+      minutes: round1(mergedDowntimeMinutes([interval], windowStart, end, maintenanceIntervals)),
     }))
     .filter(item => item.minutes > 0)
     .sort((a, b) => b.minutes - a.minutes || a.incidentId.localeCompare(b.incidentId))

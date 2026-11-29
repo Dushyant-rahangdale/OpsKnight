@@ -52,7 +52,18 @@ Save the layer. The form checks these values against the same rules as the API a
 
 ### Remove a responder from a layer
 
-Each handoff picks the responder by position in the layer, so taking one person out moves every later handoff to a different person; a replacement override that names a person only applies in the slots where that person is still on call. Before the removal, OpsKnight shows the shifts in the next 4 weeks whose responder would change, as "A becomes B" for each stretch with its time in the schedule time zone, and asks you to confirm (**Remove responder**). If no shift in those 4 weeks changes hands, the responder is removed without a prompt. If the preview cannot be calculated, you are asked to confirm anyway. The same preview appears before you deactivate a user who is in a rotation (see [Manage users](../administration/manage-users)). Check the schedule afterwards and re-create any override that no longer covers the intended person.
+Past and current shifts never change when you edit a layer's responders. Each change starts a new version of the layer's order (a roster) that takes effect at the next handoff: the person on call finishes their shift, and the person who was due next keeps that turn. If that person was the one you removed, the turn goes to the next person after them in the old order. A responder you add joins the end of the order. A second change before the handoff replaces the pending one rather than stacking on it.
+
+Before the removal, OpsKnight shows the shifts in the next 4 weeks whose responder would change, as "A becomes B" for each stretch with its time in the schedule time zone, and asks you to choose:
+
+- **Remove at next handoff** (default): the current shift is untouched.
+- **Remove now**: only when the person cannot cover the current shift. The rest of it goes to the next person in order, and later turns continue from there.
+
+If no shift in those 4 weeks changes hands, the responder is removed at the next handoff without a prompt. If the preview cannot be calculated, you are asked to choose anyway. API v2 participant changes take effect at the next handoff. Check the schedule afterwards and re-create any override that no longer covers the intended person.
+
+A deactivated user keeps their place in the order: each of their turns is covered by the next active responder, and nobody else's turn moves. The same preview appears before you deactivate a user who is in a rotation (see [Manage users](../administration/manage-users)). Remove them from the layer once you know who should take over their turns for good.
+
+Changing a layer's first handoff or its handoff interval re-numbers every slot, so the layer starts again from its first handoff with its current order, as it did before rosters existed.
 
 ### Edit the schedule or a layer
 
