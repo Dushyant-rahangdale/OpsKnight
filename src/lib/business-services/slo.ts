@@ -1,3 +1,6 @@
+import { downtimeIntervals } from '@/lib/uptime';
+import { intervalDurationMs } from '@/lib/metrics/domain/interval';
+
 /** Pure SLO maths for business services: severity-weighted downtime and the error budget. */
 
 export const SLO_WINDOW_DAYS = [7, 30, 90] as const;
@@ -8,43 +11,48 @@ type Bounds = { from: number; to: number };
 /** Share of a minute that counts as downtime per incident urgency (DEGRADED/PARTIAL/MAJOR). */
 export const URGENCY_DOWNTIME_WEIGHT = { LOW: 0.25, MEDIUM: 0.5, HIGH: 1 } as const;
 
-function unionMs(intervals: readonly Interval[], { from, to }: Bounds): number {
-  let total = 0;
-  let end = from;
-  const clipped = intervals
-    .map(i => ({ start: Math.max(i.start, from), end: Math.min(i.end, to) }))
-    .filter(i => i.end > i.start)
-    .sort((a, b) => a.start - b.start);
-  for (const i of clipped) {
-    if (i.end <= end) continue;
-    total += i.end - Math.max(i.start, end);
-    end = i.end;
-  }
-  return total;
+/**
+ * Milliseconds of `intervals` inside `bounds` once overlaps count once and `maintenance` is taken out.
+ * Delegates to the shared outage rule in lib/uptime.ts.
+ */
+export function outageMs(
+  intervals: readonly Interval[],
+  { from, to }: Bounds,
+  maintenance: readonly Interval[] = []
+): number {
+  const toWindow = (i: Interval) => ({ start: new Date(i.start), end: new Date(i.end) });
+  return intervalDurationMs(
+    downtimeIntervals({
+      period: { start: new Date(from), end: new Date(to) },
+      incidents: intervals.map(i => ({
+        createdAt: new Date(i.start),
+        resolvedAt: new Date(i.end),
+      })),
+      maintenanceWindows: maintenance.map(toWindow),
+    })
+  );
 }
 
 /**
  * Severity-weighted downtime with planned maintenance removed. Overlaps take the heaviest weight:
  * with levels 0.25 < 0.5 < 1 the weighted sum is the union at each level times the weight step.
- * Returns the downtime and the denominator (window length minus maintenance), both in ms.
+ * Returns the downtime and the denominator, both in ms. The denominator is the whole window, as in
+ * lib/uptime.ts: maintenance is not downtime but it does not shorten the period either.
  */
 export function weightedDowntime(
   impacts: ReadonlyArray<Interval & { weight: number }>,
   maintenance: readonly Interval[],
   bounds: Bounds
 ): { downtimeMs: number; windowMs: number } {
-  const maintenanceMs = unionMs(maintenance, bounds);
   const levels = [...new Set(impacts.map(i => i.weight))].sort((a, b) => a - b);
   let downtimeMs = 0;
   let previous = 0;
   for (const level of levels) {
     const active = impacts.filter(i => i.weight >= level);
-    // Union with maintenance, minus maintenance itself: only impact outside the window counts.
-    downtimeMs +=
-      (level - previous) * (unionMs([...active, ...maintenance], bounds) - maintenanceMs);
+    downtimeMs += (level - previous) * outageMs(active, bounds, maintenance);
     previous = level;
   }
-  return { downtimeMs, windowMs: Math.max(bounds.to - bounds.from - maintenanceMs, 0) };
+  return { downtimeMs, windowMs: Math.max(bounds.to - bounds.from, 0) };
 }
 
 export type ErrorBudget = {
@@ -62,7 +70,7 @@ export function computeErrorBudget(input: {
   targetPercent: number;
   windowDays: number;
   downtimeMinutes: number;
-  /** Window minus planned maintenance; pass it whenever downtime already excludes maintenance. */
+  /** Measured window in minutes when it is not windowDays (e.g. a window still running). */
   windowMinutes?: number;
 }): ErrorBudget {
   const allowedMinutes =

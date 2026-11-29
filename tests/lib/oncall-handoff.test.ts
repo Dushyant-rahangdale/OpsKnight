@@ -31,6 +31,8 @@ vi.mock('@/lib/oncall-shifts', () => ({
   getActiveOnCallShifts: vi.fn(),
 }));
 
+vi.mock('@/lib/audit', () => ({ logAudit: vi.fn().mockResolvedValue(undefined) }));
+
 // Mock logger
 vi.mock('@/lib/logger', () => ({
   logger: {
@@ -51,6 +53,9 @@ describe('oncall-handoff', () => {
     vi.clearAllMocks();
     const { default: prisma } = await import('@/lib/prisma');
     vi.mocked(prisma.incident.updateMany).mockResolvedValue({ count: 1 });
+    // The reassignment, its timeline entry and its audit row run in one transaction on the same client.
+    vi.mocked(prisma.$transaction).mockImplementation((async (run: (tx: unknown) => unknown) =>
+      run(prisma)) as never);
   });
 
   describe('processUpcomingShiftReminders', () => {
@@ -152,6 +157,16 @@ describe('oncall-handoff', () => {
         data: { assigneeId: 'user-b' },
       });
       expect(prisma.incidentEvent.create).toHaveBeenCalledTimes(1);
+      const { logAudit } = await import('@/lib/audit');
+      expect(logAudit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'incident.reassigned_on_handoff',
+          entityId: 'inc-1',
+          oldValue: { assigneeId: 'user-a' },
+          newValue: { assigneeId: 'user-b' },
+        }),
+        expect.anything()
+      );
     });
 
     it('does NOT create duplicate reassignment or timeline events if incident is already assigned to incoming responder', async () => {
@@ -309,15 +324,15 @@ describe('oncall-handoff', () => {
       });
       expect(logAudit).toHaveBeenCalledWith(
         expect.objectContaining({
-          action: 'incident.reassigned.handoff',
+          action: 'incident.reassigned_on_handoff',
           entityId: 'inc-2',
-          details: {
+          details: expect.objectContaining({
             scheduleId: 'sched-1',
             fromUserId: 'old-secondary',
             toUserId: 'z-new-secondary',
-          },
+          }),
         }),
-        prisma
+        expect.anything()
       );
       expect(createInAppNotifications).toHaveBeenCalledWith(
         expect.objectContaining({

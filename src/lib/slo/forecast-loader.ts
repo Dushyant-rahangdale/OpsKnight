@@ -59,7 +59,13 @@ export async function getObjectiveForecasts(
               },
               orderBy: { createdAt: 'desc' },
               take: MAX_INCIDENTS,
-              select: { id: true, createdAt: true, resolvedAt: true },
+              select: {
+                id: true,
+                createdAt: true,
+                resolvedAt: true,
+                updatedAt: true,
+                status: true,
+              },
             }),
           ] as const
       )
