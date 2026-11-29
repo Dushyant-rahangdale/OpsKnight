@@ -133,6 +133,18 @@ describe('error-budget burn', () => {
     expect(minutes).toBe(18 + 5);
   });
 
+  it('subtracts maintenance intervals so post-maintenance outages count as downtime', () => {
+    const t = 1_000_000;
+    // Incident from t to t + 60m, maintenance from t to t + 30m
+    const minutes = mergedDowntimeMinutes(
+      [{ start: t, end: t + 60 * 60_000 }],
+      t,
+      t + 60 * 60_000,
+      [{ start: t, end: t + 30 * 60_000 }]
+    );
+    expect(minutes).toBe(30);
+  });
+
   it('computes burn against the error budget and classifies the classic thresholds', () => {
     // 99.9% target: budget 0.1%. 6 minutes down in an hour = 10% unavailable = burn 100.
     expect(burnRate(6, 60, 99.9)).toBe(100);

@@ -279,67 +279,77 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
             });
           }
 
-          // Send handoff summary digest to incoming responder only if incidents were reassigned
+          // Send handoff summary digest to each incoming responder who received incidents
           if (reassigned.length > 0) {
-            await createInAppNotifications({
-              userIds: [incomingShift.userId],
-              type: 'INCIDENT',
-              title: 'Shift Handoff: Active Incidents',
-              message: `You took over on-call for "${incomingShift.schedule.name}" with ${reassigned.length} active incident(s).`,
-              entityType: 'SCHEDULE',
-              entityId: scheduleId,
-            });
+            const reassignedByUser = new Map<string, typeof reassigned>();
+            for (const incident of reassigned) {
+              const list = reassignedByUser.get(incident.assigneeId!) ?? [];
+              list.push(incident);
+              reassignedByUser.set(incident.assigneeId!, list);
+            }
 
-            // Send Shift Handoff Summary Email to incoming responder
-            if (incomingShift.user.email) {
-              try {
-                const baseUrl = getBaseUrl();
-                const scheduleUrl = `${baseUrl}/schedules/${scheduleId}`;
-                const subject = `🔄 [Shift Handoff] You are now On-Call for "${incomingShift.schedule.name}" (${reassigned.length} active incidents)`;
-                const html = await generateShiftHandoffEmailHTML({
-                  userName: incomingShift.user.name || 'Team Member',
-                  scheduleName: incomingShift.schedule.name,
-                  scheduleUrl,
-                  activeIncidents: reassigned.map(inc => ({
-                    id: inc.id,
-                    title: inc.title,
-                    status: inc.status,
-                    incidentUrl: `${baseUrl}/incidents/${inc.id}`,
-                  })),
-                  timeZone: incomingShift.user.timeZone || 'UTC',
-                });
-                const text = `Shift Handoff: You are now on-call for "${incomingShift.schedule.name}" with ${reassigned.length} active incident(s).\n\nSchedule: ${scheduleUrl}`;
+            for (const [userId, userIncidents] of reassignedByUser) {
+              const targetShift = incomingShifts.find(s => s.userId === userId) ?? incomingShift;
+              await createInAppNotifications({
+                userIds: [userId],
+                type: 'INCIDENT',
+                title: 'Shift Handoff: Active Incidents',
+                message: `You took over on-call for "${targetShift.schedule.name}" with ${userIncidents.length} active incident(s).`,
+                entityType: 'SCHEDULE',
+                entityId: scheduleId,
+              });
 
-                await enqueueCentralNotification(
-                  {
-                    category: 'SYSTEM',
-                    channel: 'EMAIL',
-                    recipientType: 'USER',
-                    recipientId: incomingShift.userId,
-                    recipientAddress: incomingShift.user.email,
-                    userId: incomingShift.userId,
-                    templateKey: 'oncall-shift-handoff',
-                    sourceType: 'ON_CALL_SCHEDULE',
-                    sourceId: scheduleId,
-                    eventKey: `${scheduleId}-${incomingShift.userId}-${incomingShift.start.getTime()}-handoff`,
-                    displayMessage: `Shift handoff digest for ${incomingShift.schedule.name}`,
-                    priority: 2,
-                    payload: {
-                      kind: 'EMAIL',
-                      to: incomingShift.user.email,
-                      subject,
-                      html,
-                      text,
+              // Send Shift Handoff Summary Email to incoming responder
+              if (targetShift.user.email) {
+                try {
+                  const baseUrl = getBaseUrl();
+                  const scheduleUrl = `${baseUrl}/schedules/${scheduleId}`;
+                  const subject = `🔄 [Shift Handoff] You are now On-Call for "${targetShift.schedule.name}" (${userIncidents.length} active incidents)`;
+                  const html = await generateShiftHandoffEmailHTML({
+                    userName: targetShift.user.name || 'Team Member',
+                    scheduleName: targetShift.schedule.name,
+                    scheduleUrl,
+                    activeIncidents: userIncidents.map(inc => ({
+                      id: inc.id,
+                      title: inc.title,
+                      status: inc.status,
+                      incidentUrl: `${baseUrl}/incidents/${inc.id}`,
+                    })),
+                    timeZone: targetShift.user.timeZone || 'UTC',
+                  });
+                  const text = `Shift Handoff: You are now on-call for "${targetShift.schedule.name}" with ${userIncidents.length} active incident(s).\n\nSchedule: ${scheduleUrl}`;
+
+                  await enqueueCentralNotification(
+                    {
+                      category: 'SYSTEM',
+                      channel: 'EMAIL',
+                      recipientType: 'USER',
+                      recipientId: userId,
+                      recipientAddress: targetShift.user.email,
+                      userId,
+                      templateKey: 'oncall-shift-handoff',
+                      sourceType: 'ON_CALL_SCHEDULE',
+                      sourceId: scheduleId,
+                      eventKey: `${scheduleId}-${userId}-${targetShift.start.getTime()}-handoff`,
+                      displayMessage: `Shift handoff digest for ${targetShift.schedule.name}`,
+                      priority: 2,
+                      payload: {
+                        kind: 'EMAIL',
+                        to: targetShift.user.email,
+                        subject,
+                        html,
+                        text,
+                      },
                     },
-                  },
-                  { dispatchImmediately: true }
-                );
-              } catch (emailErr) {
-                logger.warn('[OnCall Handoff] Failed to send shift handoff email', {
-                  error: emailErr,
-                  userId: incomingShift.userId,
-                  scheduleId,
-                });
+                    { dispatchImmediately: true }
+                  );
+                } catch (emailErr) {
+                  logger.warn('[OnCall Handoff] Failed to send shift handoff email', {
+                    error: emailErr,
+                    userId,
+                    scheduleId,
+                  });
+                }
               }
             }
           }

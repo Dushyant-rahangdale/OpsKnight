@@ -158,7 +158,7 @@ export async function cached<T>(key: string, compute: () => Promise<T>): Promise
  * Drops every entry whose key contains `fragment`; the next read recomputes. The shared rows of
  * those keys go too, so no replica serves them afterwards.
  */
-export function invalidateCached(fragment: string): number {
+export async function invalidateCached(fragment: string): Promise<number> {
   const dropped: string[] = [];
   for (const key of cache.keys()) {
     if (key.includes(fragment)) {
@@ -167,12 +167,16 @@ export function invalidateCached(fragment: string): number {
     }
   }
   // Other replicas may hold keys this one never saw: match the shared rows by fragment too.
+  // Await deletion of shared rows and advance the change generation so all replicas drop stale memory.
   try {
-    void prisma.analyticsCacheEntry
-      .deleteMany({ where: { key: { contains: fragment } } })
-      .catch(() => undefined);
+    if (prisma?.analyticsCacheEntry) {
+      await prisma.analyticsCacheEntry.deleteMany({ where: { key: { contains: fragment } } });
+    }
+    if (prisma?.realtimeChange) {
+      await prisma.realtimeChange.create({ data: {} });
+    }
   } catch {
-    // Without the shared layer there is nothing else to drop.
+    // Sharing is an optimisation: if database invalidation fails, local cache is still dropped.
   }
   return dropped.length;
 }

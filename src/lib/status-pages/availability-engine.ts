@@ -26,10 +26,11 @@ export type PublicHistoryIncident = {
  * Never infer that from array emptiness at call sites — use `maintenanceScopeFromAffectedIds`.
  */
 export type MaintenanceScope =
-  | { type: 'ALL_SERVICES' }
-  | { type: 'SERVICES'; serviceIds: readonly string[] };
+  { type: 'ALL_SERVICES' } | { type: 'SERVICES'; serviceIds: readonly string[] };
 
 export type PublicHistoryMaintenance = {
+  id?: string;
+  maintenanceWindowId?: string | null;
   startDate: Date;
   endDate: Date | null;
   affectedServiceIds: string[];
@@ -110,23 +111,65 @@ export function buildServiceHealthSegments({
     }
   };
 
+  const serviceMaintenance = maintenance.filter(item =>
+    maintenanceAppliesToService(scopeOf(item), serviceId)
+  );
+
   for (const incident of incidents) {
     // As in service uptime (src/lib/uptime.ts), a snoozed incident is an outage until resolved.
     // Suppressed incidents are never announced publicly, and maintenance is not downtime.
-    if (
-      incident.serviceId !== serviceId ||
-      incident.status === 'SUPPRESSED' ||
-      incident.maintenanceWindowId
-    )
+    if (incident.serviceId !== serviceId || incident.status === 'SUPPRESSED') {
       continue;
-    add(
-      incident.createdAt,
-      incidentIntervalEnd(incident, end),
-      publicStatusForIncidentUrgency(incident.urgency)
-    );
+    }
+
+    const incidentStart = incident.createdAt;
+    const incidentEnd = incidentIntervalEnd(incident, end);
+    if (incidentEnd <= incidentStart) continue;
+
+    // When held by declared maintenance, subtract the maintenance window interval so only
+    // the outage continuing beyond maintenance counts as downtime.
+    if (incident.maintenanceWindowId) {
+      const matching = serviceMaintenance.filter(
+        m =>
+          (m.id && m.id === incident.maintenanceWindowId) ||
+          (m.maintenanceWindowId && m.maintenanceWindowId === incident.maintenanceWindowId) ||
+          (m.startDate <= incidentStart && (m.endDate ?? end) > incidentStart)
+      );
+      const toSubtract = matching.length > 0 ? matching : serviceMaintenance;
+      if (toSubtract.length > 0) {
+        const intervals = toSubtract
+          .map(m => ({
+            start: m.startDate.getTime(),
+            end: (m.endDate ?? end).getTime(),
+          }))
+          .filter(m => m.end > m.start)
+          .sort((a, b) => a.start - b.start);
+
+        let cursor = incidentStart.getTime();
+        const endMs = incidentEnd.getTime();
+        for (const m of intervals) {
+          if (m.end <= cursor) continue;
+          if (m.start >= endMs) break;
+          if (m.start > cursor) {
+            add(
+              new Date(cursor),
+              new Date(Math.min(m.start, endMs)),
+              publicStatusForIncidentUrgency(incident.urgency)
+            );
+          }
+          cursor = Math.max(cursor, m.end);
+          if (cursor >= endMs) break;
+        }
+        if (cursor < endMs) {
+          add(new Date(cursor), incidentEnd, publicStatusForIncidentUrgency(incident.urgency));
+        }
+        continue;
+      }
+    }
+
+    add(incidentStart, incidentEnd, publicStatusForIncidentUrgency(incident.urgency));
   }
-  for (const item of maintenance) {
-    if (!maintenanceAppliesToService(scopeOf(item), serviceId)) continue;
+  for (const item of serviceMaintenance) {
     add(item.startDate, item.endDate ?? end, 'MAINTENANCE');
   }
 

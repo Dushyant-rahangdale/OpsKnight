@@ -66,6 +66,8 @@ export type StatusPageSnapshot = PublicStatusPageSnapshot;
 
 function mapMaintenanceRows(
   rows: Array<{
+    id?: string;
+    maintenanceWindowId?: string | null;
     startDate: Date;
     endDate: Date | null;
     affectedServiceIds: unknown;
@@ -80,6 +82,8 @@ function mapMaintenanceRows(
       membersByBusinessService
     );
     return {
+      ...(item.id ? { id: item.id } : {}),
+      ...(item.maintenanceWindowId ? { maintenanceWindowId: item.maintenanceWindowId } : {}),
       startDate: item.startDate,
       endDate: item.endDate,
       affectedServiceIds: ids ?? [],
@@ -206,6 +210,8 @@ export async function buildStatusPageSnapshot(
     });
   const needsHistory = visibility.showUptimeHistory;
   const maintenanceSelect = {
+    id: true,
+    maintenanceWindowId: true,
     startDate: true,
     endDate: true,
     affectedServiceIds: true,

@@ -31,9 +31,8 @@ export async function loadHistoryIncidentsByService(
         serviceId: { in: serviceIds },
         visibility: 'PUBLIC',
         // As in service uptime, a snoozed incident is still an outage until it is resolved. Public
-        // pages never announce suppressed (noise or maintenance) incidents, so they stay out.
+        // pages never announce suppressed (noise or active maintenance) incidents, so they stay out.
         status: { not: 'SUPPRESSED' },
-        maintenanceWindowId: null,
         createdAt: { lt: now },
         OR: [
           { resolvedAt: { gte: earliestRequiredStart } },

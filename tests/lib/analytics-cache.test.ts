@@ -59,7 +59,7 @@ describe('analytics cache', () => {
     await cachedWithTime('kpis|scopeA|range=7d|UTC', compute);
     await cachedWithTime('kpis|scopeB|range=7d|UTC', other);
     vi.setSystemTime(T0 + 5_000);
-    expect(invalidateCached('|scopeA|range=7d|')).toBe(1);
+    expect(await invalidateCached('|scopeA|range=7d|')).toBe(1);
     expect(await cachedWithTime('kpis|scopeA|range=7d|UTC', compute)).toEqual({
       value: 'a2',
       asOf: new Date(T0 + 5_000),

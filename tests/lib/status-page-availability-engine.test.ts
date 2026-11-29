@@ -355,9 +355,12 @@ describe('public availability follows the shared uptime rule', () => {
     status,
     ...extra,
   });
-  const downtimeHours = (incidents: ReturnType<typeof incident>[]) =>
+  const downtimeHours = (
+    incidents: ReturnType<typeof incident>[],
+    maintenance: Parameters<typeof buildServiceHealthSegments>[0]['maintenance'] = []
+  ) =>
     serviceAvailability(
-      buildServiceHealthSegments({ serviceId: 'svc', incidents, maintenance: [], start, end }),
+      buildServiceHealthSegments({ serviceId: 'svc', incidents, maintenance, start, end }),
       start,
       end
     ).downtimeMs / 3600_000;
@@ -366,9 +369,18 @@ describe('public availability follows the shared uptime rule', () => {
     expect(downtimeHours([incident('SNOOZED', { resolvedAt: null })])).toBe(22);
   });
 
-  it('leaves out suppressed incidents and incidents held by declared maintenance', () => {
+  it('leaves out suppressed incidents, subtracts maintenance, and counts outages continuing beyond maintenance', () => {
+    const mw = {
+      id: 'mw-1',
+      startDate: hour(2),
+      endDate: hour(8),
+      affectedServiceIds: ['svc'],
+    };
     expect(downtimeHours([incident('SUPPRESSED')])).toBe(0);
-    expect(downtimeHours([incident('RESOLVED', { maintenanceWindowId: 'mw-1' })])).toBe(0);
+    expect(downtimeHours([incident('RESOLVED', { maintenanceWindowId: 'mw-1' })], [mw])).toBe(0);
+    expect(
+      downtimeHours([incident('OPEN', { maintenanceWindowId: 'mw-1', resolvedAt: hour(10) })], [mw])
+    ).toBe(2);
     expect(downtimeHours([incident('RESOLVED')])).toBe(6);
   });
 });

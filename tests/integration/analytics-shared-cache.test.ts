@@ -49,8 +49,8 @@ it('recomputes once incident data changed, and drops shared rows on invalidation
   await cachedWithTime('mttr|scope-a|', compute);
   expect(compute).toHaveBeenCalledTimes(2);
 
-  invalidateCached('|scope-a|');
-  await vi.waitFor(async () => expect(await db.analyticsCacheEntry.count()).toBe(0));
+  await invalidateCached('|scope-a|');
+  expect(await db.analyticsCacheEntry.count()).toBe(0);
 });
 
 it('purges rows past their stale limit', async () => {
