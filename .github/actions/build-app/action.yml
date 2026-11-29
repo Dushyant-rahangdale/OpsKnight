@@ -17,9 +17,9 @@ runs:
     - name: Build application
       shell: bash
       # The Docker image build runs separately with its own heap (Dockerfile
-      # BUILD_NODE_MAX_OLD_SPACE_SIZE); CI runners have 16 GB, so builds here get 6 GB like MCP's.
+      # BUILD_NODE_MAX_OLD_SPACE_SIZE); CI runners have 16 GB, so builds here get 8 GB like MCP's.
       env:
-        NODE_OPTIONS: --max-old-space-size=6144
+        NODE_OPTIONS: --max-old-space-size=8192
       run: npm run build
 
     - name: Performance architecture budgets

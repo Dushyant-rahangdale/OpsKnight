@@ -5,16 +5,16 @@ import { CAPABILITIES, hasCapability } from '@/lib/authorization';
 import { serviceReadWhere } from '@/lib/authorization-filters';
 import type { AuthorizationActor } from '@/lib/authorization-policy';
 import { logger } from '@/lib/logger';
-import {
-  BURN_WINDOWS_MINUTES,
-  burnRate,
-  classifyBurn,
-  mergedDowntimeMinutes,
-  type BurnSeverity,
-  type Interval,
-} from '@/lib/slo/burn';
+import { BURN_WINDOWS_MINUTES, burnRate, classifyBurn, type BurnSeverity } from '@/lib/slo/burn';
 import { GLOBAL_NOISE_SCOPE_KEY, noiseScopeKey } from '../noise-controls/contract';
 import { isWindowActiveAt } from '../noise-controls/recurrence';
+import { downtimeMinutesBetween } from '@/lib/uptime';
+
+function groupByService<T extends { serviceId: string }>(rows: readonly T[]): Map<string, T[]> {
+  const grouped = new Map<string, T[]>();
+  for (const row of rows) grouped.set(row.serviceId, [...(grouped.get(row.serviceId) ?? []), row]);
+  return grouped;
+}
 
 /**
  * Optional intelligence badges for one page of the service list: maintenance active, SLO burning and
@@ -155,32 +155,52 @@ export async function getServiceListBadges(
     // SLO burn: only services that have an availability objective cost the incident query.
     const withObjective = [...new Set(objectives.map(o => o.serviceId!).filter(Boolean))];
     if (withObjective.length) {
-      const incidents = await client.incident.findMany({
-        where: {
-          serviceId: { in: withObjective },
-          createdAt: { lte: now },
-          OR: [{ resolvedAt: null }, { resolvedAt: { gte: slowStart } }],
-          status: { not: 'SUPPRESSED' },
-        },
-        orderBy: { createdAt: 'desc' },
-        take: SERVICE_LIST_BADGE_LIMITS.maxIncidents,
-        select: { serviceId: true, createdAt: true, resolvedAt: true },
-      });
-      const intervals = new Map<string, Interval[]>();
-      for (const incident of incidents) {
-        const list = intervals.get(incident.serviceId) ?? [];
-        list.push({
-          start: incident.createdAt.getTime(),
-          end: incident.resolvedAt?.getTime() ?? end,
-        });
-        intervals.set(incident.serviceId, list);
-      }
+      const [incidents, windows] = await Promise.all([
+        client.incident.findMany({
+          where: {
+            serviceId: { in: withObjective },
+            createdAt: { lte: now },
+            OR: [{ resolvedAt: null }, { resolvedAt: { gte: slowStart } }],
+          },
+          orderBy: { createdAt: 'desc' },
+          take: SERVICE_LIST_BADGE_LIMITS.maxIncidents,
+          select: {
+            serviceId: true,
+            createdAt: true,
+            resolvedAt: true,
+            updatedAt: true,
+            status: true,
+          },
+        }),
+        client.maintenanceWindowService.findMany({
+          where: {
+            serviceId: { in: withObjective },
+            startsAt: { lt: now },
+            endsAt: { gt: slowStart },
+          },
+          take: 10_000,
+          select: { serviceId: true, startsAt: true, endsAt: true },
+        }),
+      ]);
+      const incidentsBy = groupByService(incidents);
+      const windowsBy = groupByService(windows);
       const fastStart = end - BURN_WINDOWS_MINUTES.fast * 60_000;
       for (const serviceId of withObjective) {
-        const own = intervals.get(serviceId);
+        const own = incidentsBy.get(serviceId);
         if (!own) continue;
-        const fast = mergedDowntimeMinutes(own, fastStart, end);
-        const slow = mergedDowntimeMinutes(own, slowStart.getTime(), end);
+        const input = {
+          incidents: own,
+          maintenanceWindows: (windowsBy.get(serviceId) ?? []).map(w => ({
+            start: w.startsAt,
+            end: w.endsAt,
+          })),
+        };
+        const fast = downtimeMinutesBetween({ ...input, windowStart: fastStart, windowEnd: end });
+        const slow = downtimeMinutesBetween({
+          ...input,
+          windowStart: slowStart.getTime(),
+          windowEnd: end,
+        });
         let worst: BurnSeverity = 'none';
         for (const objective of objectives) {
           if (objective.serviceId !== serviceId) continue;

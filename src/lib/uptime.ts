@@ -2,6 +2,7 @@ import {
   intersectInterval,
   intervalDurationMs,
   intervalGaps,
+  mergeIntervals,
   type TimeInterval,
 } from './metrics/domain/interval';
 
@@ -26,7 +27,7 @@ export type OutageIncident = {
   createdAt: Date;
   resolvedAt: Date | null;
   updatedAt?: Date | null;
-  status: string;
+  status?: string;
 };
 
 export type UptimeResult = {
@@ -45,6 +46,30 @@ function outageEnd(incident: OutageIncident): Date | null {
   return null;
 }
 
+/**
+ * The one downtime rule, as intervals: recorded outages clipped to `period`, minus maintenance windows,
+ * unioned so overlapping incidents count once. Every availability figure (status-page uptime, business
+ * service uptime, SLO uptime, burn rate, budget forecast) goes through this function.
+ */
+export function downtimeIntervals(input: {
+  period: TimeInterval;
+  incidents: readonly OutageIncident[];
+  maintenanceWindows?: readonly TimeInterval[];
+}): TimeInterval[] {
+  const outages = input.incidents
+    .map(incident =>
+      intersectInterval(
+        { start: incident.createdAt, end: outageEnd(incident) ?? input.period.end },
+        input.period
+      )
+    )
+    .filter((interval): interval is TimeInterval => interval !== null);
+  const maintenance = [...(input.maintenanceWindows ?? [])];
+  return mergeIntervals(
+    maintenance.length ? outages.flatMap(outage => intervalGaps(outage, maintenance)) : outages
+  );
+}
+
 export function computeUptime(input: {
   periodStart: Date;
   periodEnd: Date;
@@ -60,21 +85,35 @@ export function computeUptime(input: {
   const periodMs = period.end.getTime() - period.start.getTime();
   if (!(periodMs > 0)) return { uptimePercent: 100, downtimeMs: 0, periodMs: 0 };
 
-  const outages = input.incidents
-    .map(incident =>
-      intersectInterval(
-        { start: incident.createdAt, end: outageEnd(incident) ?? input.periodEnd },
-        period
-      )
-    )
-    .filter((interval): interval is TimeInterval => interval !== null);
-  const maintenance = [...(input.maintenanceWindows ?? [])];
   const downtimeMs = intervalDurationMs(
-    maintenance.length ? outages.flatMap(outage => intervalGaps(outage, maintenance)) : outages
+    downtimeIntervals({
+      period,
+      incidents: input.incidents,
+      maintenanceWindows: input.maintenanceWindows,
+    })
   );
   return {
     uptimePercent: Math.max(0, Math.min(100, ((periodMs - downtimeMs) / periodMs) * 100)),
     downtimeMs,
     periodMs,
   };
+}
+
+/** Downtime minutes in [windowStart, windowEnd] (epoch ms) by the same rule, for burn rates and forecasts. */
+export function downtimeMinutesBetween(input: {
+  windowStart: number;
+  windowEnd: number;
+  createdAt?: Date | null;
+  incidents: readonly OutageIncident[];
+  maintenanceWindows?: readonly TimeInterval[];
+}): number {
+  return (
+    computeUptime({
+      periodStart: new Date(input.windowStart),
+      periodEnd: new Date(input.windowEnd),
+      createdAt: input.createdAt,
+      incidents: input.incidents,
+      maintenanceWindows: input.maintenanceWindows,
+    }).downtimeMs / 60_000
+  );
 }

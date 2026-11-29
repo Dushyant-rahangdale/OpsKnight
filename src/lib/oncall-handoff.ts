@@ -212,7 +212,13 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
               serviceId: { in: serviceIds },
               status: 'OPEN',
             },
-            select: { id: true, title: true, status: true, assigneeId: true },
+            select: {
+              id: true,
+              title: true,
+              status: true,
+              assigneeId: true,
+              assignee: { select: { name: true } },
+            },
           });
 
           // Only hand off incidents owned by responders who actually left this schedule.
@@ -226,9 +232,13 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
           for (const incident of incidentsToReassign) {
             const outgoingUserId = incident.assigneeId as string;
             const incoming = incomingFor(outgoingUserId, schedulePastShifts, incomingShifts);
-            // One transaction: the move, its timeline entry and its audit row land together.
-            // Compare-and-set skips an incident acknowledged or reassigned since the read.
+            const fromName = incident.assignee?.name || incident.assigneeId;
+            const toName = incoming.user.name || incoming.userId;
+            const reason = `shift handoff on schedule "${incoming.schedule.name}"`;
+            // The move, its timeline entry and its audit row commit together: a failed write leaves the incident
+            // with its owner, so a retry sees it again and the audit trail never lacks a reassignment.
             const moved = await prisma.$transaction(async tx => {
+              // Compare-and-set: skip if acknowledged or manually reassigned since the read.
               const { count } = await tx.incident.updateMany({
                 where: { id: incident.id, status: 'OPEN', assigneeId: outgoingUserId },
                 data: { assigneeId: incoming.userId },
@@ -238,17 +248,22 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
                 data: {
                   incidentId: incident.id,
                   type: 'ASSIGNMENT',
-                  message: `Shift rotation handoff: auto-reassigned to incoming responder (${incoming.user.name || incoming.userId}) for schedule "${incoming.schedule.name}".`,
+                  message: `Reassigned from ${fromName} to ${toName}: ${reason}. Acknowledged incidents are never moved.`,
                 },
               });
               await logAudit(
                 {
-                  action: 'incident.reassigned.handoff',
+                  action: 'incident.reassigned_on_handoff',
                   entityType: 'INCIDENT',
                   entityId: incident.id,
+                  source: 'SYSTEM',
                   actorId: null,
+                  oldValue: { assigneeId: outgoingUserId },
+                  newValue: { assigneeId: incoming.userId },
                   details: {
+                    reason: 'shift_handoff',
                     scheduleId,
+                    scheduleName: incoming.schedule.name,
                     fromUserId: outgoingUserId,
                     toUserId: incoming.userId,
                   },

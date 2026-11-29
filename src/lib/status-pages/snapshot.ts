@@ -30,13 +30,16 @@ import {
   effectiveIncidentEnd,
   healthAt,
   healthSegmentsToPublic,
-  serviceAvailability,
+  availabilityFromDowntime,
+  clipDowntime,
+  recordedDowntime,
 } from './availability-engine';
 import { projectPublicBranding, projectPublicPresentation } from './branding';
 import { publicUptimeGrade } from './presentation';
 import { deriveOverallPublicHealth, getWorstPublicStatus } from './status-presentation';
 import { buildBusinessHierarchy } from './business-hierarchy';
 import { buildPublicBusinessServices, expandAffectedServiceIds } from './business-services';
+import type { TimeInterval } from '@/lib/metrics/domain/interval';
 import { activeStatusOverride } from './status-override';
 import { parsePublicStatusPageSnapshot } from './public-contract-schema';
 import {
@@ -333,7 +336,7 @@ export async function buildStatusPageSnapshot(
   }
   const historyIncidentsByService =
     ids.length && needsHistory
-      ? await loadHistoryIncidentsByService(ids, earliestRequiredStart, now, db)
+      ? await loadHistoryIncidentsByService(ids, earliestRequiredStart, now, db, true)
       : emptyHistory;
   const currentMaintenanceRows = await db.statusPageAnnouncement.findMany({
     where: currentMaintenanceWhere,
@@ -395,8 +398,13 @@ export async function buildStatusPageSnapshot(
       ] as const;
     })
   );
+  const downtimeByService = new Map<string, TimeInterval[]>();
   const services = page.services.map(mapping => {
+    // Every incident counts toward uptime; the bars show only the ones that are not snoozed or suppressed.
     const serviceHistoryIncidents = historyIncidentsByService.get(mapping.serviceId) ?? [];
+    const serviceBarIncidents = serviceHistoryIncidents.filter(
+      item => item.status !== 'SNOOZED' && item.status !== 'SUPPRESSED'
+    );
     const serviceCurrentIncidents = currentIncidentsByService.get(mapping.serviceId) ?? [];
     const currentSegments = buildServiceHealthSegments({
       serviceId: mapping.serviceId,
@@ -408,7 +416,7 @@ export async function buildStatusPageSnapshot(
     const historySegments = needsHistory
       ? buildServiceHealthSegments({
           serviceId: mapping.serviceId,
-          incidents: serviceHistoryIncidents,
+          incidents: serviceBarIncidents,
           maintenance: maintenanceHistory,
           start: earliestRequiredStart,
           end: now,
@@ -428,12 +436,21 @@ export async function buildStatusPageSnapshot(
     const status = currentHealth.status;
     const statusSince =
       status === 'OPERATIONAL' ? recovered.statusSince : currentHealth.statusSince;
-    const availability30 = needsHistory
-      ? serviceAvailability(historySegments, uptimeWindowStarts.days30, now)
-      : null;
-    const availability90 = needsHistory
-      ? serviceAvailability(historySegments, uptimeWindowStarts.days90, now)
-      : null;
+    // Uptime follows the shared outage-interval rule, not the display segments (see recordedDowntime).
+    const downtime = needsHistory
+      ? recordedDowntime({
+          serviceId: mapping.serviceId,
+          incidents: serviceHistoryIncidents,
+          maintenance: maintenanceHistory,
+          start: earliestRequiredStart,
+          end: now,
+        })
+      : [];
+    downtimeByService.set(mapping.serviceId, downtime);
+    const availabilityOver = (from: Date) =>
+      availabilityFromDowntime(clipDowntime(downtime, from, now), from, now);
+    const availability30 = needsHistory ? availabilityOver(uptimeWindowStarts.days30) : null;
+    const availability90 = needsHistory ? availabilityOver(uptimeWindowStarts.days90) : null;
     const uptime30Percentage = availability30?.percentage ?? null;
     const uptime90Percentage = availability90?.percentage ?? null;
     const uptime90Grade = visibility.showMetrics
@@ -602,7 +619,8 @@ export async function buildStatusPageSnapshot(
               .map(member => member.serviceId)
               .sort((a, b) => (servicePosition.get(a) ?? 0) - (servicePosition.get(b) ?? 0)),
           })),
-          visibleServices
+          visibleServices,
+          downtimeByService
         )
       : undefined;
   // Support hierarchy between the business services listed on this page.

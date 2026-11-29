@@ -1,9 +1,10 @@
-import { mergedDowntimeMinutes, objectiveBudgetMinutes, type Interval } from './burn';
+import { downtimeMinutesBetween, type OutageIncident } from '@/lib/uptime';
+import { objectiveBudgetMinutes } from './burn';
 
 /**
  * Error-budget forecast for an availability objective: what is left of the budget over the objective's window
- * and how many days it lasts at the burn of the last seven days. Deterministic; downtime is the same merged
- * open-incident time as `burn.ts`.
+ * and how many days it lasts at the burn of the last seven days. Deterministic; downtime is the shared rule
+ * in lib/uptime.ts (merged outage intervals, planned maintenance removed), as in `burn.ts`.
  */
 
 export const FORECAST_BURN_DAYS = 7;
@@ -24,11 +25,26 @@ export interface BudgetForecast {
   topIncidents: Array<{ incidentId: string; minutes: number }>;
 }
 
+export type ForecastMaintenanceWindow =
+  { start: Date; end: Date } | { startsAt: Date; endsAt: Date };
+
+function normalizeMaintenance(w: ForecastMaintenanceWindow): { start: Date; end: Date } {
+  if ('startsAt' in w) {
+    return { start: w.startsAt, end: w.endsAt };
+  }
+  return { start: w.start, end: w.end };
+}
+
 export function forecastErrorBudget(
   objective: { target: number; windowType: string; windowValue: number | null },
-  incidents: ReadonlyArray<{ id: string; createdAt: Date; resolvedAt: Date | null }>,
+  incidents: ReadonlyArray<OutageIncident & { id: string }>,
   now: Date,
-  maintenanceWindows: ReadonlyArray<{ startsAt: Date; endsAt: Date }> = []
+  context:
+    | {
+        createdAt?: Date | null;
+        maintenanceWindows?: ReadonlyArray<ForecastMaintenanceWindow>;
+      }
+    | ReadonlyArray<ForecastMaintenanceWindow> = {}
 ): BudgetForecast | null {
   const budgetMinutes = objectiveBudgetMinutes(
     objective.target,
@@ -40,30 +56,37 @@ export function forecastErrorBudget(
   const windowDays = objectiveBudgetMinutes(0, objective.windowType, objective.windowValue)! / 1440;
   const end = now.getTime();
   const windowStart = end - windowDays * DAY_MS;
-  const maintenanceIntervals: Interval[] = maintenanceWindows.map(m => ({
-    start: m.startsAt.getTime(),
-    end: m.endsAt.getTime(),
-  }));
-  const intervals: Array<Interval & { id: string }> = incidents.map(incident => ({
-    id: incident.id,
-    start: incident.createdAt.getTime(),
-    end: incident.resolvedAt?.getTime() ?? end,
-  }));
-  const consumedMinutes = round1(
-    mergedDowntimeMinutes(intervals, windowStart, end, maintenanceIntervals)
-  );
-  const recent = mergedDowntimeMinutes(
-    intervals,
-    end - Math.min(FORECAST_BURN_DAYS, windowDays) * DAY_MS,
-    end,
-    maintenanceIntervals
-  );
-  const burnPerDay = round1(recent / Math.min(FORECAST_BURN_DAYS, windowDays));
+
+  const isWindowList = (
+    c:
+      | {
+          createdAt?: Date | null;
+          maintenanceWindows?: ReadonlyArray<ForecastMaintenanceWindow>;
+        }
+      | ReadonlyArray<ForecastMaintenanceWindow>
+  ): c is ReadonlyArray<ForecastMaintenanceWindow> => Array.isArray(c);
+
+  const rawWindows = isWindowList(context) ? context : (context.maintenanceWindows ?? []);
+  const createdAt = isWindowList(context) ? undefined : context.createdAt;
+  const maintenanceWindows = rawWindows.map(normalizeMaintenance);
+
+  const downtime = (list: readonly OutageIncident[], from: number) =>
+    downtimeMinutesBetween({
+      createdAt,
+      incidents: list,
+      maintenanceWindows,
+      windowStart: from,
+      windowEnd: end,
+    });
+  const consumedMinutes = round1(downtime(incidents, windowStart));
+  const recentDays = Math.min(FORECAST_BURN_DAYS, windowDays);
+  const recent = downtime(incidents, end - recentDays * DAY_MS);
+  const burnPerDay = round1(recent / recentDays);
   const remainingMinutes = round1(Math.max(0, budgetMinutes - consumedMinutes));
-  const topIncidents = intervals
-    .map(interval => ({
-      incidentId: interval.id,
-      minutes: round1(mergedDowntimeMinutes([interval], windowStart, end, maintenanceIntervals)),
+  const topIncidents = incidents
+    .map(incident => ({
+      incidentId: incident.id,
+      minutes: round1(downtime([incident], windowStart)),
     }))
     .filter(item => item.minutes > 0)
     .sort((a, b) => b.minutes - a.minutes || a.incidentId.localeCompare(b.incidentId))

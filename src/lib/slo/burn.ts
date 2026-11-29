@@ -1,11 +1,13 @@
 import 'server-only';
 import prisma from '@/lib/prisma';
+import { downtimeMinutesBetween } from '@/lib/uptime';
 
 /**
  * Error-budget burn rate for a service's availability objectives, over the two classic windows. A burn
  * rate of 1 consumes exactly the budget over the objective's period; 14.4 over one hour or 6 over six
- * hours are the usual fast- and slow-burn pages. Downtime is the time the service had at least one open
- * incident (intervals merged), which is the same notion the uptime objective measures.
+ * hours are the usual fast- and slow-burn pages. Downtime is the shared rule in lib/uptime.ts
+ * (recorded incident intervals merged, planned maintenance removed), the same one the uptime objective
+ * and the public status page measure.
  */
 
 export const BURN_WINDOWS_MINUTES = { fast: 60, slow: 360 } as const;
@@ -26,58 +28,15 @@ export function mergedDowntimeMinutes(
   windowEnd: number,
   maintenanceIntervals: readonly Interval[] = []
 ): number {
-  const clipped = intervals
-    .map(interval => ({
-      start: Math.max(interval.start, windowStart),
-      end: Math.min(interval.end, windowEnd),
-    }))
-    .filter(interval => interval.end > interval.start)
-    .sort((a, b) => a.start - b.start);
-
-  if (clipped.length === 0) return 0;
-
-  const nonMaintenance: Interval[] = [];
-  if (maintenanceIntervals.length > 0) {
-    const maintenance = maintenanceIntervals
-      .map(m => ({
-        start: Math.max(m.start, windowStart),
-        end: Math.min(m.end, windowEnd),
-      }))
-      .filter(m => m.end > m.start)
-      .sort((a, b) => a.start - b.start);
-
-    for (const outage of clipped) {
-      let cursor = outage.start;
-      for (const m of maintenance) {
-        if (m.end <= cursor) continue;
-        if (m.start >= outage.end) break;
-        if (m.start > cursor) {
-          nonMaintenance.push({ start: cursor, end: Math.min(m.start, outage.end) });
-        }
-        cursor = Math.max(cursor, m.end);
-        if (cursor >= outage.end) break;
-      }
-      if (cursor < outage.end) {
-        nonMaintenance.push({ start: cursor, end: outage.end });
-      }
-    }
-  } else {
-    nonMaintenance.push(...clipped);
-  }
-
-  nonMaintenance.sort((a, b) => a.start - b.start);
-  let total = 0;
-  let current: Interval | null = null;
-  for (const interval of nonMaintenance) {
-    if (current && interval.start <= current.end) {
-      current.end = Math.max(current.end, interval.end);
-    } else {
-      if (current) total += current.end - current.start;
-      current = { ...interval };
-    }
-  }
-  if (current) total += current.end - current.start;
-  return total / 60_000;
+  return downtimeMinutesBetween({
+    windowStart,
+    windowEnd,
+    incidents: intervals.map(i => ({ createdAt: new Date(i.start), resolvedAt: new Date(i.end) })),
+    maintenanceWindows: maintenanceIntervals.map(m => ({
+      start: new Date(m.start),
+      end: new Date(m.end),
+    })),
+  });
 }
 
 /** Burn rate = budget consumed in the window divided by the budget the window is allowed. */
@@ -173,41 +132,32 @@ export async function getSloBurn(
   const end = now.getTime();
   const slowStart = end - BURN_WINDOWS_MINUTES.slow * 60_000;
   const fastStart = end - BURN_WINDOWS_MINUTES.fast * 60_000;
-  const [incidents, maintenanceRows] = await Promise.all([
+  const [incidents, windows] = await Promise.all([
     client.incident.findMany({
       where: {
         serviceId,
         ...(excludeIncidentId ? { id: { not: excludeIncidentId } } : {}),
         createdAt: { lte: now },
         OR: [{ resolvedAt: null }, { resolvedAt: { gte: new Date(slowStart) } }],
-        // Same rule as SLO evaluation (computeUptime): active suppressed incidents are not downtime;
-        // maintenance-held incidents that continue beyond maintenance count for their post-maintenance outage.
         status: { not: 'SUPPRESSED' },
       },
       orderBy: { createdAt: 'desc' },
       take: MAX_INCIDENTS,
-      select: { createdAt: true, resolvedAt: true },
+      select: { createdAt: true, resolvedAt: true, updatedAt: true, status: true },
     }),
     client.maintenanceWindowService.findMany({
-      where: {
-        serviceId,
-        startsAt: { lt: now },
-        endsAt: { gt: new Date(slowStart) },
-      },
+      where: { serviceId, startsAt: { lt: now }, endsAt: { gt: new Date(slowStart) } },
+      take: 1000,
       select: { startsAt: true, endsAt: true },
     }),
   ]);
-  const maintenanceIntervals: Interval[] = maintenanceRows.map(row => ({
-    start: row.startsAt.getTime(),
-    end: row.endsAt.getTime(),
-  }));
-  const intervals: Interval[] = incidents.map(incident => ({
-    start: incident.createdAt.getTime(),
-    end: incident.resolvedAt?.getTime() ?? end,
-  }));
+  const downtimeInput = {
+    incidents,
+    maintenanceWindows: windows.map(w => ({ start: w.startsAt, end: w.endsAt })),
+  };
   const downtime = {
-    fast: mergedDowntimeMinutes(intervals, fastStart, end, maintenanceIntervals),
-    slow: mergedDowntimeMinutes(intervals, slowStart, end, maintenanceIntervals),
+    fast: downtimeMinutesBetween({ ...downtimeInput, windowStart: fastStart, windowEnd: end }),
+    slow: downtimeMinutesBetween({ ...downtimeInput, windowStart: slowStart, windowEnd: end }),
   };
   const rows: ObjectiveBurn[] = objectives.map(objective => {
     const fastBurn = burnRate(downtime.fast, BURN_WINDOWS_MINUTES.fast, objective.target);

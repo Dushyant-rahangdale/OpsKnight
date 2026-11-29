@@ -20,7 +20,12 @@ export async function loadHistoryIncidentsByService(
   serviceIds: string[],
   earliestRequiredStart: Date,
   now: Date,
-  db: Prisma.TransactionClient | typeof prisma = prisma
+  db: Prisma.TransactionClient | typeof prisma = prisma,
+  /**
+   * Include SNOOZED and SUPPRESSED incidents. The uptime figure follows the shared outage-interval rule, where an
+   * incident's status does not matter, so it needs them; the bars are built without them.
+   */
+  includeMuted = false
 ): Promise<Map<string, HistoryIncident[]>> {
   const byService = new Map<string, HistoryIncident[]>();
   let cursor: string | undefined;
@@ -30,9 +35,7 @@ export async function loadHistoryIncidentsByService(
       where: {
         serviceId: { in: serviceIds },
         visibility: 'PUBLIC',
-        // As in service uptime, a snoozed incident is still an outage until it is resolved. Public
-        // pages never announce suppressed (noise or active maintenance) incidents, so they stay out.
-        status: { not: 'SUPPRESSED' },
+        ...(includeMuted ? {} : { status: { notIn: ['SUPPRESSED', 'SNOOZED'] } }),
         createdAt: { lt: now },
         OR: [
           { resolvedAt: { gte: earliestRequiredStart } },
