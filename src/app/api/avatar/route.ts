@@ -1,34 +1,64 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Avatar, Style } from '@dicebear/core';
+import { Avatar, Style } from '@dicebear/core-v11';
 import { get } from '@dicebear/styles';
+import { createAvatar, type Style as LegacyStyle } from '@dicebear/core';
+import {
+  adventurer,
+  avataaars,
+  bigEars,
+  bigSmile,
+  bottts,
+  botttsNeutral,
+  croodles,
+  dylan,
+  funEmoji,
+  glass,
+  identicon,
+  initials,
+  lorelei,
+  micah,
+  miniavs,
+  notionists,
+  openPeeps,
+  personas,
+  pixelArt,
+  rings,
+  shapes,
+  thumbs,
+  toonHead,
+} from '@dicebear/collection';
 import { GENERATED_AVATAR_VERSION } from '@/lib/avatar';
 import { logger } from '@/lib/logger';
 
-const supportedStyles = new Set([
-  'initials',
-  'shapes',
-  'personas',
-  'identicon',
-  'avataaars',
-  'bottts',
-  'thumbs',
-  'lorelei',
-  'notionists',
-  'open-peeps',
-  'micah',
-  'miniavs',
-  'pixel-art',
-  'rings',
-  'glass',
-  'adventurer',
-  'big-ears',
-  'big-smile',
-  'bottts-neutral',
-  'croodles',
-  'dylan',
-  'fun-emoji',
-  'toon-head',
-]);
+// Existing unversioned URLs were cached as immutable, so they must keep the v9 renderer.
+const legacyStyles = new Map<string, LegacyStyle<object>>(
+  Object.entries({
+    initials,
+    shapes,
+    personas,
+    identicon,
+    avataaars,
+    bottts,
+    thumbs,
+    lorelei,
+    notionists,
+    'open-peeps': openPeeps,
+    micah,
+    miniavs,
+    'pixel-art': pixelArt,
+    rings,
+    glass,
+    adventurer,
+    'big-ears': bigEars,
+    'big-smile': bigSmile,
+    'bottts-neutral': botttsNeutral,
+    croodles,
+    dylan,
+    'fun-emoji': funEmoji,
+    'toon-head': toonHead,
+  })
+);
+
 const styleEngines = new Map<string, Style>();
 
 async function loadStyle(name: string): Promise<Style> {
@@ -90,29 +120,34 @@ export async function GET(request: NextRequest) {
   // Validate backgroundColor is a valid hex color (6 chars, alphanumeric only)
   const bgColor = /^[a-fA-F0-9]{6}$/.test(backgroundColor) ? backgroundColor : '6366f1';
 
-  const styleName = supportedStyles.has(styleParam) ? styleParam : 'initials';
+  const useCurrentRenderer = searchParams.get('v') === GENERATED_AVATAR_VERSION;
+  const styleName = legacyStyles.has(styleParam) ? styleParam : 'initials';
 
   const securityHeaders = {
     'Content-Type': 'image/svg+xml; charset=utf-8',
-    'Cache-Control':
-      searchParams.get('v') === GENERATED_AVATAR_VERSION
-        ? 'public, max-age=31536000, immutable'
-        : 'public, max-age=86400',
+    'Cache-Control': 'public, max-age=31536000, immutable',
     'X-Content-Type-Options': 'nosniff',
     'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
   };
 
   try {
-    const avatar = new Avatar(await loadStyle(styleName), {
-      seed: sanitizedSeed,
-      backgroundColor: [bgColor],
-      borderRadius: radius,
-    });
+    const avatar = useCurrentRenderer
+      ? new Avatar(await loadStyle(styleName), {
+          seed: sanitizedSeed,
+          backgroundColor: [bgColor],
+          borderRadius: radius,
+        })
+      : createAvatar(legacyStyles.get(styleName) ?? initials, {
+          seed: sanitizedSeed,
+          backgroundColor: [bgColor],
+          radius,
+        });
 
     const svg = avatar.toString();
-
-    // DiceBear omits the text element when the seed has no initials, such as a numeric seed.
-    if (styleName === 'initials' && !/<text\b[^>]*>\s*[^<\s]/.test(svg)) {
+    const useInitialsFallback = useCurrentRenderer
+      ? styleName === 'initials' && !/<text\b[^>]*>\s*[^<\s]/.test(svg)
+      : styleParam === 'initials' && /<text[^>]*>\s*<\/text>/.test(svg);
+    if (useInitialsFallback) {
       const fallbackSvg = generateFallbackSvg(sanitizedSeed, bgColor, radius);
       return new NextResponse(fallbackSvg, {
         headers: securityHeaders,

@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { bottts } from '@dicebear/collection';
+import { createAvatar } from '@dicebear/core';
 import { NextRequest } from 'next/server';
 import { describe, expect, it } from 'vitest';
 import { GET } from '@/app/api/avatar/route';
@@ -66,17 +68,19 @@ describe('isSameAvatar', () => {
 });
 
 describe('/api/avatar', () => {
-  it('keeps legacy generated URLs usable with a bounded cache lifetime', async () => {
+  it('preserves the SVG and immutable cache policy for legacy generated URLs', async () => {
     const response = await GET(
       new NextRequest('http://localhost/api/avatar?style=bottts&seed=Ada&backgroundColor=6366f1')
     );
-    expect(await response.text()).toContain('data-dicebear-component');
-    expect(response.headers.get('cache-control')).toBe('public, max-age=86400');
+    expect(await response.text()).toBe(
+      createAvatar(bottts, { seed: 'Ada', backgroundColor: ['6366f1'], radius: 50 }).toString()
+    );
+    expect(response.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
   });
 
   it('renders a numeric fallback after cleaning a literal percent sign', async () => {
     const response = await GET(
-      new NextRequest('http://localhost/api/avatar?style=initials&seed=100%25')
+      new NextRequest('http://localhost/api/avatar?style=initials&seed=100%25&v=11')
     );
     expect(response.status).toBe(200);
     expect(await response.text()).toContain('>10</text>');
@@ -84,7 +88,9 @@ describe('/api/avatar', () => {
 
   it('keeps initials in other scripts instead of dropping them', async () => {
     const response = await GET(
-      new NextRequest(`http://localhost/api/avatar?style=initials&seed=${encodeURIComponent('दू')}`)
+      new NextRequest(
+        `http://localhost/api/avatar?style=initials&seed=${encodeURIComponent('दू')}&v=11`
+      )
     );
     expect(response.status).toBe(200);
     expect(await response.text()).toContain('द');
