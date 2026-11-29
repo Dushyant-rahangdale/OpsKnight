@@ -635,6 +635,26 @@ async function runOnce() {
       processUpcomingShiftReminders(new Date(), 60),
     ]);
 
+    // Disconnected Slack workspaces and Teams integrations are removed once their undo window ends.
+    await Promise.all([
+      import('./slack/disconnect').then(({ purgeDisconnectedSlackIntegrations }) =>
+        purgeDisconnectedSlackIntegrations()
+      ),
+      import('./microsoft-teams/lifecycle').then(({ purgeDisconnectedMicrosoftTeams }) =>
+        purgeDisconnectedMicrosoftTeams()
+      ),
+      import('./analytics/cache').then(({ purgeExpiredAnalyticsCache }) =>
+        purgeExpiredAnalyticsCache()
+      ),
+    ]).catch(error => {
+      logger.error(
+        '[Cron] Expired disconnect or analytics cache purge failed; continuing the tick',
+        {
+          error: error instanceof Error ? error.message : String(error),
+        }
+      );
+    });
+
     logger.info('[Cron] Secondary tasks processed', {
       retries: retryResult,
       centralNotifications: {
@@ -770,7 +790,8 @@ async function runOnce() {
               await import('./integrations/delivery-retention');
             const removed = await cleanupInboundDeliveries();
             // A full run means more is waiting: keep going on the next tick instead of in an hour.
-            if (removed < INBOUND_DELIVERY_RETENTION_PER_RUN) lastInboundDeliveryCleanup = Date.now();
+            if (removed < INBOUND_DELIVERY_RETENTION_PER_RUN)
+              lastInboundDeliveryCleanup = Date.now();
             return removed;
           })
         : null;

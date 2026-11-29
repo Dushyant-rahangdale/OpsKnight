@@ -1,5 +1,6 @@
 'use server';
 
+import { Prisma } from '@prisma/client';
 import { z } from 'zod/v3';
 import prisma from '@/lib/prisma';
 import { assertAdminOrResponder, getCurrentAuthorizationActor } from '@/lib/rbac';
@@ -17,8 +18,8 @@ import {
 import {
   acquireJiraActionItemLinkFence,
   acquireJiraWorkspaceProviderFence,
-  JIRA_PROVIDER_FENCE_MAX_WAIT_MS,
-  JIRA_PROVIDER_FENCE_TIMEOUT_MS,
+  runJiraProviderTransaction,
+  withJiraBulkhead,
 } from '@/lib/jira-concurrency';
 import type { ActionItemExternalIssue } from '@/lib/action-items';
 import { revalidatePath } from 'next/cache';
@@ -63,11 +64,6 @@ const OwnedActionItemJiraSchema = z
     linkId: EntityIdSchema,
   })
   .strict();
-
-const fencedTransactionOptions = {
-  maxWait: JIRA_PROVIDER_FENCE_MAX_WAIT_MS,
-  timeout: JIRA_PROVIDER_FENCE_TIMEOUT_MS,
-};
 
 class ActionItemJiraLinkChangedError extends Error {
   constructor(message: string) {
@@ -276,7 +272,7 @@ export async function linkJiraIssueToActionItem(
     if (!capability.canLink) return capabilityFailure(capability, 'link');
 
     try {
-      const result = await prisma.$transaction(async tx => {
+      await runJiraProviderTransaction(async tx => {
         // Re-check workspace state after waiting for lifecycle changes, then
         // serialize every own-ticket mutation for this action item.
         await acquireJiraWorkspaceProviderFence(tx);
@@ -289,9 +285,17 @@ export async function linkJiraIssueToActionItem(
         if (winner) {
           throw new ActionItemJiraLinkChangedError(winner.externalKey);
         }
-
-        return linkExistingJiraIssue({ actionItemId, jiraKey });
-      }, fencedTransactionOptions);
+      });
+      // The Jira lookup runs with no transaction open. A link that wins meanwhile is caught by
+      // the one-ticket-per-action-item unique index, and the catch below reports the winner.
+      const result = await withJiraBulkhead(() =>
+        linkExistingJiraIssue({ actionItemId, jiraKey })
+      ).catch(error => {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          throw new ActionItemJiraLinkChangedError('Jira link changed before link.');
+        }
+        throw error;
+      });
 
       revalidateActionItemPaths(actionItem.incidentId);
       return {
@@ -360,7 +364,7 @@ export async function unlinkJiraIssueFromActionItem(
     if (!capability.canUnlink) return capabilityFailure(capability, 'unlink');
 
     try {
-      await prisma.$transaction(async tx => {
+      await runJiraProviderTransaction(async tx => {
         await acquireJiraWorkspaceProviderFence(tx);
         await acquireJiraActionItemLinkFence(tx, actionItemId);
 
@@ -378,7 +382,7 @@ export async function unlinkJiraIssueFromActionItem(
         if (deleted.count !== 1) {
           throw new ActionItemJiraLinkChangedError('Jira link changed before unlink.');
         }
-      }, fencedTransactionOptions);
+      });
     } catch (error) {
       if (error instanceof ActionItemJiraLinkChangedError) {
         return { success: false, error: 'Jira link changed before it could be unlinked. Retry.' };
@@ -442,20 +446,21 @@ export async function syncActionItemJiraIssue(
 
     let syncedIssue: ActionItemExternalIssue;
     try {
-      const result = await prisma.$transaction(async tx => {
+      const current = await runJiraProviderTransaction(async tx => {
         await acquireJiraWorkspaceProviderFence(tx);
         await acquireJiraActionItemLinkFence(tx, actionItemId);
 
-        const current = await tx.externalIssueLink.findFirst({
+        const link = await tx.externalIssueLink.findFirst({
           where: { id: linkId, provider: 'JIRA', actionItemId },
           select: { id: true },
         });
-        if (!current) {
+        if (!link) {
           throw new ActionItemJiraLinkChangedError('Jira link changed before sync.');
         }
-
-        return syncExternalIssueLink(current.id);
-      }, fencedTransactionOptions);
+        return link;
+      });
+      // The Jira read runs with no transaction open; an unlink meanwhile makes the sync fail.
+      const result = await withJiraBulkhead(() => syncExternalIssueLink(current.id));
 
       if (!result) {
         return { success: false, error: 'Jira sync failed. Check integration health in Settings.' };

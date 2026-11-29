@@ -67,7 +67,8 @@ type PreviewBusinessService = {
   parentIds?: string[];
 };
 
-const ACTIVE_STATUSES = new Set(['OPEN', 'ACKNOWLEDGED']);
+// Matches the public snapshot: a snoozed incident is still an outage.
+const ACTIVE_STATUSES = new Set(['OPEN', 'ACKNOWLEDGED', 'SNOOZED']);
 
 function iso(value: string | Date | null | undefined): string | undefined {
   if (!value) return undefined;

@@ -1,5 +1,5 @@
 import prisma from '@/lib/prisma';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { emitAuditEvent } from '@/lib/audit';
 import { clearMicrosoftTeamsTokenCaches } from './client';
 
@@ -221,7 +221,8 @@ export async function revokeMicrosoftTeamsWarRoomProvisioning(
 }
 
 export async function disconnectMicrosoftTeamsIntegration(
-  actorId: string,
+  /** Null when the system removes it, for example once the undo window ends. */
+  actorId: string | null,
   options?: { deleteConfig?: boolean }
 ): Promise<void> {
   const deleteConfig = options?.deleteConfig ?? true;
@@ -260,8 +261,27 @@ export async function disconnectMicrosoftTeamsIntegration(
       removed.installations = (await tx.microsoftTeamsInstallation.deleteMany({})).count;
       removed.config = (await tx.microsoftTeamsConfig.deleteMany({})).count;
     } else {
+      // Remember what is being switched off so Restore can put it back within the undo window.
+      const [configs, installations, destinationFlags] = await Promise.all([
+        tx.microsoftTeamsConfig.findMany({ select: { enabled: true, interactiveEnabled: true } }),
+        tx.microsoftTeamsInstallation.findMany({ select: { id: true, enabled: true } }),
+        tx.microsoftTeamsDestination.findMany({
+          select: { id: true, enabled: true, interactiveEnabled: true },
+        }),
+      ]);
+      const restoreState: TeamsRestoreState = {
+        serviceIds: routedServices.map(service => service.id),
+        config: configs[0] ?? { enabled: true, interactiveEnabled: false },
+        installations,
+        destinations: destinationFlags,
+      };
       await tx.microsoftTeamsConfig.updateMany({
-        data: { enabled: false, interactiveEnabled: false },
+        data: {
+          enabled: false,
+          interactiveEnabled: false,
+          disconnectedAt: new Date(),
+          restoreState: restoreState as unknown as Prisma.InputJsonObject,
+        },
       });
       await tx.microsoftTeamsInstallation.updateMany({ data: { enabled: false } });
       await tx.microsoftTeamsDestination.updateMany({
@@ -272,9 +292,9 @@ export async function disconnectMicrosoftTeamsIntegration(
     await emitAuditEvent(
       {
         action: 'microsoftTeams.integration.disconnected',
-        source: 'UI',
+        source: actorId ? 'UI' : 'SYSTEM',
         target: { type: 'SYSTEM_CONFIG', id: 'microsoft-teams' },
-        actor: { type: 'USER', id: actorId },
+        actor: actorId ? { type: 'USER', id: actorId } : { type: 'SYSTEM' },
         metadata: {
           destinationsAffected: destinations.length,
           servicesUpdated: routedServices.length,
@@ -293,4 +313,87 @@ export async function disconnectMicrosoftTeamsIntegration(
     );
   }, TEAMS_REVOCATION_TX_OPTIONS);
   clearMicrosoftTeamsTokenCaches();
+}
+
+/** How long a disconnected Teams integration can be restored before it is removed for good. */
+export const TEAMS_RESTORE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+type TeamsRestoreState = {
+  serviceIds: string[];
+  config: { enabled: boolean; interactiveEnabled: boolean };
+  installations: Array<{ id: string; enabled: boolean }>;
+  destinations: Array<{ id: string; enabled: boolean; interactiveEnabled: boolean }>;
+};
+
+/**
+ * Undoes a disconnect inside the window: the configuration, installations and channels get the
+ * on/off state they had, and services routed to Teams are routed again. Operations and war-room
+ * provisioning revoked by the disconnect are not replayed. Returns false when there is nothing to
+ * restore.
+ */
+export async function restoreMicrosoftTeamsIntegration(
+  actorId: string,
+  now: Date = new Date()
+): Promise<boolean> {
+  const restored = await prisma.$transaction(async tx => {
+    const config = await tx.microsoftTeamsConfig.findFirst({
+      where: { disconnectedAt: { gt: new Date(now.getTime() - TEAMS_RESTORE_WINDOW_MS) } },
+      select: { id: true, restoreState: true },
+    });
+    const state = config?.restoreState as TeamsRestoreState | null | undefined;
+    if (!config || !state) return false;
+    await tx.microsoftTeamsConfig.update({
+      where: { id: config.id },
+      data: { ...state.config, disconnectedAt: null, restoreState: Prisma.DbNull },
+    });
+    for (const installation of state.installations) {
+      await tx.microsoftTeamsInstallation.updateMany({
+        where: { id: installation.id },
+        data: { enabled: installation.enabled },
+      });
+    }
+    for (const destination of state.destinations) {
+      await tx.microsoftTeamsDestination.updateMany({
+        where: { id: destination.id },
+        data: { enabled: destination.enabled, interactiveEnabled: destination.interactiveEnabled },
+      });
+    }
+    const services = await tx.service.findMany({
+      where: { id: { in: state.serviceIds } },
+      select: { id: true, serviceNotificationChannels: true },
+    });
+    for (const service of services) {
+      if (service.serviceNotificationChannels.includes('MICROSOFT_TEAMS')) continue;
+      await tx.service.update({
+        where: { id: service.id },
+        data: {
+          serviceNotificationChannels: [...service.serviceNotificationChannels, 'MICROSOFT_TEAMS'],
+        },
+      });
+    }
+    await emitAuditEvent(
+      {
+        action: 'microsoftTeams.integration.restored',
+        source: 'UI',
+        target: { type: 'SYSTEM_CONFIG', id: 'microsoft-teams' },
+        actor: { type: 'USER', id: actorId },
+        metadata: { servicesRestored: services.length },
+      },
+      tx
+    );
+    return true;
+  }, TEAMS_REVOCATION_TX_OPTIONS);
+  if (restored) clearMicrosoftTeamsTokenCaches();
+  return restored;
+}
+
+/** Removes a disconnected Teams integration once its undo window has ended. */
+export async function purgeDisconnectedMicrosoftTeams(now: Date = new Date()): Promise<boolean> {
+  const expired = await prisma.microsoftTeamsConfig.findFirst({
+    where: { disconnectedAt: { lte: new Date(now.getTime() - TEAMS_RESTORE_WINDOW_MS) } },
+    select: { id: true },
+  });
+  if (!expired) return false;
+  await disconnectMicrosoftTeamsIntegration(null, { deleteConfig: true });
+  return true;
 }

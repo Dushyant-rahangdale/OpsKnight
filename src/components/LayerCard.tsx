@@ -6,7 +6,6 @@ import LayerEditSheet from './LayerEditSheet';
 import ResponderCombobox, { type ResponderOption } from './ResponderCombobox';
 import { Card, CardContent } from '@/components/ui/shadcn/card';
 import UserAvatar from '@/components/UserAvatar';
-import ConfirmDialog from '@/components/ConfirmDialog';
 import type { RotationImpact } from '@/lib/schedules/rotation-change-preview';
 import { Button } from '@/components/ui/shadcn/button';
 import { Badge } from '@/components/ui/shadcn/badge';
@@ -79,7 +78,11 @@ type LayerCardProps = {
     userId: string,
     direction: 'up' | 'down'
   ) => Promise<{ error?: string } | undefined>;
-  removeLayerUser: (layerId: string, userId: string) => Promise<{ error?: string } | undefined>;
+  removeLayerUser: (
+    layerId: string,
+    userId: string,
+    timing?: 'next-handoff' | 'now'
+  ) => Promise<{ error?: string } | undefined>;
   previewLayerUserRemoval: (layerId: string, userId: string) => Promise<RotationImpact>;
   moveLayerPrecedence: (
     layerId: string,
@@ -299,12 +302,16 @@ export default function LayerCard({
   );
 
   const removeUser = useCallback(
-    async (userId: string) => {
-      const result = await removeLayerUser(layer.id, userId);
+    async (userId: string, timing: 'next-handoff' | 'now' = 'next-handoff') => {
+      const result = await removeLayerUser(layer.id, userId, timing);
       if (result?.error) {
         notify.error(result.error);
       } else {
-        notify.success('Responder removed');
+        notify.success(
+          timing === 'now'
+            ? 'Responder removed'
+            : 'Responder leaves the rotation at the next handoff'
+        );
         router.refresh();
       }
     },
@@ -632,20 +639,47 @@ export default function LayerCard({
         </CardContent>
       </Card>
 
-      <ConfirmDialog
-        isOpen={pendingRemoval !== null}
-        title="Remove responder from rotation?"
-        message={pendingRemoval?.message ?? ''}
-        confirmText="Remove responder"
-        cancelText="Cancel"
-        variant="warning"
-        onCancel={() => setPendingRemoval(null)}
-        onConfirm={() => {
-          const userId = pendingRemoval?.userId;
-          setPendingRemoval(null);
-          if (userId) startTransition(() => removeUser(userId));
+      <AlertDialog
+        open={pendingRemoval !== null}
+        onOpenChange={open => {
+          if (!open) setPendingRemoval(null);
         }}
-      />
+      >
+        <AlertDialogContent className="max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove responder from rotation?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingRemoval?.message}
+              <span className="mt-2 block">
+                By default the person on call finishes their shift and the change starts at the next
+                handoff. Remove now only if they cannot cover the current shift.
+              </span>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-transparent text-red-600 border border-red-300 hover:bg-red-50 dark:text-red-400 dark:border-red-800 dark:hover:bg-red-950"
+              onClick={() => {
+                const userId = pendingRemoval?.userId;
+                setPendingRemoval(null);
+                if (userId) startTransition(() => removeUser(userId, 'now'));
+              }}
+            >
+              Remove now
+            </AlertDialogAction>
+            <AlertDialogAction
+              onClick={() => {
+                const userId = pendingRemoval?.userId;
+                setPendingRemoval(null);
+                if (userId) startTransition(() => removeUser(userId, 'next-handoff'));
+              }}
+            >
+              Remove at next handoff
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
         <AlertDialogContent className="max-w-sm">

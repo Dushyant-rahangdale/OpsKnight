@@ -12,6 +12,7 @@ export type HistoryIncident = {
   updatedAt: Date;
   urgency: string;
   status: string;
+  maintenanceWindowId?: string | null;
 };
 
 /** Reads the complete window in bounded pages or rejects without returning partial history. */
@@ -29,7 +30,9 @@ export async function loadHistoryIncidentsByService(
       where: {
         serviceId: { in: serviceIds },
         visibility: 'PUBLIC',
-        status: { notIn: ['SUPPRESSED', 'SNOOZED'] },
+        // As in service uptime, a snoozed incident is still an outage until it is resolved. Public
+        // pages never announce suppressed (noise or active maintenance) incidents, so they stay out.
+        status: { not: 'SUPPRESSED' },
         createdAt: { lt: now },
         OR: [
           { resolvedAt: { gte: earliestRequiredStart } },
@@ -48,6 +51,7 @@ export async function loadHistoryIncidentsByService(
         updatedAt: true,
         urgency: true,
         status: true,
+        maintenanceWindowId: true,
       },
     });
 
@@ -70,6 +74,7 @@ const CURRENT_INCIDENT_SELECT = {
   updatedAt: true,
   urgency: true,
   status: true,
+  maintenanceWindowId: true,
 } as const;
 
 /** Active public incidents only — enough for current health without scanning history. */
@@ -83,7 +88,8 @@ export async function loadCurrentIncidentsByService(
     where: {
       serviceId: { in: serviceIds },
       visibility: 'PUBLIC',
-      status: { in: ['OPEN', 'ACKNOWLEDGED'] },
+      // A snoozed incident is still an unresolved outage.
+      status: { in: ['OPEN', 'ACKNOWLEDGED', 'SNOOZED'] },
     },
     select: CURRENT_INCIDENT_SELECT,
   });
