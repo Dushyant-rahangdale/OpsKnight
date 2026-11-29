@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 import {
   EMPTY_HEALTH,
   MY_INCIDENTS_HREF,
+  STATUS_BAR_EVENT,
   buildSignals,
   connectionLabel,
   connectionState,
@@ -35,6 +36,7 @@ import {
   type SignalIcon,
   type SignalTone,
   type StatusBarShift,
+  type StatusBarSnapshot,
   type WorkspaceHealth,
 } from '@/lib/status-bar';
 
@@ -124,6 +126,8 @@ const OnCallItem = memo(function OnCallItem({
 function useStatusBarStats(initialCounts: MyIncidentCounts, initialHealth: WorkspaceHealth) {
   const [counts, setCounts] = useState(initialCounts);
   const [health, setHealth] = useState(initialHealth);
+  const latestCounts = useRef(initialCounts);
+  const latestHealth = useRef(initialHealth);
   const realtime = useOptionalRealtime();
   const live = useConnectionState() === 'live';
   const generation = realtime?.changeGeneration ?? null;
@@ -137,10 +141,27 @@ function useStatusBarStats(initialCounts: MyIncidentCounts, initialHealth: Works
       const body = await res.json();
       const data = body?.data ?? body;
       const my = data?.my;
-      if (typeof my?.assigned === 'number' && typeof my?.unacked === 'number')
-        setCounts({ assigned: my.assigned, unacked: my.unacked });
+      const nextCounts =
+        typeof my?.assigned === 'number' && typeof my?.unacked === 'number'
+          ? { assigned: my.assigned, unacked: my.unacked }
+          : null;
       const h = data?.health;
-      if (typeof h?.awaitingAck === 'number') setHealth({ ...EMPTY_HEALTH, ...h });
+      const nextHealth = typeof h?.awaitingAck === 'number' ? { ...EMPTY_HEALTH, ...h } : null;
+      if (nextCounts) {
+        latestCounts.current = nextCounts;
+        setCounts(nextCounts);
+      }
+      if (nextHealth) {
+        latestHealth.current = nextHealth;
+        setHealth(nextHealth);
+      }
+      if (nextCounts || nextHealth) {
+        window.dispatchEvent(
+          new CustomEvent<StatusBarSnapshot>(STATUS_BAR_EVENT, {
+            detail: { counts: latestCounts.current, health: latestHealth.current },
+          })
+        );
+      }
     } catch {
       // Keep the last known values; the next change or poll retries.
     }
@@ -309,7 +330,7 @@ export default function StatusBar({ shifts, counts, health, renderedAt }: Status
     <footer
       id="status-bar"
       aria-label="Status bar"
-      className="status-bar ok-inverse-surface fixed bottom-0 right-0 z-40 hidden h-7 select-none items-center gap-1 border-t border-border bg-background px-2 text-xs text-muted-foreground lg:flex"
+      className="status-bar ok-inverse-surface fixed bottom-0 right-0 z-40 hidden h-7 select-none items-center gap-1 border-t border-border bg-background px-2 text-xs text-muted-foreground lg:flex lg:[html[data-squire-bar=on]_&]:pr-[5rem]"
     >
       <OnCallItem shifts={shifts} renderedAt={renderedAt} />
       <MyWorkItem counts={stats.counts} />

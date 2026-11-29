@@ -1,22 +1,47 @@
-import { deriveOnCall, type StatusBarShift } from '@/lib/status-bar';
+import {
+  AWAITING_ACK_HREF,
+  MY_INCIDENTS_HREF,
+  SLA_AT_RISK_HREF,
+  deriveOnCall,
+  maintenanceHref,
+  maintenanceLabel,
+  type MyIncidentCounts,
+  type StatusBarShift,
+  type WorkspaceHealth,
+} from '@/lib/status-bar';
+import type { SquireState } from './OpsKnightSquire';
 import { answerReadyLine, formatLead, intro, type Tone } from './squire-voice';
+
+export type SquireNoteTone = 'critical' | 'elevated' | 'info' | 'calm';
 
 /**
  * What Squire brings to the person in his speech bubble on the status bar: a one-time introduction, on-call
- * heads-ups and "your answer is ready". Incident alerts are not repeated here; the incident banner and
- * toasts already own them.
+ * heads-ups, "your answer is ready", and live patrol bulletins.
  */
 export type SquireNote = {
   id: string;
   /** A heading; only the introduction has one. */
   title?: string;
+  /** Short category badge on patrol banners (e.g. "SLA Risk", "War Rooms"). */
+  tag?: string;
+  tone?: SquireNoteTone;
+  mood?: SquireState;
   text: string;
   /** Questions offered as one-click buttons; each opens the chat and asks it. */
   asks?: string[];
   /** How long a delivered note stays delivered: this browser for good, this tab session, or this page. */
   keep: 'forever' | 'session' | 'page';
-  action?: { label: string; href: string } | { label: string; open: true };
+  action?:
+    | { label: string; href: string }
+    | { label: string; open: true }
+    | { label: string; ask: string; href?: string; hrefLabel?: string };
   dismissLabel: string;
+};
+
+export type SquireBulletin = Omit<SquireNote, 'keep' | 'dismissLabel'> & {
+  tag: string;
+  tone: SquireNoteTone;
+  mood: SquireState;
 };
 
 /** A heads-up before a shift starts, and before a real handoff (not the lookahead limit). */
@@ -119,4 +144,262 @@ export function markDelivered(note: Pick<SquireNote, 'id' | 'keep'>): void {
   } catch {
     // Storage can be blocked; the note is then remembered for this page only.
   }
+}
+
+const PATROL_MUTE_KEY = 'opsknight.squire.patrolMutedUntil';
+export const PATROL_MUTE_HOURS = 4;
+export const DEFAULT_QUICK_PROMPTS = [
+  'What is on fire?',
+  'Who is on call?',
+  'Catch me up',
+] as const;
+
+export function patrolMutedUntil(): number {
+  try {
+    const raw = window.localStorage.getItem(PATROL_MUTE_KEY);
+    const parsed = raw ? Number(raw) : 0;
+    return Number.isFinite(parsed) ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function isPatrolMuted(now = Date.now()): boolean {
+  return patrolMutedUntil() > now;
+}
+
+export function mutePatrols(hours = PATROL_MUTE_HOURS, now = Date.now()): void {
+  try {
+    window.localStorage.setItem(PATROL_MUTE_KEY, String(now + hours * 60 * 60_000));
+  } catch {
+    // Ignore blocked storage.
+  }
+}
+
+export function unmutePatrols(): void {
+  try {
+    window.localStorage.removeItem(PATROL_MUTE_KEY);
+  } catch {
+    // Ignore blocked storage.
+  }
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/**
+ * Live operational bulletins that Squire walks out to announce on a regular patrol interval.
+ * Ordered from highest urgency to calm status so users always see high-signal operational info.
+ */
+export function buildBulletins(input: {
+  counts?: MyIncidentCounts | null;
+  health?: WorkspaceHealth | null;
+  unassignedCritical?: number;
+}): SquireBulletin[] {
+  const out: SquireBulletin[] = [];
+  const counts = input.counts;
+  const health = input.health;
+  const unassignedCritical = input.unassignedCritical ?? 0;
+
+  if (health && health.slaAtRisk > 0) {
+    out.push({
+      id: `bulletin:sla:${health.slaAtRisk}`,
+      tag: 'SLA Risk',
+      tone: 'critical',
+      mood: 'alert',
+      text: `${plural(health.slaAtRisk, 'incident')} currently at SLA risk.`,
+      action: {
+        label: 'Check SLAs',
+        ask: 'Which incidents have SLA at risk?',
+        href: SLA_AT_RISK_HREF,
+        hrefLabel: 'View',
+      },
+    });
+  }
+
+  if (counts && counts.unacked > 0) {
+    out.push({
+      id: `bulletin:my-unacked:${counts.unacked}`,
+      tag: 'Needs Ack',
+      tone: 'critical',
+      mood: 'alert',
+      text: `You have ${plural(counts.unacked, 'unacknowledged incident')} assigned.`,
+      action: {
+        label: 'Review mine',
+        ask: 'My open incidents',
+        href: MY_INCIDENTS_HREF,
+        hrefLabel: 'Queue',
+      },
+    });
+  }
+
+  if (health?.coverageGap) {
+    const gap = health.coverageGap;
+    out.push({
+      id: `bulletin:coverage:${gap.scheduleId}:${gap.count}`,
+      tag: 'Coverage Gap',
+      tone: 'critical',
+      mood: 'alert',
+      text:
+        gap.count === 1
+          ? `${gap.scheduleName} has no one on call right now.`
+          : `${plural(gap.count, 'schedule')} have no on-call responder.`,
+      action: {
+        label: 'View schedule',
+        href: gap.count === 1 ? `/schedules/${gap.scheduleId}` : '/schedules',
+      },
+    });
+  }
+
+  if (health?.ingestionDelayed) {
+    out.push({
+      id: 'bulletin:ingestion:delayed',
+      tag: 'Ingestion',
+      tone: 'critical',
+      mood: 'alert',
+      text: 'Alert ingestion is delayed (oldest pending event waited over 5m).',
+      action: {
+        label: 'Diagnose',
+        ask: 'Why is alert ingestion delayed?',
+        href: '/settings/system/health',
+        hrefLabel: 'Health',
+      },
+    });
+  }
+
+  if (unassignedCritical > 0) {
+    out.push({
+      id: `bulletin:unassigned:${unassignedCritical}`,
+      tag: 'Unassigned',
+      tone: 'critical',
+      mood: 'alert',
+      text: `${plural(unassignedCritical, 'high-urgency incident')} still unassigned.`,
+      action: {
+        label: 'Show urgent',
+        ask: 'What is on fire?',
+        href: '/incidents?status=OPEN&urgency=HIGH',
+        hrefLabel: 'Open',
+      },
+    });
+  }
+
+  if (health?.statusPage) {
+    const sp = health.statusPage;
+    out.push({
+      id: `bulletin:status:${sp.status}:${sp.pageName}`,
+      tag: 'Status Page',
+      tone: 'elevated',
+      mood: 'alert',
+      text: `${sp.pageName} is ${sp.status.toLowerCase().replaceAll('_', ' ')}.`,
+      action: sp.href
+        ? { label: 'Open status', href: sp.href }
+        : { label: 'Investigate', ask: `What is affecting ${sp.pageName}?` },
+    });
+  }
+
+  if (health?.warRooms) {
+    const wr = health.warRooms;
+    out.push({
+      id: `bulletin:warrooms:${wr.count}`,
+      tag: 'War Rooms',
+      tone: 'info',
+      mood: 'thinking',
+      text: `${plural(wr.count, 'active war room')} — latest: ${wr.title}.`,
+      action: {
+        label: 'Catch me up',
+        ask: 'Catch me up',
+        href: wr.count === 1 ? `/incidents/${wr.incidentId}` : '/incidents',
+        hrefLabel: wr.count === 1 ? 'Open room' : 'All',
+      },
+    });
+  }
+
+  if (health && health.awaitingAck > 0) {
+    out.push({
+      id: `bulletin:awaiting:${health.awaitingAck}`,
+      tag: 'Queue',
+      tone: 'elevated',
+      mood: 'listening',
+      text: `${plural(health.awaitingAck, 'incident')} awaiting acknowledgment across services.`,
+      action: {
+        label: 'Triage fires',
+        ask: 'What is on fire?',
+        href: AWAITING_ACK_HREF,
+        hrefLabel: 'Open',
+      },
+    });
+  }
+
+  if (health?.maintenance) {
+    const m = health.maintenance;
+    out.push({
+      id: `bulletin:maintenance:${m.serviceId}:${m.count}`,
+      tag: 'Maintenance',
+      tone: 'info',
+      mood: 'listening',
+      text: `${maintenanceLabel(m)} right now.`,
+      action: {
+        label: m.count === 1 ? 'Open service' : 'View services',
+        href: maintenanceHref(m),
+      },
+    });
+  }
+
+  if (health && health.runbooksRunning > 0) {
+    out.push({
+      id: `bulletin:runbooks:${health.runbooksRunning}`,
+      tag: 'Runbooks',
+      tone: 'info',
+      mood: 'thinking',
+      text: `${plural(health.runbooksRunning, 'automated runbook')} currently running.`,
+      action: {
+        label: 'Recent changes',
+        ask: 'Show recent changes',
+        href: '/runbooks/executions',
+        hrefLabel: 'Runs',
+      },
+    });
+  }
+
+  if (out.length === 0) {
+    out.push(
+      {
+        id: 'bulletin:calm:digest',
+        tag: 'Watchtower',
+        tone: 'calm',
+        mood: 'success',
+        text: 'All quiet on the watchtower. Want a quick summary of recent changes?',
+        action: { label: 'Catch me up', ask: 'Catch me up' },
+      },
+      {
+        id: 'bulletin:calm:oncall',
+        tag: 'On-Call',
+        tone: 'calm',
+        mood: 'greeting',
+        text: 'Wondering who is covering shifts right now? Ask anytime.',
+        action: { label: 'Who is on call?', ask: 'Who is on call?' },
+      }
+    );
+  }
+
+  return out;
+}
+
+/** Up to 3 highest-priority global quick-prompts based on live operational signals. */
+export function buildQuickPrompts(input: {
+  counts?: MyIncidentCounts | null;
+  health?: WorkspaceHealth | null;
+  unassignedCritical?: number;
+}): string[] {
+  const picks: string[] = [];
+  const add = (prompt: string) => {
+    if (picks.length < 3 && !picks.includes(prompt)) picks.push(prompt);
+  };
+  if (input.health && input.health.slaAtRisk > 0) add('Which incidents have SLA at risk?');
+  if (input.health?.ingestionDelayed) add('Why is alert ingestion delayed?');
+  if (input.counts && input.counts.unacked > 0) add('My open incidents');
+  if ((input.unassignedCritical ?? 0) > 0) add('What is on fire?');
+  if (input.health?.warRooms) add('Catch me up');
+  if (input.health?.statusPage) add(`What is affecting ${input.health.statusPage.pageName}?`);
+  for (const fallback of DEFAULT_QUICK_PROMPTS) add(fallback);
+  return picks;
 }

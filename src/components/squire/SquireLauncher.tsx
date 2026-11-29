@@ -54,7 +54,7 @@ import { SquireEvidenceChip } from './SquireSurfaceControls';
 import SquireHeader from './SquireHeader';
 import SquireEmptyState from './SquireEmptyState';
 import SquireComposer, { type SquireMention } from './SquireComposer';
-import { buildNotes, nextNoteAt } from './squire-messages';
+import { buildBulletins, buildNotes, buildQuickPrompts, nextNoteAt } from './squire-messages';
 import {
   emptyHeadline,
   emptyTip,
@@ -64,7 +64,13 @@ import {
   type Tone,
 } from './squire-voice';
 import { matchSlashCommands, type SlashCommand } from './slash-commands';
-import type { StatusBarShift } from '@/lib/status-bar';
+import {
+  STATUS_BAR_EVENT,
+  type MyIncidentCounts,
+  type StatusBarShift,
+  type StatusBarSnapshot,
+  type WorkspaceHealth,
+} from '@/lib/status-bar';
 import { toneClasses } from '@/components/patterns/status-tone';
 import { incidentRef } from '@/lib/intelligence/incident-ux/explain';
 import SquireBackgroundAnswers from './SquireBackgroundAnswers';
@@ -212,6 +218,8 @@ export default function SquireLauncher({
   canManageAi = false,
   pinBriefing = false,
   shifts = NO_SHIFTS,
+  counts = null,
+  health = null,
   userName = null,
 }: {
   name: string;
@@ -228,12 +236,38 @@ export default function SquireLauncher({
   pinBriefing?: boolean;
   /** The person's upcoming on-call shifts (from the status bar), for heads-ups in Squire's speech bubble. */
   shifts?: StatusBarShift[];
+  /** Viewer's assigned / unacked incident counts for live patrol banners. */
+  counts?: MyIncidentCounts | null;
+  /** Workspace operational health signals for live patrol banners. */
+  health?: WorkspaceHealth | null;
   /** For a friendlier greeting; only the first name is used. */
   userName?: string | null;
 }) {
   const pathname = usePathname();
   const realtime = useOptionalRealtime();
   const { userTimeZone } = useTimezone();
+  const [liveSnapshot, setLiveSnapshot] = useState<{
+    counts: MyIncidentCounts;
+    health: WorkspaceHealth;
+    receivedAt: number;
+  } | null>(null);
+  useEffect(() => {
+    const onStatusBar = (event: Event) => {
+      const detail = (event as CustomEvent<StatusBarSnapshot>).detail;
+      if (!detail?.counts || !detail?.health) return;
+      setLiveSnapshot({
+        counts: detail.counts,
+        health: detail.health,
+        receivedAt: detail.health.asOf || Date.now(),
+      });
+    };
+    window.addEventListener(STATUS_BAR_EVENT, onStatusBar);
+    return () => window.removeEventListener(STATUS_BAR_EVENT, onStatusBar);
+  }, []);
+  const liveCounts =
+    liveSnapshot && liveSnapshot.receivedAt >= (health?.asOf ?? 0) ? liveSnapshot.counts : counts;
+  const liveHealth =
+    liveSnapshot && liveSnapshot.receivedAt >= (health?.asOf ?? 0) ? liveSnapshot.health : health;
   const side = useSyncExternalStore(subscribeSide, readSide, serverSide);
   const sendRef = useRef<(message: string, replayFrom?: number, retry?: boolean) => Promise<void>>(
     async () => undefined
@@ -1171,6 +1205,14 @@ export default function SquireLauncher({
     () => buildNotes({ name, tone, shifts, now: clock, answerReady }),
     [name, tone, shifts, clock, answerReady]
   );
+  const unassignedCritical = liveHealth?.unassignedCritical ?? 0;
+  const bulletins = useMemo(
+    () =>
+      liveCounts || liveHealth || unassignedCritical > 0
+        ? buildBulletins({ counts: liveCounts, health: liveHealth, unassignedCritical })
+        : [],
+    [liveCounts, liveHealth, unassignedCritical]
+  );
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -1206,6 +1248,15 @@ export default function SquireLauncher({
   const showContext = !showHistory;
   const pageSuggestions =
     !scopeId && pageContext ? (PAGE_SUGGESTIONS[pageContext.kind] ?? null) : null;
+  const quickPrompts = useMemo(
+    () =>
+      scopeId
+        ? INCIDENT_SUGGESTIONS.slice(0, 3)
+        : pageSuggestions
+          ? pageSuggestions.items.slice(0, 3)
+          : buildQuickPrompts({ counts: liveCounts, health: liveHealth, unassignedCritical }),
+    [scopeId, pageSuggestions, liveCounts, liveHealth, unassignedCritical]
+  );
   const composerChips =
     (scopeId && !showHistory) || (showContext && surfaces.evidence) ? (
       <>
@@ -1256,10 +1307,13 @@ export default function SquireLauncher({
             setOpen(true);
             void send(question);
           }}
-          launcherState={busy || !online ? mascotState : 'idle'}
+          launcherState={busy || !online ? mascotState : incidentAttention ? 'alert' : 'idle'}
           animated={animated}
           notes={notes}
-          unread={answerReady !== null}
+          bulletins={bulletins}
+          unread={answerReady !== null || readyBackground.length > 0}
+          readyCount={readyBackground.length}
+          quickPrompts={quickPrompts}
           statusLabel={statusLabel}
         />
       )}

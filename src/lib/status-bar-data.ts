@@ -76,6 +76,8 @@ export async function getWorkspaceHealth(actor: AuthorizationActor): Promise<Wor
       where: { AND: [incidentReadWhere(actor), { status: { in: activeIncidentStatuses() } }] },
       select: {
         status: true,
+        urgency: true,
+        assigneeId: true,
         createdAt: true,
         acknowledgedAt: true,
         slaFirstAcknowledgedAt: true,
@@ -133,6 +135,9 @@ export async function getWorkspaceHealth(actor: AuthorizationActor): Promise<Wor
     )
   ).length;
 
+  const unassignedCritical = active.filter(
+    row => row.status === 'OPEN' && row.urgency === 'HIGH' && row.assigneeId === null
+  ).length;
   const services = new Map<string, { name: string; endsAt: string }>();
   for (const window of windows)
     for (const { service } of window.services)
@@ -154,6 +159,7 @@ export async function getWorkspaceHealth(actor: AuthorizationActor): Promise<Wor
     warRooms,
     statusPage,
     runbooksRunning,
+    unassignedCritical,
     ingestionDelayed,
     asOf: nowMs,
     maintenance: first
