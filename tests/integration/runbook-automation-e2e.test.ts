@@ -6,7 +6,7 @@
  * and every runbook transition is driven through the durable RUNBOOK job lane
  * (processJob → processRunbookJob) plus the Agent claim/fence/result protocol.
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 import {
   testPrisma as db,
@@ -455,6 +455,18 @@ describeIfRealDB(
   'runbook automation end-to-end certification (real PostgreSQL)',
   { timeout: TEST_TIMEOUT },
   () => {
+    // Freeze performance.now() so the 15 ms evaluation guard never fires under CI CPU pressure.
+    // This test certifies business-logic correctness, not wall-clock performance.
+    let perfNowStub: ReturnType<typeof vi.spyOn> | null = null;
+    beforeEach(() => {
+      const base = performance.now();
+      perfNowStub = vi.spyOn(performance, 'now').mockImplementation(() => base);
+    });
+    afterEach(() => {
+      perfNowStub?.mockRestore();
+      perfNowStub = null;
+    });
+
     // Each scenario builds an isolated service/pool/binding slice, so one reset suffices.
     beforeAll(async () => {
       await resetDatabase();

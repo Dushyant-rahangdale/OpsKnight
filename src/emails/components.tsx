@@ -11,7 +11,6 @@
  * - Anything that changes in dark mode carries a `dm-*` class (see styles.ts).
  */
 import type { CSSProperties, ReactNode } from 'react';
-import { Preview } from '@react-email/components';
 import { OPSKNIGHT_BRAND_URL } from '../lib/brand';
 import { RawHtml } from './render';
 import { darkModeCss, layoutCss, outlookHeadHtml } from './styles';
@@ -63,7 +62,12 @@ export function Table({
       bgcolor={bgcolor}
       className={className}
       data-skip-in-text={skipInText ? 'true' : undefined}
-      style={css({ borderCollapse: 'separate', msoTableLspace: '0pt', msoTableRspace: '0pt', ...(style as Record<string, string | number>) })}
+      style={css({
+        borderCollapse: 'separate',
+        msoTableLspace: '0pt',
+        msoTableRspace: '0pt',
+        ...(style as Record<string, string | number>),
+      })}
     >
       <tbody>{children}</tbody>
     </table>
@@ -91,6 +95,31 @@ export type EmailLayoutProps = {
   children: ReactNode;
 };
 
+const PREVIEW_MAX_LENGTH = 150;
+const PREVIEW_WHITESPACE_CODES = '\u00a0\u200c\u200b\u200d\u200e\u200f\ufeff';
+
+/** Hidden preheader text padded with invisible whitespace so clients do not pull body text into inbox previews. */
+function Preview({ children }: { children: string }) {
+  const text = children.substring(0, PREVIEW_MAX_LENGTH);
+  const paddingCount = Math.max(0, PREVIEW_MAX_LENGTH - text.length);
+  return (
+    <div
+      data-skip-in-text="true"
+      style={{
+        display: 'none',
+        overflow: 'hidden',
+        lineHeight: '1px',
+        opacity: 0,
+        maxHeight: 0,
+        maxWidth: 0,
+      }}
+    >
+      {text}
+      {paddingCount > 0 ? <div>{PREVIEW_WHITESPACE_CODES.repeat(paddingCount)}</div> : null}
+    </div>
+  );
+}
+
 /** Document shell: head, dark mode, Outlook ghost table, card and footer. */
 export function EmailLayout({ preview, title, footer, children }: EmailLayoutProps) {
   return (
@@ -108,7 +137,10 @@ export function EmailLayout({ preview, title, footer, children }: EmailLayoutPro
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <meta name="x-apple-disable-message-reformatting" />
-        <meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no" />
+        <meta
+          name="format-detection"
+          content="telephone=no, date=no, address=no, email=no, url=no"
+        />
         <meta name="color-scheme" content="light dark" />
         <meta name="supported-color-schemes" content="light dark" />
         <title>{title}</title>
@@ -571,7 +603,13 @@ export function InfoTable({ items, tone = 'neutral' }: { items: InfoItem[]; tone
               bgcolor={background}
               width="34%"
               className={`mobile-table-cell desktop-table-cell mobile-table-label dm-info-label ${rowClass}`}
-              style={{ ...cell, width: '34%', fontSize: '13px', fontWeight: 600, color: L.muted_text }}
+              style={{
+                ...cell,
+                width: '34%',
+                fontSize: '13px',
+                fontWeight: 600,
+                color: L.muted_text,
+              }}
             >
               {item.label}
             </td>
@@ -688,13 +726,23 @@ export function BulletList({ items, tone = 'neutral' }: { items: string[]; tone?
           <td
             width={18}
             className={`dm-ink-${tone}`}
-            style={{ verticalAlign: 'top', fontSize: '14px', lineHeight: '1.6', color: toneTokens(tone).ink }}
+            style={{
+              verticalAlign: 'top',
+              fontSize: '14px',
+              lineHeight: '1.6',
+              color: toneTokens(tone).ink,
+            }}
           >
             &bull;
           </td>
           <td
             className={`dm-ink-${tone}`}
-            style={{ fontSize: '14px', lineHeight: '1.6', color: toneTokens(tone).ink, paddingBottom: '4px' }}
+            style={{
+              fontSize: '14px',
+              lineHeight: '1.6',
+              color: toneTokens(tone).ink,
+              paddingBottom: '4px',
+            }}
           >
             {item}
           </td>

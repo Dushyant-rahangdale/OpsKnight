@@ -1,5 +1,15 @@
 import { gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const undiciFetchMock = vi.hoisted(() => vi.fn());
+vi.mock('undici', async importOriginal => {
+  const actual = await importOriginal<typeof import('undici')>();
+  return {
+    ...actual,
+    fetch: undiciFetchMock,
+  };
+});
+
 import {
   archiveRequest,
   DOC_SOURCE_LIMITS,
@@ -155,13 +165,12 @@ describe('documentation source addresses', () => {
 
 describe('documentation download', () => {
   afterEach(() => {
+    undiciFetchMock.mockReset();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
 
   it('refuses plain HTTP, private and loopback addresses and embedded credentials', async () => {
-    const fetchSpy = vi.fn();
-    vi.stubGlobal('fetch', fetchSpy);
     for (const url of [
       'http://example.com/docs.tar.gz',
       'https://127.0.0.1/docs.tar.gz',
@@ -170,21 +179,18 @@ describe('documentation download', () => {
       'https://user:secret@example.com/docs.tar.gz',
     ])
       await expect(downloadArchive(url, {})).rejects.toThrow('Only HTTPS addresses');
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(undiciFetchMock).not.toHaveBeenCalled();
   });
 
   it('follows a redirect to another host without the token and enforces the size limit', async () => {
     vi.stubEnv('OPSKNIGHT_LOAD_TEST_ALLOW_HOSTS', 'api.docs.test,dl.docs.test');
     const seen: Array<{ url: string; headers: unknown }> = [];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: URL, init: RequestInit) => {
-        seen.push({ url: url.toString(), headers: init.headers });
-        return url.host === 'api.docs.test'
-          ? new Response(null, { status: 302, headers: { location: 'https://dl.docs.test/x.tgz' } })
-          : new Response('archive-bytes');
-      })
-    );
+    undiciFetchMock.mockImplementation(async (url: URL, init: RequestInit) => {
+      seen.push({ url: url.toString(), headers: init.headers });
+      return url.host === 'api.docs.test'
+        ? new Response(null, { status: 302, headers: { location: 'https://dl.docs.test/x.tgz' } })
+        : new Response('archive-bytes');
+    });
     const body = await downloadArchive('https://api.docs.test/tarball', {
       Authorization: 'Bearer t',
     });
@@ -194,14 +200,11 @@ describe('documentation download', () => {
       { url: 'https://dl.docs.test/x.tgz', headers: {} },
     ]);
 
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        async () =>
-          new Response('x', {
-            headers: { 'content-length': String(DOC_SOURCE_LIMITS.archiveBytes + 1) },
-          })
-      )
+    undiciFetchMock.mockImplementation(
+      async () =>
+        new Response('x', {
+          headers: { 'content-length': String(DOC_SOURCE_LIMITS.archiveBytes + 1) },
+        })
     );
     await expect(downloadArchive('https://dl.docs.test/x.tgz', {})).rejects.toThrow(
       'larger than 20 MB'

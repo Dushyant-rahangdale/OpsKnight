@@ -41,7 +41,7 @@ describe('Squire memory settings forms', () => {
     const form = formOf(actions.saveSquireMemorySettingsAction);
     expect(form.get('knowledgeEnabled')).toBe('on');
     expect(form.get('expectedRevision')).toBe('3');
-    expect(await screen.findByRole('status')).toHaveTextContent('Saved switch');
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved switch'));
     unmount();
 
     render(<KnowledgeSwitchForm enabled revision={1} canManage={false} />);
@@ -92,7 +92,7 @@ describe('Squire memory settings forms', () => {
     const form = formOf(actions.removeServiceFactAction);
     expect(form.get('factId')).toBe('fact-9');
     expect(form.get('serviceId')).toBe('svc-1');
-    expect(await screen.findByRole('status')).toHaveTextContent('Fact removed.');
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Fact removed.'));
   });
 });
 

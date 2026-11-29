@@ -23,6 +23,14 @@ vi.mock('@/lib/rbac', async () => {
   };
 });
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+const undiciFetchMock = vi.hoisted(() => vi.fn());
+vi.mock('undici', async importOriginal => {
+  const actual = await importOriginal<typeof import('undici')>();
+  return {
+    ...actual,
+    fetch: undiciFetchMock,
+  };
+});
 
 import {
   addDocSourceAction,
@@ -84,15 +92,13 @@ beforeEach(async () => {
     throw new Error('Dedicated test DB required');
   await resetDatabase();
   session.user = null;
-  // api.github.com resolves without DNS in tests; the tarball comes from the stubbed fetch.
+  // api.github.com resolves without DNS in tests; the tarball comes from the mocked Undici fetch.
   vi.stubEnv('OPSKNIGHT_LOAD_TEST_ALLOW_HOSTS', 'api.github.com');
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => new Response(new Uint8Array(served)))
-  );
+  undiciFetchMock.mockImplementation(async () => new Response(new Uint8Array(served)));
 });
 
 afterEach(() => {
+  undiciFetchMock.mockReset();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -146,7 +152,7 @@ describe('documentation source actions', () => {
       ok: true,
       message: 'Synced 1 documents.',
     });
-    const [request] = vi.mocked(fetch).mock.calls[0] as [URL, RequestInit];
+    const [request] = undiciFetchMock.mock.calls[0] as [URL, RequestInit];
     expect(request.toString()).toBe('https://api.github.com/repos/acme/runbooks/tarball/main');
 
     expect(await deleteDocSourceAction(initial, form({ id: row.id }))).toEqual({
@@ -164,10 +170,7 @@ describe('documentation source actions', () => {
       form({ name: 'Docs', kind: 'GIT', url: 'https://github.com/acme/runbooks' })
     );
     const { id } = await db.knowledgeDocSource.findFirstOrThrow();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response('missing', { status: 404 }))
-    );
+    undiciFetchMock.mockImplementation(async () => new Response('missing', { status: 404 }));
     expect(await syncDocSourceAction(initial, form({ id }))).toEqual({
       ok: false,
       message: 'The server answered HTTP 404.',

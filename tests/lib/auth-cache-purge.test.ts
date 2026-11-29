@@ -5,6 +5,7 @@ describe('purgeBrowserAuthCaches', () => {
   const originalWindow = global.window;
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     global.window = originalWindow;
     vi.restoreAllMocks();
   });
@@ -66,13 +67,13 @@ describe('purgeBrowserAuthCaches', () => {
       } as unknown as CacheStorage,
     } as unknown as Window & typeof globalThis;
 
-    global.navigator = {
+    vi.stubGlobal('navigator', {
       serviceWorker: {
         controller: {
           postMessage: mockPostMessage,
         } as unknown as ServiceWorker,
       } as unknown as ServiceWorkerContainer,
-    } as unknown as Navigator;
+    } as unknown as Navigator);
 
     await purgeBrowserAuthCaches();
 
@@ -84,7 +85,7 @@ describe('purgeBrowserAuthCaches', () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal('fetch', fetchMock);
     global.window = {} as unknown as Window & typeof globalThis;
-    global.navigator = {
+    vi.stubGlobal('navigator', {
       serviceWorker: {
         getRegistration: vi.fn().mockResolvedValue({
           pushManager: {
@@ -94,7 +95,7 @@ describe('purgeBrowserAuthCaches', () => {
           },
         }),
       } as unknown as ServiceWorkerContainer,
-    } as unknown as Navigator;
+    } as unknown as Navigator);
 
     await purgeBrowserAuthCaches();
     expect(fetchMock).not.toHaveBeenCalled();
