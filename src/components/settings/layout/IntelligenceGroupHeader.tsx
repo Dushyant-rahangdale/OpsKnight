@@ -51,7 +51,7 @@ export function IntelligenceGroupHeader({
   return (
     <>
       <SettingsPageHeader
-        eyebrow="AIOps Intelligence"
+        eyebrow="Intelligence"
         title={title ?? definition.label}
         description={children}
         icon={ICONS.get(group)}

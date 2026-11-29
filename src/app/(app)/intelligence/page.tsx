@@ -92,7 +92,7 @@ export default async function IntelligenceOverviewPage({
   return (
     <div className="space-y-4 sm:space-y-6">
       <PageHeader
-        eyebrow="AIOps"
+        eyebrow="Insights"
         title="Intelligence overview"
         icon={Brain}
         description="What Intelligence and the noise controls did for the incidents you can see."
