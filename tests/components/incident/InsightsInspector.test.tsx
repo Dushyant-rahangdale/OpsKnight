@@ -204,7 +204,7 @@ describe('insights inspector', () => {
     render(<Page />);
     fireEvent.keyDown(document.body, { key: 'i' });
     await inspector();
-    const nav = screen.getByRole('navigation', { name: 'Investigation steps' });
+    const nav = screen.getByRole('navigation', { name: 'Sections in this panel' });
     fireEvent.click(screen.getByRole('button', { name: 'Related' }));
     expect(nav).toBeInTheDocument();
     expect(document.getElementById('insights-related')!.scrollIntoView).toHaveBeenCalled();

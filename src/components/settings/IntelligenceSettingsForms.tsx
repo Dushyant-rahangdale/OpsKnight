@@ -15,7 +15,7 @@ import {
   INTELLIGENCE_SETTINGS_BOUNDS,
   type IntelligenceModeValue,
 } from '@/lib/intelligence/contract';
-import { ActionMessage as Status, fieldClass } from '@/components/settings/form-kit';
+import { ActionMessage as Status, fieldClass, UnsavedNotice } from '@/components/settings/form-kit';
 
 const initialState: IntelligenceActionState = { message: '', ok: false };
 
@@ -382,6 +382,7 @@ export function IntelligenceSettingsForm({
             {pending ? 'Saving…' : 'Save settings'}
           </Button>
         )}
+        <UnsavedNotice />
         <Status state={state} />
       </div>
     </form>
@@ -519,6 +520,7 @@ export function IntelligencePolicyForm({
             {pending ? 'Publishing…' : 'Publish new version'}
           </Button>
         )}
+        <UnsavedNotice />
         <Status state={state} />
       </div>
     </form>
@@ -562,6 +564,7 @@ export function TriagePolicyForm({
             {pending ? 'Publishing…' : 'Save triage setting'}
           </Button>
         )}
+        <UnsavedNotice />
         <Status state={state} />
       </div>
     </form>

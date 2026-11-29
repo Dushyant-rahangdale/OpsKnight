@@ -38,7 +38,12 @@ import type { PrePagingDecisionRow } from '@/lib/intelligence/noise-controls/dec
 import type { NoiseControlVersionView } from '@/lib/intelligence/noise-controls/policy-versions';
 import type { NoiseVersionDiffEntry } from '@/lib/intelligence/noise-controls/versioning';
 import { StatGrid, StatTile } from '@/components/intelligence/overview/primitives';
-import { ActionMessage as Status, fieldClass, labelClass } from '@/components/settings/form-kit';
+import {
+  ActionMessage as Status,
+  fieldClass,
+  labelClass,
+  UnsavedNotice,
+} from '@/components/settings/form-kit';
 
 const initial: NoiseActionState = { message: '', ok: false };
 
@@ -460,6 +465,7 @@ export function NoisePolicyForm({
           <Button type="submit" disabled={pending || !canManage}>
             {pending ? 'Publishing…' : 'Publish new version'}
           </Button>
+          <UnsavedNotice />
           <Status state={state} />
           {state.ok && selectedServiceId && (
             <a

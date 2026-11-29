@@ -10,7 +10,7 @@ import ConfirmButton from '@/components/ui/ConfirmButton';
 import { Button } from '@/components/ui/shadcn/button';
 import type { IntelligenceModeValue } from '@/lib/intelligence/contract';
 import Link from 'next/link';
-import { ActionMessage as Status, fieldClass } from '@/components/settings/form-kit';
+import { ActionMessage as Status, fieldClass, UnsavedNotice } from '@/components/settings/form-kit';
 
 const initial: ServicePolicyActionState = { message: '', ok: false };
 
@@ -131,6 +131,7 @@ export function ServicePolicyForm({
                 : 'Create override'}
           </Button>
         )}
+        <UnsavedNotice />
         <Status state={state} />
       </div>
     </form>
