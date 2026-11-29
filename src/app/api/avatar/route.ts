@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createAvatar, type Style } from '@dicebear/core';
+import { Avatar, Style } from '@dicebear/core-v11';
+import { get } from '@dicebear/styles';
+import { createAvatar, type Style as LegacyStyle } from '@dicebear/core';
 import {
   adventurer,
   avataaars,
@@ -25,11 +27,11 @@ import {
   thumbs,
   toonHead,
 } from '@dicebear/collection';
+import { GENERATED_AVATAR_VERSION } from '@/lib/avatar';
 import { logger } from '@/lib/logger';
 
-// Locally compiled DiceBear style engines (in-process generation, no external network calls). A Map, so a
-// request's `style` is looked up by key and can never reach an inherited property.
-const STYLE_ENGINES = new Map<string, Style<object>>(
+// Existing unversioned URLs were cached as immutable, so they must keep the v9 renderer.
+const legacyStyles = new Map<string, LegacyStyle<object>>(
   Object.entries({
     initials,
     shapes,
@@ -56,6 +58,18 @@ const STYLE_ENGINES = new Map<string, Style<object>>(
     'toon-head': toonHead,
   })
 );
+
+const styleEngines = new Map<string, Style>();
+
+async function loadStyle(name: string): Promise<Style> {
+  const cached = styleEngines.get(name);
+  if (cached) return cached;
+  const definition = await get(name);
+  if (!definition) throw new Error(`Unrecognized avatar style: ${name}`);
+  const style = new Style(definition);
+  styleEngines.set(name, style);
+  return style;
+}
 
 function sanitizeXml(str: string): string {
   return str
@@ -106,8 +120,8 @@ export async function GET(request: NextRequest) {
   // Validate backgroundColor is a valid hex color (6 chars, alphanumeric only)
   const bgColor = /^[a-fA-F0-9]{6}$/.test(backgroundColor) ? backgroundColor : '6366f1';
 
-  // Resolve style engine
-  const styleEngine = STYLE_ENGINES.get(styleParam) ?? initials;
+  const useCurrentRenderer = searchParams.get('v') === GENERATED_AVATAR_VERSION;
+  const styleName = legacyStyles.has(styleParam) ? styleParam : 'initials';
 
   const securityHeaders = {
     'Content-Type': 'image/svg+xml; charset=utf-8',
@@ -117,17 +131,23 @@ export async function GET(request: NextRequest) {
   };
 
   try {
-    const avatar = createAvatar(styleEngine, {
-      seed: sanitizedSeed,
-      backgroundColor: [bgColor],
-      radius,
-    });
+    const avatar = useCurrentRenderer
+      ? new Avatar(await loadStyle(styleName), {
+          seed: sanitizedSeed,
+          backgroundColor: [bgColor],
+          borderRadius: radius,
+        })
+      : createAvatar(legacyStyles.get(styleName) ?? initials, {
+          seed: sanitizedSeed,
+          backgroundColor: [bgColor],
+          radius,
+        });
 
     const svg = avatar.toString();
-
-    // If style is initials and Dicebear generated empty text (e.g. for numeric seeds like "2"),
-    // fall back to clean SVG with seed initials/number so user never gets a blank avatar.
-    if (styleParam === 'initials' && /<text[^>]*>\s*<\/text>/.test(svg)) {
+    const useInitialsFallback = useCurrentRenderer
+      ? styleName === 'initials' && !/<text\b[^>]*>\s*[^<\s]/.test(svg)
+      : styleParam === 'initials' && /<text[^>]*>\s*<\/text>/.test(svg);
+    if (useInitialsFallback) {
       const fallbackSvg = generateFallbackSvg(sanitizedSeed, bgColor, radius);
       return new NextResponse(fallbackSvg, {
         headers: securityHeaders,

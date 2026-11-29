@@ -126,11 +126,18 @@ const nextConfig: NextConfig = {
     '@prisma/driver-adapter-utils',
     'pg',
     'exceljs',
+    '@dicebear/collection',
+    '@dicebear/core',
+    '@dicebear/core-v11',
+    '@dicebear/styles',
   ],
   outputFileTracingRoot: path.join(__dirname),
   // Instrumentation reads authentication policy before any request. Ensure the
   // generated Prisma client and its query compiler exist in the standalone artifact.
-  outputFileTracingIncludes: { '/*': ['./node_modules/.prisma/client/**/*'] },
+  outputFileTracingIncludes: {
+    '/*': ['./node_modules/.prisma/client/**/*'],
+    '/api/avatar': ['./node_modules/@dicebear/styles/dist/*.json'],
+  },
   experimental: {
     // Enables forbidden()/unauthorized() so denied pages render a real 403 access page.
     authInterrupts: true,

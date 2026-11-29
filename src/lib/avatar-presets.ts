@@ -3,7 +3,7 @@
  * bundled illustration under /avatars or a generated one from /api/avatar (local DiceBear engines), and both
  * are URLs the profile action accepts. Styles outside this set still render for people who picked them before.
  */
-import { MODERN_AVATAR_PALETTE, extractInitials } from '@/lib/avatar';
+import { GENERATED_AVATAR_VERSION, MODERN_AVATAR_PALETTE, extractInitials } from '@/lib/avatar';
 
 export type AvatarPreset = { id: string; label: string; url: string };
 export type AvatarCategory = {
@@ -32,7 +32,7 @@ const bundled = (id: string, file: string, label: string): AvatarPreset => ({
 
 /** A generated avatar; the URL is built the same way everywhere so "is this one selected" is a plain compare. */
 export function generatedAvatarUrl(style: string, seed: string, bg: string): string {
-  return `/api/avatar?style=${style}&seed=${encodeURIComponent(seed)}&backgroundColor=${bg}&radius=50`;
+  return `/api/avatar?style=${style}&seed=${encodeURIComponent(seed)}&backgroundColor=${bg}&radius=50&v=${GENERATED_AVATAR_VERSION}`;
 }
 
 const generated = (style: string, seed: string, bg: string, label = seed): AvatarPreset => ({
