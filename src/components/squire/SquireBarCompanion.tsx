@@ -34,7 +34,7 @@ import './squire-bar.css';
  * Hovering opens quick actions + inline ask; clicking or ⌘J opens full chat.
  */
 
-type Duty = 'watch' | 'polish' | 'scout' | 'message' | 'rest';
+type Duty = 'watch' | 'polish' | 'admire' | 'scout' | 'message' | 'rest';
 type Pose = Duty | 'walk' | 'idle';
 type MiniPlay = 'scout' | 'polish' | 'think' | 'lantern' | 'wave';
 
@@ -134,7 +134,12 @@ export default function SquireBarCompanion({
   const [facing, setFacing] = useState<'left' | 'right'>('right');
   const [pose, setPose] = useState<Pose>('rest');
   const [mood, setMood] = useState<SquireState>('idle');
+  const dozingRef = useRef(false);
   const [dozing, setDozing] = useState(false);
+  const setDozingState = useCallback((next: boolean) => {
+    dozingRef.current = next;
+    setDozing(next);
+  }, []);
   const [note, setNote] = useState<SquireNote | null>(null);
   // Bumped after a delivery (or a failed attempt) so the next waiting note gets its turn.
   const [noteTick, setNoteTick] = useState(0);
@@ -142,6 +147,8 @@ export default function SquireBarCompanion({
   const [lantern, setLantern] = useState(false);
   const [shield, setShield] = useState(true);
   const [awake, setAwake] = useState(false);
+  const [cheer, setCheer] = useState(false);
+  const [startle, setStartle] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [patrolMuted, setPatrolMuted] = useState(false);
   const mountedAt = useRef(0);
@@ -149,6 +156,7 @@ export default function SquireBarCompanion({
   const lastRound = useRef(0);
   const lastPatrolAt = useRef(0);
   const lastPlayAt = useRef(0);
+  const prevReady = useRef(readyCount);
   const roundIdx = useRef(0);
   const playIdx = useRef(0);
   const bulletinIdx = useRef(0);
@@ -224,7 +232,12 @@ export default function SquireBarCompanion({
       const from = xRef.current ?? target;
       const distance = Math.abs(target - from);
       if (distance < 2) return;
-      setFacing(target < from ? 'left' : 'right');
+      const nextFacing = target < from ? 'left' : 'right';
+      setFacing(prev => {
+        if (prev !== nextFacing) return nextFacing;
+        return prev;
+      });
+      await wait(140);
       stageRef.current?.classList.add('crouch');
       await wait(150);
       stageRef.current?.classList.remove('crouch');
@@ -235,6 +248,7 @@ export default function SquireBarCompanion({
       xRef.current = target;
       setX(target);
       await wait(ms);
+      setPose('idle');
       stageRef.current?.classList.remove('hurry');
       stageRef.current?.classList.add('settle');
       await wait(480);
@@ -264,6 +278,19 @@ export default function SquireBarCompanion({
   }, [clearQuickTimer]);
 
   useEffect(() => () => clearQuickTimer(), [clearQuickTimer]);
+
+  // Brief celebratory reaction when a background answer finishes while waiting.
+  useEffect(() => {
+    const previous = prevReady.current;
+    prevReady.current = readyCount;
+    if (readyCount <= previous || !motionAllowed()) return;
+    const startTimer = setTimeout(() => setCheer(true), 0);
+    const stopTimer = setTimeout(() => setCheer(false), 1_100);
+    return () => {
+      clearTimeout(startTimer);
+      clearTimeout(stopTimer);
+    };
+  }, [readyCount, motionAllowed]);
 
   const round = useCallback(async () => {
     if (busy.current || !bar || home === null) return;
@@ -327,7 +354,11 @@ export default function SquireBarCompanion({
         setShield(true);
         setPose('polish');
         setMood('success');
-        await wait(6000);
+        await wait(5200);
+        if (!cancelled.current) {
+          setPose('admire');
+          await wait(1800);
+        }
       } else if (kind === 'think') {
         setShield(true);
         setPose('idle');
@@ -364,11 +395,20 @@ export default function SquireBarCompanion({
       busy.current = true;
       cancelled.current = false;
       ended.current = false;
-      setDozing(false);
+      const urgent = next.tone === 'critical' || next.tone === 'elevated';
+      const wokeUrgent = dozingRef.current && urgent;
+      setDozingState(false);
       try {
+        if (wokeUrgent && motionAllowed()) {
+          setMood('alert');
+          setStartle(true);
+          await wait(440);
+          setStartle(false);
+          if (cancelled.current) return true;
+        }
         setMood(next.mood ?? 'greeting');
         if (motionAllowed()) {
-          const carryLantern = next.tone === 'critical' || next.tone === 'elevated';
+          const carryLantern = urgent;
           setShield(!carryLantern);
           setLantern(carryLantern);
           const patrolX =
@@ -393,6 +433,7 @@ export default function SquireBarCompanion({
           if (!holding.current) left -= Date.now() - started;
         }
       } finally {
+        setStartle(false);
         setLantern(false);
         setScrollOpen(false);
         setMood('idle');
@@ -409,7 +450,7 @@ export default function SquireBarCompanion({
       }
       return true;
     },
-    [bar, home, open, motionAllowed, walkTo, wait, snapHome, clearQuickTimer]
+    [bar, home, open, motionAllowed, walkTo, wait, snapHome, clearQuickTimer, setDozingState]
   );
 
   /** Roll the scroll away now: ends the current wait, so he walks back as after a timeout. */
@@ -470,7 +511,7 @@ export default function SquireBarCompanion({
     }
     const touch = () => {
       lastActivity.current = Date.now();
-      setDozing(false);
+      setDozingState(false);
     };
     const events = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'scroll'] as const;
     for (const event of events)
@@ -479,7 +520,7 @@ export default function SquireBarCompanion({
       const now = Date.now();
       const shouldDoze = launcherState === 'idle' && now - lastActivity.current >= DOZE_AFTER_MS;
       if (!busy.current && shouldDoze) {
-        setDozing(true);
+        setDozingState(true);
       }
       if (busy.current || open || document.hidden || quickOpen) return;
       if (notes.some(item => !isDelivered(item))) return;
@@ -532,6 +573,7 @@ export default function SquireBarCompanion({
     round,
     playAtPost,
     motionAllowed,
+    setDozingState,
   ]);
 
   // Opening the chat cuts the round short at once: props away, scroll closed, back at his post.
@@ -593,7 +635,7 @@ export default function SquireBarCompanion({
       />
       <div
         ref={stageRef}
-        className={`sqbar-stage pose-${shownPose} face-${facing} state-${shownState}${lantern ? ' lit' : ''}${resting && awake ? ' awake' : ''}${resting && launcherState === 'idle' && dozing && !awake ? ' dozing' : ''}`}
+        className={`sqbar-stage pose-${shownPose} face-${facing} state-${shownState}${lantern ? ' lit' : ''}${startle ? ' startle' : ''}${resting && awake ? ' awake' : ''}${resting && cheer ? ' cheer' : ''}${resting && launcherState === 'idle' && dozing && !awake ? ' dozing' : ''}`}
         style={{ transform: `translateX(${x}px)`, transitionDuration: `${walkMs}ms` }}
       >
         <button

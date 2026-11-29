@@ -507,13 +507,26 @@ describe('Squire on the status bar', () => {
     expect(stage().className).toContain('pose-watch');
     expect(stage().querySelector('svg')).toHaveAttribute('data-prop', 'lantern');
 
-    // 2. After returning to post and resting calmly, cleans his shield instead of doing everything at once.
+    // 2. After returning to post and resting calmly, cleans his shield then pauses to admire its gleam.
     await act(async () => {
       await vi.advanceTimersByTimeAsync(28_000);
     });
     expect(stage().className).toContain('pose-polish');
     expect(stage().querySelector('svg')).toHaveAttribute('data-prop', 'shield');
     expect(stage().querySelector('.oksq-polish-rig')).not.toBeNull();
+    expect(stage().querySelector('.oksq-feet')).not.toBeNull();
+    expect(stage().querySelector('.oksq-leg-l')).not.toBeNull();
+    expect(stage().querySelector('.oksq-leg-r')).not.toBeNull();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(stage().className).toContain('pose-admire');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000);
+    });
+    expect(stage().className).toContain('pose-rest');
   });
 
   it('includes ingestion delay, maintenance, direct links, and live quick-prompts', () => {

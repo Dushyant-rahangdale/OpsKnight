@@ -29,7 +29,7 @@
   z-index: 41;
   width: 48px;
   height: 48px;
-  perspective: 320px;
+  perspective: 240px;
   transition-property: transform;
   transition-timing-function: cubic-bezier(0.45, 0.05, 0.55, 0.95);
   pointer-events: none;
@@ -44,6 +44,7 @@
   cursor: pointer;
   pointer-events: auto;
   transform-style: preserve-3d;
+  transform: rotateY(-10deg) rotateX(2deg);
   transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
   border-radius: 10px;
 }
@@ -53,25 +54,34 @@
   outline-offset: 2px;
 }
 
-/* Facing is a 3D turn, not a flat mirror; walking adds a three-quarter turn and a lean. */
-.sqbar-stage.face-left .sqbar-actor { transform: rotateY(180deg); }
-.sqbar-stage.pose-walk.face-right .sqbar-actor { transform: rotateY(-20deg) rotateX(4deg); }
-.sqbar-stage.pose-walk.face-left .sqbar-actor { transform: rotateY(200deg) rotateX(4deg); }
+/* Facing is a 3D turn, not a flat mirror; walking adds a deeper three-quarter turn and forward lean. */
+.sqbar-stage.face-left .sqbar-actor { transform: rotateY(190deg) rotateX(2deg); }
+.sqbar-stage.pose-walk.face-right .sqbar-actor { transform: rotateY(-24deg) rotateX(6deg); }
+.sqbar-stage.pose-walk.face-left .sqbar-actor { transform: rotateY(204deg) rotateX(6deg); }
 
 .sqbar-actor .opsknight-squire {
   width: 48px !important;
   height: 48px !important;
   overflow: visible;
-  filter: drop-shadow(0 4px 4px rgb(0 0 0 / 0.32)) drop-shadow(0 1px 0 rgb(255 255 255 / 0.14));
-  transition: transform 180ms ease;
+  filter: drop-shadow(0 5px 5px rgb(0 0 0 / 0.36)) drop-shadow(0 1px 0 rgb(255 255 255 / 0.16));
+  transition: transform 200ms cubic-bezier(0.2, 1.4, 0.4, 1), filter 200ms ease;
 }
 
 .sqbar-actor:hover .opsknight-squire {
-  transform: scale(1.06);
+  transform: translateY(-2.5px) scale(1.07);
+}
+
+.sqbar-actor:hover .sqbar-contact {
+  transform: scale(0.84);
+  opacity: 0.65;
 }
 
 .sqbar-stage.lit .sqbar-actor .opsknight-squire {
-  filter: drop-shadow(0 4px 2px rgb(0 0 0 / 0.28)) drop-shadow(5px -2px 6px rgb(255 180 80 / 0.55));
+  filter: drop-shadow(0 4px 3px rgb(0 0 0 / 0.3)) drop-shadow(5px -2px 7px rgb(255 180 80 / 0.58));
+}
+
+.sqbar-stage.lit .oksq-lantern-bounce {
+  opacity: 1;
 }
 
 .sqbar-actor .oksq-shadow { display: none; }
@@ -84,21 +94,45 @@
   height: 6px;
   margin-left: -15px;
   border-radius: 50%;
-  background: radial-gradient(rgb(0 0 0 / 0.45), transparent 70%);
+  background: radial-gradient(rgb(0 0 0 / 0.48), transparent 70%);
   filter: blur(1px);
+  transition: transform 200ms ease, opacity 200ms ease;
 }
 
 /* Rig pivots on the artwork's own groups (arms keep view-box shoulder pivots from squire-mascot.css). */
 .sqbar-actor .oksq-rig,
 .sqbar-actor .oksq-head,
 .sqbar-actor .oksq-plume,
-.sqbar-actor .oksq-cape {
+.sqbar-actor .oksq-cape,
+.sqbar-actor .oksq-face,
+.sqbar-actor .oksq-crest,
+.sqbar-actor .oksq-shield-arm,
+.sqbar-actor .oksq-ear,
+.sqbar-actor .oksq-fin {
   transform-box: fill-box;
 }
 .sqbar-actor .oksq-rig { transform-origin: 50% 100%; }
-.sqbar-actor .oksq-head { transform-origin: 50% 90%; }
-.sqbar-actor .oksq-plume { transform-origin: 20% 100%; }
-.sqbar-actor .oksq-cape { transform-origin: 50% 0%; }
+.sqbar-actor .oksq-head { transform-origin: 50% 90%; transition: transform 320ms ease; }
+.sqbar-actor .oksq-plume { transform-origin: 20% 100%; transition: transform 350ms ease-out; }
+.sqbar-actor .oksq-cape { transform-origin: 50% 0%; transition: transform 350ms ease-out; }
+.sqbar-actor .oksq-face,
+.sqbar-actor .oksq-crest,
+.sqbar-actor .oksq-shield-arm,
+.sqbar-actor .oksq-ear,
+.sqbar-actor .oksq-fin {
+  transform-origin: center;
+  transition: transform 320ms ease;
+}
+
+/* Hip-pivoting legs & seated dozing knees */
+.sqbar-actor .oksq-leg {
+  transform-box: view-box;
+  transition: transform 320ms cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.sqbar-actor .oksq-leg-l { transform-origin: 49.5px 100px; }
+.sqbar-actor .oksq-leg-r { transform-origin: 70.5px 100px; }
+.sqbar-stage.dozing .oksq-leg-l { transform: rotate(-10deg) translateY(-1px); }
+.sqbar-stage.dozing .oksq-leg-r { transform: rotate(10deg) translateY(-1px); }
 
 /* ---- Hand-held props inside the arm rig ---- */
 .sqbar-actor .oksq-arm-r {
@@ -109,6 +143,7 @@
 .sqbar-actor .oksq-arm-l {
   transform-box: view-box;
   transform-origin: 37px 92px;
+  transition: transform 350ms ease-out, opacity 120ms ease;
 }
 .sqbar-actor .oksq-lantern-hang {
   transform-box: view-box;
@@ -117,6 +152,7 @@
   transition: transform 450ms ease;
 }
 .sqbar-stage .opsknight-squire[data-prop='shield'] .oksq-arm-r { transform: rotate(-16deg); }
+.sqbar-stage.pose-admire .opsknight-squire[data-prop='shield'] .oksq-arm-r { transform: rotate(-24deg); }
 .sqbar-stage .opsknight-squire[data-prop='lantern'] .oksq-arm-r { transform: rotate(-82deg); }
 .sqbar-actor .oksq-polish-rig {
   transform-box: view-box;
@@ -244,64 +280,135 @@
 
 /* ---- Motion (only when the person allows it) ---- */
 @media (prefers-reduced-motion: no-preference) {
-  .sqbar-stage.pose-walk .oksq-rig { animation: sqbar-waddle 780ms cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-  .sqbar-stage.pose-walk .oksq-head { animation: sqbar-headlag 780ms cubic-bezier(0.45, 0, 0.55, 1) 70ms infinite; }
-  .sqbar-stage.pose-walk .oksq-arm-l { animation: sqbar-swing-l 1560ms ease-in-out infinite; }
-  .sqbar-stage.pose-walk .opsknight-squire[data-prop='none'] .oksq-arm-r { animation: sqbar-swing-r 1560ms ease-in-out infinite; }
-  .sqbar-stage.pose-walk .opsknight-squire[data-prop='shield'] .oksq-arm-r { animation: sqbar-shield-walk 1560ms ease-in-out infinite; }
+  .sqbar-stage.pose-walk .oksq-rig { animation: sqbar-waddle 620ms cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+  .sqbar-stage.pose-walk .oksq-head { animation: sqbar-headlag 620ms cubic-bezier(0.45, 0, 0.55, 1) 50ms infinite; }
+  .sqbar-stage.pose-walk .oksq-arm-l { animation: sqbar-swing-l 1240ms ease-in-out infinite; }
+  .sqbar-stage.pose-walk .opsknight-squire[data-prop='none'] .oksq-arm-r { animation: sqbar-swing-r 1240ms ease-in-out infinite; }
+  .sqbar-stage.pose-walk .opsknight-squire[data-prop='shield'] .oksq-arm-r { animation: sqbar-shield-walk 1240ms ease-in-out infinite; }
+  .sqbar-stage.pose-walk .opsknight-squire[data-prop='shield'] .oksq-shield-arm { animation: sqbar-shield-foreshorten 1240ms ease-in-out infinite; }
+  .sqbar-stage.pose-walk .oksq-crest { animation: sqbar-crest-walk 1240ms ease-in-out infinite; }
   .sqbar-stage.pose-walk .opsknight-squire[data-prop='lantern'] .oksq-arm-r { transform: rotate(-82deg); animation: none; }
-  .sqbar-stage.pose-walk .opsknight-squire[data-prop='lantern'] .oksq-lantern-hang { animation: sqbar-lantern-swing 1560ms ease-in-out infinite; }
-  .sqbar-stage.pose-walk .oksq-plume { animation: sqbar-plume 780ms ease-in-out 120ms infinite; }
-  .sqbar-stage.pose-walk .oksq-cape { animation: sqbar-cape 780ms ease-in-out 40ms infinite; }
-  .sqbar-stage.pose-walk .sqbar-contact { animation: sqbar-contact 780ms cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+  .sqbar-stage.pose-walk .opsknight-squire[data-prop='lantern'] .oksq-lantern-hang { animation: sqbar-lantern-swing 1240ms ease-in-out infinite; }
+  .sqbar-stage.pose-walk .oksq-leg-l { animation: sqbar-stride-l 1240ms cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; }
+  .sqbar-stage.pose-walk .oksq-leg-r { animation: sqbar-stride-r 1240ms cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; }
+  .sqbar-stage.pose-walk .oksq-plume { animation: sqbar-plume 620ms ease-in-out 90ms infinite; }
+  .sqbar-stage.pose-walk .oksq-cape { animation: sqbar-cape 620ms ease-in-out 30ms infinite; }
+  .sqbar-stage.pose-walk .sqbar-contact { animation: sqbar-contact 620ms cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+  .sqbar-stage.pose-walk .oksq-ear-ring,
+  .sqbar-stage.pose-watch .oksq-ear-ring { animation: none; opacity: 0; }
   .sqbar-stage.hurry .oksq-rig,
   .sqbar-stage.hurry .oksq-head,
   .sqbar-stage.hurry .oksq-plume,
   .sqbar-stage.hurry .oksq-cape,
-  .sqbar-stage.hurry .sqbar-contact { animation-duration: 480ms; }
+  .sqbar-stage.hurry .sqbar-contact { animation-duration: 440ms; }
+  .sqbar-stage.hurry .oksq-arm-l,
+  .sqbar-stage.hurry .oksq-arm-r,
+  .sqbar-stage.hurry .oksq-lantern-hang,
+  .sqbar-stage.hurry .oksq-shield-arm,
+  .sqbar-stage.hurry .oksq-crest,
+  .sqbar-stage.hurry .oksq-leg-l,
+  .sqbar-stage.hurry .oksq-leg-r { animation-duration: 880ms; }
   .sqbar-stage.crouch .oksq-rig { animation: sqbar-crouch 150ms ease-out forwards; }
   .sqbar-stage.settle .oksq-rig { animation: sqbar-settle 480ms cubic-bezier(0.2, 1.6, 0.4, 1); }
+  .sqbar-stage.settle .oksq-plume { animation: sqbar-settle-plume 480ms cubic-bezier(0.2, 1.4, 0.5, 1); }
+  .sqbar-stage.settle .oksq-cape { animation: sqbar-settle-cape 480ms ease-out; }
+  .sqbar-stage.settle .oksq-lantern-hang { animation: sqbar-lantern-settle 480ms ease-out; }
   .sqbar-actor .oksq-lantern-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: sqbar-flame 950ms ease-in-out infinite alternate; }
   .sqbar-glow.on { animation: sqbar-flicker 1.8s steps(12) infinite; }
+  /* Steady stance while buffing shield (overrides base success hop), followed by proud admire gleam. */
+  .sqbar-stage.pose-polish .oksq-rig { animation: sqbar-stand 3.6s ease-in-out infinite; }
+  .sqbar-stage.pose-polish .oksq-crest-ring,
+  .sqbar-stage.pose-admire .oksq-crest-ring { animation: none; opacity: 0; }
   .sqbar-stage.pose-polish .oksq-arm-r { animation: sqbar-polish-arm 1500ms ease-in-out infinite; }
   .sqbar-stage.pose-polish .oksq-polish-rig { animation: sqbar-polish-shoulder 1500ms ease-in-out infinite; }
   .sqbar-stage.pose-polish .oksq-polish-forearm { animation: sqbar-polish-scrub 1500ms linear infinite; }
   .sqbar-stage.pose-polish .oksq-head { animation: sqbar-polish-head 1500ms ease-in-out infinite; }
   .sqbar-stage.pose-polish .oksq-shield-shine { opacity: 0.72; animation: sqbar-shine 2.4s ease-in-out infinite; }
+  .sqbar-stage.pose-admire .oksq-rig { animation: sqbar-admire-perk 920ms cubic-bezier(0.28, 1.35, 0.5, 1) forwards; }
+  .sqbar-stage.pose-admire .oksq-plume { animation: sqbar-perk-plume 920ms ease-in-out; }
+  .sqbar-stage.pose-admire .oksq-leg-l { animation: sqbar-jump-legs-l 920ms ease-in-out; }
+  .sqbar-stage.pose-admire .oksq-leg-r { animation: sqbar-jump-legs-r 920ms ease-in-out; }
+  .sqbar-stage.pose-admire .sqbar-contact { animation: sqbar-jump-shadow 920ms ease-in-out; }
+  .sqbar-stage.pose-admire .oksq-shield-shine { opacity: 0.85; animation: sqbar-shine 1.4s ease-out; }
   .sqbar-actor .oksq-shield-glint { transform-box: fill-box; transform-origin: center; }
   .sqbar-stage.pose-polish .oksq-shield-glint.g1 { animation: sqbar-glint 2.4s ease-in-out infinite; }
   .sqbar-stage.pose-polish .oksq-shield-glint.g2 { animation: sqbar-glint 2.4s ease-in-out 1.2s infinite; }
+  .sqbar-stage.pose-admire .oksq-shield-glint.g1 { animation: sqbar-glint 1.4s ease-in-out; }
+  .sqbar-stage.pose-admire .oksq-shield-glint.g2 { animation: sqbar-glint 1.4s ease-in-out 280ms; }
   .sqbar-stage.pose-scout .oksq-arm-r { transform: rotate(-150deg); transition: transform 550ms ease; }
   .sqbar-stage.pose-scout .oksq-head { animation: sqbar-scan 3.8s ease-in-out; }
+  .sqbar-stage.pose-scout .oksq-face { animation: sqbar-face-scan 3.8s ease-in-out; }
+  .sqbar-stage.pose-scout .oksq-fin { animation: sqbar-fin-scan 3.8s ease-in-out; }
+  .sqbar-stage.pose-scout .oksq-ear-l { animation: sqbar-ear-l-scan 3.8s ease-in-out; }
+  .sqbar-stage.pose-scout .oksq-ear-r { animation: sqbar-ear-r-scan 3.8s ease-in-out; }
   .sqbar-stage.pose-watch .opsknight-squire[data-prop='lantern'] .oksq-arm-r { transform: rotate(-92deg); transition: transform 600ms ease; }
   .sqbar-stage.pose-watch .oksq-lantern-hang { transform: rotate(92deg); }
   .sqbar-stage.pose-watch .oksq-head { animation: sqbar-scan 4.2s ease-in-out; }
+  .sqbar-stage.pose-watch .oksq-face { animation: sqbar-face-scan 4.2s ease-in-out; }
+  .sqbar-stage.pose-watch .oksq-fin { animation: sqbar-fin-scan 4.2s ease-in-out; }
+  .sqbar-stage.pose-watch .oksq-ear-l { animation: sqbar-ear-l-scan 4.2s ease-in-out; }
+  .sqbar-stage.pose-watch .oksq-ear-r { animation: sqbar-ear-r-scan 4.2s ease-in-out; }
   .sqbar-stage.state-thinking .oksq-head { animation: sqbar-think-tilt 3.2s ease-in-out infinite; }
-  .sqbar-stage.pose-message .oksq-rig { animation: sqbar-hello 1300ms cubic-bezier(0.3, 1.5, 0.5, 1) 2; }
+  .sqbar-stage.pose-message .oksq-rig { animation: sqbar-hello 1150ms cubic-bezier(0.28, 1.38, 0.5, 1); }
+  .sqbar-stage.pose-message .oksq-leg-l { animation: sqbar-jump-legs-l 1150ms ease-in-out; }
+  .sqbar-stage.pose-message .oksq-leg-r { animation: sqbar-jump-legs-r 1150ms ease-in-out; }
+  .sqbar-stage.pose-message .sqbar-contact { animation: sqbar-jump-shadow 1150ms ease-in-out; }
   .sqbar-stage.dozing .oksq-rig { animation: sqbar-breathe 3.6s ease-in-out infinite; }
-  .sqbar-stage.pose-rest:not(.dozing):not(.awake) .oksq-rig { animation: sqbar-stand 4.8s ease-in-out infinite; }
-  /* Avoid nonstop head-shaking in alert state while standing guard; keep alert eyes/crest + patrol plays. */
+  .sqbar-stage.pose-rest:not(.dozing):not(.awake) .oksq-rig { animation: sqbar-stand 4.2s ease-in-out infinite; }
+  .sqbar-stage.pose-rest:not(.dozing):not(.awake):not(.state-alert) .oksq-head { animation: sqbar-idle-tilt 8.5s ease-in-out infinite; }
+  .sqbar-stage.pose-rest:not(.dozing):not(.awake):not(.state-alert) .oksq-face { animation: sqbar-idle-face 8.5s ease-in-out infinite; }
+  .sqbar-stage.pose-rest:not(.dozing):not(.awake):not(.state-alert) .oksq-fin { animation: sqbar-idle-fin 8.5s ease-in-out infinite; }
+  .sqbar-stage.pose-rest:not(.dozing):not(.state-alert) .oksq-eyes-open { animation: sqbar-idle-glance 9s ease-in-out infinite; }
+  /* Avoid nonstop head-shaking in alert state while keeping natural vigilant blinks + patrol plays. */
   .sqbar-stage.pose-rest.state-alert .oksq-head,
   .sqbar-stage.pose-rest.state-alert .oksq-plume { animation: none; }
+  .sqbar-stage.pose-rest.state-alert .oksq-eye { animation: oksq-blink 6.5s ease-in-out infinite; }
   .sqbar-stage.awake .oksq-rig { animation: sqbar-perk 360ms cubic-bezier(0.3, 1.4, 0.5, 1) forwards; }
+  .sqbar-stage.awake .oksq-plume { animation: sqbar-perk-plume 420ms cubic-bezier(0.3, 1.5, 0.5, 1); }
+  .sqbar-stage.awake .oksq-head { transform: translateY(-1px) rotate(-3deg); }
+  .sqbar-stage.cheer .oksq-rig { animation: sqbar-ready-hop 920ms cubic-bezier(0.28, 1.4, 0.5, 1); }
+  .sqbar-stage.cheer .oksq-plume { animation: sqbar-perk-plume 460ms ease-in-out 2; }
+  .sqbar-stage.cheer .oksq-leg-l { animation: sqbar-jump-legs-l 920ms ease-in-out; }
+  .sqbar-stage.cheer .oksq-leg-r { animation: sqbar-jump-legs-r 920ms ease-in-out; }
+  .sqbar-stage.cheer .sqbar-contact { animation: sqbar-jump-shadow 920ms ease-in-out; }
+  .sqbar-stage.startle .oksq-rig { animation: sqbar-startle-hop 420ms cubic-bezier(0.22, 1.45, 0.45, 1); }
+  .sqbar-stage.startle .oksq-plume { animation: sqbar-perk-plume 420ms cubic-bezier(0.3, 1.5, 0.5, 1); }
+  .sqbar-stage.startle .oksq-leg-l { animation: sqbar-jump-legs-l 420ms ease-out; }
+  .sqbar-stage.startle .oksq-leg-r { animation: sqbar-jump-legs-r 420ms ease-out; }
+  .sqbar-stage.startle .sqbar-contact { animation: sqbar-jump-shadow 420ms ease-out; }
 }
 
 @keyframes sqbar-waddle {
-  0% { transform: translateY(0) scale(1.03, 0.95) rotate(-2.5deg); }
-  40% { transform: translateY(-3px) scale(0.98, 1.03); }
-  50% { transform: translateY(-3.5px) rotate(2.5deg); }
-  100% { transform: translateY(0) scale(1.03, 0.95) rotate(-2.5deg); }
+  0%, 100% { transform: translateY(0.8px) scale(1.03, 0.96); }
+  45% { transform: translateY(-2.4px) scale(0.98, 1.03); }
 }
-@keyframes sqbar-headlag { 0%, 100% { transform: translateY(1px) rotate(3deg); } 50% { transform: translateY(-2px) rotate(-4deg); } }
-@keyframes sqbar-swing-l { 0%, 100% { transform: rotate(18deg); } 50% { transform: rotate(-16deg); } }
-@keyframes sqbar-swing-r { 0%, 100% { transform: rotate(-16deg); } 50% { transform: rotate(18deg); } }
-@keyframes sqbar-shield-walk { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(-22deg); } }
-@keyframes sqbar-lantern-swing { 0%, 100% { transform: rotate(74deg); } 50% { transform: rotate(90deg); } }
+@keyframes sqbar-headlag { 0%, 100% { transform: translateY(0.8px) rotate(1.5deg); } 50% { transform: translateY(-1.5px) rotate(-2deg); } }
+@keyframes sqbar-swing-l { 0%, 100% { transform: rotate(24deg); } 50% { transform: rotate(-22deg); } }
+@keyframes sqbar-swing-r { 0%, 100% { transform: rotate(-22deg); } 50% { transform: rotate(24deg); } }
+@keyframes sqbar-shield-walk { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(-22deg); } }
+@keyframes sqbar-shield-foreshorten { 0%, 100% { transform: scaleX(0.96); } 50% { transform: scaleX(0.84) translateX(1.5px); } }
+@keyframes sqbar-crest-walk { 0%, 100% { transform: translateX(-1.4px) scaleX(0.96); } 50% { transform: translateX(1.6px) scaleX(0.96); } }
+@keyframes sqbar-lantern-swing { 0%, 100% { transform: rotate(73deg); } 50% { transform: rotate(91deg); } }
+@keyframes sqbar-lantern-settle { 0% { transform: rotate(90deg); } 45% { transform: rotate(77deg); } 100% { transform: rotate(82deg); } }
+@keyframes sqbar-stride-l {
+  0%, 100% { transform: rotate(-34deg) translate(1px, -0.5px); }
+  25% { transform: rotate(0deg) translate(0, 0.5px); }
+  50% { transform: rotate(30deg) translate(-1px, -2px); }
+  75% { transform: rotate(0deg) translate(0, -3.5px); }
+}
+@keyframes sqbar-stride-r {
+  0%, 100% { transform: rotate(30deg) translate(-1px, -2px); }
+  25% { transform: rotate(0deg) translate(0, -3.5px); }
+  50% { transform: rotate(-34deg) translate(1px, -0.5px); }
+  75% { transform: rotate(0deg) translate(0, 0.5px); }
+}
 @keyframes sqbar-plume { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(9deg); } }
-@keyframes sqbar-cape { 0%, 100% { transform: skewX(-6deg); } 50% { transform: skewX(8deg) scaleY(1.04); } }
+@keyframes sqbar-cape { 0%, 100% { transform: skewX(-6deg); } 50% { transform: skewX(9deg) scaleY(1.04); } }
 @keyframes sqbar-contact { 0%, 100% { transform: scale(1.1, 1); opacity: 1; } 50% { transform: scale(0.72, 0.8); opacity: 0.5; } }
 @keyframes sqbar-crouch { to { transform: translateY(1px) scale(1.06, 0.92); } }
 @keyframes sqbar-settle { 0% { transform: scale(1.06, 0.92); } 45% { transform: scale(0.97, 1.04) translateY(-1px); } 100% { transform: none; } }
+@keyframes sqbar-settle-plume { 0% { transform: rotate(8deg); } 45% { transform: rotate(-5deg); } 100% { transform: rotate(0); } }
+@keyframes sqbar-settle-cape { 0% { transform: skewX(6deg); } 50% { transform: skewX(-4deg); } 100% { transform: none; } }
 @keyframes sqbar-flame { from { transform: scale(0.9, 1); opacity: 0.9; } to { transform: scale(1.05, 1.12); opacity: 1; } }
 @keyframes sqbar-flicker { 0%, 100% { filter: brightness(1); } 30% { filter: brightness(0.86); } 55% { filter: brightness(1.08); } 80% { filter: brightness(0.93); } }
 @keyframes sqbar-polish-arm { 0%, 100% { transform: rotate(-11deg); } 50% { transform: rotate(-14deg); } }
@@ -314,6 +421,12 @@
   100% { transform: translate(0px, -1px) rotate(-11deg); }
 }
 @keyframes sqbar-polish-head { 0%, 100% { transform: rotate(4deg) translateY(0.5px); } 50% { transform: rotate(7deg) translateY(1.5px); } }
+@keyframes sqbar-admire-perk {
+  0%, 100% { transform: none; }
+  14% { transform: translateY(1px) scale(1.04, 0.95); }
+  44% { transform: translateY(-6.5px) scale(0.97, 1.04); }
+  74% { transform: translateY(1px) scale(1.03, 0.96); }
+}
 @keyframes sqbar-shine {
   0%, 20% { transform: translateX(-20px) skewX(-20deg); opacity: 0; }
   35% { opacity: 0.72; }
@@ -325,12 +438,67 @@
   55% { opacity: 1; transform: scale(1.15) rotate(25deg); }
   75% { opacity: 0; transform: scale(0.4) rotate(45deg); }
 }
-@keyframes sqbar-scan { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-12deg); } 65% { transform: rotate(10deg); } }
+@keyframes sqbar-scan { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-10deg); } 65% { transform: rotate(9deg); } }
+@keyframes sqbar-face-scan {
+  0%, 100% { transform: none; }
+  30% { transform: translateX(-3.6px) scaleX(0.94); }
+  65% { transform: translateX(3.6px) scaleX(0.94); }
+}
+@keyframes sqbar-fin-scan {
+  0%, 100% { transform: none; }
+  30% { transform: translateX(2.2px); }
+  65% { transform: translateX(-2.2px); }
+}
+@keyframes sqbar-ear-l-scan {
+  0%, 100% { transform: none; }
+  30% { transform: translateX(1.5px) scale(0.9); }
+  65% { transform: translateX(-1.5px) scale(1.06); }
+}
+@keyframes sqbar-ear-r-scan {
+  0%, 100% { transform: none; }
+  30% { transform: translateX(1.5px) scale(1.06); }
+  65% { transform: translateX(-1.5px) scale(0.9); }
+}
 @keyframes sqbar-think-tilt { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(6deg) translateY(-1px); } }
-@keyframes sqbar-hello { 30% { transform: translateY(-5px) scale(0.97, 1.05); } 60% { transform: scale(1.05, 0.95); } }
+@keyframes sqbar-hello {
+  0%, 100% { transform: none; }
+  14% { transform: translateY(1px) scale(1.04, 0.95); }
+  44% { transform: translateY(-7px) scale(0.97, 1.04); }
+  74% { transform: translateY(1px) scale(1.04, 0.96); }
+}
 @keyframes sqbar-breathe { 0%, 100% { transform: translateY(2px) scale(1.03, 0.93); } 50% { transform: translateY(1.5px) scale(1.01, 0.96); } }
-@keyframes sqbar-stand { 0%, 100% { transform: rotate(-1deg); } 50% { transform: rotate(1.2deg) scale(1, 1.012); } }
+@keyframes sqbar-stand { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-0.8px) scale(1.016, 0.986); } }
+@keyframes sqbar-idle-tilt { 0%, 66%, 94%, 100% { transform: rotate(0deg); } 75%, 86% { transform: rotate(-3.2deg) translateY(0.4px); } }
+@keyframes sqbar-idle-face { 0%, 66%, 94%, 100% { transform: none; } 74%, 86% { transform: translateX(-2.2px) scaleX(0.97); } }
+@keyframes sqbar-idle-fin { 0%, 66%, 94%, 100% { transform: none; } 74%, 86% { transform: translateX(1.2px); } }
+@keyframes sqbar-idle-glance { 0%, 68%, 94%, 100% { transform: none; } 74%, 88% { transform: translateX(-1.6px); } }
 @keyframes sqbar-perk { to { transform: translateY(-1px) scale(1, 1.02); } }
+@keyframes sqbar-perk-plume { 0%, 100% { transform: rotate(0); } 45% { transform: rotate(12deg) scale(1.04); } }
+@keyframes sqbar-ready-hop {
+  0%, 100% { transform: none; }
+  14% { transform: translateY(1px) scale(1.05, 0.94); }
+  44% { transform: translateY(-7.5px) scale(0.97, 1.04); }
+  74% { transform: translateY(1px) scale(1.04, 0.95); }
+}
+@keyframes sqbar-startle-hop {
+  0%, 100% { transform: none; }
+  14% { transform: translateY(1px) scale(1.04, 0.95); }
+  44% { transform: translateY(-6px) scale(0.97, 1.04); }
+  74% { transform: translateY(1px) scale(1.03, 0.96); }
+}
+@keyframes sqbar-jump-legs-l {
+  0%, 14%, 72%, 100% { transform: none; }
+  44% { transform: rotate(-17deg) translateY(-1.5px); }
+}
+@keyframes sqbar-jump-legs-r {
+  0%, 14%, 72%, 100% { transform: none; }
+  44% { transform: rotate(17deg) translateY(-1.5px); }
+}
+@keyframes sqbar-jump-shadow {
+  0%, 100% { transform: none; }
+  14%, 74% { transform: scale(1.06); opacity: 0.9; }
+  44% { transform: scale(0.74); opacity: 0.44; }
+}
 
 /* Without motion he still dozes in a seated pose. */
 @media (prefers-reduced-motion: reduce) {

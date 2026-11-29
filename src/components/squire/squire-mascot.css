@@ -156,6 +156,10 @@
 .opsknight-squire .oksq-spark {
   fill: var(--oksq-accent);
 }
+.opsknight-squire .oksq-lantern-bounce {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
 .opsknight-squire[data-variant='avatar'] .oksq-body,
 .opsknight-squire[data-variant='avatar'] .oksq-shadow {
   display: none;
