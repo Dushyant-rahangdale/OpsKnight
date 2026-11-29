@@ -2,7 +2,7 @@ import 'server-only';
 
 import { createHash } from 'node:crypto';
 import { z } from 'zod/v3';
-import webpush from 'web-push';
+import { generateRequestDetails } from 'web-push';
 
 import { encrypt, decrypt } from '@/lib/encryption';
 import { assertSafeOutboundUrl, safeOutboundFetch } from '@/lib/network-security';
@@ -89,10 +89,10 @@ export class WebPushProviderError extends Error {
 export async function sendWebPushSafely(
   subscription: StoredWebPushSubscription,
   payload: string,
-  options: Parameters<typeof webpush.generateRequestDetails>[2]
+  options: Parameters<typeof generateRequestDetails>[2]
 ): Promise<void> {
   const safeEndpoint = await assertSafeOutboundUrl(subscription.endpoint, { requireHttps: true });
-  const details = webpush.generateRequestDetails(
+  const details = generateRequestDetails(
     { ...subscription, endpoint: safeEndpoint.toString() },
     payload,
     options
