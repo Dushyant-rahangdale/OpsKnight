@@ -25,6 +25,8 @@ import { Users, Calendar, Flame, ShieldCheck } from 'lucide-react';
 import ConnectedChatOpsAccounts from '@/components/settings/ConnectedChatOpsAccounts';
 import { requirePageAccess } from '@/lib/access/server';
 import AlertsContactCard from '@/components/settings/AlertsContactCard';
+import NotificationRulesForm from '@/components/settings/NotificationRulesForm';
+import { readNotificationRules } from '@/lib/notifications/rules';
 import { getAppUrl } from '@/lib/app-url';
 import {
   alertsContactHash,
@@ -177,6 +179,8 @@ export default async function ProfileSettingsPage({ searchParams }: ProfileSetti
         }
       : null;
 
+  const notificationRules = user?.id ? await readNotificationRules(user.id) : null;
+
   // Centralized SLA Metrics Calculation for Current User (Last 30 Days)
   const actor = user?.id ? await getCurrentAuthorizationActor() : null;
   const slaMetrics =
@@ -297,6 +301,7 @@ export default async function ProfileSettingsPage({ searchParams }: ProfileSetti
               slackEnabled={user?.slackNotificationsEnabled ?? false}
               slackDm={slackDm}
             />
+            {notificationRules && <NotificationRulesForm view={notificationRules} />}
             {alertsContact && (
               <AlertsContactCard {...alertsContact} downloadUrl="/api/alerts-contact" />
             )}
