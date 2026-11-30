@@ -17,12 +17,14 @@ let mockOpenOptions: { serviceId?: string; templateId?: string } | null = null;
 const mockToastWarning = vi.fn();
 const mockToastError = vi.fn();
 const mockToastSuccess = vi.fn();
+const mockToastInfo = vi.fn();
 
 vi.mock('@/lib/toast', () => ({
   notify: {
     warning: (...args: unknown[]) => mockToastWarning(...args),
     error: (...args: unknown[]) => mockToastError(...args),
     success: (...args: unknown[]) => mockToastSuccess(...args),
+    info: (...args: unknown[]) => mockToastInfo(...args),
   },
 }));
 
@@ -399,6 +401,21 @@ describe('CreateIncidentModal', () => {
       expect(mockCreateIncident).toHaveBeenCalled();
       const formData = mockCreateIncident.mock.calls[0][0] as FormData;
       expect(formData.get('customField_cf-env')).toBe('Production');
+    });
+  });
+
+  it('tells the user when the report merged into an existing incident', async () => {
+    mockOpenOptions = { serviceId: 'srv-checkout' };
+    mockCreateIncident.mockResolvedValueOnce({ id: 'inc-old', outcome: 'MERGED' });
+    render(<CreateIncidentModal />);
+    const titleInput = await screen.findByPlaceholderText(
+      /Primary database connection pool exhausted/i
+    );
+    fireEvent.change(titleInput, { target: { value: 'Checkout is down' } });
+    fireEvent.click(await screen.findByRole('button', { name: /^create incident$/i }));
+    await waitFor(() => {
+      expect(mockToastInfo).toHaveBeenCalledWith('Report merged into the existing incident');
+      expect(mockPush).toHaveBeenCalledWith('/incidents/inc-old');
     });
   });
 
