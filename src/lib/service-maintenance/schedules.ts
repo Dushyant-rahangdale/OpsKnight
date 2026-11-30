@@ -43,7 +43,15 @@ export const MAINTENANCE_SCHEDULE_LIMITS = {
 // per-tick batch; it resets when scheduler leadership moves, which only costs a retry.
 const failedUntil = new Map<string, number>();
 
-const dateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a YYYY-MM-DD date.');
+const isRealDate = (key: string) => {
+  const at = new Date(`${key}T00:00:00Z`);
+  return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(key);
+};
+const dateKey = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a YYYY-MM-DD date.')
+  // Date.UTC would silently roll 2026-02-31 over into March.
+  .refine(isRealDate, 'Use a real calendar date.');
 
 const fields = {
   title: z.string().trim().min(1).max(200),
