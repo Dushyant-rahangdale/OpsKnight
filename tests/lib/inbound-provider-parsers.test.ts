@@ -207,6 +207,14 @@ describe('gen-1 provider parsing', () => {
     expect(resolved[0]).toMatchObject({ event_action: 'resolve', dedup_key: 'grafana-fp-a' });
   });
 
+  it('Grafana legacy pending and paused states open nothing', () => {
+    expect(transformGrafanaToEvents({ ruleId: 7, ruleName: 'cpu', state: 'pending' })).toEqual([]);
+    expect(transformGrafanaToEvents({ ruleId: 7, ruleName: 'cpu', state: 'paused' })).toEqual([]);
+    expect(
+      transformGrafanaToEvents({ ruleId: 7, ruleName: 'cpu', state: 'alerting' })
+    ).toHaveLength(1);
+  });
+
   it('Grafana simple webhook: title, grouping and severity come from the message text', () => {
     // Real payload shape: no title/ruleName/ruleId, everything inside `message`.
     const message = (alertname: string, status: string) =>

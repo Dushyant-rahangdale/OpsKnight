@@ -103,6 +103,8 @@ export function transformGrafanaToEvent(
   // state/title next to alerts[], so a non-empty alerts[] always takes the per-alert path.
   const hasAlerts = Array.isArray(payload.alerts) && payload.alerts.length > 0;
   if (!hasAlerts && (payload.state !== undefined || payload.ruleName)) {
+    // 'pending' is still inside the rule's pending period and 'paused' is a disabled rule: neither fires.
+    if (payload.state === 'pending' || payload.state === 'paused') return [];
     const isResolved = payload.state === 'ok';
     const parsed = parseGrafanaMessage(payload.message);
     const alertName = parsed.labels.alertname;
