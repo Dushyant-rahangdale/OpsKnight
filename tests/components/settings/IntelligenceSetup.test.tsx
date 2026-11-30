@@ -194,7 +194,7 @@ describe('IntelligenceSetupChecklist (setup status)', () => {
       <IntelligenceSetupChecklist state={watching} canManage={false} readiness={evidence(64)} />
     );
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.getByText(/Watched/)).toBeInTheDocument();
+    expect(screen.getByText(/alerts watched/)).toBeInTheDocument();
   });
 
   it('stays on screen when everything is on, with the stage and what is on', () => {

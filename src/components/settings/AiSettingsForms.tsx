@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useId, useState } from 'react';
+import { useActionState, useId, useRef, useState } from 'react';
 import {
   deleteAiProviderAction,
   saveAiProviderAction,
@@ -19,7 +19,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/shadcn/alert-dialog';
+import { ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
+import ConfirmButton from '@/components/ui/ConfirmButton';
+import { SettingsSection } from '@/components/settings/layout/SettingsSection';
 import DeleteConfirmDialog from '@/components/ui/DeleteConfirmDialog';
 import { AI_SETTINGS_BOUNDS, type SquireLauncherStyle } from '@/lib/intelligence/ai/contract';
 import SquireAppearancePreview from '@/components/squire/SquireAppearancePreview';
@@ -202,6 +205,54 @@ type SettingsValues = {
   revision: number;
 };
 
+/** Extended assistant actions: turning it on asks first (ConfirmButton); turning it off never does. */
+function ExtendedActionsToggle({ defaultOn, disabled }: { defaultOn: boolean; disabled: boolean }) {
+  const [on, setOnState] = useState(defaultOn);
+  const box = useRef<HTMLDivElement>(null);
+  // A button is not a form field: tell the form (and its unsaved-changes notice) that something changed.
+  const setOn = (next: boolean) => {
+    setOnState(next);
+    box.current?.closest('form')?.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  return (
+    <div ref={box} className="space-y-2">
+      {on && <input type="hidden" name="squireExtendedActions" value="on" />}
+      <p className="text-sm font-medium">
+        Extended assistant actions: {on ? 'on' : 'off'}
+        <span className="block text-xs font-normal text-muted-foreground">
+          Lets the assistant propose escalating, changing urgency, snoozing, removing related links,
+          adding watchers, creating a Jira issue, drafting and publishing a status update, and
+          running a bound runbook. Every action is a card the person must confirm, runs under their
+          own permissions, and is audited. Runbook approval steps still apply.
+        </span>
+      </p>
+      {on ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 sm:min-h-10"
+          disabled={disabled}
+          onClick={() => setOn(false)}
+        >
+          Turn off extended actions
+        </Button>
+      ) : (
+        <ConfirmButton
+          variant="outline"
+          className="min-h-11 sm:min-h-10"
+          disabled={disabled}
+          title="Let the assistant propose changes?"
+          description="The assistant will be able to propose escalating, changing urgency, snoozing and publishing status updates. Nothing happens until the person confirms the card, and it runs under their own permissions and is recorded."
+          confirmLabel="Turn on"
+          onConfirm={() => setOn(true)}
+        >
+          Turn on extended actions
+        </ConfirmButton>
+      )}
+    </div>
+  );
+}
+
 export function AiSettingsForm({
   settings,
   canManage,
@@ -219,7 +270,7 @@ export function AiSettingsForm({
   return (
     <form
       action={action}
-      className="space-y-4 py-4"
+      className="space-y-6"
       onChange={event => {
         const input = event.target;
         if (!(input instanceof HTMLInputElement)) return;
@@ -229,17 +280,23 @@ export function AiSettingsForm({
       }}
     >
       <input type="hidden" name="expectedRevision" value={settings.revision} />
+      <SettingsSection
+        id="assistant"
+        title="Assistant"
+        description="Its name and where people find it. Both switches below start differently: AI starts off, showing the assistant starts on."
+        contentClassName="space-y-4 py-4"
+      >
       <Check
         name="enabled"
         label="Enable AI"
-        help="Lets the assistant use a language model from the providers below. Off by default; nothing leaves your environment while it is off."
+        help="Lets the assistant use a language model from the providers below. Starts off: nothing leaves your environment until you turn it on and add a model."
         defaultChecked={settings.enabled}
         disabled={disabled}
       />
       <Check
         name="squireEnabled"
         label="Show the assistant"
-        help="On by default. Shows the assistant to signed-in users; without AI it answers from your incident data."
+        help="Shown by default (this one starts on). Without AI it answers from your incident data."
         defaultChecked={settings.squireEnabled}
         disabled={disabled}
       />
@@ -269,13 +326,19 @@ export function AiSettingsForm({
         disabled={disabled}
       />
       <SquireAppearancePreview name={preview.name} animated={preview.animated} />
-      <Check
-        name="allowExternalFallback"
-        label="Allow fallback from self-hosted to external providers"
-        help="Off keeps data on your own infrastructure when a self-hosted model is down; the assistant then answers without AI."
-        defaultChecked={settings.allowExternalFallback}
-        disabled={disabled}
-      />
+      </SettingsSection>
+
+      <SettingsSection
+        id="safety-limits"
+        title="Safety and limits"
+        description="What a model may see and how much it may spend."
+        contentClassName="space-y-4 py-4"
+      >
+        <p className="text-sm text-muted-foreground">
+          Each model has its own data limit, set where you add it: Internal models may see incident
+          titles and operational data; Personal models may also see incident text, notes and names.
+          Nothing above a model&apos;s limit is ever sent to it.
+        </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
           name="requestsPerMinutePerUser"
@@ -341,29 +404,6 @@ export function AiSettingsForm({
           required
         />
       </div>
-      <Field
-        name="allowedDataRegions"
-        label="Allowed data regions (optional)"
-        help="Comma-separated, for example eu, eu-west. When set, only providers tagged with one of these regions are used. Leave blank to allow any."
-        defaultValue={settings.allowedDataRegions.join(', ')}
-        disabled={disabled}
-      />
-      <Check
-        name="embeddingsEnabled"
-        label="Semantic search for similar incidents"
-        help="Sends masked incident titles (numbers and identifiers removed) to a provider with an embedding model, to find similar incidents by meaning, not just wording. Vectors follow fingerprint retention."
-        defaultChecked={settings.embeddingsEnabled}
-        disabled={disabled}
-      />
-      {/* Marks that this form carries the switch, so an unchecked box means "off" rather than "keep". */}
-      <input type="hidden" name="resultCachePresent" value="1" />
-      <Check
-        name="resultCacheEnabled"
-        label="Reuse answers for unchanged facts"
-        help="When a summary, postmortem draft, briefing or handoff is requested again and nothing it reads has changed, the earlier answer is reused and no tokens are spent. Answers are encrypted, kept for up to 24 hours, never shared across teams or data classes, and dropped when a prompt changes."
-        defaultChecked={settings.resultCacheEnabled ?? false}
-        disabled={disabled}
-      />
       <input type="hidden" name="spendControlsPresent" value="1" />
       <Check
         name="spendControlsEnabled"
@@ -396,6 +436,51 @@ export function AiSettingsForm({
           required
         />
       </div>
+      {/* Marks that this form carries the switch, so an unchecked box means "off" rather than "keep". */}
+      <input type="hidden" name="squireExtendedActionsPresent" value="1" />
+      <ExtendedActionsToggle defaultOn={settings.squireExtendedActions ?? false} disabled={disabled} />
+      </SettingsSection>
+
+      <SettingsSection id="advanced" title="Advanced" contentClassName="py-2">
+        <details className="group/adv">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <ChevronRight
+              className="h-4 w-4 text-muted-foreground transition-transform duration-150 group-open/adv:rotate-90 motion-reduce:transition-none"
+              aria-hidden="true"
+            />
+            Fallback, regions, search, caching, history and other surfaces
+          </summary>
+          <div className="space-y-4 pb-4 pt-2">
+      <Check
+        name="allowExternalFallback"
+        label="Allow fallback from self-hosted to external providers"
+        help="Off keeps data on your own infrastructure when a self-hosted model is down; the assistant then answers without AI."
+        defaultChecked={settings.allowExternalFallback}
+        disabled={disabled}
+      />
+      <Field
+        name="allowedDataRegions"
+        label="Allowed data regions (optional)"
+        help="Comma-separated, for example eu, eu-west. When set, only providers tagged with one of these regions are used. Leave blank to allow any."
+        defaultValue={settings.allowedDataRegions.join(', ')}
+        disabled={disabled}
+      />
+      <Check
+        name="embeddingsEnabled"
+        label="Semantic search for similar incidents"
+        help="Sends masked incident titles (numbers and identifiers removed) to a provider with an embedding model, to find similar incidents by meaning, not just wording. Vectors follow fingerprint retention."
+        defaultChecked={settings.embeddingsEnabled}
+        disabled={disabled}
+      />
+      {/* Marks that this form carries the switch, so an unchecked box means "off" rather than "keep". */}
+      <input type="hidden" name="resultCachePresent" value="1" />
+      <Check
+        name="resultCacheEnabled"
+        label="Reuse answers for unchanged facts"
+        help="When a summary, postmortem draft, briefing or handoff is requested again and nothing it reads has changed, the earlier answer is reused and no tokens are spent. Answers are encrypted, kept for up to 24 hours, never shared across teams or data classes, and dropped when a prompt changes."
+        defaultChecked={settings.resultCacheEnabled ?? false}
+        disabled={disabled}
+      />
       <Check
         name="squireHistoryEnabled"
         label="Let people save assistant conversations"
@@ -412,21 +497,6 @@ export function AiSettingsForm({
         defaultValue={settings.squireHistoryRetentionDays}
         disabled={disabled}
         required
-      />
-      {/* Marks that this form carries the switch, so an unchecked box means "off" rather than "keep". */}
-      <input type="hidden" name="squireExtendedActionsPresent" value="1" />
-      <Check
-        name="squireExtendedActions"
-        label="Extended assistant actions"
-        help="Lets the assistant propose escalating, changing urgency, snoozing, removing related links, adding watchers, creating a Jira issue, drafting and publishing a status update, and running a bound runbook. Every action is a card the person must confirm, runs under their own permissions, and is audited. Runbook approval steps still apply."
-        defaultChecked={settings.squireExtendedActions ?? false}
-        disabled={disabled}
-        confirmOn={{
-          title: 'Let the assistant propose changes?',
-          description:
-            'The assistant will be able to propose escalating, changing urgency, snoozing and publishing status updates. Nothing happens until the person confirms the card, and it runs under their own permissions and is recorded.',
-          confirmLabel: 'Turn on',
-        }}
       />
       <fieldset className="space-y-3 rounded-md border border-border p-3">
         <legend className="px-1 text-sm font-medium">Assistant outside the web app</legend>
@@ -453,6 +523,10 @@ export function AiSettingsForm({
           disabled={disabled}
         />
       </fieldset>
+          </div>
+        </details>
+      </SettingsSection>
+
       <div className="flex items-center gap-3">
         {canManage && (
           <Button type="submit" disabled={pending}>

@@ -108,7 +108,7 @@ export default async function IntelligenceAssistantPage({
               aria-hidden="true"
               className={cn(
                 'h-1.5 w-1.5 rounded-full',
-                toneClasses(settings.enabled ? 'ok' : 'neutral').solid
+                toneClasses(settings.enabled && hasModel ? 'ok' : 'neutral').solid
               )}
             />
             {aiBadge}
@@ -139,12 +139,30 @@ export default async function IntelligenceAssistantPage({
         {`Configure ${settings.squireName}, the in-app assistant, and the models behind it.`}
       </IntelligenceGroupHeader>
       {!canManage && <ViewOnlyNotice what="Intelligence settings" />}
+      <nav aria-label="On this page" className="flex flex-wrap gap-2 text-sm">
+        {[
+          ['ai-model', 'AI model'],
+          ['assistant', 'Assistant'],
+          ['safety-limits', 'Safety and limits'],
+          ['advanced', 'Advanced'],
+        ].map(([id, label]) => (
+          <a
+            key={id}
+            href={`#${id}`}
+            className="inline-flex min-h-11 items-center rounded-md border border-border px-3 font-medium text-foreground hover:bg-muted/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10"
+          >
+            {label}
+          </a>
+        ))}
+      </nav>
 
       <SettingsSection
-        id="providers"
-        title="Providers"
+        id="ai-model"
+        title="AI model"
         description="The AI models Squire can use, tried in order. Add one to turn on summaries and written answers. Each has its own limit on what it may read."
       >
+        {/* Kept so existing #providers links still land here. */}
+        <span id="providers" className="block scroll-mt-24" />
         {personalNotice}
         {providers && providers.length > 0 ? (
           <ul className="my-4 divide-y divide-border overflow-hidden rounded-lg border border-border">
@@ -178,12 +196,16 @@ export default async function IntelligenceAssistantPage({
                     <ProviderForm provider={provider} canManage={canManage} />
                     {canManage && (
                       <div className="flex flex-wrap items-center gap-3">
-                        <TestProviderButton id={provider.id} name={provider.name} />
                         <DeleteProviderButton id={provider.id} name={provider.name} />
                       </div>
                     )}
                   </div>
                 </details>
+                {canManage && (
+                  <div className="border-t border-border px-3 py-2">
+                    <TestProviderButton id={provider.id} name={provider.name} />
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -213,14 +235,7 @@ export default async function IntelligenceAssistantPage({
         )}
       </SettingsSection>
 
-      <SettingsSection
-        id="assistant"
-        title="Assistant"
-        description="Squire is shown by default and answers from your incident data. Turn on AI, with a model added above, to let it write summaries and answer in full sentences."
-      >
-        {personalNotice}
-        <AiSettingsForm settings={settings} canManage={canManage} />
-      </SettingsSection>
+      <AiSettingsForm settings={settings} canManage={canManage} />
 
       <SettingsSection
         id="model-routing"

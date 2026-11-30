@@ -217,6 +217,7 @@ export default function SquireLauncher({
   history = null,
   fullscreen = false,
   canManageAi = false,
+  askText,
   pinBriefing = false,
   shifts = NO_SHIFTS,
   counts = null,
@@ -234,6 +235,8 @@ export default function SquireLauncher({
   fullscreen?: boolean;
   /** The person may change AI settings; limit and disabled notices then link to them. */
   canManageAi?: boolean;
+  /** Who to ask when AI is off and the person cannot manage it. */
+  askText?: string;
   /** Pin the incident briefing above a conversation about an incident (loaded from the briefing API). */
   pinBriefing?: boolean;
   /** The person's upcoming on-call shifts (from the status bar), for heads-ups in Squire's speech bubble. */
@@ -1506,6 +1509,7 @@ export default function SquireLauncher({
               rateLimit={rateLimit}
               reason={policyReason}
               canManageAi={canManageAi}
+              askText={askText}
               canRetry={canRetry}
               onRetry={retryLatest}
             />
