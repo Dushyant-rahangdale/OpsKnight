@@ -12,6 +12,8 @@ import { PROACTIVE_SCAN_SUBJECT, runProactiveJob, scanProactiveWork } from './pr
 import { isVerificationSubject, runVerificationJob } from './proactive-verification';
 import { squireKnowledgeEnabled } from './settings';
 import { KNOWLEDGE_SUBJECT, syncKnowledgePass } from './sync';
+import { scanAutoInvestigations } from '../auto-investigation/scan';
+import { autoInvestigationConfigured } from '../auto-investigation/policy';
 
 type Handler = (
   item: ClaimedWorkItem,
@@ -32,6 +34,8 @@ export const SQUIRE_MEMORY_HANDLERS: Partial<Record<WorkKind, Handler>> = {
   },
   [WORK_KINDS.SQUIRE_PROACTIVE_SCAN]: async (_item, { settings }) => {
     await scanProactiveWork(settings);
+    // Auto-investigation's safety net: missed starts, raised urgency or priority, re-assessments.
+    await scanAutoInvestigations(settings);
   },
   [WORK_KINDS.SQUIRE_PROACTIVE]: async (item, { settings, signal }) => {
     // Fix checks are scheduled by a person's confirmed resolve or runbook, not by a service opt-in.
@@ -82,7 +86,7 @@ export async function scheduleSquireMemoryWork(
       },
       select: { serviceId: true },
     });
-    if (anyOptedIn)
+    if (anyOptedIn || (await autoInvestigationConfigured()))
       due.push({ kind: WORK_KINDS.SQUIRE_PROACTIVE_SCAN, subjectKey: PROACTIVE_SCAN_SUBJECT });
   }
   if (due.length) await enqueueWorkItems(due);

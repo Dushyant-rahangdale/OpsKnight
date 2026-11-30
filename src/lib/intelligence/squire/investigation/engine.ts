@@ -206,17 +206,22 @@ const DIAGNOSIS_RULES = [
 /**
  * The reads every investigation starts with, so the first step needs no planner call: the incident and its
  * alerts, recent changes, and application errors when an error tracker is connected. Metrics and logs need a
- * query, so the planner writes those.
+ * query, so the planner writes those. With `evidence`, the incident's telemetry evidence pack too (mapped
+ * metrics, logs and traces an auto-investigation already gathered), so the planner starts from facts.
  */
 export function standardFirstReads(
   toolNames: readonly string[],
-  incidentId: string | undefined
+  incidentId: string | undefined,
+  options: { evidence?: boolean } = {}
 ): Array<{ tool: string; input: Record<string, unknown> }> {
   const reads = [
     ...(incidentId
       ? [
           { tool: 'get_incident', input: { id: incidentId } },
           { tool: 'list_alerts', input: { id: incidentId } },
+          ...(options.evidence
+            ? [{ tool: 'get_telemetry_evidence', input: { id: incidentId } }]
+            : []),
         ]
       : []),
     { tool: 'get_recent_changes', input: { hours: 6 } },

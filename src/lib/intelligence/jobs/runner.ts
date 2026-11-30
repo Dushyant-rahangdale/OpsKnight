@@ -49,6 +49,8 @@ import { sweepBackgroundTurns } from '../conversations/background';
 import { evaluateMetricTemplate } from '../metric-anomaly/evaluate';
 import { scheduleMetricEvaluationsIfDue } from '../metric-anomaly/service';
 import { evaluateSloPolicy } from '@/lib/slo/burn-alerts/evaluate';
+import { AUTO_INVESTIGATION_BUDGET_MS, runAutoInvestigation } from '../auto-investigation/run';
+import { shouldEvaluateIncident } from '../auto-investigation/scan';
 import { scheduleSloEvaluationsIfDue } from '@/lib/slo/burn-alerts/service';
 import { SLO_ALERT_BOUNDS } from '@/lib/slo/burn-alerts/contract';
 import {
@@ -121,7 +123,7 @@ export const DEFAULT_HANDLERS: WorkHandlers = {
     await withDbBudget(settings, async tx => {
       const incident = await tx.incident.findUnique({
         where: { id: item.subjectKey },
-        select: { serviceId: true },
+        select: { serviceId: true, createdAt: true },
       });
       if (!incident) return;
       const policy = await resolveEffectivePolicy(incident.serviceId);
@@ -149,6 +151,10 @@ export const DEFAULT_HANDLERS: WorkHandlers = {
       }
       if (policy.definition.response.enabled) {
         next.push({ kind: WORK_KINDS.ANALYZE_RESPONSE, subjectKey: item.subjectKey });
+      }
+      // Squire auto-investigation starts here, event-driven, once a policy is configured (see scan.ts).
+      if (await shouldEvaluateIncident(incident.createdAt)) {
+        next.push({ kind: WORK_KINDS.AUTO_INVESTIGATION, subjectKey: item.subjectKey });
       }
       await enqueueWorkItems(next, tx);
     });
@@ -240,6 +246,10 @@ export const DEFAULT_HANDLERS: WorkHandlers = {
   [WORK_KINDS.NOISE_SWEEP]: async (item, { settings, signal }) => {
     await runNoiseSweep(item, settings, signal);
   },
+  // Squire auto-investigation (policy, evidence, AI tiers, delivery): one incident per item.
+  [WORK_KINDS.AUTO_INVESTIGATION]: async (item, { settings, signal }) => {
+    await runAutoInvestigation(item, settings, signal);
+  },
 };
 
 const SEMANTIC_SUBJECT = 'pending';
@@ -256,6 +266,8 @@ const KIND_MIN_BUDGET_MS: Partial<Record<WorkKind, number>> = {
   [WORK_KINDS.SQUIRE_PROACTIVE]: 120_000,
   [WORK_KINDS.EVALUATE_METRIC_TEMPLATE]: METRIC_EVALUATION_BUDGET_MS,
   [WORK_KINDS.EVALUATE_SLO_POLICY]: SLO_ALERT_BOUNDS.evaluationBudgetMs,
+  // Evidence reads, then an optional summary and a bounded investigation (which concludes in time).
+  [WORK_KINDS.AUTO_INVESTIGATION]: AUTO_INVESTIGATION_BUDGET_MS,
 };
 
 export function workBudgetMs(

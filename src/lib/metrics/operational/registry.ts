@@ -304,6 +304,14 @@ export const OPERATIONAL_METRICS = [
     estimatedMaxSeries: 10,
   },
   {
+    name: 'opsknight_squire_auto_investigations_total',
+    help: 'Squire auto-investigation decisions by policy mode, depth run and bounded outcome',
+    kind: 'counter',
+    labels: ['mode', 'depth', 'outcome'],
+    scope: 'counter',
+    estimatedMaxSeries: 60,
+  },
+  {
     name: 'opsknight_intelligence_metric_evaluations_total',
     help: 'Metric anomaly template evaluations by outcome (OK, NO_DATA, THIN_BASELINE, CONNECTOR_ERROR and scope problems)',
     kind: 'counter',

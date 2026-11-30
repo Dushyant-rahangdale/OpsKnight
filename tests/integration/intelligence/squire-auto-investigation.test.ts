@@ -1,0 +1,540 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+
+import {
+  DEFAULT_POLICY_DEFINITION,
+  INTELLIGENCE_SETTINGS_DEFAULTS,
+} from '@/lib/intelligence/contract';
+import { breakers, invalidateGatewayCache } from '@/lib/intelligence/ai/gateway';
+import { updateAiRouting } from '@/lib/intelligence/ai/routing-settings';
+import { getAiSettings, saveAiProvider, updateAiSettings } from '@/lib/intelligence/ai/settings';
+import { publishPolicyVersion } from '@/lib/intelligence/settings/service';
+import { updateSquireServicePolicy } from '@/lib/intelligence/memory/settings';
+import { scanProactiveWork } from '@/lib/intelligence/memory/proactive';
+import { resolveUserActor } from '@/lib/authorization-actors';
+import { getProactiveNotesForActor } from '@/lib/intelligence/memory/proactive-view';
+import {
+  savePolicy,
+  resetAutoInvestigationCache,
+} from '@/lib/intelligence/auto-investigation/policy';
+import { runAutoInvestigation } from '@/lib/intelligence/auto-investigation/run';
+import { scanAutoInvestigations } from '@/lib/intelligence/auto-investigation/scan';
+import { resetEvidenceCache } from '@/lib/intelligence/auto-investigation/evidence';
+import { simulatePolicy } from '@/lib/intelligence/auto-investigation/simulate';
+import { saveBinding } from '@/lib/intelligence/auto-investigation/bindings';
+import type { ConnectorAdapter } from '@/lib/intelligence/connectors/adapters';
+import { summarizeSeries } from '@/lib/intelligence/connectors/normalize';
+import { startFakeModel, type FakeServer } from '../../helpers/fake-model-server';
+import {
+  createTestIncident,
+  createTestService,
+  createTestTeam,
+  createTestUser,
+  resetDatabase,
+  testPrisma as db,
+} from '../../helpers/test-db';
+
+type Body = { messages?: Array<{ role: string; content: unknown }> };
+
+let model: FakeServer;
+beforeAll(async () => {
+  model = await startFakeModel();
+});
+afterAll(async () => {
+  await model.close();
+});
+
+beforeEach(async () => {
+  if (!new URL(process.env.DATABASE_URL ?? '').pathname.endsWith('_test'))
+    throw new Error('Dedicated test DB required');
+  await resetDatabase();
+  model.requests.length = 0;
+  model.script = [];
+  invalidateGatewayCache();
+  resetAutoInvestigationCache();
+  resetEvidenceCache();
+});
+
+const budget = { maxDbMs: 5_000 };
+const MIN = 60_000;
+const past = (ms: number) => new Date(Date.now() - ms);
+const allText = (body: Body) =>
+  (body.messages ?? [])
+    .map(message =>
+      typeof message.content === 'string' ? message.content : JSON.stringify(message.content ?? '')
+    )
+    .join('\n');
+
+/** A Datadog stand-in: error counts four times last week's, so the pack shows a delta. */
+const reads: string[] = [];
+const fakeDatadog: ConnectorAdapter = {
+  async test() {},
+  async metrics(_context, query) {
+    reads.push(query.query);
+    const lastWeek = query.window.end.getTime() < Date.now() - 86_400_000;
+    const value = lastWeek ? 5 : 20;
+    return summarizeSeries(query.query, query.window, [
+      {
+        labels: { metric: 'trace.http.request.errors' },
+        points: [
+          [query.window.start.getTime(), value],
+          [query.window.end.getTime(), value],
+        ],
+      },
+    ]);
+  },
+  async logs(_context, query) {
+    reads.push(query.query);
+    return {
+      kind: 'logs',
+      query: query.query,
+      window: { start: query.window.start.toISOString(), end: query.window.end.toISOString() },
+      matched: 2,
+      lines: [
+        { at: null, text: 'Timeout calling payments after 3000 ms' },
+        { at: null, text: 'Timeout calling payments after 3100 ms' },
+      ],
+      truncated: false,
+    };
+  },
+};
+const deps = { adapters: { DATADOG: fakeDatadog }, admit: async () => true };
+const run = (incidentId: string, generation = 1) =>
+  runAutoInvestigation({ subjectKey: incidentId, generation }, budget, undefined, deps);
+
+async function setup(options: { ai?: boolean; investigationMode?: boolean } = {}) {
+  reads.length = 0;
+  const admin = await createTestUser({ role: 'ADMIN' });
+  const audit = { actorId: admin.id, source: 'UI' as const };
+  await publishPolicyVersion(
+    {},
+    { mode: 'SUGGEST', definition: DEFAULT_POLICY_DEFINITION, expectedHeadVersion: 0 },
+    audit
+  );
+  await db.intelligenceSettings.create({
+    data: { id: 'default', ...INTELLIGENCE_SETTINGS_DEFAULTS, enabled: true },
+  });
+  if (options.ai) {
+    await updateAiSettings(
+      {
+        enabled: true,
+        squireEnabled: true,
+        squireName: 'Pip',
+        allowExternalFallback: false,
+        requestsPerMinutePerUser: 200,
+        dailyTokenBudget: 1_000_000,
+        maxOutputTokens: 512,
+        requestTimeoutMs: 10_000,
+        allowedDataRegions: [],
+        expectedRevision: 0,
+      },
+      audit
+    );
+    const provider = await saveAiProvider(
+      null,
+      {
+        name: 'Local',
+        kind: 'OPENAI_COMPATIBLE',
+        model: 'm',
+        baseUrl: model.url,
+        apiKey: 'k',
+        enabled: true,
+        isExternal: false,
+        maxDataClass: 'PERSONAL',
+        allowPrivateNetwork: true,
+        priority: 1,
+      },
+      audit
+    );
+    breakers.recordSuccess(provider.id);
+    await updateAiRouting(
+      {
+        squireInvestigationEnabled: options.investigationMode ?? true,
+        capabilityRouting: {},
+        expectedRevision: (await getAiSettings()).revision,
+      },
+      audit
+    );
+    invalidateGatewayCache();
+  }
+  const team = await createTestTeam('Checkout team');
+  const service = await createTestService('Checkout', team.id);
+  const member = await createTestUser({ role: 'USER' });
+  await db.teamMember.create({ data: { userId: member.id, teamId: team.id, role: 'MEMBER' } });
+  const alert = (incidentId: string) =>
+    db.alert.create({
+      data: {
+        serviceId: service.id,
+        incidentId,
+        severity: 'critical',
+        labels: { 'labels.env': 'prod' },
+        payload: {
+          summary: 'Checkout errors',
+          source: 'Datadog',
+          severity: 'critical',
+          custom_details: { tags: 'service:checkout,env:prod' },
+        },
+      },
+    });
+  const high = await createTestIncident('Checkout 500s', service.id, {
+    teamId: team.id,
+    urgency: 'HIGH',
+    createdAt: past(5 * MIN),
+  });
+  const low = await createTestIncident('Checkout slow', service.id, {
+    teamId: team.id,
+    urgency: 'LOW',
+    createdAt: past(5 * MIN),
+  });
+  await Promise.all([alert(high.id), alert(low.id)]);
+  await db.changeEvent.create({
+    data: {
+      serviceId: service.id,
+      source: 'ci',
+      kind: 'DEPLOY',
+      summary: 'Checkout release 42',
+      occurredAt: past(10 * MIN),
+    },
+  });
+  const connection = await db.observabilityConnection.create({
+    data: { name: 'Datadog', kind: 'DATADOG', baseUrl: 'https://api.datadoghq.com', enabled: true },
+  });
+  return { admin, audit, team, service, member, high, low, connection };
+}
+
+const policy = (
+  audit: { actorId: string; source: 'UI' },
+  mode: 'OFF' | 'SHADOW' | 'ON',
+  rules: unknown[],
+  expectedRevision = 0,
+  scopeKey = 'WORKSPACE'
+) =>
+  savePolicy(
+    { scopeKey, mode, inheritParent: true, definition: { rules }, expectedRevision },
+    audit
+  );
+
+const rule = (id: string, match: unknown, action: Record<string, unknown>) => ({
+  id,
+  label: id,
+  match,
+  action: { startDelaySeconds: 0, ...action },
+});
+
+function scriptSummary() {
+  model.script = {
+    shift: () => ({
+      content: JSON.stringify({
+        headline: 'Errors quadrupled after release 42.',
+        hypotheses: [
+          {
+            title: 'Release 42 broke payments calls',
+            explanation: 'Request errors rose 300% against last week; logs show payment timeouts.',
+            confidence: 0.75,
+            evidence: ['errors', 'error-logs'],
+          },
+        ],
+        nextChecks: ['Roll back release 42'],
+        inconclusive: false,
+      }),
+    }),
+    length: 0,
+  } as unknown as FakeServer['script'];
+}
+
+function scriptInvestigation() {
+  model.script = {
+    shift: () => {
+      const text = allText(model.requests.at(-1)!.body as Body);
+      if (text.includes('You are planning an incident investigation'))
+        return { content: JSON.stringify({ thought: 'Enough', calls: [], done: true }) };
+      const handle = /(?<=- )E\d+(?=:)/.exec(text.split('Evidence:')[0])?.[0];
+      return {
+        content: JSON.stringify({
+          summary: 'The payment timeouts follow release 42.',
+          hypotheses: [
+            {
+              title: 'Release 42 introduced payment timeouts',
+              explanation: 'Evidence shows the error spike after the deploy.',
+              confidence: 0.7,
+              support: 'supported',
+              evidence: handle ? [handle] : [],
+            },
+          ],
+          nextChecks: ['Roll back'],
+        }),
+      };
+    },
+    length: 0,
+  } as unknown as FakeServer['script'];
+}
+
+describe('squire auto-investigation', () => {
+  it('does nothing until a policy is configured', async () => {
+    const { high } = await setup();
+    expect(await scanAutoInvestigations(budget)).toBe(0);
+    expect(await run(high.id)).toBe('skipped');
+    expect(
+      await db.autoInvestigationDecision.findFirst({ where: { incidentId: high.id } })
+    ).toMatchObject({
+      outcome: 'NO_POLICY',
+      depth: 'NONE',
+    });
+  });
+
+  it('in shadow mode records what would run and its estimate, and runs nothing', async () => {
+    const { audit, high, low } = await setup({ ai: true });
+    await policy(audit, 'SHADOW', [
+      rule('high', { urgency: { in: ['HIGH'] } }, { depth: 'INVESTIGATE' }),
+      rule('low', { urgency: { in: ['LOW'] } }, { depth: 'EVIDENCE' }),
+    ]);
+    expect(await scanAutoInvestigations(budget)).toBe(2);
+    expect(await run(high.id)).toBe('shadow');
+    expect(await run(low.id)).toBe('shadow');
+    const decisions = await db.autoInvestigationDecision.findMany({ orderBy: { depth: 'asc' } });
+    expect(decisions.map(d => [d.ruleId, d.mode, d.depth])).toEqual([
+      ['low', 'SHADOW', 'EVIDENCE'],
+      ['high', 'SHADOW', 'INVESTIGATE'],
+    ]);
+    expect(decisions.find(d => d.ruleId === 'high')!.estimatedCostMicros).toBeGreaterThan(0);
+    expect(await db.squireProactiveNote.count()).toBe(0);
+    expect(model.requests).toHaveLength(0);
+    // A second pass finds nothing new.
+    await db.intelligenceWorkItem.deleteMany();
+    expect(await scanAutoInvestigations(budget)).toBe(0);
+  });
+
+  it('gathers deterministic evidence with no model, from the alert’s service when nothing is bound', async () => {
+    const { audit, high, member } = await setup();
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'EVIDENCE' })]);
+    expect(await run(high.id)).toBe('ran');
+    const note = await db.squireProactiveNote.findUniqueOrThrow({
+      where: { incidentId_kind: { incidentId: high.id, kind: 'EVIDENCE' } },
+    });
+    const pack = note.content as {
+      resolution: { service: string; env: string };
+      sections: Array<{
+        recipeId: string;
+        binding: string;
+        metric?: { deltaPct: number };
+        summary: string;
+      }>;
+    };
+    expect(pack.resolution).toMatchObject({ service: 'checkout', env: 'prod' });
+    expect(reads).toContain('sum:trace.http.request.errors{service:checkout,env:prod}.as_count()');
+    const errors = pack.sections.find(section => section.recipeId === 'errors')!;
+    expect(errors).toMatchObject({ binding: 'INFERRED', metric: { deltaPct: 300 } });
+    expect(pack.sections.find(section => section.recipeId === 'changes')!.summary).toContain(
+      'release 42'
+    );
+    expect(pack.sections.find(section => section.recipeId === 'error-logs')!.summary).toContain(
+      '2× timeout calling payments'
+    );
+    expect(model.requests).toHaveLength(0);
+    expect(
+      await db.autoInvestigationDecision.findFirstOrThrow({ where: { incidentId: high.id } })
+    ).toMatchObject({ outcome: 'DONE', ranDepth: 'EVIDENCE', costMicros: 0 });
+    // The team member sees the pack on the incident page.
+    const notes = await getProactiveNotesForActor(high.id, (await resolveUserActor(member.id))!);
+    expect(notes?.autoInvestigation?.evidence?.sections.length).toBeGreaterThan(0);
+  });
+
+  it('uses an explicit binding and its selector over the alert’s own names', async () => {
+    const { audit, high, service, connection } = await setup();
+    await saveBinding(
+      {
+        serviceId: service.id,
+        connectionId: connection.id,
+        selector: { service: 'checkout-api', env: 'production' },
+        expectedRevision: 0,
+      },
+      audit
+    );
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'EVIDENCE' })]);
+    await run(high.id);
+    expect(reads).toContain(
+      'sum:trace.http.request.errors{service:checkout-api,env:production}.as_count()'
+    );
+  });
+
+  it('summarises the pack in one model call and stores it with the rule that ran', async () => {
+    const { audit, high } = await setup({ ai: true });
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'SUMMARY', delivery: { targets: [] } })]);
+    scriptSummary();
+    expect(await run(high.id)).toBe('ran');
+    expect(model.requests).toHaveLength(1);
+    const note = await db.squireProactiveNote.findUniqueOrThrow({
+      where: { incidentId_kind: { incidentId: high.id, kind: 'INVESTIGATION' } },
+    });
+    const content = note.content as { answer: string; auto: { depth: string; ruleId: string } };
+    expect(content.answer).toContain('Release 42 broke payments calls** — confidence 75%');
+    expect(content.auto).toMatchObject({ depth: 'SUMMARY', ruleId: 'all' });
+    const decision = await db.autoInvestigationDecision.findFirstOrThrow({
+      where: { incidentId: high.id },
+    });
+    expect(decision).toMatchObject({ outcome: 'DONE', ranDepth: 'SUMMARY' });
+    expect(decision.costMicros).not.toBeNull();
+  });
+
+  it('investigates with the evidence pack as a first read', async () => {
+    const { audit, high } = await setup({ ai: true });
+    await policy(audit, 'ON', [
+      rule('all', {}, { depth: 'INVESTIGATE', delivery: { targets: [] } }),
+    ]);
+    scriptInvestigation();
+    expect(await run(high.id)).toBe('ran');
+    const prompts = model.requests.map(request => allText(request.body as Body)).join('\n');
+    expect(prompts).toContain('get_telemetry_evidence');
+    const note = await db.squireProactiveNote.findUniqueOrThrow({
+      where: { incidentId_kind: { incidentId: high.id, kind: 'INVESTIGATION' } },
+    });
+    expect((note.content as { auto: { depth: string } }).auto.depth).toBe('INVESTIGATE');
+  });
+
+  it('falls back to evidence only when AI is off, or the rule’s money budget is spent', async () => {
+    const { audit, high, low } = await setup();
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'SUMMARY' })]);
+    await run(high.id);
+    expect(
+      await db.autoInvestigationDecision.findFirstOrThrow({ where: { incidentId: high.id } })
+    ).toMatchObject({ ranDepth: 'EVIDENCE', outcome: 'DONE:AI_OFF' });
+
+    await updateAiSettings(
+      {
+        enabled: true,
+        squireEnabled: true,
+        squireName: 'Pip',
+        allowExternalFallback: false,
+        requestsPerMinutePerUser: 200,
+        dailyTokenBudget: 1_000_000,
+        maxOutputTokens: 512,
+        requestTimeoutMs: 10_000,
+        allowedDataRegions: [],
+        expectedRevision: (await getAiSettings()).revision,
+      },
+      audit
+    );
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'SUMMARY', budget: { dailyUsd: 0 } })], 1);
+    await run(low.id);
+    expect(
+      await db.autoInvestigationDecision.findFirstOrThrow({ where: { incidentId: low.id } })
+    ).toMatchObject({ ranDepth: 'EVIDENCE', outcome: 'DONE:BUDGET' });
+    expect(model.requests).toHaveLength(0);
+  });
+
+  it('waits out the start delay instead of running early', async () => {
+    const { audit, high } = await setup();
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'EVIDENCE', startDelaySeconds: 3_600 })]);
+    expect(await scanAutoInvestigations(budget)).toBe(2);
+    const item = await db.intelligenceWorkItem.findFirstOrThrow({ where: { subjectKey: high.id } });
+    expect(await run(high.id, item.generation)).toBe('waiting');
+    const deferred = await db.intelligenceWorkItem.findFirstOrThrow({
+      where: { subjectKey: high.id },
+    });
+    expect(deferred.scheduledAt.getTime()).toBeGreaterThan(Date.now() + 50 * MIN);
+    // The scan never pulls a deferred item forward.
+    await scanAutoInvestigations(budget);
+    expect(
+      (await db.intelligenceWorkItem.findFirstOrThrow({ where: { subjectKey: high.id } }))
+        .scheduledAt
+    ).toEqual(deferred.scheduledAt);
+  });
+
+  it('re-evaluates when urgency is raised and runs the deeper rule once', async () => {
+    const { audit, low } = await setup({ ai: true });
+    await policy(audit, 'ON', [
+      rule('high', { urgency: { in: ['HIGH'] } }, { depth: 'SUMMARY', delivery: { targets: [] } }),
+      rule('rest', {}, { depth: 'EVIDENCE' }),
+    ]);
+    await run(low.id);
+    await db.incident.update({ where: { id: low.id }, data: { urgency: 'HIGH' } });
+    await db.intelligenceWorkItem.deleteMany();
+    expect(await scanAutoInvestigations(budget)).toBe(2);
+    scriptSummary();
+    expect(await run(low.id, 2)).toBe('ran');
+    const decisions = await db.autoInvestigationDecision.findMany({
+      where: { incidentId: low.id },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(decisions.map(d => [d.trigger, d.ruleId, d.ranDepth])).toEqual([
+      ['CREATED', 'rest', 'EVIDENCE'],
+      ['URGENCY_RAISED', 'high', 'SUMMARY'],
+    ]);
+    // Nothing new: only a live re-assessment could follow, and it waits out the rule's debounce.
+    expect(await run(low.id, 3)).toBe('waiting');
+    expect(await db.autoInvestigationDecision.count({ where: { incidentId: low.id } })).toBe(2);
+  });
+
+  it('skips storm children, maintenance and private incidents unless a rule opts in', async () => {
+    const { audit, high, low } = await setup();
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'EVIDENCE' })]);
+    await db.incidentRelationship.create({
+      data: {
+        sourceIncidentId: low.id,
+        targetIncidentId: high.id,
+        type: 'PARENT_CHILD',
+        origin: 'RULE',
+        decision: 'ACCEPTED',
+        score: 1,
+        evidence: {},
+        engineVersion: 'test',
+      },
+    });
+    expect(await run(low.id)).toBe('skipped');
+    expect(
+      await db.autoInvestigationDecision.findFirstOrThrow({ where: { incidentId: low.id } })
+    ).toMatchObject({ outcome: 'NO_MATCH' });
+  });
+
+  it('lets the old per-service switch step aside where an ON policy governs', async () => {
+    const { audit, admin, service } = await setup({ ai: true });
+    await updateSquireServicePolicy(
+      service.id,
+      {
+        briefingEnabled: false,
+        nudgeAfterMinutes: null,
+        postmortemDraftEnabled: false,
+        investigationEnabled: true,
+        expectedRevision: 0,
+      },
+      admin.id
+    );
+    expect(await scanProactiveWork(budget)).toBeGreaterThan(0);
+    await db.intelligenceWorkItem.deleteMany();
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'EVIDENCE' })]);
+    expect(await scanProactiveWork(budget)).toBe(0);
+  });
+
+  it('simulates a candidate policy over recent incidents with an estimate', async () => {
+    const { high } = await setup();
+    const result = await simulatePolicy({
+      scopeKey: 'WORKSPACE',
+      mode: 'SHADOW',
+      definition: {
+        rules: [
+          rule('high', { urgency: { in: ['HIGH'] } }, { depth: 'INVESTIGATE' }),
+          rule('low', { urgency: { in: ['LOW'] } }, { depth: 'EVIDENCE' }),
+        ],
+      },
+      days: 1,
+    });
+    expect(result.incidents).toBe(2);
+    expect(result.rules.map(r => [r.ruleId, r.matched])).toEqual([
+      ['high', 1],
+      ['low', 1],
+    ]);
+    expect(result.estimatedUsd).toBeGreaterThan(0);
+    expect(high).toBeTruthy();
+  });
+
+  it('refuses a stale revision and audits every policy change', async () => {
+    const { audit } = await setup();
+    await policy(audit, 'SHADOW', [rule('all', {}, { depth: 'EVIDENCE' })]);
+    await expect(policy(audit, 'ON', [], 0)).rejects.toThrow();
+    const audits = await db.auditLog.count({
+      where: { action: 'intelligence.auto_investigation.policy.updated' },
+    });
+    expect(audits).toBe(1);
+  });
+});

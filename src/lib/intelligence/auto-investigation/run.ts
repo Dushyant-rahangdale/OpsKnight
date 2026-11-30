@@ -1,0 +1,779 @@
+import 'server-only';
+import { Prisma } from '@prisma/client';
+import prisma from '@/lib/prisma';
+import { logger } from '@/lib/logger';
+import { addOperationalMetric } from '@/lib/metrics/operational/registry';
+import { dbNow, withDbBudget } from '../jobs/db-budget';
+import { deferWorkItem, WORK_KINDS, type ClaimedWorkItem } from '../jobs/work-queue';
+import { resolveEffectivePolicy } from '../settings/service';
+import { getAiSettings } from '../ai/settings';
+import { PROACTIVE_LIMITS, proactiveAiActor } from '../memory/contract';
+import { investigateIncident } from '../memory/proactive-investigation';
+import { writeProactiveNote } from '../memory/proactive';
+import { investigationContentSchema, type InvestigationContent } from '../memory/proactive-content';
+import {
+  assessedSince,
+  hasNewSignals,
+  nextInvestigationContent,
+  readNewSignals,
+  reassessmentsToday,
+  signalLines,
+  withAttempt,
+} from '../memory/proactive-live';
+import {
+  AUTO_INVESTIGATION_LIMITS,
+  estimatedTokens,
+  parseDefinition,
+  usesModel,
+  type Depth,
+  type Trigger,
+} from './contract';
+import { priorityToken, selectRule } from './evaluate';
+import { buildFacts, loadIncidentForFacts } from './facts';
+import { getPolicy, policyChain } from './policy';
+import { collectEvidence, type EvidenceDependencies, type EvidencePack } from './evidence';
+import { renderSummary, synthesizeSummary } from './synthesize';
+import { deliverAutoInvestigation } from './deliver';
+import { EVIDENCE_NOTE_KIND } from './view';
+
+type Budget = { maxDbMs: number };
+
+/**
+ * The AUTO_INVESTIGATION lane job: decide (policy), then gather evidence (no model), then summarise or
+ * investigate as the matched rule allows, within its budget, then deliver. Never on the paging path; the
+ * ingestion side only enqueues. Every decision is recorded (SHADOW too), so administrators can see and simulate
+ * what the rules do. Idempotent per incident: a later pass acts only on something new (a reopen, a raised
+ * urgency or priority, or new signals for a live re-assessment).
+ */
+
+export type AutoInvestigationOutcome = 'ran' | 'shadow' | 'waiting' | 'deduped' | 'skipped' | 'off';
+
+/** The lane's job budget for this kind; the investigation concludes this long before it ends. */
+export const AUTO_INVESTIGATION_BUDGET_MS = 180_000;
+const INVESTIGATION_DEADLINE_MS = 150_000;
+const URGENCY_RANK = { LOW: 0, MEDIUM: 1, HIGH: 2 } as const;
+const PRIORITY_RANK: Record<string, number> = {
+  P1: 1,
+  P2: 2,
+  P3: 3,
+  P4: 4,
+  P5: 5,
+  OTHER: 6,
+  UNSET: 7,
+};
+/** An escalating summary below this top confidence hands over to the full investigation. */
+const ESCALATE_BELOW = 0.5;
+
+export interface RunDependencies extends EvidenceDependencies {
+  now?: () => Date;
+}
+
+const metric = (mode: string, depth: string, outcome: string) => {
+  try {
+    addOperationalMetric('opsknight_squire_auto_investigations_total', 1, { mode, depth, outcome });
+  } catch {
+    // Metrics never break the lane.
+  }
+};
+
+/** Micro-dollars per model token from the last week of recorded spend; a fixed estimate before any. */
+async function microsPerToken(): Promise<number> {
+  const days = await prisma.aiUsageDay.findMany({
+    orderBy: { day: 'desc' },
+    take: 7,
+    select: { inputTokens: true, outputTokens: true, costMicros: true },
+  });
+  const tokens = days.reduce((sum, day) => sum + day.inputTokens + day.outputTokens, 0);
+  const cost = days.reduce((sum, day) => sum + Number(day.costMicros ?? 0), 0);
+  return tokens >= 10_000 && cost > 0
+    ? cost / tokens
+    : AUTO_INVESTIGATION_LIMITS.fallbackMicrosPerToken;
+}
+
+/** What this incident's model calls cost since `since` (every proactive call runs as the incident's identity). */
+async function spentOnIncident(incidentId: string, since: Date): Promise<number> {
+  const rows = await prisma.$queryRaw<Array<{ cost: bigint | null }>>(Prisma.sql`
+    SELECT COALESCE(SUM("costMicros"), 0)::bigint AS cost FROM "AiTokenReservation"
+    WHERE "actorId" = ${proactiveAiActor(incidentId)} AND "createdAt" >= ${since}`);
+  return Number(rows[0]?.cost ?? 0);
+}
+
+/** What one rule has spent since `since`: recorded cost, or the estimate for runs still in flight. */
+async function spentByRule(scopeKey: string, ruleId: string, since: Date): Promise<number> {
+  const rows = await prisma.$queryRaw<Array<{ cost: bigint | null }>>(Prisma.sql`
+    SELECT COALESCE(SUM(COALESCE("costMicros", "estimatedCostMicros")), 0)::bigint AS cost
+    FROM "AutoInvestigationDecision"
+    WHERE "scopeKey" = ${scopeKey} AND "ruleId" = ${ruleId} AND "mode" = 'ON'
+      AND "ranDepth" IN ('SUMMARY', 'INVESTIGATE', 'ESCALATING') AND "createdAt" >= ${since}`);
+  return Number(rows[0]?.cost ?? 0);
+}
+
+const startOfUtcDay = (at: Date) =>
+  new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()));
+const startOfUtcMonth = (at: Date) => new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), 1));
+const usd = (value: number) => Math.round(value * 1_000_000);
+
+/**
+ * A run already concluded (or under way) on a correlated incident in the same group or the storm's parent, recent
+ * enough for this rule: its id, so this incident links to it instead of paying again.
+ */
+async function correlatedRun(incidentId: string, windowMinutes: number, now: Date) {
+  if (windowMinutes <= 0) return null;
+  const [members, parent] = await Promise.all([
+    prisma.correlationMember.findMany({
+      where: { incidentId, decision: 'ACCEPTED' },
+      select: { groupId: true },
+      take: 5,
+    }),
+    prisma.incidentRelationship.findFirst({
+      where: { sourceIncidentId: incidentId, type: 'PARENT_CHILD', decision: 'ACCEPTED' },
+      select: { targetIncidentId: true },
+    }),
+  ]);
+  const related = new Set<string>(parent ? [parent.targetIncidentId] : []);
+  if (members.length) {
+    const peers = await prisma.correlationMember.findMany({
+      where: {
+        groupId: { in: members.map(member => member.groupId) },
+        decision: 'ACCEPTED',
+        incidentId: { not: incidentId },
+      },
+      select: { incidentId: true },
+      take: 50,
+    });
+    for (const peer of peers) related.add(peer.incidentId);
+  }
+  if (!related.size) return null;
+  return prisma.autoInvestigationDecision.findFirst({
+    where: {
+      incidentId: { in: [...related] },
+      mode: 'ON',
+      ranDepth: { in: ['SUMMARY', 'INVESTIGATE', 'ESCALATING'] },
+      outcome: { in: ['RUNNING', 'DONE'] },
+      createdAt: { gte: new Date(now.getTime() - windowMinutes * 60_000) },
+    },
+    orderBy: { createdAt: 'desc' },
+    select: { incidentId: true },
+  });
+}
+
+function classificationTrigger(
+  incident: { urgency: keyof typeof URGENCY_RANK; priority: string | null },
+  previous: { urgency: string; priority: string | null } | null,
+  reopened: boolean
+): Trigger | 'CHANGED' | null {
+  if (!previous) return 'CREATED';
+  if (reopened) return 'REOPENED';
+  const before = URGENCY_RANK[previous.urgency as keyof typeof URGENCY_RANK] ?? 0;
+  if (URGENCY_RANK[incident.urgency] > before) return 'URGENCY_RAISED';
+  if (
+    PRIORITY_RANK[priorityToken(incident.priority)] <
+    PRIORITY_RANK[priorityToken(previous.priority)]
+  )
+    return 'PRIORITY_RAISED';
+  // Lowered or otherwise changed: nothing to run, but the decision records the new baseline.
+  if (
+    incident.urgency !== previous.urgency ||
+    (incident.priority ?? null) !== (previous.priority ?? null)
+  )
+    return 'CHANGED';
+  return null;
+}
+
+export async function runAutoInvestigation(
+  item: Pick<ClaimedWorkItem, 'subjectKey' | 'generation'>,
+  budget: Budget,
+  signal?: AbortSignal,
+  deps: RunDependencies = {}
+): Promise<AutoInvestigationOutcome> {
+  const incidentId = item.subjectKey;
+  const startedAt = deps.now?.() ?? new Date();
+  const deadline = startedAt.getTime() + INVESTIGATION_DEADLINE_MS;
+  const loaded = await withDbBudget(budget, async tx => {
+    const incident = await loadIncidentForFacts(tx, incidentId);
+    if (!incident) return null;
+    const [now, chain, workspace, previous, note] = await Promise.all([
+      deps.now ? Promise.resolve(deps.now()) : dbNow(tx),
+      policyChain(incident.serviceId, incident.teamId, tx),
+      getPolicy('WORKSPACE', tx),
+      tx.autoInvestigationDecision.findFirst({
+        where: { incidentId },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true, urgency: true, priority: true },
+      }),
+      tx.squireProactiveNote.findUnique({
+        where: { incidentId_kind: { incidentId, kind: 'INVESTIGATION' } },
+        select: { content: true, mode: true, model: true, createdAt: true, updatedAt: true },
+      }),
+    ]);
+    const reopened = previous
+      ? Boolean(
+          await tx.incidentEvent.findFirst({
+            where: { incidentId, type: 'REOPENED', createdAt: { gt: previous.createdAt } },
+            select: { id: true },
+          })
+        )
+      : false;
+    return { incident, now, chain, workspace, previous, note, reopened };
+  });
+  if (!loaded) return 'skipped';
+  const { incident, now, chain, previous, note } = loaded;
+  if ((await resolveEffectivePolicy(incident.serviceId)).effectiveMode === 'OFF') return 'off';
+  const open = incident.status === 'OPEN' || incident.status === 'ACKNOWLEDGED';
+  const existing = note ? investigationContentSchema.safeParse(note.content) : null;
+  const auto = existing?.success ? existing.data.auto : undefined;
+
+  const extraction = parseDefinition(loaded.workspace?.definition ?? {}).extraction;
+  const trigger = classificationTrigger(incident, previous, loaded.reopened);
+  if (trigger === null) {
+    // Nothing about the incident changed: only a live re-assessment of an earlier auto run can be due.
+    if (!auto || !existing?.success || !note || !open) return 'skipped';
+    return reassess({
+      incidentId,
+      incident,
+      previous: existing.data,
+      auto,
+      note,
+      now,
+      generation: item.generation,
+      budget,
+      signal,
+      deadline,
+      deps,
+      resolution: (() => {
+        const current = buildFacts(incident, 'CREATED', extraction);
+        return {
+          service: current.serviceName,
+          env: current.environment,
+          entity: current.entity,
+          source: current.source,
+        };
+      })(),
+    });
+  }
+  const facts = buildFacts(incident, trigger === 'CHANGED' ? 'CREATED' : trigger, extraction);
+  const record = (data: {
+    mode: string;
+    depth: Depth;
+    outcome: string;
+    policy?: { id: string | null; revision: number; scopeKey: string } | null;
+    ruleId?: string | null;
+    ranDepth?: Depth | null;
+    estimatedCostMicros?: number;
+    linkedIncidentId?: string | null;
+    completedAt?: Date | null;
+  }) =>
+    prisma.autoInvestigationDecision.create({
+      data: {
+        incidentId,
+        policyId: data.policy?.id ?? null,
+        policyRevision: data.policy?.revision ?? null,
+        scopeKey: data.policy?.scopeKey ?? null,
+        ruleId: data.ruleId ?? null,
+        mode: data.mode,
+        trigger: trigger === 'CHANGED' ? 'CLASSIFICATION_CHANGED' : trigger,
+        depth: data.depth,
+        ranDepth: data.ranDepth ?? null,
+        urgency: incident.urgency,
+        priority: incident.priority,
+        facts: {
+          ...facts,
+          labels: undefined,
+          labelCount: Object.keys(facts.labels).length,
+        } as unknown as Prisma.InputJsonValue,
+        estimatedCostMicros: data.estimatedCostMicros ?? 0,
+        outcome: data.outcome,
+        linkedIncidentId: data.linkedIncidentId ?? null,
+        completedAt: data.completedAt === undefined ? now : data.completedAt,
+      },
+      select: { id: true },
+    });
+
+  if (trigger === 'CHANGED') {
+    await record({ mode: 'OFF', depth: 'NONE', outcome: 'BASELINE' });
+    return 'skipped';
+  }
+  const selection = selectRule(chain, facts, now);
+  if (selection.kind === 'none') {
+    await record({
+      mode: selection.policy?.mode ?? 'OFF',
+      depth: 'NONE',
+      outcome: selection.reason === 'OFF' ? 'POLICY_OFF' : chain.length ? 'NO_MATCH' : 'NO_POLICY',
+      policy: selection.policy,
+    });
+    return 'skipped';
+  }
+  const { policy, rule } = selection;
+  const action = rule.action;
+  const estimate = usesModel(action.depth)
+    ? Math.round(estimatedTokens(action) * (await microsPerToken()))
+    : 0;
+  const base = { policy, ruleId: rule.id, estimatedCostMicros: estimate };
+
+  if (policy.mode === 'SHADOW') {
+    await record({ ...base, mode: 'SHADOW', depth: action.depth, outcome: 'SHADOW' });
+    metric('SHADOW', action.depth, 'SHADOW');
+    return 'shadow';
+  }
+  if (action.depth === 'NONE') {
+    await record({ ...base, mode: 'ON', depth: 'NONE', outcome: 'NONE' });
+    return 'skipped';
+  }
+  // Let grouping settle and flapping alerts auto-resolve first; only the first trigger waits.
+  if (trigger === 'CREATED') {
+    const due = new Date(incident.createdAt.getTime() + action.startDelaySeconds * 1_000);
+    if (due > now && (await deferWorkItem(WORK_KINDS.AUTO_INVESTIGATION, incidentId, due)))
+      return 'waiting';
+  }
+  if (action.onlyIfStillOpen && !open) {
+    await record({ ...base, mode: 'ON', depth: action.depth, outcome: 'SKIPPED_RESOLVED' });
+    metric('ON', action.depth, 'SKIPPED_RESOLVED');
+    return 'skipped';
+  }
+
+  // Admission: AI switches, the rule's money budget and the workspace storm cap can only lower the depth.
+  let depth: Depth = action.depth;
+  let downgrade: string | null = null;
+  if (usesModel(depth)) {
+    const ai = await getAiSettings().catch(() => null);
+    const aiReady = Boolean(ai?.enabled && ai.squireEnabled);
+    const investigateReady = aiReady && Boolean(ai?.squireInvestigationEnabled);
+    if (!aiReady) {
+      depth = 'EVIDENCE';
+      downgrade = 'AI_OFF';
+    } else if ((depth === 'INVESTIGATE' || depth === 'ESCALATING') && !investigateReady) {
+      depth = 'SUMMARY';
+      downgrade = 'INVESTIGATION_OFF';
+    }
+  }
+  if (usesModel(depth)) {
+    const [day, month] = await Promise.all([
+      action.budget.dailyUsd !== undefined
+        ? spentByRule(policy.scopeKey, rule.id, startOfUtcDay(now))
+        : Promise.resolve(0),
+      action.budget.monthlyUsd !== undefined
+        ? spentByRule(policy.scopeKey, rule.id, startOfUtcMonth(now))
+        : Promise.resolve(0),
+    ]);
+    const over =
+      (action.budget.dailyUsd !== undefined && day + estimate > usd(action.budget.dailyUsd)) ||
+      (action.budget.monthlyUsd !== undefined && month + estimate > usd(action.budget.monthlyUsd));
+    if (over) {
+      if (action.budget.onExhaustion === 'SKIP') {
+        await record({ ...base, mode: 'ON', depth: action.depth, outcome: 'BUDGET_SKIPPED' });
+        metric('ON', action.depth, 'BUDGET_SKIPPED');
+        return 'skipped';
+      }
+      depth = 'EVIDENCE';
+      downgrade = 'BUDGET';
+    }
+  }
+  if (usesModel(depth)) {
+    const cap = parseDefinition(loaded.workspace?.definition ?? {}).stormCap;
+    const recent = await prisma.autoInvestigationDecision.count({
+      where: {
+        mode: 'ON',
+        ranDepth: { in: ['SUMMARY', 'INVESTIGATE', 'ESCALATING'] },
+        createdAt: { gte: new Date(now.getTime() - cap.windowMinutes * 60_000) },
+      },
+    });
+    if (recent >= cap.maxRuns) {
+      depth = 'EVIDENCE';
+      downgrade = 'STORM_CAP';
+    }
+  }
+  if (usesModel(depth)) {
+    const linked = await correlatedRun(incidentId, action.dedupWindowMinutes, now);
+    if (linked) {
+      await record({
+        ...base,
+        mode: 'ON',
+        depth: action.depth,
+        outcome: 'DEDUPED',
+        linkedIncidentId: linked.incidentId,
+      });
+      metric('ON', action.depth, 'DEDUPED');
+      return 'deduped';
+    }
+  }
+
+  const decision = await record({
+    ...base,
+    estimatedCostMicros: usesModel(depth) ? estimate : 0,
+    mode: 'ON',
+    depth: action.depth,
+    ranDepth: depth,
+    outcome: 'RUNNING',
+    completedAt: null,
+  });
+
+  let pack: EvidencePack | null = null;
+  let ran: Depth = 'EVIDENCE';
+  let content: InvestigationContent | null = null;
+  let outcome = 'DONE';
+  try {
+    pack = await collectEvidence(
+      {
+        incidentId,
+        serviceId: incident.serviceId,
+        teamId: incident.teamId,
+        openedAt: incident.createdAt,
+        now,
+        resolution: {
+          service: facts.serviceName,
+          env: facts.environment,
+          entity: facts.entity,
+          source: facts.source,
+        },
+        options: action.evidence,
+        leadAlert: incident.alerts[0] ?? null,
+        signal,
+      },
+      deps
+    ).catch(error => {
+      if (signal?.aborted) throw error;
+      logger.info('[Squire] Evidence pack unavailable', {
+        error: error instanceof Error ? error.name : 'error',
+      });
+      return null;
+    });
+    if (pack)
+      await withDbBudget(budget, tx =>
+        writeProactiveNote(tx, {
+          incidentId,
+          kind: EVIDENCE_NOTE_KIND,
+          generation: item.generation,
+          mode: 'BASIC',
+          model: null,
+          content: pack as unknown as Prisma.InputJsonValue,
+        })
+      );
+
+    const service = await prisma.service.findUnique({
+      where: { id: incident.serviceId },
+      select: { name: true },
+    });
+    const meta = (
+      ranDepth: 'SUMMARY' | 'INVESTIGATE'
+    ): NonNullable<InvestigationContent['auto']> => ({
+      decisionId: decision.id,
+      ruleId: rule.id,
+      scopeKey: policy.scopeKey,
+      depth: ranDepth,
+      action,
+    });
+    let escalate = depth === 'ESCALATING' && !pack;
+    if ((depth === 'SUMMARY' || depth === 'ESCALATING') && pack) {
+      const summary = await synthesizeSummary({
+        incidentId,
+        title: incident.title,
+        serviceName: service?.name ?? 'the service',
+        pack,
+        route: action.synthesisRoute,
+        signal,
+      });
+      if (summary) {
+        const rendered = renderSummary(summary.summary, pack);
+        content = summaryContent(
+          incidentId,
+          incident.teamId,
+          pack,
+          rendered.answer,
+          meta('SUMMARY')
+        );
+        ran = 'SUMMARY';
+        escalate =
+          depth === 'ESCALATING' &&
+          (rendered.inconclusive || rendered.topConfidence < ESCALATE_BELOW);
+      } else escalate = depth === 'ESCALATING';
+    }
+    if (depth === 'INVESTIGATE' || escalate) {
+      const investigation = await investigateIncident(
+        incidentId,
+        incident.serviceId,
+        signal,
+        undefined,
+        deadline,
+        {
+          ...(action.budget.maxTokens ? { tokenCeiling: action.budget.maxTokens } : {}),
+          ...(action.maxSteps ? { maxSteps: action.maxSteps } : {}),
+        }
+      ).catch(error => {
+        if (signal?.aborted) throw error;
+        logger.info('[Squire] Auto-investigation unavailable', {
+          error: error instanceof Error ? error.name : 'error',
+        });
+        return null;
+      });
+      if (investigation) {
+        content = { ...investigation, auto: meta('INVESTIGATE') };
+        ran = 'INVESTIGATE';
+      }
+    }
+    if (content) {
+      const prior = existing?.success ? existing.data : null;
+      const written: InvestigationContent = {
+        ...content,
+        assessedAt: now.toISOString(),
+        revision: (prior?.revision ?? 0) + 1,
+        ...(prior?.updates ? { updates: prior.updates } : {}),
+      };
+      content = written;
+      await withDbBudget(budget, tx =>
+        writeProactiveNote(tx, {
+          incidentId,
+          kind: 'INVESTIGATION',
+          generation: item.generation,
+          mode: 'AI',
+          model: null,
+          content: written as unknown as Prisma.InputJsonValue,
+        })
+      );
+    } else if (usesModel(depth)) outcome = pack ? 'EVIDENCE_ONLY' : 'EMPTY';
+    else if (!pack) outcome = 'EMPTY';
+  } catch (error) {
+    await prisma.autoInvestigationDecision
+      .update({
+        where: { id: decision.id },
+        data: { outcome: 'FAILED', completedAt: new Date() },
+      })
+      .catch(() => undefined);
+    throw error;
+  }
+
+  const cost = usesModel(depth) ? await spentOnIncident(incidentId, startedAt) : 0;
+  await prisma.autoInvestigationDecision.update({
+    where: { id: decision.id },
+    data: {
+      outcome: downgrade ? `${outcome}:${downgrade}` : outcome,
+      ranDepth: content ? ran : 'EVIDENCE',
+      costMicros: cost,
+      completedAt: new Date(),
+    },
+  });
+  metric('ON', content ? ran : 'EVIDENCE', outcome);
+  await deliverAutoInvestigation({
+    incidentId,
+    title: incident.title,
+    depth: content ? ran : 'EVIDENCE',
+    plan: action.delivery,
+    answer: content?.answer ?? null,
+    pack,
+    revision: content?.revision ?? 1,
+  }).catch(error =>
+    logger.warn('[Squire] Auto-investigation delivery failed', {
+      error: error instanceof Error ? error.name : 'error',
+    })
+  );
+  return 'ran';
+}
+
+/** A one-call summary stored as an investigation note: the incident and every connection it read are its sources. */
+function summaryContent(
+  incidentId: string,
+  teamId: string | null,
+  pack: EvidencePack,
+  answer: string,
+  auto: NonNullable<InvestigationContent['auto']>
+): InvestigationContent {
+  const connections = [
+    ...new Map(
+      pack.sections.flatMap(section =>
+        section.connection ? [[section.connection.id, section.connection] as const] : []
+      )
+    ).values(),
+  ];
+  return {
+    v: 1,
+    answer: answer.slice(0, 20_000),
+    partial: false,
+    teamId: teamId ?? '',
+    sources: [
+      { kind: 'incident', id: incidentId },
+      ...connections.map(connection => ({ kind: 'observability', id: connection.id })),
+    ].slice(0, 64),
+    citations: [
+      {
+        kind: 'incident',
+        id: incidentId,
+        label: 'Telemetry evidence',
+        href: `/incidents/${encodeURIComponent(incidentId)}?insights=why`,
+      },
+    ],
+    auto,
+  };
+}
+
+/**
+ * A live re-assessment of an earlier auto run: only after its rule's debounce, under its daily cap, and only when
+ * something new arrived. Fresh evidence, then the same depth again with the previous conclusion as context; the
+ * result becomes the next revision with a "What changed" digest. An attempt that produces nothing still counts.
+ */
+async function reassess(input: {
+  incidentId: string;
+  incident: NonNullable<Awaited<ReturnType<typeof loadIncidentForFacts>>>;
+  previous: InvestigationContent;
+  auto: NonNullable<InvestigationContent['auto']>;
+  note: { mode: string; model: string | null; createdAt: Date; updatedAt: Date };
+  now: Date;
+  generation: number;
+  budget: Budget;
+  signal?: AbortSignal;
+  deadline: number;
+  deps: RunDependencies;
+  resolution: Parameters<typeof collectEvidence>[0]['resolution'];
+}): Promise<AutoInvestigationOutcome> {
+  const { incidentId, incident, previous, auto, note, now, budget, signal } = input;
+  const { action } = auto;
+  if (action.reassess.mode !== 'ON_SIGNAL') return 'skipped';
+  if (now.getTime() - note.updatedAt.getTime() < action.reassess.debounceMinutes * 60_000)
+    return 'waiting';
+  const attempted: InvestigationContent = { ...previous, reassessedAt: withAttempt(previous, now) };
+  const keep = async () => {
+    await withDbBudget(budget, tx =>
+      writeProactiveNote(tx, {
+        incidentId,
+        kind: 'INVESTIGATION',
+        generation: input.generation,
+        mode: note.mode,
+        model: note.model,
+        content: attempted as unknown as Prisma.InputJsonValue,
+      })
+    );
+    return 'skipped' as const;
+  };
+  if (
+    reassessmentsToday(previous, now) >= action.reassess.maxPerDay ||
+    now.getTime() - incident.createdAt.getTime() > PROACTIVE_LIMITS.reassessWindowMs
+  )
+    return keep();
+  const signals = await withDbBudget(budget, tx =>
+    readNewSignals(tx, {
+      incidentId,
+      serviceId: incident.serviceId,
+      since: assessedSince(previous, note.createdAt),
+    })
+  );
+  if (!hasNewSignals(signals)) return keep();
+  const ai = await getAiSettings().catch(() => null);
+  if (!ai?.enabled || !ai.squireEnabled) return keep();
+
+  const startedAt = new Date();
+  const decision = await prisma.autoInvestigationDecision.create({
+    data: {
+      incidentId,
+      scopeKey: auto.scopeKey,
+      ruleId: auto.ruleId,
+      mode: 'ON',
+      trigger: 'NEW_SIGNAL',
+      depth: auto.depth,
+      ranDepth: auto.depth,
+      urgency: incident.urgency,
+      priority: incident.priority,
+      facts: { signals: signalLines(signals) } as Prisma.InputJsonValue,
+      estimatedCostMicros: Math.round(
+        estimatedTokens({ depth: auto.depth, budget: action.budget }) * (await microsPerToken())
+      ),
+      outcome: 'RUNNING',
+    },
+    select: { id: true },
+  });
+  const pack = await collectEvidence(
+    {
+      incidentId,
+      serviceId: incident.serviceId,
+      teamId: incident.teamId,
+      openedAt: incident.createdAt,
+      now,
+      resolution: input.resolution,
+      options: action.evidence,
+      leadAlert: incident.alerts[0] ?? null,
+      signal,
+    },
+    input.deps
+  ).catch(() => null);
+  if (pack)
+    await withDbBudget(budget, tx =>
+      writeProactiveNote(tx, {
+        incidentId,
+        kind: EVIDENCE_NOTE_KIND,
+        generation: input.generation,
+        mode: 'BASIC',
+        model: null,
+        content: pack as unknown as Prisma.InputJsonValue,
+      })
+    );
+  let next: InvestigationContent | null = null;
+  if (auto.depth === 'SUMMARY' && pack) {
+    const service = await prisma.service.findUnique({
+      where: { id: incident.serviceId },
+      select: { name: true },
+    });
+    const summary = await synthesizeSummary({
+      incidentId,
+      title: incident.title,
+      serviceName: service?.name ?? 'the service',
+      pack,
+      route: action.synthesisRoute,
+      signal,
+    });
+    if (summary)
+      next = summaryContent(
+        incidentId,
+        incident.teamId,
+        pack,
+        renderSummary(summary.summary, pack).answer,
+        { ...auto, decisionId: decision.id }
+      );
+  } else if (auto.depth === 'INVESTIGATE') {
+    const run = await investigateIncident(
+      incidentId,
+      incident.serviceId,
+      signal,
+      { answer: previous.answer, signals: signalLines(signals) },
+      input.deadline,
+      {
+        ...(action.budget.maxTokens ? { tokenCeiling: action.budget.maxTokens } : {}),
+        ...(action.maxSteps ? { maxSteps: action.maxSteps } : {}),
+      }
+    ).catch(() => null);
+    if (run) next = { ...run, auto: { ...auto, decisionId: decision.id } };
+  }
+  const cost = await spentOnIncident(incidentId, startedAt);
+  if (!next) {
+    await prisma.autoInvestigationDecision.update({
+      where: { id: decision.id },
+      data: { outcome: 'NO_RESULT', costMicros: cost, completedAt: new Date() },
+    });
+    if (signal?.aborted) return 'skipped';
+    return keep();
+  }
+  const { content } = nextInvestigationContent(previous, next, { startedAt: now, signals });
+  const written: InvestigationContent = { ...content, auto: next.auto };
+  const saved = await withDbBudget(budget, tx =>
+    writeProactiveNote(tx, {
+      incidentId,
+      kind: 'INVESTIGATION',
+      generation: input.generation,
+      mode: 'AI',
+      model: null,
+      content: written as unknown as Prisma.InputJsonValue,
+    })
+  );
+  await prisma.autoInvestigationDecision.update({
+    where: { id: decision.id },
+    data: { outcome: saved ? 'DONE' : 'STALE', costMicros: cost, completedAt: new Date() },
+  });
+  metric('ON', auto.depth, 'REASSESSED');
+  if (saved)
+    await deliverAutoInvestigation({
+      incidentId,
+      title: incident.title,
+      depth: auto.depth,
+      plan: action.delivery,
+      answer: written.answer,
+      pack,
+      revision: written.revision ?? 2,
+    }).catch(() => undefined);
+  return 'ran';
+}

@@ -61,18 +61,29 @@ const utc = (at: Date) => Prisma.sql`(${at.toISOString()}::timestamptz AT TIME Z
 /**
  * Open incidents on `serviceIds`, opened within the re-assessment window, whose investigation is older than the
  * debounce, under today's cap, with at least one new signal since it last read the evidence. One bounded
- * statement, capped per scan across all services.
+ * statement, capped per scan across all services. With `auto`, the notes an auto-investigation rule wrote
+ * instead (any service), each with its own rule's debounce and daily cap; the per-service switch never picks
+ * those up, and the auto mode never picks up the switch's notes.
  */
 export async function findReassessCandidates(
   tx: Tx,
   serviceIds: string[],
-  now: Date
+  now: Date,
+  options: { auto?: boolean } = {}
 ): Promise<string[]> {
-  if (serviceIds.length === 0) return [];
-  const debounced = new Date(now.getTime() - PROACTIVE_LIMITS.reassessDebounceMs);
+  if (!options.auto && serviceIds.length === 0) return [];
   const dayAgo = new Date(now.getTime() - DAY_MS);
   const openedAfter = new Date(now.getTime() - PROACTIVE_LIMITS.reassessWindowMs);
-  const cap = PROACTIVE_LIMITS.reassessPerIncidentDaily;
+  const reassess = Prisma.sql`n."content"->'auto'->'action'->'reassess'`;
+  const debounceMinutes = options.auto
+    ? Prisma.sql`COALESCE((${reassess}->>'debounceMinutes')::int, ${PROACTIVE_LIMITS.reassessDebounceMs / 60_000})`
+    : Prisma.sql`${PROACTIVE_LIMITS.reassessDebounceMs / 60_000}`;
+  const cap = options.auto
+    ? Prisma.sql`COALESCE((${reassess}->>'maxPerDay')::int, ${PROACTIVE_LIMITS.reassessPerIncidentDaily})`
+    : Prisma.sql`${PROACTIVE_LIMITS.reassessPerIncidentDaily}`;
+  const scope = options.auto
+    ? Prisma.sql`${reassess}->>'mode' = 'ON_SIGNAL'`
+    : Prisma.sql`i."serviceId" = ANY(${serviceIds}::text[]) AND n."content"->'auto' IS NULL`;
   const rows = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
     SELECT n."incidentId" AS id
     FROM "SquireProactiveNote" n
@@ -81,10 +92,10 @@ export async function findReassessCandidates(
       SELECT COALESCE(${utcFromJson(Prisma.sql`n."content"->>'assessedAt'`)}, n."createdAt") AS since
     ) s
     WHERE n."kind" = 'INVESTIGATION'
-      AND i."serviceId" = ANY(${serviceIds}::text[])
+      AND ${scope}
       AND i."status"::text IN ('OPEN', 'ACKNOWLEDGED')
       AND i."createdAt" >= ${utc(openedAfter)}
-      AND n."updatedAt" <= ${utc(debounced)}
+      AND n."updatedAt" <= ${utc(now)} - (${debounceMinutes} * interval '1 minute')
       AND NOT (
         CASE WHEN jsonb_typeof(n."content"->'reassessedAt') = 'array'
           THEN jsonb_array_length(n."content"->'reassessedAt') ELSE 0 END >= ${cap}

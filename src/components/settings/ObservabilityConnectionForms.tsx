@@ -189,6 +189,16 @@ const CREDENTIAL_LABELS: Record<
     secondary: 'Client ID',
     help: 'An API key (client credentials) with the Scout Read role.',
   },
+  NEW_RELIC: {
+    secret: 'User API key',
+    secondary: null,
+    help: 'A User key (NRAK-…) of a user with read-only access to the account.',
+  },
+  AZURE_MONITOR: {
+    secret: 'Client secret',
+    secondary: 'Client (application) ID',
+    help: 'An Entra ID app registration with the Log Analytics Reader role on the workspace.',
+  },
 };
 
 export function ConnectionForm({
@@ -284,10 +294,22 @@ export function ConnectionForm({
             required
           />
         )}
-        {(kind === 'SENTRY' || kind === 'GRAFANA' || kind === 'BASE14_SCOUT') && (
+        {(kind === 'SENTRY' ||
+          kind === 'GRAFANA' ||
+          kind === 'BASE14_SCOUT' ||
+          kind === 'NEW_RELIC' ||
+          kind === 'AZURE_MONITOR') && (
           <Field
             name="org"
-            label={kind === 'GRAFANA' ? 'Organization ID (optional)' : 'Organization slug'}
+            label={
+              kind === 'GRAFANA'
+                ? 'Organization ID (optional)'
+                : kind === 'NEW_RELIC'
+                  ? 'Account ID'
+                  : kind === 'AZURE_MONITOR'
+                    ? 'Tenant ID'
+                    : 'Organization slug'
+            }
             defaultValue={connection?.org}
             disabled={disabled}
             required={kind !== 'GRAFANA'}
@@ -297,7 +319,8 @@ export function ConnectionForm({
           kind === 'GRAFANA' ||
           kind === 'ELASTIC' ||
           kind === 'CLOUDWATCH' ||
-          kind === 'AZURE_DEVOPS') && (
+          kind === 'AZURE_DEVOPS' ||
+          kind === 'AZURE_MONITOR') && (
           <Field
             name="project"
             label={
@@ -309,12 +332,14 @@ export function ConnectionForm({
                     ? 'Index pattern'
                     : kind === 'AZURE_DEVOPS'
                       ? 'Default project (optional)'
-                      : 'Log group (for log search)'
+                      : kind === 'AZURE_MONITOR'
+                        ? 'Log Analytics workspace ID'
+                        : 'Log group (for log search)'
             }
             placeholder={kind === 'ELASTIC' ? 'logs-*' : undefined}
             defaultValue={connection?.project}
             disabled={disabled}
-            required={kind === 'GRAFANA'}
+            required={kind === 'GRAFANA' || kind === 'AZURE_MONITOR'}
           />
         )}
         <Field
@@ -374,15 +399,18 @@ export function ConnectionForm({
         defaultChecked={connection?.enabled ?? false}
         disabled={disabled}
       />
-      {kind !== 'CLOUDWATCH' && kind !== 'BASE14_SCOUT' && (
-        <Check
-          name="allowPrivateNetwork"
-          label="Allow a private-network address"
-          help="Explicit consent to reach an internal host. Only that exact address is ever contacted; cloud metadata addresses are always refused."
-          defaultChecked={connection?.allowPrivateNetwork ?? false}
-          disabled={disabled}
-        />
-      )}
+      {kind !== 'CLOUDWATCH' &&
+        kind !== 'BASE14_SCOUT' &&
+        kind !== 'NEW_RELIC' &&
+        kind !== 'AZURE_MONITOR' && (
+          <Check
+            name="allowPrivateNetwork"
+            label="Allow a private-network address"
+            help="Explicit consent to reach an internal host. Only that exact address is ever contacted; cloud metadata addresses are always refused."
+            defaultChecked={connection?.allowPrivateNetwork ?? false}
+            disabled={disabled}
+          />
+        )}
       <div className="flex items-center gap-3">
         {canManage && (
           <Button type="submit" disabled={pending}>

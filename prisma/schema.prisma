@@ -807,6 +807,7 @@ model Service {
   incidentFingerprints            IncidentFingerprint[]
   knowledgeChunks                 KnowledgeChunk[]
   squireServicePolicy             SquireServicePolicy?
+  telemetryBindings               TelemetryBinding[]
   upstreamDependencies            ServiceDependency[]             @relation("DependencyDownstream")
   downstreamDependencies          ServiceDependency[]             @relation("DependencyUpstream")
   changeEvents                    ChangeEvent[]
@@ -1617,6 +1618,7 @@ model Incident {
   intelligenceAnalyses                IntelligenceAnalysisSnapshot[]
   knowledgeChunks                     KnowledgeChunk[]
   squireProactiveNotes                SquireProactiveNote[]
+  autoInvestigationDecisions          AutoInvestigationDecision[]
   externalIssueLinks                  ExternalIssueLink[]
   pinnedMessages                      SlackPinnedMessage[]
   slackIncidentMessages               SlackIncidentMessage[]
@@ -6640,6 +6642,8 @@ enum ObservabilityConnectionKind {
   AZURE_DEVOPS
   ARGOCD
   BASE14_SCOUT
+  NEW_RELIC
+  AZURE_MONITOR
 }
 
 // A read-only connection Squire may query during an AI turn. Credentials are encrypted at rest and never
@@ -6666,6 +6670,7 @@ model ObservabilityConnection {
   updatedAt           DateTime                    @updatedAt
   metricTemplates     ServiceMetricTemplate[]
   sloAlertPolicies    SloAlertPolicy[]
+  telemetryBindings   TelemetryBinding[]
 }
 
 model SquireActionReceipt {
@@ -7270,6 +7275,81 @@ model SquireServicePolicy {
 }
 
 /// A Squire message posted in an incident's Slack or Teams channel, remembered so it is edited in place.
+// Squire auto-investigation policy for one scope (WORKSPACE, TEAM:<id> or SERVICE:<id>): ordered rules that
+// decide, per incident, whether and how deeply Squire investigates and where it posts. The rules live in
+// `definition` (validated by auto-investigation/contract.ts); `revision` is the compare-and-set for edits, and
+// every change is audited with the old and new definition.
+model AutoInvestigationPolicy {
+  id            String   @id @default(cuid())
+  scopeKey      String   @unique
+  mode          String   @default("OFF")
+  inheritParent Boolean  @default(true)
+  definition    Json
+  revision      Int      @default(1)
+  updatedById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([mode])
+}
+
+// One auto-investigation decision for one incident: which rule matched on which facts, the depth chosen and
+// what it cost. Written in SHADOW mode too ("would have"), so administrators can tune rules before turning
+// them on. `urgency` and `priority` are the facts the decision saw; a later change re-evaluates the incident.
+model AutoInvestigationDecision {
+  id                  String    @id @default(cuid())
+  incidentId          String
+  incident            Incident  @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  policyId            String?
+  policyRevision      Int?
+  scopeKey            String?
+  ruleId              String?
+  mode                String
+  trigger             String
+  depth               String
+  ranDepth            String?
+  urgency             String
+  priority            String?
+  facts               Json
+  estimatedCostMicros Int       @default(0)
+  costMicros          Int?
+  outcome             String
+  linkedIncidentId    String?
+  createdAt           DateTime  @default(now())
+  completedAt         DateTime?
+
+  @@index([incidentId, createdAt], map: "idx_auto_inv_decision_incident")
+  @@index([ruleId, createdAt], map: "idx_auto_inv_decision_rule")
+  @@index([createdAt], map: "idx_auto_inv_decision_retention")
+}
+
+// Which telemetry belongs to a service: one observability connection, an entity selector in that vendor's
+// terms (service.name, Datadog service/env tags, label matchers, monitor id, entity GUID) and optional
+// recipe overrides. DISCOVERED bindings are suggestions until a person reviews them.
+model TelemetryBinding {
+  id           String                  @id @default(cuid())
+  serviceId    String
+  service      Service                 @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  connectionId String
+  connection   ObservabilityConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  environment  String                  @default("")
+  selector     Json
+  recipes      Json?
+  enabled      Boolean                 @default(true)
+  source       String                  @default("MANUAL")
+  confidence   Float?
+  reviewedById String?
+  reviewedAt   DateTime?
+  lastUsedAt   DateTime?
+  lastStatus   String?
+  revision     Int                     @default(1)
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+
+  @@unique([serviceId, connectionId, environment], map: "uq_telemetry_binding")
+  @@index([connectionId])
+}
+
 model SquireChannelMessage {
   id          String   @id @default(cuid())
   incidentId  String

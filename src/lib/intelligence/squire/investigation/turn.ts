@@ -79,6 +79,11 @@ export async function* streamInvestigation(input: {
   /** When the answer is needed (epoch ms) or how long it may take: planning stops in time to conclude. */
   deadlineAt?: number;
   deadlineMs?: number;
+  /** Lower caps than the defaults (an auto-investigation rule's budget). */
+  tokenCeiling?: number;
+  maxSteps?: number;
+  /** An evidence pack exists for the incident: read it in the first, planner-free step. */
+  seedEvidence?: boolean;
 }): AsyncGenerator<SquireEvent> {
   const ranClasses: AiDataClass[] = [];
   const tools = buildSquireTools(input.actor, {
@@ -111,7 +116,8 @@ export async function* streamInvestigation(input: {
     preamble: input.preamble,
     firstReads: standardFirstReads(
       tools.map(tool => tool.name),
-      input.context.incidentId
+      input.context.incidentId,
+      { evidence: input.seedEvidence }
     ),
     context: input.context,
     dataClass: input.dataClass,
@@ -121,7 +127,11 @@ export async function* streamInvestigation(input: {
     labels: input.labels,
     ledger: input.evidence,
     envelope: capOutput,
-    tokenCeiling: investigationCeiling(input.settings),
+    tokenCeiling: Math.min(
+      investigationCeiling(input.settings),
+      input.tokenCeiling ?? Number.POSITIVE_INFINITY
+    ),
+    ...(input.maxSteps !== undefined ? { maxSteps: input.maxSteps } : {}),
     ...(input.deadlineAt !== undefined ? { deadlineAt: input.deadlineAt } : {}),
     ...(input.deadlineMs !== undefined ? { deadlineMs: input.deadlineMs } : {}),
   });

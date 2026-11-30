@@ -54,6 +54,8 @@ export const WORK_KINDS = {
   NOISE_SWEEP: 'NOISE_SWEEP',
   /** Evaluates one SLO burn-rate alert policy (subject = policy id); see slo/burn-alerts/evaluate.ts. Opt-in. */
   EVALUATE_SLO_POLICY: 'EVALUATE_SLO_POLICY',
+  /** Squire auto-investigation of one incident (subject = incident id); see auto-investigation/run.ts. Opt-in. */
+  AUTO_INVESTIGATION: 'AUTO_INVESTIGATION',
 } as const;
 export type WorkKind = (typeof WORK_KINDS)[keyof typeof WORK_KINDS];
 
@@ -82,6 +84,8 @@ export const WORK_PRIORITY: Record<WorkKind, number> = {
   NOISE_SWEEP: 8,
   // A burn alert can page: ahead of evidence and analysis backlogs, behind live-incident work.
   EVALUATE_SLO_POLICY: 20,
+  // Evidence for a live incident's responders: right after first analysis, ahead of proactive notes.
+  AUTO_INVESTIGATION: 30,
 };
 
 export const MAX_WORK_ATTEMPTS = 8;
@@ -291,6 +295,26 @@ export async function completeWorkItem(
     WHERE "id" = ${item.id} AND "claimToken" = ${item.claimToken}
   `);
   return released === 1 ? 'requeued' : 'lost';
+}
+
+/**
+ * Pushes a claimed item's next run out to `until` (a deliberate wait, not a failure): its generation moves on,
+ * so completing the current claim keeps the row (requeued at `until`) instead of deleting it.
+ */
+export async function deferWorkItem(
+  kind: WorkKind,
+  subjectKey: string,
+  until: Date,
+  client: Client = prisma
+): Promise<boolean> {
+  const updated = await client.$executeRaw(Prisma.sql`
+    UPDATE "IntelligenceWorkItem"
+    SET "scheduledAt" = GREATEST("scheduledAt", ${until}),
+        "generation" = nextval('"IntelligenceWorkItem_generation_seq"')::int,
+        "updatedAt" = now()
+    WHERE "kind" = ${kind} AND "subjectKey" = ${subjectKey}
+  `);
+  return updated === 1;
 }
 
 /**

@@ -299,6 +299,13 @@ export async function purgeExpiredIntelligenceData(
           SELECT id FROM "MetricAnomaly" WHERE "at" < ${cutoff(settings.findingRetentionDays)}
           ORDER BY "at", id LIMIT ${limit})`)
     );
+    // Auto-investigation decisions are the audit trail of each run and its cost: kept as long as findings.
+    const autoDecisions = await step('AutoInvestigationDecision', tx =>
+      tx.$executeRaw(Prisma.sql`
+        DELETE FROM "AutoInvestigationDecision" WHERE id IN (
+          SELECT id FROM "AutoInvestigationDecision" WHERE "createdAt" < ${cutoff(settings.findingRetentionDays)}
+          ORDER BY "createdAt", id LIMIT ${limit})`)
+    );
     // Operations insights: decided or resolved ones follow finding retention; orphans go with their scope.
     const opsInsights = await step('OpsInsight', tx =>
       purgeOpsInsights(tx, { cutoff: cutoff(settings.findingRetentionDays), limit })
@@ -327,6 +334,7 @@ export async function purgeExpiredIntelligenceData(
       ...(proactiveNotes > 0 ? { proactiveNotes } : {}),
       ...(metricAnomalies > 0 ? { metricAnomalies } : {}),
       ...(opsInsights > 0 ? { opsInsights } : {}),
+      ...(autoDecisions > 0 ? { autoDecisions } : {}),
       ...(backgroundTurns > 0 ? { backgroundTurns } : {}),
     };
     const ceilings =

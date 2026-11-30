@@ -50,6 +50,8 @@ const BASE: Record<ObservabilityKind, string> = {
   AZURE_DEVOPS: 'https://dev.azure.com/acme',
   ARGOCD: 'https://argocd.example.com',
   BASE14_SCOUT: 'https://api.base14.io',
+  NEW_RELIC: 'https://api.newrelic.com',
+  AZURE_MONITOR: 'https://api.loganalytics.io',
 };
 
 function connection(
@@ -62,14 +64,30 @@ function connection(
     kind,
     baseUrl: BASE[kind],
     region: kind === 'CLOUDWATCH' ? 'eu-west-1' : null,
-    org: kind === 'SENTRY' || kind === 'BASE14_SCOUT' ? 'acme' : kind === 'GRAFANA' ? '2' : null,
-    project: kind === 'GRAFANA' ? 'prom-uid' : kind === 'CLOUDWATCH' ? '/aws/lambda/api' : null,
+    org:
+      kind === 'SENTRY' || kind === 'BASE14_SCOUT'
+        ? 'acme'
+        : kind === 'GRAFANA'
+          ? '2'
+          : kind === 'NEW_RELIC'
+            ? '1234567'
+            : kind === 'AZURE_MONITOR'
+              ? '11111111-2222-3333-4444-555555555555'
+              : null,
+    project:
+      kind === 'GRAFANA'
+        ? 'prom-uid'
+        : kind === 'CLOUDWATCH'
+          ? '/aws/lambda/api'
+          : kind === 'AZURE_MONITOR'
+            ? '66666666-7777-8888-9999-000000000000'
+            : null,
     allowPrivateNetwork: false,
     timeoutMs: 1_000,
     credential:
       kind === 'CLOUDWATCH'
         ? { secret: 'secretsecretsecretsecret', secondary: 'AKIAABCDEFGHIJKLMNOP' }
-        : kind === 'DATADOG' || kind === 'BASE14_SCOUT'
+        : kind === 'DATADOG' || kind === 'BASE14_SCOUT' || kind === 'AZURE_MONITOR'
           ? { secret: 'dd-api', secondary: 'dd-app' }
           : { secret: 'tok-123' },
     ...overrides,
@@ -503,15 +521,17 @@ describe('connector adapters: success paths, one per kind and capability', () =>
 describe('connector adapters: failure modes for every kind', () => {
   const kinds = [...OBSERVABILITY_KINDS];
 
-  // base14 Scout exchanges a token and discovers its API URL first; its test read is covered on its own.
-  it.each(kinds.filter(kind => kind !== 'BASE14_SCOUT'))(
+  // base14 Scout and Azure Monitor exchange a token first; their test reads are covered on their own.
+  it.each(kinds.filter(kind => kind !== 'BASE14_SCOUT' && kind !== 'AZURE_MONITOR'))(
     '%s: a harmless test read is a GET (or a read-only POST) that succeeds',
     async kind => {
       const { fetch, calls } = fakeFetch(() => json({ status: 'success' }));
       await CONNECTOR_ADAPTERS[kind].test(context(kind, fetch));
       expect(calls).toHaveLength(1);
-      // CloudWatch's JSON protocol is POST-only; its test is ListMetrics, a read.
-      expect(calls[0].init.method).toBe(kind === 'CLOUDWATCH' ? 'POST' : 'GET');
+      // CloudWatch's JSON protocol is POST-only (ListMetrics); NerdGraph is GraphQL over POST (a query).
+      expect(calls[0].init.method).toBe(
+        kind === 'CLOUDWATCH' || kind === 'NEW_RELIC' ? 'POST' : 'GET'
+      );
       expect(calls[0].init.redirect).toBe('error');
     }
   );

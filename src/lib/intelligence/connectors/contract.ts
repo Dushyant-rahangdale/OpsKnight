@@ -21,6 +21,8 @@ export const OBSERVABILITY_KINDS = [
   'AZURE_DEVOPS',
   'ARGOCD',
   'BASE14_SCOUT',
+  'NEW_RELIC',
+  'AZURE_MONITOR',
 ] as const;
 export type ObservabilityKind = (typeof OBSERVABILITY_KINDS)[number];
 
@@ -61,6 +63,10 @@ export const KIND_CAPABILITIES: Readonly<
   AZURE_DEVOPS: ['diff', 'repository', 'azurePipelines'],
   ARGOCD: ['deployments'],
   BASE14_SCOUT: ['metrics', 'logs', 'traces', 'apm'],
+  // NRQL over NerdGraph: TIMESERIES metrics and Log events.
+  NEW_RELIC: ['metrics', 'logs'],
+  // KQL over Log Analytics: App Insights tables, AzureMetrics and logs.
+  AZURE_MONITOR: ['metrics', 'logs'],
 };
 
 const CAPABILITY_LABELS: Readonly<Record<ConnectorCapability, string>> = {
@@ -101,6 +107,8 @@ export const KIND_LABELS: Readonly<Record<ObservabilityKind, string>> = {
   AZURE_DEVOPS: 'Azure DevOps (Repos and Pipelines)',
   ARGOCD: 'Argo CD',
   BASE14_SCOUT: 'base14 Scout',
+  NEW_RELIC: 'New Relic (NerdGraph)',
+  AZURE_MONITOR: 'Azure Monitor (Log Analytics)',
 };
 
 /** The public endpoint used when an administrator leaves the base URL blank. */
@@ -113,6 +121,9 @@ export const KIND_DEFAULT_BASE_URL: Readonly<Partial<Record<ObservabilityKind, s
   GITLAB_CI: 'https://gitlab.com',
   // The discovery service; the organization's Scout API URL is looked up from it.
   BASE14_SCOUT: 'https://api.base14.io',
+  // US region; EU accounts use https://api.eu.newrelic.com.
+  NEW_RELIC: 'https://api.newrelic.com',
+  AZURE_MONITOR: 'https://api.loganalytics.io',
 };
 
 export const CONNECTOR_BOUNDS = {
@@ -208,9 +219,43 @@ export const observabilityConnectionInputSchema = z
         message: 'base14 Scout is reached at its public endpoints',
       });
     }
+    if (value.kind === 'NEW_RELIC' && !/^\d{1,12}$/.test(value.org ?? '')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['org'],
+        message: 'The numeric New Relic account id is required',
+      });
+    }
+    const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (value.kind === 'AZURE_MONITOR' && !guid.test(value.org ?? '')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['org'],
+        message: 'The Entra ID tenant id is required',
+      });
+    }
+    if (value.kind === 'AZURE_MONITOR' && !guid.test(value.project ?? '')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['project'],
+        message: 'The Log Analytics workspace id is required',
+      });
+    }
+    if (
+      (value.kind === 'NEW_RELIC' || value.kind === 'AZURE_MONITOR') &&
+      value.allowPrivateNetwork
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['allowPrivateNetwork'],
+        message: 'This service is reached at its public endpoint',
+      });
+    }
     if (
       Boolean(value.secret) !== Boolean(value.secondary) &&
-      (value.kind === 'CLOUDWATCH' || value.kind === 'BASE14_SCOUT')
+      (value.kind === 'CLOUDWATCH' ||
+        value.kind === 'BASE14_SCOUT' ||
+        value.kind === 'AZURE_MONITOR')
     ) {
       ctx.addIssue({
         code: 'custom',
