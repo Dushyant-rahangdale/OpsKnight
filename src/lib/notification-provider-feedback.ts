@@ -10,12 +10,7 @@ const RETENTION_MS = 90 * 24 * 60 * 60_000;
 const REPLAY_BUDGET_MS = 2_000;
 
 export type ProviderFeedbackType =
-  | 'DELIVERED'
-  | 'HARD_BOUNCE'
-  | 'SOFT_BOUNCE'
-  | 'COMPLAINT'
-  | 'SUPPRESSION'
-  | 'INVALID_RECIPIENT';
+  'DELIVERED' | 'HARD_BOUNCE' | 'SOFT_BOUNCE' | 'COMPLAINT' | 'SUPPRESSION' | 'INVALID_RECIPIENT';
 
 export interface ProviderFeedback {
   provider: string;
@@ -102,6 +97,7 @@ async function reconcileFeedback(id: string, now = new Date()) {
           recipientType: true,
           recipientId: true,
           userId: true,
+          incidentId: true,
           channel: true,
           recipientHash: true,
         },
@@ -238,6 +234,15 @@ async function reconcileFeedback(id: string, now = new Date()) {
           terminalStatus,
           occurredAt: event.occurredAt,
         });
+        // A bounced, invalid or opted-out page cannot reach the responder: try their next rule now.
+        if (terminalStatus) {
+          const { advanceNextNotificationRule } = await import('./notifications/rules');
+          await advanceNextNotificationRule(tx, {
+            incidentId: notification.incidentId,
+            userId: notification.userId,
+            templateKey: notification.templateKey,
+          });
+        }
       }
       if (notification?.recipientType !== 'SUBSCRIBER' || !notification.recipientId) {
         return { processed: true, subscriptionId: null };

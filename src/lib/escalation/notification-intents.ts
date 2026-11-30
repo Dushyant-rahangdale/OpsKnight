@@ -23,6 +23,7 @@ import { NOTIFICATION_CHANNELS, type NotificationDeliveryChannel } from '../noti
 import { filterChannelsForQuietHours, QUIET_HOURS_SUPPRESSION_REASON } from '../quiet-hours';
 import { getUserNotificationChannels } from '../user-notifications';
 import { PAGE_NOTIFICATION_TITLE } from '../notification-titles';
+import { loadNotificationRulesFor, resolveRuleSchedule } from '../notifications/rules';
 
 /** Channels the durable control plane can carry. SLACK is the opt-in personal DM; WEBHOOK is service-level. */
 const PERSONAL_CHANNELS: readonly NotificationDeliveryChannel[] = [
@@ -57,6 +58,11 @@ export interface EscalationPageIntent {
   bundle?: boolean;
   /** Stored as a SKIPPED record with this reason and never dispatched (quiet hours). */
   suppressedReason?: string;
+  /** Per-intent event key; personal-rule steps after the first need their own dedupe identity. */
+  eventKey?: string;
+  /** A delayed personal-rule step: queued now, sent by the central queue when due. */
+  scheduledAt?: Date;
+  ruleDelayMinutes?: number;
 }
 
 export interface EscalationNotificationPlan {
@@ -88,6 +94,8 @@ export interface EscalationNotificationPlan {
   unreachableUserIds: string[];
   /** True when intents must be written in the durable control-plane shape. */
   controlPlane: boolean;
+  /** Who owned the incident when paged; a delayed rule step stops if ownership moves elsewhere. */
+  assigneeAtPage?: string | null;
 }
 
 export function emptyEscalationNotificationPlan(
@@ -157,6 +165,8 @@ export async function planEscalationNotificationIntents(input: {
   displayMessage: string;
   generation: number;
   stepIndex: number;
+  /** The incident's user owner once this step commits (existing or step-assigned). */
+  assigneeAtPage?: string | null;
 }): Promise<EscalationNotificationPlan> {
   const incident = input.incident;
   const plan = emptyEscalationNotificationPlan(
@@ -167,6 +177,7 @@ export async function planEscalationNotificationIntents(input: {
     incident.createdAt
   );
   plan.displayMessage = input.displayMessage;
+  plan.assigneeAtPage = input.assigneeAtPage ?? null;
   if (input.recipients.length === 0) return plan;
 
   // The envelope is the durable message body. It is keyed on the incident's
@@ -184,6 +195,8 @@ export async function planEscalationNotificationIntents(input: {
   const stepChannels = input.stepChannels?.filter(channel =>
     NOTIFICATION_CHANNELS.includes(channel)
   );
+  const rulesByUser = await loadNotificationRulesFor(input.recipients, incident.urgency);
+  const now = Date.now();
 
   for (const userId of input.recipients) {
     const [recipient, enabledChannels] = await Promise.all([
@@ -213,6 +226,65 @@ export async function planEscalationNotificationIntents(input: {
     // Every paged responder gets the in-app record even if no external channel
     // survives, so the page is visible somewhere.
     plan.inAppUserIds.push(userId);
+
+    // Opted-in low-urgency pages are bundled; delayed rule steps never are (they are already timed).
+    const bundle =
+      recipient.bundleLowUrgencyPages &&
+      incident.urgency === 'LOW' &&
+      incident.priority !== 'P1' &&
+      incident.priority !== 'P2';
+    const schedule = resolveRuleSchedule(
+      rulesByUser.get(userId) ?? [],
+      enabledChannels,
+      stepChannels
+    );
+    if (schedule) {
+      let reachable = false;
+      for (const rule of schedule) {
+        const recipientAddress = recipientAddressFor(rule.channel, {
+          userId,
+          email: recipient.email,
+          phoneNumber: recipient.phoneNumber,
+        });
+        if (!PERSONAL_CHANNELS.includes(rule.channel) || !recipientAddress) continue;
+        const delayed = rule.delayMinutes > 0;
+        const sendAt = new Date(now + rule.delayMinutes * 60_000);
+        const eventKey = delayed
+          ? `${input.eventKey}:rule:${rule.channel}:${rule.delayMinutes}`
+          : input.eventKey;
+        // Quiet hours (LOW urgency only) are judged at the moment the step would ring.
+        const held = filterChannelsForQuietHours(
+          [rule.channel],
+          incident.urgency,
+          recipient,
+          sendAt
+        ).blockedChannels.has(rule.channel);
+        plan.intents.push({
+          notificationId: notificationIntentId({
+            eventKey: held ? `${eventKey}:suppressed` : eventKey,
+            eventType: 'triggered',
+            eventAt: incident.createdAt,
+            userId,
+            channel: rule.channel,
+            triggerGeneration: input.generation,
+          }),
+          userId,
+          channel: rule.channel,
+          recipientAddress,
+          eventKey,
+          ...(held
+            ? { suppressedReason: QUIET_HOURS_SUPPRESSION_REASON }
+            : delayed
+              ? { scheduledAt: sendAt, ruleDelayMinutes: rule.delayMinutes }
+              : bundle
+                ? { bundle }
+                : {}),
+        });
+        if (!held) reachable = true;
+      }
+      if (!reachable) plan.unreachableUserIds.push(userId);
+      continue;
+    }
 
     let channels = enabledChannels as NotificationDeliveryChannel[];
     if (stepChannels && stepChannels.length > 0) {
@@ -253,11 +325,6 @@ export async function planEscalationNotificationIntents(input: {
       continue;
     }
 
-    const bundle =
-      recipient.bundleLowUrgencyPages &&
-      incident.urgency === 'LOW' &&
-      incident.priority !== 'P1' &&
-      incident.priority !== 'P2';
     for (const channel of channels) {
       const recipientAddress = recipientAddressFor(channel, {
         userId,
@@ -339,7 +406,10 @@ export async function materializeEscalationNotificationIntents(
         sourceType: 'INCIDENT',
         sourceId: plan.incidentId,
         // A suppressed record has its own key, so it can never block a real page.
-        eventKey: intent.suppressedReason ? `${plan.eventKey}:suppressed` : plan.eventKey,
+        eventKey: intent.suppressedReason
+          ? `${intent.eventKey ?? plan.eventKey}:suppressed`
+          : (intent.eventKey ?? plan.eventKey),
+        scheduledAt: intent.scheduledAt,
         suppressedReason: intent.suppressedReason,
         displayMessage: 'Incident notification',
         trafficClass: 'CRITICAL',
@@ -363,6 +433,12 @@ export async function materializeEscalationNotificationIntents(
           escalationStep: plan.stepIndex,
           durableMessage: plan.durableMessage,
           ...(intent.providerKey ? { providerKey: intent.providerKey } : {}),
+          ...(intent.ruleDelayMinutes
+            ? {
+                ruleDelayMinutes: intent.ruleDelayMinutes,
+                assigneeAtPage: plan.assigneeAtPage ?? null,
+              }
+            : {}),
         } as never,
       },
       tx as never
@@ -393,6 +469,11 @@ export async function deliverEscalationNotificationIntents(
     if (!storedId) continue;
     if (intent.storedSkipped) {
       outcomes.push({ userId: intent.userId, channel: intent.channel, outcome: 'SKIPPED' });
+      continue;
+    }
+    // A delayed rule step is not due yet; the central queue sends it on time.
+    if (intent.scheduledAt) {
+      outcomes.push({ userId: intent.userId, channel: intent.channel, outcome: 'QUEUED' });
       continue;
     }
 

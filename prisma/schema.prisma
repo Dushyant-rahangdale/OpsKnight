@@ -583,6 +583,7 @@ model User {
   postmortemContributions     PostmortemContributor[]
   notifications               Notification[]
   notificationEndpoints       UserNotificationEndpoint[]
+  notificationRules           UserNotificationRule[]
   inAppNotifications          InAppNotification[]
   devices                     UserDevice[]
   incidentWatchers            IncidentWatcher[]
@@ -2292,6 +2293,21 @@ model UserNotificationEndpoint {
 
   @@unique([userId, channel])
   @@index([status, channel])
+}
+
+/// Personal paging rule: when this user is paged at this urgency, notify on `channel`
+/// `delayMinutes` after the page. MEDIUM incidents use the HIGH list. No rows = legacy fan-out.
+model UserNotificationRule {
+  id           String              @id @default(cuid())
+  userId       String
+  urgency      IncidentUrgency
+  channel      NotificationChannel
+  delayMinutes Int
+  sortOrder    Int
+  createdAt    DateTime            @default(now())
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, urgency, sortOrder])
 }
 
 model NotificationContent {
