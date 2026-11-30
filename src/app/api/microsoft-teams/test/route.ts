@@ -6,6 +6,8 @@ import { AppError, isAppError } from '@/lib/errors';
 import { integrationProviderError, jsonProviderError } from '@/lib/provider-errors';
 import prisma from '@/lib/prisma';
 import { getAppUrl } from '@/lib/app-url';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { emitAuditEvent } from '@/lib/audit';
 
 const teamsTestSchema = z
   .object({
@@ -28,7 +30,11 @@ const teamsTestSchema = z
  */
 export async function POST(request: NextRequest) {
   try {
-    await getCurrentUser();
+    const user = await getCurrentUser();
+    // Each call posts a real card into a channel, so one person cannot flood it.
+    if (!(await checkRateLimit(`microsoft-teams:test:${user.id}`, 10, 60_000)).allowed) {
+      return jsonError('Too many Teams test messages. Try again in a minute.', 429);
+    }
     let body: unknown;
     try {
       body = await request.json();
@@ -147,6 +153,14 @@ export async function POST(request: NextRequest) {
         providerCode,
       });
     }
+
+    await emitAuditEvent({
+      action: 'microsoft_teams.test_sent',
+      source: 'UI',
+      target: { type: 'SERVICE', id: dest.serviceId },
+      actor: { type: 'USER', id: user.id, name: user.name ?? null },
+      newValue: { destinationId: dest.id, teamId: dest.teamId, channelId: dest.channelId },
+    }).catch(() => undefined);
 
     return jsonOk({
       ok: true,

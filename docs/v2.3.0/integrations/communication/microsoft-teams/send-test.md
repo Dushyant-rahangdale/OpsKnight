@@ -56,6 +56,8 @@ Remove the temporary destination after validation if it is not part of productio
 
 **Timeout/ambiguous response:** inspect delivery operation and channel before retrying to avoid duplicates.
 
+**Too many Teams test messages:** each person can send 10 test cards a minute. Wait a minute and try again. Every sent test card is recorded in the audit log as `microsoft_teams.test_sent`.
+
 ## Next steps
 
 - [Understand incident cards](./incident-notifications)
