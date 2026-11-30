@@ -46,6 +46,8 @@ function repairMalformedManageEngineJson(raw: string): string {
   let inString = false;
   let escaped = false;
   let out = '';
+  // Index of a comma outside strings not yet followed by a value: dropped if a } or ] comes next.
+  let pendingComma = -1;
 
   for (const ch of raw) {
     if (escaped) {
@@ -60,8 +62,16 @@ function repairMalformedManageEngineJson(raw: string): string {
     }
     if (ch === '"') {
       inString = !inString;
+      pendingComma = -1;
       out += ch;
       continue;
+    }
+    if (!inString) {
+      if ((ch === '}' || ch === ']') && pendingComma >= 0) {
+        out = out.slice(0, pendingComma) + out.slice(pendingComma + 1);
+      }
+      if (ch === ',') pendingComma = out.length;
+      else if (!/\s/.test(ch)) pendingComma = -1;
     }
     if (inString) {
       if (ch === '\n') {
@@ -85,7 +95,7 @@ function repairMalformedManageEngineJson(raw: string): string {
     out += ch;
   }
 
-  return out.replace(/,(\s*[}\]])/g, '$1');
+  return out;
 }
 
 function isRecord(val: unknown): val is Record<string, unknown> {
