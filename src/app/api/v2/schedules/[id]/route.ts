@@ -32,7 +32,8 @@ export const GET = withV2Observability(async function GET(
       where: { id },
       include: {
         layers: {
-          orderBy: { priority: 'asc' },
+          // Highest precedence first, matching the layers endpoint and the console.
+          orderBy: [{ priority: 'desc' }, { createdAt: 'asc' }],
           include: {
             users: {
               orderBy: { position: 'asc' },
