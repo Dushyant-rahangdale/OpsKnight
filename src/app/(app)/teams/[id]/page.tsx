@@ -1,6 +1,8 @@
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import prisma from '@/lib/prisma';
+import { isAppError } from '@/lib/errors';
+import { runSerializableTransaction } from '@/lib/db-utils';
 import UserAvatar from '@/components/UserAvatar';
 import { listTeamActivity } from '@/lib/teams/activity';
 import { assertCanViewTeam, getUserPermissions } from '@/lib/rbac';
@@ -65,7 +67,9 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
   const query = await searchParams;
   try {
     await assertCanViewTeam(id);
-  } catch {
+  } catch (error) {
+    // Only an access decision maps to 404/forbidden; a database failure goes to the error boundary.
+    if (!isAppError(error)) throw error;
     if (await prisma.team.count({ where: { id } }))
       await denyResourceAccess({ resource: 'team', id });
     notFound();
@@ -158,7 +162,8 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
   const [users, allServices, auditLogs] = await Promise.all([
     canManageMembers
       ? prisma.user.findMany({
-          where: { status: 'ACTIVE' },
+          // Exclude members in the query, so the first page is never all current members.
+          where: { status: 'ACTIVE', teamMemberships: { none: { teamId: id } } },
           select: {
             id: true,
             name: true,
@@ -185,11 +190,10 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
         })
       : Promise.resolve([]),
     canManageMembers
-      ? prisma.$transaction(
+      ? runSerializableTransaction(
           async tx =>
             (await listTeamActivity(tx, id, { id: permissions.id }, { limit: 25, cursor: null }))
-              .data,
-          { isolationLevel: 'Serializable' }
+              .data
         )
       : Promise.resolve([]),
   ]);
