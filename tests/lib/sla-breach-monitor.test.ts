@@ -436,6 +436,16 @@ describe('sla-breach-monitor', () => {
       for (const input of webhookCalls) {
         const payload = input.payload as unknown as { payload: { event: { type: string } } };
         expect(payload.payload.event.type).toBe('breached');
+        expect(input.payload).toMatchObject({
+          lifecyclePolicy: {
+            eventType: 'sla',
+            serviceId: 'svc-1',
+            targetKind: 'WEBHOOK_INTEGRATION',
+            targetId: 'wh-1',
+            targetAddress: 'https://hooks.example.com/x',
+            targetType: 'GENERIC',
+          },
+        });
       }
     });
 
