@@ -195,10 +195,9 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
 
   // Build orderBy clause with deterministic tiebreaker
   let orderBy: Prisma.ServiceOrderByWithRelationInput[] = [{ name: 'asc' }, { id: 'asc' }];
+  // No "status" sort: Service.status is not maintained (badges come from live incidents).
   if (sortBy === 'name_desc') {
     orderBy = [{ name: 'desc' }, { id: 'desc' }];
-  } else if (sortBy === 'status') {
-    orderBy = [{ status: 'asc' }, { id: 'asc' }];
   }
 
   const isIncidentCountSort = sortBy === 'incidents_desc' || sortBy === 'incidents_asc';
@@ -409,7 +408,6 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
     };
   });
 
-  const totalServices = totalFilteredItems;
   const active = {
     status: { in: activeIncidentStatuses() },
   };
@@ -435,6 +433,8 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
       },
     }),
   ]);
+  // Same scope as the health stats beside it (they ignore the status filter and partition the set).
+  const totalServices = operationalCount + degradedCount + criticalCount;
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
