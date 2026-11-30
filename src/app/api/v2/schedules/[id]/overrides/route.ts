@@ -152,7 +152,7 @@ export const POST = withV2Observability(async function POST(
       },
       (tx, override) =>
         logV2Audit({
-          action: 'schedule_override.created',
+          action: 'schedule.override.created',
           entityType: 'SCHEDULE',
           entityId: id,
           actorId: actor.id,

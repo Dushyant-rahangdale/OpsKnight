@@ -166,6 +166,7 @@ function getActionMeta(action: string, rawDetails?: unknown): ActionMeta {
         iconBg: 'bg-sky-500/10 border-sky-500/20',
       };
     case 'schedule.override.created':
+    case 'schedule_override.created': // written by the v2 API before the names were unified
       return {
         title: 'Temporary override created',
         icon: ShieldPlus,
