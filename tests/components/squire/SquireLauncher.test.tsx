@@ -1192,4 +1192,17 @@ describe('answers that finish in the background', () => {
       bar.remove();
     }
   });
+
+  it("renders Today's spark inside the empty drawer when userId is provided", () => {
+    render(
+      <SquireLauncher
+        name="Pip"
+        userId="usr-daily-1"
+        counts={{ assigned: 0, unacked: 0 }}
+        health={EMPTY_HEALTH}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Ask Pip' }));
+    expect(screen.getByText(/Today's spark/i)).toBeInTheDocument();
+  });
 });

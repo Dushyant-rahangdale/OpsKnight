@@ -10,6 +10,7 @@ import {
   type WorkspaceHealth,
 } from '@/lib/status-bar';
 import type { SquireState } from './OpsKnightSquire';
+import { formatQuoteLine, localDayKey, pickDailyQuote } from './squire-quotes';
 import { answerReadyLine, formatLead, intro, type Tone } from './squire-voice';
 
 export type SquireNoteTone = 'critical' | 'elevated' | 'info' | 'calm';
@@ -29,8 +30,11 @@ export type SquireNote = {
   text: string;
   /** Questions offered as one-click buttons; each opens the chat and asks it. */
   asks?: string[];
-  /** How long a delivered note stays delivered: this browser for good, this tab session, or this page. */
-  keep: 'forever' | 'session' | 'page';
+  /** How long a delivered note stays delivered: forever, this tab, this page, or once per account per day. */
+  keep: 'forever' | 'session' | 'page' | 'daily';
+  /** Scopes once-a-day quotes per signed-in account and calendar day. */
+  accountKey?: string;
+  dayKey?: string;
   action?:
     | { label: string; href: string }
     | { label: string; open: true }
@@ -55,6 +59,9 @@ export function buildNotes(input: {
   now: number;
   /** Set while an answer finished with the panel closed; a new number per answer. */
   answerReady: number | null;
+  /** When set, includes one uplifting quote per account per local calendar day. */
+  accountId?: string | null;
+  timeZone?: string | null;
 }): SquireNote[] {
   const notes: SquireNote[] = [
     { id: 'intro', ...intro(input.name), keep: 'forever', dismissLabel: 'Later' },
@@ -94,6 +101,21 @@ export function buildNotes(input: {
         dismissLabel: 'Got it',
       });
   }
+  if (input.accountId) {
+    const dayKey = localDayKey(input.now, input.timeZone);
+    const quote = pickDailyQuote(input.accountId, dayKey);
+    notes.push({
+      id: `daily-quote:${input.accountId}:${dayKey}`,
+      tag: 'Daily Spark',
+      tone: 'calm',
+      mood: 'greeting',
+      text: formatQuoteLine(quote),
+      keep: 'daily',
+      accountKey: input.accountId,
+      dayKey,
+      dismissLabel: 'Thanks',
+    });
+  }
   return notes;
 }
 
@@ -110,7 +132,12 @@ export function nextNoteAt(shifts: readonly StatusBarShift[], now: number): numb
 
 const FOREVER_KEY = 'opsknight.squire.delivered';
 const SESSION_KEY = 'opsknight.squire.delivered.session';
+const DAILY_QUOTE_PREFIX = 'opsknight.squire.dailyQuote:';
 const pageDelivered = new Set<string>();
+
+function dailyQuoteStorageKey(accountKey?: string): string {
+  return `${DAILY_QUOTE_PREFIX}${accountKey || 'default'}`;
+}
 
 function readSet(storage: () => Storage, key: string): Set<string> {
   try {
@@ -121,18 +148,38 @@ function readSet(storage: () => Storage, key: string): Set<string> {
   }
 }
 
-export function isDelivered(note: Pick<SquireNote, 'id' | 'keep'>): boolean {
+export function isDelivered(
+  note: Pick<SquireNote, 'id' | 'keep' | 'accountKey' | 'dayKey'>
+): boolean {
   if (pageDelivered.has(note.id)) return true;
+  if (note.keep === 'daily') {
+    try {
+      return window.localStorage.getItem(dailyQuoteStorageKey(note.accountKey)) === note.dayKey;
+    } catch {
+      return false;
+    }
+  }
   if (note.keep === 'forever') return readSet(() => window.localStorage, FOREVER_KEY).has(note.id);
   if (note.keep === 'session')
     return readSet(() => window.sessionStorage, SESSION_KEY).has(note.id);
   return false;
 }
 
-// shortcut: delivery is remembered per browser, not per user; move to User.preferences if people see the intro twice.
-export function markDelivered(note: Pick<SquireNote, 'id' | 'keep'>): void {
+// shortcut: delivery is remembered per browser (daily quotes are also scoped per accountId via localStorage).
+export function markDelivered(
+  note: Pick<SquireNote, 'id' | 'keep' | 'accountKey' | 'dayKey'>
+): void {
   pageDelivered.add(note.id);
   if (note.keep === 'page') return;
+  if (note.keep === 'daily') {
+    if (!note.dayKey) return;
+    try {
+      window.localStorage.setItem(dailyQuoteStorageKey(note.accountKey), note.dayKey);
+    } catch {
+      // Storage can be blocked; the quote stays delivered for this page load via pageDelivered.
+    }
+    return;
+  }
   const [storage, key] =
     note.keep === 'forever'
       ? [() => window.localStorage, FOREVER_KEY]

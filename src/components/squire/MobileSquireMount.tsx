@@ -9,7 +9,7 @@ async function loadStatus() {
     const actor = await getCurrentAuthorizationActor();
     if (!hasCapability(actor.role, CAPABILITIES.INTELLIGENCE_SUGGESTIONS_READ)) return null;
     const status = await getAiPublicStatus();
-    return status.squireEnabled && status.mobileEnabled ? status : null;
+    return status.squireEnabled && status.mobileEnabled ? { ...status, userId: actor.id } : null;
   } catch (error) {
     logger.debug('[Squire] Not mounted on mobile', {
       error: error instanceof Error ? error.message : String(error),
@@ -36,6 +36,7 @@ export default async function MobileSquireMount() {
       history={status.historyEnabled ? { retentionDays: status.historyRetentionDays } : null}
       pinBriefing
       fullscreen
+      userId={status.userId}
     />
   );
 }

@@ -526,7 +526,7 @@ export default function SquireBarCompanion({
   const deliver = useCallback(
     async (next: SquireNote) => {
       if (busy.current || home === null || open) return false;
-      const isBulletin = Boolean(next.tag);
+      const isBulletin = Boolean(next.tag) && next.keep === 'page';
       busy.current = true;
       cancelled.current = false;
       ended.current = false;
@@ -910,16 +910,18 @@ export default function SquireBarCompanion({
                   >
                     {note.tag}
                   </span>
-                  <button
-                    type="button"
-                    onClick={snoozePatrol}
-                    tabIndex={scrollOpen ? 0 : -1}
-                    aria-label="Mute patrol banners"
-                    title="Mute patrol banners for 4 hours"
-                    className="-mr-1 inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                  >
-                    <BellOff className="size-3" aria-hidden="true" />
-                  </button>
+                  {note.keep === 'page' && (
+                    <button
+                      type="button"
+                      onClick={snoozePatrol}
+                      tabIndex={scrollOpen ? 0 : -1}
+                      aria-label="Mute patrol banners"
+                      title="Mute patrol banners for 4 hours"
+                      className="-mr-1 inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <BellOff className="size-3" aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
               )}
               <p className="flex items-start gap-2.5 text-sm leading-snug">

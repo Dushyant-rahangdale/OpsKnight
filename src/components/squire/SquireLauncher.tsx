@@ -55,6 +55,7 @@ import SquireHeader from './SquireHeader';
 import SquireEmptyState from './SquireEmptyState';
 import SquireComposer, { type SquireMention } from './SquireComposer';
 import { buildBulletins, buildNotes, buildQuickPrompts, nextNoteAt } from './squire-messages';
+import { localDayKey, pickDailyQuote } from './squire-quotes';
 import {
   emptyHeadline,
   emptyTip,
@@ -221,6 +222,7 @@ export default function SquireLauncher({
   counts = null,
   health = null,
   userName = null,
+  userId = null,
 }: {
   name: string;
   launcher?: 'FLOATING' | 'SEARCH_ONLY';
@@ -242,6 +244,8 @@ export default function SquireLauncher({
   health?: WorkspaceHealth | null;
   /** For a friendlier greeting; only the first name is used. */
   userName?: string | null;
+  /** Authenticated account identifier for per-account daily uplifting quotes. */
+  userId?: string | null;
 }) {
   const pathname = usePathname();
   const realtime = useOptionalRealtime();
@@ -1237,8 +1241,21 @@ export default function SquireLauncher({
     else newChat();
   };
   const notes = useMemo(
-    () => buildNotes({ name, tone, shifts, now: clock, answerReady }),
-    [name, tone, shifts, clock, answerReady]
+    () =>
+      buildNotes({
+        name,
+        tone,
+        shifts,
+        now: clock,
+        answerReady,
+        accountId: userId,
+        timeZone: userTimeZone,
+      }),
+    [name, tone, shifts, clock, answerReady, userId, userTimeZone]
+  );
+  const dailyQuote = useMemo(
+    () => (userId ? pickDailyQuote(userId, localDayKey(clock, userTimeZone)) : null),
+    [userId, clock, userTimeZone]
   );
   const unassignedCritical = liveHealth?.unassignedCritical ?? 0;
   const bulletins = useMemo(
@@ -1676,6 +1693,7 @@ export default function SquireLauncher({
                       userName?.trim().split(/\s+/)[0]
                     )}
                     tip={tone === 'calm' ? emptyTip(seed, shortcutLabel()) : null}
+                    dailyQuote={dailyQuote}
                     pageSuggestions={pageSuggestions}
                     description={
                       scopeId

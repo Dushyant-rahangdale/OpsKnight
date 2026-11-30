@@ -786,6 +786,67 @@ describe('Squire on the status bar', () => {
     expect(stage().className).toContain('pose-walk');
     expect(stage().querySelector('svg')).toHaveAttribute('data-prop', 'popper');
   });
+
+  it('delivers one Daily Spark quote per account per day without a patrol-mute toggle', async () => {
+    window.localStorage.setItem('opsknight.squire.delivered', JSON.stringify(['intro']));
+    const dayNow = Date.UTC(2026, 10, 30, 9, 0);
+    const notesA = notesFor({ accountId: 'acct-1', timeZone: 'UTC', now: dayNow });
+    const first = render(
+      <SquireBarCompanion
+        name="Pip"
+        open={false}
+        onOpen={vi.fn()}
+        launcherState="idle"
+        animated={false}
+        notes={notesA}
+      />
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_600);
+    });
+    expect(document.querySelector('.sqbar-scroll.open')).not.toBeNull();
+    expect(document.querySelector('.sqbar-bubble')).toHaveTextContent('Daily Spark');
+    expect(screen.queryByRole('button', { name: 'Mute patrol banners' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Thanks' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(document.querySelector('.sqbar-scroll.open')).toBeNull();
+    first.unmount();
+
+    // Same account on the same day never re-shows the quote, while a second account still gets its quote.
+    const sameAccountRetry = render(
+      <SquireBarCompanion
+        name="Pip"
+        open={false}
+        onOpen={vi.fn()}
+        launcherState="idle"
+        animated={false}
+        notes={notesFor({ accountId: 'acct-1', timeZone: 'UTC', now: dayNow + 3_600_000 })}
+      />
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_000);
+    });
+    expect(document.querySelector('.sqbar-scroll.open')).toBeNull();
+    sameAccountRetry.unmount();
+
+    render(
+      <SquireBarCompanion
+        name="Pip"
+        open={false}
+        onOpen={vi.fn()}
+        launcherState="idle"
+        animated={false}
+        notes={notesFor({ accountId: 'acct-2', timeZone: 'UTC', now: dayNow })}
+      />
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_600);
+    });
+    expect(document.querySelector('.sqbar-scroll.open')).not.toBeNull();
+    expect(document.querySelector('.sqbar-bubble')).toHaveTextContent('Daily Spark');
+  });
 });
 
 describe('a helpful rating', () => {

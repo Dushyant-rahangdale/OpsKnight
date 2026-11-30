@@ -11,7 +11,11 @@ async function loadStatus() {
     if (!hasCapability(actor.role, CAPABILITIES.INTELLIGENCE_SUGGESTIONS_READ)) return null;
     const status = await getAiPublicStatus();
     return status.squireEnabled
-      ? { ...status, canManageAi: hasCapability(actor.role, CAPABILITIES.INTELLIGENCE_MANAGE) }
+      ? {
+          ...status,
+          userId: actor.id,
+          canManageAi: hasCapability(actor.role, CAPABILITIES.INTELLIGENCE_MANAGE),
+        }
       : null;
   } catch (error) {
     logger.debug('[Squire] Not mounted', {
@@ -53,6 +57,7 @@ export default async function SquireMount({
       counts={counts}
       health={health}
       userName={userName}
+      userId={status.userId}
     />
   );
 }

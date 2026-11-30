@@ -11,10 +11,12 @@ import {
   Inbox,
   Layers,
   MessageSquare,
+  Sparkles,
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
 import OpsKnightSquire, { type SquireState } from './OpsKnightSquire';
+import type { DailyQuote } from './squire-quotes';
 
 /** An icon per suggested question, by what it asks about; anything else gets a speech bubble. */
 const INTENT_ICONS: Array<[RegExp, LucideIcon]> = [
@@ -83,6 +85,7 @@ export default function SquireEmptyState({
   headline,
   description,
   tip,
+  dailyQuote = null,
   incidentSuggestions,
   pageSuggestions = null,
   workspaceSuggestions,
@@ -93,6 +96,7 @@ export default function SquireEmptyState({
   headline: string;
   description: string;
   tip?: string | null;
+  dailyQuote?: DailyQuote | null;
   incidentSuggestions: readonly string[];
   /** Questions about the page the person is on (a service, a schedule). */
   pageSuggestions?: { title: string; items: readonly string[] } | null;
@@ -114,6 +118,22 @@ export default function SquireEmptyState({
         <p className="rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
           {tip}
         </p>
+      )}
+      {dailyQuote && (
+        <figure className="rounded-xl border border-status-ok/25 bg-status-ok/5 px-3 py-2.5">
+          <div className="mb-1 flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-status-ok">
+            <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span>Today&apos;s spark</span>
+          </div>
+          <blockquote className="text-xs leading-relaxed text-foreground">
+            &ldquo;{dailyQuote.text}&rdquo;
+          </blockquote>
+          {dailyQuote.author && (
+            <figcaption className="mt-1 text-2xs text-muted-foreground">
+              &mdash; {dailyQuote.author}
+            </figcaption>
+          )}
+        </figure>
       )}
       <SuggestionList title="For this incident" items={incidentSuggestions} onAsk={onAsk} />
       {pageSuggestions && (
