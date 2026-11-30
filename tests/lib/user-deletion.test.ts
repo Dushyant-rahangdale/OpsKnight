@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import prisma from '@/lib/prisma';
 import { deleteUser } from '@/app/(app)/users/actions';
 import { getServerSession } from 'next-auth';
+import { logAudit } from '@/lib/audit';
 
 vi.mock('next-auth', () => ({
   getServerSession: vi.fn(),
@@ -79,9 +80,10 @@ describe('deleteUser action - invited user lifecycle', () => {
     prismaMock.incidentWatcher.deleteMany.mockResolvedValue({ count: 0 });
     prismaMock.userToken.deleteMany.mockResolvedValue({ count: 1 });
     prismaMock.user.delete.mockResolvedValue({ id: 'invited-user-id' });
-    prismaMock.$transaction.mockImplementation(async (ops: Array<Promise<unknown>>) => {
-      return Promise.all(ops);
-    });
+    // The delete runs in one interactive transaction together with its audit row.
+    prismaMock.$transaction.mockImplementation(
+      async (fn: (tx: typeof prismaMock) => Promise<unknown>) => fn(prismaMock)
+    );
 
     const result = await deleteUser('invited-user-id');
     expect(result).toBeUndefined();
@@ -173,14 +175,19 @@ describe('deleteUser action - invited user lifecycle', () => {
     prismaMock.incidentWatcher.deleteMany.mockResolvedValue({ count: 0 });
     prismaMock.userToken.deleteMany.mockResolvedValue({ count: 0 });
     prismaMock.user.delete.mockResolvedValue({ id: 'disabled-user-id' });
-    prismaMock.$transaction.mockImplementation(async (ops: Array<Promise<unknown>>) => {
-      return Promise.all(ops);
-    });
+    // The delete runs in one interactive transaction together with its audit row.
+    prismaMock.$transaction.mockImplementation(
+      async (fn: (tx: typeof prismaMock) => Promise<unknown>) => fn(prismaMock)
+    );
 
     const result = await deleteUser('disabled-user-id');
     expect(result).toBeUndefined();
     expect(prismaMock.user.delete).toHaveBeenCalledWith({
       where: { id: 'disabled-user-id' },
     });
+    expect(logAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'user.deleted', entityId: 'disabled-user-id' }),
+      prismaMock
+    );
   });
 });

@@ -216,6 +216,18 @@ export async function setPassword(
         },
         data: { revokedAt: now },
       });
+      // Commits with the activation, so an activated account always has its audit row.
+      await logAudit(
+        {
+          action: 'user.active',
+          entityType: 'USER',
+          entityId: user.id,
+          actorId: user.id,
+          source: 'AUTH',
+          details: { method: 'invite' },
+        },
+        tx
+      );
     });
   } catch (error) {
     if (
@@ -235,23 +247,6 @@ export async function setPassword(
   }
 
   invalidateSessionSecurityProjection(user.id);
-
-  try {
-    await logAudit({
-      action: 'user.active',
-      entityType: 'USER',
-      entityId: user.id,
-      actorId: user.id,
-      source: 'AUTH',
-      details: { method: 'invite' },
-    });
-  } catch (error) {
-    logger.warn('auth.invite.activation_audit_failed', {
-      component: 'set-password',
-      userId: user.id,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
 
   return { success: true, email: user.email };
 }

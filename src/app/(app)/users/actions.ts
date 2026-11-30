@@ -113,7 +113,8 @@ async function assertBatchLeavesActiveAdmin(userIds: string[]) {
   }
 }
 
-async function deleteUserInternal(userId: string) {
+/** `audit`, when given, commits with the delete: no deleted user without its audit row. */
+async function deleteUserInternal(userId: string, audit?: Parameters<typeof logAudit>[0]) {
   await assertUserIsNotSoleOwner(userId);
   await assertNotLastAdmin(userId);
 
@@ -132,17 +133,18 @@ async function deleteUserInternal(userId: string) {
     );
   }
 
-  await prisma.$transaction([
+  await prisma.$transaction(async tx => {
     // Preserve incident notes for audit trail — nullify userId so notes survive user deletion
-    prisma.incidentNote.updateMany({ where: { userId }, data: { userId: null } }),
-    prisma.incidentWatcher.deleteMany({ where: { userId } }),
-    prisma.userToken.deleteMany({
+    await tx.incidentNote.updateMany({ where: { userId }, data: { userId: null } });
+    await tx.incidentWatcher.deleteMany({ where: { userId } });
+    await tx.userToken.deleteMany({
       where: {
         OR: [{ userId }, ...(user.email ? [{ identifier: user.email.toLowerCase() }] : [])],
       },
-    }),
-    prisma.user.delete({ where: { id: userId } }),
-  ]);
+    });
+    await tx.user.delete({ where: { id: userId } });
+    if (audit) await logAudit(audit, tx);
+  });
 }
 
 export type UserFormState = {
@@ -496,9 +498,7 @@ export async function deleteUser(
       select: { email: true, name: true, role: true, status: true },
     });
 
-    await deleteUserInternal(userId);
-
-    await logAudit({
+    await deleteUserInternal(userId, {
       action: userToDelete?.status === 'INVITED' ? 'user.invitation.deleted' : 'user.deleted',
       entityType: 'USER',
       entityId: userId,
@@ -627,16 +627,19 @@ export async function bulkUpdateUsers(
           data: { revokedAt },
         });
         await tx.userDevice.deleteMany({ where: { userId: { in: userIds } } });
+        // Commits with the deactivation.
+        await logAudit(
+          {
+            action: 'user.deactivated.bulk',
+            entityType: 'USER',
+            entityId: 'bulk',
+            actorId: admin?.id || null,
+            details: { userIds, count: userIds.length },
+          },
+          tx
+        );
       }
     );
-
-    await logAudit({
-      action: 'user.deactivated.bulk',
-      entityType: 'USER',
-      entityId: 'bulk',
-      actorId: admin?.id || null,
-      details: { userIds, count: userIds.length },
-    });
 
     revalidatePath('/users');
     return { success: true, message: `Deactivated ${userIds.length} user(s)` };
@@ -660,17 +663,18 @@ export async function bulkUpdateUsers(
       select: { id: true, email: true, name: true, role: true },
     });
 
-    // Cannot use deleteMany due to complex cascade logic (needs deleteUserInternal)
-    const deletionResults = await Promise.allSettled(
-      userIds.map(async id => {
+    // Cannot use deleteMany due to complex cascade logic (needs deleteUserInternal). One at a
+    // time: a large selection must not open a transaction per user at once and drain the pool.
+    const deletedIds: string[] = [];
+    for (const id of new Set(userIds)) {
+      try {
         await deleteUserInternal(id);
-        return id;
-      })
-    );
-    const deletedIds = deletionResults.flatMap(result =>
-      result.status === 'fulfilled' ? [result.value] : []
-    );
-    const failedCount = userIds.length - deletedIds.length;
+        deletedIds.push(id);
+      } catch {
+        // Counted as failed below; the summary audit lists only the deleted users.
+      }
+    }
+    const failedCount = new Set(userIds).size - deletedIds.length;
 
     await logAudit({
       action: 'user.deleted.bulk',
