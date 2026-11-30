@@ -79,7 +79,8 @@ export const IncidentCreateV2Schema = z
     priority: z.enum(['P1', 'P2', 'P3', 'P4', 'P5']).optional().nullable(),
     assigneeId: z.string().trim().optional().nullable(),
     teamId: z.string().trim().optional().nullable(),
-    dedupKey: z.string().trim().max(255).optional().nullable(),
+    // Same cap as the creation library, so an over-long key fails here with a field error.
+    dedupKey: z.string().trim().max(200).optional().nullable(),
     customFields: z
       .array(
         z.object({
