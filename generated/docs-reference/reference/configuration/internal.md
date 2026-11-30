@@ -31,7 +31,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ABSOLUTE_IN_FLIGHT_CEILING`
 
@@ -45,7 +45,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ABSOLUTE_RATE_CEILING`
 
@@ -59,7 +59,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ACCOUNT`
 
@@ -73,7 +73,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ACK_STATUS`
 
@@ -101,7 +101,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ACTION_BASE`
 
@@ -143,7 +143,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ACTION_ITEM_STATUSES`
 
@@ -157,7 +157,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ACTION_LEAD`
 
@@ -171,7 +171,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/basic/nlu.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/basic/nlu.ts`
 
 ## `ACTION_LIST_MAX`
 
@@ -185,7 +185,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ACTION_METRIC_SAMPLE_CAP`
 
@@ -213,7 +213,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ACTION_OUTCOME_STATES`
 
@@ -227,7 +227,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ACTION_POLICIES`
 
@@ -241,7 +241,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ACTION_TITLE_MAX`
 
@@ -255,7 +255,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/chatops/slash/action-command.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/chatops/slash/action-command.ts`
 
 ## `ACTION_USAGE`
 
@@ -269,7 +269,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ACTIONABLE_KINDS`
 
@@ -283,7 +283,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ACTIONS_BY_SCOPE`
 
@@ -297,7 +297,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ACTIVE_INCIDENT_STATUSES`
 
@@ -311,7 +311,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ACTIVE_INCIDENT_STATUSES2`
 
@@ -325,7 +325,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ACTIVE_STATUSES`
 
@@ -339,7 +339,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ACTUAL_SHA`
 
@@ -367,7 +367,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ADAPTIVE_MAX_ENTRIES`
 
@@ -381,7 +381,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ADAPTIVE_RECOVERY_INTERVAL_MS`
 
@@ -395,7 +395,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ADDRESSEE`
 
@@ -409,7 +409,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/intents.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/intents.ts`
 
 ## `ADMIN`
 
@@ -423,7 +423,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ADMIN_CAPABILITIES`
 
@@ -437,7 +437,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ADMIN_ROW`
 
@@ -479,7 +479,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ADMINS`
 
@@ -493,7 +493,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ADVISORY_SCHEMA_KEYS`
 
@@ -507,7 +507,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AFTER_ONSET_FACTOR`
 
@@ -521,7 +521,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AGENT_NONCE_RETENTION_MS`
 
@@ -549,7 +549,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AI_CAPABILITIES`
 
@@ -563,7 +563,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AI_DATA_CLASSES`
 
@@ -577,7 +577,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AI_DEGRADE_AT`
 
@@ -591,7 +591,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AI_LEAN_NOTICE`
 
@@ -605,7 +605,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AI_OUTPUT_TOKENS`
 
@@ -619,7 +619,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AI_PROVIDER_KINDS`
 
@@ -633,7 +633,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AI_PROVIDER_LABELS`
 
@@ -647,7 +647,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AI_SETTINGS_BOUNDS`
 
@@ -661,7 +661,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AI_SETTINGS_DEFAULTS`
 
@@ -675,7 +675,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AI_SETTINGS_HREF`
 
@@ -703,7 +703,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/app/(app)/alerts/[id]/page.tsx`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/app/(app)/alerts/[id]/page.tsx`
 
 ## `ALERT_DECISION_OPTIONS`
 
@@ -717,7 +717,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ALERT_PARTITION_MAINTENANCE`
 
@@ -731,7 +731,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/alerts/partition-maintenance.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/alerts/partition-maintenance.ts`
 
 ## `ALERT_PARTITION_MONTHS_AHEAD`
 
@@ -745,7 +745,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/alerts/partition-maintenance.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/alerts/partition-maintenance.ts`
 
 ## `ALERT_PARTITION_RETENTION_MONTHS`
 
@@ -759,7 +759,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/alerts/partition-maintenance.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/alerts/partition-maintenance.ts`
 
 ## `ALERT_QUALITY_WINDOW_DAYS`
 
@@ -787,7 +787,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ALL_API_SCOPE_DEFINITIONS`
 
@@ -801,7 +801,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ALL_CAPABILITIES`
 
@@ -815,7 +815,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ALL_CATALOGUED_CAPABILITIES`
 
@@ -829,7 +829,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ALL_FRAMEWORK_REQUIREMENTS`
 
@@ -843,7 +843,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ALL_MEETING_PROVIDERS`
 
@@ -857,7 +857,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ALL_NOTIFICATION_TRAFFIC_CLASSES`
 
@@ -871,7 +871,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ALL_ROLES`
 
@@ -885,7 +885,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ALL_WAR_ROOM_PROVIDERS`
 
@@ -899,7 +899,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ALLOWED_BRIDGE_TEMPLATE_VARIABLES`
 
@@ -913,7 +913,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ALLOWED_VERSIONS`
 
@@ -941,7 +941,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AMBIGUOUS_RECONCILIATION_WINDOW_MS2`
 
@@ -955,7 +955,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AMBIGUOUS_RECONCILIATION_WINDOW_MS3`
 
@@ -969,7 +969,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ANCHOR`
 
@@ -997,7 +997,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ANSWER_FROM_READS`
 
@@ -1011,7 +1011,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ANTHROPIC_API_KEY`
 
@@ -1039,7 +1039,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ANYWHERE_SUBCOMMANDS`
 
@@ -1053,7 +1053,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `API_BASE_URL`
 
@@ -1095,7 +1095,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/api-v2/openapi-finalize.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/api-v2/openapi-finalize.ts`
 
 ## `API_SCOPES`
 
@@ -1109,7 +1109,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `API_V2_ALLOW_NON_EXPIRING_TOKENS`
 
@@ -1123,7 +1123,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/api-v2/service-accounts.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/api-v2/service-accounts.ts`
 
 ## `API_V2_CURSOR_SECRET`
 
@@ -1137,7 +1137,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/api-v2/incident-diagnostics.ts`, `src/lib/api-v2/pagination.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/api-v2/incident-diagnostics.ts`, `src/lib/api-v2/pagination.ts`
 
 ## `API_V2_TOKEN_MAX_DAYS`
 
@@ -1151,7 +1151,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/api-v2/service-accounts.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/api-v2/service-accounts.ts`
 
 ## `API_VERSION`
 
@@ -1165,7 +1165,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `APM_INDEX`
 
@@ -1179,7 +1179,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `src/lib/intelligence/connectors/adapters/elastic.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/connectors/adapters/elastic.ts`
 
 ## `APP`
 
@@ -1193,7 +1193,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `APP_BASE_URL`
 
@@ -1235,7 +1235,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/mcp/docs-reference.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `scripts/mcp/docs-reference.ts`
 
 ## `APP_START`
 
@@ -1277,7 +1277,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ARCH`
 
@@ -1333,7 +1333,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ASK_SQUIRE_SCOPED_TOOLS`
 
@@ -1347,7 +1347,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ASK_SQUIRE_SCOPES`
 
@@ -1361,7 +1361,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ASKED_MTTA`
 
@@ -1375,7 +1375,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ASKED_MTTR`
 
@@ -1389,7 +1389,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ASKING`
 
@@ -1403,7 +1403,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/basic/glossary.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/basic/glossary.ts`
 
 ## `ASSIGNABLE_ROLES`
 
@@ -1417,7 +1417,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ASSIGNED_NOTIFICATION_TITLE`
 
@@ -1431,7 +1431,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AT_RISK_REMAINING_PERCENT`
 
@@ -1445,7 +1445,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ATTEMPT_BACKFILL_CURSOR`
 
@@ -1459,7 +1459,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/escalation/step-attempt-backfill.ts`, `src/lib/intelligence/ops-insights/handlers.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/escalation/step-attempt-backfill.ts`, `src/lib/intelligence/ops-insights/handlers.ts`
 
 ## `ATTEMPT_BACKFILL_UNTIL_CURSOR`
 
@@ -1473,7 +1473,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/escalation/step-attempt-backfill.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/escalation/step-attempt-backfill.ts`
 
 ## `ATTEMPTED_STEP_STATUSES`
 
@@ -1487,7 +1487,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ATTENTION_SAMPLE`
 
@@ -1515,7 +1515,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ATTRIBUTE_KEY`
 
@@ -1529,7 +1529,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AUDIT_EXPORT_TTL_MS`
 
@@ -1543,7 +1543,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AUDIT_PROFILE`
 
@@ -1557,7 +1557,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AUDITOR_CAPABILITIES`
 
@@ -1571,7 +1571,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AUTH_DIAGNOSTIC_DEADLINE_MS`
 
@@ -1599,7 +1599,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `5000`
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/auth.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/auth.ts`
 
 ## `AUTH_TRUST_HOST`
 
@@ -1613,7 +1613,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/auth.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/auth.ts`
 
 ## `AUTH_TTL_MS`
 
@@ -1627,7 +1627,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AUTHENTICATION_ALERT_BATCH_SIZE`
 
@@ -1641,7 +1641,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AUTHENTICATION_CODES`
 
@@ -1655,7 +1655,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AUTHORITATIVE_STATE`
 
@@ -1669,7 +1669,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AUTHORITY_COLUMNS`
 
@@ -1683,7 +1683,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/mcp/auth/principal.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/mcp/auth/principal.ts`
 
 ## `AUTHORIZATION_ACTIONS`
 
@@ -1697,7 +1697,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AUTO_AVATAR_FILES`
 
@@ -1711,7 +1711,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AUTO_CERTIFICATION_MAX_AGE_MS`
 
@@ -1725,7 +1725,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AUTO_DISMISS_TIMEOUT_MS`
 
@@ -1753,7 +1753,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/business-services/status-page-drafts.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/business-services/status-page-drafts.ts`
 
 ## `AUTO_INVESTIGATION_LIMITS`
 
@@ -1767,7 +1767,35 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/auto-investigation/scan.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/auto-investigation/scan.ts`
+
+## `AUTO_INVESTIGATION_OPERATIONS`
+
+- Type: string
+- Required: conditional or optional; inspect cited source
+- Allowed values: not statically complete
+- Secret: no
+- Runtime roles: operator command or startup script
+- Deployment support: operation
+- Apply behavior: restart required
+- Deprecated: no
+- Extraction confidence: incomplete
+- Static default: none discovered
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
+
+## `AUTO_INVESTIGATION_SCHEMAS`
+
+- Type: string
+- Required: conditional or optional; inspect cited source
+- Allowed values: not statically complete
+- Secret: no
+- Runtime roles: operator command or startup script
+- Deployment support: operation
+- Apply behavior: restart required
+- Deprecated: no
+- Extraction confidence: incomplete
+- Static default: none discovered
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AUTO_MARKER`
 
@@ -1781,7 +1809,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/avatar.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/avatar.ts`
 
 ## `AUTO_QUALITY_THRESHOLDS`
 
@@ -1795,7 +1823,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AUTO_RESOLVE_WINDOW_MINUTES`
 
@@ -1809,7 +1837,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/ops-insights/producers/notification-noise.ts`, `src/lib/metric-rollup.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/ops-insights/producers/notification-noise.ts`, `src/lib/metric-rollup.ts`
 
 ## `AUTO_UNSNOOZE_EVENT_MESSAGE`
 
@@ -1823,7 +1851,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AUTOMATIC_RULE_RATE_LIMIT`
 
@@ -1837,7 +1865,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AUTOMATIC_RULE_RATE_WINDOW_MS`
 
@@ -1851,7 +1879,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AUTOMATION_CONDITION_FIELD`
 
@@ -1865,7 +1893,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AUTOMATION_FIELD_KEY`
 
@@ -1879,7 +1907,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AUTOMATION_MINING`
 
@@ -1893,7 +1921,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/ops-insights/producers/automation-suggested-rules.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/ops-insights/producers/automation-suggested-rules.ts`
 
 ## `AUTOMATION_OPERATORS_BY_TYPE`
 
@@ -1907,7 +1935,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AUTOMATION_RULE_OPERATORS`
 
@@ -1921,7 +1949,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AUTOMATION_SCHEMAS`
 
@@ -1935,7 +1963,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AUTOMATION_TOOL_DATA_CLASS`
 
@@ -1949,7 +1977,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AWS_ACCESS_KEY_ID`
 
@@ -1963,7 +1991,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/email.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/email.ts`
 
 ## `AWS_REGION`
 
@@ -1977,7 +2005,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AWS_REGION_PATTERN`
 
@@ -1991,7 +2019,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AZURE_API_VERSION`
 
@@ -2005,7 +2033,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AZURE_RESOURCE`
 
@@ -2019,7 +2047,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `AZURE_SEGMENT`
 
@@ -2033,7 +2061,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BACKGROUND_EMBEDDING_ACTOR`
 
@@ -2047,7 +2075,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/ai/budget.ts`, `src/lib/intelligence/feature-metrics.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/ai/budget.ts`, `src/lib/intelligence/feature-metrics.ts`
 
 ## `BACKGROUND_LIMITS`
 
@@ -2089,7 +2117,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BACKOFF_MAX_MS`
 
@@ -2103,7 +2131,21 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
+
+## `BACKOFF_MS`
+
+- Type: string
+- Required: conditional or optional; inspect cited source
+- Allowed values: not statically complete
+- Secret: no
+- Runtime roles: operator command or startup script
+- Deployment support: operation
+- Apply behavior: restart required
+- Deprecated: no
+- Extraction confidence: incomplete
+- Static default: none discovered
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BACKUP_DUMP`
 
@@ -2131,7 +2173,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BANNER_FIELD_LABELS`
 
@@ -2173,7 +2215,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BARE_ID`
 
@@ -2187,7 +2229,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BASE`
 
@@ -2243,7 +2285,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BASH_SOURCE`
 
@@ -2271,7 +2313,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BASIC_INTENT_READS`
 
@@ -2285,7 +2327,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BASIC_PAGE_SIZE`
 
@@ -2299,7 +2341,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BASIC_SCOPE_REFUSAL`
 
@@ -2313,7 +2355,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BETWEEN`
 
@@ -2327,7 +2369,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BIGINT_TAG`
 
@@ -2341,7 +2383,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BINDING_RATE_LIMITED`
 
@@ -2355,7 +2397,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/runbooks/orchestrator.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/runbooks/orchestrator.ts`
 
 ## `BLOB_VALUE`
 
@@ -2369,7 +2411,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BLOCK`
 
@@ -2383,7 +2425,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BLOCKS_REFUSED`
 
@@ -2397,7 +2439,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BOOTSTRAP_SECRET`
 
@@ -2425,7 +2467,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BOT_JWKS_TTL_MS`
 
@@ -2439,7 +2481,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BRANCH`
 
@@ -2453,7 +2495,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BRANCH2`
 
@@ -2467,7 +2509,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BRIDGE`
 
@@ -2495,7 +2537,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BRIEFING_URL`
 
@@ -2523,7 +2565,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BS_STATUS_META`
 
@@ -2551,7 +2593,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BUDGET_STATE`
 
@@ -2579,7 +2621,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BUILD_DIR`
 
@@ -2607,7 +2649,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BUILT_IN_MODEL_PRICES`
 
@@ -2621,7 +2663,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BUILT_IN_PROMPTS`
 
@@ -2635,7 +2677,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BULK_ACKNOWLEDGE_LIMIT`
 
@@ -2663,7 +2705,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BULK_DEPTH_COALESCE_MS`
 
@@ -2677,7 +2719,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BUNDLE_WINDOW_MS`
 
@@ -2691,7 +2733,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BURN_CLASS`
 
@@ -2733,7 +2775,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BURN_WINDOWS_MINUTES`
 
@@ -2747,7 +2789,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BUSINESS_FILTER`
 
@@ -2775,7 +2817,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/sla-server.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/sla-server.ts`
 
 ## `BUSINESS_HOURS_START`
 
@@ -2789,7 +2831,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/sla-server.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/sla-server.ts`
 
 ## `BUSINESS_SERVICE_IMPACT_RECONCILE_TASK`
 
@@ -2803,7 +2845,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BUSINESS_SERVICE_OPERATIONS`
 
@@ -2817,7 +2859,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BUSINESS_SERVICE_SCHEMAS`
 
@@ -2831,7 +2873,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BUSINESS_SERVICE_SELECT`
 
@@ -2845,7 +2887,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `BUSINESS_SERVICE_STATUS_EVENT`
 
@@ -2859,7 +2901,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/business-services/status-events.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/business-services/status-events.ts`
 
 ## `BY_KEY`
 
@@ -2873,7 +2915,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CACHE_HINTS`
 
@@ -2887,7 +2929,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CACHE_MAX`
 
@@ -2901,7 +2943,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CACHE_READ_BUDGET_WEIGHT`
 
@@ -2915,7 +2957,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CACHE_TTL_MS`
 
@@ -2929,7 +2971,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CACHE_TTL_MS2`
 
@@ -2943,7 +2985,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CACHE_TTL_MS4`
 
@@ -2957,7 +2999,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CACHE_TTLS`
 
@@ -2971,7 +3013,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CADENCE_EVENT`
 
@@ -2985,7 +3027,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CALLBACK_URL_COOKIE_NAME`
 
@@ -2999,7 +3041,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/auth.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/auth.ts`
 
 ## `CANDIDATES`
 
@@ -3013,7 +3055,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/basic/entities.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/basic/entities.ts`
 
 ## `CANDIDATES_PER_SOURCE`
 
@@ -3041,7 +3083,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CAPABILITY_CATALOG`
 
@@ -3055,7 +3097,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CAPABILITY_GROUP_LABELS`
 
@@ -3069,7 +3111,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CAPABILITY_GROUPS`
 
@@ -3083,7 +3125,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CAPABILITY_ROUTE_LABELS`
 
@@ -3111,7 +3153,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/components/settings/AiRoutingForm.tsx`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/components/settings/AiRoutingForm.tsx`
 
 ## `CAPACITY_MAX_ENTRIES`
 
@@ -3125,7 +3167,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CAPACITY_TTL_MS`
 
@@ -3139,7 +3181,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CAPTURED`
 
@@ -3167,7 +3209,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CARD_SURFACE`
 
@@ -3195,7 +3237,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CASCADE_CURSOR`
 
@@ -3209,7 +3251,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/noise-controls/sweep.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/noise-controls/sweep.ts`
 
 ## `CATALOG`
 
@@ -3223,7 +3265,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CATCH_UP_DEFAULT_HOURS`
 
@@ -3237,7 +3279,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CATCH_UP_DEFAULT_LIMIT`
 
@@ -3251,7 +3293,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CATCH_UP_MAX_HOURS`
 
@@ -3265,7 +3307,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/app/api/v2/users/me/catch-up/route.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/app/api/v2/users/me/catch-up/route.ts`
 
 ## `CATCH_UP_MAX_LIMIT`
 
@@ -3279,7 +3321,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CENTRAL_NOTIFICATION_LIMITS`
 
@@ -3293,7 +3335,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CEREMONY_COOKIE`
 
@@ -3307,7 +3349,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CERT_ADMIN_EMAIL`
 
@@ -3349,7 +3391,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CHANGE`
 
@@ -3363,7 +3405,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CHANGE_KINDS`
 
@@ -3377,7 +3419,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CHANGE_LINK_WINDOW_MS`
 
@@ -3391,7 +3433,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CHANGE_RISK_LABELS`
 
@@ -3405,7 +3447,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CHANGE_RISK_OPTIONS`
 
@@ -3419,7 +3461,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CHANNEL_LABELS`
 
@@ -3447,7 +3489,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CHAT_CONFIRMABLE_ACTIONS`
 
@@ -3461,7 +3503,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CHAT_HISTORY_LIMITS`
 
@@ -3475,7 +3517,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CHAT_PROGRESS_INTERVAL_MS`
 
@@ -3489,7 +3531,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CHAT_TOOLS`
 
@@ -3503,7 +3545,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/basic/triage.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/basic/triage.ts`
 
 ## `CHAT_UNCONFIRMABLE_MESSAGE`
 
@@ -3517,7 +3559,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CHATOPS_ACCESS_HINT`
 
@@ -3531,7 +3573,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/incidents/chatops-lifecycle.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/incidents/chatops-lifecycle.ts`
 
 ## `CHATOPS_ACTIONS`
 
@@ -3545,7 +3587,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CHATOPS_PROVIDER_LABEL`
 
@@ -3559,7 +3601,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CHUNK`
 
@@ -3573,7 +3615,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CHUNK2`
 
@@ -3587,7 +3629,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CHUNK3`
 
@@ -3601,7 +3643,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CI_INTEGRATION_TYPES`
 
@@ -3615,7 +3657,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CIPHER_PAYLOAD`
 
@@ -3643,7 +3685,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/runbooks/presentation/summaries.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/runbooks/presentation/summaries.ts`
 
 ## `CLAIM_TIMEOUT_MS`
 
@@ -3657,7 +3699,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CLAIM_TIMEOUT_MS2`
 
@@ -3671,7 +3713,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CLASS_PRECEDENCE`
 
@@ -3685,7 +3727,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CLAUDE_CACHE_READ_MULTIPLIER`
 
@@ -3699,7 +3741,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CLAUDE_CACHE_WRITE_MULTIPLIER`
 
@@ -3713,7 +3755,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CLEANUP_MUTEX_KEY`
 
@@ -3741,7 +3783,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CLIENT_ACCESS_COLUMNS`
 
@@ -3755,7 +3797,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/app/(app)/settings/integrations/mcp/queries.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/app/(app)/settings/integrations/mcp/queries.ts`
 
 ## `CLIENT_CEILING`
 
@@ -3769,7 +3811,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/mcp/auth/effective-access.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/mcp/auth/effective-access.ts`
 
 ## `CLIENT_LOG_BUFFER_MAX`
 
@@ -3783,7 +3825,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CLIENT_TRUSTED`
 
@@ -3797,7 +3839,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/mcp/auth/effective-access.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/mcp/auth/effective-access.ts`
 
 ## `CLOCK_SKEW_MS`
 
@@ -3811,7 +3853,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `COLLECTOR_EVIDENCE_SCHEMAS`
 
@@ -3825,7 +3867,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `COLOR_SCHEMES`
 
@@ -3839,7 +3881,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `COMPACT_CAP`
 
@@ -3853,7 +3895,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `COMPLIANCE_DRIFT_NOTIFICATIONS_ENABLED`
 
@@ -3867,7 +3909,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/compliance/monitoring/config.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/compliance/monitoring/config.ts`
 
 ## `COMPLIANCE_DRIFT_RENOTIFY_COOLDOWN_MINUTES`
 
@@ -3881,7 +3923,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/compliance/monitoring/config.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/compliance/monitoring/config.ts`
 
 ## `COMPLIANCE_EVIDENCE_TYPES`
 
@@ -3909,7 +3951,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/compliance/monitoring/config.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/compliance/monitoring/config.ts`
 
 ## `COMPLIANCE_MONITORING_ENABLED`
 
@@ -3923,7 +3965,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/compliance/monitoring/config.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/compliance/monitoring/config.ts`
 
 ## `COMPOSE_LOG`
 
@@ -3979,7 +4021,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CONCURRENCY_CLAIM_SWEEP_INTERVAL_MS`
 
@@ -3993,7 +4035,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CONDITION_CONTEXT_FIELDS`
 
@@ -4007,7 +4049,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CONFIG_TTL_MS`
 
@@ -4021,7 +4063,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CONFIGURED_TTL_MS`
 
@@ -4035,7 +4077,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CONFORMANCE_VERSION`
 
@@ -4063,7 +4105,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CONNECTION_READS_PER_MINUTE`
 
@@ -4077,7 +4119,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CONNECTOR_ADAPTERS`
 
@@ -4091,7 +4133,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CONNECTOR_BOUNDS`
 
@@ -4105,7 +4147,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CONTENT_LEVELS`
 
@@ -4119,7 +4161,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CONTENT_WIDTH`
 
@@ -4147,7 +4189,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CONTEXT_SUMMARY_PROMPT`
 
@@ -4161,7 +4203,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CONTRACTIONS`
 
@@ -4175,7 +4217,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CONVERSATION_LIMITS`
 
@@ -4189,7 +4231,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CONVERSATIONS_URL`
 
@@ -4217,7 +4259,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CORS_ALLOWED_ORIGINS`
 
@@ -4245,7 +4287,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/ops-insights/producers/integration-health.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/ops-insights/producers/integration-health.ts`
 
 ## `COVERAGE_GAP_LOOKAHEAD_DAYS`
 
@@ -4259,7 +4301,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/oncall-load/insights.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/oncall-load/insights.ts`
 
 ## `CREATABLE_SERVICE_OBJECTIVE_METRICS`
 
@@ -4273,7 +4315,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CREATE_FALLBACK_DELAY_MS`
 
@@ -4287,7 +4329,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CREATE_INCIDENT`
 
@@ -4301,7 +4343,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CREATE_RESP`
 
@@ -4329,7 +4371,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CREDENTIAL_PATTERNS`
 
@@ -4343,7 +4385,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CREDENTIAL_PATTERNS2`
 
@@ -4357,7 +4399,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CRITICAL_KEYS`
 
@@ -4371,7 +4413,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CRITICAL_NOTIFICATION_MAX_ATTEMPTS`
 
@@ -4385,7 +4427,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CRITICALITY_HINT`
 
@@ -4455,7 +4497,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/auth.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/auth.ts`
 
 ## `CSS`
 
@@ -4483,7 +4525,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CURRENT_INCIDENT_SELECT`
 
@@ -4497,7 +4539,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `CURSOR_NAME`
 
@@ -4511,7 +4553,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/jobs/discovery.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/jobs/discovery.ts`
 
 ## `CURSOR_PREFIX`
 
@@ -4567,7 +4609,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DASHBOARD_FIXTURE_PASSWORD`
 
@@ -4609,7 +4651,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DATA_REGION`
 
@@ -4623,7 +4665,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DATABASE_POOL_SIZE`
 
@@ -4637,7 +4679,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/prisma-datasource.ts`, `src/lib/prisma.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/prisma-datasource.ts`, `src/lib/prisma.ts`
 
 ## `DATABASE_POOL_SIZE_INTEGRATED`
 
@@ -4651,7 +4693,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/prisma-datasource.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/prisma-datasource.ts`
 
 ## `DATABASE_POOL_SIZE_WORKER`
 
@@ -4665,7 +4707,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/prisma-datasource.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/prisma-datasource.ts`
 
 ## `DATADOG_RECIPES`
 
@@ -4679,7 +4721,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DATE_EXPR`
 
@@ -4693,7 +4735,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/basic/query.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/basic/query.ts`
 
 ## `DATE_TAG`
 
@@ -4707,7 +4749,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DAY_MS10`
 
@@ -4721,7 +4763,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DAY_MS11`
 
@@ -4735,7 +4777,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DAY_MS12`
 
@@ -4749,7 +4791,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DAY_MS13`
 
@@ -4763,7 +4805,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DAY_MS14`
 
@@ -4777,7 +4819,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DAY_MS15`
 
@@ -4791,7 +4833,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DAY_MS16`
 
@@ -4805,7 +4847,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DAY_MS17`
 
@@ -4819,7 +4861,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DAY_MS18`
 
@@ -4833,7 +4875,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DAY_MS19`
 
@@ -4847,7 +4889,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DAY_MS2`
 
@@ -4861,7 +4903,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DAY_MS20`
 
@@ -4875,7 +4917,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DAY_MS21`
 
@@ -4889,7 +4931,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DAY_MS22`
 
@@ -4903,7 +4945,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DAY_MS3`
 
@@ -4917,7 +4959,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DAY_MS6`
 
@@ -4931,7 +4973,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DAY_MS8`
 
@@ -4945,7 +4987,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DAY_MS9`
 
@@ -4959,7 +5001,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DAYS`
 
@@ -4987,7 +5029,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DB_CONTAINER`
 
@@ -5071,7 +5113,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/jobs/work-queue.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/jobs/work-queue.ts`
 
 ## `DECISION_SKEW_MS`
 
@@ -5085,7 +5127,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DECLARE_BLOCKS`
 
@@ -5099,7 +5141,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DECLARE_FROM_MESSAGE_CALLBACK`
 
@@ -5113,7 +5155,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DECLARE_GLOBAL_CALLBACK`
 
@@ -5127,7 +5169,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DECRYPT_RESULT`
 
@@ -5155,7 +5197,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_ACCESS_CONTROL_SETTINGS`
 
@@ -5169,7 +5211,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_ACCESS_POLICY_SETTINGS`
 
@@ -5183,7 +5225,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_ACK_TARGET_MINUTES`
 
@@ -5197,7 +5239,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_ADAPTIVE_BACKPRESSURE`
 
@@ -5211,7 +5253,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_ANALYTICS_RANGE`
 
@@ -5253,7 +5295,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_BACKOFF_MS`
 
@@ -5267,7 +5309,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_BULK_QUEUE_HIGH_WATERMARK`
 
@@ -5281,7 +5323,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_BULK_QUEUE_LOW_WATERMARK`
 
@@ -5295,7 +5337,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_BULK_SHARE`
 
@@ -5309,7 +5351,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_BUSINESS_HOURS_END`
 
@@ -5323,7 +5365,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/analytics/sql.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/analytics/sql.ts`
 
 ## `DEFAULT_BUSINESS_HOURS_START`
 
@@ -5337,7 +5379,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/analytics/sql.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/analytics/sql.ts`
 
 ## `DEFAULT_BUSINESS_HOURS_TIMEZONE`
 
@@ -5351,7 +5393,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_CHECKS`
 
@@ -5365,7 +5407,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_CONFIG`
 
@@ -5379,7 +5421,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_CONFIG2`
 
@@ -5393,7 +5435,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_CONNECT_TIMEOUT_SECONDS`
 
@@ -5407,7 +5449,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_COOLDOWN_MINUTES`
 
@@ -5421,7 +5463,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_CUSTOMER_REPORT_WINDOW_MINUTES`
 
@@ -5435,7 +5477,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_EXECUTION_TIMEOUT_SECONDS`
 
@@ -5449,7 +5491,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_IDLE_LIFETIME_SECONDS`
 
@@ -5463,7 +5505,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_INCIDENT_DISPLAY_LIMIT`
 
@@ -5477,7 +5519,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_INTELLIGENCE_LANE_POOL_SIZE`
 
@@ -5491,7 +5533,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_INTERVAL_MINUTES`
 
@@ -5505,7 +5547,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_LEASE_MS`
 
@@ -5519,7 +5561,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_LIMIT`
 
@@ -5547,7 +5589,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_MAX_SHIFT_HANDOFF_INCIDENTS`
 
@@ -5561,7 +5603,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_MAX_STEPS`
 
@@ -5575,7 +5617,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_NOISE_CONTROL_DEFINITION`
 
@@ -5589,7 +5631,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_OPTIONS`
 
@@ -5603,7 +5645,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_PAGE_LIMIT`
 
@@ -5617,7 +5659,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_PAGE_SIZE`
 
@@ -5631,7 +5673,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_POLICY`
 
@@ -5645,7 +5687,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_POLICY_DEFINITION`
 
@@ -5659,7 +5701,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_POOL_SIZE`
 
@@ -5673,7 +5715,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_POOL_TIMEOUT_SECONDS`
 
@@ -5687,7 +5729,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_PROCESS_ROLE`
 
@@ -5701,7 +5743,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_PUBLISH_BUDGET_MS`
 
@@ -5715,7 +5757,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_QUOTA_BLOCK_SIZE`
 
@@ -5729,7 +5771,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_RATE_LIMIT_MS`
 
@@ -5743,7 +5785,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_RATE_LIMIT_RETRY_MS`
 
@@ -5757,7 +5799,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_RECIPES`
 
@@ -5771,7 +5813,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_RESOLVE_TARGET_MINUTES`
 
@@ -5785,7 +5827,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_RESPONSE_WEIGHTS`
 
@@ -5799,7 +5841,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_RETRYABLE_ERRORS`
 
@@ -5813,7 +5855,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_REVIEW_CONFIG`
 
@@ -5827,7 +5869,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_RUNBOOK_WEIGHTS`
 
@@ -5841,7 +5883,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_SCORECARD_RUBRIC`
 
@@ -5855,7 +5897,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_SLA_WARNING_POLICY`
 
@@ -5869,7 +5911,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_SNAPSHOT_MAX_BYTES`
 
@@ -5883,7 +5925,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_SNOOZE_MINUTES`
 
@@ -5897,7 +5939,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_STEP_TIMEOUT_SECONDS`
 
@@ -5911,7 +5953,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/components/runbooks/builder/StepEditor.tsx`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/components/runbooks/builder/StepEditor.tsx`
 
 ## `DEFAULT_SUBSCRIBER_CHANNELS`
 
@@ -5925,7 +5967,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_TIMEOUT_MS`
 
@@ -5939,7 +5981,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_TITLE`
 
@@ -5967,7 +6009,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEFAULT_TRUSTED_PWA_DAYS`
 
@@ -5981,7 +6023,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEGRADED`
 
@@ -6009,7 +6051,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE`
 
@@ -6023,7 +6065,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE11`
 
@@ -6037,7 +6079,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE12`
 
@@ -6051,7 +6093,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE13`
 
@@ -6065,7 +6107,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE14`
 
@@ -6079,7 +6121,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE15`
 
@@ -6093,7 +6135,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE16`
 
@@ -6107,7 +6149,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE17`
 
@@ -6121,7 +6163,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE18`
 
@@ -6135,7 +6177,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE2`
 
@@ -6149,7 +6191,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE20`
 
@@ -6163,7 +6205,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE21`
 
@@ -6177,7 +6219,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE22`
 
@@ -6191,7 +6233,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE24`
 
@@ -6205,7 +6247,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE26`
 
@@ -6219,7 +6261,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE27`
 
@@ -6233,7 +6275,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE28`
 
@@ -6247,7 +6289,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE29`
 
@@ -6261,7 +6303,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE3`
 
@@ -6275,7 +6317,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE30`
 
@@ -6289,7 +6331,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE31`
 
@@ -6303,7 +6345,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE32`
 
@@ -6317,7 +6359,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE4`
 
@@ -6331,7 +6373,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE5`
 
@@ -6345,7 +6387,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE6`
 
@@ -6359,7 +6401,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE7`
 
@@ -6373,7 +6415,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE8`
 
@@ -6387,7 +6429,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELETE9`
 
@@ -6401,7 +6443,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELIVERY_LEASE_MS`
 
@@ -6415,7 +6457,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/war-room/delivery.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/war-room/delivery.ts`
 
 ## `DELIVERY_TARGETS`
 
@@ -6429,7 +6471,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELIVERY_TOOL_CAPABILITY`
 
@@ -6443,7 +6485,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELIVERY_TOOL_DATA_CLASS`
 
@@ -6457,7 +6499,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DELIVERY_TOOL_LABELS`
 
@@ -6471,7 +6513,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEMO`
 
@@ -6499,7 +6541,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEPENDENCY_GRAPH_OPERATIONS`
 
@@ -6513,7 +6555,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEPENDENCY_GRAPH_SCHEMAS`
 
@@ -6527,7 +6569,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEPENDENCY_KINDS`
 
@@ -6541,7 +6583,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEPTHS`
 
@@ -6555,7 +6597,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DERIVED`
 
@@ -6569,7 +6611,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DERIVED_KNOWLEDGE_KINDS`
 
@@ -6583,7 +6625,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DESCRIPTION_CHARS`
 
@@ -6597,7 +6639,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DESCRIPTION_SEARCH_WORDS`
 
@@ -6611,7 +6653,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DESTINATION_PRIORITIES`
 
@@ -6625,7 +6667,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DESTINATION_URGENCIES`
 
@@ -6639,7 +6681,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DESTRUCTIVE`
 
@@ -6653,7 +6695,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEV_FALLBACK_KEY`
 
@@ -6667,7 +6709,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DEVICE_PAGE`
 
@@ -6695,7 +6737,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DIALOGUE_STATE_TTL_MS`
 
@@ -6709,7 +6751,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DIGEST_DAYS`
 
@@ -6751,7 +6793,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DIRECTORY_TTL_MS`
 
@@ -6765,7 +6807,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DISABLE_PWA`
 
@@ -6793,7 +6835,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/connectors/adapters/base14.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/connectors/adapters/base14.ts`
 
 ## `DISCOVERY_CAP`
 
@@ -6807,7 +6849,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/tools-discovery.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/tools-discovery.ts`
 
 ## `DISCOVERY_TOOL_CAPABILITY`
 
@@ -6821,7 +6863,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DISCOVERY_TOOL_DATA_CLASS`
 
@@ -6835,7 +6877,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DISCOVERY_TOOL_LABELS`
 
@@ -6849,7 +6891,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DISPATCHABLE`
 
@@ -6863,7 +6905,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DISPOSABLE_CERT_TARGET`
 
@@ -6891,7 +6933,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DIST_DIR`
 
@@ -6919,7 +6961,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DOCK_PANEL_CLASS`
 
@@ -6947,7 +6989,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DOCKERHUB_NAMESPACE`
 
@@ -6989,7 +7031,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DOMAIN_PROBLEM_BYTES`
 
@@ -7003,7 +7045,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DOMAIN_VOCABULARY`
 
@@ -7017,7 +7059,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DONE_STATUS_NAMES`
 
@@ -7031,7 +7073,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DOT_BASE`
 
@@ -7087,7 +7129,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DRILL_PAGE_SIZE`
 
@@ -7129,7 +7171,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `DURATION`
 
@@ -7157,7 +7199,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/basic/reads.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/basic/reads.ts`
 
 ## `DURATION_SECONDS`
 
@@ -7185,7 +7227,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EDGES`
 
@@ -7199,7 +7241,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ELAPSED`
 
@@ -7227,7 +7269,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EMAIL`
 
@@ -7241,7 +7283,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EMAIL_FROM`
 
@@ -7255,7 +7297,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/env-validation.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/env-validation.ts`
 
 ## `EMAIL_PATTERN`
 
@@ -7269,7 +7311,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EMAIL_PATTERN2`
 
@@ -7283,7 +7325,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EMAIL_TEXT`
 
@@ -7297,7 +7339,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EMAIL_TEXT_CUT`
 
@@ -7311,7 +7353,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EMBED_BATCH_SIZE`
 
@@ -7325,7 +7367,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/semantic/embedder.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/semantic/embedder.ts`
 
 ## `EMBED_SCAN_PAGE`
 
@@ -7339,7 +7381,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/semantic/embedder.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/semantic/embedder.ts`
 
 ## `EMERGENCY_CONCURRENCY`
 
@@ -7353,7 +7395,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EMERGENCY_CONCURRENCY_MAP`
 
@@ -7367,7 +7409,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EMERGENCY_COOKIE`
 
@@ -7381,7 +7423,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EMERGENCY_FRESH_AUTHENTICATION_MAX_AGE_MS`
 
@@ -7395,7 +7437,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EMERGENCY_RATE_MAP`
 
@@ -7409,7 +7451,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EMERGENCY_RATE_PER_SECOND`
 
@@ -7423,7 +7465,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EMPTY_DEFINITION`
 
@@ -7437,7 +7479,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EMPTY_QUESTION`
 
@@ -7451,7 +7493,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EMPTY_SENTINEL`
 
@@ -7465,7 +7507,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EMPTY_SIGNALS`
 
@@ -7479,7 +7521,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ENABLE_INTERNAL_CRON`
 
@@ -7521,7 +7563,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ENCRYPTION_TARGETS`
 
@@ -7535,7 +7577,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/compliance/evaluators/encryption.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/compliance/evaluators/encryption.ts`
 
 ## `END_BEHAVIORS`
 
@@ -7549,7 +7591,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `END_TIME`
 
@@ -7577,7 +7619,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ENQUEUE_CHUNK`
 
@@ -7591,7 +7633,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ENTERPRISE_SCHEMAS`
 
@@ -7605,7 +7647,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ENTITY_CONFIDENT_SIMILARITY`
 
@@ -7619,7 +7661,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ENTITY_INTENT`
 
@@ -7633,7 +7675,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ENTITY_LABEL`
 
@@ -7647,7 +7689,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/entity-refs.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/entity-refs.ts`
 
 ## `ENTITY_LONE_SIMILARITY`
 
@@ -7661,7 +7703,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ENTITY_MIN_SIMILARITY`
 
@@ -7675,7 +7717,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/basic/entities.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/basic/entities.ts`
 
 ## `ENTITY_QUESTION`
 
@@ -7689,7 +7731,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ENTITY_TTL_MS`
 
@@ -7703,7 +7745,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ENVELOPE_META`
 
@@ -7717,7 +7759,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EQUALITY_OPERATORS`
 
@@ -7731,7 +7773,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ERROR_KEYS`
 
@@ -7745,7 +7787,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ERROR_MESSAGES`
 
@@ -7759,7 +7801,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ERROR_REGISTRY`
 
@@ -7773,7 +7815,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ERROR_TYPE_PREFIX`
 
@@ -7787,7 +7829,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/api-v2/response.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/api-v2/response.ts`
 
 ## `ESBUILD_CMD`
 
@@ -7815,7 +7857,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/config.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/config.ts`
 
 ## `ESCALATION_OUTCOMES`
 
@@ -7829,7 +7871,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ESCALATION_RESUME_COMMANDS`
 
@@ -7843,7 +7885,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ESCALATION_STATUSES`
 
@@ -7857,7 +7899,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ETAG_RESOURCES`
 
@@ -7871,7 +7913,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EVALUATION_PATH`
 
@@ -7885,7 +7927,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/digest/service.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/digest/service.ts`
 
 ## `EVENT_HEADLINE`
 
@@ -7899,7 +7941,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EVENT_LABEL`
 
@@ -7913,7 +7955,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EVENT_TRANSACTION_MAX_ATTEMPTS`
 
@@ -7927,7 +7969,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/config.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/config.ts`
 
 ## `EVERYTHING`
 
@@ -7941,7 +7983,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EVIDENCE_NOTE_KIND`
 
@@ -7955,7 +7997,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EVIDENCE_SCHEMA_VERSION`
 
@@ -7969,7 +8011,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EVIDENCE_SIGNALS`
 
@@ -7983,7 +8025,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EXCLUDED_DOMAINS`
 
@@ -7997,7 +8039,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EXECUTION_WINDOW_MS`
 
@@ -8011,7 +8053,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EXPECTED_INCIDENTS`
 
@@ -8053,7 +8095,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EXPLICIT`
 
@@ -8067,7 +8109,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EXPLICIT_API_SCOPES`
 
@@ -8081,7 +8123,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EXTENDED_ACTION`
 
@@ -8095,7 +8137,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EXTENDED_SQUIRE_ACTION_DESCRIPTIONS`
 
@@ -8109,7 +8151,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EXTENDED_SQUIRE_ACTION_INPUTS`
 
@@ -8123,7 +8165,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EXTENDED_SQUIRE_ACTION_JSON_SCHEMAS`
 
@@ -8137,7 +8179,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EXTENDED_SQUIRE_ACTION_KIND`
 
@@ -8151,7 +8193,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EXTENDED_SQUIRE_ACTION_NAMES`
 
@@ -8165,7 +8207,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EXTERNAL`
 
@@ -8179,7 +8221,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `EXTRACTION_VARIABLES`
 
@@ -8193,7 +8235,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FADE_MS`
 
@@ -8221,7 +8263,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FAILED_AUTH_ADMISSION_LIMIT`
 
@@ -8235,7 +8277,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FAILED_AUTH_ADMISSION_WINDOW_MS`
 
@@ -8249,7 +8291,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FAILED_RECORDS`
 
@@ -8263,7 +8305,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FAST_BURN_CRITICAL`
 
@@ -8277,7 +8319,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FEATURES`
 
@@ -8291,7 +8333,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FEEDBACK_NOTE_MAX_LENGTH`
 
@@ -8305,7 +8347,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FEEDBACK_REASON_CODES`
 
@@ -8319,7 +8361,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FEEDBACK_SUBJECT_TYPES`
 
@@ -8333,7 +8375,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FEEDBACK_VERDICTS`
 
@@ -8347,7 +8389,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FIELD`
 
@@ -8361,7 +8403,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FILES`
 
@@ -8375,7 +8417,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FILLER`
 
@@ -8389,7 +8431,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FILLER2`
 
@@ -8403,7 +8445,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FINANCIAL_KEYS`
 
@@ -8417,7 +8459,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FIRST_INSIGHT_INDEX_PRIORITY`
 
@@ -8431,7 +8473,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FIX_QUESTION`
 
@@ -8445,7 +8487,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FLEET_BASE_PATH`
 
@@ -8473,7 +8515,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FOLLOW_UP_ONLY_ACTIONS`
 
@@ -8487,7 +8529,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FONT_BODY`
 
@@ -8501,7 +8543,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/emails/templates/status-announcement.tsx`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/emails/templates/status-announcement.tsx`
 
 ## `FONT_DISPLAY`
 
@@ -8515,7 +8557,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FORBIDDEN_KEY_PATTERNS`
 
@@ -8529,7 +8571,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FORBIDDEN_TEXT_PATTERNS`
 
@@ -8543,7 +8585,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FORECAST_BURN_DAYS`
 
@@ -8571,7 +8613,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FRESH_READ_MEMO_MS`
 
@@ -8585,7 +8627,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FRESH_TTL_MS`
 
@@ -8599,7 +8641,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FRIENDLY`
 
@@ -8613,7 +8655,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FULL_CONTEXT_CONTENT`
 
@@ -8627,7 +8669,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FULL_ERROR`
 
@@ -8641,7 +8683,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FUTURE_SKEW_MS`
 
@@ -8655,7 +8697,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `FUTURE_SKEW_MS2`
 
@@ -8669,7 +8711,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GAP_REASONS`
 
@@ -8683,7 +8725,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GCP_LOCATION`
 
@@ -8697,7 +8739,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GCP_PROJECT`
 
@@ -8711,7 +8753,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GENERAL_PRE_AUTH_ADMISSION_LIMIT`
 
@@ -8725,7 +8767,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GENERAL_PRE_AUTH_ADMISSION_WINDOW_MS`
 
@@ -8739,7 +8781,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GENERAL_WORKER_EXCLUDED_JOB_TYPES`
 
@@ -8753,7 +8795,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GENERATED_AVATAR_VERSION`
 
@@ -8781,7 +8823,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET10`
 
@@ -8795,7 +8837,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET100`
 
@@ -8809,7 +8851,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET101`
 
@@ -8823,7 +8865,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET103`
 
@@ -8837,7 +8879,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET105`
 
@@ -8851,7 +8893,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET106`
 
@@ -8865,7 +8907,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET108`
 
@@ -8879,7 +8921,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET11`
 
@@ -8893,7 +8935,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET110`
 
@@ -8907,7 +8949,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET111`
 
@@ -8921,7 +8963,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET112`
 
@@ -8935,7 +8977,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET113`
 
@@ -8949,7 +8991,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET114`
 
@@ -8963,7 +9005,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET116`
 
@@ -8977,7 +9019,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET117`
 
@@ -8991,7 +9033,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET118`
 
@@ -9005,7 +9047,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET119`
 
@@ -9019,7 +9061,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET12`
 
@@ -9033,7 +9075,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET121`
 
@@ -9047,7 +9089,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET123`
 
@@ -9061,7 +9103,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET125`
 
@@ -9075,7 +9117,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET127`
 
@@ -9089,7 +9131,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET129`
 
@@ -9103,7 +9145,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET131`
 
@@ -9117,7 +9159,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET132`
 
@@ -9131,7 +9173,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET133`
 
@@ -9145,7 +9187,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET134`
 
@@ -9159,7 +9201,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET135`
 
@@ -9173,7 +9215,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET136`
 
@@ -9187,7 +9229,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET137`
 
@@ -9201,7 +9243,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET138`
 
@@ -9215,7 +9257,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET139`
 
@@ -9229,7 +9271,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET14`
 
@@ -9243,7 +9285,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET140`
 
@@ -9257,7 +9299,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET142`
 
@@ -9271,7 +9313,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET144`
 
@@ -9285,7 +9327,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET145`
 
@@ -9299,7 +9341,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET147`
 
@@ -9313,7 +9355,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET148`
 
@@ -9327,7 +9369,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET149`
 
@@ -9341,7 +9383,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET15`
 
@@ -9355,7 +9397,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET151`
 
@@ -9369,7 +9411,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET153`
 
@@ -9383,7 +9425,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET155`
 
@@ -9397,7 +9439,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET157`
 
@@ -9411,7 +9453,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET159`
 
@@ -9425,7 +9467,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET16`
 
@@ -9439,7 +9481,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET161`
 
@@ -9453,7 +9495,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET162`
 
@@ -9467,7 +9509,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET163`
 
@@ -9481,7 +9523,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET164`
 
@@ -9495,7 +9537,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET165`
 
@@ -9509,7 +9551,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET166`
 
@@ -9523,7 +9565,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET167`
 
@@ -9537,7 +9579,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET168`
 
@@ -9551,7 +9593,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET169`
 
@@ -9565,7 +9607,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET17`
 
@@ -9579,7 +9621,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET170`
 
@@ -9593,7 +9635,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET171`
 
@@ -9607,7 +9649,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET172`
 
@@ -9621,7 +9663,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET173`
 
@@ -9635,7 +9677,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET174`
 
@@ -9649,7 +9691,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET175`
 
@@ -9663,7 +9705,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET176`
 
@@ -9677,7 +9719,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET177`
 
@@ -9691,7 +9733,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET178`
 
@@ -9705,7 +9747,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET179`
 
@@ -9719,7 +9761,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET18`
 
@@ -9733,7 +9775,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET180`
 
@@ -9747,7 +9789,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET181`
 
@@ -9761,7 +9803,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET182`
 
@@ -9775,7 +9817,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET184`
 
@@ -9789,7 +9831,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET185`
 
@@ -9803,7 +9845,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET186`
 
@@ -9817,7 +9859,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET187`
 
@@ -9831,7 +9873,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET188`
 
@@ -9845,7 +9887,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET189`
 
@@ -9859,7 +9901,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET19`
 
@@ -9873,7 +9915,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET190`
 
@@ -9887,7 +9929,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET191`
 
@@ -9901,7 +9943,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET192`
 
@@ -9915,7 +9957,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET193`
 
@@ -9929,7 +9971,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET194`
 
@@ -9943,7 +9985,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET195`
 
@@ -9957,7 +9999,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET196`
 
@@ -9971,7 +10013,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET197`
 
@@ -9985,7 +10027,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET198`
 
@@ -9999,7 +10041,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET2`
 
@@ -10013,7 +10055,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET20`
 
@@ -10027,7 +10069,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET200`
 
@@ -10041,7 +10083,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET21`
 
@@ -10055,7 +10097,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET22`
 
@@ -10069,7 +10111,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET23`
 
@@ -10083,7 +10125,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET24`
 
@@ -10097,7 +10139,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET25`
 
@@ -10111,7 +10153,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET26`
 
@@ -10125,7 +10167,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET27`
 
@@ -10139,7 +10181,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET28`
 
@@ -10153,7 +10195,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET3`
 
@@ -10167,7 +10209,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET30`
 
@@ -10181,7 +10223,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET31`
 
@@ -10195,7 +10237,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET32`
 
@@ -10209,7 +10251,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET33`
 
@@ -10223,7 +10265,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET35`
 
@@ -10237,7 +10279,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET37`
 
@@ -10251,7 +10293,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET38`
 
@@ -10265,7 +10307,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET39`
 
@@ -10279,7 +10321,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET4`
 
@@ -10293,7 +10335,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET40`
 
@@ -10307,7 +10349,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET41`
 
@@ -10321,7 +10363,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET42`
 
@@ -10335,7 +10377,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET43`
 
@@ -10349,7 +10391,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET44`
 
@@ -10363,7 +10405,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET45`
 
@@ -10377,7 +10419,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET46`
 
@@ -10391,7 +10433,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET47`
 
@@ -10405,7 +10447,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET48`
 
@@ -10419,7 +10461,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET49`
 
@@ -10433,7 +10475,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET5`
 
@@ -10447,7 +10489,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET50`
 
@@ -10461,7 +10503,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET51`
 
@@ -10475,7 +10517,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET52`
 
@@ -10489,7 +10531,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET53`
 
@@ -10503,7 +10545,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET54`
 
@@ -10517,7 +10559,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET55`
 
@@ -10531,7 +10573,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET56`
 
@@ -10545,7 +10587,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET57`
 
@@ -10559,7 +10601,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET59`
 
@@ -10573,7 +10615,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET6`
 
@@ -10587,7 +10629,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET61`
 
@@ -10601,7 +10643,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET63`
 
@@ -10615,7 +10657,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET65`
 
@@ -10629,7 +10671,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET67`
 
@@ -10643,7 +10685,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET69`
 
@@ -10657,7 +10699,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET7`
 
@@ -10671,7 +10713,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET71`
 
@@ -10685,7 +10727,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET73`
 
@@ -10699,7 +10741,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET75`
 
@@ -10713,7 +10755,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET76`
 
@@ -10727,7 +10769,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET77`
 
@@ -10741,7 +10783,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET78`
 
@@ -10755,7 +10797,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET79`
 
@@ -10769,7 +10811,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET8`
 
@@ -10783,7 +10825,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET80`
 
@@ -10797,7 +10839,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET81`
 
@@ -10811,7 +10853,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET82`
 
@@ -10825,7 +10867,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET83`
 
@@ -10839,7 +10881,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET84`
 
@@ -10853,7 +10895,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET86`
 
@@ -10867,7 +10909,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET88`
 
@@ -10881,7 +10923,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET9`
 
@@ -10895,7 +10937,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET90`
 
@@ -10909,7 +10951,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET92`
 
@@ -10923,7 +10965,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET93`
 
@@ -10937,7 +10979,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET94`
 
@@ -10951,7 +10993,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET95`
 
@@ -10965,7 +11007,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET96`
 
@@ -10979,7 +11021,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GET98`
 
@@ -10993,7 +11035,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GHCR_OWNER`
 
@@ -11119,7 +11161,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GLOBAL_MEETING_POLICY_KEY`
 
@@ -11133,7 +11175,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GLOBAL_NOISE_SCOPE_KEY`
 
@@ -11147,7 +11189,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GLOBAL_POLICY_SCOPE_KEY`
 
@@ -11161,7 +11203,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/settings/mode-sql.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/settings/mode-sql.ts`
 
 ## `GLOBAL_THRESHOLD`
 
@@ -11175,7 +11217,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GLOBAL_WAR_ROOM_POLICY_KEY`
 
@@ -11189,7 +11231,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GOOGLE_HOSTS`
 
@@ -11203,7 +11245,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GRANT_ACCESS_COLUMNS`
 
@@ -11217,7 +11259,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/app/(app)/settings/integrations/mcp/queries.ts`, `src/lib/mcp/auth/principal.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/app/(app)/settings/integrations/mcp/queries.ts`, `src/lib/mcp/auth/principal.ts`
 
 ## `GRANT_ACCESS_FROM`
 
@@ -11245,7 +11287,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/mcp/auth/effective-access.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/mcp/auth/effective-access.ts`
 
 ## `GRANT_TRUSTED`
 
@@ -11259,7 +11301,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/mcp/auth/effective-access.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/mcp/auth/effective-access.ts`
 
 ## `GRAPH_STATUS_META`
 
@@ -11287,7 +11329,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GREETING_AT`
 
@@ -11301,7 +11343,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GREETING_WORDS`
 
@@ -11315,7 +11357,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/intents.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/intents.ts`
 
 ## `GROUP_ACTIONS`
 
@@ -11343,7 +11385,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/basic/reads.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/basic/reads.ts`
 
 ## `GROUP_LABELS`
 
@@ -11357,7 +11399,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GROUP_MEMBER_RESPONSE_BUDGET`
 
@@ -11399,7 +11441,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `GUIDES`
 
@@ -11413,7 +11455,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `HALF_HOUR`
 
@@ -11427,7 +11469,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `HANDLE`
 
@@ -11441,7 +11483,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `HANDOFF_RECENT_HOURS`
 
@@ -11469,7 +11511,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `HARD_LIMITS`
 
@@ -11483,7 +11525,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `HASH_KEY_CONFIG`
 
@@ -11497,7 +11539,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `HEADS_UP_LABEL`
 
@@ -11525,7 +11567,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `HEX_PATTERN`
 
@@ -11539,7 +11581,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `HEX_VALUE`
 
@@ -11553,7 +11595,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `HHMM`
 
@@ -11567,7 +11609,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `HIDDEN_FIELDS`
 
@@ -11581,7 +11623,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `HISTORY`
 
@@ -11595,7 +11637,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `HISTORY_BLOCK`
 
@@ -11609,7 +11651,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `HISTORY_INCIDENT_PAGE_SIZE`
 
@@ -11623,7 +11665,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `HISTORY_LEGEND`
 
@@ -11637,7 +11679,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `HISTORY_TURN_ACCEPTED`
 
@@ -11651,7 +11693,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `HOME`
 
@@ -11679,7 +11721,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `HOUR_MS2`
 
@@ -11693,7 +11735,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `HOUR_MS3`
 
@@ -11707,7 +11749,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `HOW_TO`
 
@@ -11721,7 +11763,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `HUMAN_INTERVENTION_PREFIX`
 
@@ -11735,7 +11777,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/runbooks/recovery.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/runbooks/recovery.ts`
 
 ## `HYGIENE_LABELS`
 
@@ -11763,7 +11805,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ICON_BUTTON`
 
@@ -11819,7 +11861,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `IDENTITY`
 
@@ -11833,7 +11875,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/connectors/adapters/azure-monitor.ts`, `src/lib/intelligence/connectors/adapters/base14.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/connectors/adapters/azure-monitor.ts`, `src/lib/intelligence/connectors/adapters/base14.ts`
 
 ## `IDENTITY_GUIDE`
 
@@ -11861,7 +11903,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `IFS`
 
@@ -11917,7 +11959,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `IMPACT_MAX_PRIORITY_PATTERN`
 
@@ -11931,7 +11973,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `IMPACT_PHRASE`
 
@@ -11945,7 +11987,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `IMPACT_ROW_SELECT`
 
@@ -11959,7 +12001,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `IMPACTED`
 
@@ -11973,7 +12015,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `IMPORT_FORMATS`
 
@@ -11987,7 +12029,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `IN_SCOPE`
 
@@ -12001,7 +12043,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_COUNT`
 
@@ -12029,7 +12071,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_EVENT_ID_DOMAIN`
 
@@ -12043,7 +12085,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_FEATURES`
 
@@ -12057,7 +12099,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_ID`
 
@@ -12085,7 +12127,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_LIFECYCLE_COMMANDS`
 
@@ -12099,7 +12141,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_LIMIT`
 
@@ -12127,7 +12169,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_MEETING_PREFIX`
 
@@ -12141,7 +12183,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_METRIC_DEFINITIONS`
 
@@ -12155,7 +12197,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_NOT_OPEN`
 
@@ -12169,7 +12211,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/runbooks/orchestrator.ts`, `src/lib/runbooks/triggers.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/runbooks/orchestrator.ts`, `src/lib/runbooks/triggers.ts`
 
 ## `INCIDENT_OPERATOR_ACTIONS`
 
@@ -12183,7 +12225,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_PAGE`
 
@@ -12197,7 +12239,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_PATTERNS`
 
@@ -12211,7 +12253,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_PRIORITIES`
 
@@ -12225,7 +12267,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_PRIORITY_DEFINITIONS`
 
@@ -12239,7 +12281,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_READ`
 
@@ -12253,7 +12295,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_ROLE_KEYS`
 
@@ -12267,7 +12309,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_ROLE_OPERATIONS`
 
@@ -12281,7 +12323,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_ROLE_RELATION_SELECT`
 
@@ -12295,7 +12337,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_ROLE_SCHEMAS`
 
@@ -12309,7 +12351,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_ROLE_SUMMARY_SELECT`
 
@@ -12323,7 +12365,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_ROLES`
 
@@ -12337,7 +12379,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_ROW`
 
@@ -12365,7 +12407,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/ops-insights/producers/automation-suggested-rules.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/ops-insights/producers/automation-suggested-rules.ts`
 
 ## `INCIDENT_STATUSES`
 
@@ -12379,7 +12421,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_TOOL_DATA_CLASS`
 
@@ -12393,7 +12435,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_TOOL_LABELS`
 
@@ -12407,7 +12449,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INCIDENT_UPDATE_ID_DOMAIN`
 
@@ -12421,7 +12463,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INDEXES`
 
@@ -12449,7 +12491,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INGESTION_BACKLOG_SAMPLES`
 
@@ -13541,7 +13583,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INPUT_TEMPLATE_GLOBAL`
 
@@ -13555,7 +13597,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INSIGHT_SEVERITY`
 
@@ -13597,7 +13639,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INTEGRATION_KEY_ENC`
 
@@ -13653,7 +13695,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INTEGRATION_VERIFY_SIGNATURES`
 
@@ -13681,7 +13723,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INTELLIGENCE_ENGINE_VERSION`
 
@@ -13695,7 +13737,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/correlation/groups.ts`, `src/lib/intelligence/evaluation/quality.ts`, `src/lib/intelligence/jobs/alert-indexer.ts`, `src/lib/intelligence/jobs/discovery.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/correlation/groups.ts`, `src/lib/intelligence/evaluation/quality.ts`, `src/lib/intelligence/jobs/alert-indexer.ts`, `src/lib/intelligence/jobs/discovery.ts`
 
 ## `INTELLIGENCE_FIELD_KEYS`
 
@@ -13709,7 +13751,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INTELLIGENCE_FIELD_LABELS`
 
@@ -13723,7 +13765,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INTELLIGENCE_MODES`
 
@@ -13737,7 +13779,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INTELLIGENCE_SECTIONS`
 
@@ -13751,7 +13793,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INTELLIGENCE_SETTINGS_BOUNDS`
 
@@ -13765,7 +13807,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INTELLIGENCE_SETTINGS_DEFAULTS`
 
@@ -13779,7 +13821,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INTELLIGENCE_SETTINGS_ROOT`
 
@@ -13807,7 +13849,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INTELLIGENCE_WAKE_CHANNEL`
 
@@ -13821,7 +13863,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/jobs/wake-listener.ts`, `src/lib/intelligence/jobs/wake-publisher.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/jobs/wake-listener.ts`, `src/lib/intelligence/jobs/wake-publisher.ts`
 
 ## `INTELLIGENCE_WAKE_THROTTLE_MS`
 
@@ -13835,7 +13877,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INTENT_LABEL`
 
@@ -13849,7 +13891,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INTERNAL_API_BASE`
 
@@ -13905,7 +13947,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INVALID_APP_URL_VALUES`
 
@@ -13919,7 +13961,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INVALID_TOKEN_MESSAGE`
 
@@ -13933,7 +13975,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INVESTIGATION_LIMITS`
 
@@ -13947,7 +13989,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/investigation/engine.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/investigation/engine.ts`
 
 ## `INVESTIGATION_RESULT_BYTES`
 
@@ -13961,7 +14003,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `INVISIBLE`
 
@@ -13975,7 +14017,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `IP_PORT_PATTERN`
 
@@ -13989,7 +14031,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `IP_PREFIX_PATTERN`
 
@@ -14003,7 +14045,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `IPV4`
 
@@ -14017,7 +14059,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `IPV4_PATTERN`
 
@@ -14031,7 +14073,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `IPV6`
 
@@ -14045,7 +14087,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ISO_UTC`
 
@@ -14059,7 +14101,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ITEM_CLASS`
 
@@ -14087,7 +14129,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `JIRA_ISSUE_MUTATION_FENCE_TIMEOUT_MS`
 
@@ -14101,7 +14143,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `JIRA_MAX_CONCURRENT_PROVIDER_WORKFLOWS`
 
@@ -14115,7 +14157,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/jira-concurrency.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/jira-concurrency.ts`
 
 ## `JIRA_PROVIDER_FENCE_MAX_WAIT_MS`
 
@@ -14129,7 +14171,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `JIRA_PROVIDER_KEY`
 
@@ -14143,7 +14185,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `JIRA_REQUEST_TIMEOUT_MS`
 
@@ -14157,7 +14199,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/jira.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/jira.ts`
 
 ## `JSON`
 
@@ -14171,7 +14213,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/api-v2/generate-clients.ts`, `scripts/build-agent-release-manifest.mjs`, `scripts/build-squire-docs-index.mjs`, `scripts/certification/test-create-status-page-live.ts`, `scripts/check-squire-eval-baseline.cjs`, `scripts/compliance/validate-sbom.mjs`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/ingestion/provider-http-checks.cjs`, `scripts/lib/legacy-prisma.cjs`, `scripts/mcp/cimd-live-check.ts`, `scripts/perf/prisma-runtime-bench.cjs`, `scripts/repair-invalid-indexes.cjs`, `scripts/scim/certify-migration-deploy.mjs`, `scripts/test-integrations.ts`, `src/app/api/events/stream/route.ts`, `src/app/api/intelligence/squire/route.ts`, `src/app/api/sla/stream/route.ts`, `src/app/api/widgets/stream/route.ts`, `src/components/settings/ApiExplorerPanel.tsx`, `src/lib/alerts/backfill.ts`, `src/lib/automation/diff.ts`, `src/lib/escalation/execution-health.ts`, `src/lib/escalation/job-query.ts`, `src/lib/idempotency.ts`, `src/lib/ingestion/quota.ts`, `src/lib/ingestion/receipt-insert.ts`, `src/lib/intelligence/auto-investigation/evidence.ts`, `src/lib/intelligence/conversations/background.ts`, `src/lib/intelligence/correlation/groups.ts`, `src/lib/intelligence/jobs/alert-indexer.ts`, `src/lib/intelligence/jobs/wake-publisher.ts`, `src/lib/intelligence/noise-controls/versioning.ts`, `src/lib/intelligence/ops-insights/store.ts`, `src/lib/intelligence/squire/deterministic.ts`, `src/lib/intelligence/squire/investigation/engine.ts`, `src/lib/intelligence/squire/tools-incident.ts`, `src/lib/logger.ts`, `src/lib/mcp/approvals/operation.ts`, `src/lib/mcp/core/composites.ts`, `src/lib/mcp/core/execution.ts`, `src/lib/mcp/protocol/app-widgets.ts`, `src/lib/mcp/protocol/skills.ts`, `src/lib/runbooks/matcher.ts`, `src/lib/runbooks/pool-commands.ts`, `src/lib/runbooks/secret-usage.ts`, `src/lib/status-pages/publication-policy.ts`
+- Sources: `scripts/api-v2/generate-clients.ts`, `scripts/build-agent-release-manifest.mjs`, `scripts/build-squire-docs-index.mjs`, `scripts/certification/test-create-status-page-live.ts`, `scripts/check-squire-eval-baseline.cjs`, `scripts/compliance/validate-sbom.mjs`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `scripts/ingestion/provider-http-checks.cjs`, `scripts/lib/legacy-prisma.cjs`, `scripts/mcp/cimd-live-check.ts`, `scripts/perf/prisma-runtime-bench.cjs`, `scripts/repair-invalid-indexes.cjs`, `scripts/scim/certify-migration-deploy.mjs`, `scripts/test-integrations.ts`, `src/app/api/events/stream/route.ts`, `src/app/api/intelligence/squire/route.ts`, `src/app/api/sla/stream/route.ts`, `src/app/api/widgets/stream/route.ts`, `src/components/settings/ApiExplorerPanel.tsx`, `src/lib/alerts/backfill.ts`, `src/lib/automation/diff.ts`, `src/lib/escalation/execution-health.ts`, `src/lib/escalation/job-query.ts`, `src/lib/idempotency.ts`, `src/lib/ingestion/quota.ts`, `src/lib/ingestion/receipt-insert.ts`, `src/lib/intelligence/auto-investigation/evidence.ts`, `src/lib/intelligence/conversations/background.ts`, `src/lib/intelligence/correlation/groups.ts`, `src/lib/intelligence/jobs/alert-indexer.ts`, `src/lib/intelligence/jobs/wake-publisher.ts`, `src/lib/intelligence/noise-controls/versioning.ts`, `src/lib/intelligence/ops-insights/store.ts`, `src/lib/intelligence/squire/deterministic.ts`, `src/lib/intelligence/squire/investigation/engine.ts`, `src/lib/intelligence/squire/tools-incident.ts`, `src/lib/logger.ts`, `src/lib/mcp/approvals/operation.ts`, `src/lib/mcp/core/composites.ts`, `src/lib/mcp/core/execution.ts`, `src/lib/mcp/protocol/app-widgets.ts`, `src/lib/mcp/protocol/skills.ts`, `src/lib/runbooks/matcher.ts`, `src/lib/runbooks/pool-commands.ts`, `src/lib/runbooks/secret-usage.ts`, `src/lib/status-pages/publication-policy.ts`
 
 ## `JWT_SEGMENT`
 
@@ -14185,7 +14227,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `K8S_LIMITS`
 
@@ -14199,7 +14241,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `K8S_NAME`
 
@@ -14213,7 +14255,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `KEY_PREFIX`
 
@@ -14241,7 +14283,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `KIND_CAPABILITIES`
 
@@ -14255,7 +14297,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `KIND_DEFAULT_BASE_URL`
 
@@ -14269,7 +14311,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `KIND_ID`
 
@@ -14283,7 +14325,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `KIND_LABEL`
 
@@ -14297,7 +14339,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/components/squire/SquireSurfaceControls.tsx`, `src/lib/chatops/squire/publish.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/components/squire/SquireSurfaceControls.tsx`, `src/lib/chatops/squire/publish.ts`
 
 ## `KIND_LABELS`
 
@@ -14311,7 +14353,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/tools-observability.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/tools-observability.ts`
 
 ## `KIND_LOG`
 
@@ -14339,7 +14381,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `KIND_PORT`
 
@@ -14367,7 +14409,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `KIND_TO_SLACK`
 
@@ -14381,7 +14423,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `KIND_URL`
 
@@ -14409,7 +14451,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `KINDS`
 
@@ -14423,7 +14465,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/entity-refs.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/entity-refs.ts`
 
 ## `KINDS2`
 
@@ -14437,7 +14479,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `KNIGHTS`
 
@@ -14465,7 +14507,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/memory/contract.ts`, `src/lib/intelligence/memory/facts.ts`, `src/lib/intelligence/memory/search.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/memory/contract.ts`, `src/lib/intelligence/memory/facts.ts`, `src/lib/intelligence/memory/search.ts`
 
 ## `KNOWLEDGE_SOURCE_KINDS`
 
@@ -14479,7 +14521,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `KNOWLEDGE_TOOL_DATA_CLASS`
 
@@ -14493,7 +14535,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `KNOWN_PARAMS`
 
@@ -14507,7 +14549,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `KNOWN_PLACEHOLDER_API_KEY_SECRETS`
 
@@ -14521,7 +14563,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `KNOWN_PLACEHOLDER_NEXTAUTH_SECRETS`
 
@@ -14535,7 +14577,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `KNOWN_PLACEHOLDER_POSTGRES_PASSWORDS`
 
@@ -14549,7 +14591,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `KNOWN_WEAK_ENCRYPTION_KEYS`
 
@@ -14563,7 +14605,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `KUBERNETES_NAME`
 
@@ -14577,7 +14619,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `KUBERNETES_SERVICE_HOST`
 
@@ -14619,7 +14661,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LABEL_OPS`
 
@@ -14633,7 +14675,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LABEL_SELECTOR`
 
@@ -14647,7 +14689,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LATE_CHANGE_REANALYSIS_LIMIT`
 
@@ -14661,7 +14703,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LATEST_RELEASE_TAG`
 
@@ -14689,7 +14731,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LEAD`
 
@@ -14703,7 +14745,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/entity-refs.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/entity-refs.ts`
 
 ## `LEASE_MS`
 
@@ -14717,7 +14759,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LEASE_MS2`
 
@@ -14731,7 +14773,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LEASE_MS3`
 
@@ -14745,7 +14787,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LEASE_MS4`
 
@@ -14759,7 +14801,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LEASE_NAME`
 
@@ -14773,7 +14815,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/jobs/retention.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/jobs/retention.ts`
 
 ## `LEGACY_1X_TOKEN_PATTERN`
 
@@ -14787,7 +14829,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LEGACY_AUTH_ADMISSION_LIMIT`
 
@@ -14801,7 +14843,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LEGACY_AUTH_ADMISSION_WINDOW_MS`
 
@@ -14815,7 +14857,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LEGACY_NOTIFICATION_CLAIM_MS`
 
@@ -14829,7 +14871,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/notification-claim-lease.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/notification-claim-lease.ts`
 
 ## `LEGACY_SCRYPT_CONCURRENCY`
 
@@ -14843,7 +14885,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LEGACY_UNIDENTIFIED_LIMIT`
 
@@ -14857,7 +14899,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LIFECYCLE`
 
@@ -14871,7 +14913,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LIFECYCLE_EVENT_WHERE`
 
@@ -14885,7 +14927,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LIFECYCLE_LABEL`
 
@@ -14913,7 +14955,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/basic/reads.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/basic/reads.ts`
 
 ## `LIMITS`
 
@@ -14927,7 +14969,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/components/automation/AutomationRules.tsx`, `src/components/automation/authoring/context-fields.tsx`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/components/automation/AutomationRules.tsx`, `src/components/automation/authoring/context-fields.tsx`
 
 ## `LIMITS2`
 
@@ -14941,7 +14983,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LINK`
 
@@ -14955,7 +14997,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LINK2`
 
@@ -14969,7 +15011,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LIST_BADGE_LIMITS`
 
@@ -14997,7 +15039,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LIST_NAME`
 
@@ -15011,7 +15053,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LIST_OPERATORS`
 
@@ -15025,7 +15067,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LIST_SELECT`
 
@@ -15039,7 +15081,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LIST_SELECT2`
 
@@ -15053,7 +15095,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LIST_TEAMS`
 
@@ -15067,7 +15109,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LISTING`
 
@@ -15081,7 +15123,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LIVE_INSIGHT_SECONDS`
 
@@ -15109,7 +15151,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LOCAL_STEP_TYPES`
 
@@ -15123,7 +15165,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LOCATION`
 
@@ -15165,7 +15207,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LOCK_TIMEOUT_MS`
 
@@ -15193,7 +15235,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `500`
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/logger.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/logger.ts`
 
 ## `LOG_CHUNKS`
 
@@ -15207,7 +15249,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LOG_DIR`
 
@@ -15235,7 +15277,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/logger.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/logger.ts`
 
 ## `LOG_LEVEL`
 
@@ -15249,7 +15291,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/logger.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/logger.ts`
 
 ## `LOG_LINES`
 
@@ -15263,7 +15305,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LOG_PROFILE`
 
@@ -15277,7 +15319,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LOG_STREAM`
 
@@ -15291,7 +15333,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LOG_TOKENS`
 
@@ -15305,7 +15347,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LOGIN_HEADERS`
 
@@ -15333,7 +15375,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LOGIN_SECURITY_CONFIG`
 
@@ -15347,7 +15389,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `LOGIN_STATUS`
 
@@ -15375,7 +15417,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/auth-control/messages.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/auth-control/messages.ts`
 
 ## `LOOPBACK_HOSTS`
 
@@ -15389,7 +15431,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAINTENANCE_LIMITS`
 
@@ -15403,7 +15445,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAINTENANCE_SCHEDULE_LIMITS`
 
@@ -15417,7 +15459,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAINTENANCE_WINDOW_OPERATIONS`
 
@@ -15431,7 +15473,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAINTENANCE_WINDOW_SCHEMAS`
 
@@ -15445,7 +15487,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MARGIN_X`
 
@@ -15473,7 +15515,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MARKER_STYLE`
 
@@ -15515,7 +15557,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MATCHABLE`
 
@@ -15529,7 +15571,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MATCHER`
 
@@ -15543,7 +15585,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MATCHER_FIELDS`
 
@@ -15557,7 +15599,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MATCHER_OPS`
 
@@ -15571,7 +15613,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MATCHERS`
 
@@ -15585,7 +15627,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_ACTIVE_API_KEYS_PER_USER`
 
@@ -15613,7 +15655,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_AGE_MS`
 
@@ -15627,7 +15669,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_AGE_MS2`
 
@@ -15641,7 +15683,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_AGENT_RESULT_BODY_BYTES`
 
@@ -15655,7 +15697,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_AI_PROVIDERS`
 
@@ -15669,7 +15711,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_ANALYTICS_HOURS`
 
@@ -15683,7 +15725,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_ANALYTICS_VIEWS_PER_USER`
 
@@ -15711,7 +15753,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_ARRAY_ITEMS`
 
@@ -15725,7 +15767,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_ARRAY_LENGTH`
 
@@ -15739,7 +15781,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/compliance/evidence/validate.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/compliance/evidence/validate.ts`
 
 ## `MAX_ARTIFACTS_PER_ATTEMPT`
 
@@ -15781,7 +15823,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_AUTOMATIC_POLICY_TARGETS`
 
@@ -15795,7 +15837,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/runbooks/binding-readiness.ts`, `src/lib/runbooks/policy-checks.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/runbooks/binding-readiness.ts`, `src/lib/runbooks/policy-checks.ts`
 
 ## `MAX_AUTOMATION_DECISION_BYTES`
 
@@ -15809,7 +15851,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_AUTOMATION_TRACE_BYTES`
 
@@ -15823,7 +15865,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_BASIC_SOURCES`
 
@@ -15837,7 +15879,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/chat.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/chat.ts`
 
 ## `MAX_BATCH_SIZE`
 
@@ -15851,7 +15893,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/incidents/lifecycle.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/incidents/lifecycle.ts`
 
 ## `MAX_BINDINGS`
 
@@ -15865,7 +15907,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_BOUNDARY`
 
@@ -15879,7 +15921,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_BUCKETS`
 
@@ -15907,7 +15949,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_BULK_SELECTION`
 
@@ -15935,7 +15977,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_BUSINESS_SERVICE_CHANGES`
 
@@ -15949,7 +15991,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_BUSINESS_SERVICES`
 
@@ -15963,7 +16005,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_CHANGE_CANDIDATES_PER_SOURCE`
 
@@ -15977,7 +16019,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/root-cause/analyzer.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/root-cause/analyzer.ts`
 
 ## `MAX_CHANGE_MS`
 
@@ -15991,7 +16033,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_CHANGE_SOURCES`
 
@@ -16005,7 +16047,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/root-cause/analyzer.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/root-cause/analyzer.ts`
 
 ## `MAX_CHAT_TARGETS`
 
@@ -16019,7 +16061,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_CITATIONS`
 
@@ -16033,7 +16075,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_CONCURRENT_WRITE_ACTIONS_PER_POOL`
 
@@ -16047,7 +16089,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_CONFIDENCE`
 
@@ -16061,7 +16103,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/dependencies/observer.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/dependencies/observer.ts`
 
 ## `MAX_COOLDOWN_MINUTES`
 
@@ -16075,7 +16117,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_CORRELATION_RULES_PER_POLICY`
 
@@ -16089,7 +16131,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/components/settings/CorrelationRulesEditor.tsx`, `src/lib/intelligence/learning/service.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/components/settings/CorrelationRulesEditor.tsx`, `src/lib/intelligence/learning/service.ts`
 
 ## `MAX_CORRELATION_WINDOW_SECONDS`
 
@@ -16103,7 +16145,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_CUSTOM_FIELD_VALUE_BYTES`
 
@@ -16117,7 +16159,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/custom-fields.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/custom-fields.ts`
 
 ## `MAX_CUSTOMER_REPORT_WINDOW_MINUTES`
 
@@ -16131,7 +16173,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_CUSTOMERS_TOTAL`
 
@@ -16145,7 +16187,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_DAYS_PER_CALL`
 
@@ -16173,7 +16215,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_DEDUP_KEY_LENGTH`
 
@@ -16187,7 +16229,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/incidents/creation.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/incidents/creation.ts`
 
 ## `MAX_DEDUPE_ENTRIES`
 
@@ -16201,7 +16243,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_DEPENDENCIES`
 
@@ -16215,7 +16257,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_DEPTH`
 
@@ -16229,7 +16271,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_DEPTH2`
 
@@ -16243,7 +16285,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_DEPTH3`
 
@@ -16257,7 +16299,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_DEPTH4`
 
@@ -16271,7 +16313,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_DEPTH5`
 
@@ -16285,7 +16327,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_DESCRIPTION_LENGTH`
 
@@ -16299,7 +16341,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_DIFF_DAYS`
 
@@ -16313,7 +16355,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/dependencies/insights/service.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/dependencies/insights/service.ts`
 
 ## `MAX_DIFF_TEXT`
 
@@ -16327,7 +16369,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_DIMENSIONS`
 
@@ -16341,7 +16383,21 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
+
+## `MAX_DISCOVERED_SERVICES`
+
+- Type: string
+- Required: conditional or optional; inspect cited source
+- Allowed values: not statically complete
+- Secret: no
+- Runtime roles: operator command or startup script
+- Deployment support: operation
+- Apply behavior: restart required
+- Deprecated: no
+- Extraction confidence: incomplete
+- Static default: none discovered
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_DISCOVERY_BYTES`
 
@@ -16355,7 +16411,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_DRIFT_PROJECTION_BATCH`
 
@@ -16369,7 +16425,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_EDGE_STATS_BATCH`
 
@@ -16383,7 +16439,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_ENCRYPTED_PAYLOAD_BYTES`
 
@@ -16397,7 +16453,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_ERROR_BACKOFF_MS`
 
@@ -16411,7 +16467,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_ERROR_LENGTH`
 
@@ -16425,7 +16481,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_ERROR_LENGTH2`
 
@@ -16439,7 +16495,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_ESCALATION_DELAY_MINUTES`
 
@@ -16453,7 +16509,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/escalation/policy-validation.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/escalation/policy-validation.ts`
 
 ## `MAX_ESCALATION_STEPS`
 
@@ -16467,7 +16523,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/api-v2/validation.ts`, `src/lib/automation/versioning.ts`, `src/lib/escalation/automation-snapshot.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/api-v2/validation.ts`, `src/lib/automation/versioning.ts`, `src/lib/escalation/automation-snapshot.ts`
 
 ## `MAX_EVENT_MESSAGE_BYTES`
 
@@ -16481,7 +16537,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_EVENT_MESSAGE_LENGTH`
 
@@ -16495,7 +16551,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/incidents/lifecycle.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/incidents/lifecycle.ts`
 
 ## `MAX_EVENTS`
 
@@ -16509,7 +16565,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_EVENTS2`
 
@@ -16523,7 +16579,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_EVIDENCE`
 
@@ -16537,7 +16593,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_EVIDENCE_DRAFTS_PER_EVALUATION`
 
@@ -16551,7 +16607,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/compliance/evidence/validate.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/compliance/evidence/validate.ts`
 
 ## `MAX_EVIDENCE_SOURCES`
 
@@ -16565,7 +16621,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/evidence.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/evidence.ts`
 
 ## `MAX_EVIDENCE2`
 
@@ -16579,7 +16635,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_EXAMPLES`
 
@@ -16593,7 +16649,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_EXPORT_BYTES`
 
@@ -16607,7 +16663,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_EXPORT_BYTES2`
 
@@ -16621,7 +16677,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_FEEDBACK_ROWS`
 
@@ -16635,7 +16691,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/insights/service.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/insights/service.ts`
 
 ## `MAX_FOCUS_NODES`
 
@@ -16649,7 +16705,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_FUTURE_SKEW_MS`
 
@@ -16663,7 +16719,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_GRANTORS`
 
@@ -16677,7 +16733,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_HISTORICAL_DAYS`
 
@@ -16705,7 +16761,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/changes/risk.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/changes/risk.ts`
 
 ## `MAX_HOP_DEPTH`
 
@@ -16719,7 +16775,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_HREF`
 
@@ -16733,7 +16789,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_ID_LENGTH`
 
@@ -16747,7 +16803,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_ID_LENGTH2`
 
@@ -16761,7 +16817,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_IDEMPOTENCY_KEY_LENGTH`
 
@@ -16775,7 +16831,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/idempotency.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/idempotency.ts`
 
 ## `MAX_IMPORT_BYTES`
 
@@ -16789,7 +16845,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_IMPORT_BYTES2`
 
@@ -16803,7 +16859,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_IMPORT_ENTITIES`
 
@@ -16817,7 +16873,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_IMPORT_ROWS`
 
@@ -16831,7 +16887,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/business-services/import.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/business-services/import.ts`
 
 ## `MAX_INCIDENT_SLA_TARGET_MS`
 
@@ -16845,7 +16901,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_INCIDENTS`
 
@@ -16859,7 +16915,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_INCIDENTS_SCANNED`
 
@@ -16873,7 +16929,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/dependencies/observer.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/dependencies/observer.ts`
 
 ## `MAX_INCIDENTS2`
 
@@ -16887,7 +16943,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_INFLIGHT_REQUESTS_RANGE`
 
@@ -16901,7 +16957,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_INTEGRATION_BODY_BYTES`
 
@@ -16929,7 +16985,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_INTERVAL_MINUTES`
 
@@ -16943,7 +16999,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_IP_ALLOW_ENTRIES`
 
@@ -16957,7 +17013,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/components/status-page/config/useStatusPageConfigState.tsx`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/components/status-page/config/useStatusPageConfigState.tsx`
 
 ## `MAX_JIRA_OPERATION_ATTEMPTS`
 
@@ -16971,7 +17027,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_JWKS_BYTES`
 
@@ -16985,7 +17041,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_KEYS`
 
@@ -16999,7 +17055,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_LABEL_KEY_LENGTH`
 
@@ -17013,7 +17069,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_LABEL_VALUE_LENGTH`
 
@@ -17027,7 +17083,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_LABELS`
 
@@ -17041,7 +17097,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_LAST_ERROR_LENGTH`
 
@@ -17055,7 +17111,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_LEVELS`
 
@@ -17069,7 +17125,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_LIST`
 
@@ -17083,7 +17139,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/insights/service.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/insights/service.ts`
 
 ## `MAX_LIST2`
 
@@ -17097,7 +17153,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_LOG_LINES`
 
@@ -17111,7 +17167,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/tools-observability.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/tools-observability.ts`
 
 ## `MAX_LOOKAHEAD_MS`
 
@@ -17125,7 +17181,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_LOOKBACK_MS`
 
@@ -17139,7 +17195,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_MAPPING_ENTRIES`
 
@@ -17167,7 +17223,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_METADATA_BYTES`
 
@@ -17181,7 +17237,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/compliance/evidence/validate.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/compliance/evidence/validate.ts`
 
 ## `MAX_METADATA_DEPTH`
 
@@ -17195,7 +17251,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/compliance/evidence/validate.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/compliance/evidence/validate.ts`
 
 ## `MAX_NEGATIVE_LEAD_SECONDS`
 
@@ -17209,7 +17265,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_NESTING`
 
@@ -17223,7 +17279,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_NODES`
 
@@ -17237,7 +17293,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_NODES2`
 
@@ -17251,7 +17307,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_NOTICES`
 
@@ -17265,7 +17321,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_NOTIFICATIONS_PER_EPISODE`
 
@@ -17279,7 +17335,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_NOTIFIED_ADMINISTRATORS`
 
@@ -17293,7 +17349,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_OBJECT_KEYS`
 
@@ -17307,7 +17363,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_ON_CALL_RESPONDERS`
 
@@ -17321,7 +17377,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_OUTPUT_PREVIEW_BYTES`
 
@@ -17335,7 +17391,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_OVERRIDE_DAYS`
 
@@ -17349,7 +17405,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/status-pages/business-service-overrides.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/status-pages/business-service-overrides.ts`
 
 ## `MAX_PAGE_LIMIT`
 
@@ -17363,7 +17419,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/api-v2/pagination.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/api-v2/pagination.ts`
 
 ## `MAX_PAGE_SIZE`
 
@@ -17377,7 +17433,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_PAGES`
 
@@ -17391,7 +17447,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_PENDING`
 
@@ -17405,7 +17461,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_PER_SECTION`
 
@@ -17419,7 +17475,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_POINTER_LENGTH`
 
@@ -17447,7 +17503,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_POSSIBLE_TOKEN_LIFETIME_MS`
 
@@ -17461,7 +17517,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_POSTMORTEM_ACTION_ITEMS`
 
@@ -17475,7 +17531,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_PRINCIPAL_ID_LENGTH`
 
@@ -17489,7 +17545,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_PROOF`
 
@@ -17503,7 +17559,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_PROOF_SOURCES`
 
@@ -17517,7 +17573,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_PROPOSALS`
 
@@ -17531,7 +17587,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/chat.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/chat.ts`
 
 ## `MAX_PROPOSALS2`
 
@@ -17545,7 +17601,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_PROPOSALS3`
 
@@ -17559,7 +17615,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_RAW_TEXT_LENGTH`
 
@@ -17573,7 +17629,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_REASONS`
 
@@ -17587,7 +17643,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_RECEIPT_AGE_MS`
 
@@ -17601,7 +17657,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_RECIPIENTS_PER_RUN`
 
@@ -17615,7 +17671,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_RECONCILIATION_ATTEMPTS`
 
@@ -17629,7 +17685,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_REJECTED_FIELDS`
 
@@ -17643,7 +17699,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_RELATED`
 
@@ -17657,7 +17713,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_REMOVED_ROWS`
 
@@ -17671,7 +17727,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_REPORT_COUNT`
 
@@ -17685,7 +17741,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_REPORT_WINDOW_MS`
 
@@ -17699,7 +17755,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_RESOLUTION_LENGTH`
 
@@ -17727,7 +17783,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/incidents/lifecycle.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/incidents/lifecycle.ts`
 
 ## `MAX_RESOLUTION_NOTE_LENGTH2`
 
@@ -17741,7 +17797,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_RESPONDER_SNAPSHOT_BYTES`
 
@@ -17755,7 +17811,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/escalation/automation-snapshot.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/escalation/automation-snapshot.ts`
 
 ## `MAX_RESPONSE_BODY_BYTES`
 
@@ -17769,7 +17825,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/webhooks.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/webhooks.ts`
 
 ## `MAX_RESULT_BYTES`
 
@@ -17783,7 +17839,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_RETENTION_DAYS`
 
@@ -17811,7 +17867,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_RETRY_DELAY_MS`
 
@@ -17825,7 +17881,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_REVENUE_PER_HOUR_CENTS`
 
@@ -17839,7 +17895,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_ROWS`
 
@@ -17853,7 +17909,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_RULES`
 
@@ -17867,7 +17923,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_RUNBOOK_INPUTS`
 
@@ -17881,7 +17937,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_RUNBOOK_STEPS`
 
@@ -17895,7 +17951,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/runbooks/schemas.ts`, `src/lib/runbooks/shared-definition.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/runbooks/schemas.ts`, `src/lib/runbooks/shared-definition.ts`
 
 ## `MAX_SECTIONS`
 
@@ -17909,7 +17965,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_SELECT_OPTIONS`
 
@@ -17923,7 +17979,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_SELECTED_CONTROLS`
 
@@ -17951,7 +18007,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_SERVICES_PER_OBSERVATION_BUCKET`
 
@@ -17965,7 +18021,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/dependencies/observer.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/dependencies/observer.ts`
 
 ## `MAX_SESSION_RECORD_AGE_MS`
 
@@ -17979,7 +18035,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_SHIFT_LOOKAHEAD_MS`
 
@@ -17993,7 +18049,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_SIM_NODES`
 
@@ -18007,7 +18063,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_SIM_SEEDS`
 
@@ -18021,7 +18077,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/dependencies/insights/service.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/dependencies/insights/service.ts`
 
 ## `MAX_SLOTS_PER_WORKER`
 
@@ -18035,7 +18091,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_SNAPSHOT_VALUES_PER_CLAIM`
 
@@ -18049,7 +18105,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_SNOOZE_REASON_LENGTH`
 
@@ -18063,7 +18119,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/incidents/lifecycle.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/incidents/lifecycle.ts`
 
 ## `MAX_SOURCE_CHECKS`
 
@@ -18077,7 +18133,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_SOURCE_KEYS`
 
@@ -18091,7 +18147,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_STATUS_PAGES`
 
@@ -18105,7 +18161,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/status-pages/admin.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/status-pages/admin.ts`
 
 ## `MAX_STEPS`
 
@@ -18119,7 +18175,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_STEPS_CEILING`
 
@@ -18133,7 +18189,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_STORED_ALERT_PAYLOAD_BYTES`
 
@@ -18147,7 +18203,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_STRING_LENGTH`
 
@@ -18161,7 +18217,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/compliance/evidence/validate.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/compliance/evidence/validate.ts`
 
 ## `MAX_STRING_LENGTH2`
 
@@ -18175,7 +18231,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_SUGGESTIONS_PER_RUN`
 
@@ -18189,7 +18245,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/dependencies/observer.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/dependencies/observer.ts`
 
 ## `MAX_SUMMARY_RECIPIENTS`
 
@@ -18203,7 +18259,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_SUPPORT_WALK`
 
@@ -18217,7 +18273,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_TAGS`
 
@@ -18231,7 +18287,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_TEAM_RESPONDERS`
 
@@ -18245,7 +18301,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_TEAMS_OPERATION_ATTEMPTS`
 
@@ -18259,7 +18315,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_TEAMS_RETRY_DELAY_MS`
 
@@ -18273,7 +18329,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_TEMPLATE_LENGTH`
 
@@ -18287,7 +18343,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_TEXT`
 
@@ -18301,7 +18357,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_TEXT2`
 
@@ -18315,7 +18371,21 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
+
+## `MAX_TEXT3`
+
+- Type: string
+- Required: conditional or optional; inspect cited source
+- Allowed values: not statically complete
+- Secret: no
+- Runtime roles: operator command or startup script
+- Deployment support: operation
+- Apply behavior: restart required
+- Deprecated: no
+- Extraction confidence: incomplete
+- Static default: none discovered
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_TIMELINE`
 
@@ -18329,7 +18399,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_TIMESTAMP_SKEW_SECONDS`
 
@@ -18343,7 +18413,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_TOKEN_LENGTH`
 
@@ -18357,7 +18427,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_TOKENS`
 
@@ -18371,7 +18441,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_TOKENS_PER_CALL`
 
@@ -18385,7 +18455,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_TRACKED_STATEMENTS`
 
@@ -18399,7 +18469,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_TRANSITIONS`
 
@@ -18413,7 +18483,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_TRUSTED_PWA_DAYS`
 
@@ -18427,7 +18497,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_VECTOR_DIMS`
 
@@ -18441,7 +18511,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_VIEWS`
 
@@ -18455,7 +18525,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/dependencies/insights/views.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/dependencies/insights/views.ts`
 
 ## `MAX_VISIBLE`
 
@@ -18469,7 +18539,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_VISIBLE2`
 
@@ -18483,7 +18553,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_VISITED_KEYS`
 
@@ -18497,7 +18567,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_WINDOW_DAYS`
 
@@ -18511,7 +18581,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_WINDOW_DAYS2`
 
@@ -18525,7 +18595,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MAX_WORK_ATTEMPTS`
 
@@ -18539,7 +18609,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/jobs/work-queue.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/jobs/work-queue.ts`
 
 ## `MCP_APPROVAL_ABSOLUTE_MAX_MS`
 
@@ -18553,7 +18623,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MCP_APPROVAL_HANDLERS`
 
@@ -18567,7 +18637,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MCP_AUTH_CONCURRENCY`
 
@@ -18679,7 +18749,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MCP_CAPABILITY_DOMAINS`
 
@@ -18693,7 +18763,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MCP_CATALOG`
 
@@ -18707,7 +18777,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/mcp/docs-reference.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `scripts/mcp/docs-reference.ts`
 
 ## `MCP_CATALOG_PREVIEW_IDS`
 
@@ -18721,7 +18791,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MCP_CLEANUP_BATCH`
 
@@ -18749,7 +18819,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/prisma.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/prisma.ts`
 
 ## `MCP_DATABASE_URL`
 
@@ -18763,7 +18833,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/prisma-datasource.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/prisma-datasource.ts`
 
 ## `MCP_DOCS_LINKS`
 
@@ -18847,7 +18917,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/mcp/auth/effective-capabilities.ts`, `src/lib/mcp/catalog/capabilities.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/mcp/auth/effective-capabilities.ts`, `src/lib/mcp/catalog/capabilities.ts`
 
 ## `MCP_E2E_BASE_URL`
 
@@ -18889,7 +18959,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MCP_FORCE_DISABLED`
 
@@ -18903,7 +18973,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/mcp/core/kill-switch.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/mcp/core/kill-switch.ts`
 
 ## `MCP_GRANT_BLOCK_ERROR`
 
@@ -18917,7 +18987,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MCP_HANDLERS`
 
@@ -18931,7 +19001,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MCP_LOAD_LEVELS`
 
@@ -19015,7 +19085,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/mcp/core/execution.ts`, `src/lib/mcp/protocol/server.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/mcp/core/execution.ts`, `src/lib/mcp/protocol/server.ts`
 
 ## `MCP_ME_BODY_FIELDS`
 
@@ -19029,7 +19099,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MCP_METRIC_OUTCOMES`
 
@@ -19085,7 +19155,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MCP_PAGE_SIZE`
 
@@ -19127,7 +19197,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MCP_PAT_PREFIX`
 
@@ -19155,7 +19225,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MCP_PROJECTION_DEPTH`
 
@@ -19169,7 +19239,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MCP_PROMPT_NAMES`
 
@@ -19183,7 +19253,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MCP_PUBLIC_ORIGIN`
 
@@ -19197,7 +19267,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/mcp/auth/config.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/mcp/auth/config.ts`
 
 ## `MCP_REDACTED_FIELDS`
 
@@ -19211,7 +19281,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MCP_RELEASE_EVIDENCE`
 
@@ -19239,7 +19309,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MCP_REVOCATION_BUMP`
 
@@ -19253,7 +19323,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MCP_ROLES`
 
@@ -19267,7 +19337,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MCP_SETTINGS_PATH`
 
@@ -19351,7 +19421,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MENTION`
 
@@ -19365,7 +19435,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MENTION_COMMANDS`
 
@@ -19379,7 +19449,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MENTION_PATH`
 
@@ -19393,7 +19463,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/about.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/about.ts`
 
 ## `METADATA_HOSTNAMES`
 
@@ -19407,7 +19477,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `METRIC_ACCUMULATOR`
 
@@ -19421,7 +19491,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `METRIC_DIRECTIONS`
 
@@ -19435,7 +19505,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `METRIC_EARLY_WARNING_LIMITS`
 
@@ -19449,7 +19519,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/ops-insights/producers/metric-early-warning.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/ops-insights/producers/metric-early-warning.ts`
 
 ## `METRIC_EVALUATION_BUDGET_MS`
 
@@ -19463,7 +19533,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `METRIC_EVALUATION_CONCURRENCY`
 
@@ -19477,7 +19547,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `METRIC_EVALUATION_STATUS`
 
@@ -19491,7 +19561,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/metric-anomaly/evaluate.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/metric-anomaly/evaluate.ts`
 
 ## `METRIC_EVIDENCE_GRACE_MINUTES`
 
@@ -19505,7 +19575,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `METRIC_EVIDENCE_WEIGHT`
 
@@ -19519,7 +19589,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `METRIC_FETCH_CONCURRENCY`
 
@@ -19533,7 +19603,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `METRIC_LABELS`
 
@@ -19561,7 +19631,21 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
+
+## `METRIC_NAMES`
+
+- Type: string
+- Required: conditional or optional; inspect cited source
+- Allowed values: not statically complete
+- Secret: no
+- Runtime roles: operator command or startup script
+- Deployment support: operation
+- Apply behavior: restart required
+- Deprecated: no
+- Extraction confidence: incomplete
+- Static default: none discovered
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `METRIC_SCHEDULE_BATCH`
 
@@ -19575,7 +19659,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/metric-anomaly/service.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/metric-anomaly/service.ts`
 
 ## `METRIC_SCHEDULE_CHECK_INTERVAL_MS`
 
@@ -19589,7 +19673,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `METRIC_TEMPLATE_BOUNDS`
 
@@ -19603,7 +19687,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `METRICS`
 
@@ -19659,7 +19743,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/connectors/adapters/cloudwatch.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/connectors/adapters/cloudwatch.ts`
 
 ## `MICROSOFT_ENTRA_GENERIC_AUTHORITIES`
 
@@ -19673,7 +19757,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MICROSOFT_ENTRA_HOSTS`
 
@@ -19687,7 +19771,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MICROSOFT_TEAMS_APPLICATION_ID_URI`
 
@@ -19715,7 +19799,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MICROSOFT_TEAMS_BOT_SCOPES`
 
@@ -19729,7 +19813,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MICROSOFT_TEAMS_GRAPH_SCOPES`
 
@@ -19743,7 +19827,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MICROSOFT_TEAMS_INCLUDE_OPTIONAL_RSC`
 
@@ -19771,7 +19855,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MICROSOFT_TEAMS_OPTIONAL_RSC_PERMISSIONS`
 
@@ -19785,7 +19869,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MICROSOFT_TEAMS_REQUIRED_RSC_PERMISSIONS`
 
@@ -19799,7 +19883,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MICROSOFT_TEAMS_RSC_PERMISSIONS`
 
@@ -19813,7 +19897,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MICROSOFT_TEAMS_TEAM_SETTINGS_RSC_PERMISSIONS`
 
@@ -19827,7 +19911,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MICROSOFT_TEAMS_VALID_DOMAINS`
 
@@ -19855,7 +19939,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MICROSOFT_TEAMS_WAR_ROOM_LIFECYCLE_RSC_PERMISSIONS`
 
@@ -19869,7 +19953,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MICROSOFT_TEAMS_WAR_ROOM_MEMBERSHIP_RSC_PERMISSIONS`
 
@@ -19883,7 +19967,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MICROSOFT_TEAMS_WAR_ROOM_RSC_PERMISSIONS`
 
@@ -19897,7 +19981,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MIGRATION_DURATION`
 
@@ -19953,7 +20037,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MIN_COOLDOWN_MINUTES`
 
@@ -19967,7 +20051,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MIN_CORRELATION_WINDOW_SECONDS`
 
@@ -19981,7 +20065,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MIN_DIMENSIONS`
 
@@ -19995,7 +20079,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/semantic/embedder.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/semantic/embedder.ts`
 
 ## `MIN_INCIDENTS_FOR_QUALITY`
 
@@ -20023,7 +20107,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MIN_INTERVAL_MINUTES`
 
@@ -20037,7 +20121,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MIN_MARGIN_MS`
 
@@ -20051,7 +20135,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MIN_OVERLAP`
 
@@ -20065,7 +20149,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MIN_PAIR_SCORE`
 
@@ -20079,7 +20163,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MIN_RESOLUTION_NOTE_LENGTH`
 
@@ -20093,7 +20177,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/incidents/lifecycle.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/incidents/lifecycle.ts`
 
 ## `MIN_RESOLUTION_NOTE_LENGTH2`
 
@@ -20107,7 +20191,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MIN_RETENTION_DAYS`
 
@@ -20135,7 +20219,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MIN_TRUSTED_PWA_DAYS`
 
@@ -20149,7 +20233,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MINING_LIMITS`
 
@@ -20177,7 +20261,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MINUTE_MS`
 
@@ -20191,7 +20275,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MINUTE_MS3`
 
@@ -20205,7 +20289,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MINUTE_MS4`
 
@@ -20219,7 +20303,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MINUTE2`
 
@@ -20233,7 +20317,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MINUTE3`
 
@@ -20247,7 +20331,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MINUTE4`
 
@@ -20261,7 +20345,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MINUTE5`
 
@@ -20275,7 +20359,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MIRROR_FORWARD`
 
@@ -20317,7 +20401,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MISSING_SECRET_MESSAGE`
 
@@ -20331,7 +20415,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MISTRAL_HOSTS`
 
@@ -20345,7 +20429,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MOBILE_CACHE_PREFIX`
 
@@ -20373,7 +20457,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MODEL_FAMILIES`
 
@@ -20387,7 +20471,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MONTH`
 
@@ -20401,7 +20485,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/basic/query.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/basic/query.ts`
 
 ## `MONTHS`
 
@@ -20415,7 +20499,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MORE_ITEMS`
 
@@ -20429,7 +20513,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MOST_BY`
 
@@ -20443,7 +20527,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MOVE_POINTS`
 
@@ -20457,7 +20541,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MUTED_INCIDENT_STATUSES`
 
@@ -20471,7 +20555,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MY_SHIFTS_DEFAULT_DAYS`
 
@@ -20485,7 +20569,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MY_SHIFTS_DEFAULT_LIMIT`
 
@@ -20499,7 +20583,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MY_SHIFTS_MAX_DAYS`
 
@@ -20513,7 +20597,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MY_SHIFTS_MAX_LIMIT`
 
@@ -20527,7 +20611,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MY_SHIFTS_MAX_MARGIN_MS`
 
@@ -20541,7 +20625,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MY_SHIFTS_SCHEDULE_LIMIT`
 
@@ -20555,7 +20639,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MY_TEAM_LIMIT`
 
@@ -20569,7 +20653,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `MY_TEAM_LIMIT2`
 
@@ -20583,7 +20667,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NAME`
 
@@ -20597,7 +20681,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NAME_MAX`
 
@@ -20611,7 +20695,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NAME_PATTERNS`
 
@@ -20625,7 +20709,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NAMED`
 
@@ -20639,7 +20723,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NAMED_INCIDENT`
 
@@ -20653,7 +20737,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NAMES`
 
@@ -20681,7 +20765,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NEGATIVE_CACHE_TTL_MS`
 
@@ -20695,7 +20779,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NETWORK_NAME`
 
@@ -20737,7 +20821,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NEXT_PHASE`
 
@@ -20807,7 +20891,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/notification-providers.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/notification-providers.ts`
 
 ## `NEXT_RUNTIME`
 
@@ -20835,7 +20919,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/auth-cookies.ts`, `src/lib/request-host.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/auth-cookies.ts`, `src/lib/request-host.ts`
 
 ## `NO_CUSTOM_FIELD_SOURCES`
 
@@ -20849,7 +20933,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NO_EMBEDDING_KINDS`
 
@@ -20863,7 +20947,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NO_PROJECT`
 
@@ -20877,7 +20961,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NODE_DIST`
 
@@ -20905,7 +20989,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `development`
-- Sources: `next.config.ts`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/seed-enterprise-runbooks.ts`, `scripts/seed-runbooks-dev.ts`, `src/app/(app)/settings/system/page.tsx`, `src/app/api/health/route.ts`, `src/app/api/jira/webhook/handler.ts`, `src/app/api/microsoft-teams/messages/route.ts`, `src/app/api/search/route.ts`, `src/app/api/slack/oauth/route.ts`, `src/app/providers.tsx`, `src/app/setup/page.tsx`, `src/components/ChunkLoadErrorHandler.tsx`, `src/components/DatabaseOffline.tsx`, `src/components/WebVitalsReporter.tsx`, `src/components/ui/ErrorBoundary.tsx`, `src/lib/admin-health.ts`, `src/lib/api-keys.ts`, `src/lib/api-v2/incident-diagnostics.ts`, `src/lib/api-v2/pagination.ts`, `src/lib/api-v2/service-accounts.ts`, `src/lib/app-url.ts`, `src/lib/auth-control/emergency.ts`, `src/lib/auth-control/oidc-revisions.ts`, `src/lib/auth-control/origin.ts`, `src/lib/auth-cookies.ts`, `src/lib/auth-public-origin.ts`, `src/lib/automation/runtime.ts`, `src/lib/client-ip.ts`, `src/lib/encryption.ts`, `src/lib/env-validation.ts`, `src/lib/incident-collaboration/meeting-store.ts`, `src/lib/logger.ts`, `src/lib/mcp/auth/config.ts`, `src/lib/microsoft-teams/auth.ts`, `src/lib/monitoring/sentry.ts`, `src/lib/provider-admission.ts`, `src/lib/recovery-origin-pin.ts`, `src/lib/retention-policy.ts`, `src/lib/runbooks/agent-claims.ts`, `src/lib/runbooks/execution-signing.ts`, `src/lib/scim/protocol/origin.ts`, `src/lib/secret-manager.ts`, `src/middleware.ts`
+- Sources: `next.config.ts`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `scripts/seed-enterprise-runbooks.ts`, `scripts/seed-runbooks-dev.ts`, `src/app/(app)/settings/system/page.tsx`, `src/app/api/health/route.ts`, `src/app/api/jira/webhook/handler.ts`, `src/app/api/microsoft-teams/messages/route.ts`, `src/app/api/search/route.ts`, `src/app/api/slack/oauth/route.ts`, `src/app/providers.tsx`, `src/app/setup/page.tsx`, `src/components/ChunkLoadErrorHandler.tsx`, `src/components/DatabaseOffline.tsx`, `src/components/WebVitalsReporter.tsx`, `src/components/ui/ErrorBoundary.tsx`, `src/lib/admin-health.ts`, `src/lib/api-keys.ts`, `src/lib/api-v2/incident-diagnostics.ts`, `src/lib/api-v2/pagination.ts`, `src/lib/api-v2/service-accounts.ts`, `src/lib/app-url.ts`, `src/lib/auth-control/emergency.ts`, `src/lib/auth-control/oidc-revisions.ts`, `src/lib/auth-control/origin.ts`, `src/lib/auth-cookies.ts`, `src/lib/auth-public-origin.ts`, `src/lib/automation/runtime.ts`, `src/lib/client-ip.ts`, `src/lib/encryption.ts`, `src/lib/env-validation.ts`, `src/lib/incident-collaboration/meeting-store.ts`, `src/lib/logger.ts`, `src/lib/mcp/auth/config.ts`, `src/lib/microsoft-teams/auth.ts`, `src/lib/monitoring/sentry.ts`, `src/lib/provider-admission.ts`, `src/lib/recovery-origin-pin.ts`, `src/lib/retention-policy.ts`, `src/lib/runbooks/agent-claims.ts`, `src/lib/runbooks/execution-signing.ts`, `src/lib/scim/protocol/origin.ts`, `src/lib/secret-manager.ts`, `src/middleware.ts`
 
 ## `NODE_SHASUMS_URL`
 
@@ -20975,7 +21059,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOISE_ACTIONS`
 
@@ -21003,7 +21087,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOISE_CONTROL_REVERSAL_INTEGRATION_ID`
 
@@ -21017,7 +21101,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOISE_CONTROLS`
 
@@ -21045,7 +21129,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/incident-ux/explain.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/incident-ux/explain.ts`
 
 ## `NOISE_PAUSE_REASON`
 
@@ -21059,7 +21143,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOISE_REPORT_DAYS`
 
@@ -21073,7 +21157,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/ops-insights/producers/notification-noise.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/ops-insights/producers/notification-noise.ts`
 
 ## `NOISE_TARGET_STATUSES`
 
@@ -21087,7 +21171,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NON_DELEGABLE_CAPABILITIES`
 
@@ -21101,7 +21185,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NON_GATING_DETAIL`
 
@@ -21143,7 +21227,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NON_USER`
 
@@ -21157,7 +21241,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NONCE_COOKIE_NAME`
 
@@ -21171,7 +21255,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/auth.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/auth.ts`
 
 ## `NONCE_PURGE_BATCH_SIZE`
 
@@ -21199,7 +21283,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOT_A_NAME`
 
@@ -21213,7 +21297,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOT_AN_ACTION`
 
@@ -21227,7 +21311,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOT_DIAGNOSTIC`
 
@@ -21241,7 +21325,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOT_FOR_DIAGNOSIS`
 
@@ -21255,7 +21339,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOT_FOUND`
 
@@ -21269,7 +21353,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOT_FOUND2`
 
@@ -21283,7 +21367,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOT_FOUND3`
 
@@ -21297,7 +21381,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOT_FOUND4`
 
@@ -21311,7 +21395,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOT_FOUND5`
 
@@ -21325,7 +21409,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOT_FOUND6`
 
@@ -21339,7 +21423,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOT_LINKED`
 
@@ -21353,7 +21437,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOT_LINKED_REPLY`
 
@@ -21367,7 +21451,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOTE`
 
@@ -21381,7 +21465,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOTE_CHARS`
 
@@ -21395,7 +21479,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOTE_EXCERPT_CHARS`
 
@@ -21409,7 +21493,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOTES`
 
@@ -21423,7 +21507,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOTES_PER_INCIDENT`
 
@@ -21437,7 +21521,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOTIFICATION_AGING_FLOOR`
 
@@ -21451,7 +21535,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/notification-control-plane.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/notification-control-plane.ts`
 
 ## `NOTIFICATION_CHANNELS`
 
@@ -21465,7 +21549,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOTIFICATION_CLAIM_HEARTBEAT_MS`
 
@@ -21479,7 +21563,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOTIFICATION_CONTROL_PLANE_STRICT`
 
@@ -21507,7 +21591,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOTIFICATION_PRIORITY`
 
@@ -21521,7 +21605,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOTIFICATION_PROVIDER_FEEDBACK_SECRET`
 
@@ -21549,7 +21633,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOTIFICATION_PROVIDER_SCHEMAS`
 
@@ -21563,7 +21647,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOTIFICATION_RETRY_POLICY`
 
@@ -21577,7 +21661,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NOW`
 
@@ -21605,7 +21689,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NUDGE_TASK`
 
@@ -21619,7 +21703,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NULL_PART`
 
@@ -21633,7 +21717,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `NUMBER`
 
@@ -21647,7 +21731,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OBJECTIVE_COMPARATORS`
 
@@ -21661,7 +21745,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OBJECTIVE_WINDOWS`
 
@@ -21675,7 +21759,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OBSERVABILITY_KINDS`
 
@@ -21689,7 +21773,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OBSERVABILITY_TOOL_DATA_CLASS`
 
@@ -21703,7 +21787,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OBSERVABILITY_TOOL_LABELS`
 
@@ -21717,7 +21801,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OBSERVABILITY_TOOL_NAMES`
 
@@ -21731,7 +21815,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OBSERVATION_CURSOR`
 
@@ -21745,7 +21829,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/dependencies/observer.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/dependencies/observer.ts`
 
 ## `OBSERVE_LOOKBACK_DAYS`
 
@@ -21759,7 +21843,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/dependencies/observer.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/dependencies/observer.ts`
 
 ## `OBSERVE_MIN_CO_OCCURRENCES`
 
@@ -21773,7 +21857,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/dependencies/observer.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/dependencies/observer.ts`
 
 ## `OBSERVE_MIN_LIFT`
 
@@ -21787,7 +21871,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/dependencies/observer.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/dependencies/observer.ts`
 
 ## `OBSERVE_WINDOW_MINUTES`
 
@@ -21801,7 +21885,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/dependencies/observer.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/dependencies/observer.ts`
 
 ## `OFF`
 
@@ -21815,7 +21899,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OFF_DEFAULT`
 
@@ -21829,7 +21913,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OFF_TOPIC`
 
@@ -21843,7 +21927,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OIDC_CONFIG_RECORD_CACHE_TTL_MS`
 
@@ -21857,7 +21941,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `5000`
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/oidc-config.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/oidc-config.ts`
 
 ## `OIDC_FAILURE_TO_SIGN_IN_CODE`
 
@@ -21871,7 +21955,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OIDC_ROLE_RANK`
 
@@ -21885,7 +21969,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ON_CALL_NOW_DEFAULT_LIMIT`
 
@@ -21899,7 +21983,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ON_CALL_NOW_MAX_LIMIT`
 
@@ -21913,7 +21997,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ON_DAY`
 
@@ -21927,7 +22011,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ONCALL_SCHEDULE_LIMIT`
 
@@ -21955,7 +22039,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OPEN_INCIDENT_STATUSES`
 
@@ -21969,7 +22053,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OPEN_RULE_PARAM`
 
@@ -21983,7 +22067,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OPEN_STATUSES`
 
@@ -21997,7 +22081,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OPEN_VOICE_OUTCOMES`
 
@@ -22011,7 +22095,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OPENAI_HOSTS`
 
@@ -22025,7 +22109,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OPERATION_USAGE`
 
@@ -22039,7 +22123,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OPERATIONAL_METRICS`
 
@@ -22053,7 +22137,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OPERATORS`
 
@@ -22067,7 +22151,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OPS_INSIGHT_AREA_KEYS`
 
@@ -22081,7 +22165,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OPS_INSIGHT_AREAS`
 
@@ -22095,7 +22179,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OPS_INSIGHT_BADGE_CAP`
 
@@ -22109,7 +22193,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OPS_INSIGHT_LIMITS`
 
@@ -22123,7 +22207,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OPS_INSIGHT_READ_LIMITS`
 
@@ -22137,7 +22221,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OPS_INSIGHT_SCOPE_TYPES`
 
@@ -22151,7 +22235,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OPS_INSIGHT_SEVERITIES`
 
@@ -22165,7 +22249,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OPS_INSIGHT_SWITCHES`
 
@@ -22179,7 +22263,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OPS_INSIGHTS_SCHEDULE`
 
@@ -22193,7 +22277,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/ops-insights/handlers.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/ops-insights/handlers.ts`
 
 ## `OPS_ROLLUP_LAG_DAYS`
 
@@ -22207,7 +22291,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OPS_ROLLUP_SOURCES`
 
@@ -22221,7 +22305,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OPS_ROLLUPS`
 
@@ -22235,7 +22319,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/ops-insights/store.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/ops-insights/store.ts`
 
 ## `OPSKNIGHT_AGENT_IMAGE_DIGEST`
 
@@ -22305,7 +22389,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OPSKNIGHT_BUILD_LOW_MEMORY`
 
@@ -22403,7 +22487,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/ingestion/certify-upgrade.cjs`, `src/lib/ingestion/config.ts`, `src/lib/metrics/scrape.ts`, `src/lib/runtime-role.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `scripts/ingestion/certify-upgrade.cjs`, `src/lib/ingestion/config.ts`, `src/lib/metrics/scrape.ts`, `src/lib/runtime-role.ts`
 
 ## `OPSKNIGHT_INGESTION_POLL_MS`
 
@@ -22417,7 +22501,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/ingestion/config.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/ingestion/config.ts`
 
 ## `OPSKNIGHT_INTELLIGENCE_LANE_THREAD`
 
@@ -22431,7 +22515,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/prisma-datasource.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/prisma-datasource.ts`
 
 ## `OPSKNIGHT_LOAD_TEST_ALLOW_HOSTS`
 
@@ -22445,7 +22529,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/network-security.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/network-security.ts`
 
 ## `OPSKNIGHT_LOGO_RATIO`
 
@@ -22459,7 +22543,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OPSKNIGHT_PROCESS_ROLES`
 
@@ -22473,7 +22557,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/runtime-role.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/runtime-role.ts`
 
 ## `OPSKNIGHT_REVISION`
 
@@ -22529,7 +22613,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/db/sql-audit.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/db/sql-audit.ts`
 
 ## `OPSKNIGHT_TX_MAX_ATTEMPTS`
 
@@ -22543,7 +22627,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/db-utils.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/db-utils.ts`
 
 ## `OPSKNIGHT_TX_MAX_ATTEMPTS_HIGH_LOAD`
 
@@ -22557,7 +22641,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/db-utils.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/db-utils.ts`
 
 ## `OPSKNIGHT_TX_MAX_WAIT_MS`
 
@@ -22571,7 +22655,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/db-utils.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/db-utils.ts`
 
 ## `OPSKNIGHT_TX_TIMEOUT_MS`
 
@@ -22585,7 +22669,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/db-utils.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/db-utils.ts`
 
 ## `OPSKNIGHT_VERSION`
 
@@ -22613,7 +22697,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/notification-control-plane.ts`, `src/lib/provider-admission.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/notification-control-plane.ts`, `src/lib/provider-admission.ts`
 
 ## `OPTION_KEYS`
 
@@ -22627,7 +22711,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ORIGIN_HELP`
 
@@ -22683,7 +22767,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/auto-investigation/recipes.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/auto-investigation/recipes.ts`
 
 ## `OUT`
 
@@ -22711,7 +22795,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OUTLOOK_WIDTH`
 
@@ -22725,7 +22809,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/emails/components.tsx`, `src/emails/styles.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/emails/components.tsx`, `src/emails/styles.ts`
 
 ## `OVER_BUDGET_IP_CONCURRENCY`
 
@@ -22739,7 +22823,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OVER_CAP_NOTICE`
 
@@ -22753,7 +22837,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OVERALL_HEADLINE`
 
@@ -22767,7 +22851,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OVERRIDE_MESSAGES`
 
@@ -22781,7 +22865,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/automation/replay.ts`, `src/lib/intelligence/ops-insights/producers/automation-rule-health.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/automation/replay.ts`, `src/lib/intelligence/ops-insights/producers/automation-rule-health.ts`
 
 ## `OVERRIDE_STATUSES`
 
@@ -22795,7 +22879,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OVERRIDE_WINDOW_MINUTES`
 
@@ -22809,7 +22893,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/automation/replay.ts`, `src/lib/intelligence/ops-insights/producers/automation-rule-health.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/automation/replay.ts`, `src/lib/intelligence/ops-insights/producers/automation-rule-health.ts`
 
 ## `OVERRIDES`
 
@@ -22823,7 +22907,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OVERVIEW_INCIDENT_SAMPLE_CAP`
 
@@ -22865,7 +22949,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `OWNER`
 
@@ -22921,7 +23005,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PAGE_CONTEXT_KEYS`
 
@@ -22935,7 +23019,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PAGE_CONTEXT_KINDS`
 
@@ -22949,7 +23033,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PAGE_DB_MS`
 
@@ -22963,7 +23047,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PAGE_HEIGHT`
 
@@ -22991,7 +23075,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PAGE_PATH`
 
@@ -23005,7 +23089,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PAGE_SIZE`
 
@@ -23033,7 +23117,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PAGE_SIZE3`
 
@@ -23047,7 +23131,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PAGE_WIDTH`
 
@@ -23075,7 +23159,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PAGED_ROW_LIMIT`
 
@@ -23089,7 +23173,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PANEL_GLOBE_WIDTH`
 
@@ -23173,7 +23257,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/mcp/auth/effective-access.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/mcp/auth/effective-access.ts`
 
 ## `PAT_TRUSTED`
 
@@ -23187,7 +23271,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/mcp/auth/effective-access.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/mcp/auth/effective-access.ts`
 
 ## `PATCH`
 
@@ -23201,7 +23285,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH11`
 
@@ -23215,7 +23299,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH12`
 
@@ -23229,7 +23313,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH13`
 
@@ -23243,7 +23327,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH14`
 
@@ -23257,7 +23341,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH16`
 
@@ -23271,7 +23355,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH17`
 
@@ -23285,7 +23369,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH18`
 
@@ -23299,7 +23383,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH2`
 
@@ -23313,7 +23397,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH20`
 
@@ -23327,7 +23411,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH22`
 
@@ -23341,7 +23425,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH24`
 
@@ -23355,7 +23439,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH25`
 
@@ -23369,7 +23453,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH26`
 
@@ -23383,7 +23467,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH27`
 
@@ -23397,7 +23481,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH28`
 
@@ -23411,7 +23495,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH29`
 
@@ -23425,7 +23509,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH3`
 
@@ -23439,7 +23523,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH30`
 
@@ -23453,7 +23537,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH31`
 
@@ -23467,7 +23551,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH32`
 
@@ -23481,7 +23565,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH33`
 
@@ -23495,7 +23579,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH34`
 
@@ -23509,7 +23593,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH35`
 
@@ -23523,7 +23607,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH36`
 
@@ -23537,7 +23621,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH37`
 
@@ -23551,7 +23635,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH39`
 
@@ -23565,7 +23649,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH4`
 
@@ -23579,7 +23663,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH40`
 
@@ -23593,7 +23677,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH6`
 
@@ -23607,7 +23691,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH7`
 
@@ -23621,7 +23705,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH8`
 
@@ -23635,7 +23719,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATCH9`
 
@@ -23649,7 +23733,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PATHS`
 
@@ -23663,7 +23747,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/entity-refs.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/entity-refs.ts`
 
 ## `PATTERNS`
 
@@ -23677,7 +23761,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PAYLOAD_LIMITS`
 
@@ -23691,7 +23775,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PENDING_COUNT_CAP`
 
@@ -23747,7 +23831,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PERMANENT_SLACK_ERRORS`
 
@@ -23761,7 +23845,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PERMANENT_UPGRADE_LADDER`
 
@@ -23775,7 +23859,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PERSON`
 
@@ -23789,7 +23873,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PERSON_MESSAGE_LABEL`
 
@@ -23803,7 +23887,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/chat.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/chat.ts`
 
 ## `PERSONAL_CHANNELS`
 
@@ -23817,7 +23901,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PERSONAL_KNOWLEDGE_KINDS`
 
@@ -23831,7 +23915,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PGBOUNCER_VERSION`
 
@@ -23859,7 +23943,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PHASES`
 
@@ -23887,7 +23971,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PIN_EMOJIS`
 
@@ -23901,7 +23985,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PINNED_BRIEFING_ROWS`
 
@@ -23915,7 +23999,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PIPELINE_LIMITS`
 
@@ -23929,7 +24013,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PKCE_CODE_VERIFIER_COOKIE_NAME`
 
@@ -23943,7 +24027,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/auth.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/auth.ts`
 
 ## `PLACEHOLDER`
 
@@ -23957,7 +24041,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PLACEHOLDER_PATTERN`
 
@@ -23971,7 +24055,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PLACEHOLDER2`
 
@@ -23985,7 +24069,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PLAIN_VALUE`
 
@@ -23999,7 +24083,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PLAN_KEYS`
 
@@ -24013,7 +24097,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PLANNER_RULES`
 
@@ -24027,7 +24111,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/investigation/engine.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/investigation/engine.ts`
 
 ## `PLUME`
 
@@ -24055,7 +24139,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POD_SUFFIX_PATTERN`
 
@@ -24069,7 +24153,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POINTER`
 
@@ -24083,7 +24167,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POLICY_CERTIFICATION_BATCH_SIZE`
 
@@ -24097,7 +24181,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POLICY_MODES`
 
@@ -24111,7 +24195,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POLICY_OWNS_RESPONDER_ROUTING`
 
@@ -24125,7 +24209,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POLICY_PUBLISH_REANALYSIS_LIMIT`
 
@@ -24139,7 +24223,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POLICY_SELECT`
 
@@ -24153,7 +24237,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POLICY_TEMPLATES`
 
@@ -24167,7 +24251,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POLITE_REQUEST`
 
@@ -24181,7 +24265,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POOL_TIMEOUT_MESSAGE`
 
@@ -24195,7 +24279,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POPULAR_TAG_LIMIT`
 
@@ -24265,7 +24349,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST_ACTIONS`
 
@@ -24419,7 +24503,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST12`
 
@@ -24433,7 +24517,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST14`
 
@@ -24447,7 +24531,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST16`
 
@@ -24461,7 +24545,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST17`
 
@@ -24475,7 +24559,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST19`
 
@@ -24489,7 +24573,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST2`
 
@@ -24503,7 +24587,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST20`
 
@@ -24517,7 +24601,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST21`
 
@@ -24531,7 +24615,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST22`
 
@@ -24545,7 +24629,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST23`
 
@@ -24559,7 +24643,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST24`
 
@@ -24573,7 +24657,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST26`
 
@@ -24587,7 +24671,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST27`
 
@@ -24601,7 +24685,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST28`
 
@@ -24615,7 +24699,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST3`
 
@@ -24629,7 +24713,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST30`
 
@@ -24643,7 +24727,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST31`
 
@@ -24657,7 +24741,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST32`
 
@@ -24671,7 +24755,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST33`
 
@@ -24685,7 +24769,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST34`
 
@@ -24699,7 +24783,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST36`
 
@@ -24713,7 +24797,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST37`
 
@@ -24727,7 +24811,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST38`
 
@@ -24741,7 +24825,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST39`
 
@@ -24755,7 +24839,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST4`
 
@@ -24769,7 +24853,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST41`
 
@@ -24783,7 +24867,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST43`
 
@@ -24797,7 +24881,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST44`
 
@@ -24811,7 +24895,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST45`
 
@@ -24825,7 +24909,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST47`
 
@@ -24839,7 +24923,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST49`
 
@@ -24853,7 +24937,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST5`
 
@@ -24867,7 +24951,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST51`
 
@@ -24881,7 +24965,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST53`
 
@@ -24895,7 +24979,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST54`
 
@@ -24909,7 +24993,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST55`
 
@@ -24923,7 +25007,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST56`
 
@@ -24937,7 +25021,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST57`
 
@@ -24951,7 +25035,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST58`
 
@@ -24965,7 +25049,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST59`
 
@@ -24979,7 +25063,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST6`
 
@@ -24993,7 +25077,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST61`
 
@@ -25007,7 +25091,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST62`
 
@@ -25021,7 +25105,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST63`
 
@@ -25035,7 +25119,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST64`
 
@@ -25049,7 +25133,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST65`
 
@@ -25063,7 +25147,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST66`
 
@@ -25077,7 +25161,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST67`
 
@@ -25091,7 +25175,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST68`
 
@@ -25105,7 +25189,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST69`
 
@@ -25119,7 +25203,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST7`
 
@@ -25133,7 +25217,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST70`
 
@@ -25147,7 +25231,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST71`
 
@@ -25161,7 +25245,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST72`
 
@@ -25175,7 +25259,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST73`
 
@@ -25189,7 +25273,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST74`
 
@@ -25203,7 +25287,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST75`
 
@@ -25217,7 +25301,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST76`
 
@@ -25231,7 +25315,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST77`
 
@@ -25245,7 +25329,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST78`
 
@@ -25259,7 +25343,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST79`
 
@@ -25273,7 +25357,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST8`
 
@@ -25287,7 +25371,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST80`
 
@@ -25301,7 +25385,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST81`
 
@@ -25315,7 +25399,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST82`
 
@@ -25329,7 +25413,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST83`
 
@@ -25343,7 +25427,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST84`
 
@@ -25357,7 +25441,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST85`
 
@@ -25371,7 +25455,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST86`
 
@@ -25385,7 +25469,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST87`
 
@@ -25399,7 +25483,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST88`
 
@@ -25413,7 +25497,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST89`
 
@@ -25427,7 +25511,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST9`
 
@@ -25441,7 +25525,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST90`
 
@@ -25455,7 +25539,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST91`
 
@@ -25469,7 +25553,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POST92`
 
@@ -25483,7 +25567,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POSTGRES`
 
@@ -25497,7 +25581,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POSTMORTEM_CHAT_MAX`
 
@@ -25511,7 +25595,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POSTMORTEM_EVENT_MAX`
 
@@ -25525,7 +25609,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `POSTMORTEM_KNOWLEDGE_LIMITS`
 
@@ -25539,7 +25623,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PRE_ACTIONS`
 
@@ -25637,7 +25721,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PRE_SERVICES`
 
@@ -25735,7 +25819,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/auth-control/emergency-password.ts`, `src/lib/intelligence/jobs/failures.ts`, `src/lib/intelligence/memory/proactive-verification.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/auth-control/emergency-password.ts`, `src/lib/intelligence/jobs/failures.ts`, `src/lib/intelligence/memory/proactive-verification.ts`
 
 ## `PREFIX2`
 
@@ -25749,7 +25833,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PREFIX3`
 
@@ -25763,7 +25847,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PREFIX4`
 
@@ -25777,7 +25861,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PREPAGING_DEADLINE_MS`
 
@@ -25791,7 +25875,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/prisma-datasource.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/prisma-datasource.ts`
 
 ## `PREPAGING_LIMITS`
 
@@ -25805,7 +25889,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/noise-controls/builders.ts`, `src/lib/intelligence/noise-controls/recurrence.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/noise-controls/builders.ts`, `src/lib/intelligence/noise-controls/recurrence.ts`
 
 ## `PREPAGING_LOOKUP_POOL_SIZE`
 
@@ -25819,7 +25903,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/prisma-datasource.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/prisma-datasource.ts`
 
 ## `PRESENCE_CHANNEL`
 
@@ -25861,7 +25945,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PREVIEW_MAX_LENGTH`
 
@@ -25875,7 +25959,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PREVIEW_WHITESPACE_CODES`
 
@@ -25889,7 +25973,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PRICE_CACHE_MS`
 
@@ -25903,7 +25987,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PRIORITIES`
 
@@ -25917,7 +26001,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PRIORITIES2`
 
@@ -25931,7 +26015,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PRIORITY_ACTION`
 
@@ -25945,7 +26029,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PRIORITY_AGE_BUCKET_MS`
 
@@ -25959,7 +26043,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/jobs/work-queue.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/jobs/work-queue.ts`
 
 ## `PRIORITY_CHANGE_MESSAGES`
 
@@ -25973,7 +26057,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/automation/replay.ts`, `src/lib/intelligence/ops-insights/producers/automation-suggested-rules.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/automation/replay.ts`, `src/lib/intelligence/ops-insights/producers/automation-suggested-rules.ts`
 
 ## `PRIORITY_RANK`
 
@@ -25987,7 +26071,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PRIORITY_TOKENS`
 
@@ -26001,7 +26085,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PRIORITY_VERIFICATION_CONCURRENCY`
 
@@ -26015,7 +26099,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PRISMA_BENCH_REPEATS`
 
@@ -26057,7 +26141,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `500`
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/prisma.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/prisma.ts`
 
 ## `PRIVACY_CLEANUP_BATCH_SIZE`
 
@@ -26071,7 +26155,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/automation/privacy-cleanup.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/automation/privacy-cleanup.ts`
 
 ## `PRIVACY_MODE_ORDINAL`
 
@@ -26085,7 +26169,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROACTIVE_AI_ACTOR`
 
@@ -26099,7 +26183,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/memory/contract.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/memory/contract.ts`
 
 ## `PROACTIVE_LIMITS`
 
@@ -26113,7 +26197,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/memory/proactive-live.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/memory/proactive-live.ts`
 
 ## `PROACTIVE_SCAN_SUBJECT`
 
@@ -26127,7 +26211,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROBLEM`
 
@@ -26141,7 +26225,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROCESSING_LEASE_HEARTBEAT_MS`
 
@@ -26155,7 +26239,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROHIBITED_TEAMS_DOMAINS`
 
@@ -26169,7 +26253,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROJECTION_LEASE_MS`
 
@@ -26183,7 +26267,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROJECTION_LEASE_MS2`
 
@@ -26197,7 +26281,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROMETHEUS_RECIPES`
 
@@ -26211,7 +26295,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROMPT_DOMAIN`
 
@@ -26225,7 +26309,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROPOSAL_ACKNOWLEDGEMENT`
 
@@ -26239,7 +26323,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROPOSAL_CAP_NOTICE`
 
@@ -26253,7 +26337,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROPOSAL_CAPABILITY`
 
@@ -26267,7 +26351,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROPOSAL_DROPPED_NOTICE`
 
@@ -26281,7 +26365,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROPOSAL_EXTRA_TOOLS`
 
@@ -26295,7 +26379,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROPOSAL_INVALID`
 
@@ -26309,7 +26393,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROPOSAL_ROW`
 
@@ -26323,7 +26407,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/learning/runbook-weights.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/learning/runbook-weights.ts`
 
 ## `PROPOSAL_TTL_MS`
 
@@ -26337,7 +26421,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROPOSE_OPERATION_TOOL`
 
@@ -26351,7 +26435,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROPOSE_PLAN_TOOL`
 
@@ -26365,7 +26449,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROPOSE_RUNBOOK_FROM_FIX_TOOL`
 
@@ -26379,7 +26463,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROPOSE_RUNBOOK_PUBLISH_TOOL`
 
@@ -26393,7 +26477,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROPOSE_RUNBOOK_STEPS_TOOL`
 
@@ -26407,7 +26491,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROTECTED_STATUS`
 
@@ -26435,7 +26519,21 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
+
+## `PROTOCOL`
+
+- Type: string
+- Required: conditional or optional; inspect cited source
+- Allowed values: not statically complete
+- Secret: no
+- Runtime roles: operator command or startup script
+- Deployment support: operation
+- Apply behavior: restart required
+- Deprecated: no
+- Extraction confidence: incomplete
+- Static default: none discovered
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROVIDER_ERROR_CODES`
 
@@ -26449,7 +26547,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROVIDER_KINDS`
 
@@ -26463,7 +26561,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROVIDER_LEASE_MS`
 
@@ -26477,7 +26575,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROVIDER_MODEL_TIERS`
 
@@ -26491,7 +26589,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROVIDER_SELECT`
 
@@ -26505,7 +26603,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PROVIDERS`
 
@@ -26533,7 +26631,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUBLISH`
 
@@ -26547,7 +26645,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PULSE_LIMITS`
 
@@ -26575,7 +26673,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT`
 
@@ -26589,7 +26687,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT10`
 
@@ -26603,7 +26701,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT11`
 
@@ -26617,7 +26715,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT12`
 
@@ -26631,7 +26729,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT13`
 
@@ -26645,7 +26743,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT14`
 
@@ -26659,7 +26757,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT15`
 
@@ -26673,7 +26771,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT16`
 
@@ -26687,7 +26785,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT17`
 
@@ -26701,7 +26799,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT18`
 
@@ -26715,7 +26813,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT19`
 
@@ -26729,7 +26827,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT2`
 
@@ -26743,7 +26841,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT20`
 
@@ -26757,7 +26855,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT21`
 
@@ -26771,7 +26869,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT22`
 
@@ -26785,7 +26883,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT23`
 
@@ -26799,7 +26897,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT24`
 
@@ -26813,7 +26911,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT3`
 
@@ -26827,7 +26925,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT4`
 
@@ -26841,7 +26939,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT5`
 
@@ -26855,7 +26953,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT6`
 
@@ -26869,7 +26967,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT7`
 
@@ -26883,7 +26981,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT8`
 
@@ -26897,7 +26995,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `PUT9`
 
@@ -26911,7 +27009,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `QUALITY_MAX_REVIEWED_PAIRS`
 
@@ -26939,7 +27037,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/jobs/work-queue.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/jobs/work-queue.ts`
 
 ## `QUESTION`
 
@@ -26953,7 +27051,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `QUESTION2`
 
@@ -26967,7 +27065,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `QUICK_RESOLVE_SECONDS`
 
@@ -26995,7 +27093,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RANK`
 
@@ -27009,7 +27107,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RATE_LIMIT_CONFIGS`
 
@@ -27023,7 +27121,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RAW_CLOSE`
 
@@ -27037,7 +27135,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RAW_METHODS`
 
@@ -27051,7 +27149,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RAW_OPEN`
 
@@ -27065,7 +27163,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RAW_TAG`
 
@@ -27079,7 +27177,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/emails/render.tsx`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/emails/render.tsx`
 
 ## `RAW_VERSION`
 
@@ -27107,7 +27205,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `READINESS_BACKLOG_SETTING`
 
@@ -27121,7 +27219,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/automation/readiness-policy.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/automation/readiness-policy.ts`
 
 ## `REALTIME_CACHE_MAX_BYTES`
 
@@ -27149,7 +27247,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `REASSESS`
 
@@ -27163,7 +27261,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RECENCY_HALF_LIFE_DAYS`
 
@@ -27177,7 +27275,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RECENT_ALERTS`
 
@@ -27191,7 +27289,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RECENT_DISPLAY_DAYS`
 
@@ -27219,7 +27317,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/ops-insights/producers/integration-health.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/ops-insights/producers/integration-health.ts`
 
 ## `RECHECKED_CONTEXTS`
 
@@ -27233,7 +27331,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RECIPE_CAPABILITIES`
 
@@ -27247,7 +27345,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RECIPIENT_CONCURRENCY`
 
@@ -27261,7 +27359,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RECONCILE_INTERVAL_MS`
 
@@ -27275,7 +27373,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RECONCILIATION_INTERVAL_MS`
 
@@ -27289,7 +27387,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RECONCILIATION_LEASE_MS`
 
@@ -27303,7 +27401,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RECONCILIATION_STALE_MS`
 
@@ -27317,7 +27415,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RECORD_TTL_MS`
 
@@ -27331,7 +27429,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RECOVERY_IMAGE`
 
@@ -27359,7 +27457,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RECOVERY_OUTCOME_PRESENTATION`
 
@@ -27373,7 +27471,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RECURRING_MIN_DISTINCT_DAYS`
 
@@ -27387,7 +27485,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/insights/service.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/insights/service.ts`
 
 ## `RECURRING_MIN_OCCURRENCES`
 
@@ -27401,7 +27499,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/app/(app)/settings/intelligence/_sections/InsightsSections.tsx`, `src/lib/intelligence/insights/service.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/app/(app)/settings/intelligence/_sections/InsightsSections.tsx`, `src/lib/intelligence/insights/service.ts`
 
 ## `RECURRING_WINDOW_DAYS`
 
@@ -27429,7 +27527,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/mcp/approvals/operation.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/mcp/approvals/operation.ts`
 
 ## `REDIRECT`
 
@@ -27457,7 +27555,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `REFRESH_TIMEOUT_MS`
 
@@ -27471,7 +27569,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/noise-controls/cache.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/noise-controls/cache.ts`
 
 ## `RELEASE_TAG`
 
@@ -27513,7 +27611,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `REMEMBER_FACT_TOOL`
 
@@ -27527,7 +27625,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RENDER_GIT_COMMIT`
 
@@ -27555,7 +27653,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `REOPEN_WINDOW_MS`
 
@@ -27569,7 +27667,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `REPEAT_CAUSE_LIMITS`
 
@@ -27583,7 +27681,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/ops-insights/producers/postmortem-repeat-cause.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/ops-insights/producers/postmortem-repeat-cause.ts`
 
 ## `REPLAY_BATCH_SIZE`
 
@@ -27597,7 +27695,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `REPLAY_BUDGET_MS`
 
@@ -27611,7 +27709,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `REPLAY_MAX_DAYS`
 
@@ -27625,7 +27723,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `REPLAY_MAX_EVENTS`
 
@@ -27639,7 +27737,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `REPLAY_MIN_DAYS`
 
@@ -27653,7 +27751,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `REPORT_AUTHORS`
 
@@ -27667,7 +27765,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `REPORT_EXPORT_TTL_MS`
 
@@ -27681,7 +27779,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `REPORT_METRIC_CATALOG`
 
@@ -27695,7 +27793,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `REQUEST_ID_PATTERN`
 
@@ -27709,7 +27807,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `REQUEST_LEAD`
 
@@ -27723,7 +27821,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/basic/nlu.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/basic/nlu.ts`
 
 ## `REQUEST_WAIT_MS_RANGE`
 
@@ -27737,7 +27835,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RESERVED_PREFIX`
 
@@ -27751,7 +27849,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/microsoft-teams/delivery.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/microsoft-teams/delivery.ts`
 
 ## `RESERVED_STATUS_PAGE_SLUGS`
 
@@ -27765,7 +27863,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RESOLUTION_NOTE_GRACE_MS`
 
@@ -27779,7 +27877,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RESOLUTION_NOTE_MAX`
 
@@ -27793,7 +27891,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RESOLUTION_NOTE_REGEX`
 
@@ -27807,7 +27905,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RESOLUTION_PREFIX`
 
@@ -27821,7 +27919,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RESOLUTION_RECOMMENDED_PREFIX`
 
@@ -27835,7 +27933,21 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/incidents/response-presentation.ts`, `src/lib/runbooks/recovery.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/incidents/response-presentation.ts`, `src/lib/runbooks/recovery.ts`
+
+## `RESOURCE_ID`
+
+- Type: string
+- Required: conditional or optional; inspect cited source
+- Allowed values: not statically complete
+- Secret: no
+- Runtime roles: operator command or startup script
+- Deployment support: operation
+- Apply behavior: restart required
+- Deprecated: no
+- Extraction confidence: incomplete
+- Static default: none discovered
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RESPONDER_CAPABILITIES`
 
@@ -27849,7 +27961,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RESPONDER_CHECKLIST`
 
@@ -27863,7 +27975,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RESPONDER_LIMIT`
 
@@ -27891,7 +28003,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RESPONSE_CONTEXT_MAX_FIELDS`
 
@@ -27905,7 +28017,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RESPONSE_CONTEXT_SCHEMA_VERSION`
 
@@ -27919,7 +28031,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/automation/response-context.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/automation/response-context.ts`
 
 ## `RESPONSE_CONTEXT_STATES`
 
@@ -27933,7 +28045,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RESPONSE_LIMITS`
 
@@ -27947,7 +28059,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RESTORE_DURATION`
 
@@ -28003,7 +28115,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RESULT_CACHE_TTL_MS`
 
@@ -28017,7 +28129,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RETENTION_LEASE_MS`
 
@@ -28031,7 +28143,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/jobs/retention.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/jobs/retention.ts`
 
 ## `RETENTION_MS`
 
@@ -28045,7 +28157,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RETRIGGER_EVENTS`
 
@@ -28059,7 +28171,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RETRY_DELAYS`
 
@@ -28073,7 +28185,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RETRY_TASK`
 
@@ -28087,7 +28199,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RETRYABLE`
 
@@ -28101,7 +28213,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RETRYABLE_CODES`
 
@@ -28115,7 +28227,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RETRYABLE_SLACK_ERRORS`
 
@@ -28129,7 +28241,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `REUSE_MS`
 
@@ -28143,7 +28255,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `REVEAL`
 
@@ -28171,7 +28283,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `REVIEW_MAX_AGE_DAYS`
 
@@ -28185,7 +28297,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/business-services/scorecard.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/business-services/scorecard.ts`
 
 ## `REVISABLE_OUTCOMES`
 
@@ -28199,7 +28311,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `REVOCABLE_SUBSCRIPTION_STATES`
 
@@ -28213,7 +28325,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `REVOKED_PLATFORM_PREFIX`
 
@@ -28227,7 +28339,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/session-registry.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/session-registry.ts`
 
 ## `RISK`
 
@@ -28255,7 +28367,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/changes/risk.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/changes/risk.ts`
 
 ## `RISK_LABEL`
 
@@ -28283,7 +28395,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ROLE_ALIASES`
 
@@ -28297,7 +28409,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ROLE_CAPABILITIES`
 
@@ -28311,7 +28423,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ROLE_DESCRIPTIONS`
 
@@ -28325,7 +28437,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/deterministic.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/deterministic.ts`
 
 ## `ROLE_LABEL`
 
@@ -28339,7 +28451,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/about.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/about.ts`
 
 ## `ROLE_ORDER`
 
@@ -28353,7 +28465,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ROLE_ORDER2`
 
@@ -28367,7 +28479,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ROLE_RANK`
 
@@ -28381,7 +28493,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ROLLBACK_END`
 
@@ -28465,7 +28577,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ROUTE_SAMPLE`
 
@@ -28479,7 +28591,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/ops-insights/producers/automation-rule-health.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/ops-insights/producers/automation-rule-health.ts`
 
 ## `ROUTING_KEY_QUERY_PARAM`
 
@@ -28493,7 +28605,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ROUTING_WHY`
 
@@ -28507,7 +28619,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ROW_CAP`
 
@@ -28521,7 +28633,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/automation/intelligence-signals.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/automation/intelligence-signals.ts`
 
 ## `ROW_CHANNELS`
 
@@ -28535,7 +28647,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ROW_HEIGHT`
 
@@ -28563,7 +28675,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RRF_K`
 
@@ -28577,7 +28689,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RSC_PROBE_CONCURRENCY`
 
@@ -28591,7 +28703,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RSC_PROBE_DEADLINE_MS`
 
@@ -28605,7 +28717,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RUN`
 
@@ -28633,7 +28745,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RUNBOOK_ADMINISTRATION_SCHEMAS`
 
@@ -28647,7 +28759,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RUNBOOK_BINDING_MODES`
 
@@ -28661,7 +28773,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RUNBOOK_CONDITION_LOGICS`
 
@@ -28675,7 +28787,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RUNBOOK_CONDITION_OPERATORS`
 
@@ -28689,7 +28801,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RUNBOOK_FLEET_OPERATIONS`
 
@@ -28703,7 +28815,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RUNBOOK_FLEET_SCHEMAS`
 
@@ -28717,7 +28829,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RUNBOOK_FROM_FIX`
 
@@ -28731,7 +28843,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RUNBOOK_INPUT_TYPES`
 
@@ -28745,7 +28857,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RUNBOOK_INTERVENTION_OPERATIONS`
 
@@ -28759,7 +28871,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RUNBOOK_INTERVENTION_SCHEMAS`
 
@@ -28773,7 +28885,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RUNBOOK_LIST_MAX`
 
@@ -28787,7 +28899,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RUNBOOK_PAGE_INTENTS`
 
@@ -28801,7 +28913,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RUNBOOK_PREVIEW_ACTION`
 
@@ -28815,7 +28927,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/slack/runbook-flow.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/slack/runbook-flow.ts`
 
 ## `RUNBOOK_RISK_CLASSES`
 
@@ -28829,7 +28941,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RUNBOOK_RUN_ACTION`
 
@@ -28843,7 +28955,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/slack/runbook-flow.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/slack/runbook-flow.ts`
 
 ## `RUNBOOK_STEP_TYPES`
 
@@ -28857,7 +28969,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RUNBOOK_TAG_MAX_COUNT`
 
@@ -28885,7 +28997,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RUNS`
 
@@ -28899,7 +29011,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RUNTIME_METADATA_TTL_MS`
 
@@ -28913,7 +29025,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `RUNTIME_TTL_MS`
 
@@ -28927,7 +29039,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SAFE_IDENTIFIER`
 
@@ -28941,7 +29053,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SAFE_KEYS`
 
@@ -28955,7 +29067,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SAMPLE_DAYS`
 
@@ -28969,7 +29081,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/ops-insights/producers/automation-rule-health.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/ops-insights/producers/automation-rule-health.ts`
 
 ## `SAVEPOINT`
 
@@ -28983,7 +29095,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/noise-controls/ingest.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/noise-controls/ingest.ts`
 
 ## `SAVEPOINT_NAME`
 
@@ -28997,7 +29109,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SBOM_SOURCE_REF`
 
@@ -29039,7 +29151,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/basic/triage.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/basic/triage.ts`
 
 ## `SCHEDULE_READ`
 
@@ -29053,7 +29165,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SCHEDULER_HEALTH_MAX_INTERVAL_SECONDS`
 
@@ -29221,7 +29333,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SCOPE_MESSAGES`
 
@@ -29235,7 +29347,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SCOPE_MESSAGES2`
 
@@ -29249,7 +29361,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SCOPE_NOUN`
 
@@ -29277,7 +29389,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/digest/team-brief.ts`, `src/lib/intelligence/ops-insights/view.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/digest/team-brief.ts`, `src/lib/intelligence/ops-insights/view.ts`
 
 ## `SCOPE_PATTERN`
 
@@ -29291,7 +29403,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SCOPE_TABLES`
 
@@ -29305,7 +29417,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/ops-insights/store.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/ops-insights/store.ts`
 
 ## `SCOPED_INCIDENT_OPERATOR_CAPABILITIES`
 
@@ -29319,7 +29431,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SCORECARD_CHECK`
 
@@ -29333,7 +29445,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SCORECARD_CONFIG_KEY`
 
@@ -29347,7 +29459,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SCORECARD_FIELDS`
 
@@ -29361,7 +29473,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SCORECARD_HYGIENE_FLAGS`
 
@@ -29375,7 +29487,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SCORECARD_RUBRIC`
 
@@ -29389,7 +29501,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SCOUT_MAX_WINDOW_MS`
 
@@ -29403,7 +29515,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SCOUT_RECIPES`
 
@@ -29417,7 +29529,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SCRIPT_DIR`
 
@@ -29445,7 +29557,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SEARCH_WORDS`
 
@@ -29459,7 +29571,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SECRET_CACHE_TTL_MS`
 
@@ -29473,7 +29585,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SECRET_COMPOUNDS`
 
@@ -29487,7 +29599,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SECRET_PATTERNS`
 
@@ -29501,7 +29613,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SECRET_REF_PREFIX`
 
@@ -29515,7 +29627,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SECRET_SEGMENTS`
 
@@ -29529,7 +29641,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SECRET_URL`
 
@@ -29545,6 +29657,20 @@ template. They are inventory, not a normal production configuration contract.
 - Static default: not displayed
 - Sources: `scripts/local-db-tests.sh`
 
+## `SECTION_DATA_CLASS`
+
+- Type: string
+- Required: conditional or optional; inspect cited source
+- Allowed values: not statically complete
+- Secret: no
+- Runtime roles: operator command or startup script
+- Deployment support: operation
+- Apply behavior: restart required
+- Deprecated: no
+- Extraction confidence: incomplete
+- Static default: none discovered
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
+
 ## `SECTION_HEADING`
 
 - Type: string
@@ -29557,7 +29683,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SECTION_LIMIT`
 
@@ -29571,7 +29697,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SECTION_LIMIT2`
 
@@ -29585,7 +29711,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SEGMENT`
 
@@ -29599,7 +29725,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SEGMENT2`
 
@@ -29613,7 +29739,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SELECT`
 
@@ -29627,7 +29753,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SELECT2`
 
@@ -29641,7 +29767,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SELECT3`
 
@@ -29655,7 +29781,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SELECT4`
 
@@ -29669,7 +29795,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SELECTOR_NAME`
 
@@ -29683,7 +29809,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SEMANTIC_FLOOR`
 
@@ -29697,7 +29823,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SEMANTIC_UNAVAILABLE`
 
@@ -29711,7 +29837,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SENSITIVE_FIELDS`
 
@@ -29725,7 +29851,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SENSITIVE_KEYS`
 
@@ -29739,7 +29865,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SENTRY_DSN`
 
@@ -29795,7 +29921,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SERVICE`
 
@@ -29809,7 +29935,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SERVICE_ACCOUNT_DOMAIN`
 
@@ -29823,7 +29949,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/app/(app)/services/[id]/page.tsx`, `src/app/(app)/services/actions.ts`, `src/app/(app)/settings/api-keys/page.tsx`, `src/app/api/v2/service-accounts/route.ts`, `src/lib/api-v2/service-accounts.ts`, `src/lib/oidc-linking-bulk.ts`, `src/lib/service-account-identity.ts`, `src/lib/service-account-inventory.ts`, `src/lib/war-room/oncall-responders.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/app/(app)/services/[id]/page.tsx`, `src/app/(app)/services/actions.ts`, `src/app/(app)/settings/api-keys/page.tsx`, `src/app/api/v2/service-accounts/route.ts`, `src/lib/api-v2/service-accounts.ts`, `src/lib/oidc-linking-bulk.ts`, `src/lib/service-account-identity.ts`, `src/lib/service-account-inventory.ts`, `src/lib/war-room/oncall-responders.ts`
 
 ## `SERVICE_ACCOUNT_TOKEN_PREVIEW`
 
@@ -29837,7 +29963,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SERVICE_CHANNEL_UNSUPPORTED_MESSAGE`
 
@@ -29851,7 +29977,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SERVICE_DISPATCHABLE_CHANNEL_VALUES`
 
@@ -29865,7 +29991,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SERVICE_ID_ANNOTATION`
 
@@ -29879,7 +30005,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SERVICE_INTENTS`
 
@@ -29893,7 +30019,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SERVICE_LIMIT`
 
@@ -29921,7 +30047,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SERVICE_NOTIFICATION_CHANNELS`
 
@@ -29935,7 +30061,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SERVICE_OBJECTIVE_CONTRACT`
 
@@ -29949,7 +30075,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/components/settings/ServiceObjectiveForm.tsx`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/components/settings/ServiceObjectiveForm.tsx`
 
 ## `SERVICE_OBJECTIVE_METRICS`
 
@@ -29963,7 +30089,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SERVICE_OBJECTIVE_OPERATIONS`
 
@@ -29977,7 +30103,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SERVICE_OBJECTIVE_SCHEMAS`
 
@@ -29991,7 +30117,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SERVICE_READ`
 
@@ -30005,7 +30131,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SERVICE_ROW`
 
@@ -30033,7 +30159,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SERVICE_WAR_ROOM_POLICY_PREFIX`
 
@@ -30047,7 +30173,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/incident-collaboration/policy.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/incident-collaboration/policy.ts`
 
 ## `SERVICE2`
 
@@ -30061,7 +30187,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SESSION_ACTIVITY_THROTTLE_MS`
 
@@ -30075,7 +30201,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `120000`
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/session-registry.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/session-registry.ts`
 
 ## `SESSION_BODY`
 
@@ -30103,7 +30229,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SESSION_DEVICE_PREFIX`
 
@@ -30117,7 +30243,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/session-registry.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/session-registry.ts`
 
 ## `SESSION_END_MESSAGES`
 
@@ -30131,7 +30257,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SESSION_PLATFORM_PREFIX`
 
@@ -30145,7 +30271,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/session-registry.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/session-registry.ts`
 
 ## `SESSION_SECURITY_CACHE_TTL_MS`
 
@@ -30159,7 +30285,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `5000`
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/session-security-projection.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/session-security-projection.ts`
 
 ## `SESSION_TOKEN_COOKIE_NAME`
 
@@ -30173,7 +30299,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/auth.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/auth.ts`
 
 ## `SETTINGS_SELECT`
 
@@ -30187,7 +30313,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SETTINGS_SELECT2`
 
@@ -30201,7 +30327,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SEVERITIES`
 
@@ -30215,7 +30341,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SEVERITIES2`
 
@@ -30229,7 +30355,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SEVERITIES3`
 
@@ -30243,7 +30369,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SEVERITY_LABEL`
 
@@ -30271,7 +30397,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SHADOW_DEFAULT_TEMPLATE_RULE`
 
@@ -30285,7 +30411,21 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
+
+## `SHADOW_PROOF_MS`
+
+- Type: string
+- Required: conditional or optional; inspect cited source
+- Allowed values: not statically complete
+- Secret: no
+- Runtime roles: operator command or startup script
+- Deployment support: operation
+- Apply behavior: restart required
+- Deprecated: no
+- Extraction confidence: incomplete
+- Static default: none discovered
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SHARED_BREAKER_REFRESH_MS`
 
@@ -30299,7 +30439,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SHARED_RULES`
 
@@ -30313,7 +30453,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SHASUMS_FILE`
 
@@ -30341,7 +30481,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SHIPPED_1X_NEXTAUTH_DEFAULTS`
 
@@ -30355,7 +30495,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SHORT_REF`
 
@@ -30369,7 +30509,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SHORT_REF_BARE`
 
@@ -30383,7 +30523,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SIGN_IN_MESSAGES`
 
@@ -30397,7 +30537,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SIGNAL_EVENT_TYPES`
 
@@ -30411,7 +30551,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SIMILAR_DEFAULT_LIMIT`
 
@@ -30425,7 +30565,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SIMILAR_LOOKBACK_DAYS`
 
@@ -30439,7 +30579,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SIMILAR_MAX_LIMIT`
 
@@ -30453,7 +30593,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SIMILAR_POOL_LIMIT`
 
@@ -30467,7 +30607,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SIMILAR_WORD_LIMIT`
 
@@ -30481,7 +30621,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SIMILARITY_WEIGHTS`
 
@@ -30495,7 +30635,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SIMULATION_MAX_ALERTS`
 
@@ -30523,7 +30663,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SINGLE_COMPOSE_URL`
 
@@ -30593,7 +30733,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/env-validation.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/env-validation.ts`
 
 ## `SKIP_REASON_LABELS`
 
@@ -30607,7 +30747,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/ops-insights/producers/escalation-policy.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/ops-insights/producers/escalation-policy.ts`
 
 ## `SLA_ALERT_EMAIL`
 
@@ -30635,7 +30775,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_ACTIVE_STATES`
 
@@ -30649,7 +30789,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_ADVANCED_BOT_SCOPES`
 
@@ -30663,7 +30803,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_API`
 
@@ -30677,7 +30817,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/slack/api.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/slack/api.ts`
 
 ## `SLACK_AUTH_ERRORS`
 
@@ -30691,7 +30831,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_BOT_EVENTS`
 
@@ -30719,7 +30859,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/app/(app)/settings/integrations/slack/page.tsx`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/app/(app)/settings/integrations/slack/page.tsx`
 
 ## `SLACK_BUTTON_VALUE_MAX`
 
@@ -30733,7 +30873,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_CHANNEL_ID`
 
@@ -30747,7 +30887,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_CHANNEL_NAME`
 
@@ -30761,7 +30901,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_CLIENT_ID`
 
@@ -30775,7 +30915,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `workspace-credentials`
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/app/(app)/settings/slack-oauth/actions.ts`, `src/app/api/slack/oauth/callback/route.ts`, `src/app/api/slack/oauth/route.ts`, `src/app/api/slack/oauth/token-rotation.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/app/(app)/settings/slack-oauth/actions.ts`, `src/app/api/slack/oauth/callback/route.ts`, `src/app/api/slack/oauth/route.ts`, `src/app/api/slack/oauth/token-rotation.ts`
 
 ## `SLACK_COMMAND_USAGE_HINT`
 
@@ -30789,7 +30929,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_CONNECT_SCOPE`
 
@@ -30803,7 +30943,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_CUSTOMIZE_SENDER_SCOPE`
 
@@ -30817,7 +30957,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_DECLARE_CALLBACK_ID`
 
@@ -30831,7 +30971,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_GONE`
 
@@ -30845,7 +30985,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_ID_HIT_TTL_MS`
 
@@ -30859,7 +30999,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_ID_MISS_TTL_MS`
 
@@ -30873,7 +31013,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_INCIDENT_ACTIONS_BLOCK_ID`
 
@@ -30887,7 +31027,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_INCIDENT_CARD_BLOCK_ID`
 
@@ -30901,7 +31041,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_INCIDENT_COMMAND_USAGE_HINT`
 
@@ -30915,7 +31055,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_INCIDENT_MODAL_CALLBACK_IDS`
 
@@ -30929,7 +31069,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_MESSAGE_GONE_ERRORS`
 
@@ -30943,7 +31083,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_MODAL_ACTIONS`
 
@@ -30957,7 +31097,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_MORE_ACTIONS_ACTION_ID`
 
@@ -30971,7 +31111,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_OPTIONAL_BOT_SCOPES`
 
@@ -30985,7 +31125,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_REDIRECT_URI`
 
@@ -31013,7 +31153,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_RESPONSE_ORIGIN`
 
@@ -31027,7 +31167,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/slack-signature.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/slack-signature.ts`
 
 ## `SLACK_RESPONSE_PATH`
 
@@ -31041,7 +31181,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_RESPONSE_URL_TTL_MS`
 
@@ -31055,7 +31195,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_SECTION_MAX`
 
@@ -31069,7 +31209,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_SECTION_MAX2`
 
@@ -31083,7 +31223,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_SECTIONS`
 
@@ -31097,7 +31237,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_SHORTCUTS`
 
@@ -31111,7 +31251,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_SQUIRE_HEADER_BLOCK_ID`
 
@@ -31125,7 +31265,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_STATUS_CALLBACK_ID`
 
@@ -31139,7 +31279,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_TEXT_MAX`
 
@@ -31153,7 +31293,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_TIMEOUT_MS`
 
@@ -31167,7 +31307,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_TOKEN_REFRESH_MARGIN_MS`
 
@@ -31181,7 +31321,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_UPDATE_CALLBACK_ID`
 
@@ -31195,7 +31335,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_USER_CACHE_TTL_MS`
 
@@ -31209,7 +31349,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_USER_ID`
 
@@ -31223,7 +31363,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLACK_WEBHOOK_URL`
 
@@ -31237,7 +31377,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/slack.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/slack.ts`
 
 ## `SLACKOPS_INTENT_KINDS`
 
@@ -31251,7 +31391,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLASH_COMMANDS`
 
@@ -31265,7 +31405,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLASH_HELP_LINES`
 
@@ -31279,7 +31419,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLO_ALERT_BOUNDS`
 
@@ -31293,7 +31433,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/api-v2/service-objective-openapi.ts`, `src/lib/slo/burn-alerts/service.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/api-v2/service-objective-openapi.ts`, `src/lib/slo/burn-alerts/service.ts`
 
 ## `SLO_ALERT_STATES`
 
@@ -31307,7 +31447,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLO_ALERT_STATUS`
 
@@ -31321,7 +31461,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/slo/burn-alerts/evaluate.ts`, `src/lib/slo/burn-alerts/service.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/slo/burn-alerts/evaluate.ts`, `src/lib/slo/burn-alerts/service.ts`
 
 ## `SLO_ALERTABLE_METRICS`
 
@@ -31335,7 +31475,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLO_BURN_TIERS`
 
@@ -31349,7 +31489,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLO_BURN_WINDOWS`
 
@@ -31363,7 +31503,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLOW_BURN_CRITICAL`
 
@@ -31377,7 +31517,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SLUG`
 
@@ -31391,7 +31531,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SMALL_CLASS`
 
@@ -31405,7 +31545,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SMS_MAX_LENGTH`
 
@@ -31419,7 +31559,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SMTP_PASS`
 
@@ -31461,7 +31601,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SNOOZE_OPTIONS_MINUTES`
 
@@ -31475,7 +31615,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SOAK_DURATION_SECONDS`
 
@@ -31531,7 +31671,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SOURCE_DUMP`
 
@@ -31573,7 +31713,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQLSTATE`
 
@@ -31587,7 +31727,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE`
 
@@ -31615,7 +31755,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_ACTION_INPUTS`
 
@@ -31629,7 +31769,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_ACTION_JSON_SCHEMAS`
 
@@ -31643,7 +31783,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_ACTION_KIND`
 
@@ -31657,7 +31797,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_ACTION_NAMES`
 
@@ -31671,7 +31811,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_AUTH_BACKOFF_MS`
 
@@ -31685,7 +31825,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_AVATAR_PATH`
 
@@ -31699,7 +31839,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/chatops/squire/identity.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/chatops/squire/identity.ts`
 
 ## `SQUIRE_CHANNEL_RETRY_ATTEMPTS`
 
@@ -31713,7 +31853,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_CHART_LIMITS`
 
@@ -31727,7 +31867,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_CHAT_CHANNEL_QUESTIONS_PER_MINUTE`
 
@@ -31741,7 +31881,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_CHAT_CONFIRMS_PER_MINUTE`
 
@@ -31755,7 +31895,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_CHAT_DISABLED`
 
@@ -31769,7 +31909,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_CHAT_INVESTIGATE_NEEDS_INCIDENT`
 
@@ -31783,7 +31923,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_CHAT_NO_INCIDENT_ACCESS`
 
@@ -31797,7 +31937,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_CHAT_NOT_LINKED`
 
@@ -31811,7 +31951,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_CHAT_NOT_OWNER`
 
@@ -31825,7 +31965,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_CHAT_QUESTIONS_PER_MINUTE`
 
@@ -31839,7 +31979,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_CHAT_RATE_LIMITED`
 
@@ -31853,7 +31993,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_INVESTIGATION_TIMEOUT_MS`
 
@@ -31867,7 +32007,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_INVESTIGATIONS_PER_PERSON`
 
@@ -31895,7 +32035,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_LIMITS`
 
@@ -31909,7 +32049,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_MEMORY_LIMITS`
 
@@ -31923,7 +32063,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/memory.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/memory.ts`
 
 ## `SQUIRE_MEMORY_SETTINGS_HREF`
 
@@ -31937,7 +32077,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_MENTION_KIND`
 
@@ -31951,7 +32091,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_MENTION_KINDS`
 
@@ -31965,7 +32105,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_PENDING_POST_MS`
 
@@ -31979,7 +32119,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_SLACK_CONFIRM_ACTION`
 
@@ -31993,7 +32133,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_SLACK_DISMISS_ACTION`
 
@@ -32007,7 +32147,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_SNOOZE_BOUNDS`
 
@@ -32021,7 +32161,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/actions/catalog-extended.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/actions/catalog-extended.ts`
 
 ## `SQUIRE_TEAMS_CONFIRM_VERB`
 
@@ -32035,7 +32175,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SQUIRE_TOOL_DATA_CLASS`
 
@@ -32049,7 +32189,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SRC_DIR`
 
@@ -32077,7 +32217,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/db/pg-config.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/db/pg-config.ts`
 
 ## `SSO_CERT_AUTH_LOAD`
 
@@ -32203,7 +32343,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STAGING_OWNER`
 
@@ -32231,7 +32371,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STAKEHOLDER_NOTIFY_LIMIT`
 
@@ -32245,7 +32385,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STAKEHOLDER_UPDATE_PHASES`
 
@@ -32259,7 +32399,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STALE_CLAIM_MS`
 
@@ -32273,7 +32413,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STALE_DIRTY_FAIL_CLOSED_SECONDS`
 
@@ -32301,7 +32441,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STALE_MS`
 
@@ -32315,7 +32455,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STALE_PENDING_MS`
 
@@ -32329,7 +32469,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STALE_TTL_MS`
 
@@ -32343,7 +32483,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STALE_VOICE_CALL_AGE_MS`
 
@@ -32357,7 +32497,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STANDALONE_TOOLS`
 
@@ -32371,7 +32511,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `START_TIME`
 
@@ -32399,7 +32539,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STARTER_PATTERN`
 
@@ -32413,7 +32553,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATE_COOKIE_NAME`
 
@@ -32427,7 +32567,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/auth.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/auth.ts`
 
 ## `STATE_LABEL`
 
@@ -32455,7 +32595,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATE_STYLE`
 
@@ -32469,7 +32609,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATE_WEIGHT`
 
@@ -32483,7 +32623,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATS_BATCH`
 
@@ -32497,7 +32637,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATUS_ACTION`
 
@@ -32511,7 +32651,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATUS_ANNOUNCEMENT_TYPES`
 
@@ -32525,7 +32665,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATUS_BADGE_CLASS`
 
@@ -32553,7 +32693,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATUS_CLASS`
 
@@ -32595,7 +32735,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATUS_LOCALES`
 
@@ -32609,7 +32749,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATUS_MESSAGE_MAX`
 
@@ -32623,7 +32763,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/chatops/slash/update-commands.ts`, `src/lib/slack/update-actions.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/chatops/slash/update-commands.ts`, `src/lib/slack/update-actions.ts`
 
 ## `STATUS_OVERRIDE_VALUES`
 
@@ -32637,7 +32777,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATUS_PAGE_ANNOUNCEMENT_FANOUT_V1`
 
@@ -32651,7 +32791,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/status-pages/announcement-commands.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/status-pages/announcement-commands.ts`
 
 ## `STATUS_PAGE_ANNOUNCEMENT_FANOUT_V2`
 
@@ -32665,7 +32805,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/status-pages/announcement-commands.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/status-pages/announcement-commands.ts`
 
 ## `STATUS_PAGE_ANNOUNCEMENT_FANOUT_V2_PENDING`
 
@@ -32679,7 +32819,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/status-pages/announcement-commands.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/status-pages/announcement-commands.ts`
 
 ## `STATUS_PAGE_ANNOUNCEMENT_FANOUT_V2_PROCESSING`
 
@@ -32693,7 +32833,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATUS_PAGE_CONTENT_FIELDS`
 
@@ -32707,7 +32847,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATUS_PAGE_DISCLOSURE_BOOLEANS`
 
@@ -32721,7 +32861,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATUS_PAGE_DISCLOSURE_BOUNDS`
 
@@ -32735,7 +32875,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATUS_PAGE_DISPLAY_FEED_LIMIT`
 
@@ -32749,7 +32889,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATUS_PAGE_DOMAIN_CACHE_TTL`
 
@@ -32791,7 +32931,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/status-pages/admin.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/status-pages/admin.ts`
 
 ## `STATUS_PAGE_PRESENTATION_FIELDS`
 
@@ -32805,7 +32945,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATUS_PAGE_PUBLIC_CSS`
 
@@ -32833,7 +32973,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATUS_PAGE_SERVING_STORE_TOKEN`
 
@@ -32847,7 +32987,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/status-pages/serving-store.ts`, `src/middleware.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/status-pages/serving-store.ts`, `src/middleware.ts`
 
 ## `STATUS_PAGE_SERVING_STORE_URL`
 
@@ -32861,7 +33001,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/status-pages/serving-store.ts`, `src/middleware.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/status-pages/serving-store.ts`, `src/middleware.ts`
 
 ## `STATUS_PAGE_SNAPSHOT_MAX_BYTES`
 
@@ -32875,7 +33015,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/status-pages/snapshot.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/status-pages/snapshot.ts`
 
 ## `STATUS_PAGE_SURFACE_CLASS`
 
@@ -32903,7 +33043,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/status-pages/publish-configuration.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/status-pages/publish-configuration.ts`
 
 ## `STATUS_PALETTE`
 
@@ -32917,7 +33057,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATUS_PRESENTATION`
 
@@ -32931,7 +33071,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATUS_RANK`
 
@@ -32945,7 +33085,21 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
+
+## `STATUS_RANK2`
+
+- Type: string
+- Required: conditional or optional; inspect cited source
+- Allowed values: not statically complete
+- Secret: no
+- Runtime roles: operator command or startup script
+- Deployment support: operation
+- Apply behavior: restart required
+- Deprecated: no
+- Extraction confidence: incomplete
+- Static default: none discovered
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATUS_SESSION_COOKIE_NAME`
 
@@ -32973,7 +33127,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATUS_TEXT`
 
@@ -33001,7 +33155,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATUS_UPDATE_TYPES`
 
@@ -33015,7 +33169,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STATUSES_PART`
 
@@ -33029,7 +33183,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STEP_CATALOG`
 
@@ -33071,7 +33225,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STOP_REASONS`
 
@@ -33085,7 +33239,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STOP_WORDS`
 
@@ -33099,7 +33253,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STOP_WORDS2`
 
@@ -33113,7 +33267,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STOP2`
 
@@ -33127,7 +33281,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STOP3`
 
@@ -33141,7 +33295,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STORAGE_KEY_PREFIX`
 
@@ -33183,7 +33337,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STORM_PARENT_ELIGIBLE`
 
@@ -33197,7 +33351,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/noise-controls/cache.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/noise-controls/cache.ts`
 
 ## `STORM_PARENT_PART`
 
@@ -33211,7 +33365,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STORM_ROLES`
 
@@ -33225,7 +33379,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `STYLE`
 
@@ -33253,7 +33407,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SUBJECT2`
 
@@ -33267,7 +33421,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SUBSCRIBER_CHANNELS`
 
@@ -33281,7 +33435,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SUBSTRING_SIMILARITY`
 
@@ -33295,7 +33449,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/basic/entities.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/basic/entities.ts`
 
 ## `SUGGESTED_RULE_PARAM`
 
@@ -33309,7 +33463,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SUGGESTION_METRIC_SAMPLE_CAP`
 
@@ -33365,7 +33519,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/context-summary.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/context-summary.ts`
 
 ## `SUPPORT_LABEL`
 
@@ -33379,7 +33533,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/investigation/engine.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/investigation/engine.ts`
 
 ## `SUPPORT_LEVELS`
 
@@ -33393,7 +33547,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SURFACE`
 
@@ -33407,7 +33561,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SUSTAINED_RATE`
 
@@ -33435,7 +33589,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SWEEP_EVERY_MS`
 
@@ -33449,7 +33603,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SWR_BACKOFF_MS`
 
@@ -33463,7 +33617,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SYMPTOM`
 
@@ -33477,7 +33631,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SYNC_BATCH`
 
@@ -33491,7 +33645,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SYNC_PUBLISH_BUDGET_MS`
 
@@ -33505,7 +33659,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SYNONYM`
 
@@ -33519,7 +33673,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SYNONYM_GROUPS`
 
@@ -33533,7 +33687,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SYNTHESIS_ROUTES`
 
@@ -33547,7 +33701,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SYNTHETIC_VERIFIED`
 
@@ -33575,7 +33729,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SYSTEM_NOTIFICATION_BATCH_SIZE`
 
@@ -33589,7 +33743,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SYSTEM_NOTIFICATION_CONCURRENCY`
 
@@ -33603,7 +33757,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `SYSTEMD_UNIT`
 
@@ -33617,7 +33771,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TABLES`
 
@@ -33631,7 +33785,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TAG_TONE_CLASS`
 
@@ -33687,7 +33841,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/actions/extended.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/actions/extended.ts`
 
 ## `TARGET_TYPES`
 
@@ -33701,7 +33855,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TEAM_ADMINISTRATION_OPERATIONS`
 
@@ -33715,7 +33869,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TEAM_ADMINISTRATION_SCHEMAS`
 
@@ -33729,7 +33883,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TEAM_MEMBERS`
 
@@ -33743,7 +33897,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TEAM_READ_CAPABILITIES`
 
@@ -33757,7 +33911,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TEAM_ROW`
 
@@ -33785,7 +33939,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TEAMS_BODY_MAX`
 
@@ -33799,7 +33953,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TEAMS_CHANNEL_ID`
 
@@ -33813,7 +33967,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TEAMS_CHANNEL_LIMIT_NEAR`
 
@@ -33827,7 +33981,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TEAMS_CHANNEL_LIMIT_REACHED`
 
@@ -33841,7 +33995,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TEAMS_CHANNEL_NAME_FORBIDDEN`
 
@@ -33855,7 +34009,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TEAMS_CHANNEL_NAME_MAX`
 
@@ -33869,7 +34023,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TEAMS_CHANNEL_REFUSE_AT`
 
@@ -33883,7 +34037,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TEAMS_CHANNEL_WARN_AT`
 
@@ -33897,7 +34051,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TEAMS_CHANNELS_PER_TEAM_LIMIT`
 
@@ -33925,7 +34079,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TEAMS_DISCONNECT_CONFIRM_NAME`
 
@@ -33995,7 +34149,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TEAMS_TEAM_CHANNEL_LIMIT`
 
@@ -34009,7 +34163,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/war-room/providers/microsoft-teams/provision.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/war-room/providers/microsoft-teams/provision.ts`
 
 ## `TEMP_NODE_DIR`
 
@@ -34037,7 +34191,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TERMINAL_DRIFT_MIN_RETRY_MS`
 
@@ -34051,7 +34205,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TERMINAL_EXECUTION_STATUSES`
 
@@ -34065,7 +34219,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TERMINAL_STATUSES`
 
@@ -34079,7 +34233,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TERMINAL_STEP_STATUSES`
 
@@ -34093,7 +34247,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TERMINAL_TEAMS_FAILURE_CODES`
 
@@ -34107,7 +34261,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TERMINATE_AFTER_MS`
 
@@ -34121,7 +34275,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TERMS`
 
@@ -34135,7 +34289,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TEST_DATABASE_URL`
 
@@ -34191,7 +34345,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TEXT_ERROR`
 
@@ -34205,7 +34359,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TEXT_LIMIT`
 
@@ -34219,7 +34373,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `THANKS`
 
@@ -34233,7 +34387,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `THANKS_WORD`
 
@@ -34247,7 +34401,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/intents.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/intents.ts`
 
 ## `THEME_DENSITIES`
 
@@ -34261,7 +34415,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `THREAD_READ_LIMIT`
 
@@ -34275,7 +34429,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `THREADED`
 
@@ -34289,7 +34443,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `THREADED_RETRY_MS`
 
@@ -34303,7 +34457,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TIER_LABEL`
 
@@ -34331,7 +34485,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TIER_THRESHOLDS`
 
@@ -34345,7 +34499,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TIERS`
 
@@ -34359,7 +34513,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TIERS2`
 
@@ -34373,7 +34527,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TILE_W`
 
@@ -34401,7 +34555,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TIME_FILTER`
 
@@ -34415,7 +34569,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TIMELINE_EVENT_COUNT`
 
@@ -34471,7 +34625,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TIMESTAMP_PATTERN`
 
@@ -34485,7 +34639,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TIMESTAMP_SECONDS_PATTERN`
 
@@ -34499,7 +34653,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TIMESTAMP_ZONE_PATTERN`
 
@@ -34513,7 +34667,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TIMEZONE_TTL_MS`
 
@@ -34527,7 +34681,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TITLE_MAX`
 
@@ -34541,7 +34695,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TITLES`
 
@@ -34569,7 +34723,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TOKEN_CACHE_MAX`
 
@@ -34583,7 +34737,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TOKEN_REQUEST_TIMEOUT_MS`
 
@@ -34597,7 +34751,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TOKEN_SKEW_MS`
 
@@ -34611,7 +34765,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TOKEN_SKEW_MS2`
 
@@ -34625,7 +34779,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TOMBSTONE_SAFETY_BUFFER_MS`
 
@@ -34639,7 +34793,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TONE_DOT`
 
@@ -34667,7 +34821,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TOOL_CAPABILITY`
 
@@ -34681,7 +34835,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TOOL_DEADLINE_MS`
 
@@ -34695,7 +34849,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TOOL_LABELS`
 
@@ -34709,7 +34863,21 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
+
+## `TOOL_NAME`
+
+- Type: string
+- Required: conditional or optional; inspect cited source
+- Allowed values: not statically complete
+- Secret: no
+- Runtime roles: operator command or startup script
+- Deployment support: operation
+- Apply behavior: restart required
+- Deprecated: no
+- Extraction confidence: incomplete
+- Static default: none discovered
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TOOL_OUTPUT_LIMIT`
 
@@ -34723,7 +34891,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TOOL_TIMED_OUT`
 
@@ -34737,7 +34905,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TOP`
 
@@ -34765,7 +34933,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TOTAL_DURATION_SEC`
 
@@ -34807,7 +34975,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TRACE_ID2`
 
@@ -34821,7 +34989,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TRACE_LIMIT`
 
@@ -34835,7 +35003,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TRANSACTION_MAX_ATTEMPTS`
 
@@ -34849,7 +35017,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TRANSACTION_MAX_ATTEMPTS_HIGH_LOAD`
 
@@ -34863,7 +35031,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TRANSACTION_MAX_WAIT_MS`
 
@@ -34877,7 +35045,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TRANSACTION_TIMEOUT_MS`
 
@@ -34891,7 +35059,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TRIGGER`
 
@@ -34933,7 +35101,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/helpers/create-suggest-loader.ts`, `src/lib/intelligence/similarity/retrieval.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/helpers/create-suggest-loader.ts`, `src/lib/intelligence/similarity/retrieval.ts`
 
 ## `TRUNCATED`
 
@@ -34961,7 +35129,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/pwa-session-policy.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/pwa-session-policy.ts`
 
 ## `TRUSTED_TEAMS_CONNECTOR_HOSTS`
 
@@ -34975,7 +35143,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TTL_MS`
 
@@ -34989,7 +35157,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TTL_MS2`
 
@@ -35003,7 +35171,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TTL_MS3`
 
@@ -35017,7 +35185,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TTL_MS4`
 
@@ -35031,7 +35199,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TTL_MS5`
 
@@ -35045,7 +35213,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `TURN_CONTEXT_KINDS`
 
@@ -35059,7 +35227,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `UNAVAILABLE_CODES`
 
@@ -35073,7 +35241,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `UNAVAILABLE_KINDS`
 
@@ -35087,7 +35255,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `UNAVAILABLE_RETRY_AFTER_SECONDS`
 
@@ -35101,7 +35269,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `UNFAIR_ROTATION_RATIO`
 
@@ -35115,7 +35283,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/oncall-load/insights.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/oncall-load/insights.ts`
 
 ## `UNFINISHED_DISPATCH_OUTCOMES`
 
@@ -35129,7 +35297,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `UNHEALTHY`
 
@@ -35143,7 +35311,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `UNIDENTIFIED_QUEUE_WAIT_MS`
 
@@ -35157,7 +35325,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `UNIDENTIFIED_VERIFICATION_CONCURRENCY`
 
@@ -35171,7 +35339,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `UNIT_SUFFIX`
 
@@ -35199,7 +35367,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `UNKNOWN_CALLBACK_MAX_AGE_MS`
 
@@ -35213,7 +35381,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `UNKNOWN_HINT_CODES`
 
@@ -35227,7 +35395,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `UNKNOWN_RECONCILIATION_DELAY_MS`
 
@@ -35241,7 +35409,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `UNMAPPED_WINDOW_DAYS`
 
@@ -35283,7 +35451,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/noise-controls/sweep.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/noise-controls/sweep.ts`
 
 ## `UNTRUSTED_DATA_PREAMBLE`
 
@@ -35297,7 +35465,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/ai/gateway.ts`, `src/lib/intelligence/squire/context-summary.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/ai/gateway.ts`, `src/lib/intelligence/squire/context-summary.ts`
 
 ## `UNTRUSTED_WARNING`
 
@@ -35311,7 +35479,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/chatops/squire/render.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/chatops/squire/render.ts`
 
 ## `UNUSABLE_ENDPOINT_STATUSES`
 
@@ -35325,7 +35493,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `UPDATE_ACTION`
 
@@ -35339,7 +35507,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `UPDATE_EVENT_TYPES`
 
@@ -35353,7 +35521,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `UPDATE_MODES`
 
@@ -35367,7 +35535,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `UPDATE_SUBCOMMANDS`
 
@@ -35381,7 +35549,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `UPDATED_CURSOR_NAME`
 
@@ -35395,7 +35563,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/jobs/discovery.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/jobs/discovery.ts`
 
 ## `UPGRADE_FINISH`
 
@@ -35437,7 +35605,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `URGENCIES2`
 
@@ -35451,7 +35619,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `URGENCY_DOWNTIME_WEIGHT`
 
@@ -35465,7 +35633,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `URGENCY_LABEL`
 
@@ -35479,7 +35647,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `URGENCY_LABELS`
 
@@ -35493,7 +35661,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `URGENCY_LADDER`
 
@@ -35507,7 +35675,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `URGENCY_MOST_FIRST`
 
@@ -35521,7 +35689,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `URGENCY_RANK`
 
@@ -35535,7 +35703,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `URGENCY_RANK2`
 
@@ -35549,7 +35717,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `URGENCY_RANK3`
 
@@ -35563,7 +35731,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `URGENT_NOTIFICATION_CLAIM_MS`
 
@@ -35577,7 +35745,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/notification-claim-lease.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/notification-claim-lease.ts`
 
 ## `URI_PASSWORD_ONLY_PATTERN`
 
@@ -35591,7 +35759,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `URI_USER_PASSWORD_PATTERN`
 
@@ -35605,7 +35773,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `URL_PATTERN`
 
@@ -35619,7 +35787,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `URL_REF`
 
@@ -35633,7 +35801,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `USAGE_ERROR_CODE_LIMIT`
 
@@ -35703,7 +35871,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `USER_ADMINISTRATION_SCHEMAS`
 
@@ -35717,7 +35885,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `USER_CAPABILITIES`
 
@@ -35731,7 +35899,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `USER_CODE_LENGTH`
 
@@ -35759,7 +35927,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `USER_INVITATION_SCHEMAS`
 
@@ -35773,7 +35941,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `USER_NOTIFICATION_PREFERENCE_OPERATIONS`
 
@@ -35787,7 +35955,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `USER_NOTIFICATION_PREFERENCE_SCHEMAS`
 
@@ -35801,7 +35969,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `UUID_PATTERN`
 
@@ -35815,7 +35983,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `V2_MAX_BODY_BYTES`
 
@@ -35829,7 +35997,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `V2_MAX_JSON_DEPTH`
 
@@ -35843,7 +36011,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `V2_MUTATION_CONTRACT`
 
@@ -35857,7 +36025,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `V2_OPERATIONS`
 
@@ -35871,7 +36039,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/certification/run-matrix-certification.ts`, `scripts/certification/verify-discovery.ts`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/certification/run-matrix-certification.ts`, `scripts/certification/verify-discovery.ts`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `VALUE_MAX`
 
@@ -35885,7 +36053,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/ops-insights/producers/automation-suggested-rules.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/ops-insights/producers/automation-suggested-rules.ts`
 
 ## `VALUELESS_OPERATORS`
 
@@ -35899,7 +36067,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `VAPID_PRIVATE_KEY`
 
@@ -35913,7 +36081,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/notification-providers.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/notification-providers.ts`
 
 ## `VAPID_SUBJECT`
 
@@ -35927,7 +36095,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/notification-providers.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/notification-providers.ts`
 
 ## `VAR`
 
@@ -35941,7 +36109,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `default`
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `VERCEL_GIT_COMMIT_SHA`
 
@@ -35983,7 +36151,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `VISIBILITIES`
 
@@ -35997,7 +36165,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `VITEST`
 
@@ -36011,7 +36179,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/provider-admission.ts`, `src/lib/runbooks/agent-claims.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/provider-admission.ts`, `src/lib/runbooks/agent-claims.ts`
 
 ## `VITEST_USE_REAL_DB`
 
@@ -36025,7 +36193,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/incident-collaboration/meeting-store.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/incident-collaboration/meeting-store.ts`
 
 ## `VITEST_WORKER_ID`
 
@@ -36039,7 +36207,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/provider-admission.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/provider-admission.ts`
 
 ## `VOCABULARY`
 
@@ -36053,7 +36221,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `WARNING_KEYS`
 
@@ -36067,7 +36235,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `WEB_PATH`
 
@@ -36081,7 +36249,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `WEBSITE_DIR`
 
@@ -36109,7 +36277,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/basic/query.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/basic/query.ts`
 
 ## `WEEKDAY_CODES`
 
@@ -36137,7 +36305,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `WEEKDAYS2`
 
@@ -36151,7 +36319,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `WEEKDAYS3`
 
@@ -36165,7 +36333,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `WEEKDAYS4`
 
@@ -36179,7 +36347,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `WEEKEND_DAYS`
 
@@ -36193,7 +36361,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `WELL_FORMED_TOKEN_PATTERN`
 
@@ -36207,7 +36375,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `WHITESPACE_PATTERN`
 
@@ -36221,7 +36389,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `WHY`
 
@@ -36235,7 +36403,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `WIDGET_REGISTRY`
 
@@ -36249,7 +36417,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `WIDTH`
 
@@ -36277,7 +36445,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `WINDOW_DAYS`
 
@@ -36291,7 +36459,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/ops-insights/producers/automation-rule-health.ts`, `src/lib/intelligence/ops-insights/producers/automation-suggested-rules.ts`, `src/lib/intelligence/ops-insights/producers/missing-runbook.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/ops-insights/producers/automation-rule-health.ts`, `src/lib/intelligence/ops-insights/producers/automation-suggested-rules.ts`, `src/lib/intelligence/ops-insights/producers/missing-runbook.ts`
 
 ## `WINDOW_DAYS2`
 
@@ -36305,7 +36473,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `WINDOW_DAYS3`
 
@@ -36319,7 +36487,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `WINDOW_HORIZON_MS`
 
@@ -36333,7 +36501,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `WINDOW_SPAN`
 
@@ -36347,7 +36515,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `WORD`
 
@@ -36361,7 +36529,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/entity-refs.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/entity-refs.ts`
 
 ## `WORD_PATTERN`
 
@@ -36375,7 +36543,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `WORDS`
 
@@ -36389,7 +36557,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/squire/entity-refs.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/squire/entity-refs.ts`
 
 ## `WORK_KINDS`
 
@@ -36403,7 +36571,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/intelligence/auto-investigation/scan.ts`, `src/lib/intelligence/correlation/handler.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/intelligence/auto-investigation/scan.ts`, `src/lib/intelligence/correlation/handler.ts`
 
 ## `WORK_PRIORITY`
 
@@ -36417,7 +36585,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `WORKER_CONTAINER`
 
@@ -36445,7 +36613,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/cron-scheduler.ts`, `src/lib/provider-admission.ts`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/cron-scheduler.ts`, `src/lib/provider-admission.ts`
 
 ## `WORKER_LOGS`
 
@@ -36487,7 +36655,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `WORKLOAD_SEGMENT_PATTERN`
 
@@ -36501,7 +36669,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `XDG_RUNTIME_DIR`
 
@@ -36543,7 +36711,7 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 
 ## `ZERO_TIME`
 
@@ -36557,5 +36725,5 @@ template. They are inventory, not a normal production configuration contract.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`
+- Sources: `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`
 

@@ -210,7 +210,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: not displayed
-- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/compose/docker-compose.yml`, `deploy/swarm/docker-stack.integrated.yml`, `deploy/swarm/docker-stack.yml`, `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/encryption.ts`, `src/lib/env-validation.ts`
+- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/compose/docker-compose.yml`, `deploy/swarm/docker-stack.integrated.yml`, `deploy/swarm/docker-stack.yml`, `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/encryption.ts`, `src/lib/env-validation.ts`
 
 ## `API_KEY_SECRET`
 
@@ -224,7 +224,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/compose/docker-compose.yml`, `deploy/kubernetes/helm/opsknight/templates/deployment.yaml`, `deploy/kubernetes/helm/opsknight/templates/migration-job.yaml`, `deploy/kubernetes/helm/opsknight/templates/split-deployments.yaml`, `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/scim/certify-session-replicas.mjs`, `src/app/(app)/settings/system/page.tsx`, `src/lib/api-keys.ts`, `src/lib/automation/observation-privacy.ts`, `src/lib/env-validation.ts`
+- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/compose/docker-compose.yml`, `deploy/kubernetes/helm/opsknight/templates/deployment.yaml`, `deploy/kubernetes/helm/opsknight/templates/migration-job.yaml`, `deploy/kubernetes/helm/opsknight/templates/split-deployments.yaml`, `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `scripts/scim/certify-session-replicas.mjs`, `src/app/(app)/settings/system/page.tsx`, `src/lib/api-keys.ts`, `src/lib/automation/observation-privacy.ts`, `src/lib/env-validation.ts`
 
 ## `API_V2_LEGACY_SCRYPT_CONCURRENCY`
 
@@ -336,7 +336,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/local-auth-policy.ts`
+- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/local-auth-policy.ts`
 
 ## `AUTH_BREAK_GLASS_ENABLED`
 
@@ -350,7 +350,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/local-auth-policy.ts`
+- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/local-auth-policy.ts`
 
 ## `AUTH_LOCAL_LOGIN_ENABLED`
 
@@ -364,7 +364,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/local-auth-policy.ts`
+- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/local-auth-policy.ts`
 
 ## `AUTH_RECOVERY_ORIGIN`
 
@@ -378,7 +378,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/compose/docker-compose.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/auth-control/dashboard.ts`, `src/lib/auth-control/origin.ts`, `src/lib/auth-control/recovery.ts`, `src/lib/recovery-origin-pin.ts`
+- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/compose/docker-compose.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/auth-control/dashboard.ts`, `src/lib/auth-control/origin.ts`, `src/lib/auth-control/recovery.ts`, `src/lib/recovery-origin-pin.ts`
 
 ## `AUTH_SSO_REAUTH_AFTER_SECONDS`
 
@@ -392,7 +392,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/local-auth-policy.ts`
+- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/local-auth-policy.ts`
 
 ## `AUTH_SSO_SESSION_IDLE_TIMEOUT_SECONDS`
 
@@ -406,7 +406,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/local-auth-policy.ts`
+- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/local-auth-policy.ts`
 
 ## `AUTH_SSO_SESSION_MAX_AGE_SECONDS`
 
@@ -420,7 +420,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/local-auth-policy.ts`
+- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/local-auth-policy.ts`
 
 ## `AUTH_SSO_SESSION_UPDATE_AGE_SECONDS`
 
@@ -434,7 +434,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/local-auth-policy.ts`
+- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/local-auth-policy.ts`
 
 ## `CUTOVER_DEPLOYMENTS_JSON`
 
@@ -476,7 +476,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `3`
-- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/kubernetes/kustomize/profiles/split/runtime-deployments.yaml`, `deploy/swarm/docker-stack.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/prisma-datasource.ts`
+- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/kubernetes/kustomize/profiles/split/runtime-deployments.yaml`, `deploy/swarm/docker-stack.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/prisma-datasource.ts`
 
 ## `DATABASE_POOL_SIZE_CRITICAL_WORKER`
 
@@ -490,7 +490,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `15`, `5`
-- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/kubernetes/kustomize/profiles/split/runtime-deployments.yaml`, `deploy/swarm/docker-stack.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/prisma-datasource.ts`
+- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/kubernetes/kustomize/profiles/split/runtime-deployments.yaml`, `deploy/swarm/docker-stack.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/prisma-datasource.ts`
 
 ## `DATABASE_POOL_SIZE_GENERAL_WORKER`
 
@@ -504,7 +504,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `5`
-- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/kubernetes/kustomize/profiles/split/runtime-deployments.yaml`, `deploy/swarm/docker-stack.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/ingestion/profile-general-dispatch.cjs`, `src/lib/prisma-datasource.ts`
+- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/kubernetes/kustomize/profiles/split/runtime-deployments.yaml`, `deploy/swarm/docker-stack.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `scripts/ingestion/profile-general-dispatch.cjs`, `src/lib/prisma-datasource.ts`
 
 ## `DATABASE_POOL_SIZE_INGESTION_WORKER`
 
@@ -518,7 +518,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `5`
-- Sources: `deploy/compose/docker-compose.ingestion.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/prisma-datasource.ts`
+- Sources: `deploy/compose/docker-compose.ingestion.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/prisma-datasource.ts`
 
 ## `DATABASE_POOL_SIZE_INTELLIGENCE_WORKER`
 
@@ -532,7 +532,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `3`
-- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/kubernetes/kustomize/profiles/split/runtime-deployments.yaml`, `deploy/swarm/docker-stack.yml`, `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/prisma-datasource.ts`
+- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/kubernetes/kustomize/profiles/split/runtime-deployments.yaml`, `deploy/swarm/docker-stack.yml`, `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/prisma-datasource.ts`
 
 ## `DATABASE_POOL_SIZE_RUNBOOK_WORKER`
 
@@ -546,7 +546,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `3`
-- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/kubernetes/kustomize/profiles/split/runtime-deployments.yaml`, `deploy/swarm/docker-stack.yml`, `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/prisma-datasource.ts`
+- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/kubernetes/kustomize/profiles/split/runtime-deployments.yaml`, `deploy/swarm/docker-stack.yml`, `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/prisma-datasource.ts`
 
 ## `DATABASE_POOL_SIZE_SCHEDULER`
 
@@ -560,7 +560,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `3`
-- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/kubernetes/kustomize/profiles/split/runtime-deployments.yaml`, `deploy/swarm/docker-stack.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/prisma-datasource.ts`
+- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/kubernetes/kustomize/profiles/split/runtime-deployments.yaml`, `deploy/swarm/docker-stack.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/prisma-datasource.ts`
 
 ## `DATABASE_POOL_SIZE_STATUS_PROJECTOR`
 
@@ -574,7 +574,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `3`
-- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/kubernetes/kustomize/profiles/split/runtime-deployments.yaml`, `deploy/swarm/docker-stack.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/prisma-datasource.ts`
+- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/kubernetes/kustomize/profiles/split/runtime-deployments.yaml`, `deploy/swarm/docker-stack.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/prisma-datasource.ts`
 
 ## `DATABASE_POOL_SIZE_WEB`
 
@@ -588,7 +588,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `10`
-- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/kubernetes/kustomize/profiles/split/runtime-deployments.yaml`, `deploy/swarm/docker-stack.integrated.yml`, `deploy/swarm/docker-stack.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/prisma-datasource.ts`
+- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/kubernetes/kustomize/profiles/split/runtime-deployments.yaml`, `deploy/swarm/docker-stack.integrated.yml`, `deploy/swarm/docker-stack.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/prisma-datasource.ts`
 
 ## `ENCRYPTION_KEYS`
 
@@ -602,7 +602,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/compose/docker-compose.yml`, `deploy/kubernetes/helm/opsknight/templates/deployment.yaml`, `deploy/kubernetes/helm/opsknight/templates/migration-job.yaml`, `deploy/kubernetes/helm/opsknight/templates/split-deployments.yaml`, `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/app/(app)/settings/system/page.tsx`, `src/lib/admin-health.ts`, `src/lib/encryption.ts`, `src/lib/env-validation.ts`, `src/lib/runbooks/execution-signing.ts`
+- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/compose/docker-compose.yml`, `deploy/kubernetes/helm/opsknight/templates/deployment.yaml`, `deploy/kubernetes/helm/opsknight/templates/migration-job.yaml`, `deploy/kubernetes/helm/opsknight/templates/split-deployments.yaml`, `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/app/(app)/settings/system/page.tsx`, `src/lib/admin-health.ts`, `src/lib/encryption.ts`, `src/lib/env-validation.ts`, `src/lib/runbooks/execution-signing.ts`
 
 ## `EXTERNAL_DB_HOST`
 
@@ -700,7 +700,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/prisma-datasource.ts`
+- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/prisma-datasource.ts`
 
 ## `INTELLIGENCE_LANE_THREAD`
 
@@ -1008,7 +1008,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `4`
-- Sources: `deploy/compose/docker-compose.ingestion.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/ingestion/config.ts`
+- Sources: `deploy/compose/docker-compose.ingestion.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/ingestion/config.ts`
 
 ## `OPSKNIGHT_INGESTION_EVENTS_PER_MINUTE`
 
@@ -1022,7 +1022,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `120`
-- Sources: `deploy/compose/docker-compose.ingestion.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/ingestion/config.ts`
+- Sources: `deploy/compose/docker-compose.ingestion.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/ingestion/config.ts`
 
 ## `OPSKNIGHT_INGESTION_INTEGRATION_PER_MINUTE`
 
@@ -1036,7 +1036,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `100`
-- Sources: `deploy/compose/docker-compose.ingestion.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/ingestion/config.ts`
+- Sources: `deploy/compose/docker-compose.ingestion.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/ingestion/config.ts`
 
 ## `OPSKNIGHT_INGESTION_MAX_INFLIGHT_REQUESTS`
 
@@ -1050,7 +1050,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `32`
-- Sources: `deploy/compose/docker-compose.ingestion.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/ingestion/config.ts`
+- Sources: `deploy/compose/docker-compose.ingestion.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/ingestion/config.ts`
 
 ## `OPSKNIGHT_INGESTION_MAX_PENDING`
 
@@ -1064,7 +1064,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `100000`
-- Sources: `deploy/compose/docker-compose.ingestion.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/ingestion/config.ts`
+- Sources: `deploy/compose/docker-compose.ingestion.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/ingestion/config.ts`
 
 ## `OPSKNIGHT_INGESTION_MAX_PENDING_BYTES`
 
@@ -1078,7 +1078,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `1073741824`
-- Sources: `deploy/compose/docker-compose.ingestion.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/ingestion/config.ts`
+- Sources: `deploy/compose/docker-compose.ingestion.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/ingestion/config.ts`
 
 ## `OPSKNIGHT_INGESTION_PAYLOAD_RETENTION_HOURS`
 
@@ -1092,7 +1092,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `24`
-- Sources: `deploy/compose/docker-compose.ingestion.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/ingestion/config.ts`
+- Sources: `deploy/compose/docker-compose.ingestion.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/ingestion/config.ts`
 
 ## `OPSKNIGHT_INGESTION_REQUEST_WAIT_MS`
 
@@ -1106,7 +1106,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `25`
-- Sources: `deploy/compose/docker-compose.ingestion.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/ingestion/config.ts`
+- Sources: `deploy/compose/docker-compose.ingestion.yml`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/ingestion/config.ts`
 
 ## `OPSKNIGHT_INTELLIGENCE_DEDICATED`
 
@@ -1204,7 +1204,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `integrated`, `worker`
-- Sources: `deploy/kubernetes/helm/opsknight/templates/split-deployments.yaml`, `deploy/kubernetes/kustomize/profiles/split/runtime-deployments.yaml`, `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/ingestion/certify-upgrade.cjs`, `scripts/ingestion/profile-general-dispatch.cjs`, `scripts/perf/prisma-runtime-bench.cjs`, `scripts/wait-for-runtime-database.cjs`, `src/lib/cron-scheduler.ts`, `src/lib/job-worker.ts`, `src/lib/runtime-role.ts`
+- Sources: `deploy/kubernetes/helm/opsknight/templates/split-deployments.yaml`, `deploy/kubernetes/kustomize/profiles/split/runtime-deployments.yaml`, `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `scripts/ingestion/certify-upgrade.cjs`, `scripts/ingestion/profile-general-dispatch.cjs`, `scripts/perf/prisma-runtime-bench.cjs`, `scripts/wait-for-runtime-database.cjs`, `src/lib/cron-scheduler.ts`, `src/lib/job-worker.ts`, `src/lib/runtime-role.ts`
 
 ## `OPSKNIGHT_PULL_POLICY`
 
@@ -1624,7 +1624,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: none discovered
-- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/maintenance/database.ts`, `src/lib/postgres-listener-config.ts`, `src/lib/prisma.ts`
+- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/maintenance/database.ts`, `src/lib/postgres-listener-config.ts`, `src/lib/prisma.ts`
 
 ## `PGBOUNCER_IMAGE`
 
@@ -1792,7 +1792,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `deploy/compose/docker-compose.pgbouncer.yml`, `deploy/compose/docker-compose.split.yml`, `deploy/compose/docker-compose.yml`, `deploy/kubernetes/helm/opsknight/templates/postgres-statefulset.yaml`, `deploy/kubernetes/kustomize/base/postgres-statefulset.yaml`, `deploy/swarm/docker-stack.db.yml`, `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/env-validation.ts`
+- Sources: `deploy/compose/docker-compose.pgbouncer.yml`, `deploy/compose/docker-compose.split.yml`, `deploy/compose/docker-compose.yml`, `deploy/kubernetes/helm/opsknight/templates/postgres-statefulset.yaml`, `deploy/kubernetes/kustomize/base/postgres-statefulset.yaml`, `deploy/swarm/docker-stack.db.yml`, `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/env-validation.ts`
 
 ## `POSTGRES_PORT`
 
@@ -2030,7 +2030,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/client-ip.ts`
+- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/client-ip.ts`
 
 ## `TRUSTED_PROXY_HEADER`
 
@@ -2044,7 +2044,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: none discovered
-- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/client-ip.ts`
+- Sources: `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/client-ip.ts`
 
 ## `TRUSTED_PROXY_HOPS`
 
@@ -2058,7 +2058,7 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: derived
 - Static default: `1`
-- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/compose/docker-compose.yml`, `deploy/swarm/docker-stack.integrated.yml`, `deploy/swarm/docker-stack.yml`, `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `src/lib/client-ip.ts`
+- Sources: `deploy/compose/docker-compose.split.yml`, `deploy/compose/docker-compose.yml`, `deploy/swarm/docker-stack.integrated.yml`, `deploy/swarm/docker-stack.yml`, `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `src/lib/client-ip.ts`
 
 ## `WEB_DATABASE_URL`
 
@@ -2072,5 +2072,5 @@ Sets the polling interval while the general queue is idle.
 - Deprecated: no
 - Extraction confidence: incomplete
 - Static default: not displayed
-- Sources: `deploy/compose/docker-compose.pgbouncer.yml`, `deploy/compose/docker-compose.split.yml`, `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/ingestion/isolated-runtime.cjs`, `scripts/wait-for-runtime-database.cjs`, `src/lib/prisma-datasource.ts`
+- Sources: `deploy/compose/docker-compose.pgbouncer.yml`, `deploy/compose/docker-compose.split.yml`, `env.example`, `scripts/dist/intelligence-lane-thread-bundle-test.cjs`, `scripts/dist/intelligence-lane-thread-integration.cjs`, `scripts/ingestion/isolated-runtime.cjs`, `scripts/wait-for-runtime-database.cjs`, `src/lib/prisma-datasource.ts`
 
