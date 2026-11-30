@@ -680,7 +680,7 @@ export default function ServiceGraphExplorer({
       if (fitAllAt === fitToken) return { keys: [], token: fitToken };
       // First paint: frame what is impacted and its neighbours.
       return fitToken === 0 && scopeOn && scope
-        ? { keys: [...scope.keys], token: 0, padding: '15%' }
+        ? { keys: [...scope.keys], token: 0, padding: '15%' as const }
         : null;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-fit only when the token changes
