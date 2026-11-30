@@ -68,4 +68,18 @@ describe('Jira connection-test credential boundary', () => {
     expect(mocks.decrypt).not.toHaveBeenCalled();
     expect(mocks.testJiraConnection).not.toHaveBeenCalled();
   });
+
+  it('returns 400, not 500, for an invalid Jira URL', async () => {
+    const response = await POST(
+      new Request('http://localhost/api/jira/test', {
+        method: 'POST',
+        body: JSON.stringify({ baseUrl: 'http://workspace.atlassian.net' }),
+      }) as never
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(body.code).toBe('VALIDATION_FAILED');
+    expect(mocks.testJiraConnection).not.toHaveBeenCalled();
+  });
 });

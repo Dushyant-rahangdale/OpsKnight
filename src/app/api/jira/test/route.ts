@@ -50,7 +50,18 @@ export async function POST(request: NextRequest) {
     }
 
     const candidate = parsed.data;
-    const baseUrl = normalizeJiraBaseUrl(candidate.baseUrl || existing?.baseUrl || '');
+    let baseUrl: string;
+    try {
+      baseUrl = normalizeJiraBaseUrl(candidate.baseUrl || existing?.baseUrl || '');
+    } catch (error) {
+      return jsonError(
+        new AppError({
+          code: 'VALIDATION_FAILED',
+          userMessage: error instanceof Error ? error.message : 'Invalid Jira URL.',
+          fields: [{ field: 'baseUrl', code: 'invalid_url', message: 'Invalid Jira URL.' }],
+        })
+      );
+    }
     const userEmail = (candidate.userEmail || existing?.userEmail || '').trim().toLowerCase();
     const candidateToken = candidate.apiToken?.trim();
     const isStoredOrigin = (() => {
