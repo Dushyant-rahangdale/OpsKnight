@@ -765,7 +765,7 @@ export default function NotificationOperations({
                           <div className="text-2xs text-muted-foreground flex items-center gap-1 mt-0.5">
                             <span>{row.category}</span>
                             <span>·</span>
-                            <code className="text-2xs font-mono bg-muted/60 px-1 py-0.2 rounded border border-border/40">
+                            <code className="text-2xs font-mono bg-muted/60 px-1 rounded border border-border/40">
                               {row.templateKey || 'direct_dispatch'}
                             </code>
                           </div>

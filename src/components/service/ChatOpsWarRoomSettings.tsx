@@ -206,7 +206,7 @@ export default function ChatOpsWarRoomSettings({
                 </div>
                 <Badge
                   variant="outline"
-                  className={`text-[9px] shrink-0 font-medium px-1.5 py-0.2 ${
+                  className={`text-[9px] shrink-0 font-medium px-1.5 ${
                     slackDestination?.configured
                       ? 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10'
                       : 'border-border text-muted-foreground'
@@ -233,7 +233,7 @@ export default function ChatOpsWarRoomSettings({
                 </div>
                 <Badge
                   variant="outline"
-                  className={`text-[9px] shrink-0 font-medium px-1.5 py-0.2 ${
+                  className={`text-[9px] shrink-0 font-medium px-1.5 ${
                     teamsDestination?.configured
                       ? 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10'
                       : 'border-border text-muted-foreground'

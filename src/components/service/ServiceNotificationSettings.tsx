@@ -537,9 +537,10 @@ export default function ServiceNotificationSettings({
 
       {ignoredStoredChannels.length > 0 && (
         <InlineNotice tone="warning" title="Some stored channels are never sent">
-          This service still lists {ignoredStoredChannels.join(', ')}. Service-level channels support
-          Slack, Teams and webhooks only, so these send nothing. Saving this form removes them; use
-          escalation policies or user notification preferences for email, SMS, push and WhatsApp.
+          This service still lists {ignoredStoredChannels.join(', ')}. Service-level channels
+          support Slack, Teams and webhooks only, so these send nothing. Saving this form removes
+          them; use escalation policies or user notification preferences for email, SMS, push and
+          WhatsApp.
         </InlineNotice>
       )}
 
@@ -553,7 +554,9 @@ export default function ServiceNotificationSettings({
           const removesSlack =
             serviceNotificationChannels.includes('SLACK') &&
             !channels.includes('SLACK') &&
-            Boolean(slackWebhookConfigured || slackChannel || existingSlackDests.some(d => d.enabled));
+            Boolean(
+              slackWebhookConfigured || slackChannel || existingSlackDests.some(d => d.enabled)
+            );
           if (removesSlack && !slackRemovalConfirmed.current) {
             e.preventDefault();
             setConfirmSlackRemoval(true);
@@ -584,9 +587,7 @@ export default function ServiceNotificationSettings({
           style={{ opacity: 0, height: 1, position: 'absolute' }}
           tabIndex={-1}
           required={
-            channels.includes('SLACK') &&
-            existingSlackDests.length === 0 &&
-            !slackWebhookConfigured
+            channels.includes('SLACK') && existingSlackDests.length === 0 && !slackWebhookConfigured
           }
           value={
             channels.includes('SLACK')
@@ -1237,7 +1238,7 @@ export default function ServiceNotificationSettings({
                               <strong>{dest.channelName ?? dest.channelId}</strong>
                             </span>
                             {dest.warRoomEnabled && (
-                              <span className="shrink-0 text-[9px] font-semibold px-1.5 py-0.2 rounded bg-primary/15 text-primary border border-primary/25">
+                              <span className="shrink-0 text-[9px] font-semibold px-1.5 rounded bg-primary/15 text-primary border border-primary/25">
                                 War Room
                               </span>
                             )}
@@ -1594,7 +1595,7 @@ export default function ServiceNotificationSettings({
                   <div className="min-w-0">
                     <div className="font-semibold text-xs text-foreground flex items-center gap-2">
                       <span>{webhook.name}</span>
-                      <span className="text-[9px] font-mono font-medium text-muted-foreground px-1.5 py-0.2 bg-muted rounded border border-border/60">
+                      <span className="text-[9px] font-mono font-medium text-muted-foreground px-1.5 bg-muted rounded border border-border/60">
                         {webhook.type}
                       </span>
                     </div>

@@ -53,7 +53,7 @@ export default function TeamLeadBadge({ lead, className, size = 'sm' }: TeamLead
       <span className="font-semibold text-foreground truncate max-w-[100px] sm:max-w-[130px]">
         {lead.name}
       </span>
-      <span className="flex items-center gap-0.5 text-2xs font-bold uppercase tracking-wider text-primary bg-primary/10 px-1 py-0.2 rounded ring-1 ring-inset ring-primary/20 shrink-0">
+      <span className="flex items-center gap-0.5 text-2xs font-bold uppercase tracking-wider text-primary bg-primary/10 px-1 rounded ring-1 ring-inset ring-primary/20 shrink-0">
         <Crown className="h-2.5 w-2.5" />
         Lead
       </span>

@@ -913,7 +913,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                           />
                           <p className="text-[10.5px] text-muted-foreground leading-tight">
                             Pass as{' '}
-                            <code className="px-1 py-0.2 rounded bg-muted font-mono text-[10px] text-foreground font-medium">
+                            <code className="px-1 rounded bg-muted font-mono text-[10px] text-foreground font-medium">
                               Authorization: Token token=&lt;ROUTING_KEY&gt;
                             </code>
                           </p>

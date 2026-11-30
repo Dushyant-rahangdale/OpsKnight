@@ -78,7 +78,7 @@ export default function IntegrationSecretControl({
           <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
             <Key className="h-3 w-3" />
             <span>Signature Secret</span>
-            <span className="text-[10px] font-normal lowercase tracking-normal text-muted-foreground/80 bg-muted px-1.5 py-0.2 rounded border border-border/60">
+            <span className="text-[10px] font-normal lowercase tracking-normal text-muted-foreground/80 bg-muted px-1.5 rounded border border-border/60">
               optional
             </span>
           </div>
@@ -108,7 +108,7 @@ export default function IntegrationSecretControl({
         <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
           <Key className="h-3 w-3" />
           <span>Signature Secret</span>
-          <span className="text-[10px] font-normal lowercase tracking-normal text-muted-foreground/80 bg-muted px-1.5 py-0.2 rounded border border-border/60">
+          <span className="text-[10px] font-normal lowercase tracking-normal text-muted-foreground/80 bg-muted px-1.5 rounded border border-border/60">
             optional
           </span>
         </div>
