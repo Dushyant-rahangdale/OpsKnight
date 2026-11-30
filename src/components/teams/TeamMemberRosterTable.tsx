@@ -50,6 +50,7 @@ type TeamMemberRosterTableProps = {
   members: TeamMember[];
   teamId: string;
   currentTeamLeadId?: string | null;
+  /** Owners whose account is ACTIVE. */
   ownerCount: number;
   canManageMembers: boolean;
   canManageNotifications: boolean;
@@ -238,7 +239,9 @@ export default function TeamMemberRosterTable({
       ) : (
         <div className="divide-y divide-border/60 rounded-lg border border-border/70 bg-card overflow-hidden shadow-2xs">
           {filteredMembers.map(member => {
-            const isSoleOwner = member.role === 'OWNER' && ownerCount === 1;
+            // Mirrors the server: an owner can leave only if another active owner remains.
+            const otherActiveOwners = ownerCount - (member.user.status === 'ACTIVE' ? 1 : 0);
+            const isSoleOwner = member.role === 'OWNER' && otherActiveOwners < 1;
             const isLead = currentTeamLeadId === member.userId;
             const canEditRole =
               canManageMembers &&
