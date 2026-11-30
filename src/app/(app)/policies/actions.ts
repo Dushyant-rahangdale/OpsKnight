@@ -490,7 +490,7 @@ export async function updatePolicyStep(
   });
 
   if (!existing) {
-    throw new Error('Escalation step not found');
+    return { error: 'This step no longer exists. Refresh the page to see the current steps.' };
   }
 
   // A partial edit keeps the step's current target type and id, so the merged
@@ -510,11 +510,14 @@ export async function updatePolicyStep(
     targetUserId: formData.get('targetUserId') ?? existing.targetUserId,
     targetTeamId: formData.get('targetTeamId') ?? existing.targetTeamId,
     targetScheduleId: formData.get('targetScheduleId') ?? existing.targetScheduleId,
-    delayMinutes: formData.get('delayMinutes'),
+    // Fields left out of a partial edit keep their stored value instead of resetting.
+    delayMinutes: formData.get('delayMinutes') ?? existing.delayMinutes,
     notificationChannels: channelsSubmitted
       ? formData.getAll('notificationChannels')
       : existing.notificationChannels,
-    notifyOnlyTeamLead: formData.get('notifyOnlyTeamLead') === 'true',
+    notifyOnlyTeamLead: formData.has('notifyOnlyTeamLead')
+      ? formData.get('notifyOnlyTeamLead') === 'true'
+      : existing.notifyOnlyTeamLead,
     ...(conditionsSubmitted ? { conditions: parseSubmittedConditions(formData) } : {}),
   });
   if (!validation.valid) {
