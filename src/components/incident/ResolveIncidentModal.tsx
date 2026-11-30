@@ -72,12 +72,14 @@ export default function ResolveIncidentModal({
     setError(null);
     startTransition(async () => {
       try {
-        await resolveIncidentWithNote(incident.id, trimmed);
+        const result = await resolveIncidentWithNote(incident.id, trimmed);
         showToast(
           `Incident #${incident.id.slice(-5).toUpperCase()} resolved successfully`,
           'success'
         );
-        celebrateSquire({ reason: 'resolved', incidentId: incident.id, count: 1 });
+        if (result?.changed && !result?.replayed) {
+          celebrateSquire({ reason: 'resolved', incidentId: incident.id, count: 1 });
+        }
         handleClose(false);
         onSuccess?.(incident.id);
         if (startPostmortem && incident.postmortemHref) router.push(incident.postmortemHref);

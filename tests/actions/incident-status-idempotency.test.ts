@@ -123,7 +123,9 @@ describe('incident lifecycle action idempotency', () => {
       resolvedAt: new Date(),
     });
 
-    await resolveIncidentWithNote('inc-1', 'Resolved after database failover');
+    const result = await resolveIncidentWithNote('inc-1', 'Resolved after database failover');
+
+    expect(result).toEqual({ replayed: false, changed: false });
 
     expect(tx.incident.update).not.toHaveBeenCalled();
     expect(tx.incidentNote.create).not.toHaveBeenCalled();

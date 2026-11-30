@@ -60,7 +60,7 @@ describe('ResolveIncidentModal', () => {
   });
 
   it('submits resolution note and triggers actions and callbacks on success', async () => {
-    vi.mocked(resolveIncidentWithNote).mockResolvedValue({ replayed: false });
+    vi.mocked(resolveIncidentWithNote).mockResolvedValue({ replayed: false, changed: true });
     const onOpenChange = vi.fn();
     const onSuccess = vi.fn();
     const celebrations: SquireCelebrationDetail[] = [];
@@ -124,7 +124,7 @@ describe('ResolveIncidentModal', () => {
   });
 
   it('offers to start the postmortem next, on by default for P1, and opens it after resolving', async () => {
-    vi.mocked(resolveIncidentWithNote).mockResolvedValue({ replayed: false });
+    vi.mocked(resolveIncidentWithNote).mockResolvedValue({ replayed: false, changed: true });
     render(
       <ResolveIncidentModal
         incident={{
@@ -144,6 +144,27 @@ describe('ResolveIncidentModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /resolve incident/i }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/postmortems/inc-1234567890'));
     expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it('skips celebration when the incident was already resolved concurrently', async () => {
+    vi.mocked(resolveIncidentWithNote).mockResolvedValue({ replayed: false, changed: false });
+    const celebrations: SquireCelebrationDetail[] = [];
+    const onCelebrate = (e: Event) =>
+      celebrations.push((e as CustomEvent<SquireCelebrationDetail>).detail);
+    window.addEventListener(SQUIRE_CELEBRATE_EVENT, onCelebrate);
+
+    try {
+      render(<ResolveIncidentModal incident={testIncident} open={true} onOpenChange={vi.fn()} />);
+      fireEvent.change(screen.getByRole('textbox', { name: /resolution note/i }), {
+        target: { value: 'Confirmed service healthy after concurrent resolve.' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /resolve incident/i }));
+
+      await waitFor(() => expect(resolveIncidentWithNote).toHaveBeenCalled());
+      expect(celebrations).toEqual([]);
+    } finally {
+      window.removeEventListener(SQUIRE_CELEBRATE_EVENT, onCelebrate);
+    }
   });
 
   it('does not offer the postmortem without a link (viewer cannot write it)', () => {
