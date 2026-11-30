@@ -31,6 +31,7 @@ import {
   generateServiceAccountTokenRaw,
   RATE_LIMIT_CONFIGS,
   IncidentCreateV2Schema,
+  IncidentResolveV2Schema,
   ServiceCreateV2Schema,
   PostmortemCreateV2Schema,
   ServiceAccountCreateV2Schema,
@@ -156,6 +157,9 @@ describe('API v2 Contracts & Security', () => {
       expect(() => IncidentCreateV2Schema.parse({ title: 'A' })).toThrow();
       expect(() =>
         IncidentCreateV2Schema.parse({ title: 'A', serviceId: 's', dedupKey: 'k'.repeat(201) })
+      ).toThrow();
+      expect(() =>
+        IncidentResolveV2Schema.parse({ resolutionNote: 'n'.repeat(1001) })
       ).toThrow();
     });
 
