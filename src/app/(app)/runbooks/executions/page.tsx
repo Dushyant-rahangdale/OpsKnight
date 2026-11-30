@@ -106,7 +106,8 @@ export default async function RunbookExecutionsPage({
   const total = statusCounts.reduce((acc, row) => acc + row._count.id, 0);
   const lastDay = (value: string) =>
     lastDayCounts.find(row => row.status === value)?._count.id ?? 0;
-  const failedLastDay = lastDay('FAILED');
+  // A timed-out run is a failed run; the 24h query fetches both for this card.
+  const failedLastDay = lastDay('FAILED') + lastDay('TIMED_OUT');
   const succeededLastDay = lastDay('SUCCEEDED');
   const activeCount = statusCounts
     .filter(r => (ACTIVE_EXECUTION_STATUSES as readonly string[]).includes(r.status))
