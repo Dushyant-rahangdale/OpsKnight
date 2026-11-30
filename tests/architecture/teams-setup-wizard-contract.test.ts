@@ -27,3 +27,15 @@ describe('Microsoft Teams app package domains', () => {
     expect(source).not.toMatch(/opssentinal\.com|'\*?\.?opsknight\.com'/);
   });
 });
+
+describe('Microsoft Teams audit entities', () => {
+  it('records config changes as SYSTEM_CONFIG and never uses a service id as the actor', () => {
+    const actions = readFileSync(
+      'src/app/(app)/settings/integrations/microsoft-teams/actions.ts',
+      'utf8'
+    );
+    expect(actions).toMatch(/'microsoftTeams\.config\.updated',\s*entityType: 'SYSTEM_CONFIG'/);
+    const destinations = readFileSync('src/app/api/microsoft-teams/destinations/route.ts', 'utf8');
+    expect(destinations).not.toMatch(/actorId: .*\?\? (serviceId|sid)\b/);
+  });
+});
