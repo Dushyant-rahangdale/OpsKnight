@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { IncidentStatus } from '@prisma/client';
@@ -157,9 +157,9 @@ function guarded(action: () => void | Promise<void>) {
   };
 }
 
-function formatResumeIn(snoozedUntil: Date | null): string | null {
+function formatResumeIn(snoozedUntil: Date | null, now: number): string | null {
   if (!snoozedUntil) return null;
-  const diffMs = new Date(snoozedUntil).getTime() - Date.now();
+  const diffMs = new Date(snoozedUntil).getTime() - now;
   if (diffMs <= 0) return 'resuming shortly';
   const mins = Math.round(diffMs / 60000);
   if (mins < 60) return `resumes in ${mins}m`;
@@ -228,7 +228,14 @@ export default function IncidentCommandBar({
   const isSnoozed = currentStatus === 'SNOOZED';
   const isSuppressed = currentStatus === 'SUPPRESSED';
   const isAcknowledged = currentStatus === 'ACKNOWLEDGED';
-  const resumeText = isSnoozed ? formatResumeIn(snoozedUntil) : null;
+  // Re-render the countdown while snoozed; computing it once at render froze it.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!isSnoozed || !snoozedUntil) return;
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [isSnoozed, snoozedUntil]);
+  const resumeText = isSnoozed ? formatResumeIn(snoozedUntil, now) : null;
   const canAct = canManage || canAcknowledge || canResolve;
   const showAcknowledge =
     !isAcknowledged && canAcknowledge && ((!isSuppressed && !isSnoozed) || isSnoozed);
