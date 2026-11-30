@@ -2,6 +2,10 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import ResolveIncidentModal from '@/components/incident/ResolveIncidentModal';
 import { resolveIncidentWithNote } from '@/app/(app)/incidents/actions';
+import {
+  SQUIRE_CELEBRATE_EVENT,
+  type SquireCelebrationDetail,
+} from '@/components/squire/squire-bus';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
 vi.mock('next/navigation', () => ({
@@ -56,38 +60,49 @@ describe('ResolveIncidentModal', () => {
   });
 
   it('submits resolution note and triggers actions and callbacks on success', async () => {
-    vi.mocked(resolveIncidentWithNote).mockResolvedValue({ replayed: false });
+    vi.mocked(resolveIncidentWithNote).mockResolvedValue({ replayed: false, changed: true });
     const onOpenChange = vi.fn();
     const onSuccess = vi.fn();
+    const celebrations: SquireCelebrationDetail[] = [];
+    const onCelebrate = (e: Event) =>
+      celebrations.push((e as CustomEvent<SquireCelebrationDetail>).detail);
+    window.addEventListener(SQUIRE_CELEBRATE_EVENT, onCelebrate);
 
-    render(
-      <ResolveIncidentModal
-        incident={testIncident}
-        open={true}
-        onOpenChange={onOpenChange}
-        onSuccess={onSuccess}
-      />
-    );
-
-    const textarea = screen.getByRole('textbox', { name: /resolution note/i });
-    fireEvent.change(textarea, {
-      target: { value: 'Scaled worker pool replicas to resolve CPU saturation.' },
-    });
-
-    const submitBtn = screen.getByRole('button', { name: /resolve incident/i });
-    fireEvent.click(submitBtn);
-
-    await waitFor(() => {
-      expect(resolveIncidentWithNote).toHaveBeenCalledWith(
-        'inc-1234567890',
-        'Scaled worker pool replicas to resolve CPU saturation.'
+    try {
+      render(
+        <ResolveIncidentModal
+          incident={testIncident}
+          open={true}
+          onOpenChange={onOpenChange}
+          onSuccess={onSuccess}
+        />
       );
-      expect(mockNotifySuccess).toHaveBeenCalledWith(
-        expect.stringContaining('resolved successfully')
-      );
-      expect(onOpenChange).toHaveBeenCalledWith(false);
-      expect(onSuccess).toHaveBeenCalledWith('inc-1234567890');
-    });
+
+      const textarea = screen.getByRole('textbox', { name: /resolution note/i });
+      fireEvent.change(textarea, {
+        target: { value: 'Scaled worker pool replicas to resolve CPU saturation.' },
+      });
+
+      const submitBtn = screen.getByRole('button', { name: /resolve incident/i });
+      fireEvent.click(submitBtn);
+
+      await waitFor(() => {
+        expect(resolveIncidentWithNote).toHaveBeenCalledWith(
+          'inc-1234567890',
+          'Scaled worker pool replicas to resolve CPU saturation.'
+        );
+        expect(mockNotifySuccess).toHaveBeenCalledWith(
+          expect.stringContaining('resolved successfully')
+        );
+        expect(onOpenChange).toHaveBeenCalledWith(false);
+        expect(onSuccess).toHaveBeenCalledWith('inc-1234567890');
+        expect(celebrations).toEqual([
+          { reason: 'resolved', incidentId: 'inc-1234567890', count: 1 },
+        ]);
+      });
+    } finally {
+      window.removeEventListener(SQUIRE_CELEBRATE_EVENT, onCelebrate);
+    }
   });
 
   it('displays error if resolve action fails', async () => {
@@ -109,10 +124,14 @@ describe('ResolveIncidentModal', () => {
   });
 
   it('offers to start the postmortem next, on by default for P1, and opens it after resolving', async () => {
-    vi.mocked(resolveIncidentWithNote).mockResolvedValue({ replayed: false });
+    vi.mocked(resolveIncidentWithNote).mockResolvedValue({ replayed: false, changed: true });
     render(
       <ResolveIncidentModal
-        incident={{ ...testIncident, priority: 'P1', postmortemHref: '/postmortems/inc-1234567890' }}
+        incident={{
+          ...testIncident,
+          priority: 'P1',
+          postmortemHref: '/postmortems/inc-1234567890',
+        }}
         open={true}
         onOpenChange={vi.fn()}
       />
@@ -125,6 +144,27 @@ describe('ResolveIncidentModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /resolve incident/i }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/postmortems/inc-1234567890'));
     expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it('skips celebration when the incident was already resolved concurrently', async () => {
+    vi.mocked(resolveIncidentWithNote).mockResolvedValue({ replayed: false, changed: false });
+    const celebrations: SquireCelebrationDetail[] = [];
+    const onCelebrate = (e: Event) =>
+      celebrations.push((e as CustomEvent<SquireCelebrationDetail>).detail);
+    window.addEventListener(SQUIRE_CELEBRATE_EVENT, onCelebrate);
+
+    try {
+      render(<ResolveIncidentModal incident={testIncident} open={true} onOpenChange={vi.fn()} />);
+      fireEvent.change(screen.getByRole('textbox', { name: /resolution note/i }), {
+        target: { value: 'Confirmed service healthy after concurrent resolve.' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /resolve incident/i }));
+
+      await waitFor(() => expect(resolveIncidentWithNote).toHaveBeenCalled());
+      expect(celebrations).toEqual([]);
+    } finally {
+      window.removeEventListener(SQUIRE_CELEBRATE_EVENT, onCelebrate);
+    }
   });
 
   it('does not offer the postmortem without a link (viewer cannot write it)', () => {

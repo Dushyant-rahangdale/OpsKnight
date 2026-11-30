@@ -3,6 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SquireProposalCard, {
   type SquireProposalView,
 } from '@/components/squire/SquireProposalCard';
+import {
+  SQUIRE_CELEBRATE_EVENT,
+  type SquireCelebrationDetail,
+} from '@/components/squire/squire-bus';
 
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
@@ -260,4 +264,32 @@ it('requires returning to the proposal context before confirmation', () => {
   expect(fetchMock).not.toHaveBeenCalled();
   view.rerender(<SquireProposalCard proposal={proposal()} reviewContextValid />);
   expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled();
+});
+
+it('dispatches squire:celebrate only when resolving an incident succeeds', async () => {
+  const events: SquireCelebrationDetail[] = [];
+  const onCelebrate = (e: Event) => events.push((e as CustomEvent<SquireCelebrationDetail>).detail);
+  window.addEventListener(SQUIRE_CELEBRATE_EVENT, onCelebrate);
+
+  try {
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ ok: true }) });
+
+    render(<SquireProposalCard proposal={proposal({ action: 'acknowledge_incident' })} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    });
+    expect(events).toEqual([]);
+
+    render(
+      <SquireProposalCard
+        proposal={proposal({ action: 'resolve_incident', incidentId: 'inc-resolved-1' })}
+      />
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    });
+    expect(events).toEqual([{ reason: 'resolved', incidentId: 'inc-resolved-1', count: 1 }]);
+  } finally {
+    window.removeEventListener(SQUIRE_CELEBRATE_EVENT, onCelebrate);
+  }
 });

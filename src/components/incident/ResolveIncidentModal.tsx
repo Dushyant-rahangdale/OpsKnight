@@ -15,6 +15,7 @@ import { Textarea } from '@/components/ui/shadcn/textarea';
 import { Label } from '@/components/ui/shadcn/label';
 import { CheckCircle2, Loader2, AlertCircle } from 'lucide-react';
 import { resolveIncidentWithNote } from '@/app/(app)/incidents/actions';
+import { celebrateSquire } from '@/components/squire/squire-bus';
 import { useToast } from '@/hooks/use-product-notification';
 import { cn } from '@/lib/utils';
 
@@ -71,11 +72,14 @@ export default function ResolveIncidentModal({
     setError(null);
     startTransition(async () => {
       try {
-        await resolveIncidentWithNote(incident.id, trimmed);
+        const result = await resolveIncidentWithNote(incident.id, trimmed);
         showToast(
           `Incident #${incident.id.slice(-5).toUpperCase()} resolved successfully`,
           'success'
         );
+        if (result?.changed && !result?.replayed) {
+          celebrateSquire({ reason: 'resolved', incidentId: incident.id, count: 1 });
+        }
         handleClose(false);
         onSuccess?.(incident.id);
         if (startPostmortem && incident.postmortemHref) router.push(incident.postmortemHref);

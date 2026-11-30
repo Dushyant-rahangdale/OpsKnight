@@ -50,7 +50,8 @@
   --oksq-glow: transparent;
   --oksq-visor: #1f2430;
 }
-.opsknight-squire * {
+/* Keep zero extra specificity while leaving SVG transform="rotate(... cx cy)" at (0,0) view-box origin. */
+.opsknight-squire :where(*:not([transform])) {
   transform-box: fill-box;
   transform-origin: center;
 }
@@ -294,6 +295,79 @@
 .opsknight-squire[data-state='greeting'][data-prop='none'] .oksq-arm-r,
 .opsknight-squire[data-state='success'][data-prop='none'] .oksq-arm-r {
   transform: rotate(-140deg);
+}
+.opsknight-squire .oksq-polish-rig,
+.opsknight-squire .oksq-shield-shine,
+.opsknight-squire .oksq-shield-glint {
+  opacity: 0;
+  pointer-events: none;
+}
+.opsknight-squire[data-prop='shield'] .oksq-arm-r {
+  transform: rotate(-16deg);
+}
+.opsknight-squire[data-prop='lantern'] .oksq-arm-r {
+  transform: rotate(-82deg);
+}
+.opsknight-squire[data-prop='lantern'] .oksq-lantern-hang {
+  transform-box: view-box;
+  transform-origin: 84px 108px;
+  transform: rotate(82deg);
+}
+.opsknight-squire[data-prop='scroll'] .oksq-arm-r {
+  transform: rotate(-56deg);
+}
+.opsknight-squire[data-prop='scroll'] .oksq-forearm-r {
+  transform: rotate(-24deg);
+}
+.opsknight-squire[data-prop='flag'] .oksq-arm-r {
+  transform: rotate(-68deg);
+}
+.opsknight-squire[data-prop='flag'] .oksq-forearm-r {
+  transform: rotate(-28deg);
+}
+.opsknight-squire[data-prop='spyglass'] .oksq-arm-r {
+  transform: rotate(-128deg);
+}
+.opsknight-squire[data-prop='spyglass'] .oksq-forearm-r {
+  transform: rotate(-36deg);
+}
+.opsknight-squire[data-prop='horn'] .oksq-arm-r {
+  transform: rotate(-122deg);
+}
+.opsknight-squire[data-prop='horn'] .oksq-forearm-r {
+  transform: rotate(-34deg);
+}
+.opsknight-squire[data-prop='coffee'] .oksq-arm-r {
+  transform: rotate(-84deg);
+}
+.opsknight-squire[data-prop='coffee'] .oksq-forearm-r {
+  transform: rotate(-46deg);
+}
+.opsknight-squire[data-prop='checklist'] .oksq-arm-r {
+  transform: rotate(-52deg);
+}
+.opsknight-squire[data-prop='checklist'] .oksq-forearm-r {
+  transform: rotate(-42deg);
+}
+.opsknight-squire[data-prop='popper'] .oksq-arm-r {
+  transform: rotate(-114deg);
+}
+.opsknight-squire[data-prop='popper'] .oksq-forearm-r {
+  transform: rotate(-28deg);
+}
+.opsknight-squire .oksq-popper-body {
+  transform-box: view-box;
+  transform-origin: 84.5px 109.5px;
+}
+.opsknight-squire .oksq-pop-ring {
+  opacity: 0;
+}
+.opsknight-squire .oksq-pop-flash {
+  opacity: 0.78;
+}
+.opsknight-squire .oksq-confetti-piece {
+  transform: translate(calc(var(--bx, 0px) * 0.72), calc(var(--by, 0px) * 0.72))
+    rotate(var(--br, 0deg));
 }
 .opsknight-squire[data-state='listening'] .oksq-head {
   transform: rotate(-7deg);

@@ -121,7 +121,7 @@ export async function resolveIncidentWithNote(
   source: OperatorLifecycleSource = 'WEB',
   idempotency?: IdempotencyContext,
   hooks?: OperatorLifecycleHooks
-): Promise<{ replayed: boolean }> {
+): Promise<{ replayed: boolean; changed: boolean }> {
   await assertCanResolveIncident(id);
 
   const trimmedResolution = requireResolutionNote(resolution);
@@ -144,5 +144,5 @@ export async function resolveIncidentWithNote(
     await auditOperatorChange(result.value, user);
     revalidateIncident(id);
   }
-  return { replayed: result.replayed };
+  return { replayed: result.replayed, changed: result.value.changed };
 }

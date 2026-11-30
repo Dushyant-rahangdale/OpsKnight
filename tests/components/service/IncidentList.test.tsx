@@ -4,7 +4,7 @@ import IncidentList from '@/components/service/IncidentList';
 import { IncidentStatus } from '@prisma/client';
 
 const mockUpdateIncidentStatus = vi.fn().mockResolvedValue({ success: true });
-const mockResolveIncidentWithNote = vi.fn().mockResolvedValue({ replayed: false });
+const mockResolveIncidentWithNote = vi.fn().mockResolvedValue({ replayed: false, changed: true });
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({

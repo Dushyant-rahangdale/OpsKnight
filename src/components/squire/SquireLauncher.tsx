@@ -1,6 +1,6 @@
 'use client';
 
-import { parseSquireOpenDetail, subscribeSquireOpen } from './squire-bus';
+import { celebrateSquire, parseSquireOpenDetail, subscribeSquireOpen } from './squire-bus';
 export { openSquire } from './squire-bus';
 import { usePathname } from 'next/navigation';
 import { useOptionalRealtime } from '@/hooks/useRealtime';
@@ -55,6 +55,7 @@ import SquireHeader from './SquireHeader';
 import SquireEmptyState from './SquireEmptyState';
 import SquireComposer, { type SquireMention } from './SquireComposer';
 import { buildBulletins, buildNotes, buildQuickPrompts, nextNoteAt } from './squire-messages';
+import { localDayKey, nextLocalMidnightAt, pickDailyQuote } from './squire-quotes';
 import {
   emptyHeadline,
   emptyTip,
@@ -221,6 +222,7 @@ export default function SquireLauncher({
   counts = null,
   health = null,
   userName = null,
+  userId = null,
 }: {
   name: string;
   launcher?: 'FLOATING' | 'SEARCH_ONLY';
@@ -242,6 +244,8 @@ export default function SquireLauncher({
   health?: WorkspaceHealth | null;
   /** For a friendlier greeting; only the first name is used. */
   userName?: string | null;
+  /** Authenticated account identifier for per-account daily uplifting quotes. */
+  userId?: string | null;
 }) {
   const pathname = usePathname();
   const realtime = useOptionalRealtime();
@@ -356,6 +360,41 @@ export default function SquireLauncher({
           );
   // Playful when calm; plain words while a high-urgency incident needs attention.
   const tone: Tone = incidentAttention ? 'crisp' : 'calm';
+
+  // Celebrate when an active incident transitions to RESOLVED or resolved24h increments live.
+  const seenIncidentStatus = useRef(new Map<string, string>());
+  useEffect(() => {
+    const rows = realtime?.recentIncidents;
+    if (!rows?.length) return;
+    for (const row of rows) {
+      const id = typeof row.id === 'string' ? row.id : null;
+      const status = typeof row.status === 'string' ? row.status : null;
+      if (!id || !status) continue;
+      const previous = seenIncidentStatus.current.get(id);
+      seenIncidentStatus.current.set(id, status);
+      if (previous && previous !== 'RESOLVED' && status === 'RESOLVED') {
+        celebrateSquire({ reason: 'resolved', incidentId: id, count: 1 });
+      }
+    }
+    // Bound map size if long session streams many incidents.
+    if (seenIncidentStatus.current.size > 200) {
+      const recentIds = new Set(rows.map(row => (typeof row.id === 'string' ? row.id : '')));
+      for (const id of seenIncidentStatus.current.keys()) {
+        if (!recentIds.has(id)) seenIncidentStatus.current.delete(id);
+      }
+    }
+  }, [realtime?.recentIncidents]);
+
+  const prevResolved24h = useRef<number | null>(null);
+  useEffect(() => {
+    const resolved24h = realtime?.metrics?.resolved24h;
+    if (typeof resolved24h !== 'number') return;
+    const previous = prevResolved24h.current;
+    prevResolved24h.current = resolved24h;
+    if (previous !== null && resolved24h > previous) {
+      celebrateSquire({ reason: 'resolved', count: resolved24h - previous });
+    }
+  }, [realtime?.metrics?.resolved24h]);
   const presence = squirePresence({
     online,
     greeting: greeting && turns.length === 0,
@@ -426,15 +465,31 @@ export default function SquireLauncher({
     openRef.current = open;
   }, [open]);
   if (open && answerReady !== null) setAnswerReady(null);
-  // Re-evaluate on-call notes exactly when one becomes due, never by polling.
+  // Re-evaluate on-call and daily quote notes when a boundary or local midnight is reached, never by polling.
   const [clock, setClock] = useState(() => Date.now());
-  const noteDueAt = nextNoteAt(shifts, clock);
+  const shiftDueAt = nextNoteAt(shifts, clock);
+  const midnightDueAt = useMemo(
+    () => (userId ? nextLocalMidnightAt(clock, userTimeZone) : null),
+    [userId, clock, userTimeZone]
+  );
+  const noteDueAt =
+    shiftDueAt !== null && midnightDueAt !== null
+      ? Math.min(shiftDueAt, midnightDueAt)
+      : (shiftDueAt ?? midnightDueAt);
   useEffect(() => {
     if (noteDueAt === null) return;
     const delay = Math.min(Math.max(noteDueAt - Date.now(), 0) + 250, MAX_TIMEOUT_MS);
     const timer = window.setTimeout(() => setClock(Date.now()), delay);
     return () => window.clearTimeout(timer);
   }, [noteDueAt]);
+  useEffect(() => {
+    if (!userId) return;
+    const onVisible = () => {
+      if (!document.hidden) setClock(Date.now());
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [userId]);
   const openPanel = useCallback(() => setOpen(true), []);
   // Docked display, hand-off evidence and the ?squire=open deep link live in their own hook.
   const surfaces = useSquireSurfaces({
@@ -1202,8 +1257,21 @@ export default function SquireLauncher({
     else newChat();
   };
   const notes = useMemo(
-    () => buildNotes({ name, tone, shifts, now: clock, answerReady }),
-    [name, tone, shifts, clock, answerReady]
+    () =>
+      buildNotes({
+        name,
+        tone,
+        shifts,
+        now: clock,
+        answerReady,
+        accountId: userId,
+        timeZone: userTimeZone,
+      }),
+    [name, tone, shifts, clock, answerReady, userId, userTimeZone]
+  );
+  const dailyQuote = useMemo(
+    () => (userId ? pickDailyQuote(userId, localDayKey(clock, userTimeZone)) : null),
+    [userId, clock, userTimeZone]
   );
   const unassignedCritical = liveHealth?.unassignedCritical ?? 0;
   const bulletins = useMemo(
@@ -1641,6 +1709,7 @@ export default function SquireLauncher({
                       userName?.trim().split(/\s+/)[0]
                     )}
                     tip={tone === 'calm' ? emptyTip(seed, shortcutLabel()) : null}
+                    dailyQuote={dailyQuote}
                     pageSuggestions={pageSuggestions}
                     description={
                       scopeId

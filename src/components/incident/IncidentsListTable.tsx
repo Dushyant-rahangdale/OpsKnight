@@ -27,6 +27,7 @@ import {
   bulkUpdateStatus,
 } from '@/app/(app)/incidents/bulk-actions';
 import { useToast } from '@/hooks/use-product-notification';
+import { celebrateSquire } from '@/components/squire/squire-bus';
 import Pagination from './Pagination';
 import ConfirmDialog from '@/components/ConfirmDialog';
 
@@ -782,6 +783,12 @@ export default function IncidentsListTable({
 
         if (result?.success) {
           showToast(`${result.count} incident(s) updated successfully`, 'success');
+          if (
+            (action === 'resolve' || (action === 'status' && value === 'RESOLVED')) &&
+            (result.count ?? 0) > 0
+          ) {
+            celebrateSquire({ reason: 'resolved', count: result.count });
+          }
           setSelectedIds(new Set());
           setBulkAction(null);
           setBulkResolutionNote('');
@@ -938,7 +945,11 @@ export default function IncidentsListTable({
                     className="bg-white text-primary hover:bg-white/90"
                     disabled={isPending || bulkResolutionNote.trim().length < 10}
                     onClick={() =>
-                      requestBulkChange('resolve', bulkResolutionNote.trim(), 'Resolve with this note')
+                      requestBulkChange(
+                        'resolve',
+                        bulkResolutionNote.trim(),
+                        'Resolve with this note'
+                      )
                     }
                   >
                     Resolve
