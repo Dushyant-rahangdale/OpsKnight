@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatMicrosoftTeamsPayload,
   formatSlackPayload,
   formatTelegramPayload,
   generateIncidentWebhookPayload,
@@ -30,5 +31,12 @@ describe('webhook payload provider limits', () => {
 
   it('labels SLA breaches distinctly from new incidents', () => {
     expect(generateIncidentWebhookPayload(incident, 'breached').event.type).toBe('breached');
+  });
+
+  it("stamps the Teams card in UTC for Teams to render in each viewer's zone", () => {
+    const json = JSON.stringify(
+      formatMicrosoftTeamsPayload(incident, 'triggered', 'https://ops.example.com')
+    );
+    expect(json).toMatch(/Updated: \{\{DATE\(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z, SHORT\)\}\}/);
   });
 });
