@@ -350,12 +350,13 @@ export async function requestMeetingProvision(params: {
     throw new Error('Cannot provision meeting for provider NONE.');
   }
 
-  // 1. Check existing state before database mutation
+  // 1. Check existing state before database mutation. RETRY only re-provisions a FAILED
+  // meeting; on READY or PROVISIONING it returns the live one instead of orphaning it.
   const existing = await getIncidentMeeting(incidentId);
-  if (existing && existing.state === 'READY' && existing.provider === provider && !forceRetry) {
+  if (existing && existing.state === 'READY' && existing.provider === provider) {
     return existing;
   }
-  if (existing && existing.state === 'PROVISIONING' && !forceRetry) {
+  if (existing && existing.state === 'PROVISIONING') {
     // Concurrent claim protection: return active provisioning meeting
     return existing;
   }
@@ -374,10 +375,10 @@ export async function requestMeetingProvision(params: {
         });
 
         if (current) {
-          if (current.state === 'READY' && current.provider === provider && !forceRetry) {
+          if (current.state === 'READY' && current.provider === provider) {
             return mapRecordToView(current);
           }
-          if (current.state === 'PROVISIONING' && !forceRetry) {
+          if (current.state === 'PROVISIONING') {
             return mapRecordToView(current);
           }
           if (current.state === 'CLOSING') {
