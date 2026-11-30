@@ -2961,7 +2961,8 @@ async function deliverCentralNotificationOwned(
           prisma.notification.updateMany({
             where: {
               id: candidate.id,
-              status: { in: ['PENDING', 'UNKNOWN'] },
+              // SENT: a provider's queued/sent callback can land before this commit.
+              status: { in: ['PENDING', 'UNKNOWN', 'SENT'] },
               lastAttemptAt: now,
               claimToken: ownershipToken,
             },
@@ -2981,7 +2982,7 @@ async function deliverCentralNotificationOwned(
         committed = await prisma.notification.updateMany({
           where: {
             id: candidate.id,
-            status: { in: ['PENDING', 'UNKNOWN'] },
+            status: { in: ['PENDING', 'UNKNOWN', 'SENT'] },
             lastAttemptAt: now,
             claimToken: ownershipToken,
           },
