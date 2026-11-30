@@ -32,6 +32,7 @@ import {
   logRowClass,
 } from '@/components/audit/LogTable';
 import { exportToCsv } from '@/lib/export-csv';
+import { formatScheduledAtTokens } from '@/lib/timezone';
 import { Activity, Download } from 'lucide-react';
 import EventLifecycleBadge from './EventLifecycleBadge';
 
@@ -99,7 +100,7 @@ export default function EventsListTable({
         { header: 'Incident ID', accessor: row => row.incident?.id ?? '' },
         { header: 'Incident Title', accessor: row => row.incident?.title ?? '' },
         { header: 'Service', accessor: row => row.incident?.service?.name ?? '' },
-        { header: 'Message', accessor: 'message' },
+        { header: 'Message', accessor: row => formatScheduledAtTokens(row.message, userTimeZone) },
       ],
       initialEvents
     );
@@ -232,7 +233,9 @@ export default function EventsListTable({
                       </div>
                     </TableCell>
                     <TableCell className={cn(logCellClass, 'max-w-md')}>
-                      <span className="line-clamp-2 text-foreground">{event.message}</span>
+                      <span className="line-clamp-2 text-foreground">
+                        {formatScheduledAtTokens(event.message, userTimeZone)}
+                      </span>
                     </TableCell>
                     <TableCell className={logCellClass}>
                       <MonoId
