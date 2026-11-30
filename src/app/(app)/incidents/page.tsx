@@ -395,6 +395,7 @@ export default async function IncidentsPage({
             incidents={incidents}
             users={users}
             canManageIncidents={permissions.isResponderOrAbove}
+            showExport={permissions.capabilities.includes(CAPABILITIES.INCIDENT_EXPORT)}
             intelligenceBadges={intelligenceBadges}
             emptyState={
               accessContext.mode === 'NONE'

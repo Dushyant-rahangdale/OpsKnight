@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getServerSession } from 'next-auth';
 import { getAuthOptions } from '@/lib/auth';
-import { assertResponderOrAbove, getCurrentAuthorizationActor } from '@/lib/rbac';
+import { assertCapability, getCurrentAuthorizationActor } from '@/lib/rbac';
+import { CAPABILITIES } from '@/lib/authorization';
+import { getAppUrl } from '@/lib/app-url';
 import { incidentReadWhere } from '@/lib/authorization-filters';
 import { buildCsv, type CsvColumn } from '@/lib/csv';
 import {
@@ -21,14 +23,16 @@ export async function GET(req: NextRequest) {
   }
   let readScope;
   try {
-    await assertResponderOrAbove();
+    await assertCapability(CAPABILITIES.INCIDENT_EXPORT);
     // The export covers what the incident list shows this person, not every incident.
     readScope = incidentReadWhere(await getCurrentAuthorizationActor());
   } catch (_error) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
   }
 
-  const { searchParams, origin } = new URL(req.url);
+  const { searchParams } = new URL(req.url);
+  // The configured app URL, not the request host, which is internal behind a proxy.
+  const origin = await getAppUrl();
 
   // Validate and sanitize input parameters to prevent abuse
   const VALID_FORMATS = ['csv', 'xlsx'];
@@ -88,6 +92,10 @@ export async function GET(req: NextRequest) {
       where.teamId = teamId;
     }
   }
+  // Same as the list page: maintenance-held alerts stay out of the default view.
+  if (filter === 'all' && !status) {
+    where.NOT = { status: 'SUPPRESSED', maintenanceWindowId: { not: null } };
+  }
 
   // Limit export to 10,000 incidents to prevent memory exhaustion
   // For larger exports, use pagination or streaming
@@ -95,8 +103,8 @@ export async function GET(req: NextRequest) {
   const incidents = await prisma.incident.findMany({
     where: { AND: [readScope, where] },
     include: {
-      service: true,
-      assignee: true,
+      service: { select: { id: true, name: true } },
+      assignee: { select: { name: true, email: true } },
     },
     orderBy: { createdAt: 'desc' },
     take: MAX_EXPORT_LIMIT,
