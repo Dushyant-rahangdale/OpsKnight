@@ -62,6 +62,7 @@ export default function IncidentNotes({
   const [loadedNotes, setLoadedNotes] = useState<Note[]>(notes);
   const [prevNotes, setPrevNotes] = useState<Note[]>(notes);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [loadOlderError, setLoadOlderError] = useState<string | null>(null);
 
   const [noteContent, setNoteContent] = useState('');
   const [isPreview, setIsPreview] = useState(false);
@@ -82,6 +83,7 @@ export default function IncidentNotes({
   const handleLoadOlderNotes = async () => {
     if (!incidentId || isLoadingMore || loadedNotes.length === 0) return;
     setIsLoadingMore(true);
+    setLoadOlderError(null);
     try {
       const oldestNote = loadedNotes[loadedNotes.length - 1];
       const older = await loadOlderIncidentNotes(
@@ -97,6 +99,7 @@ export default function IncidentNotes({
       }
     } catch (err) {
       console.error('Failed to load older notes', err);
+      setLoadOlderError('Older notes could not be loaded. Try again.');
     } finally {
       setIsLoadingMore(false);
     }
@@ -477,6 +480,11 @@ export default function IncidentNotes({
                 `Load older notes (${loadedNotes.length} of ${totalNotesCount})`
               )}
             </Button>
+            {loadOlderError && (
+              <p role="alert" className="mt-2 text-xs text-destructive">
+                {loadOlderError}
+              </p>
+            )}
           </div>
         )}
       </div>
