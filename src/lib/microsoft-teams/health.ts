@@ -77,7 +77,8 @@ export async function getMicrosoftTeamsHealth(options?: {
         select: { createdAt: true, errorMsg: true, status: true },
       } as never);
       if (last) {
-        if (last.status === 'SENT') lastSuccessAt = last.createdAt.toISOString();
+        if (last.status === 'SENT' || last.status === 'DELIVERED')
+          lastSuccessAt = last.createdAt.toISOString();
         else if (last.status === 'FAILED') {
           lastErrorAt = last.createdAt.toISOString();
           lastErrorMessage = last.errorMsg?.slice(0, 400) ?? null;
