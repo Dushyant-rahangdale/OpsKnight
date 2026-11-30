@@ -142,7 +142,8 @@ type ContextData = {
 };
 
 const formSchema = z.object({
-  title: z.string().min(5, { message: 'Title must be at least 5 characters.' }).max(255),
+  // Same lower bound as templates and the API, so a short template title can still be submitted.
+  title: z.string().trim().min(1, { message: 'Please enter an incident title.' }).max(255),
   description: z.string().optional(),
   serviceId: z
     .string({ required_error: 'Please select an affected service.' })
@@ -448,6 +449,7 @@ function CreateIncidentModalContent({
 
   const resetForm = useCallback(() => {
     userOverrodeVisibility.current = false;
+    setCustomFieldValues({});
     form.reset({
       title: '',
       description: '',
@@ -463,14 +465,20 @@ function CreateIncidentModalContent({
   const applyTemplate = useCallback(
     (template: Template) => {
       userOverrodeVisibility.current = false;
+      setCustomFieldValues({});
+      // A default service outside this user's list cannot be submitted; leave it unset (as mobile does).
+      const templateServiceId = template.defaultService?.id || '';
+      const serviceId = contextServicesRef.current.some(s => s.id === templateServiceId)
+        ? templateServiceId
+        : '';
       form.reset({
         title: template.title,
         description: template.descriptionText || '',
-        serviceId: template.defaultService?.id || '',
+        serviceId,
         urgency: template.defaultUrgency,
         priority: template.defaultPriority || '',
         assigneeId: 'unassigned',
-        visibility: serviceDefaultVisibility(template.defaultService?.id || ''),
+        visibility: serviceDefaultVisibility(serviceId),
         dedupKey: '',
       });
     },

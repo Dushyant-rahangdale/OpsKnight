@@ -175,6 +175,49 @@ describe('CreateIncidentModal', () => {
     });
   });
 
+  it('submits a template whose title is shorter than five characters', async () => {
+    mockOpenOptions = { templateId: 'tpl-short' };
+    mockGetIncidentCreationContext.mockResolvedValueOnce({
+      ...mockContextData,
+      templates: [{ ...mockContextData.templates[0], id: 'tpl-short', title: 'DB' }],
+    });
+    render(<CreateIncidentModal />);
+    await waitFor(() =>
+      expect(
+        (screen.getByPlaceholderText(/Primary database connection pool exhausted/i) as HTMLInputElement)
+          .value
+      ).toBe('DB')
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /^create incident$/i }));
+    await waitFor(() => {
+      expect(mockCreateIncident).toHaveBeenCalled();
+      expect((mockCreateIncident.mock.calls[0][0] as FormData).get('title')).toBe('DB');
+    });
+  });
+
+  it('leaves the service unset when the template default is outside the user list', async () => {
+    mockOpenOptions = { templateId: 'tpl-hidden' };
+    mockGetIncidentCreationContext.mockResolvedValueOnce({
+      ...mockContextData,
+      templates: [
+        {
+          ...mockContextData.templates[0],
+          id: 'tpl-hidden',
+          defaultService: { id: 'srv-hidden', name: 'Other team service' },
+        },
+      ],
+    });
+    render(<CreateIncidentModal />);
+    fireEvent.click(await screen.findByRole('button', { name: /^create incident$/i }));
+    await waitFor(() =>
+      expect(mockToastWarning).toHaveBeenCalledWith(
+        'Please select an affected service.',
+        expect.anything()
+      )
+    );
+    expect(mockCreateIncident).not.toHaveBeenCalled();
+  });
+
   it('allows selecting urgency and priority', async () => {
     render(<CreateIncidentModal />);
 
