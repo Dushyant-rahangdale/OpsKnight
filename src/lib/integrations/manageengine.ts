@@ -255,9 +255,11 @@ function firstManageEngineString(...values: unknown[]): string | undefined {
 }
 
 function tokenize(text: string): string[] {
+  // "Not Available" becomes "unavailable" (down), so a negated healthy word never reads as clear.
   return text
     .toLowerCase()
     .trim()
+    .replace(/\b(?:not|no)[\s_-]+(?=[a-z])/g, 'un')
     .split(/[\s_\-.:,;/|()[\]]+/)
     .filter(Boolean);
 }
