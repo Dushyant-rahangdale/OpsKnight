@@ -15,6 +15,7 @@ import { normalizeIncidentStatus } from '@/lib/incidents-query';
 import { incidentReadWhere, serviceReadWhere } from '@/lib/authorization-filters';
 import { getRequestActorContext } from '@/lib/request-actor-context';
 import { requirePageAccess } from '@/lib/access/server';
+import { parsePageParam } from '@/lib/pagination-parser';
 
 export const dynamic = 'force-dynamic';
 
@@ -77,7 +78,7 @@ export default async function MobileIncidentsPage(props: {
   const createdBefore = searchParams?.createdBefore
     ? new Date(searchParams.createdBefore)
     : undefined;
-  const page = Math.max(1, Number.parseInt(searchParams?.page || '1', 10) || 1);
+  const requestedPage = parsePageParam(searchParams?.page);
 
   const selectedWhere: Prisma.IncidentWhereInput = {};
   if (query) selectedWhere.title = { contains: query, mode: 'insensitive' };
@@ -125,6 +126,9 @@ export default async function MobileIncidentsPage(props: {
       select: { id: true, name: true },
     }),
   ]);
+
+  // Past-the-end pages fall back to the last page instead of an empty list.
+  const page = Math.min(requestedPage, Math.max(1, Math.ceil(totalCount / PAGE_SIZE)));
 
   type IncidentItem = React.ComponentProps<typeof MobileIncidentList>['incidents'][number];
   let incidents: IncidentItem[] = [];
