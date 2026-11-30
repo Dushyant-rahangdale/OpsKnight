@@ -1083,7 +1083,11 @@ async function applyEvent(
           classificationUrgencyRule: classification.urgencyProvenance.rule,
           classificationUrgencyScope: classification.urgencyProvenance.scope,
           ...(() => {
-            const next = deriveNewIncidentSlaTransition(newSla, incidentCreatedAt);
+            const next = deriveNewIncidentSlaTransition(
+              newSla,
+              incidentCreatedAt,
+              suppressed ? incidentCreatedAt : null
+            );
             return { nextSlaTransitionAt: next?.at, nextSlaTransitionKind: next?.kind };
           })(),
           createdAt: incidentCreatedAt,

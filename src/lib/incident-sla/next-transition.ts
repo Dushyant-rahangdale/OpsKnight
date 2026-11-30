@@ -54,6 +54,9 @@ export async function getNextIncidentSlaTransitionAt(now = new Date()): Promise<
     for (const incident of incidents) {
       const canonical = deriveNextSlaTransition(incident, now);
       const storedAt = incident.nextSlaTransitionAt;
+      // A hint that is already due is waiting for the monitor (counted in the `due` gauge);
+      // comparing it with the next future transition would reset certification for no fault.
+      if (storedAt && storedAt <= now) continue;
       const reason = compareSlaTransitionHint(canonical, storedAt, incident.nextSlaTransitionKind);
       if (reason) {
         mismatches += 1;
@@ -105,18 +108,20 @@ export function deriveNextSlaTransition(
   return candidates.sort((a, b) => a.at.getTime() - b.at.getTime())[0] ?? null;
 }
 
+/** `pausedAt` is set when the incident is created already paused (SUPPRESSED); it then has no hint. */
 export function deriveNewIncidentSlaTransition(
   contract: NewIncidentSlaContract,
-  createdAt: Date
+  createdAt: Date,
+  pausedAt: Date | null = null
 ): NextSlaTransition {
   return deriveNextSlaTransition(
     {
-      status: 'OPEN',
+      status: pausedAt ? 'SUPPRESSED' : 'OPEN',
       createdAt,
       acknowledgedAt: null,
       resolvedAt: null,
       slaPausedMs: 0,
-      slaPauseStartedAt: null,
+      slaPauseStartedAt: pausedAt,
       slaAckElapsedMs: null,
       slaResolveElapsedMs: null,
       slaAckTargetMs: contract.ackTargetMs,
