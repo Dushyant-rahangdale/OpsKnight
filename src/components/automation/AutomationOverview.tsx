@@ -33,6 +33,7 @@ type TraceDetailShape = {
   fallbackReason?: string;
   error?: string;
   result?: { matchedRule?: { name: string }; outcome?: { type?: string } };
+  candidate?: { shadowDifferent?: boolean };
 };
 
 function Panel({
@@ -103,9 +104,13 @@ export const AutomationOverview = memo(function AutomationOverview({
   const filterId = useId();
   const differences = useMemo(
     () =>
-      data.traces.filter(
-        trace => trace.mode === 'SHADOW' && (trace.detail as TraceDetailShape).shadowDifferent
-      ),
+      data.traces.filter(trace => {
+        const detail = trace.detail as TraceDetailShape;
+        // A LIVE evaluation can still carry a Shadow candidate whose decision differs.
+        return (
+          (trace.mode === 'SHADOW' && detail.shadowDifferent) || !!detail.candidate?.shadowDifferent
+        );
+      }),
     [data.traces]
   );
   const visibleTraces = useMemo(
@@ -115,7 +120,8 @@ export const AutomationOverview = memo(function AutomationOverview({
         return (
           traceFilter === 'ALL' ||
           (traceFilter === 'ERROR'
-            ? !!detail.fallbackReason || !!detail.error
+            ? // The trace column survives redaction; detail fields do not.
+              !!trace.fallbackReason || !!detail.fallbackReason || !!detail.error
             : detail.result?.outcome?.type === traceFilter)
         );
       }),

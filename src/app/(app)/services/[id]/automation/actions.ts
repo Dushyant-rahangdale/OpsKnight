@@ -119,6 +119,20 @@ const actionSchema = z.discriminatedUnion('action', [
     })
     .strict(),
 ]);
+/** Only the "did it differ" booleans survive redaction, so the overview can still list diffs. */
+function redactedDiffFlags(detail: unknown) {
+  const record =
+    detail && typeof detail === 'object' && !Array.isArray(detail)
+      ? (detail as { shadowDifferent?: unknown; candidate?: { shadowDifferent?: unknown } | null })
+      : {};
+  return {
+    shadowDifferent: !!record.shadowDifferent,
+    ...(record.candidate
+      ? { candidate: { shadowDifferent: !!record.candidate.shadowDifferent } }
+      : {}),
+  };
+}
+
 export async function automationAction(raw: unknown) {
   try {
     assertAutomationPayloadSize(raw);
@@ -582,13 +596,7 @@ export async function getAutomationArea(
           ...trace,
           detail: {
             redacted: true,
-            shadowDifferent: !!(
-              trace.detail &&
-              typeof trace.detail === 'object' &&
-              !Array.isArray(trace.detail) &&
-              'shadowDifferent' in trace.detail &&
-              trace.detail.shadowDifferent
-            ),
+            ...redactedDiffFlags(trace.detail),
           },
         })),
     policies,
