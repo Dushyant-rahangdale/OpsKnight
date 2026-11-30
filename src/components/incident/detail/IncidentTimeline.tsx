@@ -327,6 +327,7 @@ export default function IncidentTimeline({
   const [loadedNotifications, setLoadedNotifications] =
     useState<IncidentTimelineNotification[]>(notifications);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [loadOlderError, setLoadOlderError] = useState<string | null>(null);
   const [hasExhaustedOlder, setHasExhaustedOlder] = useState(false);
 
   useEffect(() => {
@@ -422,6 +423,7 @@ export default function IncidentTimeline({
     if (!oldestEventDate && !oldestNoteDate && !oldestNotifDate) return;
 
     setIsLoadingMore(true);
+    setLoadOlderError(null);
     try {
       const older = await loadOlderIncidentTimelineActivity(incidentId, {
         eventCursor:
@@ -481,6 +483,7 @@ export default function IncidentTimeline({
       }
     } catch (err) {
       console.error('Failed to load older activity', err);
+      setLoadOlderError('Older activity could not be loaded. Try again.');
     } finally {
       setIsLoadingMore(false);
     }
@@ -1219,6 +1222,11 @@ export default function IncidentTimeline({
               <span>Load older activity</span>
             )}
           </Button>
+          {loadOlderError && (
+            <p role="alert" className="text-destructive">
+              {loadOlderError}
+            </p>
+          )}
         </div>
       )}
     </div>
