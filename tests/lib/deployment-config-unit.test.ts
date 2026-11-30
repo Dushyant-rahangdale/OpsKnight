@@ -153,6 +153,9 @@ describe('deployment configuration invariants', () => {
       /MIGRATION_SUCCESS[\s\S]*install_status_platform_indexes[\s\S]*Starting application/
     );
     expect(entrypoint).toContain('Refusing to start without required indexes');
+    expect(entrypoint).toContain(
+      'DATABASE_URL targets PgBouncer and DIRECT_DATABASE_URL is not set'
+    );
     // The optional SLA scheduler index is installed (non-fatally) before the runtime URL is restored.
     expect(entrypoint).toMatch(
       /\n\s*if ! install_sla_scheduler_index; then[\s\S]*export DATABASE_URL="\$RUNTIME_DATABASE_URL"/
