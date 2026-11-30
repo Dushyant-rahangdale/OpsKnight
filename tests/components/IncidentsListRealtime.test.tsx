@@ -23,6 +23,7 @@ vi.mock('@/app/(app)/incidents/bulk-actions', () => ({}));
 
 import IncidentsListTable, {
   matchesRealtimeFilter,
+  statusChangeToast,
 } from '@/components/incident/IncidentsListTable';
 
 const existing: IncidentListItem = {
@@ -396,5 +397,13 @@ describe('IncidentsListTable realtime projection', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('words status toasts by the action taken', () => {
+    expect(statusChangeToast('OPEN', 'ACKNOWLEDGED')).toBe('Incident unacknowledged');
+    expect(statusChangeToast('OPEN', 'SNOOZED')).toBe('Incident unsnoozed');
+    expect(statusChangeToast('OPEN', 'SUPPRESSED')).toBe('Incident unsuppressed');
+    expect(statusChangeToast('OPEN', 'RESOLVED')).toBe('Incident reopened');
+    expect(statusChangeToast('ACKNOWLEDGED', 'OPEN')).toBe('Incident acknowledged');
   });
 });
