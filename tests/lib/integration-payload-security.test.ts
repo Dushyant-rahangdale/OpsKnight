@@ -139,4 +139,13 @@ describe('shared integration credential filtering', () => {
       'password'
     );
   });
+
+  it('bounds nesting depth so a deeply nested body cannot overflow the stack', () => {
+    const depth = 200_000;
+    const nested = JSON.parse('['.repeat(depth) + ']'.repeat(depth));
+    const safe = sanitizeProviderData({ details: nested });
+    // The stored envelope is later stringified and digested recursively.
+    expect(() => JSON.stringify(safe)).not.toThrow();
+    expect(JSON.stringify(safe)).toContain('[TRUNCATED]');
+  });
 });
