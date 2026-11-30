@@ -50,7 +50,8 @@ export async function getSlackSigningSecret(): Promise<string | null> {
 
   try {
     const config = await prisma.slackOAuthConfig.findFirst({
-      where: { NOT: { signingSecret: null } },
+      // A disabled Slack config must stop inbound processing too, not just new installs.
+      where: { enabled: true, NOT: { signingSecret: null } },
       orderBy: { updatedAt: 'desc' },
       select: { signingSecret: true },
     });

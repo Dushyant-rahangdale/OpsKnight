@@ -72,6 +72,10 @@ describe('Slack signature verification', () => {
 
       await expect(getSlackSigningSecret()).resolves.toBe(SECRET);
       expect(decrypt).toHaveBeenCalledWith('encrypted_blob');
+      // Only an enabled config verifies inbound requests: disabling Slack stops processing.
+      expect(vi.mocked(prisma.slackOAuthConfig.findFirst).mock.calls[0]?.[0]?.where).toMatchObject({
+        enabled: true,
+      });
     });
 
     it('returns null when decryption fails rather than throwing', async () => {
