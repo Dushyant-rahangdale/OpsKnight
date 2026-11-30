@@ -7,6 +7,8 @@ import { AppError } from '@/lib/errors';
 import { emitAuditEvent } from '@/lib/audit';
 import { runSerializableTransaction } from '@/lib/db-utils';
 import { authorizationActorFromUser } from '@/lib/authorization-actors';
+import { effectiveAccessSelect } from '@/lib/access/effective';
+import { getAccessControlSettings } from '@/lib/access/settings';
 import {
   authorize,
   AUTHORIZATION_ACTIONS,
@@ -166,6 +168,7 @@ async function currentActor(db: Prisma.TransactionClient, payload: Payload) {
       ? actor
       : null;
   }
+  await getAccessControlSettings();
   const key = await db.apiKey.findFirst({
     where: {
       id: payload.apiClientId,
@@ -180,6 +183,8 @@ async function currentActor(db: Prisma.TransactionClient, payload: Payload) {
           role: true,
           status: true,
           teamMemberships: { select: { teamId: true } },
+          // Same effective role as the request path, or the context hash never matches for custom roles.
+          ...effectiveAccessSelect(),
         },
       },
     },
@@ -255,6 +260,10 @@ export async function processObjectiveEvaluation(jobId: string, claimToken?: str
         })
       : null;
     const permitted = !!(stillActor && stillVisible && evaluated);
+    const version = await tx.serviceObjective.findUnique({
+      where: { id: payload.versionId },
+      select: { serviceId: true },
+    });
     const receipt: NonNullable<Payload['receipt']> = {
       outcome: permitted ? 'EVALUATED' : 'ACCESS_REVOKED',
       completedAt: new Date().toISOString(),
@@ -269,7 +278,10 @@ export async function processObjectiveEvaluation(jobId: string, claimToken?: str
         action: 'service_objective.evaluation.completed',
         source: 'API',
         actor: permitted ? { type: 'USER', id: payload.actorId } : { type: 'SYSTEM' },
-        target: { type: 'SYSTEM_CONFIG', id: payload.lineageId },
+        // Same target as the request event, so filtering audit by service finds both.
+        target: version?.serviceId
+          ? { type: 'SERVICE', id: version.serviceId }
+          : { type: 'SYSTEM_CONFIG', id: payload.lineageId },
         metadata: {
           jobId,
           lineageId: payload.lineageId,
