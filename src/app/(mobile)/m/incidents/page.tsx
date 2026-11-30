@@ -244,7 +244,11 @@ export default async function MobileIncidentsPage(props: {
     status ||
     assignee ||
     serviceId ||
-    urgency
+    urgency ||
+    // Date filters count too, or a filtered empty list reads as "No incidents yet".
+    (resolvedAfter && !Number.isNaN(resolvedAfter.getTime())) ||
+    (createdAfter && !Number.isNaN(createdAfter.getTime())) ||
+    (createdBefore && !Number.isNaN(createdBefore.getTime()))
   );
 
   return (
