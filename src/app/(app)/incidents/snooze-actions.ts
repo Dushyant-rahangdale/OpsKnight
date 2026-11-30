@@ -4,7 +4,6 @@ import { revalidatePath } from 'next/cache';
 import { assertResponderOrAbove, getCurrentUser } from '@/lib/rbac';
 import { getUserTimeZone, formatDateTime } from '@/lib/timezone';
 import { logger } from '@/lib/logger';
-import { processAutoUnsnoozeInternal } from '@/lib/unsnooze';
 import { executeIncidentLifecycleCommand } from '@/lib/incidents/lifecycle';
 
 export async function snoozeIncidentWithDuration(
@@ -52,14 +51,4 @@ export async function snoozeIncidentWithDuration(
     });
     throw error;
   }
-}
-
-export async function processAutoUnsnooze() {
-  try {
-    await assertResponderOrAbove();
-  } catch (error) {
-    throw new Error(error instanceof Error ? error.message : 'Unauthorized');
-  }
-
-  return processAutoUnsnoozeInternal();
 }
