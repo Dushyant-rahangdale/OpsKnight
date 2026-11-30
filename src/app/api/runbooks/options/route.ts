@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma';
 import { CAPABILITIES } from '@/lib/authorization';
 import { assertCapability } from '@/lib/rbac';
 import { jsonError, jsonOk } from '@/lib/api-response';
+import { isAppError } from '@/lib/errors/app-error';
 
 const schema = z
   .object({
@@ -14,6 +15,16 @@ const schema = z
   .strict();
 
 export async function GET(request: NextRequest) {
+  try {
+    return await listOptions(request);
+  } catch (error) {
+    // assertCapability throws AuthorizationError; answer 401/403 instead of an unhandled 500.
+    if (isAppError(error)) return jsonError(error);
+    throw error;
+  }
+}
+
+async function listOptions(request: NextRequest) {
   await assertCapability(CAPABILITIES.RUNBOOK_READ_ALL);
   const parsed = schema.safeParse(Object.fromEntries(request.nextUrl.searchParams));
   if (!parsed.success) return jsonError('Invalid search', 400);
