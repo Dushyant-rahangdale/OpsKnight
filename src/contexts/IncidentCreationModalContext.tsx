@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 
 type OpenOptions = {
   serviceId?: string;
@@ -32,6 +32,19 @@ export function IncidentCreationModalProvider({ children }: { children: React.Re
     setOpenOptions(options || null);
     setIsOpen(true);
   }, []);
+
+  // Deep link from /incidents/create?template=&serviceId=: open once, then drop the params.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('create') !== '1') return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the URL is only readable on the client after mount
+    openCreateIncident({
+      templateId: url.searchParams.get('createTemplateId') ?? undefined,
+      serviceId: url.searchParams.get('createServiceId') ?? undefined,
+    });
+    ['create', 'createTemplateId', 'createServiceId'].forEach(key => url.searchParams.delete(key));
+    window.history.replaceState(window.history.state, '', url);
+  }, [openCreateIncident]);
 
   const closeCreateIncident = useCallback(() => {
     setIsOpen(false);

@@ -13,10 +13,10 @@ export default async function CreateIncidentPage({
   await getUserPermissions();
 
   const params = await searchParams;
-  const targetParams = new URLSearchParams();
-  if (params.template) targetParams.set('template', params.template);
-  if (params.serviceId) targetParams.set('serviceId', params.serviceId);
+  // The incident list opens the create modal from these (see IncidentCreationModalProvider).
+  const targetParams = new URLSearchParams({ create: '1' });
+  if (params.template) targetParams.set('createTemplateId', params.template);
+  if (params.serviceId) targetParams.set('createServiceId', params.serviceId);
 
-  const queryString = targetParams.toString();
-  redirect(queryString ? `/incidents?${queryString}` : '/incidents');
+  redirect(`/incidents?${targetParams.toString()}`);
 }
