@@ -22,7 +22,7 @@ vi.mock('@/lib/toast', () => ({
 
 /** Healthy checks are compact rows; open one to see its full card. */
 const expandRow = (label: string) =>
-  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${label}`) }));
+  fireEvent.click(screen.getByRole('button', { name: name => name.startsWith(label) }));
 
 const mockReport: AdminHealthReport = {
   generatedAt: '2026-09-02T12:00:00.000Z',
