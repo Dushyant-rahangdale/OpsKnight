@@ -15,25 +15,28 @@ function tokenize(text: string): string[] {
   return text
     .toLowerCase()
     .trim()
-    .split(/[\s_\-.:,;/|]+/);
-}
-
-function matchesKeyword(text: string, keywords: string[]): boolean {
-  const normalized = text.toLowerCase().trim();
-  const tokens = tokenize(text);
-  return keywords.some(key => {
-    // For short tokens (<= 3 chars like 'up', 'ok', 'ack', 'err'), require exact token match
-    if (key.length <= 3) {
-      return tokens.includes(key) || normalized === key;
-    }
-    return normalized.includes(key) || tokens.includes(key);
-  });
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
 }
 
 /**
- * Lifecycle-word match: short values need an exact token, longer ones may sit
- * inside a token ('recovery', 'auto_resolved') unless negated, so 'broken'
- * never matches 'ok' and 'unresolved'/'unacknowledged' never match at all.
+ * Whole-word match: keys of up to 4 characters ('ok', 'err', 'page', 'down') need an exact token;
+ * longer keys may also start a token ('errors', 'warnings'), so 'homepage-latency' is not 'page'.
+ */
+function matchesKeyword(text: string, keywords: string[]): boolean {
+  const normalized = text.toLowerCase().trim();
+  const tokens = tokenize(text);
+  return keywords.some(
+    key =>
+      normalized === key ||
+      tokens.some(token => token === key || (key.length > 4 && token.startsWith(key)))
+  );
+}
+
+/**
+ * Lifecycle-word match: short values need an exact token, longer ones may start
+ * a token ('recovery', 'resolved') unless negated, so 'broken' never matches 'ok',
+ * 'disclosed' never matches 'close' and 'unresolved'/'unacknowledged' never match.
  */
 export function matchesActionValue(text: string, values: string[]): boolean {
   const normalized = text.toLowerCase().trim();
@@ -45,9 +48,7 @@ export function matchesActionValue(text: string, values: string[]): boolean {
     if (normalized === value) return true;
     return tokens.some(
       (token, i) =>
-        !negated(i) &&
-        (token === value ||
-          (value.length > 3 && token.includes(value) && !/^(un|non|not)/.test(token)))
+        !negated(i) && (token === value || (value.length > 3 && token.startsWith(value)))
     );
   });
 }

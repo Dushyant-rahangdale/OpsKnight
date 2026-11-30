@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeEventAction } from '@/lib/integrations/normalization';
+import { normalizeEventAction, normalizeSeverity } from '@/lib/integrations/normalization';
 import { transformDynatraceToEvent } from '@/lib/integrations/dynatrace';
 import { transformAppDynamicsToEvent } from '@/lib/integrations/appdynamics';
 import { transformSplunkObservabilityToEvent } from '@/lib/integrations/splunk-observability';
@@ -44,6 +44,21 @@ describe('normalizeEventAction negation', () => {
     expect(normalizeEventAction('unacknowledged')).toBe('trigger');
     expect(normalizeEventAction('Recovered')).toBe('resolve');
     expect(normalizeEventAction('incident.resolved')).toBe('resolve');
+  });
+
+  it('matches lifecycle words at a word start, not inside other words', () => {
+    expect(normalizeEventAction('disclosed')).toBe('trigger');
+    expect(normalizeEventAction('[RECOVERY]')).toBe('resolve');
+  });
+});
+
+describe('normalizeSeverity whole words', () => {
+  it('does not read severity keywords out of other words', () => {
+    expect(normalizeSeverity('homepage-latency')).toBe('warning');
+    expect(normalizeSeverity('downstream-lag')).toBe('warning');
+    expect(normalizeSeverity('service down')).toBe('critical');
+    expect(normalizeSeverity('[CRITICAL]')).toBe('critical');
+    expect(normalizeSeverity('errors')).toBe('error');
   });
 });
 
