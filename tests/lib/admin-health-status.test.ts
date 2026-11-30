@@ -299,6 +299,7 @@ describe('report verdicts', () => {
     expect(ids).toEqual(CHECK_ORDER);
     expect(report.overall).toBe('unhealthy');
     expect(report.checks.find(check => check.id === 'jobs')?.summary).toContain('Not checked');
+    expect(report.checks.find(check => check.id === 'jobs')?.blockedBy).toBe('database');
     expect(report.knownSignalPercent).toBeLessThan(50);
   });
 

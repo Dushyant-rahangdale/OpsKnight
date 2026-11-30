@@ -88,6 +88,8 @@ export type AdminHealthCheck = {
   impact?: string;
   /** False for informative signals that are not expected on every deployment role. */
   required?: boolean;
+  /** Set when the check was not run because a check it depends on failed. */
+  blockedBy?: string;
 };
 
 export type HealthHistorySample = {
@@ -1817,6 +1819,7 @@ async function collectAdminHealthUncached(): Promise<AdminHealthReport> {
       checks.push({
         ...skipped,
         status: 'unknown',
+        blockedBy: 'database',
         summary: 'Not checked: PostgreSQL is unavailable.',
         details: [
           'This signal is read from the database; it is re-checked once PostgreSQL responds.',

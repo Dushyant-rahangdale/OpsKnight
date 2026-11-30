@@ -44,6 +44,18 @@ Treat a green page as a point-in-time signal, not proof that delivery and paging
 workflows are healthy end to end. Each check declares its scope: cluster-wide
 database state, an external dependency, or only the replica serving the page.
 
+## Read the page
+
+- The header shows the health score, how many checks need attention, and how
+  many pass.
+- **Needs attention** lists failing checks, and required checks that could not
+  be read, as full cards with their fix, worst first. Checks skipped because
+  PostgreSQL is down are one line under the database card instead of separate
+  cards.
+- **All checks** lists every check as a row grouped by area, with its key
+  figure. Select a row to open its details, diagnostics, and re-test. The
+  **Event ingestion** row also opens the ingestion queue controls.
+
 ## Interpret statuses
 
 - **Healthy**: the observed condition is within the check's current threshold.
@@ -120,7 +132,7 @@ the periods that were read.
 - **Event ingestion** reads the durable queue of accepted events. Any event that
   failed permanently (a dead letter) marks the check unhealthy, because later
   events for the same alert, such as its resolve, wait behind it until you
-  replay or archive it from the ingestion panel on this page. An event that has
+  replay or archive it from the ingestion controls under the **Event ingestion** check. An event that has
   waited more than five minutes degrades the check. An event for a service that
   no longer exists is dead-lettered at once rather than retried ten times.
 - **Inbound integrations** uses process-local adapter metrics. Those counters
