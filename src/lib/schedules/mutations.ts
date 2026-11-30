@@ -40,16 +40,21 @@ function overrideConflictError(details: Record<string, unknown>) {
   });
 }
 
+function errorCode(error: unknown): string | undefined {
+  return error && typeof error === 'object' && 'code' in error
+    ? String((error as { code: unknown }).code)
+    : undefined;
+}
+
+/** A unique-index violation: the row really does duplicate an existing one. */
 function isScheduleConflictError(error: unknown): boolean {
-  if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    return error.code === 'P2002' || error.code === 'P2034';
-  }
-  if (error && typeof error === 'object' && 'code' in error) {
-    const code = String((error as { code: unknown }).code);
-    if (code === 'P2002' || code === 'P2034' || code === '40001' || code === '40P01') {
-      return true;
-    }
-  }
+  return errorCode(error) === 'P2002';
+}
+
+/** Contention (serialization failure, deadlock, retries exhausted): retryable, not a real conflict. */
+function isTransientScheduleError(error: unknown): boolean {
+  const code = errorCode(error);
+  if (code === 'P2034' || code === '40001' || code === '40P01') return true;
   if (error instanceof Error) {
     const msg = error.message;
     return (
@@ -60,6 +65,10 @@ function isScheduleConflictError(error: unknown): boolean {
     );
   }
   return false;
+}
+
+function transientScheduleError(error: unknown) {
+  return new AppError({ code: 'TRANSIENT_CONFLICT', cause: error });
 }
 
 async function requireActiveResponder(
@@ -178,6 +187,7 @@ export async function addScheduleLayerUser(
   } catch (error) {
     // The outer transaction owns serialization retries when a client is supplied.
     if (client) throw error;
+    if (isTransientScheduleError(error)) throw transientScheduleError(error);
     if (isScheduleConflictError(error)) {
       throw new AppError({
         code: 'SCHEDULE_LAYER_USER_DUPLICATE',
@@ -417,6 +427,7 @@ export async function createScheduleOverrideMutation(
       return created;
     });
   } catch (error) {
+    if (isTransientScheduleError(error)) throw transientScheduleError(error);
     if (isScheduleConflictError(error)) {
       throw overrideConflictError({
         scheduleId: input.scheduleId,
