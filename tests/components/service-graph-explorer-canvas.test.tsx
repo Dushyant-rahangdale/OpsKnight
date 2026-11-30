@@ -141,6 +141,15 @@ describe('ServiceGraphExplorer canvas wiring', () => {
     );
   });
 
+  it('applies a typed search after a pause, not on every keystroke', async () => {
+    renderExplorer();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search services' }), {
+      target: { value: 'Web' },
+    });
+    expect(screen.queryByText(/highlighted/)).toBeNull();
+    expect(await screen.findByText(/highlighted/)).toBeInTheDocument();
+  });
+
   it('collapses business services, and a relation picked in the panel unfolds and selects it', async () => {
     renderExplorer();
     // The collapse toggle lives in the Filters popover now, not on the page.

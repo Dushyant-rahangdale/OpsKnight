@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   useTransition,
+  type CSSProperties,
   type ReactNode,
 } from 'react';
 import dynamic from 'next/dynamic';
@@ -250,6 +251,36 @@ export default function ServiceGraphExplorer({
   }, [graph]);
 
   const [query, setQuery] = useState(initial.q);
+  // Typing updates a local draft; the committed query (which re-filters, rewrites the URL and can
+  // re-fit the canvas) follows 200 ms after the last keystroke. A change that did not come from
+  // typing (a saved view, Clear filters) replaces the draft.
+  const [draft, setDraft] = useState(initial.q);
+  const committed = useRef(initial.q);
+  useEffect(() => {
+    if (query === committed.current) return;
+    committed.current = query;
+    setDraft(query);
+  }, [query]);
+  useEffect(() => {
+    if (draft === committed.current) return;
+    const timer = setTimeout(() => {
+      committed.current = draft;
+      setQuery(draft);
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [draft]);
+  // The detail panel starts below the controls even when they wrap onto a second row.
+  const barRef = useRef<HTMLDivElement>(null);
+  const [barBottom, setBarBottom] = useState(60);
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar || typeof ResizeObserver === 'undefined') return;
+    const measure = () => setBarBottom(Math.ceil(bar.getBoundingClientRect().height) + 12);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
   const [filterMode, setFilterMode] = useState(!!initial.filterMode);
   const [teamId, setTeamId] = useState(initial.team);
   const [tier, setTier] = useState(initial.tier ?? '');
@@ -927,7 +958,10 @@ export default function ServiceGraphExplorer({
             : 'relative shrink-0 px-4 pt-3'
         )}
       >
-        <div className="pointer-events-none flex flex-wrap items-start justify-between gap-2">
+        <div
+          ref={barRef}
+          className="pointer-events-none flex flex-wrap items-start justify-between gap-2"
+        >
           <div className="pointer-events-auto flex min-w-0 flex-wrap items-center gap-2 rounded-lg border bg-card/90 p-1.5 shadow-md backdrop-blur">
             <h1 className="flex items-center gap-1.5 pl-2 pr-1 text-sm font-semibold">
               <Network className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
@@ -943,8 +977,8 @@ export default function ServiceGraphExplorer({
                 aria-hidden="true"
               />
               <Input
-                value={query}
-                onChange={event => setQuery(event.target.value)}
+                value={draft}
+                onChange={event => setDraft(event.target.value)}
                 placeholder="Search services…"
                 aria-label="Search services"
                 className="h-8 w-44 pl-8 text-sm sm:w-56"
@@ -1166,7 +1200,10 @@ export default function ServiceGraphExplorer({
         </div>
       )}
       {selected && (
-        <div className="lg:absolute lg:bottom-3 lg:right-3 lg:top-[4.5rem] lg:z-20 lg:flex lg:w-80">
+        <div
+          className="lg:absolute lg:bottom-3 lg:right-3 lg:top-(--graph-bar-bottom) lg:z-20 lg:flex lg:w-80"
+          style={{ '--graph-bar-bottom': `${barBottom + 12}px` } as CSSProperties}
+        >
           <GraphSidePanel
             item={selected}
             dependsOn={relations.dependsOn}
