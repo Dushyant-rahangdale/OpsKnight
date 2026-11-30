@@ -125,4 +125,21 @@ describe('Icinga 2 Integration', () => {
       expect(event.payload.custom_details.comment).toBe('WAL sync in progress');
     });
   });
+
+  it('accepts numeric host and service states from custom scripts', () => {
+    const payload = {
+      notification_type: 'PROBLEM',
+      host_name: 'web',
+      service_name: 'http',
+      service_state: 2,
+    };
+    expect(validatePayload(IcingaPayloadSchema, payload).success).toBe(true);
+    expect(transformIcingaToEvent(payload).payload.severity).toBe('critical');
+    expect(transformIcingaToEvent({ host_name: 'web', host_state: 0 }).event_action).toBe(
+      'resolve'
+    );
+    expect(transformIcingaToEvent({ host_name: 'web', host_state: 1 }).payload.severity).toBe(
+      'critical'
+    );
+  });
 });

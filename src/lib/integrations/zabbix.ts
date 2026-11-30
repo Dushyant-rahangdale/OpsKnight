@@ -88,8 +88,9 @@ export function transformZabbixToEvent(data: ZabbixPayload): {
     ) || 'Zabbix Alert';
 
   const eventAction = resolveZabbixAction(data);
+  // firstString keeps a numeric 0 (Not classified) and skips blank values.
   const severity = resolveZabbixSeverity(
-    data.event_severity || data.eventSeverity || data.severity
+    firstString(data.event_severity, data.eventSeverity, data.severity)
   );
 
   const host = firstString(

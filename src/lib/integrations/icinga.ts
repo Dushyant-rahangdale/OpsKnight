@@ -7,6 +7,13 @@ function sanitizeKey(val: string): string {
   return val.replace(/\s+/g, '-').toLowerCase().slice(0, 100);
 }
 
+// Icinga's numeric state codes (custom scripts often send $host.state_id$ / $service.state_id$).
+const HOST_STATES = ['UP', 'DOWN', 'UNREACHABLE'];
+const SERVICE_STATES = ['OK', 'WARNING', 'CRITICAL', 'UNKNOWN'];
+function stateName(value: string | undefined, names: string[]): string | undefined {
+  return value !== undefined && /^\d$/.test(value) ? (names[Number(value)] ?? value) : value;
+}
+
 function resolveAction(
   notificationType?: string,
   serviceState?: string,
@@ -72,14 +79,17 @@ export function transformIcingaToEvent(data: IcingaPayload): {
   const notificationType = firstString(data.notification_type, data.notificationType, data.type);
   const hostName =
     firstString(data.host_name, data.hostName, data.host, data.host_display_name) || 'unknown-host';
-  const hostState = firstString(data.host_state, data.hostState);
+  const hostState = stateName(firstString(data.host_state, data.hostState), HOST_STATES);
   const serviceName = firstString(
     data.service_name,
     data.serviceName,
     data.service,
     data.service_display_name
   );
-  const serviceState = firstString(data.service_state, data.serviceState);
+  const serviceState = stateName(
+    firstString(data.service_state, data.serviceState),
+    SERVICE_STATES
+  );
   const output = firstString(
     data.service_output,
     data.serviceOutput,
