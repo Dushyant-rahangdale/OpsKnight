@@ -156,6 +156,7 @@ describe('deployment configuration invariants', () => {
     expect(entrypoint).toContain(
       'DATABASE_URL targets PgBouncer and DIRECT_DATABASE_URL is not set'
     );
+    expect(read('.dockerignore').split('\n')).toContain('.env.*');
     // The optional SLA scheduler index is installed (non-fatally) before the runtime URL is restored.
     expect(entrypoint).toMatch(
       /\n\s*if ! install_sla_scheduler_index; then[\s\S]*export DATABASE_URL="\$RUNTIME_DATABASE_URL"/
