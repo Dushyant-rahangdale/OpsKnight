@@ -36,7 +36,7 @@ service.
 2. Select **Add integration → AppDynamics**, then save the integration.
 3. Copy the webhook URL and integration key shown by OpsKnight.
 4. In AppDynamics, open **Alert & Respond → HTTP Request Templates**, create a template, and set its method to `POST` and content type to JSON.
-5. Paste the complete OpsKnight URL. Build the body with the health-rule/event name, `eventType`, severity, application/entity identity, and a stable violation or event ID; use the same ID for the close event.
+5. Paste the complete OpsKnight URL. Build the body with the health-rule/event name, `eventType`, severity, application/entity identity, and `"incidentId": "${latestEvent.incident.id}"`. The violation (incident) ID stays the same from open to close; the per-event `eventId` does not, so a template that sends only `eventId` leaves the incident open.
 6. Create an HTTP Request action from the template, attach it to the health-rule policy for both open and close events, then start and clear a non-production violation.
 
 Provider console labels can change independently of OpsKnight. Use the webhook
@@ -67,7 +67,7 @@ Correlation contract: **adapter EventPayload.dedup_key**. Recovery contract: **a
 ## Recovery and deduplication
 
 When signature verification runs, the shared handler attempts provider-specific delivery identity before claiming the inbound-delivery fence.
-Incident convergence still depends on the adapter correlation key. Failed
+Incident convergence still depends on the adapter correlation key: `incidentId`, then `eventId`, then `appdynamics-<application>`. Without either ID, every alert for the application merges into one incident. Failed
 deliveries are recorded for operational inspection without exposing secrets.
 ## Limits and testing
 
