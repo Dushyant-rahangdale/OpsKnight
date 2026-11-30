@@ -90,4 +90,31 @@ describe('GET /api/notifications/history', () => {
       })
     );
   });
+
+  it('never passes a negative or fractional limit to Prisma', async () => {
+    await GET(new NextRequest(new URL('http://localhost:3000/api/notifications/history?limit=-5')));
+    expect(prisma.notification.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ take: 50 })
+    );
+    await GET(
+      new NextRequest(new URL('http://localhost:3000/api/notifications/history?limit=7.5'))
+    );
+    expect(prisma.notification.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ take: 7 })
+    );
+  });
+
+  it('filters and counts UNKNOWN rows', async () => {
+    vi.mocked(prisma.notification.groupBy).mockResolvedValue([
+      { status: 'UNKNOWN', _count: { _all: 2 } },
+    ] as never);
+    const res = await GET(
+      new NextRequest(new URL('http://localhost:3000/api/notifications/history?status=UNKNOWN'))
+    );
+    expect(prisma.notification.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ status: 'UNKNOWN' }) })
+    );
+    const body = await res.json();
+    expect(JSON.stringify(body)).toContain('"unknown":2');
+  });
 });

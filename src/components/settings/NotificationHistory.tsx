@@ -585,10 +585,11 @@ export default function NotificationHistory() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="SENT">Delivered (SENT)</SelectItem>
+                <SelectItem value="SENT">Sent or delivered</SelectItem>
                 <SelectItem value="PENDING">Pending (PENDING)</SelectItem>
                 <SelectItem value="FAILED">Failed (FAILED)</SelectItem>
                 <SelectItem value="SKIPPED">Skipped (SKIPPED)</SelectItem>
+                <SelectItem value="UNKNOWN">Outcome unknown (UNKNOWN)</SelectItem>
               </SelectContent>
             </Select>
 
