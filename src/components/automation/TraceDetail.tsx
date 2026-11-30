@@ -132,7 +132,8 @@ export function TraceDetail({ detail }: { detail: unknown }) {
     <div className="mt-3 space-y-4 text-sm">
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="rounded-md border border-border/70 px-3 py-2">
-          <h4 className="text-xs font-medium text-muted-foreground">Current behavior</h4>
+          {/* The no-automation baseline: in LIVE it is not what actually happened. */}
+          <h4 className="text-xs font-medium text-muted-foreground">Without automation</h4>
           <p className="font-medium">
             Priority {trace.actual?.priority ?? 'Unset'} ·{' '}
             {trace.actual?.route === 'SERVICE_DEFAULT'
