@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/app/(app)/settings/service-objectives/actions', () => ({ saveObjective: vi.fn() }));
+const saveObjective = vi.hoisted(() => vi.fn());
+vi.mock('@/app/(app)/settings/service-objectives/actions', () => ({ saveObjective }));
 vi.mock('@/components/runbooks/SearchableRunbookSelect', () => ({
   SearchableRunbookSelect: () => null,
 }));
@@ -51,5 +52,20 @@ describe('ServiceObjectiveForm', () => {
     );
 
     expect(comparatorValue(container)).toBe('LESS_THAN_OR_EQUAL');
+  });
+
+  it('keeps what the admin typed when the server rejects the objective', async () => {
+    saveObjective.mockResolvedValue({ ok: false, message: 'Target is out of range.' });
+    const { container } = render(<ServiceObjectiveForm />);
+    const name = container.querySelector<HTMLInputElement>('input[name="name"]')!;
+    fireEvent.change(name, { target: { value: 'Checkout uptime' } });
+
+    await act(async () => {
+      fireEvent.submit(container.querySelector('form')!);
+    });
+
+    await waitFor(() => expect(saveObjective).toHaveBeenCalledTimes(1));
+    expect((saveObjective.mock.calls[0][1] as FormData).get('name')).toBe('Checkout uptime');
+    expect(name.value).toBe('Checkout uptime');
   });
 });
