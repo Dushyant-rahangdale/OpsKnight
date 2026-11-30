@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import _TimelineEvent from '../TimelineEvent';
 import { useTimezone } from '@/contexts/TimezoneContext';
-import { formatDateTime } from '@/lib/timezone';
+import { formatDateTime, formatScheduledAtTokens } from '@/lib/timezone';
 import TimelineGraph, { type GraphMarker, type GraphMarkerKind } from './TimelineGraph';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { Button } from '@/components/ui/shadcn/button';
@@ -466,15 +466,8 @@ export default function IncidentTimeline({
     }
   };
 
-  const formatEscalationMessage = (message: string) => {
-    return message.replace(/\[\[scheduledAt=([^\]]+)\]\]/g, (_match, scheduledAtRaw) => {
-      const scheduledAt = new Date(scheduledAtRaw);
-      if (Number.isNaN(scheduledAt.getTime())) {
-        return scheduledAtRaw;
-      }
-      return formatDateTime(scheduledAt, userTimeZone, { format: 'datetime' });
-    });
-  };
+  const formatEscalationMessage = (message: string) =>
+    formatScheduledAtTokens(message, userTimeZone);
 
   // Create a comprehensive timeline with incident lifecycle events and notes
   const timelineEvents = useMemo(() => {

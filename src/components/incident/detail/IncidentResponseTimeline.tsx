@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertOctagon, ArrowUpRight, Clock, Lock, Route } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { formatDateTime } from '@/lib/timezone';
+import { formatDateTime, formatScheduledAtTokens } from '@/lib/timezone';
 import {
   responseLaneLabel,
   responseLaneTone,
@@ -58,13 +58,7 @@ export function recordLink(
 
 /** Formats structured message templates into human-readable text */
 function formatDetailMessage(message: string, timeZone: string): string {
-  return message.replace(/\[\[scheduledAt=([^\]]+)\]\]/g, (_match, scheduledAtRaw) => {
-    const scheduledAt = new Date(scheduledAtRaw);
-    if (Number.isNaN(scheduledAt.getTime())) {
-      return scheduledAtRaw;
-    }
-    return formatDateTime(scheduledAt, timeZone, { format: 'datetime' });
-  });
+  return formatScheduledAtTokens(message, timeZone);
 }
 
 export default function IncidentResponseTimeline({
