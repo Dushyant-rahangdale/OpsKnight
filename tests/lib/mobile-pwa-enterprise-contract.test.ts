@@ -64,6 +64,12 @@ describe('mobile/PWA enterprise architecture contract', () => {
     expect(config).toContain('dynamicStartUrl: false');
   });
 
+  it('keeps requestSync stable so a sync does not re-run the coordinator effect', () => {
+    const coordinator = fs.readFileSync('src/components/mobile/MobilePwaCoordinator.tsx', 'utf8');
+    expect(coordinator).toContain('}, [refreshQueue, router]);');
+    expect(coordinator).not.toContain('}, [refreshQueue, router, syncing]);');
+  });
+
   it('requires explicit activation for a waiting service worker', () => {
     const config = fs.readFileSync('next.config.ts', 'utf8');
     const coordinator = fs.readFileSync('src/components/mobile/MobilePwaCoordinator.tsx', 'utf8');
