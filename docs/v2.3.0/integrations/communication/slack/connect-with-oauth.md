@@ -161,7 +161,9 @@ from **App Credentials**. The Client Secret and Signing Secret differ.
 correct the public URL/proxy instead of registering an internal HTTP callback.
 
 **Buttons or commands fail:** verify Signing Secret, clock, request URL,
-TLS/proxy body handling, identity link, and product permission.
+TLS/proxy body handling, identity link, and product permission. The stored
+Signing Secret is used only while the Slack OAuth configuration is enabled;
+disabling it rejects inbound Slack requests unless `SLACK_SIGNING_SECRET` is set.
 
 **Events fail while buttons work:** enable Event Subscriptions, verify the event
 URL and bot events, then reinstall if required.
