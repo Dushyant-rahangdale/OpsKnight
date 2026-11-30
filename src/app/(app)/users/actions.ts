@@ -440,7 +440,8 @@ export async function generateInvite(
       {
         authenticationMode:
           snapshot.policy.mode === 'SSO_REQUIRED' ||
-          snapshot.invitation.linkingApprovalRevision ||
+          // A live SSO approval, not any approval row ever written (revoked or consumed ones count as none).
+          snapshot.invitation.authenticationMode === 'SSO' ||
           formData.get('ssoOnly') === 'on'
             ? 'SSO'
             : 'PASSWORD',
