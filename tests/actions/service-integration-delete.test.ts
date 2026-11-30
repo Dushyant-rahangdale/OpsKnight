@@ -59,4 +59,19 @@ describe('createIntegration', () => {
     formData.set('snsTopicArn', 'not-an-arn');
     expect((await createIntegration(formData)).error).toMatch(/SNS Topic ARN/);
   });
+
+  it('rejects an unknown provider type and an unbounded name, like the v2 API', async () => {
+    mocks.assertCanModifyService.mockClear();
+    const { createIntegration } = await import('@/app/(app)/services/actions');
+    const form = (name: string, type: string) => {
+      const formData = new FormData();
+      formData.set('serviceId', 'svc-1');
+      formData.set('name', name);
+      formData.set('type', type);
+      return formData;
+    };
+    expect((await createIntegration(form('X', 'NOT_A_PROVIDER'))).error).toBeTruthy();
+    expect((await createIntegration(form('x'.repeat(101), 'GRAFANA'))).error).toBeTruthy();
+    expect(mocks.assertCanModifyService).not.toHaveBeenCalled();
+  });
 });
