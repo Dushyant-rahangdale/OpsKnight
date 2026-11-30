@@ -92,7 +92,12 @@ capabilities:
     concepts: [concepts/schedules.md]
     guides: [guides/on-call/build-schedule.md, guides/on-call/overrides.md]
     reference: [reference/api/README.md]
-    tests: [tests/integration/schedule-assignment-concurrency.test.ts]
+    tests:
+      [
+        tests/integration/schedule-assignment-concurrency.test.ts,
+        tests/integration/schedule-cover-requests.test.ts,
+        tests/lib/schedules/cover-requests.test.ts,
+      ]
     sources: [src/lib/schedules, src/app/(app)/schedules, src/app/api/schedules]
     evidence: [generated/docs-evidence/current/on-call/schedules.png]
     roles: [responder, administrator]

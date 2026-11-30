@@ -26,6 +26,10 @@ export const USER_REFERENCE_POLICY = {
   auditLogs: { deactivate: 'KEEP', delete: 'SET_NULL' },
   overrides: { deactivate: 'REPORT', delete: 'BLOCK' },
   overrideReplacements: { deactivate: 'REPORT', delete: 'BLOCK' },
+  // Pending cover requests fail closed on an inactive person (accept needs both active).
+  coverRequestsMade: { deactivate: 'KEEP', delete: 'CASCADE' },
+  coverRequestsReceived: { deactivate: 'KEEP', delete: 'CASCADE' },
+  coverRequestsAccepted: { deactivate: 'KEEP', delete: 'SET_NULL' },
   layerAssignments: { deactivate: 'REPORT', delete: 'BLOCK' },
   policyChecks: { deactivate: 'KEEP', delete: 'SET_NULL' },
   runbooksCreated: { deactivate: 'KEEP', delete: 'SET_NULL' },

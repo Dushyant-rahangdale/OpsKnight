@@ -577,8 +577,20 @@ async function runOnce() {
       });
     }
 
+    // Shift cover requests nobody accepted expire when their period starts. Bounded per tick.
+    let coverRequestsExpired = 0;
+    try {
+      const { expireScheduleCoverRequests } = await import('./schedules/cover-requests');
+      coverRequestsExpired = await expireScheduleCoverRequests();
+    } catch (error) {
+      logger.warn('[Cron] Cover request expiry sweep failed', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+
     logger.info('[Cron] Critical tasks processed', {
       noiseControls,
+      coverRequestsExpired,
       escalations: { processed: escalationResult.processed, total: escalationResult.total },
       jobs: { processed: jobResult.processed, failed: jobResult.failed, total: jobResult.total },
       escalationRecovery: reconciliation,
@@ -770,7 +782,8 @@ async function runOnce() {
               await import('./integrations/delivery-retention');
             const removed = await cleanupInboundDeliveries();
             // A full run means more is waiting: keep going on the next tick instead of in an hour.
-            if (removed < INBOUND_DELIVERY_RETENTION_PER_RUN) lastInboundDeliveryCleanup = Date.now();
+            if (removed < INBOUND_DELIVERY_RETENTION_PER_RUN)
+              lastInboundDeliveryCleanup = Date.now();
             return removed;
           })
         : null;

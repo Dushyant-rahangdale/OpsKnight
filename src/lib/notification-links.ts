@@ -46,6 +46,9 @@ export function inAppNotificationHref(notification: {
       ? `/?squire=open&conversation=${encodeURIComponent(entityId)}`
       : '/?squire=open';
   if (!entityId) return null;
+  // Shift cover requests: entityId is the schedule; its Overrides tab lists them with Accept/Decline.
+  if (entityType === 'SCHEDULE_COVER_REQUEST')
+    return `/schedules/${encodeURIComponent(entityId)}?tab=overrides#cover-requests`;
   // A personal access token about to expire: its owner's connections list.
   if (entityType === 'MCP_PERSONAL_TOKEN') return '/settings/integrations/mcp?tab=connections';
   if (entityType === 'MCP_APPROVAL') {

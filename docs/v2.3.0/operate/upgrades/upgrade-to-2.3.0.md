@@ -60,6 +60,10 @@ general [upgrade runbook](./upgrade), and keep the [rollback runbook](./rollback
   `PGBOUNCER_IMAGE`, `OPSKNIGHT_PGBOUNCER_IMAGE`, or `pgbouncer.image` must update their override
   to a verified patched image too. Recreate or roll out the pooler containers; restarting the
   application alone does not update PgBouncer. Allow clients to reconnect during the rollout.
+- **Shift cover requests.** Responders can ask a teammate, or everyone on a schedule, to cover
+  part of their shift; accepting creates a normal override. The migration
+  `20261211100000_oncall_cover_requests` only adds the `OnCallCoverRequest` table and its enum.
+  See [Add an on-call override](../../guides/on-call/overrides.md#ask-a-teammate-to-cover-cover-requests).
 
 ## Behaviour changes to prepare for
 

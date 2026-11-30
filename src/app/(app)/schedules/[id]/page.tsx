@@ -37,6 +37,9 @@ import LayerCard from '@/components/LayerCard';
 import LayerCreateForm from '@/components/LayerCreateForm';
 import OverrideForm from '@/components/OverrideForm';
 import OverrideList from '@/components/OverrideList';
+import CoverRequestsPanel from '@/components/schedules/CoverRequestsPanel';
+import { listOpenScheduleCoverRequests } from '@/lib/schedules/cover-requests';
+import { requestCover, respondToCoverRequest } from '../cover-request-actions';
 import ScheduleEditForm from '@/components/ScheduleEditForm';
 import ScheduleTimezoneNotice from '@/components/ScheduleTimezoneNotice';
 import ScheduleDetailTabs from '@/components/schedules/ScheduleDetailTabs';
@@ -150,6 +153,7 @@ export default async function ScheduleDetailPage({
     historyOverrides,
     auditLogs,
     linkedRules,
+    coverRequests,
   ] = await Promise.all([
     canMutate
       ? prisma.user.findMany({
@@ -249,6 +253,7 @@ export default async function ScheduleDetailPage({
         },
       },
     }),
+    listOpenScheduleCoverRequests(id, now),
   ]);
 
   const typedLayers = schedule.layers.map(layer => ({
@@ -608,6 +613,17 @@ export default async function ScheduleDetailPage({
           </AlertDescription>
         </Alert>
       )}
+
+      <CoverRequestsPanel
+        scheduleId={schedule.id}
+        timeZone={schedule.timeZone}
+        viewerId={currentUser.id}
+        isScheduleResponder={capabilities.canCreateOverride && assignedUserIds.has(currentUser.id)}
+        teammates={users}
+        requests={coverRequests}
+        requestCover={requestCover}
+        respondToCoverRequest={respondToCoverRequest}
+      />
 
       {/* Active Overrides */}
       <section className="space-y-3" aria-labelledby="active-overrides-title">
