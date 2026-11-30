@@ -200,7 +200,11 @@ export default function GraphInsightsPanel({
     : 0;
 
   return (
-    <section aria-label="Graph insights" className="space-y-3 rounded-lg border bg-card p-3">
+    <section
+      aria-label="Graph insights"
+      // The tab buttons float on their own; the card only appears once a tab is open.
+      className={cn('space-y-3', tab && 'rounded-lg border bg-card p-3 shadow-md')}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"

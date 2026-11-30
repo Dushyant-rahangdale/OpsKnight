@@ -67,8 +67,16 @@ member, for example from a side panel, unfolds it again.
 
 ## Find and filter
 
+The graph fills the whole page on a dotted grid, with no header or cards above it. A small bar at
+the top left holds the search box, **Filters** and **Impacted only**; the bar at the top right
+holds **Graph / List**, **Views**, **Export** and **Add dependency**. Zoom controls and the
+**Legend** sit at the bottom left, and the **Time travel**, **Changes** and **Single points of
+failure** buttons float under the top bar. Nothing else is on the page until you select a card.
+
 - **Search** matches service and team names.
-- **Team**, **Tier**, **Status** and **Origin** (declared or observed) narrow the services.
+- **Filters** opens **Team**, **Tier**, **Status** and **Origin** (declared or observed), **Hide
+  non-matches**, **Collapse business services** and **Clear filters**. A number on the button
+  says how many filters are on.
 - **Impacted only** keeps services whose status is not operational.
 - **Graph / List** switches to a table of the same services with status, open incidents and how
   many services each depends on and is used by. The list is the keyboard and screen-reader
@@ -78,7 +86,8 @@ Filters stay in the address, so you can share a filtered view.
 
 ## The side panel
 
-Click a card (or a list row) to open its panel:
+Click a card (or a list row) to open its panel over the right edge of the graph. Click the empty
+canvas or **Close details** to put it away:
 
 - status and **why** (for a business service, each reason the engine found),
 - owner team, and for a technical service who is **on call now** for the first step of its

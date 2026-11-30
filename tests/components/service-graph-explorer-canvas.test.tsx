@@ -143,6 +143,8 @@ describe('ServiceGraphExplorer canvas wiring', () => {
 
   it('collapses business services, and a relation picked in the panel unfolds and selects it', async () => {
     renderExplorer();
+    // The collapse toggle lives in the Filters popover now, not on the page.
+    fireEvent.click(await screen.findByRole('button', { name: /^Filters/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Collapse business services/ }));
     expect(screen.queryByRole('button', { name: 'node Web' })).not.toBeInTheDocument();
     // Web's dependency on the DB now leaves Checkout.

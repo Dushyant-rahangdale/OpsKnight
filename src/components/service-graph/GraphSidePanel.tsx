@@ -202,7 +202,7 @@ export default function GraphSidePanel({
     <aside
       aria-labelledby="graph-panel-title"
       // Below lg it is a bottom sheet over the graph, so the canvas keeps the full width.
-      className="fixed inset-x-0 bottom-0 z-[var(--z-fixed)] flex max-h-[60vh] w-full flex-col overflow-y-auto rounded-t-xl border bg-card pb-[env(safe-area-inset-bottom)] shadow-lg lg:static lg:z-auto lg:max-h-none lg:w-80 lg:shrink-0 lg:rounded-lg lg:pb-0 lg:shadow-xs"
+      className="fixed inset-x-0 bottom-0 z-[var(--z-fixed)] flex max-h-[60vh] w-full flex-col overflow-y-auto rounded-t-xl border bg-card pb-[env(safe-area-inset-bottom)] shadow-lg lg:static lg:z-auto lg:max-h-full lg:w-full lg:shrink-0 lg:rounded-lg lg:pb-0 lg:shadow-lg"
       onKeyDown={event => {
         if (event.key === 'Escape') onClose();
       }}

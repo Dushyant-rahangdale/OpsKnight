@@ -16,6 +16,7 @@ import {
 } from 'react';
 import {
   Background,
+  BackgroundVariant,
   BaseEdge,
   Controls,
   EdgeLabelRenderer,
@@ -691,7 +692,7 @@ export default function ServiceGraphCanvas({
         }}
         onEdgeMouseLeave={() => setTip(null)}
       >
-        <Background gap={24} size={1} />
+        <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} />
         <Controls showInteractive={false} />
         <ZoomWatcher onLevel={setLevel} />
         <FitController fit={fit} duration={reducedMotion ? 0 : 300} />

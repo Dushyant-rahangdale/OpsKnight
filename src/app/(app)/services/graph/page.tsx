@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Boxes, Network, Server, TriangleAlert } from 'lucide-react';
-import { EmptyState, PageHeader } from '@/components/patterns';
+import { Network } from 'lucide-react';
+import { EmptyState } from '@/components/patterns';
 import ServiceGraphExplorer from '@/components/service-graph/ServiceGraphExplorer';
 import { requirePageAccess } from '@/lib/access/server';
 import { CAPABILITIES, hasCapability } from '@/lib/authorization';
@@ -88,57 +88,20 @@ export default async function ServiceGraphPage({
       : focus
         ? (graph.nodes.find(node => node.id === focus.id)?.name ?? null)
         : null;
-  const impacted = graph
-    ? [...graph.nodes, ...graph.businessServices].filter(
-        node => node.status !== 'OPERATIONAL' && node.status !== 'UNKNOWN'
-      ).length
-    : 0;
-
+  // The graph fills the content area edge to edge (see .page-bleed); its controls float over it.
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
-      <PageHeader
-        eyebrow="Infrastructure Directory"
-        title="Service graph"
-        description="How business services and technical services depend on each other, with live health."
-        icon={Network}
-        breadcrumbs={[
-          { label: 'Services', href: '/services' },
-          ...(focusName
-            ? [{ label: 'Service graph', href: '/services/graph' }, { label: focusName }]
-            : [{ label: 'Service graph' }]),
-        ]}
-        stats={
-          graph
-            ? [
-                {
-                  label: 'Business services',
-                  value: graph.businessServices.length,
-                  icon: <Boxes className="h-3.5 w-3.5" />,
-                },
-                {
-                  label: 'Technical services',
-                  value: graph.nodes.length,
-                  icon: <Server className="h-3.5 w-3.5" />,
-                },
-                { label: 'Dependencies', value: graph.edges.length },
-                {
-                  label: 'Impacted now',
-                  value: impacted,
-                  icon: <TriangleAlert className="h-3.5 w-3.5" />,
-                },
-              ]
-            : undefined
-        }
-      />
+    <div className="page-bleed">
       {!graph ? (
         <EmptyState
           variant="card"
+          className="m-6"
           title="The service graph is not available to you"
           description="Ask an administrator for access to the services you work on."
         />
       ) : graph.nodes.length === 0 && graph.businessServices.length === 0 && !focus ? (
         <EmptyState
           variant="card"
+          className="m-6"
           icon={<Network className="h-6 w-6" aria-hidden="true" />}
           title="No services to map yet"
           description="Services you can access, and the dependencies between them, appear here."
