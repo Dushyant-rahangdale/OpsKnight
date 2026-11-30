@@ -4,8 +4,11 @@ import { jsonError, jsonOk } from '@/lib/api-response';
 import { AppError, isAppError } from '@/lib/errors';
 import { assertTeamManager } from '@/lib/rbac';
 import { logger, withRequestContext } from '@/lib/logger';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 const MAX_RESULTS = 50;
+const RATE_LIMIT_MAX = 60; // typeahead searches per minute per manager
+const RATE_LIMIT_WINDOW_MS = 60_000;
 const LEGACY_NOT_FOUND_MESSAGE =
   'The requested item could not be found. It may have been deleted or you may not have access to it.';
 
@@ -15,7 +18,19 @@ async function getAvailableUsers(
 ) {
   try {
     const { id: teamId } = await params;
-    await assertTeamManager(teamId);
+    const manager = await assertTeamManager(teamId);
+    // Team owners without directory access can search here, so bound how fast they can sweep it.
+    const rate = await checkRateLimit(
+      `api:team-available-users:${manager.id}`,
+      RATE_LIMIT_MAX,
+      RATE_LIMIT_WINDOW_MS
+    );
+    if (!rate.allowed) {
+      const retryAfter = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
+      return jsonError('Too many searches. Try again shortly.', 429, { retryAfter }, {
+        'Retry-After': String(retryAfter),
+      });
+    }
     const query = (req.nextUrl.searchParams.get('q') || '').trim().slice(0, 100);
     const requestedLimit = Number(req.nextUrl.searchParams.get('limit')) || 20;
     const limit = Math.max(1, Math.min(requestedLimit, MAX_RESULTS));
