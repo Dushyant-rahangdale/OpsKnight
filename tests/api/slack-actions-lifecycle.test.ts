@@ -248,6 +248,16 @@ describe('Slack interactive lifecycle actions', () => {
     expect(prisma.incidentEvent.create).not.toHaveBeenCalled();
   });
 
+  it("anchors snoozedUntil on Slack's click time so a re-run of the intent matches", async () => {
+    const clicked = payload('snooze', { minutes: 30 });
+    clicked.actions[0] = { ...clicked.actions[0], action_ts: '1767225600.123456' } as never;
+    await handleSlackActionRequest(clicked);
+    await handleSlackActionRequest(clicked);
+    const calls = vi.mocked(executeChatOpsLifecycleCommand).mock.calls;
+    const expected = Math.round(1767225600.123456 * 1000) + 30 * 60 * 1000;
+    expect(calls.map(call => call[0].snoozedUntil?.getTime())).toEqual([expected, expected]);
+  });
+
   it('rejects invalid snooze duration before lifecycle execution', async () => {
     const response = await handleSlackActionRequest(payload('snooze', { minutes: 0 }));
     const body = await response.json();

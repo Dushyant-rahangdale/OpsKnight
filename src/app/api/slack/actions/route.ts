@@ -438,7 +438,13 @@ export async function handleSlackActionRequest(payload: SlackActionPayload) {
           });
         }
 
-        const snoozedUntil = new Date(Date.now() + snoozeMinutes * 60 * 1000);
+        // Anchored on Slack's click time, so a re-run of this intent computes the same snoozedUntil
+        // (part of the idempotency fingerprint) instead of conflicting with the first attempt.
+        const clickedAt = Number(action.action_ts) * 1000;
+        const snoozedUntil = new Date(
+          (Number.isFinite(clickedAt) && clickedAt > 0 ? clickedAt : Date.now()) +
+            snoozeMinutes * 60 * 1000
+        );
         let result;
         try {
           result = await executeChatOpsLifecycleCommand({
