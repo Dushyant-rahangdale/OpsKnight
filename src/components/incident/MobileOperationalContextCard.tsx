@@ -44,6 +44,24 @@ export type MobileOperationalContextCardProps = {
   showServiceTeam?: boolean;
 };
 
+// Module-level so the fallback keeps one identity; a fresh object each render would re-run the
+// hook's [initialCollaboration] effect forever.
+const EMPTY_COLLABORATION: IncidentCollaborationView = {
+  visible: false,
+  incidentId: '',
+  incidentStatus: 'RESOLVED',
+  summary: {
+    activeRooms: 0,
+    transitioningRooms: 0,
+    attentionRequired: 0,
+    totalHistoricalRooms: 0,
+  },
+  providers: [],
+  meeting: null,
+  history: [],
+  permissions: { canManageWarRooms: false, canManageMeeting: false },
+};
+
 export default function MobileOperationalContextCard({
   service,
   team,
@@ -57,21 +75,7 @@ export default function MobileOperationalContextCard({
   const [showManager, setShowManager] = useState(false);
 
   // Hook for war rooms when collaboration is present
-  const dummyCollaboration: IncidentCollaborationView = initialCollaboration || {
-    visible: false,
-    incidentId: '',
-    incidentStatus: 'RESOLVED',
-    summary: {
-      activeRooms: 0,
-      transitioningRooms: 0,
-      attentionRequired: 0,
-      totalHistoricalRooms: 0,
-    },
-    providers: [],
-    meeting: null,
-    history: [],
-    permissions: { canManageWarRooms: false, canManageMeeting: false },
-  };
+  const dummyCollaboration = initialCollaboration || EMPTY_COLLABORATION;
 
   const {
     collaboration,
