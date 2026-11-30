@@ -212,6 +212,13 @@ fi
 
 echo "✅ Voice attempt indexes are ready."
 
+# The SLA scheduler index is optional until INDEXED mode (which refuses to enable without it), so a
+# failed build is a warning, matching the Helm migration Job that also installs it.
+echo "🔄 Installing SLA scheduler index..."
+if ! install_sla_scheduler_index; then
+    echo "⚠️  SLA scheduler index was not installed; continuing. Run npm run prisma:indexes:sla-scheduler before enabling INDEXED mode."
+fi
+
 echo "🔄 Backfilling automation source classification..."
 if ! node scripts/backfill-automation-source-classification.cjs; then
     echo "❌ Automation source classification backfill failed. Refusing to start with unclassified incidents."

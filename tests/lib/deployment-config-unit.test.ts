@@ -153,6 +153,10 @@ describe('deployment configuration invariants', () => {
       /MIGRATION_SUCCESS[\s\S]*install_status_platform_indexes[\s\S]*Starting application/
     );
     expect(entrypoint).toContain('Refusing to start without required indexes');
+    // The optional SLA scheduler index is installed (non-fatally) before the runtime URL is restored.
+    expect(entrypoint).toMatch(
+      /\n\s*if ! install_sla_scheduler_index; then[\s\S]*export DATABASE_URL="\$RUNTIME_DATABASE_URL"/
+    );
     expect(read('.github/workflows/tests.yml')).toMatch(
       /prisma migrate deploy[\s\S]*prisma:indexes:status-platform/
     );
