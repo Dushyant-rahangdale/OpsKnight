@@ -182,6 +182,15 @@ describe('Policy Step Actions', () => {
         { where: { id: 'step-a' }, data: { stepOrder: 2, delayMinutes: 20 } },
       ]);
     });
+
+    it('rejects an invalid delay with a clear message and writes nothing', async () => {
+      const result = await reorderPolicySteps('pol-1', [
+        { id: 'step-a', delayMinutes: -5 },
+        { id: 'step-b', delayMinutes: 10 },
+      ]);
+      expect(result?.error).toMatch(/whole number of minutes/);
+      expect(prismaMock.escalationRule.update).not.toHaveBeenCalled();
+    });
   });
 
   describe('in-flight escalations', () => {
