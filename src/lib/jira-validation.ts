@@ -75,8 +75,9 @@ export function normalizeJiraBaseUrl(value: string): string {
 
 export function extractJiraKey(value: string): string {
   const trimmed = value.trim();
-  // Match key patterns like SCRUM-123 even inside full URLs
-  const match = trimmed.match(/([A-Za-z][A-Za-z0-9_]+-\d+)/);
+  // Match key patterns like SCRUM-123 even inside full URLs; skip the host so a
+  // site such as acme-2024.atlassian.net is not read as the key ACME-2024.
+  const match = trimmed.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, '').match(/([A-Za-z][A-Za-z0-9_]+-\d+)/);
   if (match) {
     return match[1].toUpperCase();
   }
