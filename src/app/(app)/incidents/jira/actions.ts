@@ -237,24 +237,27 @@ export async function unlinkJiraIssueFromIncident(
     if (!capability.canUnlink) return capabilityFailure(capability, 'unlink');
 
     try {
-      const deleted = await withJiraWorkspaceProviderFence(() =>
-        prisma.externalIssueLink.deleteMany({ where: ownershipWhere })
+      const deletedCount = await withJiraWorkspaceProviderFence(() =>
+        prisma.$transaction(async tx => {
+          const deleted = await tx.externalIssueLink.deleteMany({ where: ownershipWhere });
+          if (deleted.count !== 1) return deleted.count;
+          await tx.incidentEvent.create({
+            data: {
+              incidentId,
+              type: 'COMMENT',
+              message: `Jira issue ${link.externalKey} unlinked`,
+            },
+          });
+          return deleted.count;
+        })
       );
-      if (deleted.count !== 1) {
+      if (deletedCount !== 1) {
         return { success: false, error: 'Jira link changed before it could be unlinked. Retry.' };
       }
     } catch (error) {
       const classified = classifyJiraError(error);
       return { success: false, error: classified.userMessage };
     }
-
-    await prisma.incidentEvent.create({
-      data: {
-        incidentId,
-        type: 'COMMENT',
-        message: `Jira issue ${link.externalKey} unlinked`,
-      },
-    });
 
     revalidatePath(`/incidents/${incidentId}`);
     return { success: true };
