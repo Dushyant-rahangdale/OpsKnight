@@ -16,6 +16,8 @@ import {
   ESCALATION_STEP_CHANNELS_SUBMITTED,
   escalationTargetExists,
   firstEscalationStepIssue,
+  MAX_ESCALATION_DELAY_MINUTES,
+  parseEscalationDelayMinutes,
   validateEscalationStep,
   type ValidatedEscalationStep,
 } from '@/lib/escalation/policy-validation';
@@ -705,11 +707,17 @@ export async function reorderPolicySteps(
 
   const orderIds = newOrder.map(item => (typeof item === 'string' ? item : item.id));
   const delayMap = new Map<string, number>();
-  newOrder.forEach(item => {
-    if (typeof item === 'object' && typeof item.delayMinutes === 'number') {
-      delayMap.set(item.id, item.delayMinutes);
+  for (const item of newOrder) {
+    if (typeof item !== 'object' || item.delayMinutes === undefined || item.delayMinutes === null)
+      continue;
+    const delay = parseEscalationDelayMinutes(item.delayMinutes);
+    if (delay === null) {
+      return {
+        error: `Each step delay must be a whole number of minutes from 0 to ${MAX_ESCALATION_DELAY_MINUTES}.`,
+      };
     }
-  });
+    delayMap.set(item.id, delay);
+  }
 
   try {
     await prisma.$transaction(async tx => {
