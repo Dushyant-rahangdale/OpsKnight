@@ -20,7 +20,7 @@ import {
   type AppRole,
 } from '@/lib/authorization';
 import { AppError, toPublicAppError } from '@/lib/errors';
-import { emitAuditEvent } from '@/lib/audit';
+import { emitAuditEvent, type AuditDetails } from '@/lib/audit';
 import {
   updateIncidentStatus as updateIncidentStatusWithLifecycle,
   resolveIncidentWithNote as resolveIncidentWithLifecycleNote,
@@ -101,8 +101,26 @@ export async function updateIncidentPriority(id: string, rawPriority: string | n
   revalidatePath('/');
 }
 
+/** UI incident edits leave the same audit trail as their API v2 equivalents. */
+async function auditIncidentUiChange(
+  action: string,
+  incidentId: string,
+  actor: { id: string; name?: string | null },
+  newValue?: AuditDetails,
+  oldValue?: AuditDetails
+) {
+  await emitAuditEvent({
+    action,
+    source: 'UI',
+    target: { type: 'INCIDENT', id: incidentId },
+    actor: { type: 'USER', id: actor.id, name: actor.name ?? null },
+    ...(newValue ? { newValue } : {}),
+    ...(oldValue ? { oldValue } : {}),
+  }).catch(() => undefined);
+}
+
 export async function updateIncidentDescription(id: string, description: string | null) {
-  await assertResponderOrAbove();
+  const actor = await assertResponderOrAbove();
 
   await prisma.$transaction(async tx => {
     await tx.incident.update({
@@ -124,6 +142,7 @@ export async function updateIncidentDescription(id: string, description: string 
       },
     ]);
   });
+  await auditIncidentUiChange('incident.updated', id, actor, { fields: ['description'] });
 
   revalidatePath(`/incidents/${id}`);
   revalidatePath('/incidents');
@@ -215,11 +234,12 @@ export async function addNote(incidentId: string, content: string) {
   await assertCanAddIncidentNote(incidentId);
   const user = await getCurrentUser();
 
-  await addIncidentNoteDomainCommand({
+  const note = await addIncidentNoteDomainCommand({
     incidentId,
     content,
     actor: { id: user.id, name: user.name },
   });
+  await auditIncidentUiChange('incident.note_added', incidentId, user, { noteId: note.id });
 
   revalidatePath(`/incidents/${incidentId}`);
 }
@@ -297,6 +317,10 @@ export async function addWatcher(incidentId: string, userId: string, role: strin
     { incidentId, userId, role: watcherRole as 'FOLLOWER' | 'STAKEHOLDER' | 'EXEC' },
     { id: currentUser.id, role: currentUser.role as AppRole, capabilities }
   );
+  await auditIncidentUiChange('incident.watcher.updated', incidentId, currentUser, {
+    userId,
+    role: watcherRole,
+  });
 
   revalidatePath(`/incidents/${incidentId}`);
 }
@@ -306,10 +330,19 @@ export async function removeWatcher(incidentId: string, watcherId: string) {
   const capabilities = new Set(capabilitiesOf(currentUser));
   if (!capabilities.has(CAPABILITIES.OPERATIONS_MANAGE)) await assertCanViewIncident(incidentId);
 
+  // Read before delete so the audit row records who was removed, not just the row id.
+  const removed = await prisma.incidentWatcher.findFirst({
+    where: { id: watcherId, incidentId },
+    select: { userId: true, role: true },
+  });
   await deleteIncidentWatcher(incidentId, watcherId, {
     id: currentUser.id,
     role: currentUser.role as AppRole,
     capabilities,
+  });
+  await auditIncidentUiChange('incident.watcher.removed', incidentId, currentUser, undefined, {
+    watcherId,
+    ...removed,
   });
 
   revalidatePath(`/incidents/${incidentId}`);
