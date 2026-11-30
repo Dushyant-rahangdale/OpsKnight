@@ -270,6 +270,12 @@ export async function publishVersion(
         },
       },
     });
+    // The restore marker describes only the publish it fed; later drafts derive from this version.
+    if (!source && draft?.restoredFromVersionId)
+      await tx.automationDraft.update({
+        where: { serviceId: input.serviceId },
+        data: { restoredFromVersionId: null },
+      });
     // When the service is currently LIVE, publish the new version as a candidate so the
     // existing LIVE version keeps routing production incidents. When SHADOW or DISABLED,
     // the new version immediately becomes the sole active version (no routing risk).
