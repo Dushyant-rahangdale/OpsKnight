@@ -60,8 +60,8 @@ export async function createIntegration(formData: FormData): Promise<{ error?: s
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Unauthorized' };
   }
-  // Generate a random 32-char hex key
-  const key = randomBytes(16).toString('hex');
+  // 256-bit key, same format as the v2 API (credentials.ts relies on this entropy).
+  const key = randomBytes(32).toString('base64url');
 
   await prisma.integration.create({
     data: {
