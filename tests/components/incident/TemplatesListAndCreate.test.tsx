@@ -82,6 +82,30 @@ describe('TemplatesListClient', () => {
     expect(screen.getByText('Bob Jones')).toBeInTheDocument();
   });
 
+  it('offers template options only on templates the user may delete', () => {
+    const { rerender } = render(
+      <TemplatesListClient
+        templates={sampleTemplates}
+        currentUserId="user-1"
+        canManageTemplates={true}
+      />
+    );
+    expect(screen.getByLabelText('More options for template Database Outage SOP')).toBeInTheDocument();
+    expect(screen.queryByLabelText('More options for template Cache Eviction Slowdown')).toBeNull();
+
+    rerender(
+      <TemplatesListClient
+        templates={sampleTemplates}
+        currentUserId="user-1"
+        canManageTemplates={true}
+        isAdmin
+      />
+    );
+    expect(
+      screen.getByLabelText('More options for template Cache Eviction Slowdown')
+    ).toBeInTheDocument();
+  });
+
   it('filters templates by search query', () => {
     render(
       <TemplatesListClient

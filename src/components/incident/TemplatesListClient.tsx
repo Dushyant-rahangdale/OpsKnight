@@ -74,6 +74,8 @@ type TemplatesListClientProps = {
   templates: IncidentTemplateItem[];
   currentUserId?: string;
   canManageTemplates: boolean;
+  /** Admins may delete any template; others only their own (mirrors deleteTemplate). */
+  isAdmin?: boolean;
 };
 
 type UrgencyFilter = 'ALL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'PUBLIC' | 'PRIVATE';
@@ -142,6 +144,7 @@ export default function TemplatesListClient({
   templates,
   currentUserId,
   canManageTemplates,
+  isAdmin = false,
 }: TemplatesListClientProps) {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
@@ -580,7 +583,7 @@ export default function TemplatesListClient({
                         <ArrowUpRight className="h-3.5 w-3.5 opacity-70 ml-0.5" />
                       </CreateIncidentButton>
 
-                      {canManageTemplates && (isOwner || canManageTemplates) && (
+                      {canManageTemplates && (isOwner || isAdmin) && (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button

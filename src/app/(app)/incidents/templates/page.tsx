@@ -73,6 +73,7 @@ export default async function TemplatesPage() {
         templates={templates}
         currentUserId={permissions.id}
         canManageTemplates={canManageTemplates}
+        isAdmin={permissions.role === 'ADMIN'}
       />
     </main>
   );
