@@ -139,6 +139,10 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
   }
 
   const ownerCount = team.members.filter(m => m.role === 'OWNER').length;
+  // The server keeps at least one ACTIVE owner, so the roster's guard counts only active ones.
+  const activeOwnerCount = team.members.filter(
+    m => m.role === 'OWNER' && m.user.status === 'ACTIVE'
+  ).length;
   // Team owners and team admins manage the team; only owners (and org admins) manage owners.
   const myTeamRole = permissions.capabilities.includes(CAPABILITIES.TEAM_ADMINISTER_SCOPED)
     ? team.members.find(m => m.userId === permissions.id)?.role
@@ -379,7 +383,7 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
           members={team.members}
           teamId={team.id}
           currentTeamLeadId={team.teamLeadId}
-          ownerCount={ownerCount}
+          ownerCount={activeOwnerCount}
           canManageMembers={canManageMembers}
           canManageNotifications={canManageNotifications}
           canAssignOwnerAdmin={canAssignOwnerAdmin}
