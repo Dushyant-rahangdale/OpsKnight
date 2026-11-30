@@ -27,6 +27,19 @@ export async function POST(
           userMessage: 'Participants can only be synchronized after the war room is ready.',
         })
       );
+    // A sync still waiting to run covers this click too; don't queue one job per click.
+    // shortcut: check-then-insert can race two clicks into two jobs; harmless (sync is idempotent).
+    const pending = await prisma.backgroundJob.findFirst({
+      where: {
+        type: 'WAR_ROOM_PARTICIPANT_SYNC',
+        status: 'PENDING',
+        payload: { path: ['warRoomId'], equals: room.id },
+      },
+      select: { id: true },
+    });
+    if (pending) {
+      return jsonOk({ queued: true, jobId: pending.id, state: 'PENDING', provider: room.provider });
+    }
     const jobId = await scheduleJob(
       'WAR_ROOM_PARTICIPANT_SYNC',
       new Date(),
