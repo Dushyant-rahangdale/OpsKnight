@@ -111,7 +111,8 @@ export const IncidentAcknowledgeV2Schema = z.object({
 });
 
 export const IncidentResolveV2Schema = z.object({
-  resolutionNote: z.string().trim().max(2000).optional(),
+  // The lifecycle engine caps resolution notes at 1000 characters.
+  resolutionNote: z.string().trim().max(1000).optional(),
   resolutionKind: z
     .enum(['MANUAL', 'SOURCE_RECOVERY', 'AUTOMATION', 'AUTO_TIMEOUT', 'UNKNOWN'])
     .optional(),
