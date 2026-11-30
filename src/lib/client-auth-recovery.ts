@@ -1,5 +1,7 @@
 'use client';
 
+import { isMobileRoute } from '@/lib/app-routes';
+
 export type ClientSessionVerificationResult =
   | 'VALID'
   | 'REVOKED'
@@ -26,7 +28,7 @@ export function resolveSessionExpiredUrl(surfaceHint?: 'desktop' | 'mobile'): st
       : '/login?error=SessionExpired';
   }
   const surface: 'desktop' | 'mobile' =
-    surfaceHint ?? (window.location.pathname.startsWith('/m') ? 'mobile' : 'desktop');
+    surfaceHint ?? (isMobileRoute(window.location.pathname) ? 'mobile' : 'desktop');
   return surface === 'mobile' ? '/m/login?error=SessionExpired' : '/login?error=SessionExpired';
 }
 

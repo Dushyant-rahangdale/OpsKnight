@@ -10,7 +10,7 @@ import {
 } from '@/lib/auth-cookies';
 import { relativeToAppOrigin, safeInternalCallbackUrl } from '@/lib/auth-redirect';
 import { recoveryOriginPin } from '@/lib/recovery-origin-pin';
-import { toMobilePath } from '@/lib/app-routes';
+import { isMobileRoute, toMobilePath } from '@/lib/app-routes';
 import { statusDomainRequestHeaders } from '@/lib/status-pages/internal-request';
 import {
   PRIVATE_STATUS_CACHE_CONTROL,
@@ -1159,7 +1159,7 @@ export default async function middleware(req: NextRequest) {
     isMobile &&
     !preferDesktop &&
     Boolean(mobileDestination) &&
-    !pathname.startsWith('/m') &&
+    !isMobileRoute(pathname) &&
     !pathname.startsWith('/api') &&
     !pathname.startsWith('/setup') &&
     !pathname.startsWith('/set-password') &&
@@ -1266,7 +1266,7 @@ export default async function middleware(req: NextRequest) {
     usedConfiguredForwardedHost
   );
   const loginPath =
-    pathname.startsWith('/m') || (isMobile && !preferDesktop) ? '/m/login' : '/login';
+    isMobileRoute(pathname) || (isMobile && !preferDesktop) ? '/m/login' : '/login';
   const url = new URL(loginPath, authoritativeOrigin);
   url.searchParams.set('callbackUrl', req.nextUrl.pathname + req.nextUrl.search);
   // Tell the person why their session ended. Only allow-listed reasons are forwarded.
