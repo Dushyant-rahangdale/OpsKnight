@@ -19,7 +19,7 @@ import { assertCanViewService } from '@/lib/rbac';
 
 export async function GET(req: NextRequest) {
   try {
-    // Optional auth check - allow unauthenticated for basic health
+    // Optional auth check - unauthenticated callers get the overall status only
     const authOptions = await getAuthOptions();
     const session = await getServerSession(authOptions);
 
@@ -136,6 +136,11 @@ export async function GET(req: NextRequest) {
 
     // Global health check
     const summary = getMetricsSummary();
+
+    // Anonymous callers (uptime probes) get the status only; counters are for signed-in users.
+    if (!session?.user) {
+      return jsonOk({ status: summary.healthStatus });
+    }
 
     return jsonOk({
       status: summary.healthStatus,
