@@ -154,6 +154,9 @@ describe('API v2 Contracts & Security', () => {
       expect(valid.priority).toBe('P1');
 
       expect(() => IncidentCreateV2Schema.parse({ title: 'A' })).toThrow();
+      expect(() =>
+        IncidentCreateV2Schema.parse({ title: 'A', serviceId: 's', dedupKey: 'k'.repeat(201) })
+      ).toThrow();
     });
 
     it('validates Service creation schema', () => {
