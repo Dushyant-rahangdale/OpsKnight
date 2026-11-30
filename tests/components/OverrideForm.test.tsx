@@ -44,6 +44,24 @@ describe('OverrideForm', () => {
     expect(screen.getByText(/regardless of your browser timezone/)).toBeInTheDocument();
   });
 
+  it('offers only schedule members as the responder being replaced', () => {
+    render(
+      <OverrideForm
+        scheduleId="schedule-1"
+        users={responders}
+        memberIds={['sam']}
+        canCreateOverride
+        createOverride={vi.fn()}
+        scheduleTimeZone="UTC"
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add override' }));
+    fireEvent.click(screen.getByRole('combobox', { name: 'Select scheduled responder' }));
+    expect(screen.getByText('Sam Reed')).toBeInTheDocument();
+    expect(screen.queryByText('Alex Vance')).not.toBeInTheDocument();
+  });
+
   it('submits additive coverage without a replacement user', async () => {
     const createOverride = vi.fn().mockResolvedValue(undefined);
     render(
