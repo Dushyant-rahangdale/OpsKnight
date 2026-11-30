@@ -427,6 +427,7 @@ export default async function IncidentsPage({
               major: majorOnly,
               priority: currentPriority,
               teamId: currentTeamId,
+              actorTeamIds: userTeamIds,
               search: currentSearch,
               createdAfter: validCreatedAfter?.toISOString(),
               createdBefore: validCreatedBefore?.toISOString(),

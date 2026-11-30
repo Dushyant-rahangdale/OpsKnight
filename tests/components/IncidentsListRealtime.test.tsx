@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IncidentListItem } from '@/types/incident-list';
 
@@ -333,5 +333,68 @@ describe('IncidentsListTable realtime projection', () => {
     >;
     expect(matchesRealtimeFilter(later, { createdAfter: '2026-01-01T00:00:00Z' })).toBe(true);
     expect(matchesRealtimeFilter(later, { createdBefore: new Date().toISOString() })).toBe(false);
+  });
+
+  it('matches teamId=mine against the viewer team ids', () => {
+    const raw = (teamId: string | null) => ({ ...existing, teamId }) as Record<string, unknown>;
+    const filter = { teamId: 'mine', actorTeamIds: ['team-a'] };
+    expect(matchesRealtimeFilter(raw('team-a'), filter)).toBe(true);
+    expect(matchesRealtimeFilter(raw('team-b'), filter)).toBe(false);
+    expect(matchesRealtimeFilter(raw(null), filter)).toBe(false);
+  });
+
+  it('orders the status sort like the server enum order', () => {
+    const resolved = { ...existing, id: 'r', title: 'Resolved one', status: 'RESOLVED' as const };
+    const snoozed = { ...existing, id: 's', title: 'Snoozed one', status: 'SNOOZED' as const };
+    const props = {
+      incidents: [resolved, snoozed],
+      users: [],
+      canManageIncidents: false,
+      readOnly: true,
+      realtimeFilter: { sort: 'status' },
+    };
+    const { rerender, container } = render(<IncidentsListTable {...props} />);
+    // An in-place update re-sorts the page client-side; it must keep the server's order.
+    mocks.realtime.recentIncidents = [{ ...snoozed }];
+    rerender(<IncidentsListTable {...props} />);
+    const text = container.textContent || '';
+    expect(text.indexOf('Resolved one')).toBeLessThan(text.indexOf('Snoozed one'));
+  });
+
+  it('clears the live highlight of an earlier batch when a second batch arrives quickly', () => {
+    vi.useFakeTimers();
+    try {
+      const props = {
+        incidents: [existing],
+        users: [],
+        canManageIncidents: false,
+        readOnly: true,
+        realtimeFilter: { sort: 'newest' },
+      };
+      const { rerender } = render(<IncidentsListTable {...props} />);
+      mocks.realtime.recentIncidents = [
+        { ...existing, id: 'new-a', title: 'New A', createdAt: new Date() },
+      ];
+      rerender(<IncidentsListTable {...props} />);
+      expect(screen.getAllByText('LIVE')).toHaveLength(1);
+      act(() => {
+        vi.advanceTimersByTime(2000);
+      });
+      mocks.realtime.recentIncidents = [
+        { ...existing, id: 'new-b', title: 'New B', createdAt: new Date() },
+      ];
+      rerender(<IncidentsListTable {...props} />);
+      expect(screen.getAllByText('LIVE')).toHaveLength(2);
+      act(() => {
+        vi.advanceTimersByTime(2600);
+      });
+      expect(screen.getAllByText('LIVE')).toHaveLength(1);
+      act(() => {
+        vi.advanceTimersByTime(2000);
+      });
+      expect(screen.queryAllByText('LIVE')).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
