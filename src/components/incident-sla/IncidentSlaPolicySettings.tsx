@@ -35,10 +35,17 @@ type Policy = {
 
 const priorities = ['P1', 'P2', 'P3', 'P4', 'P5'] as const;
 type Priority = (typeof priorities)[number];
-type EditableRule = { priority: Priority; enabled: boolean; ack: string; resolve: string };
+type EditableRule = {
+  priority: Priority;
+  enabled: boolean;
+  ack: string;
+  resolve: string;
+  label: string | null;
+};
 
-const minutes = (ms: number | null | undefined) =>
-  ms == null ? '' : String(Math.round(ms / 60000));
+// No rounding: an API-set 90 000 ms target shows as 1.5 and saves back unchanged.
+const minutes = (ms: number | null | undefined) => (ms == null ? '' : String(ms / 60000));
+const toMs = (value: string) => Math.round(Number(value) * 60000);
 
 const PRIORITY_STYLES: Record<Priority, { badge: string; dot: string; title: string }> = {
   P1: {
@@ -109,6 +116,7 @@ export default function IncidentSlaPolicySettings({
         enabled: Boolean(rule),
         ack: minutes(rule?.ackTargetMs),
         resolve: minutes(rule?.resolveTargetMs),
+        label: rule?.label ?? null,
       };
     })
   );
@@ -145,16 +153,18 @@ export default function IncidentSlaPolicySettings({
           scopeKey,
           expectedVersion: version,
           inheritWorkspace: inherit,
-          baseAckTargetMs: inherit ? null : Number(ack) * 60000,
-          baseResolveTargetMs: inherit ? null : Number(resolve) * 60000,
+          baseAckTargetMs: inherit ? null : toMs(ack),
+          baseResolveTargetMs: inherit ? null : toMs(resolve),
           rules: rules.flatMap(rule => {
             return rule.enabled
               ? [
                   {
                     priority: rule.priority,
-                    ackTargetMs: Number(rule.ack) * 60000,
-                    resolveTargetMs: Number(rule.resolve) * 60000,
-                    label: `${rule.priority} ${getIncidentPriorityDefinition(rule.priority).label}`,
+                    ackTargetMs: toMs(rule.ack),
+                    resolveTargetMs: toMs(rule.resolve),
+                    label:
+                      rule.label ??
+                      `${rule.priority} ${getIncidentPriorityDefinition(rule.priority).label}`,
                   },
                 ]
               : [];
@@ -284,6 +294,7 @@ export default function IncidentSlaPolicySettings({
                   id={`${scopeKey}-ack`}
                   type="number"
                   min="1"
+                  step="any"
                   value={ack}
                   disabled={!canManage || pending}
                   onChange={e => setAck(e.target.value)}
@@ -333,6 +344,7 @@ export default function IncidentSlaPolicySettings({
                   id={`${scopeKey}-resolve`}
                   type="number"
                   min="1"
+                  step="any"
                   value={resolve}
                   disabled={!canManage || pending}
                   onChange={e => setResolve(e.target.value)}
@@ -437,6 +449,7 @@ export default function IncidentSlaPolicySettings({
                       <Input
                         type="number"
                         min="1"
+                        step="any"
                         value={rule.ack}
                         disabled={!canManage || pending || !rule.enabled}
                         onChange={e => updateRule(rule.priority, 'ack', e.target.value)}
@@ -457,6 +470,7 @@ export default function IncidentSlaPolicySettings({
                       <Input
                         type="number"
                         min="1"
+                        step="any"
                         value={rule.resolve}
                         disabled={!canManage || pending || !rule.enabled}
                         onChange={e => updateRule(rule.priority, 'resolve', e.target.value)}
