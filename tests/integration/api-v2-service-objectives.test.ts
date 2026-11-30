@@ -392,7 +392,44 @@ it('accepts one durable evaluation and exposes a real queue result without overw
   expect(
     await db.auditLog.count({ where: { action: 'service_objective.evaluation.completed' } })
   ).toBe(1);
+  // Request and completion events point at the same service.
+  const events = await db.auditLog.findMany({
+    where: { action: { startsWith: 'service_objective.evaluation.' } },
+    select: { entityType: true, entityId: true },
+  });
+  expect(events).toEqual([
+    { entityType: 'SERVICE', entityId: f.service.id },
+    { entityType: 'SERVICE', entityId: f.service.id },
+  ]);
   expect(await db.serviceObjectiveSnapshot.count()).toBe(0);
+});
+
+it('completes an evaluation for a user whose admin rights come from an access grant', async () => {
+  const f = await fixture();
+  const granted = await createV2Credential(allScopes, 'USER');
+  await db.accessGrant.create({
+    data: {
+      userId: granted.user.id,
+      source: 'ADMIN',
+      role: 'ADMIN',
+      reason: 'On-call cover',
+      expiresAt: new Date(Date.now() + 3_600_000),
+    },
+  });
+  const response = await invokeV2(
+    evaluate,
+    granted.token,
+    'POST',
+    `${f.path}/evaluate`,
+    f.params,
+    { expectedVersionId: f.objective.versionId },
+    { 'Idempotency-Key': crypto.randomUUID() }
+  );
+  expect(response.status).toBe(202);
+  const job = (await response.json()).data;
+  expect(await processJob(job.id)).toBe(true);
+  const stored = await db.backgroundJob.findUniqueOrThrow({ where: { id: job.id } });
+  expect(stored.payload).toMatchObject({ receipt: { outcome: 'EVALUATED' } });
 });
 it('enforces evaluation admission and rechecks revocation before computing or disclosing results', async () => {
   const f = await fixture();
