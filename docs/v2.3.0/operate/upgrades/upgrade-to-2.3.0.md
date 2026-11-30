@@ -139,6 +139,17 @@ Teams, Squire and the on-call shift handoff) now goes through one command. See
 - **Shift handoff emails respect email preferences.** Shift reminders and handoff digests are no
   longer emailed to people who turned email notifications off.
 
+### Auto-resolve inactive incidents (opt-in)
+
+Services can now resolve open or acknowledged incidents that had no alert, note or timeline
+activity for a chosen window (30 minutes to 7 days). It is **off for every existing service** after
+the upgrade; nothing is resolved until a service manager turns it on under **Settings → Incident
+Hygiene** or sends `autoResolveAfterMinutes` to `PATCH /api/v2/services/{id}`. The migration adds one
+nullable column (`Service.autoResolveAfterMinutes`) and needs no downtime. These incidents carry
+resolution kind `AUTO_TIMEOUT` (already counted as automatic resolutions in analytics), and their
+resolve time is the sweep time, so the quiet window counts toward resolution SLA and MTTR. See
+[Create and manage a service](../../guides/services/manage-service.md#auto-resolve-inactive-incidents).
+
 ## Slack and Microsoft Teams ChatOps
 
 2.3.0 also brings the Slack and Teams integrations up to date. Nothing here needs action on upgrade; the optional steps below switch on the extra features.

@@ -190,6 +190,13 @@ An authoritative upstream recovery event can auto-resolve without being blocked
 by custom fields that only a human can fill. That transition is recorded as
 source recovery rather than a manual resolution.
 
+A service can also opt in to auto-resolve on inactivity: the system resolves an
+open or acknowledged incident that had no alert, note or timeline activity for
+the service's window, records resolution kind `AUTO_TIMEOUT`, and is not blocked
+by required custom fields either. Snoozed, suppressed and maintenance-held
+incidents and incidents with a running runbook are never auto-resolved. See
+[Create and manage a service](../guides/services/manage-service.md#auto-resolve-inactive-incidents).
+
 ### Reopen
 
 Reopen is valid from `RESOLVED`. It clears current acknowledgement/resolution

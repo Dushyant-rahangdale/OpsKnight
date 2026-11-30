@@ -1,4 +1,5 @@
 import { z } from 'zod/v3';
+import { autoResolveAfterMinutesSchema } from '@/lib/incidents/service-hygiene';
 import { STATUS_ANNOUNCEMENT_TYPES, isStatusPageSlug } from '@/lib/validation';
 import { APP_ROLES, isApiScope } from '@/lib/authorization';
 import { INTEGRATION_TYPES } from '@/lib/integrations/catalog';
@@ -158,6 +159,7 @@ export const ServiceUpdateV2Schema = z.object({
   teamId: z.string().trim().min(1).optional(),
   escalationPolicyId: z.string().trim().min(1).optional(),
   status: z.enum(SERVICE_STATUS_VALUES).optional(),
+  autoResolveAfterMinutes: autoResolveAfterMinutesSchema.optional(),
 });
 
 export const TeamCreateV2Schema = z.object({

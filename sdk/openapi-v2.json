@@ -402,6 +402,12 @@
           "openIncidentsCount": {
             "type": "integer"
           },
+          "autoResolveAfterMinutes": {
+            "type": ["integer", "null"],
+            "minimum": 30,
+            "maximum": 10080,
+            "description": "Resolve OPEN/ACKNOWLEDGED incidents after this many minutes with no activity; null = off."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -16110,6 +16116,12 @@
                       "MAJOR_OUTAGE",
                       "MAINTENANCE"
                     ]
+                  },
+                  "autoResolveAfterMinutes": {
+                    "type": ["integer", "null"],
+                    "minimum": 30,
+                    "maximum": 10080,
+                    "description": "Minutes with no activity before an OPEN/ACKNOWLEDGED incident is auto-resolved; null turns it off."
                   }
                 }
               },

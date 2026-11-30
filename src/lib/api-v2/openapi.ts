@@ -218,6 +218,14 @@ function buildBaseSpec(): Record<string, unknown> {
               properties: { id: { type: 'string' }, name: { type: 'string' } },
             },
             openIncidentsCount: { type: 'integer' },
+            autoResolveAfterMinutes: {
+              type: 'integer',
+              nullable: true,
+              minimum: 30,
+              maximum: 10080,
+              description:
+                'Resolve OPEN/ACKNOWLEDGED incidents after this many minutes with no activity; null = off.',
+            },
             createdAt: { type: 'string', format: 'date-time' },
             updatedAt: { type: 'string', format: 'date-time' },
           },
@@ -1064,6 +1072,14 @@ function buildBaseSpec(): Record<string, unknown> {
                         'MAJOR_OUTAGE',
                         'MAINTENANCE',
                       ],
+                    },
+                    autoResolveAfterMinutes: {
+                      type: 'integer',
+                      nullable: true,
+                      minimum: 30,
+                      maximum: 10080,
+                      description:
+                        'Minutes with no activity before an OPEN/ACKNOWLEDGED incident is auto-resolved; null turns it off.',
                     },
                   },
                 },

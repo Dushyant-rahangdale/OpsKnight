@@ -17,6 +17,8 @@ verification:
     - src/app/(app)/services/[id]/settings/page.tsx
     - src/app/(app)/services/[id]/notifications/page.tsx
     - src/app/(app)/services/[id]/integrations/page.tsx
+    - src/components/service/ServiceIncidentHygieneSettings.tsx
+    - src/lib/incidents/auto-resolve.ts
 ---
 
 # Create and manage a service
@@ -50,6 +52,31 @@ Open **Services**. Select an existing service or choose **Create service**.
 6. Configure Slack/Teams, Jira, status-page participation, and incident defaults
    where required by the operating model.
 7. Save, reload, and open the service overview.
+
+## Auto-resolve inactive incidents
+
+Under **Settings → Incident Hygiene**, **Auto-resolve after inactivity** closes
+incidents that nobody is working on. It is off by default; choose a window from
+30 minutes to 7 days and select **Save**.
+
+An incident is resolved when it is open or acknowledged and, for the whole
+window, it had no new alert, no note, and no timeline entry (status change,
+assignment, escalation, role change, runbook step and so on; SLA warning and
+breach entries do not count). Incidents that are snoozed, suppressed or held by
+a maintenance window, and incidents with a runbook execution still running, are
+never touched.
+
+The incident is resolved by the system with resolution kind `AUTO_TIMEOUT` and
+the timeline entry "Auto-resolved after 4 h of inactivity" (with your window).
+Required custom fields do not block it, and the normal resolve notifications go
+out. A background sweep runs every scheduler tick and resolves at most 100
+incidents per tick; an incident that changes while the sweep is deciding is
+left alone. The resolve time is the sweep time, which counts toward the
+resolution SLA (see [Incident SLA](../../concepts/incident-sla.md)).
+
+API v2 `PATCH /api/v2/services/{id}` and the MCP `updateService` tool accept
+`autoResolveAfterMinutes` (30 to 10080, or `null` to turn it off), and
+`GET /api/v2/services/{id}` returns it.
 
 ## How service ownership works
 

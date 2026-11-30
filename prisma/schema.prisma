@@ -782,6 +782,8 @@ model Service {
   warRoomCustomBridgeUrl          String?
   warRoomAutoAddTeam              WarRoomTeamAutoAdd              @default(NONE)
   warRoomAutoAddUserIds           String[]                        @default([])
+  /// Resolve OPEN/ACKNOWLEDGED incidents after this many minutes with no activity; null = off (30..10080).
+  autoResolveAfterMinutes         Int?
   slaDefinitions                  SLADefinition[]
   serviceObjectives               ServiceObjective[]
   runbookBindings                 ServiceAutomationRule[]

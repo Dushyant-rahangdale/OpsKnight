@@ -652,6 +652,16 @@ async function runOnce() {
 
     await assertLease(leaseEpoch);
 
+    // Per-service auto-resolve on inactivity: one bounded batch per tick, each incident fenced on its status.
+    try {
+      const { processInactiveIncidentAutoResolve } = await import('./incidents/auto-resolve');
+      const autoResolve = await processInactiveIncidentAutoResolve(new Date());
+      if (autoResolve.candidates > 0)
+        logger.info('[Cron] Inactive incidents auto-resolved', autoResolve);
+    } catch (error) {
+      logger.warn('[Cron] Inactive incident auto-resolve failed', { error });
+    }
+
     // Squire on-call heads-up: once per shift, within each person's lead time.
     try {
       const { sendSquireHeadsUps } = await import('./intelligence/squire/heads-up');
@@ -770,7 +780,8 @@ async function runOnce() {
               await import('./integrations/delivery-retention');
             const removed = await cleanupInboundDeliveries();
             // A full run means more is waiting: keep going on the next tick instead of in an hour.
-            if (removed < INBOUND_DELIVERY_RETENTION_PER_RUN) lastInboundDeliveryCleanup = Date.now();
+            if (removed < INBOUND_DELIVERY_RETENTION_PER_RUN)
+              lastInboundDeliveryCleanup = Date.now();
             return removed;
           })
         : null;

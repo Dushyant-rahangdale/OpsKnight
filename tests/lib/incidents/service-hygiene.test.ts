@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import { ServiceUpdateV2Schema } from '@/lib/api-v2/validation';
+import { formatInactivityWindow } from '@/lib/incidents/service-hygiene';
+
+describe('formatInactivityWindow', () => {
+  it.each([
+    [30, '30 min'],
+    [90, '90 min'],
+    [60, '1 h'],
+    [240, '4 h'],
+    [1440, '1 d'],
+    [2880, '2 d'],
+    [10_080, '7 d'],
+  ])('%i minutes reads as %s', (minutes, label) => {
+    expect(formatInactivityWindow(minutes)).toBe(label);
+  });
+});
+
+describe('v2 service update autoResolveAfterMinutes', () => {
+  it.each([30, 10_080, null])('accepts %s', value => {
+    expect(ServiceUpdateV2Schema.parse({ autoResolveAfterMinutes: value })).toEqual({
+      autoResolveAfterMinutes: value,
+    });
+  });
+
+  it.each([29, 10_081, 61.5, '60'])('rejects %s', value => {
+    expect(ServiceUpdateV2Schema.safeParse({ autoResolveAfterMinutes: value }).success).toBe(false);
+  });
+
+  it('leaves the setting alone when omitted', () => {
+    expect(ServiceUpdateV2Schema.parse({ name: 'Checkout' })).toEqual({ name: 'Checkout' });
+  });
+});

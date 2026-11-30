@@ -66,6 +66,7 @@ export const GET = withV2Observability(async function GET(
       escalationPolicyId: service.escalationPolicyId,
       escalationPolicy: service.policy,
       openIncidentsCount: service._count.incidents,
+      autoResolveAfterMinutes: service.autoResolveAfterMinutes,
       createdAt: service.createdAt,
       updatedAt: service.updatedAt,
     };
@@ -170,6 +171,7 @@ export const PATCH = withV2Observability(async function PATCH(
               teamId: validated.teamId,
               escalationPolicyId: validated.escalationPolicyId,
               status: validated.status,
+              autoResolveAfterMinutes: validated.autoResolveAfterMinutes,
             },
             select: {
               id: true,
@@ -178,6 +180,7 @@ export const PATCH = withV2Observability(async function PATCH(
               status: true,
               teamId: true,
               escalationPolicyId: true,
+              autoResolveAfterMinutes: true,
               createdAt: true,
               updatedAt: true,
               revision: true,
@@ -204,6 +207,7 @@ export const PATCH = withV2Observability(async function PATCH(
       status: updated.status,
       teamId: updated.teamId,
       escalationPolicyId: updated.escalationPolicyId,
+      autoResolveAfterMinutes: updated.autoResolveAfterMinutes,
       createdAt: updated.createdAt,
       updatedAt: updated.updatedAt,
       team: updated.team,

@@ -11,6 +11,7 @@ import { randomBytes } from 'crypto';
 import { encrypt } from '@/lib/encryption';
 import { integrationKeyFingerprint } from '@/lib/integrations/credentials';
 import { logAudit } from '@/lib/audit';
+import { ServiceIncidentHygieneSchema } from '@/lib/incidents/service-hygiene';
 import { isAdministratorRole } from '@/lib/authorization';
 import { storeSlackWebhookUrl } from '@/lib/slack-webhook-secret';
 import { assertAdmin, assertCanModifyService } from '@/lib/rbac';
@@ -804,4 +805,33 @@ export async function updateServiceDefaultVisibility(
   revalidatePath(`/services/${serviceId}/settings`);
   revalidatePath('/services');
   return { success: true, visibility };
+}
+
+/** Auto-resolve on inactivity (and later hygiene knobs). Omitted fields stay as they are; null turns one off. */
+export async function updateServiceIncidentHygiene(
+  serviceId: string,
+  input: unknown
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  let currentUser: { id: string };
+  try {
+    currentUser = await assertCanModifyService(serviceId);
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Unauthorized' };
+  }
+  const parsed = ServiceIncidentHygieneSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid settings.' };
+  }
+
+  await prisma.service.update({ where: { id: serviceId }, data: parsed.data });
+  await logAudit({
+    action: 'service.updated',
+    entityType: 'SERVICE',
+    entityId: serviceId,
+    actorId: currentUser.id,
+    details: parsed.data,
+  });
+
+  revalidatePath(`/services/${serviceId}`);
+  return { ok: true };
 }

@@ -67,6 +67,7 @@ export type Service = {
   escalationPolicyId: string;
   escalationPolicy?: { id?: string; name?: string } & Record<string, unknown>;
   openIncidentsCount?: number;
+  autoResolveAfterMinutes?: number | null;
   createdAt: string;
   updatedAt: string;
 } & Record<string, unknown>;
@@ -5042,6 +5043,7 @@ export interface OperationRequests {
       teamId?: string;
       escalationPolicyId?: string;
       status?: 'OPERATIONAL' | 'DEGRADED' | 'PARTIAL_OUTAGE' | 'MAJOR_OUTAGE' | 'MAINTENANCE';
+      autoResolveAfterMinutes?: number | null;
     } & Record<string, unknown>;
   };
   deleteService: { params: { id: string } };

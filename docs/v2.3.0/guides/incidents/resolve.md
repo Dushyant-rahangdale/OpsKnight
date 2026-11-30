@@ -129,6 +129,10 @@ Someone acknowledged, snoozed or suppressed the incident after it was reopened e
 
 Compare the service, deduplication key, resolution time, and recent manual creation report. A manual report for the same service and key within the 30-minute reopen window reopens recent context by design. Normal automated alert ingestion creates a new incident instead. Fix an overly broad key rather than repeatedly closing the incident.
 
+### The incident resolved itself
+
+A timeline entry "Auto-resolved after … of inactivity" and resolution kind `AUTO_TIMEOUT` mean the service has auto-resolve on inactivity turned on and nothing happened on the incident for that window. Reopen it if the work is not done, add a note while you investigate (any note restarts the window), or change the window under the service's **Settings → Incident Hygiene**. See [Create and manage a service](../services/manage-service.md#auto-resolve-inactive-incidents).
+
 ## Next steps
 
 Communicate final status, reconcile any public status incident, review delivery failures, and decide whether a postmortem is required. Track remediation through owned action items with due dates.
