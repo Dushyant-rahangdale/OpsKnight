@@ -76,7 +76,7 @@ export type InboundDeliveryClaim =
   | { disposition: 'CLAIMED'; id: string; leaseToken: string; attempt: number }
   | { disposition: 'COMPLETED' | 'BUSY' };
 
-/** Atomically claim a genuine provider nonce with a renewable fenced lease. */
+/** Atomically claim a genuine provider nonce with a fenced, expiring lease. */
 export async function claimInboundDelivery(
   integrationId: string,
   provider: string,
@@ -151,7 +151,10 @@ export async function claimInboundDelivery(
   // expired during polling are reclaimed rather than emitting spurious BUSY 503s.
   const postPollCutoff = new Date();
 
-  if (!existing || existing.status === InboundDeliveryStatus.COMPLETED) {
+  // A row deleted after the conflict (integration delete or cleanup) proves nothing was
+  // processed: answer BUSY so the sender retries, never a silent duplicate.
+  if (!existing) return { disposition: 'BUSY' };
+  if (existing.status === InboundDeliveryStatus.COMPLETED) {
     return { disposition: 'COMPLETED' };
   }
   if (
