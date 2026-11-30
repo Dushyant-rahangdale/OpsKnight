@@ -1157,13 +1157,15 @@ export default function ServiceGraphExplorer({
                 ? `/services/business/${menuItem.id}`
                 : `/services/${menuItem.id}`,
           },
-          {
-            label: 'Open incidents',
-            href:
-              menuItem.kind === 'svc'
-                ? `/incidents?serviceId=${encodeURIComponent(menuItem.id)}`
-                : `/services/business/${menuItem.id}`,
-          },
+          // Incidents can only be filtered by technical service, so business services skip this.
+          ...(menuItem.kind === 'svc'
+            ? [
+                {
+                  label: 'Open incidents',
+                  href: `/incidents?serviceId=${encodeURIComponent(menuItem.id)}`,
+                },
+              ]
+            : []),
           { label: 'Focus here', href: `/services/graph?focus=${formatGraphFocus(menuItem)}` },
           {
             label: 'Show blast radius',

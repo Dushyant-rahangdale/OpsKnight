@@ -111,8 +111,8 @@ shortcuts. The keyboard button next to **Legend** opens the same list.
 
 ### Context menu
 
-Right-click a card for **Open service** (or **Open business service**), **Open incidents**,
-**Focus here**, **Show blast radius** and, if you can change its dependencies, **Add dependency
+Right-click a card for **Open service** (or **Open business service**), **Open incidents** (technical
+services only), **Focus here**, **Show blast radius** and, if you can change its dependencies, **Add dependency
 from here**. **Escape** closes it.
 
 ## The side panel

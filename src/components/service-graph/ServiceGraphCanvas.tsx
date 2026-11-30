@@ -677,9 +677,9 @@ export default function ServiceGraphCanvas({
       links,
       { ...(layout?.positions ?? {}), ...pinned },
       item => SIZE[item.kind],
-      { theme, routes }
+      { theme, routes, vertical: direction === 'DOWN' }
     );
-  }, [items, links, layout, pinned, theme]);
+  }, [items, links, layout, pinned, theme, direction]);
   useEffect(() => {
     onExportReady?.(layout ? exportSvg : null);
     return () => onExportReady?.(null);

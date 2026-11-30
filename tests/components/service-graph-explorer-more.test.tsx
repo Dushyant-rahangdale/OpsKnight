@@ -369,6 +369,8 @@ describe('shortcuts, context menu, PNG export and empty hint', () => {
       '/services/business/checkout'
     );
     expect(screen.queryByRole('menuitem', { name: 'Add dependency from here' })).toBeNull();
+    // Incidents filter by technical service only, so a business service has no such entry.
+    expect(screen.queryByRole('menuitem', { name: 'Open incidents' })).toBeNull();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
   });

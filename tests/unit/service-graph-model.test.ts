@@ -242,6 +242,16 @@ describe('exportGraphSvg', () => {
     expect(svg).toContain('stroke-dasharray="10 3 2 3"');
     expect(svg).toContain('marker-end');
   });
+  it('joins unrouted links bottom to top when the layout runs top to bottom', () => {
+    const svg = exportGraphSvg(
+      [item('svc:a'), item('svc:b')],
+      [link('svc:a', 'svc:b')],
+      { 'svc:a': { x: 0, y: 0 }, 'svc:b': { x: 0, y: 200 } },
+      () => ({ width: 200, height: 60 }),
+      { vertical: true }
+    );
+    expect(svg).toContain('points="100,60 100,200"');
+  });
   it('skips nodes without a position and links to them', () => {
     const svg = exportGraphSvg([item('svc:a')], [link('svc:a', 'svc:z')], {}, () => ({
       width: 1,
