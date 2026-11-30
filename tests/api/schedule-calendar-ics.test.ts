@@ -76,4 +76,48 @@ describe('schedule calendar.ics', () => {
       expect(Buffer.byteLength(line, 'utf8')).toBeLessThanOrEqual(75);
     }
   });
+
+  it('keeps the UID of a shift that started before the feed window stable between fetches', async () => {
+    mocks.assertCanViewSchedule.mockResolvedValue({});
+    const t0 = Date.UTC(2026, 5, 15, 12);
+    mocks.findUnique.mockResolvedValue({
+      id: 's1',
+      name: 'Primary',
+      timeZone: 'UTC',
+      layers: [
+        {
+          id: 'layer-1',
+          name: 'Weekly',
+          priority: 0,
+          start: new Date(t0 - 30 * 86_400_000),
+          end: null,
+          rotationLengthHours: 24 * 14,
+          shiftLengthHours: null,
+          restrictions: null,
+          users: [
+            { userId: 'u1', position: 0, user: { name: 'Alice', avatarUrl: null, gender: null } },
+            { userId: 'u2', position: 1, user: { name: 'Bob', avatarUrl: null, gender: null } },
+          ],
+          rosters: [],
+        },
+      ],
+      overrides: [],
+    });
+    const firstUid = async (at: number) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(at);
+      try {
+        const body = (await (await call()).text()).replace(/\r\n /g, '');
+        return body.split('\r\n').find(line => line.startsWith('UID:'));
+      } finally {
+        vi.useRealTimers();
+      }
+    };
+    expect(await firstUid(t0)).toBe(await firstUid(t0 + 3 * 3_600_000));
+    // Overrides are bounded to the computed window instead of loading the whole history.
+    expect(mocks.findUnique.mock.calls[0][0].include.overrides.where).toMatchObject({
+      start: { lt: expect.any(Date) },
+      end: { gt: expect.any(Date) },
+    });
+  });
 });
