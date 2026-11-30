@@ -1,6 +1,7 @@
 import { jsonOk, jsonError } from '@/lib/api-response';
 import { readIntegrationBody } from '@/lib/integrations/request-security';
 import { NextRequest } from 'next/server';
+import { ZodError } from 'zod/v3';
 import { getAutomationArea, automationAction } from '@/app/(app)/services/[id]/automation/actions';
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -12,8 +13,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     return jsonOk(
       await getAutomationArea(id, req.nextUrl.searchParams.get('area') ?? 'overview', page)
     );
-  } catch {
-    return jsonError('Automation access denied', 403);
+  } catch (error) {
+    // Only an authorization failure is a 403; bad input is a 400 and anything else a 500.
+    if (error instanceof ZodError) return jsonError('Invalid automation request', 400);
+    return jsonError(error);
   }
 }
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
