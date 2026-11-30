@@ -1,3 +1,4 @@
+import type { ManualEscalationTarget } from '@/lib/escalation/manual-target';
 /**
  * Provider-neutral ChatOps command types.
  *
@@ -35,7 +36,7 @@ export type ChatOpsCommand =
   | { kind: 'JOIN_RESPONDER'; incidentId: string }
   /** `targetUserId: null` clears the role. */
   | { kind: 'SET_ROLE'; incidentId: string; roleKey: IncidentRoleKey; targetUserId: string | null }
-  | { kind: 'ESCALATE'; incidentId: string }
+  | { kind: 'ESCALATE'; incidentId: string; target?: ManualEscalationTarget }
   | { kind: 'POSTMORTEM'; incidentId: string; channelName: string }
   | { kind: 'READ'; incidentId: string };
 

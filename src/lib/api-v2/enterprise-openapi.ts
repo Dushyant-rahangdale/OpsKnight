@@ -2727,6 +2727,21 @@ const operations: Operation[] = [
   },
   {
     method: 'get',
+    path: '/incidents/{id}/escalation-preview',
+    summary: 'Preview who an escalation would page, without paging anyone',
+    query: {
+      targetType: {
+        type: 'string',
+        enum: ['NEXT_LEVEL', 'USER', 'TEAM', 'SCHEDULE', 'POLICY'],
+        default: 'NEXT_LEVEL',
+      },
+      targetId: { type: 'string', maxLength: 191 },
+    },
+    description:
+      'Resolves the same target as POST /incidents/{id}/escalate (targetId is the user, team, schedule or policy id) and runs the same notification planner: recipients with their reachable channels, channels deferred by quiet hours, and unreachable people. Requires incident escalate permission. eligible is false with a reason when nobody would be paged.',
+  },
+  {
+    method: 'get',
     path: '/incidents/{id}/available-actions',
     summary: 'Discover incident actions permitted for this credential and current state',
     description:

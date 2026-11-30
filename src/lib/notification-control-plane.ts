@@ -128,6 +128,8 @@ export type CentralNotificationPayload =
       eventAt: string;
       escalationGeneration?: number;
       escalationStep?: number;
+      /** A hand-paged responder: only resolution supersedes it (see escalation/notification-intents). */
+      responderPage?: boolean;
       durableMessage: string;
       providerKey?: string;
       emailRoute?: string[];
@@ -1781,6 +1783,8 @@ async function incidentPayloadSuperseded(
   const expectedAt = new Date(incidentPayload.eventAt).getTime();
   if (!Number.isFinite(expectedAt)) return 'Incident notification has an invalid event instant';
   if (incidentPayload.eventType === 'triggered') {
+    if (incidentPayload.responderPage)
+      return incident.status === 'RESOLVED' ? 'Incident is now RESOLVED' : null;
     if (incident.status !== 'OPEN') return `Incident is now ${incident.status}`;
     if (
       incidentPayload.escalationGeneration != null &&

@@ -88,6 +88,12 @@ export interface EscalationNotificationPlan {
   unreachableUserIds: string[];
   /** True when intents must be written in the durable control-plane shape. */
   controlPlane: boolean;
+  /**
+   * A person paged these responders by hand (not a policy step), so delivery stays valid while the
+   * incident is acknowledged, snoozed or suppressed and across escalation generations; only
+   * resolution revokes it.
+   */
+  responderPage?: boolean;
 }
 
 export function emptyEscalationNotificationPlan(
@@ -361,6 +367,7 @@ export async function materializeEscalationNotificationIntents(
           eventAt: plan.eventAt.toISOString(),
           escalationGeneration: plan.generation,
           escalationStep: plan.stepIndex,
+          ...(plan.responderPage ? { responderPage: true } : {}),
           durableMessage: plan.durableMessage,
           ...(intent.providerKey ? { providerKey: intent.providerKey } : {}),
         } as never,

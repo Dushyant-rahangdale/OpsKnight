@@ -85,6 +85,13 @@ export const GET = withV2Observability(async function GET(
         stateEligible: incident.status === 'ACKNOWLEDGED',
       },
       {
+        // Next level pages from OPEN or ACKNOWLEDGED; preview first with escalation-preview.
+        operationId: 'escalateIncident',
+        path: `/incidents/${id}/escalate`,
+        action: AUTHORIZATION_ACTIONS.INCIDENT_ESCALATE,
+        stateEligible: incident.status === 'OPEN' || incident.status === 'ACKNOWLEDGED',
+      },
+      {
         operationId: 'assignIncident',
         path: `/incidents/${id}/assign`,
         action: AUTHORIZATION_ACTIONS.INCIDENT_MANAGE,

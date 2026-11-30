@@ -272,12 +272,14 @@ export function cardActionElements(
       })),
     });
   }
-  if (state === 'triggered') {
+  if (state === 'triggered' || state === 'acknowledged') {
     elements.push(
       button('Escalate', 'escalate_incident', incidentId, 'escalate', {
         confirm: confirm(
           'Escalate now?',
-          'This pages the next escalation level right away.',
+          state === 'acknowledged'
+            ? 'This withdraws the acknowledgement and pages the next escalation level right away.'
+            : 'This pages the next escalation level right away.',
           'Escalate',
           'danger'
         ),

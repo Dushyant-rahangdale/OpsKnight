@@ -15,6 +15,7 @@ import {
   type ChatOpsActor,
 } from '@/lib/chatops/types';
 import type { IdempotencyContext } from '@/lib/idempotency';
+import type { ManualEscalationTarget } from '@/lib/escalation/manual-target';
 
 function providerEventMessage(
   provider: string,
@@ -100,7 +101,7 @@ export async function executeChatOpsCommand(input: ChatOpsCommandInput): Promise
       });
     }
     case 'ESCALATE':
-      return executeEscalate(provider, actor, command.incidentId, idempotency);
+      return executeEscalate(provider, actor, command.incidentId, command.target, idempotency);
     case 'POSTMORTEM':
       return executePostmortem(
         provider,
@@ -216,6 +217,7 @@ async function executeEscalate(
   provider: string,
   actor: ChatOpsActor,
   incidentId: string,
+  target: ManualEscalationTarget | undefined,
   idempotency: IdempotencyContext | undefined
 ) {
   const { requestIncidentEscalation } = await import('@/lib/escalation/authorization');
@@ -224,6 +226,7 @@ async function executeEscalate(
     incidentId,
     actor: { userId: actor.id, name: actor.name },
     source,
+    ...(target ? { target } : {}),
     ...(idempotency ? { idempotency } : {}),
   });
 }

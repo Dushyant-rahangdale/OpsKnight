@@ -830,12 +830,42 @@ function buildBaseSpec(): Record<string, unknown> {
       '/incidents/{id}/escalate': {
         post: {
           tags: ['Incidents'],
-          summary: 'Escalate an open incident to its next escalation step now',
+          summary: 'Escalate an incident now: next level, page responders, or switch policy',
           description:
-            'Pages the next tier of the escalation policy immediately, through the same command as the Slack, Teams and web escalate actions. Only an OPEN incident escalates; otherwise the result reports requested: false with the reason.',
+            'Same command as the Slack, Teams and web Escalate actions. With no body (or target NEXT_LEVEL) the pending step of the incident policy pages now; on an ACKNOWLEDGED incident the acknowledgement is withdrawn first. Target USER, TEAM or SCHEDULE pages those responders (the on-call person for a schedule) without changing the owner and adds them as followers. Target POLICY moves the incident onto another escalation policy and restarts at level 1. Resolved incidents report requested: false with the reason; message states the outcome in one sentence.',
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          requestBody: {
+            required: false,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: {
+                    target: {
+                      type: 'object',
+                      description:
+                        'What to escalate to. Omit for NEXT_LEVEL. USER needs userId, TEAM teamId, SCHEDULE scheduleId, POLICY policyId.',
+                      required: ['type'],
+                      properties: {
+                        type: {
+                          type: 'string',
+                          enum: ['NEXT_LEVEL', 'USER', 'TEAM', 'SCHEDULE', 'POLICY'],
+                        },
+                        userId: { type: 'string', maxLength: 191 },
+                        teamId: { type: 'string', maxLength: 191 },
+                        scheduleId: { type: 'string', maxLength: 191 },
+                        policyId: { type: 'string', maxLength: 191 },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
           responses: {
             '200': { description: 'Escalation requested, or the reason it was not' },
+            '400': { $ref: '#/components/responses/ProblemError' },
             '401': { $ref: '#/components/responses/ProblemError' },
             '403': { $ref: '#/components/responses/ProblemError' },
             '404': { $ref: '#/components/responses/ProblemError' },

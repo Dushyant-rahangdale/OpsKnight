@@ -80,7 +80,11 @@ vi.mock('@/lib/incidents/chatops-lifecycle', () => ({
   executeChatOpsNote: vi.fn().mockResolvedValue({ created: true }),
   executeChatOpsRole: vi.fn().mockResolvedValue({ changed: true, userName: 'Alice' }),
   executeChatOpsAssignment: vi.fn().mockResolvedValue({ changed: true }),
-  executeChatOpsPage: vi.fn().mockResolvedValue({ changed: true, targetName: 'Alice' }),
+  executeChatOpsPage: vi.fn().mockResolvedValue({
+    requested: true,
+    target: { type: 'USER', userId: 'usr-alice' },
+    execution: { outcome: 'STEP_EXECUTED', escalated: true, targetName: 'Alice', targetCount: 1 },
+  }),
   executeChatOpsReopen: vi.fn(),
   authorizeChatOpsIncident: vi.fn().mockResolvedValue(undefined),
   chatOpsLifecycleErrorMessage: vi.fn(error =>
@@ -223,13 +227,25 @@ describe('ChatOps Slash Command Dispatcher', () => {
     it('pages a linked person in channel', async () => {
       const result = await handleSlashCommand({ ...basePayload, text: 'page <@U123>' });
       expect(result.response_type).toBe('in_channel');
-      expect(result.text).toContain('Paged Alice');
+      expect(result.text).toContain('Paged “Alice” (1 person). Ownership is unchanged.');
       expect(executeChatOpsPage).toHaveBeenCalledWith(
         expect.objectContaining({
           incidentId: 'inc-104',
           target: { kind: 'user', userId: 'usr-alice' },
         })
       );
+      // Paging never reassigns: ownership stays with /incident assign.
+      expect(executeChatOpsAssignment).not.toHaveBeenCalled();
+    });
+
+    it('says privately when nobody was paged', async () => {
+      vi.mocked(executeChatOpsPage).mockResolvedValueOnce({
+        requested: false,
+        reason: 'INCIDENT_NOT_ESCALATABLE',
+      });
+      const result = await handleSlashCommand({ ...basePayload, text: 'page <@U123>' });
+      expect(result.response_type).toBe('ephemeral');
+      expect(result.text).toContain('nothing to escalate');
     });
 
     it('pages a team by name, and refuses an unknown target privately', async () => {

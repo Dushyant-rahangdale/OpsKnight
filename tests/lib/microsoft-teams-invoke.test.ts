@@ -184,6 +184,34 @@ describe('Microsoft Teams invoke adapter', () => {
     expect(JSON.stringify(late)).toContain('already open: it was reopened already');
   });
 
+  it('replies to Escalate with the real outcome and leaves the audit to the escalation command', async () => {
+    const { handleMicrosoftTeamsAdaptiveCardAction } = await import('@/lib/microsoft-teams/invoke');
+    const { emitAuditEvent } = await import('@/lib/audit');
+    vi.mocked(emitAuditEvent).mockClear();
+    executeChatOpsCommand.mockResolvedValueOnce({
+      requested: true,
+      target: { type: 'NEXT_LEVEL' },
+      execution: { outcome: 'COMPLETED', escalated: false },
+    } as never);
+    const reply = await handleMicrosoftTeamsAdaptiveCardAction({
+      activity: activity({
+        value: {
+          action: {
+            type: 'Action.Execute',
+            verb: 'opsknight.incident.escalate',
+            data: { v: 2, incidentId: 'inc-1', destinationId: 'dest-1', messageGeneration: 1 },
+          },
+        },
+      }),
+      verifiedTenantId: 'tenant-1',
+    });
+    expect(reply).toMatchObject({
+      type: 'application/vnd.microsoft.activity.message',
+      value: 'No further escalation levels: the escalation policy is exhausted.',
+    });
+    expect(emitAuditEvent).not.toHaveBeenCalled();
+  });
+
   it('rejects a cross-channel or stale-generation card before identity or mutation', async () => {
     const { handleMicrosoftTeamsAdaptiveCardAction } = await import('@/lib/microsoft-teams/invoke');
     const wrongChannel = activity({

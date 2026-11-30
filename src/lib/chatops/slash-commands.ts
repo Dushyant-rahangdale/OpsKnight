@@ -18,6 +18,7 @@ import { replaceHandleMentions } from '@/lib/slack/mentions';
 import { UPDATE_SUBCOMMANDS, handleUpdateSlashCommand } from '@/lib/chatops/slash/update-commands';
 import { SLACK_COMMAND_USAGE_HINT } from '@/lib/slack/app-manifest';
 import { MAX_REOPEN_REASON_LENGTH } from '@/lib/incidents/reopen-reason';
+import { describeManualEscalation } from '@/lib/escalation/manual-target';
 import {
   chatOpsLifecycleErrorMessage,
   executeChatOpsLifecycleCommand,
@@ -827,33 +828,37 @@ export async function handleSlashCommand(payload: SlashCommandPayload): Promise<
             };
           }
         }
-        const result = paging
-          ? await executeChatOpsPage({
-              incidentId: incident.id,
-              actor: actorRef,
-              target,
-              provider: 'SLACK',
-              ...(idempotency ? { idempotency } : {}),
-            })
-          : {
-              ...(await executeChatOpsAssignment({
-                incidentId: incident.id,
-                actor: actorRef,
-                targetUserId: user!.id,
-                provider: 'SLACK',
-                ...(idempotency ? { idempotency } : {}),
-              })),
-              targetName: user!.name,
-            };
-        const who = escapeSlack(result.targetName);
+        if (paging) {
+          // Pages without reassigning; `/incident assign` changes the owner.
+          const paged = await executeChatOpsPage({
+            incidentId: incident.id,
+            actor: actorRef,
+            target: target!,
+            provider: 'SLACK',
+            ...(idempotency ? { idempotency } : {}),
+          });
+          const outcome = escapeSlack(describeManualEscalation(paged));
+          if (!paged.requested || !paged.execution.escalated)
+            return { response_type: 'ephemeral', text: `ℹ️ ${outcome}` };
+          return {
+            response_type: 'in_channel',
+            text: `📟 ${outcome} (by <@${user_id}>)\n_${incidentTitle}_`,
+          };
+        }
+        const result = await executeChatOpsAssignment({
+          incidentId: incident.id,
+          actor: actorRef,
+          targetUserId: user!.id,
+          provider: 'SLACK',
+          ...(idempotency ? { idempotency } : {}),
+        });
+        const who = escapeSlack(user!.name);
         if (!result.changed) {
           return { response_type: 'ephemeral', text: `ℹ️ Already assigned to *${who}*.` };
         }
         return {
           response_type: 'in_channel',
-          text: paging
-            ? `📟 *Paged ${who}* for _${incidentTitle}_ (by <@${user_id}>)`
-            : `🙋 *Reassigned to ${who}* by <@${user_id}>\n_${incidentTitle}_`,
+          text: `🙋 *Reassigned to ${who}* by <@${user_id}>\n_${incidentTitle}_`,
         };
       } catch (error) {
         logger.warn('[ChatOps] Slash page/assign rejected', {

@@ -932,7 +932,7 @@ export const V2_MUTATION_CONTRACT: Record<string, MutationContract> = {
   },
   'POST /api/v2/incidents/[id]/acknowledge': supported('Lifecycle transition with notifications.'),
   'POST /api/v2/incidents/[id]/escalate': supported(
-    'Pages the next tier; the manual-escalation receipt replays the first result instead of paging again.'
+    'Pages the next tier, pages responders or switches policy; the manual-escalation receipt replays the first result instead of paging again.'
   ),
   'POST /api/v2/incidents/[id]/resolve': supported('Lifecycle transition with notifications.'),
   'POST /api/v2/incidents/[id]/assign': supported(

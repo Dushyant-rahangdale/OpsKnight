@@ -94,6 +94,7 @@ describe('Slack incident card', () => {
     expect(actionIds(blocksOf({ ...base, status: 'ACKNOWLEDGED' }))).toEqual([
       'resolve_incident',
       'snooze_incident',
+      'escalate_incident',
       'assign_me_incident',
       'incident_more_actions',
       'view_incident',

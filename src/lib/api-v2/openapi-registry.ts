@@ -2240,6 +2240,14 @@ export const V2_OPERATIONS: readonly V2OperationDefinition[] = [
   ),
   op(
     'get',
+    '/incidents/{id}/escalation-preview',
+    'getIncidentEscalationPreview',
+    'incidents:write',
+    'item',
+    'IncidentEscalationPreview'
+  ),
+  op(
+    'get',
     '/incidents/{id}/available-actions',
     'getIncidentAvailableActions',
     'incidents:read',

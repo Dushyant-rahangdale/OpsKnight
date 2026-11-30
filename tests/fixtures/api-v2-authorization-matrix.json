@@ -437,6 +437,12 @@
     "AUDITOR": "deny:MISSING_CAPABILITY",
     "USER": "allow:resource"
   },
+  "GET /incidents/{id}/escalation-preview [incidents:write]": {
+    "ADMIN": "allow:global",
+    "RESPONDER": "allow:global",
+    "AUDITOR": "deny:MISSING_CAPABILITY",
+    "USER": "allow:resource"
+  },
   "GET /incidents/{id}/intelligence [incidents:read]": {
     "ADMIN": "allow:global",
     "RESPONDER": "allow:global",

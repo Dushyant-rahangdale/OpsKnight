@@ -564,6 +564,27 @@ export async function resumeEscalationExecution(
 }
 
 /**
+ * Restarts the incident's escalation at level 1 under a new generation (an escalation policy
+ * switch). An OPEN incident is armed for `dueAt`; the caller then arms its job with
+ * `resumeEscalationExecution`. Acknowledged, snoozed or suppressed incidents keep their paused
+ * state, and the transition that resumes them starts from level 1.
+ */
+export async function restartEscalationAtFirstStep(
+  tx: Prisma.TransactionClient,
+  input: { incidentId: string; open: boolean; dueAt: Date }
+): Promise<void> {
+  await tx.incident.update({
+    where: { id: input.incidentId },
+    data: {
+      currentEscalationStep: 0,
+      escalationProcessingAt: null,
+      escalationGeneration: { increment: 1 },
+      ...(input.open ? { escalationStatus: 'ESCALATING', nextEscalationAt: input.dueAt } : {}),
+    },
+  });
+}
+
+/**
  * Recreates the due job for an execution whose state says work is owed but
  * whose job row is gone. Used only by reconciliation; it does not advance the
  * cursor, so a duplicate job is harmless — the claim CAS admits one worker.

@@ -2721,9 +2721,43 @@ export type IncidentTransition = {
   resolvedAt?: string | null;
   updatedAt: string;
 } & Record<string, unknown>;
+export type IncidentEscalationPreview = {
+  incidentId: string;
+  target: {
+    type: 'NEXT_LEVEL' | 'USER' | 'TEAM' | 'SCHEDULE' | 'POLICY';
+    userId?: string;
+    teamId?: string;
+    scheduleId?: string;
+    policyId?: string;
+  } & Record<string, unknown>;
+  eligible: boolean;
+  reason?: string | null;
+  targetName?: string | null;
+  stepLabel?: string | null;
+  delayMinutes?: number | null;
+  willUnacknowledge?: boolean;
+  recipients: Array<
+    {
+      userId: string;
+      name: string;
+      channels: Array<string>;
+      deferredChannels: Array<string>;
+    } & Record<string, unknown>
+  >;
+  unreachable: Array<{ userId: string; name: string } & Record<string, unknown>>;
+} & Record<string, unknown>;
 export type IncidentEscalation = {
   requested: boolean;
   reason: 'INCIDENT_NOT_ESCALATABLE' | null;
+  target?: {
+    type: 'NEXT_LEVEL' | 'USER' | 'TEAM' | 'SCHEDULE' | 'POLICY';
+    userId?: string;
+    teamId?: string;
+    scheduleId?: string;
+    policyId?: string;
+  } & Record<string, unknown>;
+  unacknowledged?: boolean;
+  message?: string;
   outcome: string | null;
   escalated: boolean;
   paged:
@@ -4580,7 +4614,19 @@ export interface OperationRequests {
       expectedAssigneeId?: string | null;
     } & Record<string, unknown>;
   };
-  escalateIncident: { params: { id: string }; headers?: { 'Idempotency-Key'?: string } };
+  escalateIncident: {
+    params: { id: string };
+    headers?: { 'Idempotency-Key'?: string };
+    body?: {
+      target?: {
+        type: 'NEXT_LEVEL' | 'USER' | 'TEAM' | 'SCHEDULE' | 'POLICY';
+        userId?: string;
+        teamId?: string;
+        scheduleId?: string;
+        policyId?: string;
+      } & Record<string, unknown>;
+    };
+  };
   listIncidentNotes: { params: { id: string } };
   addIncidentNote: {
     params: { id: string };
@@ -4688,6 +4734,13 @@ export interface OperationRequests {
   listIncidentNotificationAttempts: {
     params: { id: string };
     query?: { limit?: number; cursor?: string };
+  };
+  getIncidentEscalationPreview: {
+    params: { id: string };
+    query?: {
+      targetType?: 'NEXT_LEVEL' | 'USER' | 'TEAM' | 'SCHEDULE' | 'POLICY';
+      targetId?: string;
+    };
   };
   getIncidentAvailableActions: { params: { id: string } };
   listRelatedIncidents: { params: { id: string } };
@@ -6505,6 +6558,11 @@ export interface OperationResponses {
   listIncidentNotificationAttempts: {
     data: Array<IncidentNotificationAttempt>;
     pagination?: Pagination;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
+  getIncidentEscalationPreview: {
+    data: IncidentEscalationPreview;
     requestId: string;
     timestamp: string;
   } & Record<string, unknown>;
@@ -9279,6 +9337,14 @@ export const OPERATIONS = {
     method: 'GET',
     path: '/incidents/{id}/notification-attempts',
     kind: 'list',
+    idempotency: null,
+    requiredHeaders: [],
+    bodyRequired: false,
+  },
+  getIncidentEscalationPreview: {
+    method: 'GET',
+    path: '/incidents/{id}/escalation-preview',
+    kind: 'item',
     idempotency: null,
     requiredHeaders: [],
     bodyRequired: false,

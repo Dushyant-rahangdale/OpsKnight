@@ -1,0 +1,147 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const h = vi.hoisted(() => ({
+  incident: vi.fn(),
+  users: vi.fn(),
+  policy: vi.fn(),
+  authorize: vi.fn(),
+  routing: vi.fn(),
+  resolveTarget: vi.fn(),
+  plan: vi.fn(),
+}));
+
+vi.mock('@/lib/prisma', () => ({
+  __esModule: true,
+  default: {
+    incident: { findUnique: h.incident },
+    user: { findMany: h.users },
+    escalationPolicy: { findUnique: h.policy },
+  },
+}));
+vi.mock('@/lib/escalation/authorization', () => ({ authorizeIncidentEscalation: h.authorize }));
+vi.mock('@/lib/escalation/routing', () => ({ resolveIncidentResponderRouting: h.routing }));
+vi.mock('@/lib/escalation/target-resolution', () => ({
+  resolveEscalationTargetDetailed: h.resolveTarget,
+}));
+vi.mock('@/lib/escalation/notification-intents', () => ({
+  planEscalationNotificationIntents: h.plan,
+}));
+
+import { previewIncidentEscalation } from '@/lib/escalation/preview';
+
+const step = (targetUserId: string) => ({
+  targetType: 'USER',
+  targetUserId,
+  targetTeamId: null,
+  targetScheduleId: null,
+  notifyOnlyTeamLead: false,
+  notificationChannels: [],
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  h.incident.mockResolvedValue({
+    id: 'inc-1',
+    status: 'ACKNOWLEDGED',
+    serviceId: 'svc',
+    currentEscalationStep: 1,
+    escalationStatus: 'COMPLETED',
+    escalationGeneration: 2,
+  });
+  h.routing.mockResolvedValue({
+    type: 'SELECTED_POLICY',
+    policy: { name: 'Payments', steps: [step('u1'), step('u2')] },
+  });
+  h.resolveTarget.mockResolvedValue({ outcome: 'RESOLVED', userIds: ['u2'], targetName: 'Bo' });
+  h.plan.mockResolvedValue({
+    inAppUserIds: ['u2'],
+    unreachableUserIds: ['u9'],
+    intents: [
+      { userId: 'u2', channel: 'SMS' },
+      { userId: 'u2', channel: 'VOICE', suppressedReason: 'quiet hours' },
+    ],
+  });
+  h.users.mockResolvedValue([
+    { id: 'u2', name: 'Bo', email: 'bo@x' },
+    { id: 'u9', name: null, email: 'nine@x' },
+  ]);
+});
+
+describe('previewIncidentEscalation', () => {
+  it('shows the pending level of an acknowledged incident and who it reaches, without writing', async () => {
+    const preview = await previewIncidentEscalation({ incidentId: 'inc-1', actorId: 'me' });
+    expect(h.authorize).toHaveBeenCalledWith({ actorId: 'me', incidentId: 'inc-1' });
+    expect(preview).toMatchObject({
+      eligible: true,
+      willUnacknowledge: true,
+      stepLabel: 'Level 2 of 2 (Payments)',
+      recipients: [{ userId: 'u2', name: 'Bo', channels: ['SMS'], deferredChannels: ['VOICE'] }],
+      unreachable: [{ userId: 'u9', name: 'nine@x' }],
+    });
+  });
+
+  it('explains an exhausted policy and a resolved incident', async () => {
+    h.incident.mockResolvedValueOnce({
+      id: 'inc-1',
+      status: 'OPEN',
+      serviceId: 'svc',
+      currentEscalationStep: 2,
+      escalationStatus: 'COMPLETED',
+    });
+    await expect(
+      previewIncidentEscalation({ incidentId: 'inc-1', actorId: 'me' })
+    ).resolves.toMatchObject({
+      eligible: false,
+      reason: 'No further escalation levels: the policy is exhausted.',
+    });
+
+    h.incident.mockResolvedValueOnce({ id: 'inc-1', status: 'RESOLVED', serviceId: 'svc' });
+    await expect(
+      previewIncidentEscalation({
+        incidentId: 'inc-1',
+        actorId: 'me',
+        target: { type: 'USER', userId: 'u2' },
+      })
+    ).resolves.toMatchObject({ eligible: false });
+    expect(h.plan).not.toHaveBeenCalled();
+  });
+
+  it('reports a schedule gap as the reason instead of throwing', async () => {
+    h.resolveTarget.mockResolvedValueOnce({
+      outcome: 'NO_ELIGIBLE_RESPONDERS',
+      targetName: 'DB on call',
+    });
+    await expect(
+      previewIncidentEscalation({
+        incidentId: 'inc-1',
+        actorId: 'me',
+        target: { type: 'SCHEDULE', scheduleId: 's' },
+      })
+    ).resolves.toMatchObject({
+      eligible: false,
+      reason: 'Nobody is on call for DB on call right now.',
+    });
+  });
+
+  it('previews level 1 of a policy to switch to', async () => {
+    h.policy.mockResolvedValue({
+      name: 'Database',
+      archivedAt: null,
+      steps: [{ ...step('u2'), delayMinutes: 10 }],
+      _count: { steps: 3 },
+    });
+    await expect(
+      previewIncidentEscalation({
+        incidentId: 'inc-1',
+        actorId: 'me',
+        target: { type: 'POLICY', policyId: 'pol-2' },
+      })
+    ).resolves.toMatchObject({
+      eligible: true,
+      willUnacknowledge: false,
+      targetName: 'Database',
+      stepLabel: 'Level 1 of 3 (Bo)',
+      delayMinutes: 10,
+    });
+  });
+});

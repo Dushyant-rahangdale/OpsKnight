@@ -135,6 +135,7 @@ const decisions: readonly ApiCapability[] = [
     operationIds: [
       'reopenIncident',
       'escalateIncident',
+      'getIncidentEscalationPreview',
       'snoozeIncident',
       'unsnoozeIncident',
       'suppressIncident',

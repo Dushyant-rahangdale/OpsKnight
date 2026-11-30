@@ -288,6 +288,10 @@ export const MCP_HANDLERS = new Map<string, () => Promise<Handler>>([
     async () => (await import('@/app/api/v2/incidents/[id]/runbook-executions/route')).GET,
   ],
   [
+    'getIncidentEscalationPreview',
+    async () => (await import('@/app/api/v2/incidents/[id]/escalation-preview/route')).GET,
+  ],
+  [
     'getIncidentAvailableActions',
     async () => (await import('@/app/api/v2/incidents/[id]/available-actions/route')).GET,
   ],

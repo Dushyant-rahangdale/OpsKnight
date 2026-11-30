@@ -1,0 +1,234 @@
+/**
+ * "Who will be paged": the read-only twin of requestIncidentEscalation. It resolves the same
+ * target and runs the same notification planner (channels, quiet hours, reachability) without
+ * writing anything, so the confirmation a person sees is what the command will do.
+ */
+import prisma from '../prisma';
+import { AppError } from '../errors';
+import { authorizeIncidentEscalation } from './authorization';
+import { planEscalationNotificationIntents } from './notification-intents';
+import { resolveIncidentResponderRouting } from './routing';
+import { resolveEscalationTargetDetailed } from './target-resolution';
+import { pageNotificationIncidentSelect, resolveResponderPageTarget } from './responder-page';
+import { NEXT_LEVEL, type ManualEscalationTarget } from './manual-target';
+
+export interface EscalationPreview {
+  incidentId: string;
+  target: ManualEscalationTarget;
+  /** False when the command would page nobody; `reason` says why. */
+  eligible: boolean;
+  reason: string | null;
+  targetName: string | null;
+  /** "Level 2 of 3 (Payments primary)", "Level 1 of 2 (Database on call)" or null for a page. */
+  stepLabel: string | null;
+  /** Minutes before level 1 of a switched-to policy pages; 0 is immediately. */
+  delayMinutes: number | null;
+  /** NEXT_LEVEL on an acknowledged incident withdraws the acknowledgement. */
+  willUnacknowledge: boolean;
+  recipients: Array<{
+    userId: string;
+    name: string;
+    channels: string[];
+    /** Channels held back by the person's quiet hours (recorded as skipped, not sent). */
+    deferredChannels: string[];
+  }>;
+  /** Resolved people with no reachable channel or no longer active. */
+  unreachable: Array<{ userId: string; name: string }>;
+}
+
+type Resolved =
+  | { ok: false; reason: string }
+  | {
+      ok: true;
+      userIds: string[];
+      targetName: string;
+      stepLabel: string | null;
+      delayMinutes: number | null;
+      stepChannels?: readonly string[];
+    };
+
+export async function previewIncidentEscalation(input: {
+  incidentId: string;
+  actorId: string;
+  target?: ManualEscalationTarget;
+}): Promise<EscalationPreview> {
+  const target = input.target ?? NEXT_LEVEL;
+  await authorizeIncidentEscalation({ actorId: input.actorId, incidentId: input.incidentId });
+  const incident = await prisma.incident.findUnique({
+    where: { id: input.incidentId },
+    select: { ...pageNotificationIncidentSelect, escalationStatus: true },
+  });
+  if (!incident) throw new AppError({ code: 'INCIDENT_NOT_FOUND' });
+
+  const willUnacknowledge = target.type === 'NEXT_LEVEL' && incident.status === 'ACKNOWLEDGED';
+  const base: EscalationPreview = {
+    incidentId: incident.id,
+    target,
+    eligible: false,
+    reason: null,
+    targetName: null,
+    stepLabel: null,
+    delayMinutes: null,
+    willUnacknowledge: false,
+    recipients: [],
+    unreachable: [],
+  };
+  const resolved = await resolvePreviewTarget(incident, target, input.actorId);
+  if (!resolved.ok) return { ...base, reason: resolved.reason };
+
+  const plan = await planEscalationNotificationIntents({
+    incident,
+    recipients: resolved.userIds,
+    stepChannels: resolved.stepChannels as never,
+    eventKey: `PREVIEW:${incident.id}`,
+    displayMessage: '',
+    generation: incident.escalationGeneration ?? 0,
+    stepIndex: incident.currentEscalationStep ?? 0,
+  });
+  const ids = [...new Set([...plan.inAppUserIds, ...plan.unreachableUserIds])];
+  const users = await prisma.user.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, name: true, email: true },
+    take: ids.length,
+  });
+  const nameOf = (userId: string) => {
+    const user = users.find(row => row.id === userId);
+    return user?.name || user?.email || 'Unknown user';
+  };
+  const recipients = plan.inAppUserIds.map(userId => {
+    const intents = plan.intents.filter(intent => intent.userId === userId);
+    return {
+      userId,
+      name: nameOf(userId),
+      channels: intents.filter(intent => !intent.suppressedReason).map(intent => intent.channel),
+      deferredChannels: intents
+        .filter(intent => intent.suppressedReason)
+        .map(intent => intent.channel),
+    };
+  });
+  return {
+    ...base,
+    eligible: recipients.length > 0,
+    reason: recipients.length > 0 ? null : 'None of the resolved responders can be reached.',
+    targetName: resolved.targetName,
+    stepLabel: resolved.stepLabel,
+    delayMinutes: resolved.delayMinutes,
+    willUnacknowledge,
+    recipients,
+    unreachable: plan.unreachableUserIds.map(userId => ({ userId, name: nameOf(userId) })),
+  };
+}
+
+async function resolvePreviewTarget(
+  incident: {
+    id: string;
+    status: string;
+    serviceId: string;
+    currentEscalationStep: number | null;
+    escalationStatus: string | null;
+  },
+  target: ManualEscalationTarget,
+  actorId: string
+): Promise<Resolved> {
+  if (incident.status === 'RESOLVED')
+    return { ok: false, reason: 'A resolved incident cannot be escalated. Reopen it first.' };
+
+  if (target.type === 'NEXT_LEVEL') {
+    if (incident.status !== 'OPEN' && incident.status !== 'ACKNOWLEDGED')
+      return {
+        ok: false,
+        reason: `A ${incident.status.toLowerCase()} incident resumes escalation on its own.`,
+      };
+    const routing = await resolveIncidentResponderRouting(incident.id, incident.serviceId);
+    if (routing.type === 'NO_ESCALATION')
+      return { ok: false, reason: 'Automation turned off responder paging for this incident.' };
+    const steps = routing.policy?.steps ?? [];
+    const index = incident.currentEscalationStep ?? 0;
+    const step = steps.at(index);
+    if (steps.length === 0) return { ok: false, reason: 'This incident has no escalation policy.' };
+    if (!step || (incident.status === 'OPEN' && incident.escalationStatus === 'COMPLETED'))
+      return { ok: false, reason: 'No further escalation levels: the policy is exhausted.' };
+    const targetId = step.targetUserId ?? step.targetTeamId ?? step.targetScheduleId;
+    if (!targetId) return { ok: false, reason: 'The next level has no target configured.' };
+    const resolution = await resolveEscalationTargetDetailed({
+      targetType: step.targetType,
+      targetId,
+      notifyOnlyTeamLead: step.notifyOnlyTeamLead,
+    });
+    if (resolution.outcome === 'INVALID_TARGET')
+      return { ok: false, reason: `The next level cannot page: ${resolution.reason}.` };
+    const stepLabel = `Level ${index + 1} of ${steps.length} (${routing.policy?.name ?? 'policy'})`;
+    if (resolution.outcome === 'NO_ELIGIBLE_RESPONDERS')
+      return { ok: false, reason: `Nobody is available for ${resolution.targetName} right now.` };
+    return {
+      ok: true,
+      userIds: resolution.userIds,
+      targetName: resolution.targetName,
+      stepLabel,
+      delayMinutes: 0,
+      stepChannels: step.notificationChannels.length > 0 ? step.notificationChannels : undefined,
+    };
+  }
+
+  if (target.type === 'POLICY') {
+    const policy = await prisma.escalationPolicy.findUnique({
+      where: { id: target.policyId },
+      select: {
+        name: true,
+        archivedAt: true,
+        steps: {
+          orderBy: { stepOrder: 'asc' },
+          take: 1,
+          select: {
+            delayMinutes: true,
+            targetType: true,
+            targetUserId: true,
+            targetTeamId: true,
+            targetScheduleId: true,
+            notifyOnlyTeamLead: true,
+            notificationChannels: true,
+          },
+        },
+        _count: { select: { steps: true } },
+      },
+    });
+    if (!policy || policy.archivedAt)
+      return { ok: false, reason: 'That escalation policy was not found.' };
+    const step = policy.steps.at(0);
+    const targetId = step && (step.targetUserId ?? step.targetTeamId ?? step.targetScheduleId);
+    if (!step || !targetId)
+      return {
+        ok: false,
+        reason: 'That escalation policy has no steps, so it cannot page anyone.',
+      };
+    const resolution = await resolveEscalationTargetDetailed({
+      targetType: step.targetType,
+      targetId,
+      notifyOnlyTeamLead: step.notifyOnlyTeamLead,
+    });
+    return {
+      ok: true,
+      userIds: resolution.outcome === 'RESOLVED' ? resolution.userIds : [],
+      targetName: policy.name,
+      stepLabel: `Level 1 of ${policy._count.steps} (${
+        resolution.outcome === 'INVALID_TARGET' ? 'unusable target' : resolution.targetName
+      })`,
+      delayMinutes: step.delayMinutes,
+      stepChannels: step.notificationChannels.length > 0 ? step.notificationChannels : undefined,
+    };
+  }
+
+  try {
+    const page = await resolveResponderPageTarget(target, actorId);
+    return {
+      ok: true,
+      userIds: page.userIds,
+      targetName: page.targetName,
+      stepLabel: null,
+      delayMinutes: 0,
+    };
+  } catch (error) {
+    if (error instanceof AppError) return { ok: false, reason: error.message };
+    throw error;
+  }
+}

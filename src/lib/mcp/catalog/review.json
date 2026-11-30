@@ -2267,15 +2267,15 @@
     "reason": "Candidate in-process REST contract adapter; current role, scopes and resource authorization required.",
     "tool": "incident_escalate",
     "title": "Escalate an incident",
-    "agentDescription": "Page the next escalation step of an open incident now, instead of waiting for its timeout. The result says who was paged, or requested false with the reason. Use only when the person asks to escalate or wake up the next responder.",
+    "agentDescription": "Escalate now. No target: page the next level (unacknowledges first). Target USER, TEAM or SCHEDULE: page them without reassigning. Target POLICY: switch policy, restart at level 1. message states the outcome. Use only when asked to escalate, page someone or switch policy; preview with incident_escalation_preview first.",
     "annotations": {
       "destructiveHint": false,
       "openWorldHint": true
     },
-    "routeSha256": "a58af96b7b76017de42d70d5279e4105545b45b13cf7d4fc8a9465b9495d98ad",
+    "routeSha256": "acc239a719b7f35c06b5bdc669b80a066dca320f22e8994d7794b69a257d3d13",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/integration/mcp-curated-incident-actions.test.ts",
-    "contractSha256": "1abdeb413feacf892c412e1e6225a42ebe3dead176be68ee6902d648a612df39",
+    "contractSha256": "4ecf4d5b536cab828a4d2316518c88427151d275969e53e42294be3ddfa92bd1",
     "actions": ["incident.escalate"]
   },
   "assignIncident": {
@@ -2654,12 +2654,25 @@
     "contractSha256": "d1a5ea5a5b5fe391e7f1cf4ff47f635bd387860a96c3df08e68785fecc2f9a32",
     "actions": ["incident.read", "notification.read"]
   },
+  "getIncidentEscalationPreview": {
+    "status": "CURATED",
+    "risk": "R0",
+    "reason": "Candidate in-process REST contract adapter; current role, scopes and resource authorization required.",
+    "tool": "incident_escalation_preview",
+    "routeSha256": "58447606607abb3f2153557862660608d86eee096ba6c69bba4ef3406d6a3666",
+    "resourceFilter": "existing REST route authorization and scoped projection",
+    "evidence": "tests/unit/api-v2-escalation-commands.test.ts",
+    "contractSha256": "e5a2267dd1cf4ce422ad440f7d8a279d4ca41992e7e235e83ad4ca757109c672",
+    "actions": ["incident.escalate"],
+    "title": "Preview who an escalation pages",
+    "agentDescription": "Show who incident_escalate would page for a target (next level, a person, a team, an on-call schedule or another policy), with their channels and quiet-hours deferrals, without paging anyone. Use before escalating so the person can confirm."
+  },
   "getIncidentAvailableActions": {
     "status": "CURATED",
     "risk": "R0",
     "reason": "Candidate in-process REST contract adapter; current role, scopes and resource authorization required.",
     "tool": "incident_available_actions",
-    "routeSha256": "45daa7d2b4675390f16482bffa93638719d206c35062b2a05780b2b8d9ae8bf7",
+    "routeSha256": "71905dbed102c7ab581f768dc2a252003264f05261751299e4ca5a3a38942637",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/integration/mcp-curated-round5.test.ts",
     "contractSha256": "72a32b2d07116c4b4290fe2745db419a4e2ae8d139b4f6837b94703adbb1be30",

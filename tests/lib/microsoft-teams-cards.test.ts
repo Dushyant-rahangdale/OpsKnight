@@ -242,7 +242,7 @@ describe('buildMicrosoftTeamsIncidentCard', () => {
     expect(joinAction?.url).toBe('https://teams.microsoft.com/l/meetup-join/gen2-meeting');
   });
 
-  it('renders Escalate only for OPEN/TRIGGERED phase, omitting it for ACKNOWLEDGED and RESOLVED', () => {
+  it('renders Escalate for OPEN and ACKNOWLEDGED, omitting it for RESOLVED', () => {
     const openCard = buildMicrosoftTeamsIncidentCard(
       { incident: incident({ status: 'OPEN' }), eventType: 'triggered' },
       {
@@ -270,7 +270,7 @@ describe('buildMicrosoftTeamsIncidentCard', () => {
       }
     );
     const ackActions = (ackCard.actions as Array<{ title: string }>) || [];
-    expect(ackActions.some(action => action.title === 'Escalate')).toBe(false);
+    expect(ackActions.some(action => action.title === 'Escalate')).toBe(true);
 
     const resCard = buildMicrosoftTeamsIncidentCard(
       {

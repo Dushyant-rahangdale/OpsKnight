@@ -93,7 +93,8 @@ export const CHATOPS_ACTIONS: Record<ChatOpsActionKind, ChatOpsActionMeta> = {
   ESCALATE: {
     kind: 'ESCALATE',
     capability: 'canEscalate',
-    phases: ['TRIGGERED'],
+    // From ACKNOWLEDGED the acknowledgement is withdrawn first (escalation/authorization.ts).
+    phases: ['TRIGGERED', 'ACKNOWLEDGED'],
     mutates: true,
     title: 'Escalate',
   },

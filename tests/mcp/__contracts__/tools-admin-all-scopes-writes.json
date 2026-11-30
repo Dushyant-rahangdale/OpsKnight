@@ -293,8 +293,20 @@
       "idempotentHint": true,
       "openWorldHint": true
     },
-    "inputSchemaSha256": "a77517da6af8e5d572350be888f7a1ab04664554bc0daf53101399116aa8bc77",
-    "descriptionSha256": "9424010e86db23591966e0857d1ad1424509dacba8c94cd9f1bce747afd95265"
+    "inputSchemaSha256": "2e88133d339c81796c4524ee8d76e3aa89cb0d9901059905931e11ba548af87f",
+    "descriptionSha256": "8384ab13d8e9acc8386e03f6b7bcf4b3f07ed05a14b84a66e65766d4e7bd64cb"
+  },
+  {
+    "name": "incident_escalation_preview",
+    "title": "Preview who an escalation pages",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchemaSha256": "78a8a8920d565f5b4b58ef89eb15da4cd85d534372f433821358e38d5d4ef74f",
+    "descriptionSha256": "6b90c01939bd13f129aefc07222237dcae4434c4fd7fc4824c8cc4e333015408"
   },
   {
     "name": "incident_find_similar",
@@ -723,7 +735,7 @@
       "idempotentHint": true,
       "openWorldHint": false
     },
-    "inputSchemaSha256": "49206cce2c4c889cdb99b92bfd2422afc5ed02291f2f46ce7335ae09ade765e5",
+    "inputSchemaSha256": "ea50ca848e0ab778fabfd2fa00d8caeba92e4a062de09c5c3ef14c28f2faa884",
     "descriptionSha256": "aa34ce123b0a98b24380074156124d9778145e8b44cd0caf44130618b5673b85"
   },
   {

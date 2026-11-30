@@ -12866,6 +12866,99 @@
         },
         "required": ["id", "title", "status", "urgency", "updatedAt"]
       },
+      "IncidentEscalationPreview": {
+        "type": "object",
+        "description": "Who POST /incidents/{id}/escalate would page for the same target.",
+        "properties": {
+          "incidentId": {
+            "type": "string"
+          },
+          "target": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["NEXT_LEVEL", "USER", "TEAM", "SCHEDULE", "POLICY"]
+              },
+              "userId": {
+                "type": "string"
+              },
+              "teamId": {
+                "type": "string"
+              },
+              "scheduleId": {
+                "type": "string"
+              },
+              "policyId": {
+                "type": "string"
+              }
+            },
+            "required": ["type"]
+          },
+          "eligible": {
+            "type": "boolean",
+            "description": "False when nobody would be paged."
+          },
+          "reason": {
+            "type": ["string", "null"]
+          },
+          "targetName": {
+            "type": ["string", "null"]
+          },
+          "stepLabel": {
+            "type": ["string", "null"]
+          },
+          "delayMinutes": {
+            "type": ["integer", "null"]
+          },
+          "willUnacknowledge": {
+            "type": "boolean"
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "userId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "channels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "deferredChannels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": ["userId", "name", "channels", "deferredChannels"]
+            }
+          },
+          "unreachable": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "userId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": ["userId", "name"]
+            }
+          }
+        },
+        "required": ["incidentId", "target", "eligible", "recipients", "unreachable"]
+      },
       "IncidentEscalation": {
         "type": "object",
         "description": "Result of POST /incidents/{id}/escalate, with who was paged.",
@@ -12877,7 +12970,37 @@
           "reason": {
             "type": ["string", "null"],
             "enum": ["INCIDENT_NOT_ESCALATABLE", null],
-            "description": "Why nothing was paged: only an OPEN incident escalates."
+            "description": "Why nothing was paged: resolved incidents never escalate."
+          },
+          "target": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["NEXT_LEVEL", "USER", "TEAM", "SCHEDULE", "POLICY"]
+              },
+              "userId": {
+                "type": "string"
+              },
+              "teamId": {
+                "type": "string"
+              },
+              "scheduleId": {
+                "type": "string"
+              },
+              "policyId": {
+                "type": "string"
+              }
+            },
+            "required": ["type"]
+          },
+          "unacknowledged": {
+            "type": "boolean",
+            "description": "NEXT_LEVEL withdrew an acknowledgement before paging."
+          },
+          "message": {
+            "type": "string",
+            "description": "The outcome in one sentence."
           },
           "outcome": {
             "type": ["string", "null"],
@@ -15105,8 +15228,8 @@
     "/incidents/{id}/escalate": {
       "post": {
         "tags": ["Incidents"],
-        "summary": "Escalate an open incident to its next escalation step now",
-        "description": "Pages the next tier of the escalation policy immediately, through the same command as the Slack, Teams and web escalate actions. Only an OPEN incident escalates; otherwise the result reports requested: false with the reason.\n\nRequires API scope `incidents:write` (Incidents manage).",
+        "summary": "Escalate an incident now: next level, page responders, or switch policy",
+        "description": "Same command as the Slack, Teams and web Escalate actions. With no body (or target NEXT_LEVEL) the pending step of the incident policy pages now; on an ACKNOWLEDGED incident the acknowledgement is withdrawn first. Target USER, TEAM or SCHEDULE pages those responders (the on-call person for a schedule) without changing the owner and adds them as followers. Target POLICY moves the incident onto another escalation policy and restarts at level 1. Resolved incidents report requested: false with the reason; message states the outcome in one sentence.\n\nRequires API scope `incidents:write` (Incidents manage).",
         "parameters": [
           {
             "name": "id",
@@ -15128,6 +15251,46 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "target": {
+                    "type": "object",
+                    "description": "What to escalate to. Omit for NEXT_LEVEL. USER needs userId, TEAM teamId, SCHEDULE scheduleId, POLICY policyId.",
+                    "required": ["type"],
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": ["NEXT_LEVEL", "USER", "TEAM", "SCHEDULE", "POLICY"]
+                      },
+                      "userId": {
+                        "type": "string",
+                        "maxLength": 191
+                      },
+                      "teamId": {
+                        "type": "string",
+                        "maxLength": 191
+                      },
+                      "scheduleId": {
+                        "type": "string",
+                        "maxLength": 191
+                      },
+                      "policyId": {
+                        "type": "string",
+                        "maxLength": 191
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Escalation requested, or the reason it was not",
@@ -15171,6 +15334,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/ProblemError"
           },
           "401": {
             "$ref": "#/components/responses/ProblemError"
@@ -54485,6 +54651,111 @@
         "operationId": "listIncidentNotificationAttempts",
         "x-required-scope": "incidents:read",
         "x-additional-required-scopes": ["notifications:read"]
+      }
+    },
+    "/incidents/{id}/escalation-preview": {
+      "get": {
+        "tags": ["Incidents"],
+        "summary": "Preview who an escalation would page, without paging anyone",
+        "description": "Resolves the same target as POST /incidents/{id}/escalate (targetId is the user, team, schedule or policy id) and runs the same notification planner: recipients with their reachable channels, channels deferred by quiet hours, and unreachable people. Requires incident escalate permission. eligible is false with a reason when nobody would be paged.\n\nRequires API scope `incidents:write` (Incidents manage).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "targetType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["NEXT_LEVEL", "USER", "TEAM", "SCHEDULE", "POLICY"],
+              "default": "NEXT_LEVEL"
+            }
+          },
+          {
+            "name": "targetId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 191
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/IncidentEscalationPreview"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": ["data", "requestId", "timestamp"]
+                }
+              }
+            },
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Unix time at which the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/ProblemError"
+          }
+        },
+        "operationId": "getIncidentEscalationPreview",
+        "x-required-scope": "incidents:write"
       }
     },
     "/incidents/{id}/available-actions": {

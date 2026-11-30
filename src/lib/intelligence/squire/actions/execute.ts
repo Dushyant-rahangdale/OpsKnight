@@ -463,13 +463,11 @@ async function runExtended(
         idempotency: { key: `squire:${proposal.id}`, principalId: actor.id },
       });
       if (!outcome.requested)
-        throw rejected('Only an open incident can be escalated. Review the incident first.');
-      const execution = outcome.execution;
-      return finish(
-        execution.escalated
-          ? `Escalated: paged ${execution.targetName ? `“${execution.targetName.slice(0, 80)}”` : 'the next level'}.`
-          : `Escalation requested; nobody new was paged (${(execution.reason ?? execution.outcome).slice(0, 160)}).`
-      );
+        throw rejected(
+          'Only an open or acknowledged incident can be escalated. Review the incident first.'
+        );
+      const { describeManualEscalation } = await import('@/lib/escalation/manual-target');
+      return finish(describeManualEscalation(outcome));
     }
     case 'change_urgency': {
       const { urgency } = input as SquireActionInput<'change_urgency'>;
@@ -528,6 +526,22 @@ async function runExtended(
     case 'add_responder': {
       const { userId, role } = input as SquireActionInput<'add_responder'>;
       const user = await sessionUser(actor);
+      // Adding someone else as a responder pages them through the manual escalation command
+      // (ownership unchanged, they follow); the proposal id keeps a retry from paging twice.
+      if (userId !== user.id && role === 'FOLLOWER') {
+        await serializable(recheck);
+        const { requestIncidentEscalation } = await import('@/lib/escalation/authorization');
+        const { describeManualEscalation } = await import('@/lib/escalation/manual-target');
+        const outcome = await requestIncidentEscalation({
+          incidentId,
+          actor: { userId: actor.id, name: user.name },
+          source: 'WEB',
+          target: { type: 'USER', userId },
+          idempotency: { key: `squire:${proposal.id}`, principalId: actor.id },
+        });
+        if (!outcome.requested) throw rejected('A resolved incident cannot page responders.');
+        return finish(describeManualEscalation(outcome));
+      }
       // Same rule as the incident page's watcher control.
       const canManage = hasCapability(user.role as AppRole, CAPABILITIES.OPERATIONS_MANAGE);
       if (!canManage) {

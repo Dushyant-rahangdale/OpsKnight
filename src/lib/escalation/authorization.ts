@@ -22,6 +22,12 @@ import type { IdempotencyContext } from '@/lib/idempotency';
 import { AppError } from '@/lib/errors';
 import { Prisma } from '@prisma/client';
 import { withActorIncidentRoles } from '@/lib/incidents/role-relations';
+import {
+  NEXT_LEVEL,
+  manualEscalationTargetId,
+  type ManualEscalationResult,
+  type ManualEscalationTarget,
+} from './manual-target';
 
 export type ManualEscalationSource = 'WEB' | 'MOBILE' | 'REST_API' | 'SLACK' | 'MICROSOFT_TEAMS';
 
@@ -32,9 +38,7 @@ export interface ManualEscalationActor {
   name?: string | null;
 }
 
-export type ManualEscalationResult =
-  | { requested: true; execution: EscalationExecutionResult; replayed?: boolean }
-  | { requested: false; reason: 'INCIDENT_NOT_FOUND' | 'INCIDENT_NOT_ESCALATABLE' };
+export type { ManualEscalationResult, ManualEscalationTarget } from './manual-target';
 
 /**
  * Confirms an actor may escalate a specific incident.
@@ -124,16 +128,20 @@ export async function requestIncidentEscalation(input: {
   incidentId: string;
   actor: ManualEscalationActor;
   source: ManualEscalationSource;
+  /** Defaults to NEXT_LEVEL, the pending step of the incident's own policy. */
+  target?: ManualEscalationTarget;
   idempotency?: IdempotencyContext;
   /** The REST credential (API key or MCP grant) that made the request, for the audit trail. */
   credentialId?: string;
 }): Promise<ManualEscalationResult> {
+  const target = input.target ?? NEXT_LEVEL;
+  const request = { ...input, target };
   await authorizeIncidentEscalation({
     actorId: input.actor.userId,
     incidentId: input.incidentId,
   });
 
-  const incident = await prisma.incident.findUnique({
+  let incident = await prisma.incident.findUnique({
     where: { id: input.incidentId },
     select: { status: true, escalationGeneration: true, currentEscalationStep: true },
   });
@@ -141,51 +149,192 @@ export async function requestIncidentEscalation(input: {
 
   // A retry of a request that already ran replays its result, even if the incident has since
   // been acknowledged or resolved; reusing the key for a different incident still conflicts.
-  const receipt = await savedManualEscalation(input);
-  if (receipt?.result) return { requested: true, execution: receipt.result, replayed: true };
+  const receipt = await savedManualEscalation(request);
+  if (receipt?.result)
+    return { requested: true, target, execution: receipt.result, replayed: true };
 
-  // Escalation only moves an incident that is still demanding a responder.
-  // Paging a new tier for a resolved incident is noise, not urgency.
-  if (incident.status !== 'OPEN') {
+  // Escalation only moves an incident that is still demanding a responder. Paging a new tier for
+  // a resolved incident is noise, not urgency; snoozed or suppressed ones resume on their own.
+  const nextLevel = target.type === 'NEXT_LEVEL';
+  if (
+    incident.status === 'RESOLVED' ||
+    (nextLevel && incident.status !== 'OPEN' && incident.status !== 'ACKNOWLEDGED')
+  ) {
     return { requested: false, reason: 'INCIDENT_NOT_ESCALATABLE' };
   }
 
-  const planned = await planManualEscalation(input, {
-    generation: incident.escalationGeneration ?? 0,
-    stepIndex: incident.currentEscalationStep ?? 0,
-  });
-  if (planned.result) return { requested: true, execution: planned.result, replayed: true };
-  if (planned.created) await recordManualEscalationRequest(input);
+  if (target.type === 'POLICY') {
+    const planned = await planManualEscalation(request, cursorOf(incident));
+    if (planned.result)
+      return { requested: true, target, execution: planned.result, replayed: true };
+    const { switchIncidentEscalationPolicy } = await import('./policy-switch');
+    const switched = await switchIncidentEscalationPolicy({
+      incidentId: input.incidentId,
+      policyId: target.policyId,
+      actor: input.actor,
+    });
+    if (planned.created && !switched.noop)
+      await recordManualEscalationRequest(request, { timeline: false });
+    await saveManualEscalationResult(planned, switched.execution);
+    logManualEscalation(request, switched.execution);
+    return {
+      requested: true,
+      target,
+      execution: switched.execution,
+      noop: switched.noop || undefined,
+    };
+  }
+
+  if (target.type !== 'NEXT_LEVEL') {
+    const { pageIncidentResponders, resolveResponderPageTarget } = await import('./responder-page');
+    const resolved = await resolveResponderPageTarget(target, input.actor.userId);
+    // Chat buttons and slash commands carry no key; a double press within the same minute is
+    // one page. shortcut: minute buckets can split a double press across a boundary, rare enough.
+    const idempotency = input.idempotency ?? {
+      key: `auto:${input.incidentId}:${target.type}:${manualEscalationTargetId(target)}:${Math.floor(Date.now() / 60_000)}`,
+      principalId: input.actor.userId,
+    };
+    const paging = { ...request, idempotency };
+    const planned = await planManualEscalation(paging, cursorOf(incident));
+    if (planned.result)
+      return { requested: true, target, execution: planned.result, replayed: true };
+    const execution = await pageIncidentResponders({
+      incidentId: input.incidentId,
+      actor: input.actor,
+      target,
+      resolved,
+      eventKey: `RESPONDER_PAGE:${input.incidentId}:${manualEscalationRecord(idempotency).recordId}`,
+    });
+    if (planned.created) await recordManualEscalationRequest(paging, { timeline: false });
+    await saveManualEscalationResult(planned, execution);
+    logManualEscalation(request, execution);
+    return { requested: true, target, execution };
+  }
+
+  // An acknowledged incident escalates by withdrawing the acknowledgement (a new generation that
+  // resumes the policy where it paused) and then firing that pending level now. When the policy
+  // has no level left, the acknowledgement stays: there is nothing to hand the incident to.
+  let unacknowledged = false;
+  if (incident.status === 'ACKNOWLEDGED') {
+    const exhausted = await nextLevelUnavailable(input.incidentId);
+    if (exhausted) return { requested: true, target, execution: exhausted };
+    const actorLabel = input.actor.name?.trim() || 'a responder';
+    const { executeIncidentLifecycleCommand } = await import('@/lib/incidents/lifecycle');
+    const result = await executeIncidentLifecycleCommand({
+      incidentId: input.incidentId,
+      command: 'UNACKNOWLEDGE',
+      source: lifecycleSourceFor(input.source),
+      actor: { id: input.actor.userId, name: actorLabel },
+      expectedStatus: 'ACKNOWLEDGED',
+      eventMessage: `Acknowledgement withdrawn by ${actorLabel} to escalate to the next level`,
+    });
+    unacknowledged = result.changed;
+    incident = await prisma.incident.findUnique({
+      where: { id: input.incidentId },
+      select: { status: true, escalationGeneration: true, currentEscalationStep: true },
+    });
+    if (!incident) return { requested: false, reason: 'INCIDENT_NOT_FOUND' };
+  }
+
+  const planned = await planManualEscalation(request, cursorOf(incident));
+  if (planned.result) return { requested: true, target, execution: planned.result, replayed: true };
+  if (planned.created)
+    await recordManualEscalationRequest(request, { timeline: true, unacknowledged });
 
   // A person is asking for the incident's *current* escalation to advance now,
   // so the pending step pages immediately instead of waiting out its delay.
+  // The generation fences it: an acknowledgement that lands first supersedes this page.
   const execution = await executeEscalation(input.incidentId, planned.stepIndex, {
     generation: planned.generation,
     immediate: true,
   });
   const { refreshChatCardsAfterEscalation } = await import('./chat-card-refresh');
   await refreshChatCardsAfterEscalation(input.incidentId, execution);
-  if (planned.recordId) {
-    await prisma.backgroundJob.updateMany({
-      where: { id: planned.recordId },
-      data: {
-        payload: {
-          ...planned.payload,
-          result: JSON.parse(JSON.stringify(execution)),
-        } as Prisma.InputJsonObject,
-      },
-    });
-  }
+  await saveManualEscalationResult(planned, execution);
+  logManualEscalation(request, execution);
 
+  return { requested: true, target, execution, ...(unacknowledged ? { unacknowledged } : {}) };
+}
+
+function cursorOf(incident: {
+  escalationGeneration: number | null;
+  currentEscalationStep: number | null;
+}) {
+  return {
+    generation: incident.escalationGeneration ?? 0,
+    stepIndex: incident.currentEscalationStep ?? 0,
+  };
+}
+
+function lifecycleSourceFor(source: ManualEscalationSource) {
+  return source === 'SLACK' || source === 'MICROSOFT_TEAMS' ? ('CHATOPS' as const) : source;
+}
+
+/** The "nothing to escalate to" result for an acknowledged incident, or null when a level is pending. */
+async function nextLevelUnavailable(incidentId: string): Promise<EscalationExecutionResult | null> {
+  const row = await prisma.incident.findUnique({
+    where: { id: incidentId },
+    select: { serviceId: true, currentEscalationStep: true },
+  });
+  if (!row) return { outcome: 'NO_INCIDENT', escalated: false, reason: 'Incident not found' };
+  const { resolveIncidentResponderRouting } = await import('./routing');
+  const routing = await resolveIncidentResponderRouting(incidentId, row.serviceId);
+  if (routing.type === 'NO_ESCALATION')
+    return {
+      outcome: 'RESPONDER_ROUTE_NONE',
+      escalated: false,
+      reason: 'Automation intentionally disables responder paging',
+    };
+  const steps = routing.policy?.steps.length ?? 0;
+  if (steps === 0)
+    return { outcome: 'NO_POLICY', escalated: false, reason: 'No escalation policy configured' };
+  if ((row.currentEscalationStep ?? 0) >= steps)
+    return { outcome: 'COMPLETED', escalated: false, reason: 'All escalation steps exhausted' };
+  return null;
+}
+
+async function saveManualEscalationResult(
+  planned: ManualEscalationPlan,
+  execution: EscalationExecutionResult
+): Promise<void> {
+  if (!planned.recordId) return;
+  await prisma.backgroundJob.updateMany({
+    where: { id: planned.recordId },
+    data: {
+      payload: {
+        ...planned.payload,
+        result: JSON.parse(JSON.stringify(execution)),
+      } as Prisma.InputJsonObject,
+    },
+  });
+}
+
+function logManualEscalation(
+  input: {
+    incidentId: string;
+    actor: ManualEscalationActor;
+    source: ManualEscalationSource;
+    target: ManualEscalationTarget;
+  },
+  execution: EscalationExecutionResult
+) {
   logger.info('escalation.manual.requested', {
     incidentId: input.incidentId,
     actorId: input.actor.userId,
     source: input.source,
+    target: input.target.type,
     outcome: execution.outcome,
   });
-
-  return { requested: true, execution };
 }
+
+type ManualEscalationRequest = {
+  incidentId: string;
+  actor: ManualEscalationActor;
+  source: ManualEscalationSource;
+  target: ManualEscalationTarget;
+  idempotency?: IdempotencyContext;
+  credentialId?: string;
+};
 
 type ManualEscalationPlan = {
   recordId: string | null;
@@ -197,12 +346,7 @@ type ManualEscalationPlan = {
 };
 
 async function planManualEscalation(
-  input: {
-    incidentId: string;
-    actor: ManualEscalationActor;
-    source: ManualEscalationSource;
-    idempotency?: IdempotencyContext;
-  },
+  input: ManualEscalationRequest,
   cursor: { generation: number; stepIndex: number }
 ): Promise<ManualEscalationPlan> {
   if (!input.idempotency) {
@@ -214,6 +358,7 @@ async function planManualEscalation(
     incidentId: input.incidentId,
     actorId: input.actor.userId,
     source: input.source,
+    target: input.target,
     requestId: key,
     principalId,
     generation: cursor.generation,
@@ -268,12 +413,9 @@ const conflictingEscalationKey = () =>
  * The stored request for this Idempotency-Key, or null when the key is new. A key already used
  * for a different incident, actor or source is a conflict.
  */
-async function savedManualEscalation(input: {
-  incidentId: string;
-  actor: ManualEscalationActor;
-  source: ManualEscalationSource;
-  idempotency?: IdempotencyContext;
-}): Promise<{ payload: Record<string, unknown>; result: EscalationExecutionResult | null } | null> {
+async function savedManualEscalation(
+  input: ManualEscalationRequest
+): Promise<{ payload: Record<string, unknown>; result: EscalationExecutionResult | null } | null> {
   if (!input.idempotency) return null;
   const { recordId } = manualEscalationRecord(input.idempotency);
   const existing = await prisma.backgroundJob.findUnique({
@@ -285,7 +427,9 @@ async function savedManualEscalation(input: {
   if (
     saved.incidentId !== input.incidentId ||
     saved.actorId !== input.actor.userId ||
-    saved.source !== input.source
+    saved.source !== input.source ||
+    // Receipts written before targets existed were all NEXT_LEVEL.
+    JSON.stringify(saved.target ?? NEXT_LEVEL) !== JSON.stringify(input.target)
   )
     throw conflictingEscalationKey();
   return {
@@ -294,12 +438,10 @@ async function savedManualEscalation(input: {
   };
 }
 
-async function recordManualEscalationRequest(input: {
-  incidentId: string;
-  actor: ManualEscalationActor;
-  source: ManualEscalationSource;
-  credentialId?: string;
-}): Promise<void> {
+async function recordManualEscalationRequest(
+  input: ManualEscalationRequest,
+  options: { timeline: boolean; unacknowledged?: boolean }
+): Promise<void> {
   const actorLabel = input.actor.name?.trim() || 'a responder';
 
   // Audit and timeline are recorded even if the engine then finds nothing to
@@ -319,6 +461,8 @@ async function recordManualEscalationRequest(input: {
       // named apiKeyId, which the audit writer would redact.
       metadata: {
         source: input.source,
+        target: input.target,
+        ...(options.unacknowledged ? { unacknowledged: true } : {}),
         ...(input.credentialId ? { apiGateway: 'api_v2', apiClientId: input.credentialId } : {}),
       },
     }).catch(error => {
@@ -327,17 +471,19 @@ async function recordManualEscalationRequest(input: {
         error: error instanceof Error ? error.message : String(error),
       });
     }),
-    prisma.incidentEvent
-      .create({
-        data: {
-          incidentId: input.incidentId,
-          type: 'ESCALATED',
-          message: `Manual escalation requested by ${actorLabel} via ${input.source}`,
-        },
-      })
-      .catch(() => {
-        // The audit log is the authoritative record; a timeline write failure
-        // must not stop the page.
-      }),
+    // Pages and policy switches write their own timeline entry, naming who was paged.
+    options.timeline &&
+      prisma.incidentEvent
+        .create({
+          data: {
+            incidentId: input.incidentId,
+            type: 'ESCALATED',
+            message: `Manual escalation requested by ${actorLabel} via ${input.source}`,
+          },
+        })
+        .catch(() => {
+          // The audit log is the authoritative record; a timeline write failure
+          // must not stop the page.
+        }),
   ]);
 }

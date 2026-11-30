@@ -23,6 +23,7 @@ import { clipEventMessage } from '@/lib/incidents/event-message';
 import { applyIncidentReopen, type ReopenIncidentResult } from '@/lib/incidents/reopen';
 import { assignIncidentDomainCommand, type AssignIncidentResult } from '@/lib/incidents/assignment';
 import { emitAuditEvent } from '@/lib/audit';
+import type { ManualEscalationResult } from '@/lib/escalation/manual-target';
 import { normalizeIncidentPriority } from '@/lib/incidents/priority';
 import { authorizationActorFromUser } from '@/lib/authorization-actors';
 import { effectiveAccessSelect } from '@/lib/access/effective';
@@ -222,8 +223,6 @@ export async function executeChatOpsAssignment(input: {
   targetUserId: string;
   provider?: 'SLACK' | 'MICROSOFT_TEAMS';
   idempotency?: IdempotencyContext;
-  /** `/incident page` to a person or schedule reuses this path; the audit row says which. */
-  auditCommand?: 'assign' | 'page';
 }): Promise<{ changed: boolean }> {
   return runSerializableTransaction(async tx => {
     await authorizeChatOpsIncidentInTransaction(tx, input.incidentId, input.actor.id, 'MANAGE');
@@ -240,7 +239,7 @@ export async function executeChatOpsAssignment(input: {
           },
           tx
         );
-        await auditChatOpsAssignment(tx, input, result, input.auditCommand ?? 'assign');
+        await auditChatOpsAssignment(tx, input, result);
         return { changed: result.changed };
       },
     });
@@ -266,8 +265,7 @@ async function auditChatOpsAssignment(
     actor: ChatOpsLifecycleActor;
     provider?: 'SLACK' | 'MICROSOFT_TEAMS';
   },
-  result: AssignIncidentResult,
-  command: 'assign' | 'page'
+  result: AssignIncidentResult
 ): Promise<void> {
   // Teams writes its own audit row for every card action (microsoft-teams/invoke.ts).
   if (!result.changed || input.provider === 'MICROSOFT_TEAMS') return;
@@ -279,7 +277,7 @@ async function auditChatOpsAssignment(
       actor: { type: 'USER', id: input.actor.id, name: input.actor.name },
       oldValue: { assigneeId: result.previousAssigneeId, teamId: result.previousTeamId },
       newValue: { assigneeId: result.assigneeId, teamId: result.teamId },
-      metadata: { provider: 'SLACK', command },
+      metadata: { provider: 'SLACK', command: 'assign' },
     },
     tx
   );
@@ -517,8 +515,9 @@ export type ChatOpsPageTarget =
   | { kind: 'schedule'; scheduleId: string };
 
 /**
- * `/incident page`: hands the incident to a person, a team or whoever is on call now, through the
- * normal assignment paths (so the assignee/team is notified and the war room invited).
+ * `/incident page`: pages a person, a team or whoever is on call now through the manual escalation
+ * command, without changing the owner (`/incident assign` owns that). The paged people follow the
+ * incident; the result says who was paged or why nobody was.
  */
 export async function executeChatOpsPage(input: {
   incidentId: string;
@@ -526,45 +525,21 @@ export async function executeChatOpsPage(input: {
   target: ChatOpsPageTarget;
   provider?: 'SLACK' | 'MICROSOFT_TEAMS';
   idempotency?: IdempotencyContext;
-}): Promise<{ changed: boolean; targetName: string }> {
-  const { default: prisma } = await import('@/lib/prisma');
+}): Promise<ManualEscalationResult> {
+  const { requestIncidentEscalation } = await import('@/lib/escalation/authorization');
   const { target } = input;
-  if (target.kind === 'team') {
-    const result = await runSerializableTransaction(async tx => {
-      await authorizeChatOpsIncidentInTransaction(tx, input.incidentId, input.actor.id, 'MANAGE');
-      const assigned = await assignIncidentDomainCommand(
-        {
-          incidentId: input.incidentId,
-          teamId: target.teamId,
-          actor: chatOpsAssignmentActor(input),
-        },
-        tx
-      );
-      await auditChatOpsAssignment(tx, input, assigned, 'page');
-      return assigned;
-    });
-    return { changed: result.changed, targetName: result.teamName ?? 'the team' };
-  }
-  let userId = target.kind === 'user' ? target.userId : '';
-  if (target.kind === 'schedule') {
-    const { resolveEscalationTarget } = await import('@/lib/escalation');
-    [userId = ''] = await resolveEscalationTarget('SCHEDULE', target.scheduleId, new Date());
-    if (!userId)
-      throw new AppError({
-        code: 'VALIDATION_FAILED',
-        userMessage: 'Nobody is on call for that schedule right now.',
-      });
-  }
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
-  const result = await executeChatOpsAssignment({
+  return requestIncidentEscalation({
     incidentId: input.incidentId,
-    actor: input.actor,
-    targetUserId: userId,
-    provider: input.provider,
-    idempotency: input.idempotency,
-    auditCommand: 'page',
+    actor: { userId: input.actor.id, name: input.actor.name },
+    source: input.provider === 'MICROSOFT_TEAMS' ? 'MICROSOFT_TEAMS' : 'SLACK',
+    target:
+      target.kind === 'user'
+        ? { type: 'USER', userId: target.userId }
+        : target.kind === 'team'
+          ? { type: 'TEAM', teamId: target.teamId }
+          : { type: 'SCHEDULE', scheduleId: target.scheduleId },
+    ...(input.idempotency ? { idempotency: input.idempotency } : {}),
   });
-  return { changed: result.changed, targetName: user?.name ?? 'the on-call responder' };
 }
 
 function actionForCommand(command: ChatOpsLifecycleCommand) {

@@ -8,6 +8,10 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { getBaseUrl } from '@/lib/env-validation';
 import { normalizeError, toPublicAppError } from '@/lib/errors';
 import { emitAuditEvent } from '@/lib/audit';
+import {
+  describeManualEscalation,
+  type ManualEscalationResult,
+} from '@/lib/escalation/manual-target';
 import { addOperationalMetric } from '@/lib/metrics/operational/registry';
 import {
   enqueueChatOpsIntent,
@@ -562,15 +566,17 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
               });
               result = await updatedCardOr(`Incident snoozed for ${actionData.minutes} minutes.`);
               break;
-            case 'ESCALATE':
-              await executeChatOpsCommand({
+            case 'ESCALATE': {
+              const escalation = (await executeChatOpsCommand({
                 provider: 'MICROSOFT_TEAMS',
                 actor: { id: activeLink.userId, name: activeLink.displayName },
                 command: { kind: 'ESCALATE', incidentId },
                 idempotency,
-              });
-              result = await updatedCardOr('Escalation requested.');
+              })) as ManualEscalationResult;
+              // The real outcome, not "requested": the escalation refreshes the cards itself.
+              result = teamsActionSuccess(describeManualEscalation(escalation));
               break;
+            }
             case 'JOIN_RESPONDER':
               await executeChatOpsCommand({
                 provider: 'MICROSOFT_TEAMS',
@@ -645,23 +651,25 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
               throw new Error(`Unhandled ChatOps kind: ${semanticKind}`);
           }
         }
-        await emitAuditEvent({
-          action: `microsoftTeams.chatops.${action.action.verb.split('.').pop()}`,
-          source: 'INTEGRATION',
-          target: { type: 'INCIDENT', id: incidentId },
-          actor: { type: 'USER', id: linked?.userId ?? providerUserId },
-          metadata: {
-            provider: 'MICROSOFT_TEAMS',
-            tenantId,
-            teamId,
-            channelId,
-            destinationId,
-            providerUserId,
-            verb: action.action.verb,
-            semanticKind,
-            intentId,
-          },
-        }).catch(() => undefined);
+        // Escalation audits itself (incident.escalation.requested); one audit row per command.
+        if (semanticKind !== 'ESCALATE')
+          await emitAuditEvent({
+            action: `microsoftTeams.chatops.${action.action.verb.split('.').pop()}`,
+            source: 'INTEGRATION',
+            target: { type: 'INCIDENT', id: incidentId },
+            actor: { type: 'USER', id: linked?.userId ?? providerUserId },
+            metadata: {
+              provider: 'MICROSOFT_TEAMS',
+              tenantId,
+              teamId,
+              channelId,
+              destinationId,
+              providerUserId,
+              verb: action.action.verb,
+              semanticKind,
+              intentId,
+            },
+          }).catch(() => undefined);
         return result as unknown as Prisma.InputJsonValue;
       }
     );

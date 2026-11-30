@@ -39,6 +39,8 @@ vi.mock('@/lib/idempotency', () => ({
 
 vi.mock('@/lib/incidents/assignment', () => ({ assignIncidentDomainCommand: vi.fn() }));
 vi.mock('@/lib/audit', () => ({ emitAuditEvent: vi.fn() }));
+const requestIncidentEscalation = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/escalation/authorization', () => ({ requestIncidentEscalation }));
 
 vi.mock('@/lib/incidents/lifecycle', () => ({
   applyIncidentLifecycleCommand: vi.fn(),
@@ -426,25 +428,27 @@ describe('ChatOps assignment and page', () => {
     expect(emitAuditEvent).not.toHaveBeenCalled();
   });
 
-  it('pages a team through the canonical command inside the authorized transaction', async () => {
-    vi.mocked(assignIncidentDomainCommand).mockResolvedValue({
-      ...changed,
-      assigneeId: null,
-      teamId: 'team-9',
-      teamName: 'Payments',
-    });
+  it('pages a team through the manual escalation command without reassigning', async () => {
+    const paged = {
+      requested: true,
+      target: { type: 'TEAM', teamId: 'team-9' },
+      execution: { outcome: 'STEP_EXECUTED', escalated: true, targetName: 'Payments' },
+    };
+    requestIncidentEscalation.mockResolvedValue(paged);
     const result = await executeChatOpsPage({
       incidentId: 'inc-1',
       actor: { id: 'user-1', name: 'Alice' },
       target: { kind: 'team', teamId: 'team-9' },
       provider: 'SLACK',
     });
-    expect(result).toEqual({ changed: true, targetName: 'Payments' });
-    expect(runSerializableTransaction).toHaveBeenCalledTimes(1);
-    expect(emitAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ metadata: { provider: 'SLACK', command: 'page' } }),
-      mocks.tx
-    );
+    expect(result).toBe(paged);
+    expect(requestIncidentEscalation).toHaveBeenCalledWith({
+      incidentId: 'inc-1',
+      actor: { userId: 'user-1', name: 'Alice' },
+      source: 'SLACK',
+      target: { type: 'TEAM', teamId: 'team-9' },
+    });
+    expect(assignIncidentDomainCommand).not.toHaveBeenCalled();
   });
 
   it('refuses a ChatOps assignment without incident.manage before touching the incident', async () => {
