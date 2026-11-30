@@ -1051,7 +1051,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                     ) : null}
                   </div>
                   {canManageResponsePolicy && (
-                    <details className="border-t border-border/70 pt-2 text-xs">
+                    <details className="group border-t border-border/70 pt-2 text-xs">
                       <summary className="cursor-pointer text-[11px] font-semibold text-muted-foreground hover:text-foreground flex items-center justify-between select-none">
                         <span>Classification overrides</span>
                         <ChevronDown className="h-3 w-3 text-muted-foreground transition-transform group-open:rotate-180" />
