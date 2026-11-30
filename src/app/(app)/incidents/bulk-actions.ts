@@ -337,7 +337,7 @@ export async function bulkSnooze(
       incidentIds,
       'SNOOZE',
       { id: user.id, name: user.name ?? undefined },
-      `Bulk snoozed until ${formatDateTime(snoozedUntil, userTimeZone, { format: 'datetime' })}${reason ? `: ${reason}` : ''}${user ? ` by ${user.name}` : ''}`,
+      `Bulk snoozed until ${formatDateTime(snoozedUntil, userTimeZone, { format: 'datetime', includeTimeZone: true })}${reason ? `: ${reason}` : ''}${user ? ` by ${user.name}` : ''}`,
       { snoozedUntil, snoozeReason: reason }
     );
 
