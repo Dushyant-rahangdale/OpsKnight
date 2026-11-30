@@ -94,7 +94,12 @@ export const SUPPORTED_MOBILE_ROUTE_PREFIXES = [
 
 /**
  * Returns the mobile equivalent route if one exists in OpsKnight, or null if
- * the route is desktop-only (e.g. /settings/**).
+ * the route is desktop-only (e.g. /settings/** True for /m and /m/**, not for unrelated routes that merely start with "m" (/mcp, /manifest). */
+export function isMobileRoute(pathname: string): boolean {
+  return pathname === '/m' || pathname.startsWith('/m/');
+}
+
+/**).
  */
 export function toMobilePath(pathname: string): string | null {
   if (pathname === '/') return '/m';
