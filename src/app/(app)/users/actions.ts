@@ -903,7 +903,8 @@ export async function updateUserProfile(
       email: normalizedEmail,
       department: department?.trim() || null,
       jobTitle: jobTitle?.trim() || null,
-      timeZone: timeZone?.trim() || 'UTC',
+      // A missing or blank time zone leaves the stored one alone instead of resetting it to UTC.
+      ...(timeZone?.trim() ? { timeZone: timeZone.trim() } : {}),
       phoneNumber: phoneNumber?.trim() || null,
       ...(formData.has('emailNotificationsEnabled')
         ? { emailNotificationsEnabled: formData.get('emailNotificationsEnabled') === 'true' }
