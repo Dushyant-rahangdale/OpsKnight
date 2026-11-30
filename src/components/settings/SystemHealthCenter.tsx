@@ -431,7 +431,10 @@ export default function SystemHealthCenter({ initialReport, ingestionDetails }: 
               onRetest={() => handleRetestCheck(check.id)}
               onInspect={() => setInspectingCheck(check)}
             />
-            {check.id === 'ingestion' && !attention.includes(check) && ingestionDetails}
+            {/* Only one place mounts the controls: here, unless an attention card already does. */}
+            {check.id === 'ingestion' &&
+              (check.blockedBy || !attention.includes(check)) &&
+              ingestionDetails}
           </div>
         )}
       />

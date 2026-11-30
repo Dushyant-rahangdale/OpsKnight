@@ -367,6 +367,55 @@ describe('SystemHealthCenter', () => {
     expect(ids[0]).toBe('jobs');
   });
 
+  it('keeps the ingestion controls reachable when ingestion was not checked', () => {
+    const checks = [
+      ...mockReport.checks,
+      {
+        id: 'ingestion',
+        label: 'Event ingestion',
+        category: 'alerting' as const,
+        status: 'unknown' as const,
+        blockedBy: 'database',
+        summary: 'Not checked: PostgreSQL is unavailable.',
+        details: [],
+      },
+    ];
+    render(
+      <SystemHealthCenter
+        initialReport={{ ...mockReport, checks }}
+        ingestionDetails={<p>Ingestion queue controls</p>}
+      />
+    );
+
+    expect(screen.queryByText('Ingestion queue controls')).not.toBeInTheDocument();
+    expandRow('Event ingestion');
+    expect(screen.getByText('Ingestion queue controls')).toBeInTheDocument();
+  });
+
+  it('mounts the ingestion controls once when ingestion needs attention', () => {
+    const checks = [
+      ...mockReport.checks,
+      {
+        id: 'ingestion',
+        label: 'Event ingestion',
+        category: 'alerting' as const,
+        status: 'unhealthy' as const,
+        summary: '2 accepted event(s) failed permanently.',
+        details: [],
+      },
+    ];
+    render(
+      <SystemHealthCenter
+        initialReport={{ ...mockReport, checks }}
+        ingestionDetails={<p>Ingestion queue controls</p>}
+      />
+    );
+
+    expect(screen.getAllByText('Ingestion queue controls')).toHaveLength(1);
+    expandRow('Event ingestion');
+    expect(screen.getAllByText('Ingestion queue controls')).toHaveLength(1);
+  });
+
   it('collapses checks skipped because PostgreSQL is down into one line', () => {
     render(
       <SystemHealthCenter
