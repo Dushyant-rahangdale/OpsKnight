@@ -796,16 +796,14 @@ function HealthHistoryRibbon({
               ))}
             </div>
           )}
-        </div>
-        <div className="hidden sm:flex items-center gap-2.5 text-2xs text-muted-foreground font-mono">
-          <span className="flex items-center gap-1">
+          <span className="hidden sm:flex items-center gap-1">
             <span className={cn('h-1.5 w-1.5 rounded-full', toneClasses('ok').solid)} /> Normal
           </span>
-          <span className="flex items-center gap-1">
+          <span className="hidden sm:flex items-center gap-1">
             <span className={cn('h-1.5 w-1.5 rounded-full', toneClasses('elevated').solid)} />{' '}
             Degraded
           </span>
-          <span className="flex items-center gap-1">
+          <span className="hidden sm:flex items-center gap-1">
             <span className={cn('h-1.5 w-1.5 rounded-full', toneClasses('critical').solid)} />{' '}
             Action Required
           </span>
@@ -916,7 +914,7 @@ function HealthHistoryRibbon({
           aria-live="polite"
           className="mt-2 rounded-md border border-border bg-background/60 p-2 text-2xs"
         >
-          <p className="font-semibold text-foreground">
+          <p className="text-2xs font-semibold text-foreground">
             {periodLabel(selected)} · {statusMap[selected.status] || 'Unknown'}
             {selected.status !== 'unknown' && ` (${selected.scorePercent}%)`}
             {selected.estimated && (
@@ -925,9 +923,11 @@ function HealthHistoryRibbon({
               </span>
             )}
           </p>
-          {selected.reason && <p className="pt-0.5 text-muted-foreground">{selected.reason}</p>}
+          {selected.reason && (
+            <p className="pt-0.5 text-2xs text-muted-foreground">{selected.reason}</p>
+          )}
           {selected.issues && selected.issues.length > 0 && (
-            <ul className="mt-1 list-disc pl-4 text-muted-foreground">
+            <ul className="mt-1 list-disc pl-4 text-2xs text-muted-foreground">
               {selected.issues.map(id => (
                 <li key={id}>{checkLabel(id)}</li>
               ))}
