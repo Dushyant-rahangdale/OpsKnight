@@ -207,7 +207,13 @@ export const ScheduleOverrideV2Schema = z.object({
   userId: z.string().trim().min(1),
   startDate: z.string().datetime(),
   endDate: z.string().datetime(),
-  replacesUserId: z.string().trim().optional().nullable(),
+  // "" means "no replacement", as in the UI; passing it through hit the user FK and returned 500.
+  replacesUserId: z
+    .string()
+    .trim()
+    .optional()
+    .nullable()
+    .transform(value => (value === '' ? null : value)),
 });
 
 export const EscalationStepConditionSchema = z.object({
