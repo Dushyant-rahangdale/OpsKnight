@@ -27,7 +27,6 @@ import {
 } from '@/lib/incidents/operator-lifecycle';
 import {
   executeIncidentCreation,
-  recordIncidentCreationTelemetry,
   type IncidentCreationInput,
   type IncidentCreationResult,
   type IncidentCreationSource,
@@ -192,7 +191,6 @@ async function createIncidentFromFormData(formData: FormData, source: IncidentCr
       key: `${source}:${idempotencyKey}`,
       principalId: currentUser.id,
     });
-    if (!execution.replayed) recordIncidentCreationTelemetry(execution.value.telemetry);
     const { telemetry: _telemetry, ...publicResult } = execution.value;
     result = publicResult;
   } else {

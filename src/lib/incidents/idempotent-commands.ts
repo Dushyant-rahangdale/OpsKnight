@@ -10,6 +10,7 @@ import {
 } from '@/lib/idempotency';
 import {
   applyIncidentCreation,
+  recordIncidentCreationTelemetry,
   type IncidentCreationInput,
   type IncidentCreationResult,
 } from '@/lib/incidents/creation';
@@ -130,7 +131,7 @@ export async function executeIdempotentIncidentCreation(
   context?: IdempotencyContext,
   inTx?: IdempotentCommandInTx<IncidentCreationResult>
 ): Promise<IdempotentExecution<IncidentCreationResult>> {
-  return runSerializableTransaction(tx =>
+  const execution = await runSerializableTransaction(tx =>
     executeIdempotentOperation(tx, {
       scope: 'INCIDENT_CREATION',
       context,
@@ -142,4 +143,7 @@ export async function executeIdempotentIncidentCreation(
       },
     })
   );
+  // After commit, once per real creation, for every channel (web, mobile, v1, v2, chat).
+  if (!execution.replayed) recordIncidentCreationTelemetry(execution.value.telemetry);
+  return execution;
 }
