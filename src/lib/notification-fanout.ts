@@ -114,7 +114,9 @@ export async function getDeliverableBulkDepth(now = new Date()): Promise<number>
     try {
       const raw = prisma as unknown as Record<string, unknown>;
       if (typeof raw.$queryRaw === 'function') {
-        const rows = (await prisma.$queryRaw(deliverableBulkCountSql(now, staleClaimBefore))) as Array<{ count: number }>;
+        const rows = (await prisma.$queryRaw(
+          deliverableBulkCountSql(now, staleClaimBefore)
+        )) as Array<{ count: number }>;
         const depth = Number(rows[0]?.count ?? 0);
         bulkDepthCache.depth = depth;
         bulkDepthCache.at = Date.now();
@@ -148,7 +150,9 @@ export async function getDeliverableBulkDepth(now = new Date()): Promise<number>
         // Prisma can't do attempts < maxAttempts — best-effort ceiling
         attempts: { lt: 20 },
       } as const;
-      const depth = await (prisma.notification as unknown as { count: (a: unknown) => Promise<number> }).count({
+      const depth = await (
+        prisma.notification as unknown as { count: (a: unknown) => Promise<number> }
+      ).count({
         where: fallbackWhere as never,
       });
       bulkDepthCache.depth = depth;
@@ -167,7 +171,9 @@ export async function getDeliverableBulkDepth(now = new Date()): Promise<number>
   return p;
 }
 
-export function deliverableBulkCountSqlForTests(now: Date, staleBefore: Date) { return deliverableBulkCountSql(now, staleBefore); }
+export function deliverableBulkCountSqlForTests(now: Date, staleBefore: Date) {
+  return deliverableBulkCountSql(now, staleBefore);
+}
 
 export function resetBulkDepthCacheForTests() {
   bulkDepthCache.depth = 0;
@@ -238,39 +244,57 @@ export async function beginNotificationFanout(input: {
     .createHash('sha256')
     .update(`${input.subject}\u001f${input.html}`)
     .digest('hex');
-  const content = await prisma.notificationContent.upsert({
-    where: { contentHash },
-    create: {
-      contentHash,
-      subject: input.subject,
-      encryptedTemplate: await encrypt(input.html),
-      expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60_000),
-    },
-    update: {},
-  });
-  return prisma.notificationFanout.upsert({
-    where: {
-      statusPageId_sourceType_sourceId_eventKey: {
+  const encryptedTemplate = await encrypt(input.html);
+  const content = await retryOnUniqueRace(() =>
+    prisma.notificationContent.upsert({
+      where: { contentHash },
+      create: {
+        contentHash,
+        subject: input.subject,
+        encryptedTemplate,
+        expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60_000),
+      },
+      update: {},
+    })
+  );
+  return retryOnUniqueRace(() =>
+    prisma.notificationFanout.upsert({
+      where: {
+        statusPageId_sourceType_sourceId_eventKey: {
+          statusPageId: input.statusPageId,
+          sourceType: input.sourceType,
+          sourceId: input.sourceId,
+          eventKey: input.eventKey,
+        },
+      },
+      create: {
         statusPageId: input.statusPageId,
         sourceType: input.sourceType,
         sourceId: input.sourceId,
         eventKey: input.eventKey,
+        trafficClass: input.trafficClass,
+        providerKey: input.providerKey,
+        contentId: content.id,
+        status: 'RUNNING',
+        startedAt: new Date(),
       },
-    },
-    create: {
-      statusPageId: input.statusPageId,
-      sourceType: input.sourceType,
-      sourceId: input.sourceId,
-      eventKey: input.eventKey,
-      trafficClass: input.trafficClass,
-      providerKey: input.providerKey,
-      contentId: content.id,
-      status: 'RUNNING',
-      startedAt: new Date(),
-    },
-    update: {},
-    include: { content: true },
-  });
+      update: {},
+      include: { content: true },
+    })
+  );
+}
+
+// Prisma emulates upsert (read, then insert) when it cannot use ON CONFLICT, so two
+// jobs starting together can hit P2002; the retry then finds the winner's row.
+async function retryOnUniqueRace<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      return run();
+    }
+    throw error;
+  }
 }
 
 export async function recordFanoutPage(
