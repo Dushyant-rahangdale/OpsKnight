@@ -142,8 +142,20 @@ export const DatadogSingleEventSchema = z.object({
   title: z.string().optional(),
   text: z.string().optional(),
   alert_type: z.enum(['error', 'warning', 'info', 'success']).optional(),
-  date_happened: z.number().optional(),
-  tags: z.array(z.string()).optional(),
+  // Custom webhook templates often quote $DATE and $TAGS, sending a numeric string and "a:b,c:d".
+  date_happened: z.coerce.number().finite().optional(),
+  tags: z
+    .preprocess(
+      value =>
+        typeof value === 'string'
+          ? value
+              .split(',')
+              .map(tag => tag.trim())
+              .filter(Boolean)
+          : value,
+      z.array(z.string())
+    )
+    .optional(),
   host: z.string().optional(),
   aggregation_key: z.string().optional(),
   source_type_name: z.string().optional(),
