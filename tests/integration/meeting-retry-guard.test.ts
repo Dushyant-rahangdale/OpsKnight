@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   requestMeetingProvision,
   executeMeetingProvision,
+  getIncidentMeeting,
 } from '@/lib/incident-collaboration/meeting-store';
 import { collaborationProviderHarness } from '../helpers/collaboration-provider-harness';
 import {
@@ -65,5 +66,18 @@ describeIfRealDB('meeting RETRY guard (Postgres)', () => {
     expect(ready.generation).toBe(1);
     expect(ready.state).toBe('READY');
     expect(await testPrisma.incidentMeeting.count({ where: { incidentId: incident.id } })).toBe(1);
+  });
+
+  it('returns no meeting once the row is gone instead of a stale cached view', async () => {
+    const service = await createTestService('Stale Cache Service');
+    const incident = await createTestIncident('Stale Cache Incident', service.id);
+    await requestMeetingProvision({
+      incidentId: incident.id,
+      provider: 'MICROSOFT_TEAMS',
+      incidentTitle: incident.title,
+    });
+    expect(await getIncidentMeeting(incident.id)).not.toBeNull();
+    await testPrisma.incidentMeeting.deleteMany({ where: { incidentId: incident.id } });
+    expect(await getIncidentMeeting(incident.id)).toBeNull();
   });
 });
