@@ -36,7 +36,7 @@ export async function snoozeIncidentWithDuration(
       actor: { id: user.id, name: user.name ?? undefined },
       snoozedUntil,
       snoozeReason: normalizedReason,
-      eventMessage: `Incident snoozed until ${formatDateTime(snoozedUntil, userTimeZone, { format: 'datetime' })}${normalizedReason ? ` (Reason: ${normalizedReason})` : ''}${user ? ` by ${user.name}` : ''}`,
+      eventMessage: `Incident snoozed until ${formatDateTime(snoozedUntil, userTimeZone, { format: 'datetime', includeTimeZone: true })}${normalizedReason ? ` (Reason: ${normalizedReason})` : ''}${user ? ` by ${user.name}` : ''}`,
     });
 
     revalidatePath(`/incidents/${incidentId}`);
