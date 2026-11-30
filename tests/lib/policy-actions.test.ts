@@ -335,6 +335,29 @@ describe('Policy Step Actions', () => {
       prismaMock.escalationRule.findUnique.mockResolvedValue(storedStep);
     });
 
+    it('keeps the stored delay and lead-only setting when a partial edit omits them', async () => {
+      prismaMock.escalationRule.findUnique.mockResolvedValue({
+        ...storedStep,
+        targetType: 'TEAM',
+        targetUserId: null,
+        targetTeamId: 'team-1',
+        notifyOnlyTeamLead: true,
+      });
+      await updatePolicyStep('step-1', editForm({ targetTeamId: 'team-2' }));
+      expect(writtenData()).toMatchObject({
+        targetTeamId: 'team-2',
+        delayMinutes: 5,
+        notifyOnlyTeamLead: true,
+      });
+    });
+
+    it('returns an error instead of throwing when the step was deleted elsewhere', async () => {
+      prismaMock.escalationRule.findUnique.mockResolvedValue(null);
+      const result = await updatePolicyStep('step-1', editForm({ delayMinutes: '15' }));
+      expect(result?.error).toMatch(/no longer exists/);
+      expect(prismaMock.escalationRule.update).not.toHaveBeenCalled();
+    });
+
     it('keeps configured channels when only the delay is edited', async () => {
       // The edit form does not render channel controls, so it submits neither
       // the channels nor the marker. Clearing them here would silently widen
