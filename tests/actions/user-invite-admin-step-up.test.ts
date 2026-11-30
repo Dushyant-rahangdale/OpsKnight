@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   renewUserInvitation: vi.fn(),
   checkRateLimit: vi.fn(),
   targetRole: { value: 'RESPONDER' },
+  invitation: { value: { linkingApprovalRevision: null as string | null, revision: 3 } as Record<string, unknown> },
 }));
 
 vi.mock('@/lib/prisma', () => ({
@@ -43,7 +44,7 @@ vi.mock('@/lib/users/invitations', () => ({
 }));
 vi.mock('@/lib/users/invitation-policy', () => ({
   readInvitationPolicy: async () => ({ mode: 'PASSWORD', policyVersion: 1, oidcConfigVersion: null }),
-  readUserInvitation: async () => ({ linkingApprovalRevision: null, revision: 3 }),
+  readUserInvitation: async () => m.invitation.value,
 }));
 vi.mock('@/lib/users/administration', () => ({ administerUser: vi.fn() }));
 vi.mock('@/lib/teams/administration', () => ({ setTeamMembership: vi.fn(), teamMemberInput: {} }));
@@ -81,6 +82,7 @@ describe('inviting or re-inviting an administrator in the console needs an assig
     m.issueUserInvitation.mockResolvedValue(issued);
     m.renewUserInvitation.mockResolvedValue(issued);
     m.targetRole.value = 'RESPONDER';
+    m.invitation.value = { linkingApprovalRevision: null, revision: 3 };
   });
 
   it('adds an ADMIN only after the step-up, and refuses a stale sign-in before any write', async () => {
@@ -130,5 +132,18 @@ describe('inviting or re-inviting an administrator in the console needs an assig
   it('renewing an invitation for a non-admin asks for nothing extra', async () => {
     await expect(generateInvite('user-2', {}, form({}))).resolves.toMatchObject({ success: true });
     expect(m.assertRecentAuthentication).not.toHaveBeenCalled();
+  });
+
+  it('re-invites with a password when the only SSO approval was revoked', async () => {
+    m.invitation.value = {
+      linkingApprovalRevision: 'a'.repeat(64),
+      authenticationMode: null,
+      revision: 3,
+    };
+    await generateInvite('user-1', {}, form({}));
+    expect(m.renewUserInvitation.mock.calls[0][1]).toMatchObject({
+      authenticationMode: 'PASSWORD',
+      expectedLinkingApprovalRevision: 'a'.repeat(64),
+    });
   });
 });
