@@ -613,6 +613,7 @@ export default async function ScheduleDetailPage({
         <OverrideForm
           scheduleId={schedule.id}
           users={users}
+          memberIds={[...assignedUserIds]}
           canCreateOverride={capabilities.canCreateOverride}
           createOverride={createOverride}
           scheduleTimeZone={schedule.timeZone}
