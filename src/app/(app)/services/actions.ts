@@ -78,7 +78,8 @@ export async function createIntegration(formData: FormData): Promise<{ error?: s
     details: { name, type },
   });
 
-  revalidatePath(`/services/${serviceId}/integrations`);
+  // Integrations live on the service page's tab; /services/<id>/integrations only redirects there.
+  revalidatePath(`/services/${serviceId}`);
   return {};
 }
 
@@ -123,7 +124,6 @@ export async function deleteIntegration(
     details: { integrationId },
   });
 
-  revalidatePath(`/services/${serviceId}/integrations`);
   revalidatePath(`/services/${serviceId}`);
   return {};
 }
