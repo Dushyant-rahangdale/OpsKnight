@@ -36,6 +36,7 @@ type OverrideListProps = {
   timeZone: string;
   status: OverrideStatus;
   emptyMessage: string;
+  emptyTitle?: string;
 };
 
 function getStatusVariant(status: OverrideStatus): 'success' | 'warning' | 'secondary' {
@@ -52,6 +53,7 @@ export default function OverrideList({
   timeZone,
   status,
   emptyMessage,
+  emptyTitle = 'No active or upcoming overrides',
 }: OverrideListProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -67,7 +69,9 @@ export default function OverrideList({
           return;
         }
         // An override that is already running is ended, not deleted (its past coverage stays in history).
-        notify.success(status === 'ACTIVE' ? 'Override ended successfully.' : 'Override deleted successfully.');
+        notify.success(
+          status === 'ACTIVE' ? 'Override ended successfully.' : 'Override deleted successfully.'
+        );
         router.refresh();
       } catch (error) {
         notify.error(error);
@@ -79,7 +83,7 @@ export default function OverrideList({
     return (
       <EmptyState
         icon={<CalendarClock className="h-6 w-6 text-muted-foreground/60" />}
-        title="No active or upcoming overrides"
+        title={emptyTitle}
         description={
           emptyMessage || 'Temporary coverage shifts and substitutions will appear here.'
         }

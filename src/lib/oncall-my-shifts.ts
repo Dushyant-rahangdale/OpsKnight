@@ -59,18 +59,24 @@ export async function rotationMargin(scheduleIds: string[], now: Date, windowEnd
 type Block = Pick<DynamicOnCallShift, 'userId' | 'scheduleId' | 'start' | 'end' | 'user'>;
 
 /** One person's back-to-back blocks in one schedule are one shift. */
-function mergeBlocks(blocks: readonly Block[]) {
+export function mergeBlocks(blocks: readonly Block[]) {
   const merged: { scheduleId: string; start: number; end: number }[] = [];
+  // Compare against the last shift of the same schedule, so another schedule's block in between
+  // does not split one shift in two. Output stays in start order.
+  const lastBySchedule = new Map<string, (typeof merged)[number]>();
   for (const block of [...blocks].sort((a, b) => a.start.getTime() - b.start.getTime())) {
-    const last = merged.at(-1);
-    if (last && last.scheduleId === block.scheduleId && block.start.getTime() <= last.end)
+    const last = lastBySchedule.get(block.scheduleId);
+    if (last && block.start.getTime() <= last.end) {
       last.end = Math.max(last.end, block.end.getTime());
-    else
-      merged.push({
-        scheduleId: block.scheduleId,
-        start: block.start.getTime(),
-        end: block.end.getTime(),
-      });
+      continue;
+    }
+    const shift = {
+      scheduleId: block.scheduleId,
+      start: block.start.getTime(),
+      end: block.end.getTime(),
+    };
+    merged.push(shift);
+    lastBySchedule.set(block.scheduleId, shift);
   }
   return merged;
 }
