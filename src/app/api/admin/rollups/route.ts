@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isAppError } from '@/lib/errors/app-error';
 import { assertAdmin } from '@/lib/rbac';
 import { invalidateRollups } from '@/lib/metric-rollup';
 import { logger } from '@/lib/logger';
@@ -25,7 +26,8 @@ export async function DELETE(req: NextRequest) {
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Unauthorized' },
-      { status: 403 }
+      // 401 when signed out, 403 when signed in without admin access.
+      { status: isAppError(err) ? err.status : 403 }
     );
   }
 

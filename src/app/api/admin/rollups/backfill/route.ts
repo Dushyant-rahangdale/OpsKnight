@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isAppError } from '@/lib/errors/app-error';
 import { assertAdmin } from '@/lib/rbac';
 import { backfillRollups } from '@/lib/metric-rollup';
 import { logger } from '@/lib/logger';
@@ -30,7 +31,8 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Unauthorized' },
-      { status: 403 }
+      // 401 when signed out, 403 when signed in without admin access.
+      { status: isAppError(err) ? err.status : 403 }
     );
   }
 
@@ -60,8 +62,7 @@ export async function POST(req: NextRequest) {
   // Cap to a year per call so an accidental decade-long backfill
   // doesn't tie up a single Prisma connection. Caller can chunk.
   const MAX_DAYS_PER_CALL = 366;
-  const dayCount =
-    Math.floor((toDate.getTime() - fromDate.getTime()) / (24 * 60 * 60 * 1000)) + 1;
+  const dayCount = Math.floor((toDate.getTime() - fromDate.getTime()) / (24 * 60 * 60 * 1000)) + 1;
   if (dayCount > MAX_DAYS_PER_CALL) {
     return NextResponse.json(
       {

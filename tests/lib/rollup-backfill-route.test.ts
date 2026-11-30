@@ -10,6 +10,8 @@ vi.mock('@/lib/logger', () => ({
 }));
 
 import { POST } from '@/app/api/admin/rollups/backfill/route';
+import { assertAdmin } from '@/lib/rbac';
+import { AppError } from '@/lib/errors/app-error';
 
 const post = () =>
   new NextRequest('https://ops.example.test/api/admin/rollups/backfill', {
@@ -46,5 +48,17 @@ describe('POST /api/admin/rollups/backfill', () => {
       failedDays: ['2026-01-01', '2026-01-02'],
     });
     expect(String(body.error)).toContain('3 service rollup(s) failed');
+  });
+
+  it('answers 401 when signed out and 403 when signed in without admin access', async () => {
+    vi.mocked(assertAdmin).mockRejectedValueOnce(
+      new AppError({ code: 'AUTHENTICATION_REQUIRED', userMessage: 'Unauthorized' })
+    );
+    expect((await POST(post())).status).toBe(401);
+
+    vi.mocked(assertAdmin).mockRejectedValueOnce(
+      new AppError({ code: 'AUTHORIZATION_DENIED', userMessage: 'Admin access required.' })
+    );
+    expect((await POST(post())).status).toBe(403);
   });
 });
