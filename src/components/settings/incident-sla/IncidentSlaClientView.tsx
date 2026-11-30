@@ -100,6 +100,10 @@ const SUB_TABS: Array<{
   { id: 'semantics', label: 'Semantics & Reference', icon: BookOpen },
 ];
 
+/** Whole hours as "2h", anything else in minutes, so 30 and 90 minute targets are not rounded to hours. */
+const formatTarget = (ms: number) =>
+  ms % 3_600_000 === 0 ? `${ms / 3_600_000}h` : `${Math.round(ms / 60_000)}m`;
+
 export default function IncidentSlaClientView({
   policy,
   classificationPolicy,
@@ -112,16 +116,13 @@ export default function IncidentSlaClientView({
 }: Props) {
   const [activeTab, setActiveTab] = useState<SubTabId>('objectives');
 
-  const fallbackAckMin =
-    policy?.baseAckTargetMs != null ? Math.round(policy.baseAckTargetMs / 60000) : null;
-  const fallbackResolveHr =
-    policy?.baseResolveTargetMs != null ? Math.round(policy.baseResolveTargetMs / 3600000) : null;
   const fallbackText =
-    fallbackAckMin != null && fallbackResolveHr != null
-      ? `${fallbackAckMin}m ack / ${fallbackResolveHr}h res`
+    policy?.baseAckTargetMs != null && policy?.baseResolveTargetMs != null
+      ? `${formatTarget(policy.baseAckTargetMs)} ack / ${formatTarget(policy.baseResolveTargetMs)} res`
       : 'Not configured';
 
-  const isSchedulerActive = scheduler.indexReady;
+  // The index alone is not enough: LEGACY and SHADOW still scan, so only INDEXED is "Ready".
+  const isSchedulerActive = scheduler.mode === 'INDEXED' && scheduler.indexReady;
 
   return (
     <div className="space-y-6 pb-12 w-full">
