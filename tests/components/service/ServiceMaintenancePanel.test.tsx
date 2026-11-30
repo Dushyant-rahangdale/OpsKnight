@@ -184,6 +184,22 @@ describe('ServiceMaintenancePanel', () => {
     );
   });
 
+  it('asks before pausing a schedule', async () => {
+    renderPanel();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(await screen.findByText('Pause this recurring schedule?')).toBeTruthy();
+    expect(actions.updateMaintenanceScheduleAction).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Pause' }).at(-1)!);
+    });
+    await waitFor(() =>
+      expect(actions.updateMaintenanceScheduleAction).toHaveBeenCalledWith('svc-a', 'sched-1', {
+        paused: true,
+      })
+    );
+  });
+
   it('reads a one-off start time in the profile time zone, not the browser zone', async () => {
     renderPanel({ userTimeZone: 'America/Los_Angeles' });
     fireEvent.click(screen.getByRole('button', { name: 'Schedule maintenance' }));

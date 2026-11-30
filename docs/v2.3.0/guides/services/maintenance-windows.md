@@ -91,6 +91,8 @@ show an **In maintenance** badge in the service list and on the service page.
 - **Delete** removes an upcoming window. A window that holds incidents cannot be deleted; end it
   instead.
 - Recurring schedules can be edited, paused, resumed, or deleted from the **Maintenance** tab.
+  **Pause** asks for confirmation, because it removes upcoming occurrences and withdraws their
+  status-page notices until you resume.
 
 ## Troubleshooting
 
