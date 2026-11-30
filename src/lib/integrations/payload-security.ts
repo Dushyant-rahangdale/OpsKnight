@@ -108,17 +108,26 @@ export function sanitizeCredentialString(value: string): string {
 // Match credential field names without destroying domain keys such as groupKey,
 // dedup_key, monkey, or fingerprint. This boundary is shared by inbox storage,
 // Service Automation, alert storage, and incident descriptions.
-export function sanitizeProviderData(value: unknown, seen = new WeakSet<object>()): unknown {
+// Real provider payloads nest a few dozen levels at most; a 1 MiB body of brackets nests ~500k and
+// would overflow the stack here and in every later JSON.stringify/digest of the stored envelope.
+export const MAX_PROVIDER_DATA_DEPTH = 100;
+
+export function sanitizeProviderData(
+  value: unknown,
+  seen = new WeakSet<object>(),
+  depth = 0
+): unknown {
   if (typeof value === 'string') return sanitizeCredentialString(value);
   if (value === null || typeof value !== 'object') return value;
   if (seen.has(value)) return '[CIRCULAR]';
+  if (depth >= MAX_PROVIDER_DATA_DEPTH) return '[TRUNCATED]';
   seen.add(value);
   const result = Array.isArray(value)
-    ? value.map(item => sanitizeProviderData(item, seen))
+    ? value.map(item => sanitizeProviderData(item, seen, depth + 1))
     : Object.fromEntries(
         Object.entries(value).map(([key, item]) => [
           key,
-          isCredentialField(key) ? '[REDACTED]' : sanitizeProviderData(item, seen),
+          isCredentialField(key) ? '[REDACTED]' : sanitizeProviderData(item, seen, depth + 1),
         ])
       );
   seen.delete(value);
