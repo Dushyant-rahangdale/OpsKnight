@@ -171,11 +171,12 @@ describeIfRealDB('Status Page Webhooks Integration', () => {
       const payloadData = { id: 'inc-123', title: 'Critical System Failure' };
       const result = await triggerStatusPageWebhooks(sp.id, 'incident.created', payloadData);
       expect(result).toEqual({ attempted: 1, failed: 0 });
-      expect(
-        await testPrisma.notification.findFirst({
-          where: { recipientId: webhook.id, templateKey: 'status-page-webhook-incident.created' },
-        })
-      ).toBeDefined();
+      const row = await testPrisma.notification.findFirst({
+        where: { recipientId: webhook.id, templateKey: 'status-page-webhook-incident.created' },
+      });
+      expect(row).toBeDefined();
+      // Public status traffic rides the public-incident lane, not the urgent responder lane.
+      expect(row?.trafficClass).toBe('PUBLIC_INCIDENT');
     });
 
     it('should only deliver to webhooks subscribed to the specific event', async () => {
