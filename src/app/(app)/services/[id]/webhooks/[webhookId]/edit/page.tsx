@@ -19,6 +19,8 @@ import { ChevronLeft, AlertCircle, Save, Webhook } from 'lucide-react';
 import { assertCanModifyService } from '@/lib/rbac';
 import { requirePageAccess } from '@/lib/access/server';
 
+const LISTED_WEBHOOK_TYPES = ['GENERIC', 'GOOGLE_CHAT', 'TEAMS', 'SLACK', 'DISCORD', 'TELEGRAM'];
+
 export default async function EditWebhookPage({
   params,
   searchParams,
@@ -112,8 +114,8 @@ export default async function EditWebhookPage({
             <AlertCircle className="h-4 w-4" />
             <AlertTitle>Error</AlertTitle>
             <AlertDescription>
-              The webhook URL must use HTTPS (unless an admin allows http in System Settings) and must not point to a private or
-              internal network address.
+              The webhook URL must use HTTPS (unless an admin allows http in System Settings) and
+              must not point to a private or internal network address.
             </AlertDescription>
           </Alert>
         )}
@@ -158,6 +160,10 @@ export default async function EditWebhookPage({
                     <option value="SLACK">Slack</option>
                     <option value="DISCORD">Discord</option>
                     <option value="TELEGRAM">Telegram</option>
+                    {/* Keep a stored type the list does not offer, so saving does not rewrite it. */}
+                    {!LISTED_WEBHOOK_TYPES.includes(webhook.type) && (
+                      <option value={webhook.type}>{webhook.type}</option>
+                    )}
                   </select>
                 </div>
               </div>
