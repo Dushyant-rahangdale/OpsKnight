@@ -95,17 +95,29 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
           })
         );
       }
+      // Same status gate as the UI: no new bridge on a resolved, snoozed or suppressed incident.
+      if (action === 'PROVISION' && !capabilities.meeting.canProvision) {
+        return jsonError(
+          new AppError({
+            code: 'INCIDENT_INVALID_TRANSITION',
+            userMessage: 'A meeting bridge can only be started on an open or acknowledged incident.',
+          })
+        );
+      }
 
       const [globalPolicy, servicePolicy, teamsConfig] = await Promise.all([
         getGlobalWarRoomPolicy(),
         incident.serviceId ? getServiceWarRoomPolicy(incident.serviceId) : null,
         prisma.microsoftTeamsConfig.findUnique({
           where: { id: 'default' },
-          select: { enabled: true },
+          select: { enabled: true, defaultMeetingOrganizerUpn: true },
         }),
       ]);
 
-      const isTeamsAvailable = Boolean(teamsConfig?.enabled);
+      // Teams meetings need an organizer; without one the provisioning job is certain to fail.
+      const isTeamsAvailable = Boolean(
+        teamsConfig?.enabled && teamsConfig.defaultMeetingOrganizerUpn?.trim()
+      );
 
       const canonicalPolicy = resolveIncidentCollaborationPolicy({
         incident: {
