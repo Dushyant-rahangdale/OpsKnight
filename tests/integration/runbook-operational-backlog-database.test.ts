@@ -46,6 +46,44 @@ async function recordEvidence(name: string, data: unknown) {
 }
 suite('bounded operational backlog handling', () => {
   beforeEach(resetDatabase, 60_000);
+  it('times out an expired claim deadline even when expired leases fill the batch', async () => {
+    const { runbook, version } = await workflow();
+    const past = new Date(Date.now() - 60_000);
+    const step = (index: number, attempt: Record<string, unknown>) => ({
+      stepKey: `step-${index}`,
+      name: `Step ${index}`,
+      sequence: index,
+      type: 'LINUX_DIAGNOSTICS' as const,
+      status: 'WAITING_AGENT' as const,
+      maxRetries: 0,
+      attempts: { create: { attemptNumber: 1, ...attempt } },
+    });
+    const execution = await testPrisma.runbookExecution.create({
+      data: {
+        runbookId: runbook.id,
+        runbookVersionId: version.id,
+        status: 'WAITING_AGENT',
+        definitionChecksum: version.checksum,
+        deadlineAt: new Date(Date.now() + 3_600_000),
+        steps: {
+          create: [
+            step(0, { status: 'CLAIMED', leaseExpiresAt: past }),
+            step(1, { status: 'CLAIMED', leaseExpiresAt: past }),
+            step(2, { status: 'PENDING', claimDeadlineAt: past }),
+          ],
+        },
+      },
+      include: { steps: { include: { attempts: true } } },
+    });
+    const pending = execution.steps.find(item => item.sequence === 2)!.attempts[0];
+
+    await reconcileRunbooks(1);
+
+    await expect(
+      testPrisma.runbookStepAttempt.findUniqueOrThrow({ where: { id: pending.id } })
+    ).resolves.toMatchObject({ status: 'TIMED_OUT', errorCode: 'AGENT_CLAIM_TIMEOUT' });
+  });
+
   it('purges one indexed batch from 10000 artifacts while execution recovery progresses', async () => {
     const { runbook, version } = await workflow();
     const execution = await testPrisma.runbookExecution.create({
