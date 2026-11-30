@@ -5,6 +5,11 @@ import { AppError } from '@/lib/errors';
 import { enqueueWarRoomSideEffects } from '@/lib/event-outbox';
 import { reconcileIncidentEngagementAfterUrgencyChange } from './engagement-reconciliation';
 
+/** Serialises concurrent urgency changes so each reads the urgency the previous one wrote. */
+async function lockIncidentRow(tx: Prisma.TransactionClient, incidentId: string) {
+  await tx.$queryRaw`SELECT id FROM "Incident" WHERE id = ${incidentId} FOR UPDATE`;
+}
+
 export interface UpdateIncidentUrgencyInput {
   incidentId: string;
   urgency: IncidentUrgency;
@@ -22,6 +27,7 @@ export async function updateIncidentUrgencyDomainCommand(
   externalTx?: Prisma.TransactionClient
 ): Promise<boolean> {
   const runner = async (tx: Prisma.TransactionClient): Promise<boolean> => {
+    await lockIncidentRow(tx, input.incidentId);
     const current = await tx.incident.findUnique({
       where: { id: input.incidentId },
       select: { urgency: true },
@@ -70,6 +76,7 @@ export async function applyIncidentUrgencyChange(
   tx: Prisma.TransactionClient,
   input: { incidentId: string; urgency: IncidentUrgency }
 ): Promise<{ previousUrgency: IncidentUrgency; urgency: IncidentUrgency }> {
+  await lockIncidentRow(tx, input.incidentId);
   const current = await tx.incident.findUniqueOrThrow({
     where: { id: input.incidentId },
     select: { urgency: true },
