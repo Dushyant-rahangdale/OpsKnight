@@ -24,7 +24,7 @@ vi.mock('@/lib/api-v2/auth', async importOriginal => {
   };
 });
 
-import { DELETE } from '@/app/api/v2/schedules/[id]/route';
+import { DELETE, GET } from '@/app/api/v2/schedules/[id]/route';
 
 const db = prisma as any;
 
@@ -76,4 +76,22 @@ describe('DELETE /api/v2/schedules/{id}', () => {
     expect(res.status).toBe(200);
     expect(db.onCallSchedule.delete).toHaveBeenCalledWith({ where: { id: 'sch_1' } });
   });
+
+describe('GET /api/v2/schedules/{id}', () => {
+  it('lists layers highest precedence first, like the layers endpoint', async () => {
+    currentActor = {
+      ...actorWithRole('ADMIN'),
+      apiKey: { id: 'key_test', scopes: ['schedules:read'] },
+    };
+    db.onCallSchedule.findUnique.mockResolvedValue({ id: 'sch_1', revision: 1, layers: [] });
+    db.onCallSchedule.findFirst.mockResolvedValue({ id: 'sch_1' });
+    const req = new NextRequest('http://localhost/api/v2/schedules/sch_1');
+    const res = await GET(req, { params: Promise.resolve({ id: 'sch_1' }) } as any);
+    expect(res.status).toBe(200);
+    expect(db.onCallSchedule.findUnique.mock.calls.at(-1)[0].include.layers.orderBy).toEqual([
+      { priority: 'desc' },
+      { createdAt: 'asc' },
+    ]);
+  });
+});
 });
