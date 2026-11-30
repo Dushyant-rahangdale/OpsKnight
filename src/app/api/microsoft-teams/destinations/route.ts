@@ -354,6 +354,9 @@ export async function POST(request: NextRequest) {
         };
       };
 
+      // Serialize links per service: the 3-channel cap and single war-room owner are count-then-write.
+      await tx.$queryRaw`SELECT id FROM "Service" WHERE id = ${serviceId} FOR UPDATE`;
+
       const existingTuple = await txAny.microsoftTeamsDestination.findFirst({
         where: { serviceId, tenantId, teamId, channelId },
       } as never);
@@ -465,7 +468,7 @@ export async function POST(request: NextRequest) {
       action: 'microsoftTeams.destination.upserted',
       entityType: 'SERVICE',
       entityId: serviceId,
-      actorId: actorId ?? serviceId,
+      actorId,
       details: {
         destinationId: (dest as { id: string }).id,
         tenantId: tenantId.slice(0, 8) + '…',
@@ -577,7 +580,7 @@ export async function DELETE(request: NextRequest) {
       action: 'microsoftTeams.destination.disabled',
       entityType: 'SERVICE',
       entityId: sid,
-      actorId: user?.id ?? sid,
+      actorId: user?.id ?? null,
       details: { destinationId: destinationId ?? sid },
     });
 
