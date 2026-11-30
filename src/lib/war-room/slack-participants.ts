@@ -1,7 +1,7 @@
 import 'server-only';
 
 import prisma from '@/lib/prisma';
-import { getSlackBotToken } from '@/lib/slack';
+import { readSlackBotToken } from '@/app/api/slack/oauth/token-rotation';
 import { addOperationalMetric } from '@/lib/metrics/operational/registry';
 import { scheduleJob } from '@/lib/jobs/queue';
 import { slackApiCall } from './providers/slack/client';
@@ -15,7 +15,7 @@ async function compensate(warRoomId: string): Promise<void> {
 export async function syncSlackWarRoomParticipants(warRoomId: string): Promise<void> {
   const room = await prisma.incidentWarRoom.findUnique({
     where: { id: warRoomId },
-    include: { incident: { select: { serviceId: true } }, participants: true },
+    include: { participants: true },
   });
   if (
     !room ||
@@ -28,9 +28,8 @@ export async function syncSlackWarRoomParticipants(warRoomId: string): Promise<v
 
   const integration = await prisma.slackIntegration.findFirst({
     where: { workspaceId: room.providerTenantId, enabled: true },
-    select: { id: true },
   });
-  if (!integration) {
+  if (!integration?.botToken) {
     await prisma.incidentWarRoom.update({
       where: { id: room.id },
       data: {
@@ -41,9 +40,12 @@ export async function syncSlackWarRoomParticipants(warRoomId: string): Promise<v
     });
     return;
   }
-  const token = await getSlackBotToken(room.incident.serviceId);
+  // The room's own workspace token: the service's token may belong to another workspace.
+  const token = await readSlackBotToken(integration);
   if (!token) throw new Error('Slack bot token is unavailable for participant sync.');
 
+  // One bad user must not block everyone after it; the job still fails so FAILED rows retry.
+  let firstFailure: string | null = null;
   for (const participant of room.participants) {
     const providerUserId = participant.providerUserId ?? participant.providerObjectId;
     if (!providerUserId) continue;
@@ -55,7 +57,8 @@ export async function syncSlackWarRoomParticipants(warRoomId: string): Promise<v
     if (!fresh || fresh.desiredVersion !== expectedDesiredVersion) continue;
 
     const removing = fresh.state === 'REMOVED';
-    if (!removing && !desiredStates.includes(fresh.state as (typeof desiredStates)[number])) continue;
+    if (!removing && !desiredStates.includes(fresh.state as (typeof desiredStates)[number]))
+      continue;
     const result = await slackApiCall(
       removing ? 'conversations.kick' : 'conversations.invite',
       token,
@@ -82,7 +85,8 @@ export async function syncSlackWarRoomParticipants(warRoomId: string): Promise<v
         provider: 'SLACK',
         result: 'failed',
       });
-      throw new Error(result.error ?? 'Slack member synchronization failed.');
+      firstFailure ??= result.error ?? 'Slack member synchronization failed.';
+      continue;
     }
 
     const changed = await prisma.warRoomParticipant.updateMany({
@@ -101,4 +105,5 @@ export async function syncSlackWarRoomParticipants(warRoomId: string): Promise<v
       result: changed.count === 1 ? (removing ? 'removed' : 'present') : 'raced',
     });
   }
+  if (firstFailure) throw new Error(firstFailure);
 }
