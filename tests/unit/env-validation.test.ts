@@ -243,25 +243,28 @@ describe('validateProductionEnv', () => {
   });
 
   describe('shipped env.example values', () => {
-    const envExample = Object.fromEntries(
+    const envExample = new Map(
       readFileSync(path.resolve(__dirname, '../../env.example'), 'utf8')
         .split('\n')
         .map(line => line.match(/^([A-Z0-9_]+)=(.*)$/))
         .filter((match): match is RegExpMatchArray => Boolean(match))
-        .map(match => [match[1], match[2].trim()])
+        .map(match => [match[1], match[2].trim()] as const)
     );
 
     it.each(['NEXTAUTH_SECRET', 'API_KEY_SECRET', 'POSTGRES_PASSWORD'])(
       'rejects the %s value shipped in env.example',
       name => {
-        expect(envExample[name], `${name} must be present in env.example`).toBeTruthy();
-        Object.assign(process.env, validProductionEnv, { [name]: envExample[name] });
-        expect(() => validateProductionEnv()).toThrow(new RegExp(name));
+        const shipped = envExample.get(name);
+        expect(shipped, `${name} must be present in env.example`).toBeTruthy();
+        Object.assign(process.env, validProductionEnv, { [name]: shipped });
+        expect(() => validateProductionEnv()).toThrow(name);
       }
     );
 
     it('refuses to start with env.example copied verbatim', () => {
-      Object.assign(process.env, validProductionEnv, envExample, { NODE_ENV: 'production' });
+      Object.assign(process.env, validProductionEnv, Object.fromEntries(envExample), {
+        NODE_ENV: 'production',
+      });
       expect(() => validateProductionEnv()).toThrow(/PRODUCTION (SECURITY|CONFIGURATION) ERROR/);
     });
   });

@@ -43,7 +43,7 @@ describe('Slack signature verification', () => {
     vi.clearAllMocks();
     resetSigningSecretCache();
     delete process.env.SLACK_SIGNING_SECRET;
-    vi.mocked(prisma.slackOAuthConfig.findFirst).mockResolvedValue(null as any);
+    vi.mocked(prisma.slackOAuthConfig.findFirst).mockResolvedValue(null);
   });
 
   afterEach(() => {
@@ -67,7 +67,7 @@ describe('Slack signature verification', () => {
       // from OAuth, so this is the only real source besides the env override.
       vi.mocked(prisma.slackOAuthConfig.findFirst).mockResolvedValue({
         signingSecret: 'encrypted_blob',
-      } as any);
+      } as never);
       vi.mocked(decrypt).mockResolvedValue(SECRET);
 
       await expect(getSlackSigningSecret()).resolves.toBe(SECRET);
@@ -81,7 +81,7 @@ describe('Slack signature verification', () => {
     it('returns null when decryption fails rather than throwing', async () => {
       vi.mocked(prisma.slackOAuthConfig.findFirst).mockResolvedValue({
         signingSecret: 'corrupt',
-      } as any);
+      } as never);
       vi.mocked(decrypt).mockRejectedValue(new Error('bad key'));
 
       await expect(getSlackSigningSecret()).resolves.toBeNull();
@@ -111,7 +111,7 @@ describe('Slack signature verification', () => {
     it('accepts a request signed with the secret from the database', async () => {
       vi.mocked(prisma.slackOAuthConfig.findFirst).mockResolvedValue({
         signingSecret: 'encrypted_blob',
-      } as any);
+      } as never);
       vi.mocked(decrypt).mockResolvedValue(SECRET);
       const ts = String(nowSeconds());
 

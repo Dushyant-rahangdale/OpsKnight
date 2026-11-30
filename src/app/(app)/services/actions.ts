@@ -173,7 +173,11 @@ export async function updateService(serviceId: string, formData: FormData) {
 
   const rawVisibility = formData.get('defaultIncidentVisibility');
   const defaultIncidentVisibility =
-    rawVisibility === 'PRIVATE' ? 'PRIVATE' : rawVisibility === 'PUBLIC' ? 'PUBLIC' : undefined;
+    rawVisibility === 'PRIVATE'
+      ? ('PRIVATE' as const)
+      : rawVisibility === 'PUBLIC'
+        ? ('PUBLIC' as const)
+        : undefined;
 
   try {
     const normalizedName = await assertServiceNameAvailable(name, { excludeId: serviceId });
