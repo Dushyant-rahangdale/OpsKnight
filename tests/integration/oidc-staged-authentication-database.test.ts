@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto';
 import { SignJWT, exportJWK } from 'jose';
-import { custom } from 'openid-client';
+import { getCACertificates, setDefaultCACertificates } from 'node:tls';
 import prisma from '@/lib/prisma';
 import {
   stageOidcRevision,
@@ -64,11 +64,13 @@ const actor: ControlActor = {
   issuedUnderPolicyVersion: 900,
 };
 const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const unrelatedKeys = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const codes = new Map<string, { nonce: string; challenge: string; variant: string }>();
 let recoveryActor: ControlActor;
 const readyIds: string[] = [];
 let server: Server;
 let directory: string;
+let originalCAs: string[] | undefined;
 let revisionId: string;
 const callbackState = (url: string) => new URL(url).searchParams.get('state')!;
 function issueCode(url: string, variant = 'valid') {
@@ -112,7 +114,8 @@ suite('staged OIDC authentication with HTTPS and signed ID tokens', () => {
       ],
       { stdio: 'ignore' }
     );
-    custom.setHttpOptionsDefaults({ ca: readFileSync(cert) });
+    originalCAs = getCACertificates('default');
+    setDefaultCACertificates([...originalCAs, readFileSync(cert, 'utf8')]);
     const jwk = await exportJWK(keys.publicKey);
     server = createServer(
       { key: readFileSync(key), cert: readFileSync(cert) },
@@ -136,11 +139,17 @@ suite('staged OIDC authentication with HTTPS and signed ID tokens', () => {
           const details = codes.get(code);
           codes.delete(code);
           const verifier = params.get('code_verifier') || '';
+          const validClient =
+            details?.variant === 'client-secret-post'
+              ? !request.headers.authorization &&
+                params.get('client_id') === 'test-client' &&
+                params.get('client_secret') === 'test-secret'
+              : request.headers.authorization ===
+                `Basic ${Buffer.from('test-client:test-secret').toString('base64')}`;
           if (
             !details ||
             createHash('sha256').update(verifier).digest('base64url') !== details.challenge ||
-            request.headers.authorization !==
-              `Basic ${Buffer.from('test-client:test-secret').toString('base64')}` ||
+            !validClient ||
             params.get('redirect_uri') !==
               'https://recovery.example.test/api/auth/oidc/test/callback'
           ) {
@@ -178,7 +187,9 @@ suite('staged OIDC authentication with HTTPS and signed ID tokens', () => {
             .setSubject('existing-admin-subject')
             .setIssuedAt()
             .setExpirationTime('5m')
-            .sign(keys.privateKey);
+            .sign(
+              details.variant === 'invalid-signature' ? unrelatedKeys.privateKey : keys.privateKey
+            );
           response.end(
             JSON.stringify({
               access_token: 'test-access-token',
@@ -233,6 +244,7 @@ suite('staged OIDC authentication with HTTPS and signed ID tokens', () => {
     });
     await prisma.emergencyAccount.deleteMany({ where: { id: { in: readyIds } } });
     if (server) await new Promise<void>(resolve => server.close(() => resolve()));
+    if (originalCAs) setDefaultCACertificates(originalCAs);
     if (directory) rmSync(directory, { recursive: true, force: true });
     vi.unstubAllEnvs();
     await prisma.$disconnect();
@@ -255,6 +267,7 @@ suite('staged OIDC authentication with HTTPS and signed ID tokens', () => {
   it.each([
     ['nonce', 'TOKEN_EXCHANGE_FAILED'],
     ['audience', 'TOKEN_EXCHANGE_FAILED'],
+    ['invalid-signature', 'TOKEN_EXCHANGE_FAILED'],
     ['email', 'EMAIL_MISMATCH'],
     ['unverified', 'EMAIL_UNVERIFIED'],
   ])(
@@ -515,6 +528,25 @@ suite('staged OIDC authentication with HTTPS and signed ID tokens', () => {
       expect(await prisma.oidcConfig.count()).toBe(0);
     } finally {
       await prisma.oidcIdentity.deleteMany({ where: { issuer: entraIssuer } });
+      await prisma.oidcRevision.delete({ where: { id: staged.revisionId } });
+    }
+  });
+  it('verifies a staged provider using client_secret_post over HTTPS', async () => {
+    const staged = await stageOidcRevision(actor, {
+      issuer: runtime.issuer,
+      clientId: 'test-client',
+      clientSecret: 'test-secret',
+      tokenEndpointAuthMethod: 'client_secret_post',
+    });
+    try {
+      const flow = await beginOidcRevisionTest(actor, staged.revisionId, actor.id, true);
+      await completeOidcRevisionTest(
+        callbackState(flow.url),
+        issueCode(flow.url, 'client-secret-post'),
+        flow.browserToken
+      );
+      expect((await enforcementPreview(staged.revisionId)).adminVerified).toBe(true);
+    } finally {
       await prisma.oidcRevision.delete({ where: { id: staged.revisionId } });
     }
   });

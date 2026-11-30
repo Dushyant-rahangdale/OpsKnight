@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { randomBytes, randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SignJWT, exportJWK, generateKeyPair, type KeyLike } from 'jose';
+import { SignJWT, exportJWK, generateKeyPair, type CryptoKey } from 'jose';
 import { createTestUser, resetDatabase, testPrisma as db } from '../helpers/test-db';
 import { POST as tokenEndpoint } from '@/app/oauth/mcp/token/route';
 import { GET as authorizationMetadata } from '@/app/.well-known/oauth-authorization-server/oauth/mcp/route';
@@ -45,8 +45,8 @@ vi.mock('@/lib/network-security', async importOriginal => ({
 
 const origin = 'http://localhost:3000';
 const CLIENT_SCOPES = ['incidents:read', 'incidents:write', 'services:read', 'audit:read'];
-let signingKey: KeyLike;
-let strangerKey: KeyLike;
+let signingKey: CryptoKey;
+let strangerKey: CryptoKey;
 
 beforeAll(async () => {
   const url = new URL(process.env.DATABASE_URL ?? '');
@@ -126,7 +126,7 @@ async function person(role: 'ADMIN' | 'RESPONDER' | 'USER' = 'RESPONDER', status
 type Claims = Record<string, unknown>;
 async function idJag(
   claims: Claims,
-  options: { key?: KeyLike; typ?: string; kid?: string; iat?: number } = {}
+  options: { key?: CryptoKey; typ?: string; kid?: string; iat?: number } = {}
 ) {
   const now = Math.floor(Date.now() / 1000);
   return new SignJWT({ jti: randomUUID(), ...claims })
