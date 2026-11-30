@@ -18,6 +18,7 @@ vi.mock('@/lib/incident-sla/scheduler-control', () => ({
 
 import {
   compareSlaTransitionHint,
+  deriveNewIncidentSlaTransition,
   deriveNextSlaTransition,
   getNextIncidentSlaTransitionAt,
 } from '@/lib/incident-sla/next-transition';
@@ -132,5 +133,39 @@ describe('next incident SLA transition', () => {
     await getNextIncidentSlaTransitionAt(now);
 
     expect(scheduler.record).toHaveBeenCalledWith({ checkedAt: now, mismatches: 1 });
+  });
+
+  it('does not count a due, not-yet-processed hint as a shadow mismatch', async () => {
+    scheduler.mode = 'SHADOW';
+    const now = new Date(createdAt.getTime() + 9 * minute);
+    const sample = incident({ slaAckTargetMs: 8 * minute });
+    findMany.mockResolvedValue([
+      {
+        id: 'incident-due',
+        ...sample,
+        // The breach is already due; the monitor has not advanced the hint yet.
+        nextSlaTransitionAt: new Date(createdAt.getTime() + 8 * minute),
+        nextSlaTransitionKind: 'ACK_BREACH',
+      },
+    ]);
+    count.mockResolvedValue(0);
+
+    await getNextIncidentSlaTransitionAt(now);
+
+    expect(scheduler.record).toHaveBeenCalledWith({ checkedAt: now, mismatches: 0 });
+  });
+
+  it('gives an incident created paused (SUPPRESSED) no transition hint', () => {
+    const contract = {
+      ackTargetMs: 20 * minute,
+      resolveTargetMs: 120 * minute,
+      source: 'SERVICE_DEFAULT',
+      capturedAt: createdAt,
+      policyId: null,
+      policyVersion: null,
+      policyRule: null,
+    } as unknown as Parameters<typeof deriveNewIncidentSlaTransition>[0];
+    expect(deriveNewIncidentSlaTransition(contract, createdAt)).not.toBeNull();
+    expect(deriveNewIncidentSlaTransition(contract, createdAt, createdAt)).toBeNull();
   });
 });

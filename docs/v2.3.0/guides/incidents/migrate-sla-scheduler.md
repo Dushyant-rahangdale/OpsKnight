@@ -27,7 +27,7 @@ Open **Settings → Incident SLA → Support & Schedules** and locate **SLA Sche
 1. Leave production scheduling in `LEGACY` while installing the optional scheduler index with the documented installer.
 2. Confirm the PostgreSQL index `idx_incident_next_sla_transition` exists and is valid.
 3. Select `SHADOW`. This resets clean-check counters.
-4. Monitor due counts, missing scheduling hints, shadow mismatch count, errors, and job cadence.
+4. Monitor due counts, missing scheduling hints, shadow mismatch count, errors, and job cadence. A hint that is already due and waiting for the monitor counts as due, not as a mismatch.
 5. Investigate every mismatch; do not treat elapsed time alone as readiness.
 
 ## What OpsKnight does
