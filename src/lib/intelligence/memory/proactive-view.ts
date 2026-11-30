@@ -139,7 +139,9 @@ export async function getProactiveNotesForActor(
   // The evidence pack and decisions are their own read (connections are re-checked for this viewer).
   const autoInvestigation = options.kinds
     ? null
-    : await getAutoInvestigationForActor(actor, incidentId).catch(() => null);
+    : await getAutoInvestigationForActor(actor, incidentId, { incidentReadable: true }).catch(
+        () => null
+      );
   if (notes.length === 0 && !autoInvestigation) return null;
 
   const parsed = {

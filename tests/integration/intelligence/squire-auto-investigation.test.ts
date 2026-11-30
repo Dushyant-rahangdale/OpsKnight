@@ -25,6 +25,7 @@ import { simulatePolicy } from '@/lib/intelligence/auto-investigation/simulate';
 import { saveBinding } from '@/lib/intelligence/auto-investigation/bindings';
 import type { ConnectorAdapter } from '@/lib/intelligence/connectors/adapters';
 import { summarizeSeries } from '@/lib/intelligence/connectors/normalize';
+import { decrypt } from '@/lib/encryption';
 import { startFakeModel, type FakeServer } from '../../helpers/fake-model-server';
 import {
   createTestIncident,
@@ -338,6 +339,33 @@ describe('squire auto-investigation', () => {
     // The team member sees the pack on the incident page.
     const notes = await getProactiveNotesForActor(high.id, (await resolveUserActor(member.id))!);
     expect(notes?.autoInvestigation?.evidence?.sections.length).toBeGreaterThan(0);
+  });
+
+  it('queues a signed webhook through the notification control plane, never chat text from logs', async () => {
+    const { audit, high } = await setup();
+    await policy(audit, 'ON', [
+      rule(
+        'all',
+        {},
+        {
+          depth: 'EVIDENCE',
+          delivery: { targets: ['WEBHOOK'], webhookUrl: 'https://hooks.example.com/squire' },
+        }
+      ),
+    ]);
+    await run(high.id);
+    const queued = await db.notification.findFirstOrThrow({
+      where: { incidentId: high.id, channel: 'WEBHOOK' },
+    });
+    expect(queued).toMatchObject({
+      sourceType: 'SQUIRE_AUTO_INVESTIGATION',
+      templateKey: 'squire-auto-investigation',
+    });
+    // The queued payload is encrypted at rest, like every other notification.
+    const payload = await decrypt(queued.payloadEncrypted!);
+    expect(payload).toContain('squire.auto_investigation');
+    expect(payload).toContain('+300% vs last week');
+    expect(payload).not.toContain('timeout calling payments');
   });
 
   it('uses an explicit binding and its selector over the alert’s own names', async () => {

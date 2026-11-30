@@ -1,10 +1,10 @@
 import 'server-only';
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import prisma from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { getEncryptionKey } from '@/lib/encryption';
-import { sendWebhook } from '@/lib/webhooks';
+import { enqueueCentralNotification } from '@/lib/notification-control-plane';
 import { getBaseUrl } from '@/lib/env-validation';
 import { publishSquireUpdate, type SquireDestination } from '@/lib/chatops/squire/publish';
 import { channelSafeInvestigation } from '../memory/proactive-digest';
@@ -112,32 +112,42 @@ export async function deliverAutoInvestigation(input: DeliveryInput): Promise<De
       if (target === 'WAR_ROOM') await post('WAR_ROOM');
       else if (target === 'ALERT_THREAD') await post('ALERT_THREAD');
       else if (target === 'WEBHOOK' && plan.webhookUrl) {
+        // A durable notification intent: the control plane retries, records every attempt and applies the
+        // outbound address checks (HTTPS only here, enforced when the rule was saved).
         const secret = autoInvestigationWebhookSecret();
-        const result = await sendWebhook({
-          url: plan.webhookUrl,
-          requireHttps: true,
-          maxAttempts: 2,
-          ...(secret ? { secret } : {}),
-          deliveryId: `auto-investigation:${incidentId}:${input.revision}`,
+        const endpoint = createHash('sha256').update(plan.webhookUrl).digest('hex').slice(0, 16);
+        await enqueueCentralNotification({
+          category: 'INCIDENT',
+          channel: 'WEBHOOK',
+          recipientType: 'WEBHOOK',
+          recipientAddress: plan.webhookUrl,
+          incidentId,
+          templateKey: 'squire-auto-investigation',
+          sourceType: 'SQUIRE_AUTO_INVESTIGATION',
+          sourceId: incidentId,
+          eventKey: `squire-auto-investigation:${incidentId}:${input.revision}:${endpoint}`,
+          displayMessage: heading.slice(0, 200),
+          trafficClass: 'TRANSACTIONAL',
           payload: {
-            type: 'squire.auto_investigation',
-            incidentId,
-            title: input.title.slice(0, 200),
-            depth: input.depth,
-            revision: input.revision,
-            verdict: verdict
-              ? { inconclusive: verdict.inconclusive, topConfidence: verdict.topConfidence }
-              : null,
-            signals: input.pack ? evidenceChannelLines(input.pack, 10) : [],
-            missing: input.pack?.missing.length ?? 0,
-            markdown,
-            url: `${getBaseUrl()}${link(incidentId)}`,
+            kind: 'WEBHOOK',
+            url: plan.webhookUrl,
+            ...(secret ? { secret } : {}),
+            payload: {
+              type: 'squire.auto_investigation',
+              incidentId,
+              title: input.title.slice(0, 200),
+              depth: input.depth,
+              revision: input.revision,
+              verdict: verdict
+                ? { inconclusive: verdict.inconclusive, topConfidence: verdict.topConfidence }
+                : null,
+              signals: input.pack ? evidenceChannelLines(input.pack, 10) : [],
+              missing: input.pack?.missing.length ?? 0,
+              markdown,
+              url: `${getBaseUrl()}${link(incidentId)}`,
+            },
           },
         });
-        if (!result.success)
-          logger.info('[Squire] Auto-investigation webhook not delivered', {
-            statusCode: result.statusCode,
-          });
       }
     } catch (error) {
       // One failing destination never stops the others; chat delivery retries on its own.

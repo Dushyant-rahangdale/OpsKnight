@@ -8,31 +8,30 @@ import { evidencePackSchema, type EvidencePack } from './evidence';
 
 export const EVIDENCE_NOTE_KIND = 'EVIDENCE';
 
-/**
- * The incident's evidence pack as `actor` may see it: only when they can read the incident, and only the
- * sections read through connections they may use themselves (a connection can be limited to some teams).
- * Sections built from OpsKnight's own data (changes, the alert) stay.
- */
-export async function readEvidencePackForActor(
-  actor: AuthorizationActor,
-  incidentId: string
-): Promise<EvidencePack | null> {
+async function canReadIncident(actor: AuthorizationActor, incidentId: string): Promise<boolean> {
   let readable;
   try {
     readable = incidentReadWhere(actor);
   } catch {
-    return null;
+    return false;
   }
-  const incident = await prisma.incident.findFirst({
-    where: { AND: [{ id: incidentId }, readable] },
-    select: { id: true },
-  });
-  if (!incident) return null;
-  const note = await prisma.squireProactiveNote.findUnique({
-    where: { incidentId_kind: { incidentId, kind: EVIDENCE_NOTE_KIND } },
-    select: { content: true },
-  });
-  const parsed = evidencePackSchema.safeParse(note?.content);
+  return Boolean(
+    await prisma.incident.findFirst({
+      where: { AND: [{ id: incidentId }, readable] },
+      select: { id: true },
+    })
+  );
+}
+
+/**
+ * A stored pack as `actor` may see it: only the sections read through connections they may use themselves (a
+ * connection can be limited to some teams). Sections built from OpsKnight's own data (changes, the alert) stay.
+ */
+async function packForActor(
+  actor: AuthorizationActor,
+  content: unknown
+): Promise<EvidencePack | null> {
+  const parsed = evidencePackSchema.safeParse(content);
   if (!parsed.success) return null;
   const pack = parsed.data;
   const ids = [
@@ -57,6 +56,22 @@ export async function readEvidencePackForActor(
   return { ...pack, sections };
 }
 
+const evidenceNote = (incidentId: string) =>
+  prisma.squireProactiveNote.findUnique({
+    where: { incidentId_kind: { incidentId, kind: EVIDENCE_NOTE_KIND } },
+    select: { content: true },
+  });
+
+/** The incident's evidence pack as `actor` may see it, only when they can read the incident. */
+export async function readEvidencePackForActor(
+  actor: AuthorizationActor,
+  incidentId: string
+): Promise<EvidencePack | null> {
+  if (!(await canReadIncident(actor, incidentId))) return null;
+  const note = await evidenceNote(incidentId);
+  return note ? packForActor(actor, note.content) : null;
+}
+
 export interface AutoInvestigationDecisionView {
   createdAt: Date;
   completedAt: Date | null;
@@ -71,45 +86,41 @@ export interface AutoInvestigationDecisionView {
   linkedIncidentId: string | null;
 }
 
-/** The evidence and the latest few decisions for the incident page; null when the viewer may not see them. */
+/**
+ * The evidence and the latest few decisions for the incident page; null when there are none or the viewer may
+ * not see them. `incidentReadable`: the caller already read the incident through this viewer's rules.
+ */
 export async function getAutoInvestigationForActor(
   actor: AuthorizationActor,
-  incidentId: string
+  incidentId: string,
+  options: { incidentReadable?: boolean } = {}
 ): Promise<{ evidence: EvidencePack | null; decisions: AutoInvestigationDecisionView[] } | null> {
   if (!hasCapability(actor.role, CAPABILITIES.INTELLIGENCE_SUGGESTIONS_READ)) return null;
-  const evidence = await readEvidencePackForActor(actor, incidentId);
-  // readEvidencePackForActor already proved the incident readable when it found a pack; otherwise check here.
-  if (!evidence) {
-    let readable;
-    try {
-      readable = incidentReadWhere(actor);
-    } catch {
-      return null;
-    }
-    const visible = await prisma.incident.findFirst({
-      where: { AND: [{ id: incidentId }, readable] },
-      select: { id: true },
-    });
-    if (!visible) return null;
-  }
-  const decisions = await prisma.autoInvestigationDecision.findMany({
-    where: { incidentId },
-    orderBy: { createdAt: 'desc' },
-    take: 5,
-    select: {
-      createdAt: true,
-      completedAt: true,
-      mode: true,
-      trigger: true,
-      depth: true,
-      ranDepth: true,
-      outcome: true,
-      ruleId: true,
-      scopeKey: true,
-      costMicros: true,
-      linkedIncidentId: true,
-    },
-  });
+  // Two small reads first: most incidents have neither, and then nothing else is queried.
+  const [note, decisions] = await Promise.all([
+    evidenceNote(incidentId),
+    prisma.autoInvestigationDecision.findMany({
+      where: { incidentId },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+      select: {
+        createdAt: true,
+        completedAt: true,
+        mode: true,
+        trigger: true,
+        depth: true,
+        ranDepth: true,
+        outcome: true,
+        ruleId: true,
+        scopeKey: true,
+        costMicros: true,
+        linkedIncidentId: true,
+      },
+    }),
+  ]);
+  if (!note && decisions.length === 0) return null;
+  if (!options.incidentReadable && !(await canReadIncident(actor, incidentId))) return null;
+  const evidence = note ? await packForActor(actor, note.content) : null;
   if (!evidence && decisions.length === 0) return null;
   return { evidence, decisions };
 }
