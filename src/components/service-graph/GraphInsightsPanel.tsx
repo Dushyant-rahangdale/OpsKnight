@@ -36,7 +36,7 @@ const DAYS = TIME_TRAVEL_DAYS;
 type Timeline = { days: number; incidents: number[]; changes: number[] };
 const tabClass = (active: boolean) =>
   cn(
-    'inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+    'inline-flex h-8 items-center gap-1.5 rounded-md border bg-card/90 px-2.5 text-xs shadow-sm backdrop-blur font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
     active
       ? 'border-primary bg-primary/10 text-foreground'
       : 'bg-background text-ink-600 hover:text-foreground'
@@ -209,26 +209,35 @@ export default function GraphInsightsPanel({
         <button
           type="button"
           aria-pressed={tab === 'time'}
+          aria-label="Time travel"
+          title="Time travel"
           className={tabClass(tab === 'time')}
           onClick={() => setTab(tab === 'time' ? null : 'time')}
         >
-          <History className="h-3.5 w-3.5" aria-hidden="true" /> Time travel
+          <History className="h-3.5 w-3.5" aria-hidden="true" />
+          {tab === 'time' && <span>Time travel</span>}
         </button>
         <button
           type="button"
           aria-pressed={tab === 'changes'}
+          aria-label="Changes"
+          title="Changes"
           className={tabClass(tab === 'changes')}
           onClick={() => setTab(tab === 'changes' ? null : 'changes')}
         >
-          <GitCompareArrows className="h-3.5 w-3.5" aria-hidden="true" /> Changes
+          <GitCompareArrows className="h-3.5 w-3.5" aria-hidden="true" />
+          {tab === 'changes' && <span>Changes</span>}
         </button>
         <button
           type="button"
           aria-pressed={tab === 'spof'}
+          aria-label="Single points of failure"
+          title="Single points of failure"
           className={tabClass(tab === 'spof')}
           onClick={() => setTab(tab === 'spof' ? null : 'spof')}
         >
-          <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" /> Single points of failure
+          <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+          {tab === 'spof' && <span>Single points of failure</span>}
         </button>
         {loading && (
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Loading" />

@@ -986,7 +986,7 @@ export default function ServiceGraphExplorer({
     }
   };
   const actionButtons = (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-1.5">
       {data.focus && (
         <div
           role="group"
@@ -1027,8 +1027,14 @@ export default function ServiceGraphExplorer({
       </div>
       <Popover>
         <PopoverTrigger asChild>
-          <Button size="sm" variant="outline">
-            <LayoutGrid className="h-4 w-4" aria-hidden="true" /> Layout
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 w-8 px-0"
+            aria-label="Layout"
+            title="Layout"
+          >
+            <LayoutGrid className="h-4 w-4" aria-hidden="true" />
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-64 space-y-3">
@@ -1097,8 +1103,14 @@ export default function ServiceGraphExplorer({
       />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="sm" variant="outline">
-            <Download className="h-4 w-4" aria-hidden="true" /> Export
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 w-8 px-0"
+            aria-label="Export"
+            title="Export"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -1127,6 +1139,7 @@ export default function ServiceGraphExplorer({
       {canEdit && (
         <Button
           size="sm"
+          className="h-8"
           onClick={() =>
             setDialog({
               fixedEnds: false,
@@ -1140,7 +1153,8 @@ export default function ServiceGraphExplorer({
             })
           }
         >
-          <Plus className="h-4 w-4" aria-hidden="true" /> Add dependency
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          <span className="max-sm:sr-only">Add dependency</span>
         </Button>
       )}
     </div>
@@ -1247,15 +1261,14 @@ export default function ServiceGraphExplorer({
           ref={barRef}
           className="pointer-events-none flex flex-wrap items-start justify-between gap-2"
         >
-          <div className="pointer-events-auto flex min-w-0 flex-wrap items-center gap-2 rounded-lg border bg-card/90 p-1.5 shadow-md backdrop-blur">
-            <h1 className="flex items-center gap-1.5 pl-2 pr-1 text-sm font-semibold">
+          <div className="pointer-events-auto flex min-w-0 flex-wrap items-center gap-1.5 rounded-lg border bg-card/90 p-1.5 shadow-md backdrop-blur">
+            <h1
+              className="flex items-center gap-1.5 pl-2 pr-1 text-sm font-semibold"
+              title={`${data.businessServices.length} business · ${data.nodes.length} technical · ${data.edges.length} dependencies`}
+            >
               <Network className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               Service graph
             </h1>
-            <span className="hidden pr-1 text-2xs text-muted-foreground xl:inline">
-              {data.businessServices.length} business · {data.nodes.length} technical ·{' '}
-              {data.edges.length} dependencies
-            </span>
             <div className="relative">
               <Search
                 className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
@@ -1267,7 +1280,7 @@ export default function ServiceGraphExplorer({
                 onChange={event => setDraft(event.target.value)}
                 placeholder="Search services…"
                 aria-label="Search services"
-                className="h-8 w-44 pl-8 text-sm sm:w-56"
+                className="h-8 w-40 pl-8 text-sm sm:w-48"
               />
             </div>
             <Popover>
@@ -1292,8 +1305,7 @@ export default function ServiceGraphExplorer({
               </PopoverContent>
             </Popover>
             {quickChips}
-          </div>
-          <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-lg border bg-card/90 p-1.5 shadow-md backdrop-blur">
+            <span className="mx-0.5 hidden h-5 w-px bg-border sm:inline-block" aria-hidden="true" />
             {actionButtons}
           </div>
         </div>
@@ -1454,10 +1466,7 @@ export default function ServiceGraphExplorer({
               }
             />
           </CanvasBoundary>
-          <div
-            className="pointer-events-none absolute left-1/2 z-10 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-col items-center gap-1.5 max-sm:bottom-14 sm:top-(--sg-top)"
-            style={{ '--sg-top': `${barBottom + 8}px` } as CSSProperties}
-          >
+          <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-col items-center gap-1.5 max-sm:bottom-14">
             {emphasis && emphasis === scope && (
               <p className="pointer-events-auto inline-flex items-center gap-2 whitespace-nowrap rounded-full border bg-card/90 px-3 py-1 text-xs shadow-md backdrop-blur">
                 <span>Showing what is impacted</span>
@@ -1472,7 +1481,7 @@ export default function ServiceGraphExplorer({
               </p>
             )}
             {canEdit && data.edges.length === 0 && model.items.length > 0 && (
-              <p className="text-center text-xs text-muted-foreground">
+              <p className="pointer-events-auto rounded-full border bg-card/90 px-3 py-1 text-center text-xs text-muted-foreground shadow-md backdrop-blur">
                 No dependencies yet. Drag from one service to another, or use Add dependency.
               </p>
             )}
