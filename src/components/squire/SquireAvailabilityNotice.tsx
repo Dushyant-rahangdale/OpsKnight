@@ -152,7 +152,10 @@ export default function SquireAvailabilityNotice({
         </button>
       )}
       {(state === 'budget' || state === 'disabled') && canManageAi && (
-        <Link href={AI_SETTINGS_HREF} className={actionClass}>
+        <Link
+          href={state === 'budget' ? AI_SETTINGS_HREF : '/settings/intelligence/setup'}
+          className={actionClass}
+        >
           {state === 'budget' ? 'Review AI budget' : 'Turn on AI'}
         </Link>
       )}

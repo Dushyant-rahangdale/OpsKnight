@@ -328,7 +328,7 @@ describe('availability states', () => {
     fireEvent.click(screen.getByRole('button', { name: /Ask Pip/ }));
     expect(within(notice()).getByRole('link', { name: 'Turn on AI' })).toHaveAttribute(
       'href',
-      '/settings/intelligence/ai'
+      '/settings/intelligence/setup'
     );
   });
 
