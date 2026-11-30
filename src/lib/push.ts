@@ -591,10 +591,10 @@ export async function sendIncidentPush(
     const incidentUrl = `${baseUrl}/m/incidents/${incidentId}`;
     const userTimeZone = getUserTimeZone(user ?? undefined);
     let titleEmoji = '';
-    let badge = '/icons/opsknight-192.png';
+    // Only the icons served by src/app/icons/[asset] exist; urgency shows in the title emoji.
+    const badge = '/icons/opsknight-192.png';
     if (eventType === 'triggered') {
       titleEmoji = incident.urgency === 'HIGH' ? '🔴' : incident.urgency === 'MEDIUM' ? '🟡' : '🔵';
-      badge = incident.urgency === 'HIGH' ? '/icons/badge-critical.png' : '/icons/badge-info.png';
     } else if (eventType === 'acknowledged') titleEmoji = '✅';
     else titleEmoji = '✓';
 
