@@ -641,7 +641,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
         <div>
           <h3 className="text-base font-bold text-foreground flex items-center gap-2">
             <Flame className="h-4 w-4 text-primary" />
-            Service Incidents ({service.incidents.length})
+            Service Incidents ({totalIncidents})
           </h3>
           <p className="text-xs text-muted-foreground mt-0.5">
             Real-time and historical incident record for {service.name}.
