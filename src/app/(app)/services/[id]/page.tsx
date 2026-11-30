@@ -27,6 +27,7 @@ import { parsePageParam, calculatePaginationBounds } from '@/lib/pagination-pars
 import { logger } from '@/lib/logger';
 import { resolveIntegrationKeysForDisplay } from '@/lib/integrations/display-key';
 import { getAppUrl } from '@/lib/app-url';
+import { quickTestCurlBody } from '@/lib/integrations/test-curl';
 import {
   isDispatchableServiceChannel,
   SERVICE_CHANNEL_UNSUPPORTED_MESSAGE,
@@ -937,7 +938,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                             </div>
                             <div className="flex items-center gap-2">
                               <CopyButton
-                                text={`curl -X POST ${webhookUrl} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Token token=${displayKey}" \\\n  -d '{\n    "event_action": "trigger",\n    "dedup_key": "test-${id.substring(0, 8)}-001",\n    "payload": {\n      "summary": "${service.name} Alert Test",\n      "source": "api-client",\n      "severity": "critical"\n    }\n  }'`}
+                                text={`curl -X POST ${webhookUrl} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Token token=${displayKey}" \\\n  -d ${quickTestCurlBody(id, service.name)}`}
                                 className="h-5 px-1.5 text-[10px]"
                               />
                               <ChevronDown className="h-3.5 w-3.5 text-muted-foreground transition-transform group-open:rotate-180" />
@@ -960,7 +961,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                               \<br />
                               &nbsp; -d{' '}
                               <span className="text-yellow-400">
-                                {`'{\n    "event_action": "trigger",\n    "dedup_key": "test-${id.substring(0, 8)}-001",\n    "payload": {\n      "summary": "${service.name} Alert Test",\n      "source": "api-client",\n      "severity": "critical"\n    }\n  }'`}
+                                {quickTestCurlBody(id, service.name)}
                               </span>
                             </pre>
                           </div>
