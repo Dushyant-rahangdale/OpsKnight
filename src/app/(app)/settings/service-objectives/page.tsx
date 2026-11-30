@@ -3,6 +3,7 @@ import { z } from 'zod/v3';
 import prisma from '@/lib/prisma';
 import { getCurrentAuthorizationActor } from '@/lib/rbac';
 import { CAPABILITIES, hasCapability } from '@/lib/authorization';
+import { actorHasCapability } from '@/lib/authorization-policy';
 import { serviceObjectiveReadWhere } from '@/lib/slo/authorization';
 import { SERVICE_OBJECTIVE_CONTRACT } from '@/lib/slo/contract';
 import { requirePageAccess } from '@/lib/access/server';
@@ -53,7 +54,8 @@ export default async function ServiceObjectivesPage({
     orderBy: { id: 'asc' },
     take: 26,
   });
-  const admin = hasCapability(actor.role, CAPABILITIES.ADMIN_MANAGE);
+  // Same capability set the save action checks (custom roles and grants included).
+  const admin = actorHasCapability(actor, CAPABILITIES.ADMIN_MANAGE);
   const forecasts = await getObjectiveForecasts(actor, rows.slice(0, 25));
   const items: ServiceObjectiveItem[] = rows.slice(0, 25).map(row => {
     const forecast = forecasts.get(row.id);

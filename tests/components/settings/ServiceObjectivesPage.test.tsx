@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { getRoleCapabilities } from '@/lib/authorization';
 import { SETTINGS_NAV_ITEMS, SETTINGS_NAV_SECTIONS } from '@/components/settings/navConfig';
 import ServiceObjectivesPage from '@/app/(app)/settings/service-objectives/page';
 const mocks = vi.hoisted(() => ({ actor: vi.fn(), list: vi.fn(), count: vi.fn() }));
@@ -37,6 +38,17 @@ describe('Service objectives management', () => {
     expect(screen.getByText('Objective mutation form')).toBeInTheDocument();
     expect(screen.getByText(/Availability measures uptime/)).toBeInTheDocument();
     expect(screen.getByText(/No measurement is not compliance/)).toBeInTheDocument();
+  });
+  it('offers creation to a user whose admin rights come from a grant or custom role', async () => {
+    mocks.actor.mockResolvedValue({
+      id: 'granted',
+      role: 'USER',
+      status: 'ACTIVE',
+      teamIds: [],
+      capabilities: new Set(getRoleCapabilities('ADMIN')),
+    });
+    render(await ServiceObjectivesPage({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByRole('button', { name: /Create New Objective/ })).toBeInTheDocument();
   });
   it('does not offer mutations to scoped users and bounds the service-filtered query', async () => {
     mocks.actor.mockResolvedValue({
