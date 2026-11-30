@@ -503,6 +503,7 @@ export function formatMicrosoftTeamsPayload(
             ? '⏰'
             : 'ℹ️';
 
+  const teamsCardTime = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
   return {
     type: 'message',
     attachments: [
@@ -571,7 +572,8 @@ export function formatMicrosoftTeamsPayload(
               items: [
                 {
                   type: 'TextBlock',
-                  text: `Updated: ${new Date().toLocaleString()}`,
+                  // Adaptive Card DATE/TIME functions render in each viewer's own locale and zone.
+                  text: `Updated: {{DATE(${teamsCardTime}, SHORT)}} {{TIME(${teamsCardTime})}}`,
                   size: 'Small',
                   isSubtle: true,
                   horizontalAlignment: 'Right',
