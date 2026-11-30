@@ -688,10 +688,7 @@ export async function createCentralNotificationIntent(
             : 'PENDING',
         message:
           noiseDecision.action === 'GROUP'
-            ? `Grouped notification (${noiseDecision.groupKey}): ${input.displayMessage}`.slice(
-                0,
-                2_000
-              )
+            ? `Grouped notification: ${input.displayMessage}`.slice(0, 2_000)
             : noiseDecision.action === 'BUNDLE'
               ? `Bundled low-urgency pages: ${input.displayMessage}`.slice(0, 2_000)
               : input.displayMessage.slice(0, 2_000),
@@ -806,10 +803,7 @@ export async function createCentralNotificationIntentsBatch(
         status: noiseDecision.action === 'SUPPRESS' ? 'SKIPPED' : 'PENDING',
         message:
           noiseDecision.action === 'GROUP'
-            ? `Grouped notification (${noiseDecision.groupKey}): ${input.displayMessage}`.slice(
-                0,
-                2_000
-              )
+            ? `Grouped notification: ${input.displayMessage}`.slice(0, 2_000)
             : input.displayMessage.slice(0, 2_000),
         eventType: input.templateKey,
         category: input.category,
