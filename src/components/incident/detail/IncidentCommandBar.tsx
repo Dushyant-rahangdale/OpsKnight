@@ -23,6 +23,17 @@ import {
   DialogFooter,
 } from '@/components/ui/shadcn/dialog';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/shadcn/sheet';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/shadcn/alert-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/shadcn/popover';
 import RelativeTime from '@/components/patterns/RelativeTime';
 import { JiraLogo } from '@/components/common/BrandLogos';
@@ -962,19 +973,38 @@ export default function IncidentCommandBar({
                               </button>
                             )}
                             {jiraCapability.canUnlink && (
-                              <button
-                                type="button"
-                                onClick={() => handleUnlinkJira(link.id)}
-                                disabled={isJiraPending || unlinkingLinkId === link.id}
-                                title="Unlink Jira Issue"
-                                className="p-1 rounded text-ink-400 hover:text-rose-600 transition-colors cursor-pointer dark:hover:text-rose-400"
-                              >
-                                {unlinkingLinkId === link.id ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin text-rose-600 dark:text-rose-400" />
-                                ) : (
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                )}
-                              </button>
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <button
+                                    type="button"
+                                    disabled={isJiraPending || unlinkingLinkId === link.id}
+                                    title="Unlink Jira Issue"
+                                    aria-label={`Unlink Jira issue ${link.externalKey}`}
+                                    className="p-1 rounded text-ink-400 hover:text-rose-600 transition-colors cursor-pointer dark:hover:text-rose-400"
+                                  >
+                                    {unlinkingLinkId === link.id ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin text-rose-600 dark:text-rose-400" />
+                                    ) : (
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    )}
+                                  </button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle>Unlink {link.externalKey}?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      The Jira issue stays in Jira, but this incident stops syncing
+                                      with it.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => handleUnlinkJira(link.id)}>
+                                      Unlink
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
                             )}
                           </div>
                         )}
