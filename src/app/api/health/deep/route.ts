@@ -68,7 +68,8 @@ export async function GET(request: Request) {
       _count: { id: true },
       _min: { scheduledAt: true },
     }),
-    prisma.notification.aggregate({
+    prisma.notification.groupBy({
+      by: ['status'],
       where: { status: { in: ['PENDING', 'FAILED'] } },
       _count: { id: true },
       _min: { createdAt: true },
@@ -100,12 +101,19 @@ export async function GET(request: Request) {
               oldestPendingAgeSeconds: ageSeconds(queue.value._min.scheduledAt),
             }
           : { status: 'unavailable' },
+      // FAILED rows are reported apart: counting them as pending made the backlog age the age of
+      // the oldest retained failure instead of the oldest undelivered notification.
       notifications:
         notifications.status === 'fulfilled'
-          ? {
-              pending: notifications.value._count.id,
-              oldestPendingAgeSeconds: ageSeconds(notifications.value._min.createdAt),
-            }
+          ? (() => {
+              const byStatus = (status: string) =>
+                notifications.value.find(row => row.status === status);
+              return {
+                pending: byStatus('PENDING')?._count.id ?? 0,
+                oldestPendingAgeSeconds: ageSeconds(byStatus('PENDING')?._min.createdAt),
+                failed: byStatus('FAILED')?._count.id ?? 0,
+              };
+            })()
           : { status: 'unavailable' },
       rollups:
         rollup.status === 'fulfilled'

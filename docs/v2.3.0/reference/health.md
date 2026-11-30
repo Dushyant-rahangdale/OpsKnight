@@ -79,7 +79,7 @@ curl --fail-with-body \
 
 An unauthorized request returns HTTP `401`. Do not expose this endpoint through an unauthenticated public ingress.
 
-Deep health reports worker, scheduler, realtime control plane, dashboard analytics, pending jobs and oldest age, pending/failed notifications and oldest age, and the latest daily metric rollup. Its top-level status is `degraded` when any of the three database diagnostic queries fails; individual runtime objects contain additional state.
+Deep health reports worker, scheduler, realtime control plane, dashboard analytics, pending jobs and oldest age, pending notifications and the oldest pending age (`notifications.failed` counts retained failures separately), and the latest daily metric rollup. Its top-level status is `degraded` when any of the three database diagnostic queries fails; individual runtime objects contain additional state.
 
 Deep health is more expensive than liveness and should be polled at an operator cadence, not on every load-balancer probe.
 
