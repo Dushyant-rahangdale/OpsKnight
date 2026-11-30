@@ -884,6 +884,44 @@ describe('Squire on the status bar', () => {
       else delete (document as { hidden?: boolean }).hidden;
     }
   });
+
+  it('snaps Squire back to post if the tab hides mid-celebration', async () => {
+    let hidden = false;
+    const originalHidden = Object.getOwnPropertyDescriptor(document, 'hidden');
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    try {
+      render(
+        <SquireBarCompanion
+          name="Pip"
+          open={false}
+          onOpen={vi.fn()}
+          launcherState="idle"
+          animated
+        />
+      );
+      const stage = () => document.querySelector<HTMLElement>('.sqbar-stage')!;
+      const homeTransform = stage().style.transform;
+
+      act(() => {
+        celebrateSquire({ reason: 'resolved', incidentId: 'inc-hide-mid', count: 1 });
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_200);
+      });
+      expect(stage().className).toContain('pose-party');
+      expect(stage().style.transform).not.toBe(homeTransform);
+
+      hidden = true;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3_300);
+      });
+      expect(stage().className).toContain('pose-rest');
+      expect(stage().style.transform).toBe(homeTransform);
+    } finally {
+      if (originalHidden) Object.defineProperty(document, 'hidden', originalHidden);
+      else delete (document as { hidden?: boolean }).hidden;
+    }
+  });
 });
 
 describe('a helpful rating', () => {

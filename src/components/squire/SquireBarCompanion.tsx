@@ -460,7 +460,7 @@ export default function SquireBarCompanion({
         await wait(1_600);
       }
     } finally {
-      if (cancelled.current) snapHome();
+      if (stop() || xRef.current !== home) snapHome();
       setFacing('right');
       setProp('shield');
       setPose('rest');
