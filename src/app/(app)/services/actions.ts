@@ -10,6 +10,7 @@ import { redirect } from 'next/navigation';
 import { randomBytes } from 'crypto';
 import { encrypt } from '@/lib/encryption';
 import { integrationKeyFingerprint } from '@/lib/integrations/credentials';
+import { IntegrationCreateV2Schema } from '@/lib/api-v2/validation';
 import { logAudit } from '@/lib/audit';
 import { ServiceIncidentHygieneSchema } from '@/lib/incidents/service-hygiene';
 import { isAdministratorRole } from '@/lib/authorization';
@@ -37,18 +38,20 @@ function serviceSettingsRedirect(serviceId: string, tab = 'settings') {
 // Expected failures are returned, not thrown: production sanitises thrown server-action messages.
 export async function createIntegration(formData: FormData): Promise<{ error?: string }> {
   const serviceId = formData.get('serviceId') as string;
-  const name = formData.get('name') as string;
-  const type = (formData.get('type') as string) || 'EVENTS_API_V2';
+  const rawName = formData.get('name');
   const rawSnsTopicArn = formData.get('snsTopicArn');
   const snsTopicArn = typeof rawSnsTopicArn === 'string' ? rawSnsTopicArn.trim() : '';
-  if (!serviceId || !name) return { error: 'Missing required fields' };
-  if (type === 'CLOUDWATCH') {
-    if (
-      !/^arn:(aws|aws-us-gov|aws-cn):sns:[a-z0-9-]+:\d{12}:[A-Za-z0-9_-]{1,256}$/.test(snsTopicArn)
-    ) {
-      return { error: 'A valid, exact AWS SNS Topic ARN is required for CloudWatch.' };
-    }
+  if (!serviceId || !rawName) return { error: 'Missing required fields' };
+  // Same contract as the v2 API: known provider types only and a bounded name.
+  const parsed = IntegrationCreateV2Schema.safeParse({
+    name: rawName,
+    type: formData.get('type') || undefined,
+    ...(snsTopicArn ? { snsTopicArn } : {}),
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? 'Invalid integration.' };
   }
+  const { name, type } = parsed.data;
 
   let currentUser: { id: string } | null = null;
   try {
@@ -667,7 +670,7 @@ export async function rotateIntegrationSecret(integrationId: string, serviceId: 
     details: { integrationId },
   });
 
-  revalidatePath(`/services/${serviceId}/integrations`);
+  revalidatePath(`/services/${serviceId}`);
   return { secret: signatureSecret };
 }
 
@@ -692,7 +695,7 @@ export async function clearIntegrationSecret(integrationId: string, serviceId: s
     details: { integrationId },
   });
 
-  revalidatePath(`/services/${serviceId}/integrations`);
+  revalidatePath(`/services/${serviceId}`);
 }
 
 export async function toggleIntegrationStatus(
@@ -720,7 +723,7 @@ export async function toggleIntegrationStatus(
     details: { integrationId, enabled },
   });
 
-  revalidatePath(`/services/${serviceId}/integrations`);
+  revalidatePath(`/services/${serviceId}`);
 }
 
 export async function deleteService(serviceId: string): Promise<{ error?: string } | void> {
