@@ -85,7 +85,9 @@ export default function GraphViewsMenu({
   const [visibility, setVisibility] = useState<'PRIVATE' | 'TEAM' | 'ORG'>('PRIVATE');
   const [teamId, setTeamId] = useState(teams[0]?.id ?? '');
   const [busy, setBusy] = useState(false);
-  const [link, setLink] = useState<{ viewName: string; url: string; expiresAt: string } | null>(null);
+  const [link, setLink] = useState<{ viewName: string; url: string; expiresAt: string } | null>(
+    null
+  );
   const [copied, setCopied] = useState(false);
   const [legacy, setLegacy] = useState<Array<{ name: string; search: string }>>([]);
 
@@ -187,8 +189,14 @@ export default function GraphViewsMenu({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button size="sm" variant="outline">
-          <Bookmark className="h-4 w-4" aria-hidden="true" /> Views
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-8 w-8 px-0"
+          aria-label="Views"
+          title="Saved views"
+        >
+          <Bookmark className="h-4 w-4" aria-hidden="true" />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 space-y-3">
@@ -212,7 +220,10 @@ export default function GraphViewsMenu({
             </Button>
           </div>
           <div className="flex gap-2">
-            <Select value={visibility} onValueChange={value => setVisibility(value as typeof visibility)}>
+            <Select
+              value={visibility}
+              onValueChange={value => setVisibility(value as typeof visibility)}
+            >
               <SelectTrigger aria-label="Who can see this view" className="h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
@@ -242,9 +253,16 @@ export default function GraphViewsMenu({
         {legacy.length > 0 && (
           <div className="rounded-md border bg-muted/40 p-2 text-xs">
             <p>
-              {legacy.length} view{legacy.length === 1 ? ' is' : 's are'} saved only in this browser.
+              {legacy.length} view{legacy.length === 1 ? ' is' : 's are'} saved only in this
+              browser.
             </p>
-            <Button size="sm" variant="outline" className="mt-1.5" disabled={busy} onClick={() => void importLegacy()}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-1.5"
+              disabled={busy}
+              onClick={() => void importLegacy()}
+            >
               Move to my saved views
             </Button>
           </div>
@@ -318,17 +336,25 @@ export default function GraphViewsMenu({
 
         {isAdmin && !embedEnabled && (
           <p className="text-2xs text-muted-foreground">
-            Read-only share links are off. Turn them on in Settings, Intelligence, Services & changes.
+            Read-only share links are off. Turn them on in Settings, Intelligence, Services &
+            changes.
           </p>
         )}
         {link && (
           <div className="space-y-1.5 rounded-md border bg-muted/40 p-2">
             <p className="text-xs font-medium">Read-only link for {link.viewName}</p>
             <p className="text-2xs text-muted-foreground">
-              Shown once. Anyone with it sees an anonymized graph until {new Date(link.expiresAt).toLocaleDateString()}.
+              Shown once. Anyone with it sees an anonymized graph until{' '}
+              {new Date(link.expiresAt).toLocaleDateString()}.
             </p>
             <div className="flex gap-1.5">
-              <Input aria-label="Share link" readOnly value={link.url} onFocus={event => event.currentTarget.select()} className="h-8 text-xs" />
+              <Input
+                aria-label="Share link"
+                readOnly
+                value={link.url}
+                onFocus={event => event.currentTarget.select()}
+                className="h-8 text-xs"
+              />
               <Button
                 size="icon"
                 variant="outline"
@@ -341,7 +367,11 @@ export default function GraphViewsMenu({
                     .catch(() => notify.error('Copy failed. Select the link and copy it.'));
                 }}
               >
-                {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
+                {copied ? (
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-4 w-4" aria-hidden="true" />
+                )}
               </Button>
             </div>
           </div>
