@@ -20,6 +20,7 @@ verification:
     - src/components/service/ServiceIncidentHygieneSettings.tsx
     - src/lib/incidents/auto-resolve.ts
     - src/lib/incidents/update-reminder.ts
+    - src/lib/incidents/recurrence.ts
 ---
 
 # Create and manage a service
@@ -106,6 +107,38 @@ which applies to every incident and counts any human activity.
 
 API v2 `PATCH /api/v2/services/{id}` and the MCP `updateService` tool accept
 `updateReminderMinutes` (10 to 1440, or `null` to turn it off).
+
+## Recurring alerts: link or reopen
+
+When an alert fires again after its incident was resolved, OpsKnight opens a
+new incident by default and links it to the earlier one: the new incident shows
+**Recurrence of** the old one under its title, the old one shows **Recurred
+as** the new one, and both timelines record the link. The link is made when the
+earlier incident on the same service and dedup key resolved within the last 24
+hours. Incidents created by hand or through the API with a dedup key are linked
+the same way.
+
+**Settings → Incident Hygiene → Reopen on a repeat alert** switches the service
+to reopening instead. It is off by default; choose a window from 5 minutes to
+24 hours (the API accepts 1 to 1440 minutes) and select **Save**. When the same
+alert fires within that window of the resolve, the resolved incident is
+reopened, the new alert is attached to it, and escalation restarts from the
+first step, so its responders are paged again. Outside the window the default
+link applies.
+
+Neither applies when:
+
+- the service is in a maintenance window, or the new alert is flapping, or a
+  resolve for the same alert is still buffered (the normal rules decide);
+- the earlier incident was held by a maintenance window or by noise or
+  flapping suppression at any point; it paged nobody, so it is not revived or
+  referenced.
+
+A manual report with the same dedup key still reopens an incident resolved in
+the last 30 minutes, whatever this setting says.
+
+API v2 `PATCH /api/v2/services/{id}` and the MCP `updateService` tool accept
+`autoReopenWindowMinutes` (1 to 1440, or `null` to turn it off).
 
 ## How service ownership works
 

@@ -69,6 +69,7 @@ export type Service = {
   openIncidentsCount?: number;
   autoResolveAfterMinutes?: number | null;
   updateReminderMinutes?: number | null;
+  autoReopenWindowMinutes?: number | null;
   createdAt: string;
   updatedAt: string;
 } & Record<string, unknown>;
@@ -5046,6 +5047,7 @@ export interface OperationRequests {
       status?: 'OPERATIONAL' | 'DEGRADED' | 'PARTIAL_OUTAGE' | 'MAJOR_OUTAGE' | 'MAINTENANCE';
       autoResolveAfterMinutes?: number | null;
       updateReminderMinutes?: number | null;
+      autoReopenWindowMinutes?: number | null;
     } & Record<string, unknown>;
   };
   deleteService: { params: { id: string } };

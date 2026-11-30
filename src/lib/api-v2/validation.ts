@@ -1,6 +1,7 @@
 import { z } from 'zod/v3';
 import {
   autoResolveAfterMinutesSchema,
+  autoReopenWindowMinutesSchema,
   updateReminderMinutesSchema,
 } from '@/lib/incidents/service-hygiene';
 import { STATUS_ANNOUNCEMENT_TYPES, isStatusPageSlug } from '@/lib/validation';
@@ -164,6 +165,7 @@ export const ServiceUpdateV2Schema = z.object({
   status: z.enum(SERVICE_STATUS_VALUES).optional(),
   autoResolveAfterMinutes: autoResolveAfterMinutesSchema.optional(),
   updateReminderMinutes: updateReminderMinutesSchema.optional(),
+  autoReopenWindowMinutes: autoReopenWindowMinutesSchema.optional(),
 });
 
 export const TeamCreateV2Schema = z.object({

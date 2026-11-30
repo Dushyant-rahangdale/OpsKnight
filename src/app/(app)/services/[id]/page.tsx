@@ -1273,6 +1273,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
             serviceId={id}
             autoResolveAfterMinutes={service.autoResolveAfterMinutes}
             updateReminderMinutes={service.updateReminderMinutes}
+            autoReopenWindowMinutes={service.autoReopenWindowMinutes}
             canManage={canManageService}
           />
 

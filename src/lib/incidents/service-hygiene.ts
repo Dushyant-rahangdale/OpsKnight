@@ -21,10 +21,20 @@ export const updateReminderMinutesSchema = z
   .max(UPDATE_REMINDER_MAX_MINUTES)
   .nullable();
 
+export const AUTO_REOPEN_MAX_MINUTES = 1440;
+
+export const autoReopenWindowMinutesSchema = z
+  .number()
+  .int()
+  .min(1)
+  .max(AUTO_REOPEN_MAX_MINUTES)
+  .nullable();
+
 export const ServiceIncidentHygieneSchema = z
   .object({
     autoResolveAfterMinutes: autoResolveAfterMinutesSchema.optional(),
     updateReminderMinutes: updateReminderMinutesSchema.optional(),
+    autoReopenWindowMinutes: autoReopenWindowMinutesSchema.optional(),
   })
   .strict();
 

@@ -9,6 +9,11 @@ import { IncidentCreateSchema } from '@/lib/validation';
 import { enqueueIncidentCreationSideEffects } from '@/lib/event-outbox';
 import { initializeEscalationExecution } from '@/lib/escalation/repository';
 import { applyIncidentLifecycleCommand } from '@/lib/incidents/lifecycle';
+import {
+  findRecurrenceCandidate,
+  linkRecurrence,
+  RECURRENCE_LINK_WINDOW_MS,
+} from '@/lib/incidents/recurrence';
 import { resolveNewIncidentSlaContract } from '@/lib/incident-sla/contract';
 import { resolveIncidentClassification } from '@/lib/incidents/classification';
 import { deriveNewIncidentSlaTransition } from '@/lib/incident-sla/next-transition';
@@ -313,14 +318,11 @@ export async function applyIncidentCreation(
       return { id: existing.id, outcome: 'MERGED' };
     }
 
-    const recentResolved = await tx.incident.findFirst({
-      where: {
-        dedupKey: input.dedupKey,
-        serviceId: input.serviceId,
-        status: 'RESOLVED',
-        resolvedAt: { gt: new Date(now.getTime() - REOPEN_WINDOW_MS) },
-      },
-      orderBy: { resolvedAt: 'desc' },
+    // A manual report within 30 min reopens (as before); same eligibility as ingest auto-reopen.
+    const recentResolved = await findRecurrenceCandidate(tx, {
+      serviceId: input.serviceId,
+      dedupKeys: [input.dedupKey],
+      since: new Date(now.getTime() - REOPEN_WINDOW_MS),
     });
 
     if (recentResolved) {
@@ -425,6 +427,20 @@ export async function applyIncidentCreation(
     },
     select: { id: true },
   });
+
+  if (input.dedupKey) {
+    const previous = await findRecurrenceCandidate(tx, {
+      serviceId: input.serviceId,
+      dedupKeys: [input.dedupKey],
+      since: new Date(now.getTime() - RECURRENCE_LINK_WINDOW_MS),
+    });
+    if (previous)
+      await linkRecurrence(tx, {
+        incident: { id: incident.id, title: input.title },
+        previous,
+        dedupKey: input.dedupKey,
+      });
+  }
 
   // Escalation state and its first due job commit with the incident, so an
   // OPEN incident with a policy is never left with nothing scheduled.

@@ -25,6 +25,7 @@ import { notify } from '@/lib/toast';
 const OFF = 'off';
 const AUTO_RESOLVE_PRESETS = [30, 60, 120, 240, 480, 720, 1440, 2880, 4320, 10_080];
 const UPDATE_REMINDER_PRESETS = [10, 15, 30, 45, 60, 90, 120, 240];
+const AUTO_REOPEN_PRESETS = [5, 10, 15, 30, 60, 120, 240, 1440];
 
 /** Presets, plus whatever an API client stored, so the select always shows the saved value. */
 function optionsWith(presets: number[], saved: number | null): number[] {
@@ -33,7 +34,11 @@ function optionsWith(presets: number[], saved: number | null): number[] {
     : [...presets, saved].sort((a, b) => a - b);
 }
 
-type Hygiene = { autoResolveAfterMinutes: number | null; updateReminderMinutes: number | null };
+type Hygiene = {
+  autoResolveAfterMinutes: number | null;
+  updateReminderMinutes: number | null;
+  autoReopenWindowMinutes: number | null;
+};
 
 interface Props extends Hygiene {
   serviceId: string;
@@ -92,14 +97,20 @@ export default function ServiceIncidentHygieneSettings({
   serviceId,
   autoResolveAfterMinutes,
   updateReminderMinutes,
+  autoReopenWindowMinutes,
   canManage,
 }: Props) {
-  const [saved, setSaved] = useState<Hygiene>({ autoResolveAfterMinutes, updateReminderMinutes });
+  const [saved, setSaved] = useState<Hygiene>({
+    autoResolveAfterMinutes,
+    updateReminderMinutes,
+    autoReopenWindowMinutes,
+  });
   const [selected, setSelected] = useState<Hygiene>(saved);
   const [isPending, startTransition] = useTransition();
   const dirty =
     selected.autoResolveAfterMinutes !== saved.autoResolveAfterMinutes ||
-    selected.updateReminderMinutes !== saved.updateReminderMinutes;
+    selected.updateReminderMinutes !== saved.updateReminderMinutes ||
+    selected.autoReopenWindowMinutes !== saved.autoReopenWindowMinutes;
 
   const save = () => {
     if (!dirty || !canManage || isPending) return;
@@ -145,6 +156,12 @@ export default function ServiceIncidentHygieneSettings({
             >
               {summary('Update reminder', saved.updateReminderMinutes)}
             </Badge>
+            <Badge
+              variant="outline"
+              className="text-[10px] font-semibold w-fit px-2 py-0.5 shrink-0"
+            >
+              {summary('Auto-reopen', saved.autoReopenWindowMinutes)}
+            </Badge>
           </div>
         </div>
       </CardHeader>
@@ -170,6 +187,18 @@ export default function ServiceIncidentHygieneSettings({
           value={selected.updateReminderMinutes}
           disabled={!canManage || isPending}
           onChange={value => setSelected(current => ({ ...current, updateReminderMinutes: value }))}
+        />
+        <WindowSetting
+          id="auto-reopen-window"
+          label="Reopen on a repeat alert"
+          help="When the same alert fires again within this long of its incident being resolved, reopen that incident and page its responders again instead of opening a new one. Off: a new incident opens and is linked as a recurrence of the old one (within 24 h). Never applies to maintenance-held, suppressed or flapping alerts."
+          presets={AUTO_REOPEN_PRESETS}
+          saved={saved.autoReopenWindowMinutes}
+          value={selected.autoReopenWindowMinutes}
+          disabled={!canManage || isPending}
+          onChange={value =>
+            setSelected(current => ({ ...current, autoReopenWindowMinutes: value }))
+          }
         />
         {dirty && (
           <div className="flex justify-end">

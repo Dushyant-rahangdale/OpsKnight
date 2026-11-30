@@ -19,7 +19,8 @@ import { MAX_REOPEN_REASON_LENGTH } from '@/lib/incidents/reopen-reason';
 
 export interface ReopenIncidentInput {
   incidentId: string;
-  actor: { id: string; name?: string };
+  /** Absent for a system reopen (a repeat alert within the service's auto-reopen window). */
+  actor?: { id: string; name?: string };
   source: IncidentLifecycleSource;
   reason?: string | null;
   /** Optional new owner, set in the same transaction as the reopen. One of the two at most. */
@@ -81,7 +82,7 @@ export async function applyIncidentReopen(
       incidentId: input.incidentId,
       assigneeId,
       teamId,
-      actor: input.actor,
+      actor: input.actor ?? {},
       // REOPEN just restarted escalation at step 0; a second generation bump would drop its outbox rows.
       rearmEscalation: false,
     },
@@ -109,7 +110,7 @@ export async function reopenIncident(
       payload: {
         incidentId: input.incidentId,
         source: input.source,
-        actorId: input.actor.id,
+        actorId: input.actor?.id ?? null,
         reason: input.reason?.trim() || null,
         assigneeId: input.assigneeId?.trim() || null,
         teamId: input.teamId?.trim() || null,

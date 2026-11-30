@@ -44,6 +44,12 @@ import {
   enqueueStormChildSideEffects,
 } from './event-outbox';
 import { applyIncidentLifecycleCommand } from './incidents/lifecycle';
+import { applyIncidentReopen } from './incidents/reopen';
+import {
+  findRecurrenceCandidate,
+  linkRecurrence,
+  RECURRENCE_LINK_WINDOW_MS,
+} from './incidents/recurrence';
 import { checkAlertFlapping } from './flapping';
 import { withSavepoint } from './db-savepoint';
 import { findStaleProviderEvent } from './incidents/provider-event-time';
@@ -278,6 +284,7 @@ async function applyEvent(
         name: true,
         defaultIncidentVisibility: true,
         escalationPolicyId: true,
+        autoReopenWindowMinutes: true,
         policy: { select: { id: true, name: true } },
       },
     });
@@ -585,6 +592,42 @@ async function applyEvent(
         },
         orderBy: { createdAt: 'desc' },
       });
+
+      // Opt-in per service: the same alert shortly after a resolve reopens that incident (and pages its
+      // responders again) instead of opening a new one. Maintenance holds, buffered resolves and a
+      // flapping alert keep precedence; held or suppressed incidents are never revived.
+      if (
+        service.autoReopenWindowMinutes &&
+        !isSuppressed &&
+        !recentResolveAlert &&
+        !(await checkAlertFlapping(dedup_key, serviceId, undefined, tx)).isFlapping
+      ) {
+        const previous = await findRecurrenceCandidate(tx, {
+          serviceId,
+          dedupKeys: candidateDedupKeys,
+          since: new Date(Date.now() - service.autoReopenWindowMinutes * 60_000),
+        });
+        if (previous) {
+          await applyIncidentReopen(tx, {
+            incidentId: previous.id,
+            source: 'EVENT',
+            eventMessage: truncateString(
+              `Incident reopened: alert from ${normalizedSource} fired again within ${service.autoReopenWindowMinutes} min of resolution. Summary: ${sanitizedTitle}`,
+              1_000
+            ),
+          });
+          await persistAlert(previous.id);
+          logger.info('event.incident_auto_reopened', {
+            incidentId: previous.id,
+            dedupKey: dedup_key,
+            source: normalizedSource,
+          });
+          return {
+            action: 'deduplicated' as const,
+            incident: await reloadIncident(tx, previous.id),
+          };
+        }
+      }
 
       // This event opens a new incident. Send the pre-paging lookups now (dedicated pool, own deadline) so
       // they overlap the reads below instead of holding this transaction's connection later. Nothing
@@ -1143,6 +1186,16 @@ async function applyEvent(
           escalationGeneration: newIncident.escalationGeneration ?? 0,
           status: newIncident.status,
         });
+      }
+
+      if (!suppressed) {
+        const previous = await findRecurrenceCandidate(tx, {
+          serviceId,
+          dedupKeys: candidateDedupKeys,
+          since: new Date(incidentCreatedAt.getTime() - RECURRENCE_LINK_WINDOW_MS),
+        });
+        if (previous)
+          await linkRecurrence(tx, { incident: newIncident, previous, dedupKey: dedup_key });
       }
 
       if (!suppressed && !stormParent) {

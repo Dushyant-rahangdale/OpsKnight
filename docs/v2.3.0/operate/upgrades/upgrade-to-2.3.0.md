@@ -160,6 +160,19 @@ under **Settings → Incident Hygiene** or with `updateReminderMinutes` on
 (`Service.updateReminderMinutes`, `Incident.updateReminderSentAt`) and needs no downtime. See
 [Create and manage a service](../../guides/services/manage-service.md#remind-the-commander-to-post-updates).
 
+### Recurring alerts are linked; optional auto-reopen
+
+A new incident whose alert repeats one resolved on the same service within 24 hours is now linked
+to it ("Recurrence of" / "Recurred as" on both incident pages and timelines). Services can opt in
+to reopening the resolved incident instead when the alert returns within a chosen window
+(**Settings → Incident Hygiene → Reopen on a repeat alert**, or `autoReopenWindowMinutes` on
+`PATCH /api/v2/services/{id}`); it is **off for every existing service**. Maintenance-held and
+suppressed incidents are never linked or reopened. A manual report with the same dedup key still
+reopens an incident resolved in the last 30 minutes, but no longer one that was held or suppressed.
+The migration adds the `RECURRENCE` relationship type and the nullable
+`Service.autoReopenWindowMinutes` column and needs no downtime. See
+[Create and manage a service](../../guides/services/manage-service.md#recurring-alerts-link-or-reopen).
+
 ## Slack and Microsoft Teams ChatOps
 
 2.3.0 also brings the Slack and Teams integrations up to date. Nothing here needs action on upgrade; the optional steps below switch on the extra features.

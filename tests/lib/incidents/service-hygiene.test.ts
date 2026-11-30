@@ -43,3 +43,15 @@ describe('v2 service update updateReminderMinutes', () => {
     expect(ServiceUpdateV2Schema.safeParse({ updateReminderMinutes: value }).success).toBe(false);
   });
 });
+
+describe('v2 service update autoReopenWindowMinutes', () => {
+  it.each([1, 1440, null])('accepts %s', value => {
+    expect(ServiceUpdateV2Schema.parse({ autoReopenWindowMinutes: value })).toEqual({
+      autoReopenWindowMinutes: value,
+    });
+  });
+
+  it.each([0, 1441, 2.5, '30'])('rejects %s', value => {
+    expect(ServiceUpdateV2Schema.safeParse({ autoReopenWindowMinutes: value }).success).toBe(false);
+  });
+});

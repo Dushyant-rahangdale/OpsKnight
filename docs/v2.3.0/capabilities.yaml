@@ -52,6 +52,7 @@ capabilities:
         tests/lib/incidents/assignment.test.ts,
         tests/integration/incident-auto-resolve.test.ts,
         tests/integration/incident-update-reminder.test.ts,
+        tests/integration/incident-recurrence.test.ts,
       ]
     sources:
       [
@@ -60,6 +61,7 @@ capabilities:
         src/lib/incidents/assignment.ts,
         src/lib/incidents/auto-resolve.ts,
         src/lib/incidents/update-reminder.ts,
+        src/lib/incidents/recurrence.ts,
         src/app/(app)/incidents/actions.ts,
       ]
     evidence:
