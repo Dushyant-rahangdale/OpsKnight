@@ -44,7 +44,6 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const next = await runSerializableTransaction(tx =>
       updateServiceObjective(tx, id, data, { id: actor.id, source: 'UI' })
     );
-    if (!next) return jsonError('Active service objective not found', 409);
     return jsonOk({ ...next, id: next.lineageId, versionId: next.id });
   } catch (error) {
     if (error instanceof z.ZodError) {
