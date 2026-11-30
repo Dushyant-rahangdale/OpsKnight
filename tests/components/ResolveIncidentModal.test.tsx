@@ -2,6 +2,10 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import ResolveIncidentModal from '@/components/incident/ResolveIncidentModal';
 import { resolveIncidentWithNote } from '@/app/(app)/incidents/actions';
+import {
+  SQUIRE_CELEBRATE_EVENT,
+  type SquireCelebrationDetail,
+} from '@/components/squire/squire-bus';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
 vi.mock('next/navigation', () => ({
@@ -59,35 +63,46 @@ describe('ResolveIncidentModal', () => {
     vi.mocked(resolveIncidentWithNote).mockResolvedValue({ replayed: false });
     const onOpenChange = vi.fn();
     const onSuccess = vi.fn();
+    const celebrations: SquireCelebrationDetail[] = [];
+    const onCelebrate = (e: Event) =>
+      celebrations.push((e as CustomEvent<SquireCelebrationDetail>).detail);
+    window.addEventListener(SQUIRE_CELEBRATE_EVENT, onCelebrate);
 
-    render(
-      <ResolveIncidentModal
-        incident={testIncident}
-        open={true}
-        onOpenChange={onOpenChange}
-        onSuccess={onSuccess}
-      />
-    );
-
-    const textarea = screen.getByRole('textbox', { name: /resolution note/i });
-    fireEvent.change(textarea, {
-      target: { value: 'Scaled worker pool replicas to resolve CPU saturation.' },
-    });
-
-    const submitBtn = screen.getByRole('button', { name: /resolve incident/i });
-    fireEvent.click(submitBtn);
-
-    await waitFor(() => {
-      expect(resolveIncidentWithNote).toHaveBeenCalledWith(
-        'inc-1234567890',
-        'Scaled worker pool replicas to resolve CPU saturation.'
+    try {
+      render(
+        <ResolveIncidentModal
+          incident={testIncident}
+          open={true}
+          onOpenChange={onOpenChange}
+          onSuccess={onSuccess}
+        />
       );
-      expect(mockNotifySuccess).toHaveBeenCalledWith(
-        expect.stringContaining('resolved successfully')
-      );
-      expect(onOpenChange).toHaveBeenCalledWith(false);
-      expect(onSuccess).toHaveBeenCalledWith('inc-1234567890');
-    });
+
+      const textarea = screen.getByRole('textbox', { name: /resolution note/i });
+      fireEvent.change(textarea, {
+        target: { value: 'Scaled worker pool replicas to resolve CPU saturation.' },
+      });
+
+      const submitBtn = screen.getByRole('button', { name: /resolve incident/i });
+      fireEvent.click(submitBtn);
+
+      await waitFor(() => {
+        expect(resolveIncidentWithNote).toHaveBeenCalledWith(
+          'inc-1234567890',
+          'Scaled worker pool replicas to resolve CPU saturation.'
+        );
+        expect(mockNotifySuccess).toHaveBeenCalledWith(
+          expect.stringContaining('resolved successfully')
+        );
+        expect(onOpenChange).toHaveBeenCalledWith(false);
+        expect(onSuccess).toHaveBeenCalledWith('inc-1234567890');
+        expect(celebrations).toEqual([
+          { reason: 'resolved', incidentId: 'inc-1234567890', count: 1 },
+        ]);
+      });
+    } finally {
+      window.removeEventListener(SQUIRE_CELEBRATE_EVENT, onCelebrate);
+    }
   });
 
   it('displays error if resolve action fails', async () => {
@@ -112,7 +127,11 @@ describe('ResolveIncidentModal', () => {
     vi.mocked(resolveIncidentWithNote).mockResolvedValue({ replayed: false });
     render(
       <ResolveIncidentModal
-        incident={{ ...testIncident, priority: 'P1', postmortemHref: '/postmortems/inc-1234567890' }}
+        incident={{
+          ...testIncident,
+          priority: 'P1',
+          postmortemHref: '/postmortems/inc-1234567890',
+        }}
         open={true}
         onOpenChange={vi.fn()}
       />

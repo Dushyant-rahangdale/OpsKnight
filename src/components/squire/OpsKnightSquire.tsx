@@ -32,7 +32,16 @@ export type SquireState =
   | 'offline';
 
 export type SquireProp =
-  'none' | 'shield' | 'lantern' | 'spyglass' | 'scroll' | 'horn' | 'coffee' | 'checklist' | 'flag';
+  | 'none'
+  | 'shield'
+  | 'lantern'
+  | 'spyglass'
+  | 'scroll'
+  | 'horn'
+  | 'coffee'
+  | 'checklist'
+  | 'flag'
+  | 'popper';
 
 export interface OpsKnightSquireProps extends Omit<React.SVGProps<SVGSVGElement>, 'ref'> {
   state?: SquireState;
@@ -48,6 +57,182 @@ export interface OpsKnightSquireProps extends Omit<React.SVGProps<SVGSVGElement>
   /** Accessible label. Pass "" to mark decorative. */
   label?: string;
 }
+
+const CONFETTI_PIECES: ReadonlyArray<{
+  shape: 'chip' | 'ribbon' | 'star' | 'diamond';
+  fill: string;
+  bx: string;
+  by: string;
+  br: string;
+  cd: string;
+  spin: string;
+}> = [
+  // Tall firework-arc curling streamers shooting 40-55px high above Squire
+  {
+    shape: 'ribbon',
+    fill: '#f59e0b',
+    bx: '74px',
+    by: '72px',
+    br: '-36deg',
+    cd: '0ms',
+    spin: '520ms',
+  },
+  {
+    shape: 'ribbon',
+    fill: '#0284c7',
+    bx: '34px',
+    by: '124px',
+    br: '18deg',
+    cd: '30ms',
+    spin: '480ms',
+  },
+  {
+    shape: 'ribbon',
+    fill: '#10b981',
+    bx: '-12px',
+    by: '108px',
+    br: '48deg',
+    cd: '60ms',
+    spin: '540ms',
+  },
+  {
+    shape: 'ribbon',
+    fill: '#e11d48',
+    bx: '84px',
+    by: '36px',
+    br: '-64deg',
+    cd: '90ms',
+    spin: '460ms',
+  },
+  {
+    shape: 'ribbon',
+    fill: '#7c3aed',
+    bx: '-34px',
+    by: '68px',
+    br: '62deg',
+    cd: '115ms',
+    spin: '500ms',
+  },
+  // Bold high-contrast confetti flakes & diamonds arcing high overhead
+  {
+    shape: 'chip',
+    fill: '#e11d48',
+    bx: '56px',
+    by: '108px',
+    br: '155deg',
+    cd: '15ms',
+    spin: '360ms',
+  },
+  {
+    shape: 'chip',
+    fill: '#facc15',
+    bx: '14px',
+    by: '130px',
+    br: '-140deg',
+    cd: '40ms',
+    spin: '390ms',
+  },
+  {
+    shape: 'chip',
+    fill: '#7c3aed',
+    bx: '66px',
+    by: '88px',
+    br: '175deg',
+    cd: '75ms',
+    spin: '350ms',
+  },
+  {
+    shape: 'chip',
+    fill: '#0ea5e9',
+    bx: '-24px',
+    by: '92px',
+    br: '-165deg',
+    cd: '100ms',
+    spin: '420ms',
+  },
+  {
+    shape: 'diamond',
+    fill: '#f97316',
+    bx: '44px',
+    by: '64px',
+    br: '95deg',
+    cd: '50ms',
+    spin: '380ms',
+  },
+  {
+    shape: 'diamond',
+    fill: '#10b981',
+    bx: '2px',
+    by: '78px',
+    br: '-88deg',
+    cd: '110ms',
+    spin: '410ms',
+  },
+  {
+    shape: 'chip',
+    fill: '#ec4899',
+    bx: '26px',
+    by: '98px',
+    br: '112deg',
+    cd: '135ms',
+    spin: '360ms',
+  },
+  {
+    shape: 'diamond',
+    fill: '#2563eb',
+    bx: '78px',
+    by: '58px',
+    br: '-110deg',
+    cd: '70ms',
+    spin: '440ms',
+  },
+  {
+    shape: 'chip',
+    fill: '#fbbf24',
+    bx: '-42px',
+    by: '54px',
+    br: '140deg',
+    cd: '85ms',
+    spin: '370ms',
+  },
+  // High-altitude firework stars & bursts twinkling at the crown of the fountain
+  {
+    shape: 'star',
+    fill: '#f59e0b',
+    bx: '42px',
+    by: '116px',
+    br: '90deg',
+    cd: '20ms',
+    spin: '500ms',
+  },
+  {
+    shape: 'star',
+    fill: '#e11d48',
+    bx: '-4px',
+    by: '122px',
+    br: '-90deg',
+    cd: '65ms',
+    spin: '470ms',
+  },
+  {
+    shape: 'star',
+    fill: '#0d9488',
+    bx: '72px',
+    by: '96px',
+    br: '45deg',
+    cd: '115ms',
+    spin: '450ms',
+  },
+  {
+    shape: 'star',
+    fill: '#7c3aed',
+    bx: '20px',
+    by: '74px',
+    br: '-45deg',
+    cd: '140ms',
+    spin: '490ms',
+  },
+];
 
 const LABELS: Record<SquireState, string> = {
   idle: 'Squire is ready',
@@ -157,6 +342,14 @@ export function OpsKnightSquire({
               <stop offset=".55" stopColor="#10b981" />
               <stop offset="1" stopColor="#047857" />
             </linearGradient>
+            <linearGradient id={`${uid}-popper`} x1="0" x2="1" y1="0" y2="1">
+              <stop offset="0" stopColor="#818cf8" />
+              <stop offset=".45" stopColor="#6366f1" />
+              <stop offset="1" stopColor="#312e81" />
+            </linearGradient>
+            <clipPath id={`${uid}-pc`}>
+              <path d="M82.1 108 H86.9 L93.2 126.8 Q84.5 129.6 75.8 126.8 Z" />
+            </clipPath>
             <clipPath id={`${uid}-sc`}>
               <path d="M91 86 L104 90 V102 C104 111 98 117 91 120 C84 117 78 111 78 102 V90 Z" />
             </clipPath>
@@ -557,6 +750,130 @@ export function OpsKnightSquire({
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       />
+                    </g>
+                  </g>
+                )}
+                {activeProp === 'popper' && (
+                  <g className="oksq-popper">
+                    <g className="oksq-popper-body">
+                      {/* Curled gold pull string & tassel tab */}
+                      <path
+                        d="M84.5 106.8 C78.5 103.5 79 98.5 83.2 97"
+                        fill="none"
+                        stroke="#f59e0b"
+                        strokeWidth="1.4"
+                        strokeLinecap="round"
+                      />
+                      <circle cx="83.4" cy="96.8" r="1.4" fill={`url(#${uid}-gold)`} />
+                      <rect
+                        x="82.2"
+                        y="105.6"
+                        width="4.6"
+                        height="3.4"
+                        rx="1.1"
+                        fill={`url(#${uid}-gold)`}
+                      />
+                      {/* Iconic striped conical party popper tube with 3D sheen */}
+                      <path
+                        d="M82.1 108 H86.9 L93.2 126.8 Q84.5 129.6 75.8 126.8 Z"
+                        fill={`url(#${uid}-popper)`}
+                        stroke="#312e81"
+                        strokeWidth="0.9"
+                      />
+                      <g clipPath={`url(#${uid}-pc)`}>
+                        <path
+                          d="M74 114 L94 109 M74 121 L95 116 M74 128 L96 123"
+                          stroke="#facc15"
+                          strokeWidth="2.8"
+                          strokeLinecap="round"
+                        />
+                        <path
+                          d="M75 117.6 L94 112.8 M75 124.6 L95 119.8"
+                          stroke="#f43f5e"
+                          strokeWidth="2.1"
+                          strokeLinecap="round"
+                        />
+                        <path
+                          d="M82.5 108 L78 127.2 L81 127.8 L84 108 Z"
+                          fill="#ffffff"
+                          opacity="0.28"
+                        />
+                      </g>
+                      <ellipse
+                        cx="84.5"
+                        cy="126.8"
+                        rx="8.4"
+                        ry="2.4"
+                        fill="#1e1b4b"
+                        stroke="#facc15"
+                        strokeWidth="1.25"
+                      />
+                    </g>
+                    {/* Nozzle shockwave ring + starburst flash */}
+                    <circle
+                      className="oksq-pop-ring"
+                      cx="84.5"
+                      cy="128"
+                      r="7"
+                      fill="none"
+                      stroke="#f59e0b"
+                      strokeWidth="1.8"
+                    />
+                    <path
+                      className="oksq-pop-flash"
+                      d="M84.5 123 L87.1 127.5 L92.6 126.1 L89.1 130.6 L92.2 135.4 L86.6 133 L84.5 138.2 L82.4 133 L76.8 135.4 L79.9 130.6 L76.4 126.1 L81.9 127.5 Z"
+                      fill="#facc15"
+                      stroke="#f97316"
+                      strokeWidth="0.7"
+                    />
+                    {/* Multi-shape confetti fountain with independent 3D flutter */}
+                    <g className="oksq-confetti-burst" aria-hidden="true">
+                      {CONFETTI_PIECES.map((piece, idx) => (
+                        <g
+                          key={idx}
+                          className="oksq-confetti-piece"
+                          style={
+                            {
+                              ['--bx' as string]: piece.bx,
+                              ['--by' as string]: piece.by,
+                              ['--br' as string]: piece.br,
+                              ['--cd' as string]: piece.cd,
+                              ['--spin' as string]: piece.spin,
+                            } as React.CSSProperties
+                          }
+                        >
+                          <g className="oksq-confetti-spin">
+                            {piece.shape === 'ribbon' ? (
+                              <path
+                                d="M84.5 127 C81 131 88 135 84.5 139 C81.5 142.5 87.5 145.8 84.5 149.5"
+                                fill="none"
+                                stroke={piece.fill}
+                                strokeWidth="2.4"
+                                strokeLinecap="round"
+                              />
+                            ) : piece.shape === 'star' ? (
+                              <path
+                                d="M84.5 123 L86.1 126.4 L89.5 128 L86.1 129.6 L84.5 133 L82.9 129.6 L79.5 128 L82.9 126.4 Z"
+                                fill={piece.fill}
+                              />
+                            ) : piece.shape === 'diamond' ? (
+                              <path
+                                d="M84.5 124.5 L87.7 128.1 L84.5 131.7 L81.3 128.1 Z"
+                                fill={piece.fill}
+                              />
+                            ) : (
+                              <rect
+                                x="81.8"
+                                y="126.3"
+                                width="5.4"
+                                height="3.4"
+                                rx="0.7"
+                                fill={piece.fill}
+                              />
+                            )}
+                          </g>
+                        </g>
+                      ))}
                     </g>
                   </g>
                 )}

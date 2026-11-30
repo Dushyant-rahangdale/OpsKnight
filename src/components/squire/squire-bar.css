@@ -199,6 +199,15 @@
 .sqbar-stage.pose-note .opsknight-squire[data-prop='checklist'] .oksq-forearm-r { transform: rotate(-42deg); transition: transform 460ms ease; }
 .sqbar-stage.pose-flag .opsknight-squire[data-prop='flag'] .oksq-arm-r { transform: rotate(-68deg); transition: transform 460ms cubic-bezier(0.2, 1.35, 0.4, 1); }
 .sqbar-stage.pose-flag .opsknight-squire[data-prop='flag'] .oksq-forearm-r { transform: rotate(-28deg); transition: transform 460ms ease; }
+.sqbar-stage.pose-walk .opsknight-squire[data-prop='popper'] .oksq-arm-r { transform: rotate(-68deg); }
+.sqbar-stage.pose-walk .opsknight-squire[data-prop='popper'] .oksq-forearm-r { transform: rotate(-22deg); }
+.sqbar-stage.pose-walk .opsknight-squire[data-prop='popper'] .oksq-pop-ring,
+.sqbar-stage.pose-walk .opsknight-squire[data-prop='popper'] .oksq-pop-flash,
+.sqbar-stage.pose-walk .opsknight-squire[data-prop='popper'] .oksq-confetti-piece { opacity: 0; }
+.sqbar-stage.pose-party .opsknight-squire[data-prop='popper'] .oksq-arm-r { transform: rotate(-114deg); transition: transform 320ms cubic-bezier(0.2, 1.4, 0.4, 1); }
+.sqbar-stage.pose-party .opsknight-squire[data-prop='popper'] .oksq-forearm-r { transform: rotate(-28deg); transition: transform 320ms ease; }
+.sqbar-stage.pose-party .opsknight-squire[data-prop='popper'] .oksq-arm-l { transform: rotate(120deg); transition: transform 300ms cubic-bezier(0.2, 1.4, 0.4, 1); }
+.sqbar-stage.pose-party .opsknight-squire[data-prop='popper'] .oksq-forearm-l { transform: rotate(18deg); transition: transform 300ms ease; }
 .sqbar-actor .oksq-polish-rig {
   transform-box: view-box;
   transform-origin: 41px 92px;
@@ -447,6 +456,24 @@
   .sqbar-stage.pose-flag .oksq-boot-r { animation: sqbar-jump-knees 920ms ease-in-out; }
   .sqbar-stage.pose-flag .sqbar-contact { animation: sqbar-jump-shadow 920ms ease-in-out; }
   .sqbar-stage.pose-flag .oksq-pennant { transform-box: fill-box; transform-origin: 0% 50%; animation: sqbar-flag-wave 1.1s ease-in-out infinite alternate; }
+  .sqbar-stage.pose-party .oksq-rig { animation: sqbar-party-hop 1.6s cubic-bezier(0.22, 1.4, 0.45, 1) infinite; }
+  .sqbar-stage.pose-party .oksq-arm-r { animation: sqbar-popper-recoil 1.6s cubic-bezier(0.18, 1.45, 0.36, 1) infinite; }
+  .sqbar-stage.pose-party .oksq-arm-l { animation: sqbar-cheer-arm-l 1.6s cubic-bezier(0.18, 1.45, 0.36, 1) infinite; }
+  .sqbar-stage.pose-party .oksq-popper-body { animation: sqbar-popper-squash 1.6s cubic-bezier(0.18, 1.45, 0.36, 1) infinite; }
+  .sqbar-stage.pose-party .oksq-head { animation: sqbar-party-head 1.6s ease-in-out infinite; }
+  .sqbar-stage.pose-party .oksq-torso { animation: sqbar-jump-torso 1.6s ease-in-out infinite; }
+  .sqbar-stage.pose-party .oksq-cape { animation: sqbar-jump-cape 1.6s ease-out infinite; }
+  .sqbar-stage.pose-party .oksq-plume { animation: sqbar-perk-plume 800ms ease-in-out infinite; }
+  .sqbar-stage.pose-party .oksq-leg-l { animation: sqbar-jump-legs-l 1.6s ease-in-out infinite; }
+  .sqbar-stage.pose-party .oksq-leg-r { animation: sqbar-jump-legs-r 1.6s ease-in-out infinite; }
+  .sqbar-stage.pose-party .oksq-boot-l,
+  .sqbar-stage.pose-party .oksq-boot-r { animation: sqbar-jump-knees 1.6s ease-in-out infinite; }
+  .sqbar-stage.pose-party .sqbar-contact { animation: sqbar-jump-shadow 1.6s ease-in-out infinite; }
+  .sqbar-stage.pose-party .oksq-crest-ring { animation: none; opacity: 0; }
+  .sqbar-stage.pose-party .oksq-pop-ring { animation: sqbar-pop-ring 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
+  .sqbar-stage.pose-party .oksq-pop-flash { animation: sqbar-pop-flash 1.6s ease-out infinite; }
+  .sqbar-stage.pose-party .oksq-confetti-piece { animation: sqbar-confetti-blast 1.6s cubic-bezier(0.14, 0.88, 0.32, 1) var(--cd, 0ms) infinite; }
+  .sqbar-stage.pose-party .oksq-confetti-spin { animation: sqbar-confetti-flutter var(--spin, 420ms) ease-in-out var(--cd, 0ms) infinite alternate; }
   .sqbar-stage.state-thinking .oksq-head { animation: sqbar-think-tilt 3.2s ease-in-out infinite; }
   .sqbar-stage.pose-message .oksq-rig { animation: sqbar-hello 1150ms cubic-bezier(0.28, 1.38, 0.5, 1); }
   .sqbar-stage.pose-message .oksq-torso { animation: sqbar-jump-torso 1150ms ease-in-out; }
@@ -672,6 +699,60 @@
 @keyframes sqbar-flag-wave {
   0% { transform: skewY(-4deg) scaleX(0.97); }
   100% { transform: skewY(5deg) scaleX(1.03); }
+}
+@keyframes sqbar-party-hop {
+  0%, 100% { transform: none; }
+  10% { transform: translateY(1.5px) scale(1.06, 0.92); }
+  26% { transform: translateY(-9.5px) scale(0.95, 1.07); }
+  48% { transform: translateY(1px) scale(1.04, 0.95); }
+  64% { transform: translateY(-4.5px) scale(0.98, 1.03); }
+  84% { transform: translateY(0.8px) scale(1.02, 0.98); }
+}
+@keyframes sqbar-party-head {
+  0%, 100% { transform: rotate(0deg); }
+  10% { transform: rotate(4deg) translateY(0.8px); }
+  26% { transform: rotate(-6deg) translateY(-1px); }
+  55% { transform: rotate(2deg); }
+}
+@keyframes sqbar-popper-recoil {
+  0%, 100% { transform: rotate(-114deg); }
+  10% { transform: rotate(-94deg); }
+  20% { transform: rotate(-128deg); }
+  42% { transform: rotate(-114deg); }
+}
+@keyframes sqbar-cheer-arm-l {
+  0%, 100% { transform: rotate(116deg); }
+  10% { transform: rotate(22deg); }
+  22% { transform: rotate(132deg); }
+  50% { transform: rotate(108deg); }
+}
+@keyframes sqbar-popper-squash {
+  0%, 100% { transform: scale(1, 1); }
+  10% { transform: scale(1.12, 0.88); }
+  20% { transform: scale(0.9, 1.16); }
+  36% { transform: scale(1, 1); }
+}
+@keyframes sqbar-pop-ring {
+  0%, 10% { transform: scale(0.45); opacity: 0; }
+  18% { transform: scale(1.4); opacity: 0.95; }
+  34%, 100% { transform: scale(2.8); opacity: 0; }
+}
+@keyframes sqbar-pop-flash {
+  0%, 10% { transform: scale(0.2); opacity: 0; }
+  17% { transform: scale(1.42); opacity: 1; }
+  32%, 100% { transform: scale(1.75); opacity: 0; }
+}
+@keyframes sqbar-confetti-blast {
+  0%, 11% { transform: translate(0, 0) scale(0.25) rotate(0deg); opacity: 0; }
+  22% { transform: translate(calc(var(--bx) * 0.7), calc(var(--by) * 0.72)) scale(1.22) rotate(calc(var(--br) * 0.4)); opacity: 1; }
+  50% { transform: translate(var(--bx), var(--by)) scale(1) rotate(var(--br)); opacity: 1; }
+  76% { transform: translate(calc(var(--bx) - 16px), calc(var(--by) - 18px)) scale(0.92) rotate(calc(var(--br) + 125deg)); opacity: 0.94; }
+  100% { transform: translate(calc(var(--bx) - 32px), calc(var(--by) - 38px)) scale(0.75) rotate(calc(var(--br) + 230deg)); opacity: 0; }
+}
+@keyframes sqbar-confetti-flutter {
+  0% { transform: scaleY(1) scaleX(1); }
+  50% { transform: scaleY(0.24) scaleX(1.08); }
+  100% { transform: scaleY(-0.92) scaleX(0.95); }
 }
 
 /* Without motion he still dozes in a seated pose. */

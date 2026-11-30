@@ -47,6 +47,17 @@ import {
 export const SQUIRE_OPEN_EVENT = 'squire:open';
 const OPEN_EVENT = SQUIRE_OPEN_EVENT;
 
+/** Dispatched when an incident transitions to RESOLVED so Squire can celebrate on the status bar. */
+export const SQUIRE_CELEBRATE_EVENT = 'squire:celebrate';
+
+export type SquireCelebrationReason = 'resolved';
+
+export interface SquireCelebrationDetail {
+  reason: SquireCelebrationReason;
+  incidentId?: string;
+  count?: number;
+}
+
 /** What an evidence handle can point at. Finding kinds mirror the insights inspector's sections. */
 export const SQUIRE_EVIDENCE_KINDS = [
   'briefing',
@@ -202,4 +213,26 @@ export function subscribeSquireOpen(onOpen: (event: Event) => void): () => void 
     }
     window.removeEventListener(OPEN_EVENT, onOpen);
   };
+}
+
+/** Notify Squire on the status bar that an incident was resolved cleanly. */
+export function celebrateSquire(detail: Partial<SquireCelebrationDetail> = {}) {
+  if (typeof window === 'undefined') return;
+  const incidentId =
+    typeof detail.incidentId === 'string' && ID.test(detail.incidentId)
+      ? detail.incidentId
+      : undefined;
+  const count =
+    typeof detail.count === 'number' && Number.isFinite(detail.count) && detail.count > 0
+      ? Math.min(999, Math.floor(detail.count))
+      : undefined;
+  window.dispatchEvent(
+    new CustomEvent<SquireCelebrationDetail>(SQUIRE_CELEBRATE_EVENT, {
+      detail: {
+        reason: 'resolved',
+        ...(incidentId ? { incidentId } : {}),
+        ...(count ? { count } : {}),
+      },
+    })
+  );
 }

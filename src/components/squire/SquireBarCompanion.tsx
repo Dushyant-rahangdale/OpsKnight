@@ -25,6 +25,7 @@ import {
   type SquireNoteTone,
 } from './squire-messages';
 import { shortcutLabel } from './squire-voice';
+import { SQUIRE_CELEBRATE_EVENT, type SquireCelebrationDetail } from './squire-bus';
 import './squire-bar.css';
 
 /**
@@ -44,6 +45,7 @@ type Duty =
   | 'sip'
   | 'note'
   | 'flag'
+  | 'party'
   | 'message'
   | 'rest';
 type Pose = Duty | 'walk' | 'idle';
@@ -78,6 +80,10 @@ const NOTE_MS = 15_000;
 const INTRO_MS = 20_000;
 const BULLETIN_MS = 10_000;
 const QUICK_CLOSE_DELAY_MS = 180;
+/** Cooldown and dedup window so resolving multiple alerts throws one crisp party rather than a queue. */
+const PARTY_COOLDOWN_MS = 12_000;
+const PARTY_DEDUP_MS = 60_000;
+const PARTY_QUEUE_TTL_MS = 30_000;
 const EMPTY_NOTES: readonly SquireNote[] = [];
 const EMPTY_BULLETINS: readonly SquireBulletin[] = [];
 
@@ -188,6 +194,7 @@ export default function SquireBarCompanion({
   const [note, setNote] = useState<SquireNote | null>(null);
   // Bumped after a delivery (or a failed attempt) so the next waiting note gets its turn.
   const [noteTick, setNoteTick] = useState(0);
+  const [partyTick, setPartyTick] = useState(0);
   const [scrollOpen, setScrollOpen] = useState(false);
   const [prop, setProp] = useState<SquireProp>('shield');
   const [awake, setAwake] = useState(false);
@@ -201,6 +208,9 @@ export default function SquireBarCompanion({
   const lastRound = useRef(0);
   const lastPatrolAt = useRef(0);
   const lastPlayAt = useRef(0);
+  const lastPartyAt = useRef(0);
+  const pendingPartyAt = useRef<number | null>(null);
+  const celebratedIds = useRef(new Map<string, number>());
   const prevReady = useRef(readyCount);
   const prevLauncher = useRef(launcherState);
   const roundIdx = useRef(0);
@@ -374,6 +384,7 @@ export default function SquireBarCompanion({
       lastRound.current = doneAt;
       lastPlayAt.current = doneAt;
       busy.current = false;
+      if (pendingPartyAt.current !== null) setPartyTick(tick => tick + 1);
     }
   }, [bar, home, open, quickOpen, motionAllowed, walkTo, wait, snapHome]);
 
@@ -414,10 +425,91 @@ export default function SquireBarCompanion({
         setMood('idle');
         lastPlayAt.current = Date.now();
         busy.current = false;
+        if (pendingPartyAt.current !== null) setPartyTick(tick => tick + 1);
       }
     },
     [bar, home, open, dozing, awake, quickOpen, motionAllowed, notes, launcherState, wait]
   );
+
+  /** Walk out briefly and fire a party popper blast when an incident resolves cleanly. */
+  const celebrateResolved = useCallback(async () => {
+    if (busy.current || !bar || home === null || open || document.hidden) return false;
+    busy.current = true;
+    cancelled.current = false;
+    setDozingState(false);
+    clearQuickTimer();
+    setQuickOpen(false);
+    const stop = () => cancelled.current || document.hidden;
+    try {
+      setMood('success');
+      if (motionAllowed()) {
+        setProp('popper');
+        const partyX = Math.max(bar.left + bar.width * 0.64, home - 84);
+        await walkTo(partyX, true);
+        if (stop()) return true;
+        setFacing('right');
+        setPose('party');
+        await wait(3_200);
+        if (stop()) return true;
+        setProp('shield');
+        await walkTo(home);
+      } else {
+        setFacing('right');
+        setProp('popper');
+        setPose('party');
+        await wait(1_600);
+      }
+    } finally {
+      if (cancelled.current) snapHome();
+      setFacing('right');
+      setProp('shield');
+      setPose('rest');
+      setMood('idle');
+      const doneAt = Date.now();
+      lastPlayAt.current = doneAt;
+      busy.current = false;
+      if (pendingPartyAt.current !== null) setPartyTick(tick => tick + 1);
+    }
+    return true;
+  }, [bar, home, open, motionAllowed, walkTo, wait, snapHome, setDozingState, clearQuickTimer]);
+
+  useEffect(() => {
+    const onCelebrate = (event: Event) => {
+      const detail = (event as CustomEvent<SquireCelebrationDetail>).detail;
+      if (detail?.reason !== 'resolved') return;
+      const now = Date.now();
+      for (const [id, ts] of celebratedIds.current) {
+        if (now - ts > PARTY_DEDUP_MS) celebratedIds.current.delete(id);
+      }
+      if (detail.incidentId) {
+        const seenAt = celebratedIds.current.get(detail.incidentId);
+        if (seenAt !== undefined && now - seenAt < PARTY_DEDUP_MS) return;
+        celebratedIds.current.set(detail.incidentId, now);
+        if (celebratedIds.current.size > 32) {
+          const oldest = celebratedIds.current.keys().next().value;
+          if (oldest) celebratedIds.current.delete(oldest);
+        }
+      }
+      if (now - lastPartyAt.current < PARTY_COOLDOWN_MS) return;
+      lastPartyAt.current = now;
+      pendingPartyAt.current = now;
+      if (!busy.current && !open && !document.hidden && bar && home !== null) {
+        pendingPartyAt.current = null;
+        void celebrateResolved();
+      }
+    };
+    window.addEventListener(SQUIRE_CELEBRATE_EVENT, onCelebrate);
+    return () => window.removeEventListener(SQUIRE_CELEBRATE_EVENT, onCelebrate);
+  }, [bar, home, open, celebrateResolved]);
+
+  useEffect(() => {
+    const queuedAt = pendingPartyAt.current;
+    if (queuedAt === null || busy.current || open || document.hidden || !bar || home === null)
+      return;
+    pendingPartyAt.current = null;
+    if (Date.now() - queuedAt > PARTY_QUEUE_TTL_MS) return;
+    void celebrateResolved();
+  }, [bar, home, open, partyTick, celebrateResolved]);
 
   // Wave the All-Clear pennant proudly when transitioning from urgent alert back to calm.
   useEffect(() => {
@@ -486,6 +578,7 @@ export default function SquireBarCompanion({
         const now = Date.now();
         lastPatrolAt.current = now;
         lastPlayAt.current = now;
+        if (pendingPartyAt.current !== null) setPartyTick(tick => tick + 1);
         if (!isBulletin) setNoteTick(tick => tick + 1);
       }
       return true;

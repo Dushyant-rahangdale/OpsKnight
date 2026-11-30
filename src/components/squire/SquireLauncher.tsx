@@ -1,6 +1,6 @@
 'use client';
 
-import { parseSquireOpenDetail, subscribeSquireOpen } from './squire-bus';
+import { celebrateSquire, parseSquireOpenDetail, subscribeSquireOpen } from './squire-bus';
 export { openSquire } from './squire-bus';
 import { usePathname } from 'next/navigation';
 import { useOptionalRealtime } from '@/hooks/useRealtime';
@@ -356,6 +356,41 @@ export default function SquireLauncher({
           );
   // Playful when calm; plain words while a high-urgency incident needs attention.
   const tone: Tone = incidentAttention ? 'crisp' : 'calm';
+
+  // Celebrate when an active incident transitions to RESOLVED or resolved24h increments live.
+  const seenIncidentStatus = useRef(new Map<string, string>());
+  useEffect(() => {
+    const rows = realtime?.recentIncidents;
+    if (!rows?.length) return;
+    for (const row of rows) {
+      const id = typeof row.id === 'string' ? row.id : null;
+      const status = typeof row.status === 'string' ? row.status : null;
+      if (!id || !status) continue;
+      const previous = seenIncidentStatus.current.get(id);
+      seenIncidentStatus.current.set(id, status);
+      if (previous && previous !== 'RESOLVED' && status === 'RESOLVED') {
+        celebrateSquire({ reason: 'resolved', incidentId: id, count: 1 });
+      }
+    }
+    // Bound map size if long session streams many incidents.
+    if (seenIncidentStatus.current.size > 200) {
+      const recentIds = new Set(rows.map(row => (typeof row.id === 'string' ? row.id : '')));
+      for (const id of seenIncidentStatus.current.keys()) {
+        if (!recentIds.has(id)) seenIncidentStatus.current.delete(id);
+      }
+    }
+  }, [realtime?.recentIncidents]);
+
+  const prevResolved24h = useRef<number | null>(null);
+  useEffect(() => {
+    const resolved24h = realtime?.metrics?.resolved24h;
+    if (typeof resolved24h !== 'number') return;
+    const previous = prevResolved24h.current;
+    prevResolved24h.current = resolved24h;
+    if (previous !== null && resolved24h > previous) {
+      celebrateSquire({ reason: 'resolved', count: resolved24h - previous });
+    }
+  }, [realtime?.metrics?.resolved24h]);
   const presence = squirePresence({
     online,
     greeting: greeting && turns.length === 0,
