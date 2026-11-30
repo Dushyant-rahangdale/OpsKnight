@@ -28,7 +28,8 @@ export function runbookPageQuery(params: Record<string, string | string[] | unde
   const candidate = Number(query.page ?? 1);
   return {
     query,
-    page: Number.isInteger(candidate) && candidate > 0 && candidate <= 10000 ? candidate : 1,
+    // Past the cap, stay at the deepest page rather than jumping back to the first.
+    page: Number.isInteger(candidate) && candidate > 0 ? Math.min(candidate, 10000) : 1,
   };
 }
 export function RunbookPagination({

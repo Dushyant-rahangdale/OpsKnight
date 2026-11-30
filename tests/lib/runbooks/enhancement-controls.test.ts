@@ -62,6 +62,7 @@ describe('runbook enhancement safety', () => {
       runbookPageQuery({ page: '2', from: '2026-10-01', to: '2026-10-04', q: 'payments' }).page
     ).toBe(2);
     expect(runbookPageQuery({ page: '10001', q: 'x'.repeat(201) }).query.q).toBeUndefined();
+    expect(runbookPageQuery({ page: '10001' }).page).toBe(10000);
   });
   it('advertises runtime access, not merely configured executors, and distinguishes Podman', async () => {
     const probe = async (command: string) => {
