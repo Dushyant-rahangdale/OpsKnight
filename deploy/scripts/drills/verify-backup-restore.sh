@@ -47,14 +47,17 @@ if [[ "$ready" -ne 1 ]]; then
 fi
 
 docker cp "$backup_file" "$container_name:/tmp/opsknight-backup"
+# Plain dumps carry ALTER ... OWNER TO and GRANT/REVOKE for roles this throwaway server does not
+# have; drop them, as pg_restore --no-owner --no-privileges does for custom-format dumps below.
+strip_roles="sed -E '/^ALTER .* OWNER TO /d; /^(GRANT|REVOKE) /d'"
 case "$backup_file" in
   *.sql.gz)
     docker exec "$container_name" sh -c \
-      "gunzip -c /tmp/opsknight-backup | psql -v ON_ERROR_STOP=1 -U '$database_user' -d '$database_name'" >/dev/null
+      "gunzip -c /tmp/opsknight-backup | $strip_roles | psql -v ON_ERROR_STOP=1 -U '$database_user' -d '$database_name'" >/dev/null
     ;;
   *.sql)
-    docker exec "$container_name" psql -v ON_ERROR_STOP=1 -U "$database_user" \
-      -d "$database_name" -f /tmp/opsknight-backup >/dev/null
+    docker exec "$container_name" sh -c \
+      "$strip_roles /tmp/opsknight-backup | psql -v ON_ERROR_STOP=1 -U '$database_user' -d '$database_name'" >/dev/null
     ;;
   *)
     docker exec "$container_name" pg_restore --exit-on-error --no-owner --no-privileges \
