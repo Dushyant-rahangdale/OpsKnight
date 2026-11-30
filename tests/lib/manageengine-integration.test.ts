@@ -275,6 +275,13 @@ describe('ManageEngine Integration — Comprehensive Real-World Suite', () => {
       expect(event.payload.summary).toContain('Account Lockout detected on win-dc-01');
     });
 
+    it('drops trailing commas without touching ", }" inside a message', () => {
+      const raw =
+        '{"entity": "db-01", "message": "set {a, }\n done", "stringseverity": "Critical",}';
+      const parsed = parseManageEnginePayload(raw);
+      expect(parsed.message).toBe('set {a, }\n done');
+    });
+
     it('parses OpManager Form-UrlEncoded payloads and ServiceDesk Plus input_data form payloads', () => {
       const formBody =
         'alarmid=5012&entity=fw-edge-01_WAN_Status&displayName=fw-edge-01&stringseverity=Service+Down&severity=4&message=Primary+WAN+link+is+down';
