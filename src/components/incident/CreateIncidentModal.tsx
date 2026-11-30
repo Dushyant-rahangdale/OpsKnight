@@ -1569,7 +1569,7 @@ function CreateIncidentModalContent({
                                 ? '⚡ Urgent: Primary on-call will be paged immediately via their configured notification preferences (Push, SMS, WhatsApp, Email).'
                                 : watchedUrgency === 'MEDIUM'
                                   ? '📣 Standard: Pages on-call responders via their configured notification preferences.'
-                                  : '📋 Non-urgent: Queued for triage backlog without active paging alerts.'}
+                                  : '📋 Non-urgent: Pages on-call during support hours; outside them, paging waits until support hours start.'}
                             </p>
                           </div>
                         ) : (
