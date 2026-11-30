@@ -371,7 +371,7 @@ export type ServiceGraphCanvasProps = {
   /** Search matches, ringed on the canvas. */
   matches?: ReadonlySet<string>;
   /** Pan and zoom to these nodes whenever `token` changes; no keys fits everything. */
-  fit?: { keys: readonly string[]; token: number; padding?: string } | null;
+  fit?: { keys: readonly string[]; token: number; padding?: `${number}%` } | null;
   /** Identifies this graph for remembering dragged positions for the session. */
   layoutId: string;
   /** Hands the parent a function that renders the current layout as SVG (null on unmount). */
