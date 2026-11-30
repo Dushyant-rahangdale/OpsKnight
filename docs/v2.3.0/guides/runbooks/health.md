@@ -86,16 +86,17 @@ Each Agent reports:
 
 The circuit breaker protects against runaway automation:
 
-| Parameter             | Value                                                        |
-| --------------------- | ------------------------------------------------------------ |
-| **Failure threshold** | 3 failures within 15 minutes                                 |
-| **Scope**             | Per service                                                  |
-| **Effect**            | Automatic executions halt; transitions to `WAITING_APPROVAL` |
-| **Recovery**          | Requires human intervention to resume                        |
+| Parameter             | Value                                                                 |
+| --------------------- | --------------------------------------------------------------------- |
+| **Failure threshold** | 3 failed or timed-out runs within 15 minutes                          |
+| **Scope**             | Per service                                                           |
+| **Effect**            | New automatic runbooks with a write step are refused for that service |
+| **Recovery**          | Automatic once the failures are older than 15 minutes                 |
 
-When the circuit breaker trips, automatic rules stop dispatching. Pending
-executions transition to `WAITING_APPROVAL`, requiring explicit responder
-approval to continue.
+When the circuit breaker trips, an automatic (rule-triggered) start of a runbook
+with a write step fails with `AUTOMATION_CIRCUIT_OPEN`. Read-only runbooks and
+runs a responder starts by hand are not blocked. Review the recent failures on
+**Runbooks → Executions** before they age out of the window.
 
 ## Remediation budgets
 
