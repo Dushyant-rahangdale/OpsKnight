@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { AppError } from '@/lib/errors';
 import { processShiftRotations, processUpcomingShiftReminders } from '@/lib/oncall-handoff';
 import type { DynamicOnCallShift } from '@/lib/oncall-shifts';
 
@@ -21,6 +22,28 @@ vi.mock('@/lib/prisma', () => ({
     },
   },
 }));
+
+const handoff = vi.hoisted(() => ({
+  assignIncidentDomainCommand: vi.fn(),
+  txIncidentFindUnique: vi.fn(),
+  enqueueCentralNotification: vi.fn(),
+}));
+vi.mock('@/lib/incidents/assignment', () => ({
+  assignIncidentDomainCommand: handoff.assignIncidentDomainCommand,
+}));
+vi.mock('@/lib/db-utils', () => ({
+  runSerializableTransaction: (fn: (tx: unknown) => unknown) =>
+    fn({ incident: { findUnique: handoff.txIncidentFindUnique } }),
+}));
+vi.mock('@/lib/notification-control-plane', () => ({
+  enqueueCentralNotification: handoff.enqueueCentralNotification,
+}));
+vi.mock('@/lib/email', () => ({
+  generateShiftReminderEmailHTML: vi.fn().mockResolvedValue('<p>reminder</p>'),
+  generateShiftHandoffEmailHTML: vi.fn().mockResolvedValue('<p>handoff</p>'),
+}));
+vi.mock('@/lib/env-validation', () => ({ getBaseUrl: () => 'https://ops.example' }));
+vi.mock('@/lib/intelligence/handoff/dispatch', () => ({ sendHandoffSummaries: vi.fn() }));
 
 // Mock oncall-shifts
 vi.mock('@/lib/oncall-shifts', () => ({
@@ -47,6 +70,8 @@ describe('oncall-handoff', () => {
     vi.clearAllMocks();
     const { default: prisma } = await import('@/lib/prisma');
     vi.mocked(prisma.incident.updateMany).mockResolvedValue({ count: 1 });
+    handoff.txIncidentFindUnique.mockResolvedValue({ status: 'OPEN' });
+    handoff.assignIncidentDomainCommand.mockResolvedValue({ changed: true });
   });
 
   describe('processUpcomingShiftReminders', () => {
@@ -140,14 +165,22 @@ describe('oncall-handoff', () => {
       expect(result.incidentsReassigned).toBe(1);
       expect(prisma.incident.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { serviceId: { in: ['svc-1'] }, status: 'OPEN' },
+          where: { serviceId: { in: ['svc-1'] }, status: 'OPEN', assigneeId: { in: ['user-a'] } },
+          take: 200,
         })
       );
-      expect(prisma.incident.updateMany).toHaveBeenCalledWith({
-        where: { id: 'inc-1', status: 'OPEN', assigneeId: 'user-a' },
-        data: { assigneeId: 'user-b' },
-      });
-      expect(prisma.incidentEvent.create).toHaveBeenCalledTimes(1);
+      // Through the canonical command, with the read assignee as the compare-and-set.
+      expect(handoff.assignIncidentDomainCommand).toHaveBeenCalledWith(
+        {
+          incidentId: 'inc-1',
+          assigneeId: 'user-b',
+          expectedAssigneeId: 'user-a',
+          actor: { name: 'Shift rotation ("Devops Schedule")' },
+        },
+        expect.anything()
+      );
+      expect(prisma.incident.updateMany).not.toHaveBeenCalled();
+      expect(prisma.incidentEvent.create).not.toHaveBeenCalled();
     });
 
     it('does NOT create duplicate reassignment or timeline events if incident is already assigned to incoming responder', async () => {
@@ -188,17 +221,14 @@ describe('oncall-handoff', () => {
         { id: 'ep-1', services: [{ id: 'svc-1' }] },
       ] as unknown as Awaited<ReturnType<typeof prisma.escalationPolicy.findMany>>);
 
-      // Incident is already assigned to user-b
-      vi.mocked(prisma.incident.findMany).mockResolvedValue([
-        { id: 'inc-1', title: 'Open issue', status: 'OPEN', assigneeId: 'user-b' },
-      ] as unknown as Awaited<ReturnType<typeof prisma.incident.findMany>>);
+      // Incident is already assigned to user-b, so the outgoing-assignee query finds nothing.
+      vi.mocked(prisma.incident.findMany).mockResolvedValue([]);
 
       const result = await processShiftRotations(now);
 
       expect(result.rotationsProcessed).toBe(1);
       expect(result.incidentsReassigned).toBe(0);
-      expect(prisma.incident.updateMany).not.toHaveBeenCalled();
-      expect(prisma.incidentEvent.create).not.toHaveBeenCalled();
+      expect(handoff.assignIncidentDomainCommand).not.toHaveBeenCalled();
     });
 
     it('keeps additive responders stable and only hands off incidents owned by an outgoing responder', async () => {
@@ -225,18 +255,27 @@ describe('oncall-handoff', () => {
       ] as unknown as Awaited<ReturnType<typeof prisma.escalationPolicy.findMany>>);
       vi.mocked(prisma.incident.findMany).mockResolvedValue([
         { id: 'inc-outgoing', title: 'Move me', status: 'OPEN', assigneeId: 'outgoing-primary' },
-        { id: 'inc-additive', title: 'Keep me', status: 'OPEN', assigneeId: 'additive' },
       ] as unknown as Awaited<ReturnType<typeof prisma.incident.findMany>>);
 
       const result = await processShiftRotations(now);
 
       expect(result.rotationsProcessed).toBe(1);
       expect(result.incidentsReassigned).toBe(1);
-      expect(prisma.incident.updateMany).toHaveBeenCalledTimes(1);
-      expect(prisma.incident.updateMany).toHaveBeenCalledWith({
-        where: { id: 'inc-outgoing', status: 'OPEN', assigneeId: 'outgoing-primary' },
-        data: { assigneeId: 'incoming-primary' },
-      });
+      // Only the responder who left is in the query; the additive one keeps their incidents.
+      expect(prisma.incident.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ assigneeId: { in: ['outgoing-primary'] } }),
+        })
+      );
+      expect(handoff.assignIncidentDomainCommand).toHaveBeenCalledTimes(1);
+      expect(handoff.assignIncidentDomainCommand).toHaveBeenCalledWith(
+        expect.objectContaining({
+          incidentId: 'inc-outgoing',
+          assigneeId: 'incoming-primary',
+          expectedAssigneeId: 'outgoing-primary',
+        }),
+        expect.anything()
+      );
     });
 
     it('skips an incident acknowledged or reassigned between the read and the write', async () => {
@@ -261,12 +300,61 @@ describe('oncall-handoff', () => {
       vi.mocked(prisma.incident.findMany).mockResolvedValue([
         { id: 'inc-1', title: 'Raced', status: 'OPEN', assigneeId: 'user-a' },
       ] as unknown as Awaited<ReturnType<typeof prisma.incident.findMany>>);
-      vi.mocked(prisma.incident.updateMany).mockResolvedValue({ count: 0 });
+      handoff.assignIncidentDomainCommand.mockRejectedValueOnce(
+        new AppError({ code: 'INCIDENT_STATE_CONFLICT' })
+      );
 
-      const result = await processShiftRotations(now);
+      const raced = await processShiftRotations(now);
+      expect(raced.incidentsReassigned).toBe(0);
 
-      expect(result.incidentsReassigned).toBe(0);
-      expect(prisma.incidentEvent.create).not.toHaveBeenCalled();
+      // Acknowledged since the read: never reaches the command.
+      handoff.txIncidentFindUnique.mockResolvedValueOnce({ status: 'ACKNOWLEDGED' });
+      handoff.assignIncidentDomainCommand.mockClear();
+      const acked = await processShiftRotations(now);
+      expect(acked.incidentsReassigned).toBe(0);
+      expect(handoff.assignIncidentDomainCommand).not.toHaveBeenCalled();
+    });
+
+    it('keeps the digest email, but not for someone who turned email notifications off', async () => {
+      const { default: prisma } = await import('@/lib/prisma');
+      const { getActiveOnCallShifts } = await import('@/lib/oncall-shifts');
+      const { createInAppNotifications } = await import('@/lib/in-app-notifications');
+      const now = new Date('2026-08-26T06:31:00Z');
+      const shift = (userId: string, emailNotificationsEnabled: boolean): DynamicOnCallShift => ({
+        id: `shift-${userId}`,
+        scheduleId: 'sched-1',
+        userId,
+        schedule: { id: 'sched-1', name: 'Devops Schedule' },
+        user: {
+          id: userId,
+          name: userId,
+          email: `${userId}@example.com`,
+          emailNotificationsEnabled,
+        },
+        start: now,
+        end: now,
+      });
+      vi.mocked(prisma.escalationPolicy.findMany).mockResolvedValue([
+        { id: 'ep-1', services: [{ id: 'svc-1' }] },
+      ] as unknown as Awaited<ReturnType<typeof prisma.escalationPolicy.findMany>>);
+      vi.mocked(prisma.incident.findMany).mockResolvedValue([
+        { id: 'inc-1', title: 'Moved', status: 'OPEN', assigneeId: 'user-a' },
+      ] as unknown as Awaited<ReturnType<typeof prisma.incident.findMany>>);
+
+      for (const enabled of [true, false]) {
+        handoff.enqueueCentralNotification.mockClear();
+        vi.mocked(createInAppNotifications).mockClear();
+        vi.mocked(getActiveOnCallShifts).mockImplementation(async time =>
+          (time ?? new Date()).getTime() < now.getTime()
+            ? [shift('user-a', true)]
+            : [shift('user-b', enabled)]
+        );
+        await processShiftRotations(now);
+        expect(createInAppNotifications).toHaveBeenCalledWith(
+          expect.objectContaining({ userIds: ['user-b'], title: 'Shift Handoff: Active Incidents' })
+        );
+        expect(handoff.enqueueCentralNotification).toHaveBeenCalledTimes(enabled ? 1 : 0);
+      }
     });
   });
 });

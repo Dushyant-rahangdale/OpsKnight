@@ -74,7 +74,7 @@ describe('applyIncidentReopen', () => {
     });
 
     expect(mocks.assignIncidentDomainCommand).toHaveBeenCalledWith(
-      { incidentId: 'inc-1', assigneeId: 'user-2', teamId: null, actor },
+      { incidentId: 'inc-1', assigneeId: 'user-2', teamId: null, actor, rearmEscalation: false },
       tx
     );
     expect(result.assignment).toEqual({ incidentId: 'inc-1', assigneeId: 'user-2', teamId: null });

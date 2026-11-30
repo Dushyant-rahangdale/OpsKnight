@@ -108,6 +108,37 @@ optional `assigneeId` or `teamId`) and Squire. See
   resolution time or resolution SLA; resolve, reopen, resolve again measures only the time it was open.
   Reopen counts in analytics are unchanged.
 
+### Reassignment is consistent everywhere
+
+Every way of changing an incident's owner (incident page, incident list, REST v2 and MCP, Slack,
+Teams, Squire and the on-call shift handoff) now goes through one command. See
+[Assign an incident](../../guides/incidents/assign.md). Prepare for:
+
+- **Resolved incidents can no longer be reassigned.** The change is refused with `409`
+  (`INCIDENT_INVALID_TRANSITION`); reopen the incident first, optionally with the new owner. A REST v2
+  `PATCH` that resolves and reassigns in one request still works: the handoff is applied first.
+- **Re-assigning the current owner is a no-op.** No timeline entry, notification or audit row. The
+  bulk reassign count now counts only incidents whose owner changed.
+- **New timeline wording.** "Reassigned from Alice to Bob by Carol", "Assigned to team Payments by
+  Carol" and "Unassigned (was Bob) by Carol" replace "Incident manually reassigned to …",
+  "Incident assigned to team: …" and the shift-rotation and ChatOps variants. Anything that parses
+  the old text needs updating.
+- **Fewer and more useful notifications.** The person who made an assignment is not notified of it.
+  The previous assignee gets an in-app, non-paging "Incident Unassigned" notice.
+- **Optional conflict check.** `POST /api/v2/incidents/{id}/assign` and the MCP `incident_assign`
+  tool accept `expectedAssigneeId` (`null` = unassigned) and return `409` (`INCIDENT_STATE_CONFLICT`)
+  if the owner changed since you read it. The incident page uses the same check.
+- **Escalation after a handoff.** Reassigning an open incident that is still escalating keeps the
+  current step but waits at least that step's delay before the next page. Acknowledged, snoozed,
+  suppressed and finished escalations are unchanged.
+- **Per-incident permission on the incident page.** Reassigning from the incident page now uses the
+  same per-incident rule as REST v2 and bulk actions instead of the global responder role.
+- **Audit log.** Slack assignments (button, `/incident assign`, `/incident page`, the reassign
+  modal) and bulk reassigns now write `incident.reassigned` audit entries with the previous and new
+  owner. Teams keeps its own per-action audit entry.
+- **Shift handoff emails respect email preferences.** Shift reminders and handoff digests are no
+  longer emailed to people who turned email notifications off.
+
 ## Slack and Microsoft Teams ChatOps
 
 2.3.0 also brings the Slack and Teams integrations up to date. Nothing here needs action on upgrade; the optional steps below switch on the extra features.

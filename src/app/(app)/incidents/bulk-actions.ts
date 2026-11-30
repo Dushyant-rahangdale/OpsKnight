@@ -220,13 +220,29 @@ export async function bulkReassign(incidentIds: string[], assigneeId: string) {
         where: { id: { in: uniqueIds }, status: { not: 'RESOLVED' } },
         select: { id: true },
       });
+      let changed = 0;
       for (const { id } of open) {
-        await assignIncidentDomainCommand(
+        const result = await assignIncidentDomainCommand(
           { incidentId: id, assigneeId, actor: { id: user.id, name: user.name ?? undefined } },
           tx
         );
+        // Already this person's: nothing changed, so no audit row either.
+        if (!result.changed) continue;
+        changed += 1;
+        await emitAuditEvent(
+          {
+            action: 'incident.reassigned',
+            source: 'UI',
+            target: { type: 'INCIDENT', id },
+            actor: { type: 'USER', id: user.id, name: user.name ?? null },
+            oldValue: { assigneeId: result.previousAssigneeId, teamId: result.previousTeamId },
+            newValue: { assigneeId: result.assigneeId, teamId: result.teamId },
+            metadata: { channel: 'BULK' },
+          },
+          tx
+        );
       }
-      return open.length;
+      return changed;
     });
 
     revalidatePath('/incidents');

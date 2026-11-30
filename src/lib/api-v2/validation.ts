@@ -113,6 +113,8 @@ export const IncidentAssignV2Schema = z
   .object({
     assigneeId: z.string().trim().nullable().optional(),
     teamId: z.string().trim().nullable().optional(),
+    /** Compare-and-set: fail with 409 unless this is still the assignee (null = unassigned). */
+    expectedAssigneeId: z.string().trim().max(100).nullable().optional(),
   })
   .refine(data => !(data.assigneeId && data.teamId), {
     message: 'Assign an incident to either a user or a team, not both.',

@@ -594,9 +594,12 @@ export async function sendIncidentNotifications(
 
     let externalRecipients: string[] = [];
     if (intent === 'ASSIGNED_TO_USER') {
-      externalRecipients = incidentRecord.assigneeId ? [incidentRecord.assigneeId] : [];
+      externalRecipients =
+        incidentRecord.assigneeId && !excludeUserIds.includes(incidentRecord.assigneeId)
+          ? [incidentRecord.assigneeId]
+          : [];
     } else if (intent === 'ASSIGNED_TO_TEAM') {
-      externalRecipients = assignedTeamUserIds;
+      externalRecipients = assignedTeamUserIds.filter(userId => !excludeUserIds.includes(userId));
     } else if (eventType === 'triggered') {
       externalRecipients = uniqueInAppRecipients;
     } else {

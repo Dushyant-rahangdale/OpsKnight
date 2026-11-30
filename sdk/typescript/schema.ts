@@ -4574,7 +4574,11 @@ export interface OperationRequests {
   assignIncident: {
     params: { id: string };
     headers?: { 'Idempotency-Key'?: string };
-    body: { assigneeId?: string | null; teamId?: string | null } & Record<string, unknown>;
+    body: {
+      assigneeId?: string | null;
+      teamId?: string | null;
+      expectedAssigneeId?: string | null;
+    } & Record<string, unknown>;
   };
   escalateIncident: { params: { id: string }; headers?: { 'Idempotency-Key'?: string } };
   listIncidentNotes: { params: { id: string } };

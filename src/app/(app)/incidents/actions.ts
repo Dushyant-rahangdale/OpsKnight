@@ -8,6 +8,7 @@ import {
   assertResponderOrAbove,
   assertCanCreateIncidentForService,
   assertCanAddIncidentNote,
+  assertCanReassignIncident,
   assertCanViewIncident,
 } from '@/lib/rbac';
 import {
@@ -225,22 +226,31 @@ export async function addNote(incidentId: string, content: string) {
   revalidatePath(`/incidents/${incidentId}`);
 }
 
-export async function reassignIncident(incidentId: string, assigneeId: string, teamId?: string) {
-  const actor = await assertResponderOrAbove();
+export async function reassignIncident(
+  incidentId: string,
+  assigneeId: string,
+  teamId?: string,
+  /** The assignee the caller last saw (null = unassigned); omit to skip the conflict check. */
+  expectedAssigneeId?: string | null
+) {
+  const actor = await assertCanReassignIncident(incidentId);
 
   const result = await assignIncidentDomainCommand({
     incidentId,
     assigneeId,
     teamId,
-    actor: { id: actor.id, name: actor.name },
+    ...(expectedAssigneeId !== undefined ? { expectedAssigneeId } : {}),
+    actor: { id: actor.id, name: actor.name ?? undefined },
   });
-  await emitAuditEvent({
-    action: 'incident.reassigned',
-    source: 'UI',
-    target: { type: 'INCIDENT', id: incidentId },
-    actor: { type: 'USER', id: actor.id, name: actor.name ?? null },
-    newValue: { assigneeId: result.assigneeId, teamId: result.teamId },
-  }).catch(() => undefined);
+  if (result.changed)
+    await emitAuditEvent({
+      action: 'incident.reassigned',
+      source: 'UI',
+      target: { type: 'INCIDENT', id: incidentId },
+      actor: { type: 'USER', id: actor.id, name: actor.name ?? null },
+      oldValue: { assigneeId: result.previousAssigneeId, teamId: result.previousTeamId },
+      newValue: { assigneeId: result.assigneeId, teamId: result.teamId },
+    }).catch(() => undefined);
 
   revalidatePath(`/incidents/${incidentId}`);
   revalidatePath('/incidents');

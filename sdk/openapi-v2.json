@@ -15354,6 +15354,10 @@
                   },
                   "teamId": {
                     "type": ["string", "null"]
+                  },
+                  "expectedAssigneeId": {
+                    "type": ["string", "null"],
+                    "description": "Assign only if this is still the assignee (null = unassigned); otherwise 409."
                   }
                 }
               },
@@ -15365,7 +15369,7 @@
         },
         "responses": {
           "200": {
-            "description": "Incident assigned successfully",
+            "description": "Incident assigned. Assigning the current owner again changes nothing. A resolved incident returns 409; reopen it first.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15420,7 +15424,7 @@
             "$ref": "#/components/responses/ProblemError"
           },
           "409": {
-            "$ref": "#/components/responses/Conflict"
+            "$ref": "#/components/responses/ProblemError"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"

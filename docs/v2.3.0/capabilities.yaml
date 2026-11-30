@@ -49,11 +49,13 @@ capabilities:
         tests/docs/journeys/incident-lifecycle.spec.ts,
         tests/lib/incidents/lifecycle.test.ts,
         tests/lib/incidents/reopen.test.ts,
+        tests/lib/incidents/assignment.test.ts,
       ]
     sources:
       [
         src/lib/incidents/lifecycle.ts,
         src/lib/incidents/reopen.ts,
+        src/lib/incidents/assignment.ts,
         src/app/(app)/incidents/actions.ts,
       ]
     evidence:

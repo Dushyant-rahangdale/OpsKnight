@@ -21,6 +21,8 @@ import {
 import { enqueueIncidentUpdateSideEffects, enqueueWarRoomSideEffects } from '@/lib/event-outbox';
 import { clipEventMessage } from '@/lib/incidents/event-message';
 import { applyIncidentReopen, type ReopenIncidentResult } from '@/lib/incidents/reopen';
+import { assignIncidentDomainCommand, type AssignIncidentResult } from '@/lib/incidents/assignment';
+import { emitAuditEvent } from '@/lib/audit';
 import { normalizeIncidentPriority } from '@/lib/incidents/priority';
 import { authorizationActorFromUser } from '@/lib/authorization-actors';
 import { effectiveAccessSelect } from '@/lib/access/effective';
@@ -220,61 +222,67 @@ export async function executeChatOpsAssignment(input: {
   targetUserId: string;
   provider?: 'SLACK' | 'MICROSOFT_TEAMS';
   idempotency?: IdempotencyContext;
+  /** `/incident page` to a person or schedule reuses this path; the audit row says which. */
+  auditCommand?: 'assign' | 'page';
 }): Promise<{ changed: boolean }> {
   return runSerializableTransaction(async tx => {
     await authorizeChatOpsIncidentInTransaction(tx, input.incidentId, input.actor.id, 'MANAGE');
-    const [target, incident] = await Promise.all([
-      tx.user.findUnique({
-        where: { id: input.targetUserId },
-        select: { id: true, name: true, status: true },
-      }),
-      tx.incident.findUnique({
-        where: { id: input.incidentId },
-        select: { assigneeId: true, teamId: true },
-      }),
-    ]);
-    if (!target || target.status !== 'ACTIVE' || !incident)
-      throw new AppError({
-        code: 'INCIDENT_NOT_FOUND',
-        userMessage: 'Incident or assignee was not found.',
-      });
     const execution = await executeIdempotentOperation(tx, {
       scope: 'chatops-assignment',
       context: input.idempotency,
       payload: { incidentId: input.incidentId, targetUserId: input.targetUserId },
       execute: async () => {
-        if (incident.assigneeId === target.id && incident.teamId === null)
-          return { changed: false };
-        await tx.incident.update({
-          where: { id: input.incidentId },
-          data: { assigneeId: target.id, teamId: null },
-        });
-        const label = chatOpsProviderDisplayLabel(input.provider);
-        // Reassigning to someone else names them, not the person who clicked.
-        const targetName = target.id === input.actor.id ? input.actor.name : target.name;
-        await tx.incidentEvent.create({
-          data: {
-            incidentId: input.incidentId,
-            type: 'ASSIGNMENT',
-            message: `Assigned to ${targetName} via ${label} ChatOps${targetName === input.actor.name ? '' : ` (by ${input.actor.name})`}`,
-          },
-        });
-        await enqueueIncidentUpdateSideEffects(tx, input.incidentId, [
-          'INCIDENT_ASSIGNED_TO_USER_NOTIFICATION',
-        ]);
-        await enqueueWarRoomSideEffects(tx, input.incidentId, [
+        const result = await assignIncidentDomainCommand(
           {
-            effect: 'WAR_ROOM_MESSAGE',
-            message: `👤 *Incident reassigned to ${targetName}*`,
+            incidentId: input.incidentId,
+            assigneeId: input.targetUserId,
+            actor: chatOpsAssignmentActor(input),
           },
-          { effect: 'WAR_ROOM_INVITE_USER', userId: target.id },
-          { effect: 'WAR_ROOM_TOPIC' },
-        ]);
-        return { changed: true };
+          tx
+        );
+        await auditChatOpsAssignment(tx, input, result, input.auditCommand ?? 'assign');
+        return { changed: result.changed };
       },
     });
     return execution.value;
   });
+}
+
+function chatOpsAssignmentActor(input: {
+  actor: ChatOpsLifecycleActor;
+  provider?: 'SLACK' | 'MICROSOFT_TEAMS';
+}) {
+  return {
+    id: input.actor.id,
+    name: `${input.actor.name} via ${chatOpsProviderDisplayLabel(input.provider)}`,
+  };
+}
+
+/** One audit row per ChatOps assignment that changed the owner. */
+async function auditChatOpsAssignment(
+  tx: Prisma.TransactionClient,
+  input: {
+    incidentId: string;
+    actor: ChatOpsLifecycleActor;
+    provider?: 'SLACK' | 'MICROSOFT_TEAMS';
+  },
+  result: AssignIncidentResult,
+  command: 'assign' | 'page'
+): Promise<void> {
+  // Teams writes its own audit row for every card action (microsoft-teams/invoke.ts).
+  if (!result.changed || input.provider === 'MICROSOFT_TEAMS') return;
+  await emitAuditEvent(
+    {
+      action: 'incident.reassigned',
+      source: 'INTEGRATION',
+      target: { type: 'INCIDENT', id: input.incidentId },
+      actor: { type: 'USER', id: input.actor.id, name: input.actor.name },
+      oldValue: { assigneeId: result.previousAssigneeId, teamId: result.previousTeamId },
+      newValue: { assigneeId: result.assigneeId, teamId: result.teamId },
+      metadata: { provider: 'SLACK', command },
+    },
+    tx
+  );
 }
 
 /** `/incident role …` and "Take command": set or clear one role, authorized like the web UI. */
@@ -522,14 +530,20 @@ export async function executeChatOpsPage(input: {
   const { default: prisma } = await import('@/lib/prisma');
   const { target } = input;
   if (target.kind === 'team') {
-    await authorizeChatOpsIncident(input.incidentId, input.actor.id, 'MANAGE');
-    const { assignIncidentDomainCommand } = await import('@/lib/incidents/assignment');
-    const result = await assignIncidentDomainCommand({
-      incidentId: input.incidentId,
-      teamId: target.teamId,
-      actor: input.actor,
+    const result = await runSerializableTransaction(async tx => {
+      await authorizeChatOpsIncidentInTransaction(tx, input.incidentId, input.actor.id, 'MANAGE');
+      const assigned = await assignIncidentDomainCommand(
+        {
+          incidentId: input.incidentId,
+          teamId: target.teamId,
+          actor: chatOpsAssignmentActor(input),
+        },
+        tx
+      );
+      await auditChatOpsAssignment(tx, input, assigned, 'page');
+      return assigned;
     });
-    return { changed: true, targetName: result.teamName ?? 'the team' };
+    return { changed: result.changed, targetName: result.teamName ?? 'the team' };
   }
   let userId = target.kind === 'user' ? target.userId : '';
   if (target.kind === 'schedule') {
@@ -548,6 +562,7 @@ export async function executeChatOpsPage(input: {
     targetUserId: userId,
     provider: input.provider,
     idempotency: input.idempotency,
+    auditCommand: 'page',
   });
   return { changed: result.changed, targetName: user?.name ?? 'the on-call responder' };
 }

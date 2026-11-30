@@ -77,7 +77,14 @@ export async function applyIncidentReopen(
   if (!result.changed || (!assigneeId && !teamId)) return { ...result, assignment: null };
 
   const assignment = await assignIncidentDomainCommand(
-    { incidentId: input.incidentId, assigneeId, teamId, actor: input.actor },
+    {
+      incidentId: input.incidentId,
+      assigneeId,
+      teamId,
+      actor: input.actor,
+      // REOPEN just restarted escalation at step 0; a second generation bump would drop its outbox rows.
+      rearmEscalation: false,
+    },
     tx
   );
   return { ...result, assignment };

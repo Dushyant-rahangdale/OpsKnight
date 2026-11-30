@@ -184,6 +184,9 @@ function lifecycleContext(payload: EventSideEffectPayload): LifecycleSideEffectC
   if (!payload.lifecycle) throw new Error(`Lifecycle context missing for ${payload.effect}`);
   return payload.lifecycle;
 }
+function actorExclusion(payload: EventSideEffectPayload): string[] {
+  return payload.actorId ? [payload.actorId] : [];
+}
 function lifecycleNotificationEvent(
   lifecycle: LifecycleSideEffectContext
 ): 'acknowledged' | 'resolved' | 'updated' {
@@ -574,11 +577,18 @@ export async function processEventSideEffect(
       if (!(await sideEffectSnapshotStillCurrent(payload))) return;
       const { sendIncidentNotifications } = await import('./user-notifications');
       requireDelivery(
-        await sendIncidentNotifications(payload.incidentId, 'updated', [], undefined, {
-          intent: 'ASSIGNED_TO_USER',
-          eventAt: new Date(payload.eventOrderAt),
-          status: payload.incidentStatus,
-        }),
+        // The person who made the assignment already knows (including assigning themselves).
+        await sendIncidentNotifications(
+          payload.incidentId,
+          'updated',
+          actorExclusion(payload),
+          undefined,
+          {
+            intent: 'ASSIGNED_TO_USER',
+            eventAt: new Date(payload.eventOrderAt),
+            status: payload.incidentStatus,
+          }
+        ),
         'incident assignment notification'
       );
       // Refresh the service channel's Slack card (edit + "Assigned to @x" reply). Idempotent by
@@ -599,11 +609,17 @@ export async function processEventSideEffect(
       if (!(await sideEffectSnapshotStillCurrent(payload))) return;
       const { sendIncidentNotifications } = await import('./user-notifications');
       requireDelivery(
-        await sendIncidentNotifications(payload.incidentId, 'updated', [], undefined, {
-          intent: 'ASSIGNED_TO_TEAM',
-          eventAt: new Date(payload.eventOrderAt),
-          status: payload.incidentStatus,
-        }),
+        await sendIncidentNotifications(
+          payload.incidentId,
+          'updated',
+          actorExclusion(payload),
+          undefined,
+          {
+            intent: 'ASSIGNED_TO_TEAM',
+            eventAt: new Date(payload.eventOrderAt),
+            status: payload.incidentStatus,
+          }
+        ),
         'team assignment notification'
       );
       return;

@@ -5,16 +5,22 @@ import prisma from '@/lib/prisma';
 import { AppError } from '@/lib/errors';
 import { requireOperationalUser } from '@/lib/users/operational-eligibility';
 import { assertPageableUser } from '@/lib/authorization';
-import {
-  enqueueIncidentUpdateSideEffects,
-  enqueueWarRoomSideEffects,
-} from '@/lib/event-outbox';
+import { enqueueIncidentUpdateSideEffects, enqueueWarRoomSideEffects } from '@/lib/event-outbox';
+import { createInAppNotifications } from '@/lib/in-app-notifications';
 
 export interface AssignIncidentInput {
   incidentId: string;
   assigneeId?: string | null;
   teamId?: string | null;
-  actor: { id: string; name?: string };
+  /** `id` is absent for system actors such as the shift-rotation handoff. */
+  actor: { id?: string | null; name?: string };
+  /**
+   * Compare-and-set on the current owner: when given (null = unassigned), a different current
+   * assignee fails with INCIDENT_STATE_CONFLICT instead of overwriting someone else's change.
+   */
+  expectedAssigneeId?: string | null;
+  /** False inside a reopen: REOPEN has just restarted escalation for the new owner itself. */
+  rearmEscalation?: boolean;
 }
 
 export interface AssignIncidentResult {
@@ -23,7 +29,13 @@ export interface AssignIncidentResult {
   teamId: string | null;
   assigneeName?: string | null;
   teamName?: string | null;
+  /** False when the incident already had exactly this owner: nothing was written or sent. */
+  changed: boolean;
+  previousAssigneeId: string | null;
+  previousTeamId: string | null;
 }
+
+const MAX_TITLE_IN_NOTICE = 200;
 
 /**
  * Certified canonical incident assignment domain command.
@@ -37,58 +49,93 @@ export async function assignIncidentDomainCommand(
 ): Promise<AssignIncidentResult> {
   const runner = async (tx: Prisma.TransactionClient): Promise<AssignIncidentResult> => {
     const { incidentId } = input;
+    const actorId = input.actor.id ?? null;
     const by = input.actor.name?.trim() ? ` by ${input.actor.name.trim()}` : '';
-    const assigneeId = input.assigneeId?.trim() || null;
+    // A team assignment clears the user, and the other way round.
     const teamId = input.teamId?.trim() || null;
+    const assigneeId = teamId ? null : input.assigneeId?.trim() || null;
 
-    if (typeof tx.incident?.findUnique === 'function') {
-      const incident = await tx.incident.findUnique({
-        where: { id: incidentId },
-        select: { id: true, title: true, assigneeId: true, teamId: true },
+    const incident = await tx.incident.findUnique({
+      where: { id: incidentId },
+      select: {
+        title: true,
+        status: true,
+        assigneeId: true,
+        teamId: true,
+        escalationStatus: true,
+        currentEscalationStep: true,
+        nextEscalationAt: true,
+        assignee: { select: { name: true } },
+        team: { select: { name: true } },
+        service: {
+          select: {
+            policy: {
+              select: {
+                steps: { orderBy: { stepOrder: 'asc' }, select: { delayMinutes: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!incident) {
+      throw new AppError({
+        code: 'INCIDENT_NOT_FOUND',
+        userMessage: `Incident with id '${incidentId}' was not found.`,
+        details: { resource: 'incident', incidentId },
       });
-
-      if (!incident) {
-        throw new AppError({
-          code: 'INCIDENT_NOT_FOUND',
-          userMessage: `Incident with id '${incidentId}' was not found.`,
-          details: { resource: 'incident', incidentId },
-        });
-      }
     }
 
-    // 1. Handle unassigning (empty/null assigneeId and teamId)
-    if (!assigneeId && !teamId) {
-      await tx.incident.update({
-        where: { id: incidentId },
-        data: {
-          assigneeId: null,
-          teamId: null,
-        },
-      });
+    const previous = {
+      previousAssigneeId: incident.assigneeId,
+      previousTeamId: incident.teamId,
+    };
 
-      await tx.incidentEvent.create({
-        data: {
+    if (
+      input.expectedAssigneeId !== undefined &&
+      (input.expectedAssigneeId?.trim() || null) !== incident.assigneeId
+    ) {
+      throw new AppError({
+        code: 'INCIDENT_STATE_CONFLICT',
+        userMessage: 'Someone else changed the assignee of this incident. Refresh and try again.',
+        details: {
           incidentId,
-          type: 'ASSIGNMENT',
-          message: `Incident unassigned${by}`,
+          expectedAssigneeId: input.expectedAssigneeId,
+          currentAssigneeId: incident.assigneeId,
         },
       });
-
-      await enqueueWarRoomSideEffects(tx, incidentId, [
-        { effect: 'WAR_ROOM_MESSAGE', message: '👤 *Incident unassigned*' },
-        { effect: 'WAR_ROOM_TOPIC' },
-      ]);
-
-      return { incidentId, assigneeId: null, teamId: null };
     }
 
-    // 2. Handle assigning to a team
+    if (incident.assigneeId === assigneeId && incident.teamId === teamId) {
+      return {
+        incidentId,
+        assigneeId,
+        teamId,
+        assigneeName: incident.assignee?.name ?? null,
+        teamName: incident.team?.name ?? null,
+        changed: false,
+        ...previous,
+      };
+    }
+
+    if (incident.status === 'RESOLVED') {
+      throw new AppError({
+        code: 'INCIDENT_INVALID_TRANSITION',
+        userMessage: 'A resolved incident cannot be reassigned. Reopen it first.',
+        details: { incidentId, status: incident.status },
+      });
+    }
+
+    // Resolve the new owner before writing anything.
+    let newOwnerLabel: string | null = null;
+    let assigneeName: string | null = null;
+    let teamName: string | null = null;
     if (teamId) {
       const teamRecord = await tx.team.findUnique({
         where: { id: teamId },
         select: { id: true, name: true },
       });
-
       if (!teamRecord) {
         throw new AppError({
           code: 'RESOURCE_NOT_FOUND',
@@ -96,92 +143,130 @@ export async function assignIncidentDomainCommand(
           details: { resource: 'team', teamId },
         });
       }
-
-      await tx.incident.update({
-        where: { id: incidentId },
-        data: {
-          teamId,
-          assigneeId: null, // Clear user assignment when assigning to team
-        },
-      });
-
-      await tx.incidentEvent.create({
-        data: {
-          incidentId,
-          type: 'ASSIGNMENT',
-          message: `Incident assigned to team: ${teamRecord.name}${by}`,
-        },
-      });
-
-      await enqueueIncidentUpdateSideEffects(tx, incidentId, [
-        'INCIDENT_ASSIGNED_TO_TEAM_NOTIFICATION',
-      ]);
-
-      await enqueueWarRoomSideEffects(tx, incidentId, [
-        {
-          effect: 'WAR_ROOM_MESSAGE',
-          message: `👥 *Incident assigned to team: ${teamRecord.name}*`,
-        },
-        { effect: 'WAR_ROOM_INVITE_TEAM', teamId },
-        { effect: 'WAR_ROOM_TOPIC' },
-      ]);
-
-      return {
-        incidentId,
-        assigneeId: null,
-        teamId,
-        teamName: teamRecord.name,
-      };
+      teamName = teamRecord.name;
+      newOwnerLabel = `team ${teamRecord.name}`;
+    } else if (assigneeId) {
+      let assigneeRecord;
+      try {
+        assigneeRecord = await requireOperationalUser(tx, assigneeId);
+      } catch {
+        throw new AppError({
+          code: 'RESOURCE_NOT_FOUND',
+          userMessage: `User with id '${assigneeId}' was not found or is not eligible for incident assignment.`,
+          details: { resource: 'user', userId: assigneeId },
+        });
+      }
+      assertPageableUser(assigneeRecord);
+      assigneeName = assigneeRecord.name;
+      newOwnerLabel = assigneeRecord.name;
     }
 
-    // 3. Handle assigning to a user
-    let assigneeRecord;
-    try {
-      assigneeRecord = await requireOperationalUser(tx, assigneeId!);
-    } catch {
-      throw new AppError({
-        code: 'RESOURCE_NOT_FOUND',
-        userMessage: `User with id '${assigneeId}' was not found or is not eligible for incident assignment.`,
-        details: { resource: 'user', userId: assigneeId },
-      });
+    const previousOwnerLabel = incident.assignee
+      ? incident.assignee.name
+      : incident.team
+        ? `team ${incident.team.name}`
+        : null;
+
+    // An unacknowledged handoff keeps escalating from the same step, but the new owner gets at
+    // least that step's delay before the next page. The generation bump fences any in-flight
+    // escalation worker so it cannot page or reassign over this change.
+    const rearm =
+      input.rearmEscalation !== false &&
+      incident.status === 'OPEN' &&
+      incident.escalationStatus === 'ESCALATING';
+    let nextEscalationAt: Date | undefined;
+    if (rearm) {
+      const step = incident.service?.policy?.steps[incident.currentEscalationStep ?? 0];
+      const handoffDue = new Date(Date.now() + Math.max(step?.delayMinutes ?? 0, 0) * 60_000);
+      nextEscalationAt =
+        incident.nextEscalationAt && incident.nextEscalationAt > handoffDue
+          ? incident.nextEscalationAt
+          : handoffDue;
     }
-    assertPageableUser(assigneeRecord);
 
     await tx.incident.update({
       where: { id: incidentId },
       data: {
         assigneeId,
-        teamId: null, // Clear team assignment when assigning to user
+        teamId,
+        ...(rearm
+          ? {
+              escalationGeneration: { increment: 1 },
+              nextEscalationAt,
+              escalationProcessingAt: null,
+            }
+          : {}),
       },
     });
 
-    await tx.incidentEvent.create({
-      data: {
+    const message = !newOwnerLabel
+      ? `Unassigned (was ${previousOwnerLabel})${by}`
+      : previousOwnerLabel
+        ? `Reassigned from ${previousOwnerLabel} to ${newOwnerLabel}${by}`
+        : `Assigned to ${newOwnerLabel}${by}`;
+    const event = await tx.incidentEvent.create({
+      data: { incidentId, type: 'ASSIGNMENT', message },
+      select: { id: true },
+    });
+
+    if (rearm) {
+      const { resumeEscalationExecution } = await import('@/lib/escalation/repository');
+      await resumeEscalationExecution(tx, {
         incidentId,
-        type: 'ASSIGNMENT',
-        message: `Incident manually reassigned to ${assigneeRecord.name}${by}`,
-      },
-    });
+        reason: 'Superseded by a reassignment',
+      });
+    }
 
-    await enqueueIncidentUpdateSideEffects(tx, incidentId, [
-      'INCIDENT_ASSIGNED_TO_USER_NOTIFICATION',
-    ]);
+    // The person who was taken off it hears about it in the app; never paged, never the actor.
+    if (incident.assigneeId && incident.assigneeId !== actorId) {
+      await createInAppNotifications(
+        {
+          userIds: [incident.assigneeId],
+          type: 'INCIDENT',
+          title: 'Incident Unassigned',
+          message: `You were unassigned from "${incident.title.slice(0, MAX_TITLE_IN_NOTICE)}"${
+            newOwnerLabel ? `; it is now with ${newOwnerLabel}` : ''
+          }${by}.`,
+          entityType: 'INCIDENT',
+          entityId: incidentId,
+          dedupeKey: `incident-unassigned:${event?.id ?? incidentId}`,
+        },
+        tx
+      );
+    }
 
-    await enqueueWarRoomSideEffects(tx, incidentId, [
-      {
-        effect: 'WAR_ROOM_MESSAGE',
-        message: `👤 *Incident reassigned to ${assigneeRecord.name}*`,
-      },
-      { effect: 'WAR_ROOM_INVITE_USER', userId: assigneeId! },
-      { effect: 'WAR_ROOM_TOPIC' },
-    ]);
+    if (teamId) {
+      await enqueueIncidentUpdateSideEffects(
+        tx,
+        incidentId,
+        ['INCIDENT_ASSIGNED_TO_TEAM_NOTIFICATION'],
+        { actorId }
+      );
+      await enqueueWarRoomSideEffects(tx, incidentId, [
+        { effect: 'WAR_ROOM_MESSAGE', message: `👥 *Incident assigned to team: ${teamName}*` },
+        { effect: 'WAR_ROOM_INVITE_TEAM', teamId },
+        { effect: 'WAR_ROOM_TOPIC' },
+      ]);
+    } else if (assigneeId) {
+      await enqueueIncidentUpdateSideEffects(
+        tx,
+        incidentId,
+        ['INCIDENT_ASSIGNED_TO_USER_NOTIFICATION'],
+        { actorId }
+      );
+      await enqueueWarRoomSideEffects(tx, incidentId, [
+        { effect: 'WAR_ROOM_MESSAGE', message: `👤 *Incident reassigned to ${assigneeName}*` },
+        { effect: 'WAR_ROOM_INVITE_USER', userId: assigneeId },
+        { effect: 'WAR_ROOM_TOPIC' },
+      ]);
+    } else {
+      await enqueueWarRoomSideEffects(tx, incidentId, [
+        { effect: 'WAR_ROOM_MESSAGE', message: '👤 *Incident unassigned*' },
+        { effect: 'WAR_ROOM_TOPIC' },
+      ]);
+    }
 
-    return {
-      incidentId,
-      assigneeId,
-      teamId: null,
-      assigneeName: assigneeRecord.name,
-    };
+    return { incidentId, assigneeId, teamId, assigneeName, teamName, changed: true, ...previous };
   };
 
   if (externalTx) {

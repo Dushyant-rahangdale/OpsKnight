@@ -71,6 +71,8 @@ export interface EventSideEffectPayload {
   incidentStatus?: IncidentStatus;
   lifecycle?: LifecycleSideEffectContext;
   warRoom?: { message?: string; userId?: string; teamId?: string };
+  /** Who made a non-lifecycle change (assignment), so they are not notified of their own action. */
+  actorId?: string;
   dispatch?: { version: 1; effects: EventSideEffect[] };
   /** Original compact-parent tie-breaker, retained when planning legacy-compatible children. */
   dispatchOrderId?: string;
@@ -242,7 +244,8 @@ async function enqueueSideEffects(
     escalationGeneration?: number | null;
     status?: IncidentStatus | null;
   } | null,
-  automationDecisionInput?: { mode: string; routeType: string } | null
+  automationDecisionInput?: { mode: string; routeType: string } | null,
+  actorId?: string | null
 ): Promise<void> {
   const decision =
     automationDecisionInput !== undefined
@@ -305,10 +308,12 @@ async function enqueueSideEffects(
                 status: lifecycle.status,
                 transitionAt: lifecycle.transitionAt,
                 snoozedUntil: lifecycle.snoozedUntil,
+                ...(lifecycle.actorId ? { actorId: lifecycle.actorId } : {}),
               },
             }
           : {}),
         ...(warRoom ? { warRoom } : {}),
+        ...(actorId ? { actorId } : {}),
         ...(effect === 'DISPATCH_ORDINARY'
           ? { dispatch: { version: 1 as const, effects: ordinary } }
           : {}),
@@ -411,9 +416,20 @@ export async function enqueueIncidentUpdateSideEffects(
     | 'INCIDENT_ASSIGNED_TO_TEAM_NOTIFICATION'
     | 'INCIDENT_UPDATE_SERVICE_NOTIFICATION'
     | 'INCIDENT_UPDATE_WEBHOOK'
-  >[]
+  >[],
+  options: { actorId?: string | null } = {}
 ): Promise<void> {
-  await enqueueSideEffects(tx, incidentId, effects);
+  await enqueueSideEffects(
+    tx,
+    incidentId,
+    effects,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    options.actorId
+  );
 }
 export type RunbookEvaluationSource = 'MONITORING' | 'MANUAL';
 

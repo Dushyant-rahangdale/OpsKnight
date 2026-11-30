@@ -281,6 +281,24 @@ describe('Bulk Actions', () => {
         { id: 'open-1' },
         { id: 'open-2' },
       ] as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+      // open-2 already belongs to user-2: a no-op, not counted and not audited.
+      vi.mocked(assignIncidentDomainCommand)
+        .mockResolvedValueOnce({
+          incidentId: 'open-1',
+          assigneeId: 'user-2',
+          teamId: null,
+          changed: true,
+          previousAssigneeId: 'user-9',
+          previousTeamId: null,
+        })
+        .mockResolvedValueOnce({
+          incidentId: 'open-2',
+          assigneeId: 'user-2',
+          teamId: null,
+          changed: false,
+          previousAssigneeId: 'user-2',
+          previousTeamId: null,
+        });
 
       const result = await bulkReassign(['open-1', 'open-2', 'done-1', 'open-1'], 'user-2');
 
@@ -293,8 +311,19 @@ describe('Bulk Actions', () => {
         { incidentId: 'open-1', assigneeId: 'user-2', actor: { id: 'user-1', name: 'Test User' } },
         expect.anything()
       );
-      expect(result).toEqual({ success: true, count: 2 });
+      expect(result).toEqual({ success: true, count: 1 });
       expect(prisma.incident.updateMany).not.toHaveBeenCalled();
+      expect(emitAuditEvent).toHaveBeenCalledTimes(1);
+      expect(emitAuditEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'incident.reassigned',
+          target: { type: 'INCIDENT', id: 'open-1' },
+          oldValue: { assigneeId: 'user-9', teamId: null },
+          newValue: { assigneeId: 'user-2', teamId: null },
+          metadata: { channel: 'BULK' },
+        }),
+        expect.anything()
+      );
     });
 
     it('refuses more incidents than one transaction should carry', async () => {

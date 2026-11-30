@@ -6,8 +6,14 @@ product_area: notifications
 audience: [administrator, responder, operator]
 verification:
   level: source
-  verified_at: 2026-09-27
-  evidence: [src/lib/notification-control-plane.ts, src/lib/notification-delivery.ts]
+  verified_at: 2026-11-30
+  evidence:
+    [
+      src/lib/notification-control-plane.ts,
+      src/lib/notification-delivery.ts,
+      src/lib/incidents/assignment.ts,
+      src/lib/user-notifications.ts,
+    ]
 ---
 
 # Notifications
@@ -43,3 +49,19 @@ of posting separately.
 
 Each page sent by an escalation step stores that step's index, which feeds the
 per-step outcome analytics on escalation policies.
+
+## Assignment notifications
+
+When an incident is assigned to a person, that person receives **Incident
+Assigned to You** on their enabled channels (quiet hours apply to low-urgency
+incidents as for any page). A team assignment notifies the team's members who
+have team notifications turned on. The person who made the assignment is never
+notified of it, including when they assign the incident to themselves.
+
+The previous assignee receives an in-app **Incident Unassigned** notice that
+names the new owner. It is never sent by email, SMS, voice, push or WhatsApp,
+and it is skipped when the previous assignee made the change. Assigning the
+owner an incident already has sends nothing.
+
+Shift-handoff digests and shift reminders go by email only to people who have
+email notifications turned on; the in-app digest is always written.

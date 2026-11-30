@@ -6,6 +6,9 @@ import { getBaseUrl } from './env-validation';
 import { generateShiftReminderEmailHTML, generateShiftHandoffEmailHTML } from './email';
 import { enqueueCentralNotification } from './notification-control-plane';
 import { sendHandoffSummaries } from './intelligence/handoff/dispatch';
+import { runSerializableTransaction } from './db-utils';
+import { assignIncidentDomainCommand } from './incidents/assignment';
+import { isAppError } from './errors';
 
 export interface ShiftHandoffResult {
   remindersSent: number;
@@ -24,6 +27,8 @@ function shiftsBySchedule(shifts: Awaited<ReturnType<typeof getActiveOnCallShift
 }
 
 const SHIFT_REMINDER_TITLE = 'Upcoming On-Call Shift';
+/** One rotation hands off at most this many incidents per run; the rest move on the next run. */
+const MAX_HANDOFF_INCIDENTS = 200;
 
 /**
  * Dispatches advance reminders to incoming responders (e.g. 60m and 15m prior to shift start)
@@ -68,8 +73,8 @@ export async function processUpcomingShiftReminders(
             : null;
 
         if (!recentNotification) {
-          // Send Shift Reminder Email if user has an email
-          if (shift.user.email) {
+          // Email only for people who have not turned email notifications off.
+          if (shift.user.email && shift.user.emailNotificationsEnabled !== false) {
             try {
               const baseUrl = getBaseUrl();
               const scheduleUrl = `${baseUrl}/schedules/${shift.scheduleId}`;
@@ -204,41 +209,52 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
           now,
         });
         if (serviceIds.length > 0) {
-          // Only unacknowledged incidents move: an ACKNOWLEDGED incident has a
-          // responder actively working it and must not be taken from them.
-          const activeIncidents = await prisma.incident.findMany({
+          // Only unacknowledged incidents owned by responders who left this schedule move: an
+          // ACKNOWLEDGED incident has someone actively working it and must not be taken from them.
+          const incidentsToReassign = await prisma.incident.findMany({
             where: {
               serviceId: { in: serviceIds },
               status: 'OPEN',
+              assigneeId: { in: [...outgoingUserIds] },
             },
             select: { id: true, title: true, status: true, assigneeId: true },
+            orderBy: { createdAt: 'asc' },
+            take: MAX_HANDOFF_INCIDENTS,
           });
-
-          // Only hand off incidents owned by responders who actually left this schedule.
-          const incidentsToReassign = activeIncidents.filter(
-            incident => incident.assigneeId && outgoingUserIds.has(incident.assigneeId)
-          );
 
           const reassigned: typeof incidentsToReassign = [];
           for (const incident of incidentsToReassign) {
-            // Compare-and-set: skip if acknowledged or manually reassigned since the read.
-            const { count } = await prisma.incident.updateMany({
-              where: { id: incident.id, status: 'OPEN', assigneeId: incident.assigneeId },
-              data: { assigneeId: incomingShift.userId },
-            });
-            if (count === 0) continue;
-            reassigned.push(incident);
-
-            if (typeof prisma.incidentEvent?.create === 'function') {
-              await prisma.incidentEvent.create({
-                data: {
-                  incidentId: incident.id,
-                  type: 'ASSIGNMENT',
-                  message: `Shift rotation handoff: auto-reassigned to incoming responder (${incomingShift.user.name || incomingShift.userId}) for schedule "${incomingShift.schedule.name}".`,
-                },
+            try {
+              // Compare-and-set inside the canonical command's transaction: skip if it was
+              // acknowledged or reassigned since the read.
+              const changed = await runSerializableTransaction(async tx => {
+                const current = await tx.incident.findUnique({
+                  where: { id: incident.id },
+                  select: { status: true },
+                });
+                if (current?.status !== 'OPEN') return false;
+                const assignment = await assignIncidentDomainCommand(
+                  {
+                    incidentId: incident.id,
+                    assigneeId: incomingShift.userId,
+                    expectedAssigneeId: incident.assigneeId,
+                    actor: { name: `Shift rotation ("${incomingShift.schedule.name}")` },
+                  },
+                  tx
+                );
+                return assignment.changed;
+              });
+              if (!changed) continue;
+              reassigned.push(incident);
+              result.incidentsReassigned++;
+            } catch (error) {
+              if (isAppError(error) && error.code === 'INCIDENT_STATE_CONFLICT') continue;
+              logger.warn('[OnCall Handoff] Failed to hand off incident', {
+                error,
+                incidentId: incident.id,
+                scheduleId,
               });
             }
-            result.incidentsReassigned++;
           }
 
           // Send handoff summary digest to incoming responder only if incidents were reassigned
@@ -253,7 +269,10 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
             });
 
             // Send Shift Handoff Summary Email to incoming responder
-            if (incomingShift.user.email) {
+            if (
+              incomingShift.user.email &&
+              incomingShift.user.emailNotificationsEnabled !== false
+            ) {
               try {
                 const baseUrl = getBaseUrl();
                 const scheduleUrl = `${baseUrl}/schedules/${scheduleId}`;

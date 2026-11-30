@@ -237,6 +237,35 @@ describe('event durable side effects', () => {
     });
   });
 
+  it('does not notify the person who made an assignment', async () => {
+    sendIncidentNotificationsMock.mockResolvedValue({ success: true, outcome: 'DELIVERED' });
+    sendServiceNotificationsMock.mockResolvedValue({ success: true, outcome: 'DELIVERED' });
+    await processEventSideEffect({
+      ...payload('INCIDENT_ASSIGNED_TO_USER_NOTIFICATION', 'PERSONAL_NOTIFICATION'),
+      actorId: 'user-7',
+    });
+    await processEventSideEffect({
+      ...payload('INCIDENT_ASSIGNED_TO_TEAM_NOTIFICATION', 'PERSONAL_NOTIFICATION'),
+      actorId: 'user-7',
+    });
+    expect(sendIncidentNotificationsMock).toHaveBeenNthCalledWith(
+      1,
+      'inc-1',
+      'updated',
+      ['user-7'],
+      undefined,
+      expect.objectContaining({ intent: 'ASSIGNED_TO_USER' })
+    );
+    expect(sendIncidentNotificationsMock).toHaveBeenNthCalledWith(
+      2,
+      'inc-1',
+      'updated',
+      ['user-7'],
+      undefined,
+      expect.objectContaining({ intent: 'ASSIGNED_TO_TEAM' })
+    );
+  });
+
   it('keeps created webhook lifecycle state even if the incident has since resolved', async () => {
     prismaMock.incident.findUnique.mockResolvedValue({
       id: 'inc-1',

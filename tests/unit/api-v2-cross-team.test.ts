@@ -31,7 +31,10 @@ vi.mock('@/lib/actor-metrics', () => ({
     mttd: 4.5,
     mttr: 25.0,
     slaCompliance: 95.5,
-    statusMix: [{ status: 'RESOLVED', count: 10 }, { status: 'OPEN', count: 2 }],
+    statusMix: [
+      { status: 'RESOLVED', count: 10 },
+      { status: 'OPEN', count: 2 },
+    ],
   }),
 }));
 
@@ -146,7 +149,9 @@ describe('API v2 Cross-Team Isolation & Domain Parity', () => {
       (prisma.onCallSchedule.findFirst as any).mockResolvedValueOnce(null);
 
       const req = new NextRequest('http://localhost:3000/api/v2/schedules/sched_secret/on-call');
-      const res = await getScheduleOnCallRoute(req, { params: Promise.resolve({ id: 'sched_secret' }) });
+      const res = await getScheduleOnCallRoute(req, {
+        params: Promise.resolve({ id: 'sched_secret' }),
+      });
 
       expect(res.status).toBe(404);
       const body = await res.json();
@@ -183,7 +188,9 @@ describe('API v2 Cross-Team Isolation & Domain Parity', () => {
       ]);
 
       const req = new NextRequest('http://localhost:3000/api/v2/schedules/sched_alpha/on-call');
-      const res = await getScheduleOnCallRoute(req, { params: Promise.resolve({ id: 'sched_alpha' }) });
+      const res = await getScheduleOnCallRoute(req, {
+        params: Promise.resolve({ id: 'sched_alpha' }),
+      });
 
       expect(res.status).toBe(200);
       const body = await res.json();
@@ -222,9 +229,7 @@ describe('API v2 Cross-Team Isolation & Domain Parity', () => {
       expect((prisma.incident as any).groupBy).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            AND: expect.arrayContaining([
-              expect.anything(),
-            ]),
+            AND: expect.arrayContaining([expect.anything()]),
           }),
         })
       );
@@ -277,8 +282,11 @@ describe('API v2 Cross-Team Isolation & Domain Parity', () => {
           findUnique: vi.fn().mockResolvedValue({
             id: 'inc_123',
             title: 'Outage',
+            status: 'OPEN',
             assigneeId: 'usr_old',
             teamId: null,
+            assignee: { name: 'Old' },
+            team: null,
           }),
           update: vi.fn().mockResolvedValue({
             id: 'inc_123',
@@ -295,6 +303,7 @@ describe('API v2 Cross-Team Isolation & Domain Parity', () => {
         incidentEvent: {
           create: vi.fn().mockResolvedValue({ id: 'evt_1' }),
         },
+        inAppNotification: { createMany: vi.fn() },
       } as any;
 
       const result = await assignIncidentDomainCommand(
@@ -321,7 +330,8 @@ describe('API v2 Cross-Team Isolation & Domain Parity', () => {
       expect(enqueueIncidentUpdateSideEffects).toHaveBeenCalledWith(
         mockTx,
         'inc_123',
-        ['INCIDENT_ASSIGNED_TO_TEAM_NOTIFICATION']
+        ['INCIDENT_ASSIGNED_TO_TEAM_NOTIFICATION'],
+        { actorId: 'usr_lead' }
       );
       expect(enqueueWarRoomSideEffects).toHaveBeenCalledWith(
         mockTx,
@@ -341,7 +351,9 @@ describe('API v2 Cross-Team Isolation & Domain Parity', () => {
 
       // Tampering with payload part:
       const [, sig] = valid.split('.');
-      const tamperedPayload = Buffer.from(JSON.stringify({ id: 'inc_hacked', createdAt: '2026-10-13T12:00:00.000Z' })).toString('base64url');
+      const tamperedPayload = Buffer.from(
+        JSON.stringify({ id: 'inc_hacked', createdAt: '2026-10-13T12:00:00.000Z' })
+      ).toString('base64url');
       const tamperedCursor = `${tamperedPayload}.${sig}`;
 
       expect(() => decodeCursor(tamperedCursor)).toThrowError();

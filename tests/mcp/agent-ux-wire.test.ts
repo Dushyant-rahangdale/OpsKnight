@@ -257,13 +257,14 @@ describe('TQ-11: tools/list stays small', () => {
     // and a bounded serviceIds list with depth): about 1.1 KB. business_service_changes (id, from,
     // to, limit): about 0.35 KB. business_services_list gains the attribute=key=value filter:
     // about 0.4 KB. business_service_error_budget (id): about 0.2 KB. incident_reopen gains its
-    // reason limit and the optional new owner (assigneeId or teamId): about 0.2 KB.
+    // reason limit and the optional new owner (assigneeId or teamId): about 0.2 KB. incident_assign
+    // gains the optional expectedAssigneeId conflict check: about 0.1 KB.
     const named = tools.filter(tool => MCP_CATALOG.some(operation => operation.tool === tool.name));
     const namedBytes = named.reduce(
       (total, tool) => total + Buffer.byteLength(JSON.stringify(tool.inputSchema)),
       0
     );
-    expect(namedBytes).toBeLessThanOrEqual(23300);
+    expect(namedBytes).toBeLessThanOrEqual(23400);
     expect(bytes).toBeGreaterThan(namedBytes);
   });
 });

@@ -2284,14 +2284,14 @@
     "reason": "Candidate in-process REST contract adapter; current role, scopes and resource authorization required.",
     "tool": "incident_assign",
     "title": "Assign an incident",
-    "agentDescription": "Assign an incident to a user (assigneeId) or a team (teamId). Use to hand an incident over to someone the person names.",
+    "agentDescription": "Assign an incident to a user (assigneeId) or a team (teamId). Use to hand an incident over to someone the person names. Assigning the current owner changes nothing; a resolved incident must be reopened first. Optional expectedAssigneeId (null = unassigned) refuses with a conflict if someone else changed the owner meanwhile.",
     "annotations": {
       "openWorldHint": true
     },
-    "routeSha256": "c50259691a19e3faa6737802ae081fa7f567c60e192a4e8902a96da7bcda843b",
+    "routeSha256": "d4c36ac4528035f82f8b14896498ceb3c89d4ff40c6b5d659a91ed4c7fff9bf0",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "pending final-SHA parity certification",
-    "contractSha256": "9e57b0a4922c622eb6514cbfe1a535b6beed67b882abc72febeaa9cb54a0cb4b",
+    "contractSha256": "79e9bead6c49f8ec52268330b237741fd24ead0660f0e617265917879d095fb4",
     "actions": ["incident.manage"]
   },
   "listIncidentNotes": {

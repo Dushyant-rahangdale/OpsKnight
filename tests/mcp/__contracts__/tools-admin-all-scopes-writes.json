@@ -257,8 +257,8 @@
       "idempotentHint": true,
       "openWorldHint": true
     },
-    "inputSchemaSha256": "aee6c51af477f60ab65b434229937facce7bc2ff385e8589840712f9295285b2",
-    "descriptionSha256": "f6d9b59c621a8f490423a23a4e7d615ea4fa693348845b70c85fa0c66639353e"
+    "inputSchemaSha256": "b859a685b4a742d0686f1d193cd9570b5f5434b37ebcb3ffd1ca7a64e89f9ad8",
+    "descriptionSha256": "d2fca7d808f6c2399562b1b6b526c0be4a5cf8739796f6df2ee62c230b588b7e"
   },
   {
     "name": "incident_available_actions",

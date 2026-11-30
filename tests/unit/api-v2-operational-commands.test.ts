@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
     apiKey: { id: 'key', scopes: ['incidents:read', 'incidents:write', 'schedules:write'] },
   } as AuthorizationActor,
   tx: {
-    incident: { findFirst: vi.fn() },
+    incident: { findFirst: vi.fn(), findUnique: vi.fn() },
     onCallLayer: { findFirst: vi.fn() },
   },
   applyLifecycle: vi.fn(),
@@ -44,6 +44,7 @@ vi.mock('@/lib/schedules/mutations', () => ({
 }));
 
 import { POST as reopen } from '@/app/api/v2/incidents/[id]/reopen/route';
+import { POST as assign } from '@/app/api/v2/incidents/[id]/assign/route';
 import { POST as snooze } from '@/app/api/v2/incidents/[id]/snooze/route';
 import { POST as unsnooze } from '@/app/api/v2/incidents/[id]/unsnooze/route';
 import { POST as suppress } from '@/app/api/v2/incidents/[id]/suppress/route';
@@ -184,7 +185,13 @@ describe('incident lifecycle adapters reuse canonical commands', () => {
       reason: 'Errors are back',
     });
     expect(mocks.assign).toHaveBeenCalledWith(
-      { incidentId: 'incident', assigneeId: 'user-2', teamId: null, actor: { id: 'operator' } },
+      {
+        incidentId: 'incident',
+        assigneeId: 'user-2',
+        teamId: null,
+        actor: { id: 'operator' },
+        rearmEscalation: false,
+      },
       mocks.tx
     );
     expect(mocks.audit).toHaveBeenCalledWith(
@@ -202,6 +209,71 @@ describe('incident lifecycle adapters reuse canonical commands', () => {
   it('propagates audit failure so the owner rolls back command and replay', async () => {
     mocks.audit.mockRejectedValue(new Error('audit failed'));
     expect((await callIncident(reopen)).status).toBe(500);
+  });
+});
+
+describe('v2 assign', () => {
+  beforeEach(() => {
+    mocks.tx.incident.findUnique.mockResolvedValue({
+      id: 'incident',
+      assigneeId: 'user-1',
+      teamId: null,
+      visibility: 'PUBLIC',
+      service: { id: 'svc', name: 'Svc', teamId: null },
+      watchers: [],
+    });
+  });
+  it('passes the optional expected assignee to the canonical command and audits a change', async () => {
+    mocks.assign.mockResolvedValue({
+      incidentId: 'incident',
+      assigneeId: 'user-2',
+      teamId: null,
+      changed: true,
+      previousAssigneeId: 'user-1',
+      previousTeamId: null,
+    });
+    const response = await callIncident(assign as unknown as Handler, {
+      assigneeId: 'user-2',
+      expectedAssigneeId: 'user-1',
+    });
+    expect(response.status).toBe(200);
+    expect(mocks.assign).toHaveBeenCalledWith(
+      expect.objectContaining({ assigneeId: 'user-2', expectedAssigneeId: 'user-1' }),
+      mocks.tx
+    );
+    expect(mocks.audit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'incident.assigned',
+        details: expect.objectContaining({ previousAssigneeId: 'user-1', assigneeId: 'user-2' }),
+      })
+    );
+  });
+  it('writes no audit row when the owner did not change', async () => {
+    mocks.assign.mockResolvedValue({
+      incidentId: 'incident',
+      assigneeId: 'user-1',
+      teamId: null,
+      changed: false,
+      previousAssigneeId: 'user-1',
+      previousTeamId: null,
+    });
+    expect(
+      (await callIncident(assign as unknown as Handler, { assigneeId: 'user-1' })).status
+    ).toBe(200);
+    expect(mocks.assign).toHaveBeenCalledWith(
+      expect.not.objectContaining({ expectedAssigneeId: expect.anything() }),
+      mocks.tx
+    );
+    expect(mocks.audit).not.toHaveBeenCalled();
+  });
+  it('maps an assignee conflict to 409', async () => {
+    const { AppError } = await import('@/lib/errors');
+    mocks.assign.mockRejectedValue(new AppError({ code: 'INCIDENT_STATE_CONFLICT' }));
+    const response = await callIncident(assign as unknown as Handler, {
+      assigneeId: 'user-2',
+      expectedAssigneeId: null,
+    });
+    expect(response.status).toBe(409);
   });
 });
 

@@ -5,6 +5,8 @@ const mocks = vi.hoisted(() => ({
   assertResponderOrAbove: vi.fn(),
   assertCanCreateIncidentForService: vi.fn(),
   assertCanAddIncidentNote: vi.fn(),
+  assertCanReassignIncident: vi.fn(),
+  incidentFindUnique: vi.fn(),
   getCurrentUser: vi.fn(),
   executeIncidentCreation: vi.fn(),
   incidentUpdate: vi.fn(),
@@ -20,6 +22,7 @@ vi.mock('@/lib/rbac', () => ({
   assertResponderOrAbove: mocks.assertResponderOrAbove,
   assertCanCreateIncidentForService: mocks.assertCanCreateIncidentForService,
   assertCanAddIncidentNote: mocks.assertCanAddIncidentNote,
+  assertCanReassignIncident: mocks.assertCanReassignIncident,
   getCurrentUser: mocks.getCurrentUser,
 }));
 
@@ -73,12 +76,27 @@ describe('incident server-action typed errors', () => {
     vi.clearAllMocks();
     mocks.assertResponderOrAbove.mockResolvedValue({ id: 'responder-1' });
     mocks.assertCanCreateIncidentForService.mockResolvedValue({ id: 'responder-1' });
+    mocks.assertCanReassignIncident.mockResolvedValue({ id: 'responder-1', name: 'Responder' });
+    mocks.incidentFindUnique.mockResolvedValue({
+      title: 'Database latency',
+      status: 'OPEN',
+      assigneeId: 'user-9',
+      teamId: null,
+      escalationStatus: null,
+      currentEscalationStep: null,
+      nextEscalationAt: null,
+      assignee: { name: 'Previous' },
+      team: null,
+      service: { policy: null },
+    });
+    mocks.incidentEventCreate.mockResolvedValue({ id: 'evt-1' });
     mocks.getCurrentUser.mockResolvedValue({ id: 'responder-1', name: 'Responder' });
     mocks.executeIncidentCreation.mockResolvedValue({ id: 'inc-1', outcome: 'CREATED' });
     mocks.transaction.mockImplementation(async callback =>
       callback({
-        incident: { update: mocks.incidentUpdate },
+        incident: { update: mocks.incidentUpdate, findUnique: mocks.incidentFindUnique },
         team: { findUnique: mocks.teamFindUnique },
+        inAppNotification: { createMany: vi.fn() },
         user: { findUnique: mocks.userFindUnique },
         incidentEvent: { create: mocks.incidentEventCreate },
       })
@@ -145,7 +163,25 @@ describe('incident server-action typed errors', () => {
     expect(mocks.enqueueIncidentUpdateSideEffects).toHaveBeenCalledWith(
       expect.anything(),
       'inc-1',
-      ['INCIDENT_ASSIGNED_TO_TEAM_NOTIFICATION']
+      ['INCIDENT_ASSIGNED_TO_TEAM_NOTIFICATION'],
+      { actorId: 'responder-1' }
     );
+  });
+
+  it('authorizes reassignment against the incident, not only the global role', async () => {
+    const denied = new AppError({ code: 'INCIDENT_MODIFY_DENIED' });
+    mocks.assertCanReassignIncident.mockRejectedValue(denied);
+
+    await expect(reassignIncident('inc-1', 'user-2')).rejects.toBe(denied);
+    expect(mocks.assertCanReassignIncident).toHaveBeenCalledWith('inc-1');
+    expect(mocks.assertResponderOrAbove).not.toHaveBeenCalled();
+    expect(mocks.incidentUpdate).not.toHaveBeenCalled();
+  });
+
+  it('refuses to overwrite an owner change the page did not see', async () => {
+    await expect(reassignIncident('inc-1', '', 'team-1', 'user-1')).rejects.toMatchObject({
+      code: 'INCIDENT_STATE_CONFLICT',
+    });
+    expect(mocks.incidentUpdate).not.toHaveBeenCalled();
   });
 });

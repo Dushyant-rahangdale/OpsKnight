@@ -887,17 +887,27 @@ function buildBaseSpec(): Record<string, unknown> {
                   properties: {
                     assigneeId: { type: 'string', nullable: true },
                     teamId: { type: 'string', nullable: true },
+                    expectedAssigneeId: {
+                      type: 'string',
+                      nullable: true,
+                      description:
+                        'Assign only if this is still the assignee (null = unassigned); otherwise 409.',
+                    },
                   },
                 },
               },
             },
           },
           responses: {
-            '200': { description: 'Incident assigned successfully' },
+            '200': {
+              description:
+                'Incident assigned. Assigning the current owner again changes nothing. A resolved incident returns 409; reopen it first.',
+            },
             '400': { $ref: '#/components/responses/ProblemError' },
             '401': { $ref: '#/components/responses/ProblemError' },
             '403': { $ref: '#/components/responses/ProblemError' },
             '404': { $ref: '#/components/responses/ProblemError' },
+            '409': { $ref: '#/components/responses/ProblemError' },
           },
         },
       },
@@ -1833,7 +1843,11 @@ function buildBaseSpec(): Record<string, unknown> {
                         type: 'object',
                         required: ['delayMinutes', 'targetType', 'targetId'],
                         properties: {
-                          delayMinutes: { type: 'integer', minimum: 0, maximum: MAX_ESCALATION_DELAY_MINUTES },
+                          delayMinutes: {
+                            type: 'integer',
+                            minimum: 0,
+                            maximum: MAX_ESCALATION_DELAY_MINUTES,
+                          },
                           targetType: { type: 'string', enum: ['USER', 'SCHEDULE', 'TEAM'] },
                           targetId: { type: 'string' },
                           notificationChannels: { type: 'array', items: { type: 'string' } },

@@ -501,6 +501,9 @@ export const assertCanResolveIncident = (incidentId: string) =>
 /** Same incident.manage rule as REST v2 `/reopen` and ChatOps; it may also hand the incident over. */
 export const assertCanReopenIncident = (incidentId: string) =>
   assertIncidentOperator(incidentId, 'reopen', AUTHORIZATION_ACTIONS.INCIDENT_MANAGE);
+/** Same incident.manage rule as REST v2 `/assign`, bulk reassign and ChatOps assign. */
+export const assertCanReassignIncident = (incidentId: string) =>
+  assertIncidentOperator(incidentId, 'reassign', AUTHORIZATION_ACTIONS.INCIDENT_MANAGE);
 export const assertCanManageIncidentMeeting = (incidentId: string) =>
   assertIncidentOperator(incidentId, 'manage meetings for');
 export const assertCanManageWarRoom = (incidentId: string) =>

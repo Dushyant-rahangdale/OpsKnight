@@ -110,6 +110,38 @@ describe('incident notification fan-out', () => {
       })
     );
   });
+  it('sends nothing, in app or outside it, to someone who assigned the incident to themselves', async () => {
+    const result = await sendIncidentNotifications('inc-1', 'updated', ['user-1'], undefined, {
+      intent: 'ASSIGNED_TO_USER',
+    });
+    expect(result).toMatchObject({ success: true, outcome: 'SKIPPED' });
+    expect(mocks.createInAppNotifications).not.toHaveBeenCalled();
+    expect(mocks.userFindMany).not.toHaveBeenCalled();
+  });
+  it('leaves the actor out of a team assignment and keeps opted-out members out', async () => {
+    mocks.incidentFindUnique.mockResolvedValue({
+      ...incident,
+      assigneeId: null,
+      team: {
+        id: 'team-1',
+        name: 'Core',
+        members: [
+          { userId: 'user-1', receiveTeamNotifications: true },
+          { userId: 'user-2', receiveTeamNotifications: true },
+          { userId: 'user-3', receiveTeamNotifications: false },
+        ],
+      },
+    });
+    await sendIncidentNotifications('inc-1', 'updated', ['user-1'], undefined, {
+      intent: 'ASSIGNED_TO_TEAM',
+    });
+    expect(mocks.createInAppNotifications).toHaveBeenCalledWith(
+      expect.objectContaining({ userIds: ['user-2'] })
+    );
+    expect(mocks.userFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: ['user-2'] }, status: 'ACTIVE' } })
+    );
+  });
   it('attempts every user-enabled channel independently', async () => {
     mocks.userFindMany.mockResolvedValue([
       {

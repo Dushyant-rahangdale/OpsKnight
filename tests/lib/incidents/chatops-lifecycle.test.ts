@@ -2,9 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppError } from '@/lib/errors';
 import {
   chatOpsLifecycleErrorMessage,
+  executeChatOpsAssignment,
   executeChatOpsLifecycleCommand,
   executeChatOpsNote,
+  executeChatOpsPage,
 } from '@/lib/incidents/chatops-lifecycle';
+import { assignIncidentDomainCommand } from '@/lib/incidents/assignment';
+import { emitAuditEvent } from '@/lib/audit';
 import { applyIncidentLifecycleCommand } from '@/lib/incidents/lifecycle';
 import { runSerializableTransaction } from '@/lib/db-utils';
 
@@ -32,6 +36,9 @@ vi.mock('@/lib/idempotency', () => ({
     })
   ),
 }));
+
+vi.mock('@/lib/incidents/assignment', () => ({ assignIncidentDomainCommand: vi.fn() }));
+vi.mock('@/lib/audit', () => ({ emitAuditEvent: vi.fn() }));
 
 vi.mock('@/lib/incidents/lifecycle', () => ({
   applyIncidentLifecycleCommand: vi.fn(),
@@ -335,4 +342,126 @@ describe('ChatOps dispatcher: reopen, unacknowledge, unsnooze', () => {
       );
     }
   );
+});
+
+describe('ChatOps assignment and page', () => {
+  const changed = {
+    incidentId: 'inc-1',
+    assigneeId: 'user-2',
+    teamId: null,
+    changed: true,
+    previousAssigneeId: 'user-3',
+    previousTeamId: null,
+  };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.tx.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      role: 'ADMIN',
+      status: 'ACTIVE',
+      teamMemberships: [],
+    });
+    mocks.tx.incident.findUnique.mockResolvedValue({
+      assigneeId: 'user-3',
+      teamId: null,
+      visibility: 'PUBLIC',
+      watchers: [],
+      service: { teamId: 'team-1' },
+    });
+    vi.mocked(assignIncidentDomainCommand).mockResolvedValue(changed);
+  });
+
+  it('assigns through the canonical command in the authorized transaction and audits Slack once', async () => {
+    const result = await executeChatOpsAssignment({
+      incidentId: 'inc-1',
+      actor: { id: 'user-1', name: 'Alice' },
+      targetUserId: 'user-2',
+      provider: 'SLACK',
+    });
+
+    expect(result).toEqual({ changed: true });
+    expect(assignIncidentDomainCommand).toHaveBeenCalledWith(
+      {
+        incidentId: 'inc-1',
+        assigneeId: 'user-2',
+        actor: { id: 'user-1', name: 'Alice via Slack' },
+      },
+      mocks.tx
+    );
+    expect(emitAuditEvent).toHaveBeenCalledTimes(1);
+    expect(emitAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'incident.reassigned',
+        source: 'INTEGRATION',
+        actor: { type: 'USER', id: 'user-1', name: 'Alice' },
+        oldValue: { assigneeId: 'user-3', teamId: null },
+        newValue: { assigneeId: 'user-2', teamId: null },
+        metadata: { provider: 'SLACK', command: 'assign' },
+      }),
+      mocks.tx
+    );
+  });
+
+  it('writes no audit row for a no-op or for Teams (Teams audits every card action itself)', async () => {
+    vi.mocked(assignIncidentDomainCommand).mockResolvedValueOnce({ ...changed, changed: false });
+    await expect(
+      executeChatOpsAssignment({
+        incidentId: 'inc-1',
+        actor: { id: 'user-1', name: 'Alice' },
+        targetUserId: 'user-2',
+        provider: 'SLACK',
+      })
+    ).resolves.toEqual({ changed: false });
+
+    await executeChatOpsAssignment({
+      incidentId: 'inc-1',
+      actor: { id: 'user-1', name: 'Alice' },
+      targetUserId: 'user-2',
+      provider: 'MICROSOFT_TEAMS',
+    });
+    expect(assignIncidentDomainCommand).toHaveBeenLastCalledWith(
+      expect.objectContaining({ actor: { id: 'user-1', name: 'Alice via Microsoft Teams' } }),
+      mocks.tx
+    );
+    expect(emitAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it('pages a team through the canonical command inside the authorized transaction', async () => {
+    vi.mocked(assignIncidentDomainCommand).mockResolvedValue({
+      ...changed,
+      assigneeId: null,
+      teamId: 'team-9',
+      teamName: 'Payments',
+    });
+    const result = await executeChatOpsPage({
+      incidentId: 'inc-1',
+      actor: { id: 'user-1', name: 'Alice' },
+      target: { kind: 'team', teamId: 'team-9' },
+      provider: 'SLACK',
+    });
+    expect(result).toEqual({ changed: true, targetName: 'Payments' });
+    expect(runSerializableTransaction).toHaveBeenCalledTimes(1);
+    expect(emitAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ metadata: { provider: 'SLACK', command: 'page' } }),
+      mocks.tx
+    );
+  });
+
+  it('refuses a ChatOps assignment without incident.manage before touching the incident', async () => {
+    mocks.tx.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      role: 'USER',
+      status: 'ACTIVE',
+      teamMemberships: [],
+    });
+    await expect(
+      executeChatOpsAssignment({
+        incidentId: 'inc-1',
+        actor: { id: 'user-1', name: 'Alice' },
+        targetUserId: 'user-2',
+        provider: 'SLACK',
+      })
+    ).rejects.toBeInstanceOf(AppError);
+    expect(assignIncidentDomainCommand).not.toHaveBeenCalled();
+  });
 });

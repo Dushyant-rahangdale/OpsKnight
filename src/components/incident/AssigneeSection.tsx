@@ -74,7 +74,8 @@ export default function AssigneeSection({
           newTeamId = value.substring(5);
         }
 
-        await reassignIncident(incidentId, newAssigneeId, newTeamId);
+        // The owner this page showed: if someone else changed it meanwhile, refuse instead of overwriting.
+        await reassignIncident(incidentId, newAssigneeId, newTeamId, assigneeId);
         showToast(
           value ? 'Incident reassigned successfully' : 'Incident unassigned successfully',
           'success'
