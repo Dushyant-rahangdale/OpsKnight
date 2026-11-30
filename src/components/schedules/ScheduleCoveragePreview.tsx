@@ -30,10 +30,17 @@ type Props = {
   timeZone: string;
   viewerId: string;
   viewerTimeZone: string;
+  /** Shifts are only computed between these days; other dates would look uncovered. */
+  minDateKey?: string;
   maxDateKey: string;
 };
 
-export default function ScheduleCoveragePreview({ effectiveShifts, timeZone, maxDateKey }: Props) {
+export default function ScheduleCoveragePreview({
+  effectiveShifts,
+  timeZone,
+  minDateKey,
+  maxDateKey,
+}: Props) {
   const [dateKey, setDateKey] = useState(() =>
     formatDateForInput(new Date(), timeZone).slice(0, 10)
   );
@@ -66,9 +73,11 @@ export default function ScheduleCoveragePreview({ effectiveShifts, timeZone, max
               aria-label="Preview coverage date"
               type="date"
               value={dateKey}
+              min={minDateKey}
               max={maxDateKey}
               onChange={event => {
-                if (event.target.value <= maxDateKey) setDateKey(event.target.value);
+                const value = event.target.value;
+                if (value <= maxDateKey && (!minDateKey || value >= minDateKey)) setDateKey(value);
               }}
               className="h-7 rounded border bg-background px-2 text-[11px] text-foreground font-medium shadow-2xs focus-visible:ring-1 focus-visible:ring-primary"
             />

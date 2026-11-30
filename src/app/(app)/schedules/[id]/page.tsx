@@ -436,6 +436,7 @@ export default async function ScheduleDetailPage({
           timeZone={schedule.timeZone}
           viewerId={currentUser.id}
           viewerTimeZone={currentUser.timeZone || schedule.timeZone}
+          minDateKey={addDaysToDateKey(todayKey, -35)}
           maxDateKey={addDaysToDateKey(todayKey, 94)}
         />
       </div>
@@ -491,7 +492,14 @@ export default async function ScheduleDetailPage({
             timeZone={schedule.timeZone}
           />
         }
-        calendar={<ScheduleCalendar shifts={calendarShifts} timeZone={schedule.timeZone} />}
+        calendar={
+          <ScheduleCalendar
+            shifts={calendarShifts}
+            timeZone={schedule.timeZone}
+            rangeStart={coverageRangeStart}
+            rangeEnd={coverageRangeEnd}
+          />
+        }
         scheduleId={schedule.id}
         scheduleName={schedule.name}
       />

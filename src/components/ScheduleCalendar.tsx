@@ -38,6 +38,9 @@ type CalendarCell = {
 type ScheduleCalendarProps = {
   shifts: CalendarShift[];
   timeZone: string;
+  /** Shifts are only computed for this window; months wholly outside it would look uncovered. */
+  rangeStart?: Date;
+  rangeEnd?: Date;
 };
 
 const weekdayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -109,7 +112,21 @@ function CalendarSkeleton() {
   );
 }
 
-export default function ScheduleCalendar({ shifts, timeZone }: ScheduleCalendarProps) {
+/** Midnight on the first of the month `delta` months from `date`, in `timeZone`. */
+function monthStart(date: Date, delta: number, timeZone: string): Date {
+  const { year, month } = getDatePartsInTimeZone(date, timeZone);
+  const index = month - 1 + delta;
+  const newYear = year + Math.floor(index / 12);
+  const newMonth = (((index % 12) + 12) % 12) + 1;
+  return startOfDayFromDateKey(`${newYear}-${String(newMonth).padStart(2, '0')}-01`, timeZone);
+}
+
+export default function ScheduleCalendar({
+  shifts,
+  timeZone,
+  rangeStart,
+  rangeEnd,
+}: ScheduleCalendarProps) {
   const isHydrated = useSyncExternalStore(
     subscribeToHydration,
     getClientSnapshot,
@@ -143,28 +160,10 @@ export default function ScheduleCalendar({ shifts, timeZone }: ScheduleCalendarP
     });
   };
 
-  const handlePrev = () => {
-    setCursor(prev => {
-      const { year, month } = getDatePartsInTimeZone(prev, timeZone);
-      const previousMonthIndex = month - 2;
-      const newYear = year + Math.floor(previousMonthIndex / 12);
-      const newMonth = (((previousMonthIndex % 12) + 12) % 12) + 1;
-      const monthKey = `${newYear}-${String(newMonth).padStart(2, '0')}-01`;
-      return startOfDayFromDateKey(monthKey, timeZone);
-    });
-  };
-
-  const handleNext = () => {
-    setCursor(prev => {
-      const { year, month } = getDatePartsInTimeZone(prev, timeZone);
-      const nextMonthIndex = month;
-      const newYear = year + Math.floor(nextMonthIndex / 12);
-      const newMonth = (nextMonthIndex % 12) + 1;
-      const monthKey = `${newYear}-${String(newMonth).padStart(2, '0')}-01`;
-      return startOfDayFromDateKey(monthKey, timeZone);
-    });
-  };
-
+  const prevDisabled = !!rangeStart && monthStart(cursor, 0, timeZone) <= rangeStart;
+  const nextDisabled = !!rangeEnd && monthStart(cursor, 1, timeZone) >= rangeEnd;
+  const handlePrev = () => setCursor(prev => monthStart(prev, -1, timeZone));
+  const handleNext = () => setCursor(prev => monthStart(prev, 1, timeZone));
   const handleToday = () => {
     setCursor(startOfDayInTimeZone(new Date(), timeZone));
   };
@@ -183,6 +182,7 @@ export default function ScheduleCalendar({ shifts, timeZone }: ScheduleCalendarP
               size="icon"
               className="h-7 w-7 rounded-md"
               onClick={handlePrev}
+              disabled={prevDisabled}
               aria-label="Previous month"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -200,6 +200,7 @@ export default function ScheduleCalendar({ shifts, timeZone }: ScheduleCalendarP
               size="icon"
               className="h-7 w-7 rounded-md"
               onClick={handleNext}
+              disabled={nextDisabled}
               aria-label="Next month"
             >
               <ChevronRight className="h-4 w-4" />
