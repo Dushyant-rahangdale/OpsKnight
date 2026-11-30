@@ -18,7 +18,7 @@ import {
 
 const JIRA_INBOUND_INTEGRATION_ID = 'jira:default';
 
-const JiraWebhookSchema = z
+export const JiraWebhookSchema = z
   .object({
     webhookEvent: z.string().optional(),
     issue_event_type_name: z.string().optional(),
@@ -34,14 +34,21 @@ const JiraWebhookSchema = z
         id: z.string().optional(),
         items: z
           .array(
-            z.object({
-              field: z.string().optional(),
-              fieldId: z.string().optional(),
-              fromString: z.string().nullable().optional(),
-              toString: z.string().nullable().optional(),
-              from: z.string().nullable().optional(),
-              to: z.string().nullable().optional(),
-            })
+            // Without an own `toString`, Zod would read Object.prototype.toString and reject the item.
+            z.preprocess(
+              item =>
+                item && typeof item === 'object' && !Object.hasOwn(item, 'toString')
+                  ? { ...item, toString: undefined }
+                  : item,
+              z.object({
+                field: z.string().optional(),
+                fieldId: z.string().optional(),
+                fromString: z.string().nullable().optional(),
+                toString: z.string().nullable().optional(),
+                from: z.string().nullable().optional(),
+                to: z.string().nullable().optional(),
+              })
+            )
           )
           .optional(),
       })

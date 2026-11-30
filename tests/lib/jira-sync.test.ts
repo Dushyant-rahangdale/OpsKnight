@@ -10,7 +10,7 @@ import {
   isJiraStatusDone,
 } from '@/lib/jira-validation';
 import { extractJiraWebhookStatus, extractJiraWebhookAssignee } from '@/lib/jira-sync';
-import { extractWebhookProvidedSecret } from '@/app/api/jira/webhook/handler';
+import { extractWebhookProvidedSecret, JiraWebhookSchema } from '@/app/api/jira/webhook/handler';
 
 describe('jira validation helpers', () => {
   // -------------------------------------------------------------------------
@@ -283,6 +283,17 @@ describe('webhook payload handling', () => {
 
     expect(payload.issue?.id).toBeUndefined();
     expect(payload.issue?.key).toBeUndefined();
+  });
+
+  describe('JiraWebhookSchema changelog items', () => {
+    it('accepts an item that omits toString and leaves it undefined', () => {
+      const parsed = JiraWebhookSchema.safeParse({
+        issue: { id: '1', key: 'OPS-1' },
+        changelog: { items: [{ field: 'assignee', fromString: 'Alice' }] },
+      });
+      expect(parsed.success).toBe(true);
+      expect(parsed.success && parsed.data.changelog?.items?.[0].toString).toBeUndefined();
+    });
   });
 
   describe('extractJiraWebhookStatus', () => {
