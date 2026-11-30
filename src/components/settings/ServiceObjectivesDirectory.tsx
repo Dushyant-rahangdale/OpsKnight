@@ -476,12 +476,15 @@ export function ServiceObjectivesDirectory({
   items,
   admin,
   total,
+  firstHref = null,
   nextHref,
 }: {
   items: ServiceObjectiveItem[];
   admin: boolean;
-  /** Display total, e.g. "25+" when another page exists. */
+  /** Count of every active objective the viewer can read, across pages. */
   total: string;
+  /** Set on later pages; keyset paging cannot step back one page, so this returns to the start. */
+  firstHref?: string | null;
   nextHref: string | null;
 }) {
   const [view, setView] = useDirectoryView('service-objectives');
@@ -538,14 +541,21 @@ export function ServiceObjectivesDirectory({
           ))}
         </DirectoryCardGrid>
       )}
-      {nextHref && (
+      {(firstHref || nextHref) && (
         <nav
           aria-label="Objective pages"
-          className="flex justify-end border-t border-border px-4 py-2.5"
+          className="flex justify-end gap-2 border-t border-border px-4 py-2.5"
         >
-          <Button asChild variant="outline" size="sm">
-            <Link href={nextHref}>Next objectives</Link>
-          </Button>
+          {firstHref && (
+            <Button asChild variant="outline" size="sm">
+              <Link href={firstHref}>First objectives</Link>
+            </Button>
+          )}
+          {nextHref && (
+            <Button asChild variant="outline" size="sm">
+              <Link href={nextHref}>Next objectives</Link>
+            </Button>
+          )}
         </nav>
       )}
     </section>
