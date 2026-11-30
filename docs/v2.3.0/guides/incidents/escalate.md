@@ -1,116 +1,112 @@
 ---
 title: Escalate an incident
 order: 6
-description: Request manual escalation from a capability-enabled Microsoft Teams card and verify the resulting pages safely.
+description: Escalate to the next level, page a person, team or on-call schedule without reassigning, or switch the escalation policy, from the web, mobile, Slack, Teams, the API or MCP.
 type: how-to
 product_area: escalation
 audience: [responder, administrator]
 reader:
   status: READER_COMPLETE
-  task: Escalate an open incident from a supported Microsoft Teams card and verify the next policy action.
+  task: Escalate an open or acknowledged incident, page extra responders, or move it to another escalation policy, and verify who was paged.
   evidence: [docs/v2.3.0/assets/incident-detail-redesign.png]
 verification:
   level: test
-  verified_at: 2026-09-29
+  verified_at: 2026-11-30
   evidence:
     - src/lib/escalation/authorization.ts
-    - src/lib/escalation/worker.ts
-    - src/lib/escalation/planner.ts
-    - src/lib/microsoft-teams/cards.ts
-    - src/lib/microsoft-teams/invoke.ts
-    - tests/lib/microsoft-teams-invoke.test.ts
-    - tests/lib/microsoft-teams-cards.test.ts
+    - src/lib/escalation/manual-target.ts
+    - src/lib/escalation/responder-page.ts
+    - src/lib/escalation/policy-switch.ts
+    - src/lib/escalation/preview.ts
+    - src/components/incident/detail/EscalateIncidentDialog.tsx
+    - src/app/api/v2/incidents/[id]/escalate/route.ts
+    - src/app/api/v2/incidents/[id]/escalation-preview/route.ts
+    - tests/lib/escalation/authorization.test.ts
+    - tests/lib/escalation/manual-commands.test.ts
+    - tests/lib/escalation/preview.test.ts
+    - tests/unit/api-v2-escalation-commands.test.ts
 ---
 
 # Escalate an incident
 
 ![Incident detail with the active escalation state](/docs/v2.3.0/assets/incident-detail-redesign.png)
 
-Manual escalation asks OpsKnight to execute the current step of an open incident's escalation plan immediately. In 2.0, this action is exposed only by a capability-enabled Microsoft Teams Adaptive Card. The Web incident page is used to inspect the resulting state; it has no manual **Escalate** control. Standard Slack incident actions do not expose manual escalation.
+Manual escalation is one command that every surface uses: the web and mobile incident page, Slack, Microsoft Teams, the REST API, MCP and Squire. It does one of three things:
+
+| Choice                                      | What happens                                                                                                                                                                                     | Who owns the incident afterwards                 |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ |
+| **Escalate to next level**                  | The pending step of the incident's escalation policy pages now, without waiting out its delay.                                                                                                   | Unchanged.                                       |
+| **Page a person, team or on-call schedule** | Those people are paged through the same channels, quiet-hours rules and delivery tracking as a policy step, and they follow the incident. For a schedule, whoever is on call right now is paged. | Unchanged. Use **Reassign** to change the owner. |
+| **Switch escalation policy**                | The incident moves to another escalation policy and escalation restarts at level 1 of that policy.                                                                                               | Unchanged.                                       |
+
+You are never paged by your own request: if you are on the team or schedule you page, everyone else on it is paged.
 
 ## Prerequisites
 
-Before escalating, confirm:
+- **Escalate to next level** works on an **Open** or **Acknowledged** incident. On an acknowledged incident the acknowledgement is withdrawn first (the timeline says so), and then the pending level pages. Snoozed and suppressed incidents resume escalation on their own.
+- **Page** and **Switch escalation policy** work on any incident that is not resolved.
+- You need escalate access to this incident (`incident.escalate.scoped` or broader). Anyone the incident currently pages may also escalate it.
+- A person you page must be an active responder. Stakeholders are never paged.
 
-- The incident is **Open**. Human-requested escalation does not advance acknowledged, snoozed, suppressed, or resolved incidents.
-- The service has a valid escalation policy with at least one usable step.
-- You have `incident.escalate.scoped` or broader access to this incident.
-- The current step, next scheduled time, and target are appropriate.
-- The incident is not already being acknowledged or escalated by another responder.
+## Escalate from the incident page (web and mobile)
 
-An acknowledged incident normally means somebody accepted response ownership. Coordinate with that owner instead of reopening or manipulating state merely to send another page.
+1. Open the incident and select **Escalate** on the command bar. On a phone it is on the bottom bar.
+2. Choose **Escalate to next level**, **Page a person / team / on-call schedule**, or **Switch escalation policy**, and pick the target.
+3. Read the preview. It shows the level (for example **Level 2 of 3 (Payments primary)**), each person who will be paged with the channels they will get, channels held back by quiet hours, and anyone who cannot be reached. If nobody would be paged, the preview says why and **Escalate** stays disabled.
+4. Select **Escalate**. The result tells you who was paged, or why nobody was: **No further escalation levels** when the policy is exhausted, **This incident has no escalation policy to advance**, or **Nobody is on call for … right now** for a schedule gap.
 
-## Open the feature
+A double click or a retried request pages once: the dialog sends one request key per confirmation.
 
-Open the current Microsoft Teams incident card in its configured service destination or war room. Confirm that the card shows **Escalate**. Its presence is capability- and phase-dependent; do not infer support from an old card.
+## Escalate from Slack or Microsoft Teams
 
-## Configure and request escalation
+- **Slack:** **Escalate** on the incident card (open or acknowledged incidents) fires the next level. `/incident page @person`, `/incident page team:<name>` and `/incident page schedule:<name>` page responders without reassigning. **More actions → Add responder** pages the person you pick; picking yourself only follows the incident.
+- **Teams:** **Escalate** on the incident card fires the next level.
 
-Use the authenticated Microsoft Teams card that exposes **Escalate**.
+Both reply with the real outcome, for example _Escalated to level 2: paged “SRE” (3 people)._ or _No further escalation levels: the escalation policy is exhausted._
 
-1. Open the incident in OpsKnight Web and note its status and the **Escalation** field in the **Details** card.
-2. In the current Microsoft Teams Adaptive Card, select **Escalate** once.
-3. If prompted, confirm the incident identity.
-4. Wait for the result before selecting the action again.
-5. Return to the incident page and refresh its timeline and notification history.
+## Escalate from the API or MCP
 
-The request acts on the incident's current escalation generation. It cannot revive work from a stale generation that was superseded by acknowledgement, snooze, suppression, resolution, or another lifecycle transition.
+`POST /api/v2/incidents/{id}/escalate` takes an optional body. With no body it fires the next level, as before.
+
+```json
+{ "target": { "type": "SCHEDULE", "scheduleId": "sch_123" } }
+```
+
+`target.type` is `NEXT_LEVEL`, `USER` (`userId`), `TEAM` (`teamId`), `SCHEDULE` (`scheduleId`) or `POLICY` (`policyId`). The response keeps its fields and adds `target`, `unacknowledged` and `message`, the outcome in one sentence. Send an `Idempotency-Key`; a retry with the same key replays the first result, and the same key with a different target is rejected with `IDEMPOTENCY_KEY_CONFLICT`.
+
+`GET /api/v2/incidents/{id}/escalation-preview?targetType=TEAM&targetId=team_123` returns who that request would page, without paging anyone. In MCP these are `incident_escalate` and `incident_escalation_preview`. `GET /api/v2/incidents/{id}/available-actions` lists `escalateIncident` while the incident is open or acknowledged.
 
 ## Verify the result
 
-Confirm all applicable outcomes:
+1. The incident timeline shows the request: _Manual escalation requested by …_ for the next level, _Paged SRE (3 people) (requested by …)_ for a page, or _Escalation policy switched from … to … by …_ for a switch.
+2. The audit log has one `incident.escalation.requested` row with the source and target.
+3. Notification history shows the pages; check their delivery status rather than assuming delivery.
+4. For a switch, the **Escalation** field shows level 1 of the new policy. An acknowledged, snoozed or suppressed incident keeps its state, and escalation restarts at level 1 of the new policy when it is open again.
 
-1. The audit record identifies who requested manual escalation and the source channel.
-2. The incident timeline includes the manual escalation request.
-3. The current step and next escalation time reflect the engine result.
-4. Resolved targets match the users, schedules, teams, or notification destinations configured on that policy step.
-5. Notification history contains the expected durable delivery operations; inspect their status rather than assuming that a created operation was delivered.
-6. No page was sent for a stale, resolved, or otherwise non-escalatable state.
+## What OpsKnight does
 
-On the incident page, the line under the **Escalation** field reads, for example, **✓ 3/3 steps ran**; select it to see each step with its target, outcome, attempts, and any error. When a step failed or needs review, that line is replaced by the **Escalation Execution Health** panel below the action bar, already open and marked **Needs review**. A failed step is not retried automatically, because a retry could page responders twice. On a phone the panel always sits below the action bar and opens by itself only when something needs review.
-
-If a step has no eligible target, the planner can advance to the next tier. That is a policy-resolution result, not proof that the provider failed.
-
-## Safe retry behavior
-
-Microsoft Teams action execution carries an idempotency context internally. A repeated Teams intent reuses the durable operation result where applicable; reusing that key for a different incident or actor is rejected.
-
-If the UI times out, inspect the canonical incident timeline, audit log, and notification operations before retrying. Repeated clicks can make the response harder to interpret even though the underlying engine protects generation and delivery boundaries.
-
-## Undo or correct an escalation
-
-An emitted page cannot be recalled. Acknowledge/resolve the incident or correct the policy/service configuration according to the real response state, notify mistakenly paged responders, and document the correction. Do not repeatedly escalate to compensate for an unknown first result.
+- **Next level** is fenced by the incident's escalation generation: if somebody acknowledges or resolves the incident while the request is running, nothing is paged.
+- **Page** writes the pages durably in the same transaction as the timeline entry and the follower records, then delivers them. A page to an acknowledged incident is still delivered; only resolving the incident cancels undelivered pages.
+- **Switch policy** pins the incident to the chosen policy the same way an automation route does, so later edits to the service's default policy do not move it back. The old run's pending jobs are retired.
 
 ## Troubleshooting
 
 ### Escalate is unavailable
 
-Confirm the incident is still **Open**, you can access it, and your role grants escalation. Teams also requires a linked responder identity and a current action card whose capability set and phase permit escalation. Web and standard Slack do not provide this action in 2.0.
+The incident is resolved, snoozed or suppressed, or you do not have escalate access to it. On Slack and Teams, your chat account must be linked to an active OpsKnight user.
 
-### The result says the incident is not escalatable
+### Nobody was paged
 
-Refresh the incident. Another responder may have acknowledged, snoozed, suppressed, or resolved it between card rendering and action execution. Respect the newer state.
+Read the preview or the reply: an exhausted policy, a schedule gap, a team with nobody else on it, or recipients with no reachable channel. Page a person or schedule directly, or switch to a policy that reaches someone.
 
-### No responder was paged
+### Undo an escalation
 
-Inspect the policy step and target-resolution result. Common causes are an empty team, no active on-call user, disabled notification method, unsupported target channel, or exhausted policy steps. Then inspect notification history for provider-specific failure.
-
-### The card still shows the old step
-
-Use the incident page as the source of truth. Teams cards are asynchronous projections and may lag a successful escalation.
-
-For an immediate manual handoff outside Teams, assign or reassign the incident to the intended user or team and verify the resulting assignee notification. Assignment changes ownership; it does not execute the next escalation-policy step.
-
-### All steps are exhausted
-
-The incident remains open but escalation shows completed or maximum step reached. Assign a response owner directly, communicate through an approved fallback channel, and repair the policy after the immediate response is safe.
+A sent page cannot be recalled. Tell the people paged by mistake, and correct the incident state (acknowledge, reassign or resolve) to match reality.
 
 ## Related guides
 
 - [Configure an escalation policy](../escalation/configure-policy.md)
 - [Acknowledge an incident](acknowledge.md)
+- [Assign an incident](assign.md)
 - [Inspect notification delivery](../notifications/inspect-delivery.md)
 - [Incident response](../../concepts/incident-response.md)
-## What OpsKnight does
-
-OpsKnight serializes the request against current incident state and escalation generation, plans the current policy step, enqueues eligible notifications, and records the result. It does not make an invalid/empty policy usable or bypass authorization.

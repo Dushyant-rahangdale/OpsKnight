@@ -133,11 +133,37 @@ Teams, Squire and the on-call shift handoff) now goes through one command. See
   suppressed and finished escalations are unchanged.
 - **Per-incident permission on the incident page.** Reassigning from the incident page now uses the
   same per-incident rule as REST v2 and bulk actions instead of the global responder role.
-- **Audit log.** Slack assignments (button, `/incident assign`, `/incident page`, the reassign
-  modal) and bulk reassigns now write `incident.reassigned` audit entries with the previous and new
+- **Audit log.** Slack assignments (button, `/incident assign`, the reassign modal) and bulk
+  reassigns now write `incident.reassigned` audit entries with the previous and new
   owner. Teams keeps its own per-action audit entry.
 - **Shift handoff emails respect email preferences.** Shift reminders and handoff digests are no
   longer emailed to people who turned email notifications off.
+
+### Manual escalation is available everywhere
+
+**Escalate** is now on the incident page (web and mobile), the Slack and Teams cards, REST v2, MCP and
+Squire, all through one command. See [Escalate an incident](../../guides/incidents/escalate.md).
+Prepare for:
+
+- **`/incident page` no longer reassigns.** It pages the person, team or on-call schedule and adds
+  them as followers; the owner stays the same. Use `/incident assign` to change the owner. The
+  Slack **Add responder** action and the Squire add-responder action now page the person too
+  (adding yourself still only follows). Anything that relied on `/incident page` changing the
+  assignee needs updating.
+- **Escalate works on acknowledged incidents.** The next level withdraws the acknowledgement and
+  pages. Slack and Teams cards show **Escalate** on acknowledged incidents, and
+  `POST /api/v2/incidents/{id}/escalate` no longer answers `INCIDENT_NOT_ESCALATABLE` for them.
+- **New escalate targets.** `POST /api/v2/incidents/{id}/escalate` and the MCP `incident_escalate`
+  tool accept an optional `target` (`NEXT_LEVEL`, `USER`, `TEAM`, `SCHEDULE`, `POLICY`); without one
+  they behave as before. The response adds `target`, `unacknowledged` and `message`.
+- **Preview.** `GET /api/v2/incidents/{id}/escalation-preview` and the MCP
+  `incident_escalation_preview` tool show who would be paged. `available-actions` now lists
+  `escalateIncident`.
+- **Switching policy pins the incident.** A switched incident keeps the chosen policy (recorded like
+  an automation route) and is not moved by later edits to the service's default policy.
+- **Replies state the outcome.** Slack and Teams answer with who was paged, or why nobody was
+  (policy exhausted, no policy, schedule gap), instead of "Escalation requested". The Teams escalate
+  action writes one `incident.escalation.requested` audit entry instead of an extra Teams one.
 
 ## Slack and Microsoft Teams ChatOps
 

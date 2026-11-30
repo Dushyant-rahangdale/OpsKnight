@@ -167,8 +167,9 @@ an ambiguous Graph result.
 
 1. Trigger a synthetic incident on the configured service.
 2. Confirm exactly one Adaptive Card reaches each mapped destination.
-3. Acknowledge, assign/escalate, add a safe note, resolve, and reopen (the
-   resolved card's **Reopen** action) from supported surfaces.
+3. Acknowledge, assign, escalate (open or acknowledged card; the reply says who was paged or
+   why nobody was), add a safe note, resolve, and reopen (the resolved card's **Reopen** action)
+   from supported surfaces.
 4. Confirm OpsKnight state, timeline actor, and every Teams card converge.
 5. Create and close a test war room when enabled; verify channel and membership
    state in both Teams and OpsKnight operations.

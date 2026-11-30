@@ -41,7 +41,7 @@ Either can happen first. During handoff, keep the acknowledgement history and ch
 
 Escalation work belongs to a generation of the incident. Lifecycle transitions increment or complete that generation so a delayed worker cannot page targets from stale state.
 
-- Open incidents execute scheduled policy escalation automatically. Capability-enabled Microsoft Teams cards can request manual escalation; Web and standard Slack do not expose that action in 2.0.
+- Open incidents execute scheduled policy escalation automatically. A person can escalate manually from the web and mobile incident page, Slack, Teams, the API, MCP or Squire: fire the next level now (from Open or Acknowledged, withdrawing the acknowledgement), page a person, team or on-call schedule without reassigning, or switch the escalation policy, which starts a new generation at level 1. See [Escalate an incident](../guides/incidents/escalate.md).
 - Acknowledgement completes active escalation work.
 - Snooze and suppression pause response paging for their respective operational reasons.
 - Unsnooze, unsuppress, unacknowledge, and reopen create a current generation with a new schedule.

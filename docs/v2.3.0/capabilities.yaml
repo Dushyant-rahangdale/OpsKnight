@@ -104,8 +104,15 @@ capabilities:
     concepts: [concepts/escalation-policies.md]
     guides: [guides/escalation/configure-policy.md, guides/incidents/escalate.md]
     reference: [reference/api/README.md]
-    tests: [tests/integration/escalation-lifecycle-invariant.test.ts]
-    sources: [src/lib/escalation]
+    tests:
+      [
+        tests/integration/escalation-lifecycle-invariant.test.ts,
+        tests/lib/escalation/authorization.test.ts,
+        tests/lib/escalation/manual-commands.test.ts,
+        tests/lib/escalation/preview.test.ts,
+        tests/unit/api-v2-escalation-commands.test.ts,
+      ]
+    sources: [src/lib/escalation, src/components/incident/detail/EscalateIncidentDialog.tsx]
     evidence: [generated/docs-evidence/current/escalation/policies.png]
     roles: [responder, administrator]
   notifications:
