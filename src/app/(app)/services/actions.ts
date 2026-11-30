@@ -765,18 +765,23 @@ export async function deleteService(serviceId: string): Promise<{ error?: string
   }
 
   // Now delete the service; subscribers who only followed it are revoked, not widened to every service.
-  const unsubscribedSubscribers = await prisma.$transaction(async tx => {
-    const revoked = await revokeSubscriptionsLosingLastSelection(tx, { serviceId });
+  const actorId = currentUser.id;
+  // The audit row commits with the delete, so a failed audit write cannot follow a completed delete.
+  await prisma.$transaction(async tx => {
+    const unsubscribedSubscribers = await revokeSubscriptionsLosingLastSelection(tx, {
+      serviceId,
+    });
     await tx.service.delete({ where: { id: serviceId } });
-    return revoked;
-  });
-
-  await logAudit({
-    action: 'service.deleted',
-    entityType: 'SERVICE',
-    entityId: serviceId,
-    actorId: currentUser.id,
-    details: { serviceId, unsubscribedSubscribers },
+    await logAudit(
+      {
+        action: 'service.deleted',
+        entityType: 'SERVICE',
+        entityId: serviceId,
+        actorId,
+        details: { serviceId, unsubscribedSubscribers },
+      },
+      tx
+    );
   });
 
   revalidatePath('/services');
