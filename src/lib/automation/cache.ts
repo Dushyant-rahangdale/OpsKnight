@@ -15,20 +15,28 @@ export type CachedCompiledVersion = CompiledSnapshot & {
 };
 // Versions are immutable once published, so the number is cached alongside the snapshot.
 const versions = new Map<string, CachedCompiledVersion>();
-function canonical(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonical);
+type KeyOrder = (a: string, b: string) => number;
+// Code-point order is the same on every Node/ICU build; localeCompare is not.
+const codePointOrder: KeyOrder = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const legacyLocaleOrder: KeyOrder = (a, b) => a.localeCompare(b);
+function canonical(value: unknown, order: KeyOrder): unknown {
+  if (Array.isArray(value)) return value.map(child => canonical(child, order));
   if (value !== null && typeof value === 'object')
     return Object.fromEntries(
       Object.entries(value)
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([key, child]) => [key, canonical(child)])
+        .sort(([a], [b]) => order(a, b))
+        .map(([key, child]) => [key, canonical(child, order)])
     );
   return value;
 }
-export const checksum = (value: unknown) =>
+const digest = (value: unknown, order: KeyOrder) =>
   createHash('sha256')
-    .update(JSON.stringify(canonical(value)))
+    .update(JSON.stringify(canonical(value, order)))
     .digest('hex');
+export const checksum = (value: unknown) => digest(value, codePointOrder);
+/** Versions published before code-point ordering carry a localeCompare-ordered checksum. */
+export const matchesChecksum = (value: unknown, expected: string) =>
+  digest(value, codePointOrder) === expected || digest(value, legacyLocaleOrder) === expected;
 export function getCachedCompiledVersion(id: string) {
   const cached = versions.get(id);
   if (cached) {
@@ -49,7 +57,8 @@ export function loadCompiledVersion(version: {
     versions.set(version.id, cached);
     return cached;
   }
-  if (checksum(version.compiledSnapshot) !== version.checksum) throw new Error('VERSION_INVALID');
+  if (!matchesChecksum(version.compiledSnapshot, version.checksum))
+    throw new Error('VERSION_INVALID');
   const compiled = version.compiledSnapshot as CompiledSnapshot;
   if (
     compiled.schemaVersion !== 1 ||
