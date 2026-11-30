@@ -45,13 +45,16 @@ export default async function IntelligenceServicesPage({
   const q = ((await searchParams)?.q ?? '').slice(0, 100);
   const [rows, noisePolicies] = await Promise.all([
     loadRows(q),
-    listNoiseControlPolicies().catch(() => []),
+    listNoiseControlPolicies().catch(() => null),
   ]);
   // A service's own noise policy wins; otherwise it follows the one for all services, or is off.
+  // A failed or cut-off (2,000 rows) noise load must never reach the editable form as 'Off': saving would
+  // publish that fabricated value as a service override.
+  const noiseKnown = noisePolicies !== null && noisePolicies.length < 2_000;
   const ownNoise = new Map(
-    noisePolicies.filter(row => row.serviceId).map(row => [row.serviceId, row])
+    (noisePolicies ?? []).filter(row => row.serviceId).map(row => [row.serviceId, row])
   );
-  const globalNoise = noisePolicies.find(row => !row.serviceId)?.mode ?? 'OFF';
+  const globalNoise = (noisePolicies ?? []).find(row => !row.serviceId)?.mode ?? 'OFF';
   const noiseModeFor = (serviceId: string) => ownNoise.get(serviceId)?.mode ?? globalNoise;
 
   return (
@@ -163,8 +166,14 @@ export default async function IntelligenceServicesPage({
                         noiseSource: ownNoise.has(row.serviceId) ? 'service' : 'global',
                         noiseRevision: ownNoise.get(row.serviceId)?.revision ?? 0,
                       }}
-                      canManage={canManage}
+                      canManage={canManage && noiseKnown}
                     />
+                    {canManage && !noiseKnown && (
+                      <p role="note" className="text-sm text-muted-foreground">
+                        Noise controls could not be loaded in full, so this form is read-only. Refresh
+                        to try again.
+                      </p>
+                    )}
                     <div className="flex flex-wrap items-center gap-2">
                       {canManage && row.source === 'service' && (
                         <ClearOverrideButton

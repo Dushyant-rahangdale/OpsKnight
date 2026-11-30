@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useId, useState } from 'react';
+import { useActionState, useId, useRef, useState } from 'react';
 import {
   deleteAiProviderAction,
   saveAiProviderAction,
@@ -207,9 +207,15 @@ type SettingsValues = {
 
 /** Extended assistant actions: turning it on asks first (ConfirmButton); turning it off never does. */
 function ExtendedActionsToggle({ defaultOn, disabled }: { defaultOn: boolean; disabled: boolean }) {
-  const [on, setOn] = useState(defaultOn);
+  const [on, setOnState] = useState(defaultOn);
+  const box = useRef<HTMLDivElement>(null);
+  // A button is not a form field: tell the form (and its unsaved-changes notice) that something changed.
+  const setOn = (next: boolean) => {
+    setOnState(next);
+    box.current?.closest('form')?.dispatchEvent(new Event('input', { bubbles: true }));
+  };
   return (
-    <div className="space-y-2">
+    <div ref={box} className="space-y-2">
       {on && <input type="hidden" name="squireExtendedActions" value="on" />}
       <p className="text-sm font-medium">
         Extended assistant actions: {on ? 'on' : 'off'}
