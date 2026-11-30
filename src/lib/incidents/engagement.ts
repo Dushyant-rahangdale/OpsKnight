@@ -1,5 +1,6 @@
 import type { IncidentUrgency } from '@prisma/client';
 import type { SupportHoursDecision } from './support-hours';
+import { AppError } from '@/lib/errors/app-error';
 
 export type IncidentEngagementDecision = {
   urgency: IncidentUrgency;
@@ -21,7 +22,12 @@ export function resolveIncidentEngagement(input: {
     input.supportHours.state === 'OUTSIDE' &&
     input.supportHours.nextSupportAt === null
   ) {
-    throw new Error('Support-hours policy has no resolvable future staffed interval');
+    // Rejected on purpose (never silently dropped); a typed error gives callers a 400 and a reason.
+    throw new AppError({
+      code: 'INCIDENT_INVALID_ARGUMENT',
+      userMessage:
+        'LOW urgency cannot be deferred: support hours have no open window ahead. Use MEDIUM or HIGH urgency, or review the support-hours exceptions.',
+    });
   }
   const trafficClass =
     input.urgency === 'HIGH' ? 'CRITICAL' : input.urgency === 'LOW' ? 'DEFERABLE' : 'STANDARD';
