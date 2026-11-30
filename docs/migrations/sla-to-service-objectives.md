@@ -28,10 +28,11 @@ logged no-op for one release.
 ## Data migration
 
 The additive migration copies only rows whose metric type is a supported generic
-objective and which do not carry legacy ACK/resolve targets. Comparator direction
-is explicit: uptime and availability use `>=`; MTTA, MTTR, and P99 latency use
-`<=`. Incident-only definitions remain in the legacy table and are never
-invented as service objectives.
+objective (uptime, availability, MTTA, or MTTR) and which do not carry legacy
+ACK/resolve targets. Comparator direction is explicit: uptime and availability
+use `>=`; MTTA and MTTR use `<=`. P99 latency definitions are not migrated and
+stay legacy-only, as do incident-only definitions; neither is invented as a
+service objective.
 
 Historical `SLASnapshot` rows remain untouched and read-only. The history API
 returns them separately with `legacy: true`; it does not reinterpret their ACK
