@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   pendingJob: null as { id: string } | null,
   scheduleJob: vi.fn(),
   requestSlackWarRoom: vi.fn(),
+  requestTeamsLegacy: vi.fn(),
 }));
 
 vi.mock('@/lib/rbac', () => ({
@@ -29,9 +30,18 @@ vi.mock('@/lib/war-room/providers/microsoft-teams/provision', () => ({
   requestMicrosoftTeamsWarRoom: vi.fn(),
 }));
 vi.mock('@/lib/war-room/engine', () => ({}));
+vi.mock('@/lib/war-room/microsoft-teams', () => ({
+  requestMicrosoftTeamsWarRoom: (...args: unknown[]) => mocks.requestTeamsLegacy(...args),
+}));
+vi.mock('@/lib/incident-collaboration/capabilities', () => ({
+  getIncidentCollaborationCapabilities: vi.fn(async () => ({
+    providers: [{ provider: 'MICROSOFT_TEAMS', canCreate: false, reason: 'Incident is resolved.' }],
+  })),
+}));
 
 import { POST as syncPost } from '@/app/api/incidents/[id]/war-rooms/[roomId]/sync/route';
 import { POST as warRoomsPost } from '@/app/api/incidents/[id]/war-rooms/route';
+import { POST as legacyTeamsPost } from '@/app/api/incidents/[id]/war-rooms/microsoft-teams/route';
 
 describe('war-room routes', () => {
   beforeEach(() => {
@@ -62,5 +72,13 @@ describe('war-room routes', () => {
     );
     expect(res.status).toBe(400);
     expect(mocks.requestSlackWarRoom).not.toHaveBeenCalled();
+  });
+
+  it('applies the capability gate on the legacy Teams war-room route', async () => {
+    const res = await legacyTeamsPost(new NextRequest('http://x', { method: 'POST' }), {
+      params: Promise.resolve({ id: 'inc-1' }),
+    });
+    expect(res.status).toBe(403);
+    expect(mocks.requestTeamsLegacy).not.toHaveBeenCalled();
   });
 });

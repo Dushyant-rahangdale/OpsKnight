@@ -8,6 +8,19 @@ export async function POST(_request: NextRequest, context: { params: Promise<{ i
   try {
     const { id } = await context.params;
     await assertCanManageWarRoom(id);
+    // Same server-side capability gate as POST /war-rooms CREATE (incident status, policy, provider).
+    const { getIncidentCollaborationCapabilities } =
+      await import('@/lib/incident-collaboration/capabilities');
+    const capabilities = await getIncidentCollaborationCapabilities({ incidentId: id });
+    const teams = capabilities.providers.find(p => p.provider === 'MICROSOFT_TEAMS');
+    if (!teams?.canCreate)
+      return jsonError(
+        new AppError({
+          code: 'INCIDENT_MODIFY_DENIED',
+          userMessage:
+            teams?.reason || 'War room creation for MICROSOFT_TEAMS is not permitted by policy.',
+        })
+      );
     const result = await requestMicrosoftTeamsWarRoom(id, {
       manual: true,
       allowNewGeneration: true,
