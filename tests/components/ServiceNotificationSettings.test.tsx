@@ -114,4 +114,18 @@ describe('ServiceNotificationSettings', () => {
     expect(await screen.findByText('Forbidden')).toBeInTheDocument();
     expect(screen.queryByText('Teams channel unlinked.')).toBeNull();
   });
+
+  it('blocks saving Slack with no channel or webhook, until a webhook URL is typed', async () => {
+    const { container } = render(<ServiceNotificationSettings {...base} />);
+    const guard = container.querySelector<HTMLInputElement>('input[aria-hidden="true"][required]');
+    expect(guard).not.toBeNull();
+    expect(guard!.checkValidity()).toBe(false);
+
+    const webhook = container.querySelector<HTMLInputElement>('input[name="slackWebhookUrl"]')!;
+    fireEvent.input(webhook, { target: { value: 'https://hooks.slack.com/services/T/B/x' } });
+
+    await waitFor(() =>
+      expect(container.querySelector('input[aria-hidden="true"][required]')).toBeNull()
+    );
+  });
 });

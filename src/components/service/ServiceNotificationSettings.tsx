@@ -188,6 +188,8 @@ export default function ServiceNotificationSettings({
   const selectRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const slackRemovalConfirmed = useRef(false);
+  const [slackWebhookTyped, setSlackWebhookTyped] = useState(false);
+  const hasSlackWebhook = slackWebhookConfigured || slackWebhookTyped;
   const [confirmSlackRemoval, setConfirmSlackRemoval] = useState(false);
 
   // Validation effect - adapted for custom select
@@ -586,18 +588,20 @@ export default function ServiceNotificationSettings({
           ref={selectRef}
           style={{ opacity: 0, height: 1, position: 'absolute' }}
           tabIndex={-1}
+          aria-hidden="true"
+          // Not readOnly: read-only inputs are barred from constraint validation, so `required`
+          // and setCustomValidity would never block a Slack save with nowhere to send.
           required={
-            channels.includes('SLACK') && existingSlackDests.length === 0 && !slackWebhookConfigured
+            channels.includes('SLACK') && existingSlackDests.length === 0 && !hasSlackWebhook
           }
           value={
             channels.includes('SLACK')
               ? existingSlackDests[0]?.channelName ||
                 existingSlackDests[0]?.channelId ||
                 selectedSlackChannel ||
-                (slackWebhookConfigured ? 'webhook' : '')
+                (hasSlackWebhook ? 'webhook' : '')
               : ''
           }
-          readOnly
           onChange={() => {}}
         />
 
@@ -1173,6 +1177,9 @@ export default function ServiceNotificationSettings({
                       <input
                         id="slackWebhookUrl"
                         name="slackWebhookUrl"
+                        onInput={event =>
+                          setSlackWebhookTyped(Boolean(event.currentTarget.value.trim()))
+                        }
                         autoComplete="off"
                         placeholder={
                           slackWebhookConfigured
