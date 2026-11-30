@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { buildScheduleBlocks, getFinalScheduleBlocks, type LayerRestrictions } from '@/lib/oncall';
 import { layerRostersQuery, toLayerRosters } from '@/lib/schedules/layer-rosters';
 import { assertCanViewSchedule } from '@/lib/rbac';
+import { isAppError } from '@/lib/errors';
 
 function escapeICalText(value: string): string {
   return value
@@ -10,6 +11,26 @@ function escapeICalText(value: string): string {
     .replace(/\r?\n/g, '\\n')
     .replace(/,/g, '\\,')
     .replace(/;/g, '\\;');
+}
+
+/** RFC 5545 §3.1: lines longer than 75 octets are folded with CRLF + one space. */
+function foldICalLine(line: string): string {
+  const parts: string[] = [];
+  let current = '';
+  let octets = 0;
+  for (const char of line) {
+    const size = Buffer.byteLength(char, 'utf8');
+    // Continuation lines start with a space, which counts toward their 75 octets.
+    if (octets + size > (parts.length === 0 ? 75 : 74)) {
+      parts.push(current);
+      current = '';
+      octets = 0;
+    }
+    current += char;
+    octets += size;
+  }
+  parts.push(current);
+  return parts.join('\r\n ');
 }
 
 function formatICalDate(date: Date): string {
@@ -23,8 +44,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { id } = await params;
   try {
     await assertCanViewSchedule(id);
-  } catch {
-    return new NextResponse('Schedule not found', { status: 404 });
+  } catch (error) {
+    // Access and existence failures stay a 404; an outage must not look like a deleted feed.
+    if (isAppError(error)) return new NextResponse('Schedule not found', { status: 404 });
+    return new NextResponse('Calendar temporarily unavailable', {
+      status: 503,
+      headers: { 'Retry-After': '60' },
+    });
   }
 
   const schedule = await prisma.onCallSchedule.findUnique({
@@ -109,6 +135,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }));
 
   const layerPriorities = new Map(schedule.layers.map(l => [l.id, l.priority ?? 0]));
+  const layerNames = new Map(schedule.layers.map(l => [l.id, l.name]));
   const scheduleBlocks = buildScheduleBlocks(
     typedLayers,
     typedOverrides,
@@ -134,10 +161,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const dtstamp = formatICalDate(now);
     const dtstart = formatICalDate(block.start);
     const dtend = formatICalDate(block.end);
-    const summary = escapeICalText(`On-Call: ${block.userName} (${block.layerName})`);
+    // Final blocks are all labelled "Final Schedule"; show the real layer and mark replacements.
+    const layerName = layerNames.get(block.layerId);
+    const layerLabel = !layerName
+      ? 'Override'
+      : block.source === 'override'
+        ? `${layerName}, override`
+        : layerName;
+    const summary = escapeICalText(`On-Call: ${block.userName} (${layerLabel})`);
     const description = [
       `Schedule: ${schedule.name}`,
-      `Layer: ${block.layerName}`,
+      `Layer: ${layerLabel}`,
       `Responder: ${block.userName}`,
       `Timezone: ${schedule.timeZone}`,
     ]
@@ -158,7 +192,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   lines.push('END:VCALENDAR');
-  const icsContent = lines.join('\r\n');
+  const icsContent = lines.map(foldICalLine).join('\r\n');
 
   return new NextResponse(icsContent, {
     status: 200,
