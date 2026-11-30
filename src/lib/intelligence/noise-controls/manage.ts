@@ -40,7 +40,7 @@ async function assertServiceExists(client: Client, serviceId: string) {
 }
 
 /** Refresh the local snapshot after a change; other processes pick it up within 30 seconds. */
-function refreshSoon() {
+export function refreshSoon() {
   void refreshPrePagingSnapshot().catch(() => undefined);
 }
 
@@ -190,11 +190,12 @@ interface PublishRequest {
  */
 async function publishPolicy(
   request: PublishRequest,
-  actor: IntelligenceActor
+  actor: IntelligenceActor,
+  externalTx?: Prisma.TransactionClient
 ): Promise<NoiseControlPolicyView> {
   const { serviceId } = request;
   const scopeKey = noiseScopeKey(serviceId);
-  const view = await prisma.$transaction(async tx => {
+  const run = async (tx: Prisma.TransactionClient) => {
     if (serviceId) await assertServiceExists(tx, serviceId);
     await lockNoiseScope(tx, scopeKey);
     const previous = await tx.noiseControlPolicy.findUnique({ where: { scopeKey } });
@@ -261,8 +262,10 @@ async function publishPolicy(
       tx
     );
     return { row, version };
-  });
-  refreshSoon();
+  };
+  const view = await (externalTx ? run(externalTx) : prisma.$transaction(run));
+  // A joined transaction has not committed yet; its caller calls refreshSoon() afterwards.
+  if (!externalTx) refreshSoon();
   return {
     scopeKey: view.row.scopeKey,
     serviceId: view.row.serviceId,
@@ -282,7 +285,8 @@ async function publishPolicy(
  */
 export async function saveNoiseControlPolicy(
   input: unknown,
-  actor: IntelligenceActor
+  actor: IntelligenceActor,
+  externalTx?: Prisma.TransactionClient
 ): Promise<NoiseControlPolicyView> {
   const parsed = parseOrThrow(noiseControlPolicyInputSchema, input);
   return publishPolicy(
@@ -295,7 +299,8 @@ export async function saveNoiseControlPolicy(
       acknowledgeReadiness: parsed.acknowledgeReadiness,
       origin: 'PUBLISH',
     },
-    actor
+    actor,
+    externalTx
   );
 }
 

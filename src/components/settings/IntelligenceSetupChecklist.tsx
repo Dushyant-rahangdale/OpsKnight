@@ -105,11 +105,11 @@ export default function IntelligenceSetupChecklist({
         {(stage === 'learning' || (stage === 'showing' && noiseWatching)) && readiness && (
           <div className="space-y-1" aria-live="polite">
             <p className="text-sm">
-              Watched{' '}
+              Learning:{' '}
               <span className="font-medium tabular-nums">
                 {readiness.shadowDecisions} of {readiness.minimumShadowDecisions}
               </span>{' '}
-              decisions in the last {readiness.windowDays} days.{' '}
+              alerts watched in the last {readiness.windowDays} days.{' '}
               {ready
                 ? 'That is enough evidence to apply noise controls.'
                 : 'Keep watching until there is enough evidence to apply noise controls.'}

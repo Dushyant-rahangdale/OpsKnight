@@ -2,6 +2,7 @@ import { logger } from '@/lib/logger';
 import { CAPABILITIES, hasCapability } from '@/lib/authorization';
 import { getCurrentAuthorizationActor } from '@/lib/rbac';
 import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
+import { askAdminsText, listIntelligenceAdminNames } from '@/lib/intelligence/settings/admins';
 import SquireLauncher from '@/components/squire/LazySquireLauncher';
 import type { MyIncidentCounts, StatusBarShift, WorkspaceHealth } from '@/lib/status-bar';
 
@@ -44,6 +45,10 @@ export default async function SquireMount({
 }) {
   const status = await loadStatus();
   if (!status) return null;
+  const askText =
+    !status.aiEnabled && !status.canManageAi
+      ? askAdminsText(await listIntelligenceAdminNames().catch(() => ({ names: [], more: false })))
+      : undefined;
   return (
     <SquireLauncher
       name={status.squireName}
@@ -52,6 +57,7 @@ export default async function SquireMount({
       aiEnabled={status.aiEnabled}
       history={status.historyEnabled ? { retentionDays: status.historyRetentionDays } : null}
       canManageAi={status.canManageAi}
+      askText={askText}
       pinBriefing
       shifts={shifts}
       counts={counts}

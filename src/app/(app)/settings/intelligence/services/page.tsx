@@ -49,10 +49,10 @@ export default async function IntelligenceServicesPage({
   ]);
   // A service's own noise policy wins; otherwise it follows the one for all services, or is off.
   const ownNoise = new Map(
-    noisePolicies.filter(row => row.serviceId).map(row => [row.serviceId, row.mode])
+    noisePolicies.filter(row => row.serviceId).map(row => [row.serviceId, row])
   );
   const globalNoise = noisePolicies.find(row => !row.serviceId)?.mode ?? 'OFF';
-  const noiseModeFor = (serviceId: string) => ownNoise.get(serviceId) ?? globalNoise;
+  const noiseModeFor = (serviceId: string) => ownNoise.get(serviceId)?.mode ?? globalNoise;
 
   return (
     <div className="space-y-6">
@@ -155,20 +155,16 @@ export default async function IntelligenceServicesPage({
                     </span>
                   </summary>
                   <div className="space-y-3 border-t border-border bg-muted/20 px-3 pb-4">
-                    <ServicePolicyForm row={row} canManage={canManage} />
-                    <p className="text-sm text-muted-foreground">
-                      Noise controls for {row.serviceName} are{' '}
-                      <span className="font-medium text-foreground">
-                        {noiseModeWord(noiseModeFor(row.serviceId)).toLowerCase()}
-                      </span>
-                      .{' '}
-                      <Link
-                        className="underline"
-                        href={`/settings/intelligence/noise-controls?service=${encodeURIComponent(row.serviceId)}`}
-                      >
-                        Change noise controls
-                      </Link>
-                    </p>
+                    <ServicePolicyForm
+                      key={`${row.serviceId}:${row.headVersion}:${ownNoise.get(row.serviceId)?.revision ?? 0}`}
+                      row={{
+                        ...row,
+                        noiseMode: noiseModeFor(row.serviceId),
+                        noiseSource: ownNoise.has(row.serviceId) ? 'service' : 'global',
+                        noiseRevision: ownNoise.get(row.serviceId)?.revision ?? 0,
+                      }}
+                      canManage={canManage}
+                    />
                     <div className="flex flex-wrap items-center gap-2">
                       {canManage && row.source === 'service' && (
                         <ClearOverrideButton

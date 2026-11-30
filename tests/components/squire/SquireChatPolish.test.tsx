@@ -317,6 +317,13 @@ describe('availability states', () => {
     expect(within(notice()).queryByRole('link')).toBeNull();
     unmount();
 
+    const named = render(
+      <SquireLauncher name="Pip" askText="Ask Ada if you would like it turned on." />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Ask Pip/ }));
+    expect(notice()).toHaveTextContent('Ask Ada if you would like it turned on.');
+    named.unmount();
+
     render(<SquireLauncher name="Pip" canManageAi />);
     fireEvent.click(screen.getByRole('button', { name: /Ask Pip/ }));
     expect(within(notice()).getByRole('link', { name: 'Turn on AI' })).toHaveAttribute(

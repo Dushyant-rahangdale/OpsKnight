@@ -72,6 +72,7 @@ export default function SquireAvailabilityNotice({
   state,
   rateLimit,
   canManageAi,
+  askText,
   canRetry,
   onRetry,
   reason = null,
@@ -82,6 +83,8 @@ export default function SquireAvailabilityNotice({
   reason?: string | null;
   /** The person may change AI settings, so the action links there instead of asking an administrator. */
   canManageAi: boolean;
+  /** "Ask Ada or Grace ..." for people who cannot manage AI; names who can turn it on. */
+  askText?: string;
   /** There is a question to ask again. */
   canRetry: boolean;
   onRetry: () => void;
@@ -115,7 +118,7 @@ export default function SquireAvailabilityNotice({
         : state === 'disabled'
           ? canManageAi
             ? 'Answers use your incident data.'
-            : 'Answers use your incident data. An administrator can turn on AI.'
+            : `Answers use your incident data. ${askText ?? 'An administrator can turn on AI.'}`
           : reason
             ? `${reason}. Answers use your incident data${canManageAi ? '' : ' until an administrator changes the AI providers'}.`
             : 'AI could not answer, so this answer uses your incident data.';
