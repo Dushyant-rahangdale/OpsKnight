@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { CAPABILITIES, hasCapability } from '@/lib/authorization';
+import { CAPABILITIES, hasCapability, isAdministratorRole } from '@/lib/authorization';
 import { getServiceRulePage } from '@/lib/runbooks/service-rule-page';
 import { getBindingReadiness, type BindingReadiness } from '@/lib/runbooks/binding-readiness';
 import {
@@ -297,7 +297,17 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
       includeActiveIncidents: true,
     }),
     calculateActorMultiServiceUptime(actor, [id], thirtyDaysAgo, now),
-    canManageService ? prisma.team.findMany({ orderBy: { name: 'asc' } }) : Promise.resolve([]),
+    canManageService
+      ? prisma.team.findMany({
+          // Offer only teams updateService accepts: a non-admin keeps the current team, or picks one of theirs.
+          where: isAdministratorRole(actor.role)
+            ? {}
+            : serviceRaw.teamId
+              ? { id: serviceRaw.teamId }
+              : { members: { some: { userId: actor.id } } },
+          orderBy: { name: 'asc' },
+        })
+      : Promise.resolve([]),
     canManageService
       ? prisma.escalationPolicy.findMany({
           where: { archivedAt: null },

@@ -75,7 +75,9 @@ describe('updateService team ownership', () => {
 
     expect(mocks.updateServiceWithAutomationPolicyGuard).toHaveBeenCalledWith(
       'svc-1',
-      expect.objectContaining({ teamId: 'team-a' })
+      expect.objectContaining({ teamId: 'team-a' }),
+      // the audit row is written inside the update transaction
+      expect.any(Function)
     );
   });
 
@@ -86,7 +88,52 @@ describe('updateService team ownership', () => {
 
     expect(mocks.updateServiceWithAutomationPolicyGuard).toHaveBeenCalledWith(
       'svc-1',
-      expect.objectContaining({ teamId: 'team-b' })
+      expect.objectContaining({ teamId: 'team-b' }),
+      // the audit row is written inside the update transaction
+      expect.any(Function)
+    );
+  });
+
+  it('leaves team and policy alone when the form omits them', async () => {
+    mocks.assertCanModifyService.mockResolvedValue({ id: 'user-1', role: 'RESPONDER' });
+    const data = form('ignored');
+    data.delete('teamId');
+    data.delete('escalationPolicyId');
+
+    await updateService('svc-1', data);
+
+    const [, changes] = mocks.updateServiceWithAutomationPolicyGuard.mock.calls[0];
+    expect(changes).not.toHaveProperty('teamId');
+    expect(changes).not.toHaveProperty('escalationPolicyId');
+  });
+
+  it('writes the audit row on the update transaction', async () => {
+    mocks.assertCanModifyService.mockResolvedValue({ id: 'admin-1', role: 'ADMIN' });
+    const tx = { marker: 'tx' };
+    mocks.updateServiceWithAutomationPolicyGuard.mockImplementation(
+      async (_id: string, _data: unknown, afterUpdate: (t: unknown) => Promise<void>) =>
+        afterUpdate(tx)
+    );
+
+    await updateService('svc-1', form('team-b'));
+
+    expect(mocks.logAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'service.updated' }),
+      tx
+    );
+  });
+
+  it('redirects to the duplicate-name notice when a concurrent save wins the name', async () => {
+    mocks.assertCanModifyService.mockResolvedValue({ id: 'admin-1', role: 'ADMIN' });
+    mocks.updateServiceWithAutomationPolicyGuard.mockRejectedValue(
+      Object.assign(new Error('Unique constraint failed'), { code: 'P2002' })
+    );
+
+    // The real redirect() throws; the mock does not, so the rethrow surfaces here.
+    await updateService('svc-1', form('team-b')).catch(() => undefined);
+
+    expect(mocks.redirect).toHaveBeenCalledWith(
+      '/services/svc-1?tab=settings&error=duplicate-service'
     );
   });
 });

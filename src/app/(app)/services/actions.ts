@@ -17,6 +17,7 @@ import { isAdministratorRole } from '@/lib/authorization';
 import { storeSlackWebhookUrl } from '@/lib/slack-webhook-secret';
 import { assertAdmin, assertCanModifyService } from '@/lib/rbac';
 import { assertServiceNameAvailable, UniqueNameConflictError } from '@/lib/unique-names';
+import { isPrismaErrorCode } from '@/lib/prisma-errors';
 import { assertJiraIssueType, assertJiraProjectKey, parseLabels } from '@/lib/jira-validation';
 import {
   isDispatchableServiceChannel,
@@ -145,8 +146,11 @@ export async function updateService(serviceId: string, formData: FormData) {
   const slaTier = formData.get('slaTier') as string;
   const teamId = formData.get('teamId') as string;
   const escalationPolicyId = formData.get('escalationPolicyId') as string;
+  // An omitted field means "unchanged", not "clear it".
+  const teamIdSent = formData.has('teamId');
+  const escalationPolicySent = formData.has('escalationPolicyId');
 
-  if (!isAdministratorRole(currentUser.role)) {
+  if (teamIdSent && !isAdministratorRole(currentUser.role)) {
     // Same rule as team service assignment: only administrators move a service between teams.
     const current = await prisma.service.findUnique({
       where: { id: serviceId },
@@ -157,7 +161,7 @@ export async function updateService(serviceId: string, formData: FormData) {
     }
   }
 
-  if (teamId && currentUser.role !== 'ADMIN') {
+  if (teamId && !isAdministratorRole(currentUser.role)) {
     const destinationMembership = await prisma.teamMember.findUnique({
       where: { userId_teamId: { teamId, userId: currentUser.id } },
       select: { id: true },
@@ -174,28 +178,33 @@ export async function updateService(serviceId: string, formData: FormData) {
   try {
     const normalizedName = await assertServiceNameAvailable(name, { excludeId: serviceId });
 
-    await updateServiceWithAutomationPolicyGuard(serviceId, {
-      name: normalizedName,
-      description,
-      region: region || null,
-      slaTier: slaTier || null,
-      teamId: teamId || null,
-      escalationPolicyId: escalationPolicyId || null,
+    const changes = {
+      ...(teamIdSent ? { teamId: teamId || null } : {}),
+      ...(escalationPolicySent ? { escalationPolicyId: escalationPolicyId || null } : {}),
       ...(defaultIncidentVisibility ? { defaultIncidentVisibility } : {}),
-    });
-
-    await logAudit({
-      action: 'service.updated',
-      entityType: 'SERVICE',
-      entityId: serviceId,
-      actorId: currentUser.id,
-      details: {
+    };
+    const actorId = currentUser.id;
+    await updateServiceWithAutomationPolicyGuard(
+      serviceId,
+      {
         name: normalizedName,
-        teamId: teamId || null,
-        escalationPolicyId: escalationPolicyId || null,
-        ...(defaultIncidentVisibility ? { defaultIncidentVisibility } : {}),
+        description,
+        region: region || null,
+        slaTier: slaTier || null,
+        ...changes,
       },
-    });
+      tx =>
+        logAudit(
+          {
+            action: 'service.updated',
+            entityType: 'SERVICE',
+            entityId: serviceId,
+            actorId,
+            details: { name: normalizedName, ...changes },
+          },
+          tx
+        )
+    );
 
     revalidatePath(`/services/${serviceId}`);
     revalidatePath(`/services/${serviceId}/settings`);
@@ -203,7 +212,8 @@ export async function updateService(serviceId: string, formData: FormData) {
     revalidatePath('/audit');
     redirect(serviceSettingsRedirect(serviceId));
   } catch (error) {
-    if (error instanceof UniqueNameConflictError) {
+    // P2002: a concurrent save took the name after the pre-check.
+    if (error instanceof UniqueNameConflictError || isPrismaErrorCode(error, 'P2002')) {
       redirect(`/services/${serviceId}?tab=settings&error=duplicate-service`);
     }
 
