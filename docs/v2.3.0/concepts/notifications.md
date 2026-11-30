@@ -32,6 +32,17 @@ and incident urgency all participate in eligibility. Provider callbacks update
 delivery evidence but cannot move the incident lifecycle. See the
 [delivery reference](../reference/notifications/) and [inspection guide](../guides/notifications/inspect-delivery).
 
+## Personal notification rules
+
+A page goes to every channel a responder has enabled, at once, unless they set
+personal notification rules. Rules are ordered steps per urgency (high, which
+also covers medium, and low): a channel and a delay of 0 to 60 minutes. Delayed
+steps are durable notifications scheduled for later, so a restart neither loses
+nor repeats them. They are dropped when the incident leaves the open state, the
+escalation is re-run or the incident is reassigned away, and a step that can
+never arrive sends the next one at once. See
+[Set your notification rules](../guides/notifications/user-preferences.md#set-your-notification-rules).
+
 ## Bundled and rolled-up pages
 
 Each user can turn on **Bundle low-urgency pages** (off by default) from the

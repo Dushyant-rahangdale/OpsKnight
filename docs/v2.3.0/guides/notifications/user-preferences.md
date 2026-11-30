@@ -17,6 +17,8 @@ verification:
       src/lib/user-notification-endpoints.ts,
       src/app/api/settings/notifications/,
       src/lib/notifications/alerts-contact.ts,
+      src/lib/notifications/rules.ts,
+      src/lib/escalation/notification-intents.ts,
     ]
 ---
 
@@ -39,6 +41,55 @@ does not contain responder preferences.
 3. Configure quiet hours or opt-out behavior deliberately.
 4. Save and confirm displayed state.
 5. Run a controlled notification/incident test.
+
+## Set your notification rules
+
+Notification rules decide how a page reaches you. Each rule is one step: a
+channel and how many minutes after the page it is sent. There is one list for
+**high urgency** (medium-urgency incidents use it too) and one for **low
+urgency**.
+
+1. On the **Notifications** tab, find **Notification rules**.
+2. Select **Use recommended** for a starting point, or **Add step** to build
+   your own. The recommended high-urgency list is push at 0 minutes, SMS at 1
+   and a phone call at 3, limited to channels you can receive on. The
+   recommended low-urgency list is email at 0.
+3. Pick a channel and a delay (0 to 60 minutes) for each step. Use the arrows to
+   reorder and the bin to remove. Each list holds up to 10 steps.
+4. Select **Save rules**.
+
+Only channels that are enabled, configured by an administrator and working for
+you can be chosen. Turn a channel on, add your phone number and use its test
+button under **Notification preferences** first. A red banner warns you when no
+high-urgency step can ring your phone (a call or SMS).
+
+How the steps run:
+
+- Steps at 0 minutes are sent when you are paged. Later steps are queued and
+  sent at their time.
+- Every pending step stops as soon as the incident is acknowledged, resolved,
+  snoozed or suppressed, when the escalation is re-run, or when the incident is
+  reassigned to someone else.
+- If a step can never arrive (a permanent provider failure, a bounced email, an
+  invalid number or an opt-out), your next step is sent straight away instead of
+  waiting for its time.
+- A step whose channel stopped working is skipped. If none of your steps can be
+  used, OpsKnight falls back to paging every enabled channel at once, so you are
+  never left with only an in-app notice.
+- If an escalation step is limited to some channels, only your steps on those
+  channels run. When none of your steps match, all of them run.
+- Quiet hours still hold back low-urgency steps that would ring inside your
+  quiet window. High-urgency steps always ring.
+
+With no steps in a list, nothing changes: every enabled channel is paged at once,
+as in earlier releases. Removing all steps returns to that behaviour.
+
+API clients and the MCP server can read and replace your own rules with
+`GET` and `PUT /api/v2/users/me/notification-rules` (MCP tools
+`my_notification_rules` and `my_notification_rules_update`). Updates need the
+`notification-preferences:write` scope, an `If-Match` revision and an
+`Idempotency-Key`. Each change is recorded in the audit log as
+`user.notification_rules.updated`.
 
 ## Make sure pages wake you up
 

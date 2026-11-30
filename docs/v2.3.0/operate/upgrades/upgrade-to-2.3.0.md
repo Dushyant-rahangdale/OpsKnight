@@ -69,6 +69,13 @@ general [upgrade runbook](./upgrade), and keep the [rollback runbook](./rollback
   The migration `20261211110000_oncall_alerts_contact_hash` adds one nullable `User` column.
   `/api/alerts-contact` is reachable without a session only with a 10-minute signed link. See
   [Configure responder notification preferences](../../guides/notifications/user-preferences.md#make-sure-pages-wake-you-up).
+- **Personal notification rules.** Responders can order their paging channels per urgency, for
+  example push at once, SMS after 2 minutes and a call after 5. Later steps stop when the incident
+  is acknowledged, resolved, snoozed, re-escalated or reassigned, and a permanently failed step
+  sends the next one at once. Nothing changes for anyone who has not set rules. The migration
+  `20261212100000_user_notification_rules` only adds the `UserNotificationRule` table. New API
+  operations: `GET`/`PUT /api/v2/users/me/notification-rules`. See
+  [Configure responder notification preferences](../../guides/notifications/user-preferences.md#set-your-notification-rules).
 
 ## Behaviour changes to prepare for
 
