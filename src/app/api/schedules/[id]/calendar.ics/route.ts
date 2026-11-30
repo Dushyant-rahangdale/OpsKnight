@@ -33,6 +33,8 @@ function foldICalLine(line: string): string {
   return parts.join('\r\n ');
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 function formatICalDate(date: Date): string {
   return date
     .toISOString()
@@ -52,6 +54,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       headers: { 'Retry-After': '60' },
     });
   }
+
+  const now = new Date();
+  const rangeStart = new Date(now.getTime() - 7 * DAY_MS); // 7 days past
+  const rangeEnd = new Date(now.getTime() + 30 * DAY_MS); // 30 days future
+  // Blocks are computed from further back so one crossing rangeStart keeps its real start, and
+  // with it a stable UID; otherwise each fetch clamps it to a new instant and re-imports duplicate it.
+  const computeStart = new Date(rangeStart.getTime() - 30 * DAY_MS);
 
   const schedule = await prisma.onCallSchedule.findUnique({
     where: { id },
@@ -75,7 +84,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         },
       },
       overrides: {
-        where: { user: { status: 'ACTIVE' } },
+        where: {
+          user: { status: 'ACTIVE' },
+          start: { lt: rangeEnd },
+          end: { gt: computeStart },
+        },
         include: {
           user: {
             select: {
@@ -92,10 +105,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!schedule) {
     return new NextResponse('Schedule not found', { status: 404 });
   }
-
-  const now = new Date();
-  const rangeStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000); // 7 days past
-  const rangeEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000); // 30 days future
 
   const typedLayers = schedule.layers.map(layer => ({
     id: layer.id,
@@ -139,11 +148,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const scheduleBlocks = buildScheduleBlocks(
     typedLayers,
     typedOverrides,
-    rangeStart,
+    computeStart,
     rangeEnd,
     schedule.timeZone
   );
-  const effectiveBlocks = getFinalScheduleBlocks(scheduleBlocks, layerPriorities);
+  const effectiveBlocks = getFinalScheduleBlocks(scheduleBlocks, layerPriorities).filter(
+    block => block.end > rangeStart
+  );
 
   // Build RFC 5545 iCalendar content
   const lines: string[] = [
