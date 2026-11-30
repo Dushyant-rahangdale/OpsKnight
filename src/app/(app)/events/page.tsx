@@ -39,14 +39,17 @@ export default async function EventLogsPage({ searchParams }: EventLogsPageProps
   const userTimeZone = getUserTimeZone(user ?? undefined);
 
   const filters: Prisma.IncidentEventWhereInput[] = [];
+  // Keyed by service id so saved links survive a rename.
   if (service) {
-    filters.push({ incident: { service: { name: service } } });
+    filters.push({ incident: { serviceId: service } });
   }
   if (search) {
+    // The table shows incidents as "#ABCDE"; a pasted "#" must still match the id.
+    const idSearch = search.replace(/^#/, '');
     filters.push({
       OR: [
         { message: { contains: search, mode: 'insensitive' } },
-        { incidentId: { contains: search, mode: 'insensitive' } },
+        { incidentId: { contains: idSearch, mode: 'insensitive' } },
         { incident: { title: { contains: search, mode: 'insensitive' } } },
         { incident: { service: { name: { contains: search, mode: 'insensitive' } } } },
       ],
@@ -56,7 +59,7 @@ export default async function EventLogsPage({ searchParams }: EventLogsPageProps
 
   const [totalEvents, services] = await Promise.all([
     prisma.incidentEvent.count({ where }),
-    prisma.service.findMany({ select: { name: true }, orderBy: { name: 'asc' } }),
+    prisma.service.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
   ]);
 
   const pagination = calculatePaginationBounds({
@@ -111,7 +114,7 @@ export default async function EventLogsPage({ searchParams }: EventLogsPageProps
         userTimeZone={userTimeZone}
         currentSearch={search}
         currentService={service}
-        serviceNames={services.map(item => item.name)}
+        services={services}
         page={page}
         totalCount={totalEvents}
         pageSize={pageSize}

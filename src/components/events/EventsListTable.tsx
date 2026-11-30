@@ -55,7 +55,7 @@ export type EventsListTableProps = {
   userTimeZone: string;
   currentSearch?: string;
   currentService?: string;
-  serviceNames: string[];
+  services: Array<{ id: string; name: string }>;
   page: number;
   pageSize: number;
   totalCount: number;
@@ -66,7 +66,7 @@ export default function EventsListTable({
   userTimeZone,
   currentSearch = '',
   currentService = '',
-  serviceNames,
+  services,
   page,
   pageSize,
   totalCount,
@@ -125,7 +125,7 @@ export default function EventsListTable({
         hasActiveFilters={hasActiveFilters}
         onClearAll={handleResetFilters}
         filters={
-          serviceNames.length > 0 ? (
+          services.length > 0 ? (
             <FilterField label="Service" htmlFor="events-filter-service">
               <Select
                 value={currentService || 'ALL'}
@@ -136,9 +136,9 @@ export default function EventsListTable({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">All services</SelectItem>
-                  {serviceNames.map(svc => (
-                    <SelectItem key={svc} value={svc}>
-                      {svc}
+                  {services.map(svc => (
+                    <SelectItem key={svc.id} value={svc.id}>
+                      {svc.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
