@@ -22,7 +22,10 @@ describe('Event Logs filters', () => {
     const where = vi.mocked(prisma.incidentEvent.count).mock.calls[0][0]!.where as {
       AND: Array<Record<string, unknown>>;
     };
-    expect(where.AND[0]).toEqual({ incident: { serviceId: 'svc_1' } });
+    // A legacy link carrying the service name still matches.
+    expect(where.AND[0]).toEqual({
+      incident: { OR: [{ serviceId: 'svc_1' }, { service: { name: 'svc_1' } }] },
+    });
     expect(JSON.stringify(where.AND[1])).toContain('{"incidentId":{"contains":"ABCDE"');
   });
 });
