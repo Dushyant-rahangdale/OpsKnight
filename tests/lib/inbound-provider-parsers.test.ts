@@ -9,6 +9,7 @@ import { transformSentryToEvent } from '@/lib/integrations/sentry';
 import { transformNewRelicToEvent, type NewRelicEvent } from '@/lib/integrations/newrelic';
 import {
   AzureAlertSchema,
+  DatadogEventSchema,
   GoogleCloudMonitoringSchema,
   NewRelicEventSchema,
   SentryEventSchema,
@@ -247,6 +248,20 @@ describe('gen-1 provider parsing', () => {
       message: message('OpsKnightDemoAlert', 'Resolved'),
     });
     expect(resolved).toMatchObject({ event_action: 'resolve', dedup_key: firing.dedup_key });
+  });
+
+  it('Datadog accepts quoted $DATE and comma-separated $TAGS from custom templates', () => {
+    const result = validatePayload(DatadogEventSchema, {
+      title: 'CPU high',
+      date_happened: '1767225600',
+      tags: 'env:prod, service:api',
+    });
+    expect(result.success).toBe(true);
+    expect(result.success && result.data).toMatchObject({
+      date_happened: 1767225600,
+      tags: ['env:prod', 'service:api'],
+    });
+    expect(validatePayload(DatadogEventSchema, { date_happened: 'soon' }).success).toBe(false);
   });
 
   it('Datadog $ALERT_TRANSITION Recovered and multi-alert titles resolve the same key', () => {
