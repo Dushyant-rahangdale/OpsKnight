@@ -6,9 +6,21 @@ import { getAuthOptions } from '@/lib/auth';
 import { getServerSession } from 'next-auth';
 import { withRequestContext } from '@/lib/logger';
 import { timingSafeEqual } from 'crypto';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { activeIncidentStatuses } from '@/lib/incident-status';
 import { OperationalMetricSnapshot } from '@/lib/metrics/operational/registry';
 import { getRunbookWorkerEvidence } from '@/lib/runbooks/worker-heartbeats';
+import { CHECK_ORDER } from '@/lib/admin-health';
+
+const HEALTH_SEVERITY: Record<string, number> = {
+  healthy: 0,
+  unknown: 1,
+  degraded: 2,
+  unhealthy: 3,
+};
+// Sampled continuously from module load; each scrape reports and resets the window.
+const eventLoopDelay = monitorEventLoopDelay({ resolution: 20 });
+eventLoopDelay.enable();
 
 type MetricsSnapshot = {
   ingestion: Awaited<ReturnType<typeof collectIngestionQueueMetrics>> | null;
@@ -26,6 +38,20 @@ type MetricsSnapshot = {
     oldestPendingAgeSeconds: number | null;
   }> | null;
   incidentCount: number | null;
+  incidentBreakdown: Array<{ status: string; urgency: string; count: number }> | null;
+  incidentResponse: {
+    opened: number;
+    ackP50: number | null;
+    ackP95: number | null;
+    resolveP50: number | null;
+    resolveP95: number | null;
+  } | null;
+  notificationOutcomes: Array<{ channel: string; status: string; count: number }> | null;
+  /** undefined = could not read; null = nothing recorded yet. */
+  healthSample:
+    | { at: Date; overall: string; scorePercent: number; failingCheckIds: string[] }
+    | null
+    | undefined;
   activeUsers: number | null;
   providerFeedback: { pending: number; retried: number; quarantined: number } | null;
   notificationBacklog: { count: number; oldestAt: Date | null } | null;
@@ -121,6 +147,11 @@ async function collectMetricsCached(): Promise<MetricsSnapshot> {
       runbookWorkers,
       automationJobs,
       ingestion,
+      _collaboration,
+      incidentBreakdown,
+      incidentResponse,
+      notificationOutcomes,
+      healthSample,
     ] = await Promise.allSettled([
       collectWithTimeout('jobs', DB_COLLECTOR_TIMEOUT_MS, () =>
         prisma.backgroundJob.groupBy({ by: ['status'], _count: { id: true } })
@@ -303,6 +334,54 @@ async function collectMetricsCached(): Promise<MetricsSnapshot> {
         await collectIncidentCollaborationMetricsFromDB();
         return true;
       }),
+      collectWithTimeout('incident-breakdown', DB_COLLECTOR_TIMEOUT_MS, () =>
+        prisma.incident.groupBy({
+          by: ['status', 'urgency'],
+          where: { status: { in: activeIncidentStatuses() } },
+          _count: { id: true },
+        })
+      ),
+      // Response times for incidents opened in the last 24h ([createdAt] index), as quantile gauges.
+      collectWithTimeout(
+        'incident-response',
+        DB_COLLECTOR_TIMEOUT_MS,
+        () =>
+          prisma.$queryRaw<
+            Array<{
+              opened: number;
+              ackP50: number | null;
+              ackP95: number | null;
+              resolveP50: number | null;
+              resolveP95: number | null;
+            }>
+          >`
+        SELECT COUNT(*)::int AS opened,
+          percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM ("acknowledgedAt" - "createdAt")))
+            FILTER (WHERE "acknowledgedAt" IS NOT NULL)::double precision AS "ackP50",
+          percentile_cont(0.95) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM ("acknowledgedAt" - "createdAt")))
+            FILTER (WHERE "acknowledgedAt" IS NOT NULL)::double precision AS "ackP95",
+          percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM ("resolvedAt" - "createdAt")))
+            FILTER (WHERE "resolvedAt" IS NOT NULL)::double precision AS "resolveP50",
+          percentile_cont(0.95) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM ("resolvedAt" - "createdAt")))
+            FILTER (WHERE "resolvedAt" IS NOT NULL)::double precision AS "resolveP95"
+        FROM "Incident"
+        WHERE "createdAt" >= NOW() - INTERVAL '24 hours'
+      `
+      ),
+      collectWithTimeout('notification-outcomes', DB_COLLECTOR_TIMEOUT_MS, () =>
+        prisma.notification.groupBy({
+          by: ['channel', 'status'],
+          where: { createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
+          _count: { id: true },
+        })
+      ),
+      // The scheduler records one System Health verdict every 5 minutes; cheap and cluster-wide.
+      collectWithTimeout('health-sample', DB_COLLECTOR_TIMEOUT_MS, () =>
+        prisma.systemHealthSample.findFirst({
+          orderBy: { at: 'desc' },
+          select: { at: true, overall: true, scorePercent: true, failingCheckIds: true },
+        })
+      ),
     ]);
     const value: MetricsSnapshot = {
       ingestion: ingestion.status === 'fulfilled' ? ingestion.value : null,
@@ -321,7 +400,30 @@ async function collectMetricsCached(): Promise<MetricsSnapshot> {
       activeUsers: users.status === 'fulfilled' ? users.value : null,
       notificationBacklog: notifications.status === 'fulfilled' ? notifications.value : null,
       escalationBacklog: escalations.status === 'fulfilled' ? escalations.value : null,
-      rollupUpdatedAt: rollup.status === 'fulfilled' ? rollup.value?.updatedAt : undefined,
+      // No rollup yet (fresh install) is null, not a failed collector.
+      rollupUpdatedAt:
+        rollup.status === 'fulfilled' ? (rollup.value?.updatedAt ?? null) : undefined,
+      incidentBreakdown:
+        incidentBreakdown.status === 'fulfilled'
+          ? incidentBreakdown.value.map(row => ({
+              status: row.status,
+              urgency: row.urgency,
+              count: row._count.id,
+            }))
+          : null,
+      incidentResponse:
+        incidentResponse.status === 'fulfilled' && incidentResponse.value[0]
+          ? incidentResponse.value[0]
+          : null,
+      notificationOutcomes:
+        notificationOutcomes.status === 'fulfilled'
+          ? notificationOutcomes.value.map(row => ({
+              channel: row.channel,
+              status: row.status,
+              count: row._count.id,
+            }))
+          : null,
+      healthSample: healthSample.status === 'fulfilled' ? healthSample.value : undefined,
       integrationControlPlane:
         controlPlane.status === 'fulfilled'
           ? controlPlane.value.map(row => ({ ...row, count: Number(row.count) }))
@@ -402,7 +504,11 @@ async function collectMetricsCached(): Promise<MetricsSnapshot> {
       value.runbookArtifactStorage === null ||
       value.runbookOldestPendingAt === undefined ||
       value.runbookCircuitsOpen === null ||
-      value.runbookWorkers === null;
+      value.runbookWorkers === null ||
+      value.incidentBreakdown === null ||
+      value.incidentResponse === null ||
+      value.notificationOutcomes === null ||
+      value.healthSample === undefined;
     // A JS timeout cannot cancel every Prisma operation. Back off degraded
     // collectors so repeated scrapes cannot create an unbounded query storm.
     metricsCache = { value, expiresAt: Date.now() + (degraded ? 60_000 : 10_000) };
@@ -614,6 +720,59 @@ async function getMetrics(req: Request) {
     );
   }
 
+  if (snapshot.incidentBreakdown) {
+    for (const row of snapshot.incidentBreakdown)
+      metrics.set('opsknight_incidents_open', row.count, {
+        status: row.status.toLowerCase(),
+        urgency: row.urgency.toLowerCase(),
+      });
+  }
+  if (snapshot.incidentResponse) {
+    const response = snapshot.incidentResponse;
+    metrics.set('opsknight_incidents_opened_last_24h', response.opened);
+    for (const [quantile, ack, resolve] of [
+      ['0.5', response.ackP50, response.resolveP50],
+      ['0.95', response.ackP95, response.resolveP95],
+    ] as const) {
+      if (ack !== null)
+        metrics.set('opsknight_incident_time_to_acknowledge_seconds', ack, { quantile });
+      if (resolve !== null)
+        metrics.set('opsknight_incident_time_to_resolve_seconds', resolve, { quantile });
+    }
+  }
+  if (snapshot.notificationOutcomes) {
+    for (const row of snapshot.notificationOutcomes)
+      metrics.set('opsknight_notifications_last_24h', row.count, {
+        channel: row.channel.toLowerCase(),
+        status: row.status.toLowerCase(),
+      });
+  }
+  if (snapshot.healthSample) {
+    const sample = snapshot.healthSample;
+    metrics.set('opsknight_health_status', HEALTH_SEVERITY[sample.overall] ?? 1);
+    metrics.set('opsknight_health_score_percent', sample.scorePercent);
+    metrics.set('opsknight_health_sample_age_seconds', ageSeconds(sample.at));
+    for (const check of CHECK_ORDER)
+      metrics.set(
+        'opsknight_health_check_failing',
+        Number(sample.failingCheckIds.includes(check)),
+        {
+          check,
+        }
+      );
+  }
+  const memory = process.memoryUsage();
+  metrics.set('opsknight_process_resident_memory_bytes', memory.rss);
+  metrics.set('opsknight_process_heap_used_bytes', memory.heapUsed);
+  metrics.set('opsknight_process_uptime_seconds', process.uptime());
+  if (eventLoopDelay.count > 0) {
+    metrics.set(
+      'opsknight_process_event_loop_lag_p99_seconds',
+      eventLoopDelay.percentile(99) / 1e9
+    );
+    eventLoopDelay.reset();
+  }
+
   const collectionErrors =
     Number(snapshot.ingestion === null) +
     Number(snapshot.automationJobs === null) +
@@ -636,7 +795,11 @@ async function getMetrics(req: Request) {
     Number(snapshot.runbookArtifactStorage === null) +
     Number(snapshot.runbookOldestPendingAt === undefined) +
     Number(snapshot.runbookCircuitsOpen === null) +
-    Number(snapshot.runbookWorkers === null);
+    Number(snapshot.runbookWorkers === null) +
+    Number(snapshot.incidentBreakdown === null) +
+    Number(snapshot.incidentResponse === null) +
+    Number(snapshot.notificationOutcomes === null) +
+    Number(snapshot.healthSample === undefined);
   metrics.set('opsknight_metrics_collection_errors', collectionErrors);
   metrics.set('opsknight_metrics_cache_hits_total', metricsCacheHits);
   metrics.set('opsknight_metrics_cache_misses_total', metricsCacheMisses);

@@ -1187,6 +1187,15 @@ export default async function middleware(req: NextRequest) {
     return redirectResponse;
   }
 
+  // Conventional Prometheus path; the API route does its own token/admin authorization.
+  if (pathname === '/metrics') {
+    const metricsResponse = NextResponse.rewrite(new URL('/api/metrics', req.url), {
+      request: { headers: forwardedHeaders },
+    });
+    metricsResponse.headers.set('x-request-id', requestId);
+    return metricsResponse;
+  }
+
   if (pathname.startsWith('/api')) {
     const originAllowed = origin && CORS_ALLOWED_ORIGINS.includes(origin);
     if (originAllowed) {

@@ -3684,6 +3684,19 @@ model CronSchedulerState {
   @@map("cron_scheduler_state")
 }
 
+/// One System Health verdict per scheduler sample (every 5 minutes); kept 7 days for the history ribbon.
+model SystemHealthSample {
+  id              String   @id @default(cuid())
+  at              DateTime @default(now())
+  /// healthy | degraded | unhealthy | unknown
+  overall         String
+  scorePercent    Float
+  /// Ids of required checks that were not passing when the sample was taken.
+  failingCheckIds String[] @default([])
+
+  @@index([at])
+}
+
 model Dashboard {
   id          String              @id @default(cuid())
   revision    Int                 @default(1)

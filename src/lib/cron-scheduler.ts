@@ -48,6 +48,7 @@ let lastJobCleanup = 0;
 let lastSessionCleanup = 0;
 let lastInboundDeliveryCleanup = 0;
 let lastSlackWebhookReencrypt = 0;
+let lastHealthSample = 0;
 let schedulerProfile: SchedulerProfile = 'full';
 let activeLeaseEpoch: number | null = null;
 
@@ -813,6 +814,15 @@ async function runOnce() {
             return converted;
           })
         : null;
+    // System Health history: one recorded verdict every 5 minutes, so past hours show what was true.
+    const healthSampled = await maintenanceStep('System health sample', async () => {
+      const { collectAdminHealth, recordHealthSample, HEALTH_SAMPLE_INTERVAL_MS } =
+        await import('./admin-health');
+      if (Date.now() - lastHealthSample < HEALTH_SAMPLE_INTERVAL_MS) return false;
+      lastHealthSample = Date.now();
+      await recordHealthSample(await collectAdminHealth({ force: true }));
+      return true;
+    });
     const rateLimitCleanup = await maintenanceStep('Rate limit cleanup', cleanupExpiredRateLimits);
     // MCP maintenance failure must not block incident-response maintenance; it logs and counts
     // its own failures.
@@ -868,6 +878,7 @@ async function runOnce() {
       sessionCleanup,
       inboundDeliveryCleanup,
       slackWebhookEncryption,
+      healthSampled,
       rateLimitCleanup,
       notificationCapacityCleanup,
       privacyExportArtifactsExpired,

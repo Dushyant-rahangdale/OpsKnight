@@ -195,7 +195,7 @@ export default function SystemHealthCenter({ initialReport }: Props) {
     refreshInFlight.current = true;
     startTransition(async () => {
       try {
-        const { report: freshReport } = await refreshAdminHealthAction();
+        const { report: freshReport } = await refreshAdminHealthAction({ live });
         setReport(freshReport);
         setLastRefreshedAt(new Date(freshReport.generatedAt));
         setRefreshError(null);
@@ -224,13 +224,17 @@ export default function SystemHealthCenter({ initialReport }: Props) {
     try {
       const { check: updatedCheck, report: freshReport } =
         await refreshSingleHealthCheckAction(checkId);
+      // Apply the fresh report even when the check is gone, so the page never shows stale cards.
+      setReport(freshReport);
+      setLastRefreshedAt(new Date(freshReport.generatedAt));
+      setRefreshError(null);
+      lastOverall.current = freshReport.overall;
       if (updatedCheck) {
-        setReport(freshReport);
-        setLastRefreshedAt(new Date(freshReport.generatedAt));
-        setRefreshError(null);
-        lastOverall.current = freshReport.overall;
         setInspectingCheck(previous => (previous?.id === checkId ? updatedCheck : previous));
         toast.success(`"${updatedCheck.label}" re-tested`);
+      } else {
+        setInspectingCheck(previous => (previous?.id === checkId ? null : previous));
+        toast.error('This check was not part of the latest run; see the overall status for why.');
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to re-test signal');
@@ -468,7 +472,11 @@ export default function SystemHealthCenter({ initialReport }: Props) {
       />
 
       {/* 24-Hour Diagnostic History Sparkline (Service Health Trend) */}
-      <HealthHistoryRibbon history={report.history} overall={report.overall} />
+      <HealthHistoryRibbon
+        history={report.history}
+        history7d={report.history7d}
+        checks={report.checks}
+      />
 
       <OperationalBrief checks={report.checks} />
 
@@ -684,15 +692,41 @@ export function formatHistoryHour(timestamp: string, timeZone?: string): string 
 /**
  * 24-Hour Diagnostic History Ribbon (Service Health Trend)
  */
+/** Day-bucket start in the viewer's time zone. */
+function formatHistoryDay(timestamp: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date(timestamp));
+}
+
 function HealthHistoryRibbon({
-  history,
-  overall: _overall,
+  history: hourly,
+  history7d,
+  checks,
 }: {
   history?: HealthHistorySample[];
-  overall: HealthLevel;
+  history7d?: HealthHistorySample[];
+  checks: AdminHealthCheck[];
 }) {
   const isClient = useIsClient();
+  const [range, setRange] = useState<'24h' | '7d'>('24h');
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const history = range === '7d' && history7d?.length ? history7d : hourly;
   if (!history || history.length === 0) return null;
+  const isWeek = range === '7d' && history === history7d;
+  const periodLabel = (sample: HealthHistorySample) =>
+    !isClient
+      ? sample.hourLabel
+      : isWeek
+        ? formatHistoryDay(sample.timestamp)
+        : formatHistoryHour(sample.timestamp);
+  const selected = selectedIndex === null ? null : (history.at(selectedIndex) ?? null);
+  const checkLabel = (id: string) => checks.find(check => check.id === id)?.label ?? id;
 
   // A bar whose evidence could not be read says "unknown"; it carries no score to average.
   const scored = history.filter(sample => sample.status !== 'unknown');
@@ -730,11 +764,38 @@ function HealthHistoryRibbon({
         <div className="flex items-center gap-2">
           <Activity className="h-3.5 w-3.5 text-muted-foreground" />
           <span className="font-semibold text-foreground text-xs tracking-tight">
-            24-Hour Recorded Signal Trend
+            {isWeek ? '7-Day' : '24-Hour'} Recorded Signal Trend
           </span>
           <span className={cn('text-2xs font-mono font-semibold', percentColorClass)}>
             • {uptimePercent === null ? 'No signal score' : `${uptimePercent}% Signal Score`}
           </span>
+        </div>
+        <div className="flex items-center gap-2.5 text-2xs text-muted-foreground font-mono">
+          {history7d && history7d.length > 0 && (
+            <div
+              role="group"
+              aria-label="History range"
+              className="flex rounded-md border border-border"
+            >
+              {(['24h', '7d'] as const).map(option => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={range === option}
+                  onClick={() => {
+                    setRange(option);
+                    setSelectedIndex(null);
+                  }}
+                  className={cn(
+                    'px-1.5 py-0.5 font-mono text-2xs',
+                    range === option ? 'bg-muted text-foreground' : 'text-muted-foreground'
+                  )}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div className="hidden sm:flex items-center gap-2.5 text-2xs text-muted-foreground font-mono">
           <span className="flex items-center gap-1">
@@ -785,10 +846,15 @@ function HealthHistoryRibbon({
 
           return (
             <div key={idx} className="group relative flex-1 h-full min-w-0">
-              <div
+              <button
+                type="button"
+                aria-label={`${periodLabel(sample)}: ${statusLabel}`}
+                aria-pressed={selectedIndex === idx}
+                onClick={() => setSelectedIndex(previous => (previous === idx ? null : idx))}
                 className={cn(
-                  'h-3.5 w-full rounded-sm transition-all cursor-pointer hover:opacity-75',
-                  colorClass
+                  'block h-3.5 w-full rounded-sm transition-all cursor-pointer hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  colorClass,
+                  selectedIndex === idx && 'ring-2 ring-ring ring-offset-1 ring-offset-background'
                 )}
               />
               {/* Floating Tooltip with smart edge clamping */}
@@ -800,7 +866,7 @@ function HealthHistoryRibbon({
               >
                 <div className="rounded-md border border-border bg-popover px-2.5 py-1 text-2xs font-mono font-medium text-popover-foreground shadow-md whitespace-nowrap">
                   <div className="flex items-center gap-1.5">
-                    <span>{isClient ? formatHistoryHour(sample.timestamp) : sample.hourLabel}</span>
+                    <span>{periodLabel(sample)}</span>
                     <span className="text-muted-foreground">•</span>
                     <span
                       className={
@@ -839,13 +905,40 @@ function HealthHistoryRibbon({
 
       {/* Axis markers */}
       <div className="flex items-center justify-between pt-1.5 text-2xs text-muted-foreground font-mono">
-        <span>24 hours ago</span>
-        <span className="hidden sm:inline text-muted-foreground/60">12 hours ago</span>
+        <span>{isWeek ? '7 days ago' : '24 hours ago'}</span>
+        <span className="hidden sm:inline text-muted-foreground/60">
+          {isWeek ? '3 days ago' : '12 hours ago'}
+        </span>
         <span>Now</span>
       </div>
+      {selected && (
+        <div
+          aria-live="polite"
+          className="mt-2 rounded-md border border-border bg-background/60 p-2 text-2xs"
+        >
+          <p className="font-semibold text-foreground">
+            {periodLabel(selected)} · {statusMap[selected.status] || 'Unknown'}
+            {selected.status !== 'unknown' && ` (${selected.scorePercent}%)`}
+            {selected.estimated && (
+              <span className="ml-1 font-normal text-muted-foreground">
+                · estimated from failure counts
+              </span>
+            )}
+          </p>
+          {selected.reason && <p className="pt-0.5 text-muted-foreground">{selected.reason}</p>}
+          {selected.issues && selected.issues.length > 0 && (
+            <ul className="mt-1 list-disc pl-4 text-muted-foreground">
+              {selected.issues.map(id => (
+                <li key={id}>{checkLabel(id)}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       <p className="pt-2 text-2xs leading-relaxed text-muted-foreground">
-        Derived from recorded incidents and durable delivery/job failures. This is diagnostic
-        context, not an uptime SLO or proof that unobserved periods were available.
+        Recorded from the scheduler&apos;s health check every 5 minutes; select a bar for what was
+        not passing. Hours before recording started are estimated from job and delivery failures.
+        This is diagnostic context, not an uptime SLO.
       </p>
     </div>
   );
@@ -872,10 +965,17 @@ function HealthCheckCard({
   const CategoryIcon = categoryMeta?.icon || Activity;
 
   const copyCommand = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    toast.success('Command copied to clipboard');
-    setTimeout(() => setCopied(false), 2000);
+    // The Clipboard API rejects on plain HTTP or a denied permission; never claim a copy that failed.
+    navigator.clipboard
+      .writeText(text)
+      .then(() => {
+        setCopied(true);
+        toast.success('Command copied to clipboard');
+        setTimeout(() => setCopied(false), 2000);
+      })
+      .catch(() =>
+        toast.error('Could not copy to the clipboard; select the text and copy it manually.')
+      );
   };
 
   const telemetry = check.telemetry;
@@ -1259,10 +1359,17 @@ function DiagnosticInspectorModal({
   }, [check]);
 
   const copyPayload = () => {
-    navigator.clipboard.writeText(rawJson);
-    setCopied(true);
-    toast.success('Technical payload copied to clipboard');
-    setTimeout(() => setCopied(false), 2000);
+    // The Clipboard API rejects on plain HTTP or a denied permission; never claim a copy that failed.
+    navigator.clipboard
+      .writeText(rawJson)
+      .then(() => {
+        setCopied(true);
+        toast.success('Technical payload copied to clipboard');
+        setTimeout(() => setCopied(false), 2000);
+      })
+      .catch(() =>
+        toast.error('Could not copy to the clipboard; select the text and copy it manually.')
+      );
   };
 
   const config = STATUS_CONFIG[check.status];

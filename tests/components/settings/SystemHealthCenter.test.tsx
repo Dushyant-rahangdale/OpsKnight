@@ -386,6 +386,69 @@ describe('SystemHealthCenter', () => {
     await waitFor(() => {
       expect(refreshAdminHealthAction).toHaveBeenCalledTimes(1);
     });
+    expect(refreshAdminHealthAction).toHaveBeenCalledWith({ live: false });
+  });
+
+  it('applies the fresh report and says so when a re-tested check is missing from it', async () => {
+    const { refreshSingleHealthCheckAction } = await import('@/app/(app)/settings/system/actions');
+    vi.mocked(refreshSingleHealthCheckAction).mockResolvedValue({
+      check: null,
+      report: {
+        ...mockReport,
+        overall: 'unhealthy',
+        checks: mockReport.checks.filter(check => check.id !== 'database-capacity'),
+      },
+    });
+
+    render(<SystemHealthCenter initialReport={mockReport} />);
+    fireEvent.click(screen.getByRole('button', { name: /re-test database capacity/i }));
+
+    await waitFor(() => {
+      expect(notify.error).toHaveBeenCalledWith(
+        expect.stringContaining('not part of the latest run')
+      );
+      expect(screen.queryByText('Database capacity')).not.toBeInTheDocument();
+    });
+  });
+
+  it('switches to the 7-day view and lists what was not passing for a selected bar', () => {
+    render(
+      <SystemHealthCenter
+        initialReport={{
+          ...mockReport,
+          history7d: Array.from({ length: 7 }, (_, day) => ({
+            timestamp: new Date(Date.UTC(2026, 8, day + 1)).toISOString(),
+            hourLabel: `2026-09-0${day + 1}`,
+            status: day === 3 ? ('unhealthy' as const) : ('healthy' as const),
+            scorePercent: day === 3 ? 60 : 100,
+            reason:
+              day === 3 ? 'Not passing: Scheduler and workers' : 'All recorded checks passing',
+            issues: day === 3 ? ['scheduler'] : [],
+          })),
+        }}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '7d' }));
+    expect(screen.getByText('7-Day Recorded Signal Trend')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /action required/i }));
+    expect(screen.getAllByText('Not passing: Scheduler and workers').length).toBeGreaterThanOrEqual(
+      1
+    );
+    expect(
+      screen.getAllByRole('listitem').some(item => item.textContent === 'Scheduler and workers')
+    ).toBe(true);
+  });
+
+  it('reports a failed clipboard copy instead of claiming success', async () => {
+    vi.mocked(navigator.clipboard.writeText).mockRejectedValueOnce(new Error('denied'));
+    render(<SystemHealthCenter initialReport={mockReport} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /copy command/i }));
+
+    await waitFor(() => expect(notify.error).toHaveBeenCalled());
+    expect(notify.success).not.toHaveBeenCalled();
   });
 
   it('keeps the last successful report visible and explains refresh failures', async () => {
@@ -426,6 +489,8 @@ describe('SystemHealthCenter', () => {
         await vi.advanceTimersByTimeAsync(30_000);
       });
       expect(refreshAdminHealthAction).toHaveBeenCalledTimes(1);
+      // Live ticks use the shared server cache instead of forcing a full re-collection.
+      expect(refreshAdminHealthAction).toHaveBeenCalledWith({ live: true });
     }
 
     it('stays quiet when the status did not change', async () => {

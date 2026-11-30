@@ -24,12 +24,16 @@ vi.mock('@/lib/prisma', () => ({
     },
     incident: {
       count: vi.fn(),
+      groupBy: vi.fn(),
     },
+    incidentMetricRollup: { findFirst: vi.fn() },
+    systemHealthSample: { findFirst: vi.fn() },
     user: {
       count: vi.fn(),
     },
     notification: {
       aggregate: vi.fn(),
+      groupBy: vi.fn(),
       fields: { maxAttempts: 'maxAttempts-field-ref' },
     },
   },
@@ -49,6 +53,10 @@ describe('API Route - Prometheus Metrics (/api/metrics)', () => {
     vi.mocked(prisma.backgroundJob.groupBy).mockResolvedValue([]);
     vi.mocked(prisma.incident.count).mockResolvedValue(0);
     vi.mocked(prisma.user.count).mockResolvedValue(0);
+    vi.mocked(prisma.incident.groupBy).mockResolvedValue([] as never);
+    vi.mocked(prisma.notification.groupBy).mockResolvedValue([] as never);
+    vi.mocked(prisma.incidentMetricRollup.findFirst).mockResolvedValue(null);
+    vi.mocked(prisma.systemHealthSample.findFirst).mockResolvedValue(null);
     process.env = { ...originalEnv };
   });
 
@@ -281,5 +289,81 @@ describe('API Route - Prometheus Metrics (/api/metrics)', () => {
     expect(text).toContain('opsknight_automation_observation_oldest_age_seconds 45');
     expect(text).toContain('opsknight_automation_shadow_rollup_lag_seconds 30');
     expect(text).toContain('opsknight_automation_retention_pending 1');
+  });
+
+  async function scrape(token = 'incident-metrics-test') {
+    process.env.PROMETHEUS_SCRAPE_TOKEN = token;
+    const response = await GET(
+      new Request('http://localhost:3000/api/metrics', {
+        headers: { authorization: `Bearer ${token}` },
+      })
+    );
+    return response.text();
+  }
+
+  it('does not count a fresh install without rollups as a failed collector', async () => {
+    vi.mocked(prisma.incidentMetricRollup.findFirst).mockResolvedValue(null);
+    const text = await scrape();
+    expect(text).not.toContain('opsknight_rollup_freshness_age_seconds');
+    // The rollup and health-sample collectors answered "nothing yet"; neither is an error.
+    const errors = text
+      .split('\n')
+      .find(line => line.startsWith('opsknight_metrics_collection_errors '));
+    const withoutFix = await (async () => {
+      clearMetricsCache();
+      vi.mocked(prisma.incidentMetricRollup.findFirst).mockRejectedValue(new Error('down'));
+      return scrape();
+    })();
+    const errorsWhenDown = withoutFix
+      .split('\n')
+      .find(line => line.startsWith('opsknight_metrics_collection_errors '));
+    expect(Number(errorsWhenDown?.split(' ')[1])).toBe(Number(errors?.split(' ')[1]) + 1);
+  });
+
+  it('exports open incidents by status and urgency, response times and notification outcomes', async () => {
+    vi.mocked(prisma.incident.groupBy).mockResolvedValue([
+      { status: 'OPEN', urgency: 'HIGH', _count: { id: 3 } },
+      { status: 'ACKNOWLEDGED', urgency: 'LOW', _count: { id: 1 } },
+    ] as never);
+    vi.mocked(prisma.notification.groupBy).mockResolvedValue([
+      { channel: 'SMS', status: 'FAILED', _count: { id: 2 } },
+    ] as never);
+    vi.mocked(prisma.$queryRaw).mockImplementation(
+      query =>
+        Promise.resolve(
+          String(query).includes('acknowledgedAt')
+            ? [{ opened: 7, ackP50: 30, ackP95: 240, resolveP50: 900, resolveP95: null }]
+            : []
+        ) as ReturnType<typeof prisma.$queryRaw>
+    );
+
+    const text = await scrape();
+
+    expect(text).toContain('opsknight_incidents_open{status="open",urgency="high"} 3');
+    expect(text).toContain('opsknight_incidents_open{status="acknowledged",urgency="low"} 1');
+    expect(text).toContain('opsknight_incidents_opened_last_24h 7');
+    expect(text).toContain('opsknight_incident_time_to_acknowledge_seconds{quantile="0.95"} 240');
+    expect(text).toContain('opsknight_incident_time_to_resolve_seconds{quantile="0.5"} 900');
+    expect(text).not.toContain('opsknight_incident_time_to_resolve_seconds{quantile="0.95"}');
+    expect(text).toContain('opsknight_notifications_last_24h{channel="sms",status="failed"} 2');
+  });
+
+  it('exports the latest recorded System Health verdict and process metrics', async () => {
+    vi.mocked(prisma.systemHealthSample.findFirst).mockResolvedValue({
+      at: new Date(Date.now() - 60_000),
+      overall: 'degraded',
+      scorePercent: 91.5,
+      failingCheckIds: ['jobs'],
+    } as never);
+
+    const text = await scrape();
+
+    expect(text).toContain('opsknight_health_status 2');
+    expect(text).toContain('opsknight_health_score_percent 91.5');
+    expect(text).toContain('opsknight_health_check_failing{check="jobs"} 1');
+    expect(text).toContain('opsknight_health_check_failing{check="database"} 0');
+    expect(text).toMatch(/opsknight_health_sample_age_seconds (59|6\d)/);
+    expect(text).toMatch(/opsknight_process_resident_memory_bytes \d+/);
+    expect(text).toMatch(/opsknight_process_uptime_seconds [\d.]+/);
   });
 });
