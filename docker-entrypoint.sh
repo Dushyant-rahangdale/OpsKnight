@@ -70,6 +70,10 @@ RUNTIME_DATABASE_URL=${DATABASE_URL:-}
 if [ -n "${DIRECT_DATABASE_URL:-}" ]; then
     export DATABASE_URL="$DIRECT_DATABASE_URL"
     echo "🔐 Using direct database connection for schema management"
+elif echo "${DATABASE_URL:-}" | grep -q "pgbouncer"; then
+    # Nothing is synthesised for a pooler URL, so migrations and CONCURRENTLY index builds would run
+    # through PgBouncer, where transaction pooling can break them.
+    echo "⚠️  DATABASE_URL targets PgBouncer and DIRECT_DATABASE_URL is not set; schema management will run through the pooler. Set DIRECT_DATABASE_URL to the database itself."
 fi
 
 if [ "${OPSKNIGHT_SKIP_MIGRATIONS:-}" = "true" ] || [ "${SKIP_MIGRATIONS:-}" = "true" ]; then
