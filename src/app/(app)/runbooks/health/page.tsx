@@ -32,7 +32,7 @@ export default async function RunbookHealthPage() {
     getRunbookHealthSummary(),
     getRunbookNavigationSummary(),
   ]);
-  const [pending, agents, artifacts] = await Promise.all([
+  const [pending, agents, artifacts, faulted] = await Promise.all([
     prisma.runbookStepAttempt.count({ where: { status: 'PENDING' } }),
     prisma.runbookAgent.findMany({
       take: 20,
@@ -58,6 +58,16 @@ export default async function RunbookHealthPage() {
       orderBy: { name: 'asc' },
     }),
     prisma.runbookArtifact.aggregate({ _count: { id: true }, _sum: { sizeBytes: true } }),
+    // Named separately: the 20-agent sample above can miss faulted agents later in the alphabet.
+    prisma.runbookAgent.findMany({
+      take: 6,
+      where: {
+        status: { not: 'REVOKED' },
+        OR: [{ lastError: { not: '' } }, { deadLetterDepth: { gt: 0 } }],
+      },
+      select: { name: true },
+      orderBy: { name: 'asc' },
+    }),
   ]);
   const { oldest, unknown, expiredLeases, circuits } = health;
   const activeExecutions = navigation.activeExecutions ?? 'Unknown';
@@ -139,7 +149,6 @@ export default async function RunbookHealthPage() {
     health.fleet.unhealthy - health.fleet.offline - health.fleet.degraded - health.fleet.enrolling
   );
   if (otherUnhealthy > 0) {
-    const faulted = unhealthyAgents.filter(agent => agent.lastError || agent.deadLetterDepth > 0);
     issues.push({
       id: 'unhealthy-agents',
       type: 'agent',
