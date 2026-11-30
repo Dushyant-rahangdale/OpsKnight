@@ -39,9 +39,11 @@ export default async function EventLogsPage({ searchParams }: EventLogsPageProps
   const userTimeZone = getUserTimeZone(user ?? undefined);
 
   const filters: Prisma.IncidentEventWhereInput[] = [];
-  // Keyed by service id so saved links survive a rename.
+  // Keyed by service id so saved links survive a rename; links saved before that carry the name.
   if (service) {
-    filters.push({ incident: { serviceId: service } });
+    filters.push({
+      incident: { OR: [{ serviceId: service }, { service: { name: service } }] },
+    });
   }
   if (search) {
     // The table shows incidents as "#ABCDE"; a pasted "#" must still match the id.
