@@ -13,12 +13,14 @@ export async function GET(request: NextRequest) {
   });
   const actor = await getCurrentAuthorizationActor();
   const serviceId = new URL(request.url).searchParams.get('serviceId');
+  const service = serviceReadWhere(actor);
   const [legacyDefinitions, objectives, migratedObjectives] = await Promise.all([
     prisma.sLADefinition.findMany({
       where: {
         activeTo: null,
         ...(serviceId ? { serviceId } : {}),
-        service: serviceReadWhere(actor),
+        // `service: {}` on the nullable relation would hide workspace (no service) definitions.
+        ...(Object.keys(service).length > 0 ? { service } : {}),
       },
       include: { service: { select: { id: true, name: true } } },
       orderBy: { activeFrom: 'desc' },
