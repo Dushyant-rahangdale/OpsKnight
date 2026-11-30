@@ -52,10 +52,22 @@ export function EvidencePackView({ pack }: { pack: EvidencePack }) {
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="font-medium">{section.label}</span>
-                <span className={`text-xs ${STATUS_CLASS[section.status] ?? ''}`}>
-                  {STATUS_LABEL[section.status] ?? section.status}
-                  {section.binding === 'INFERRED' ? ' · from the alert' : ''}
-                  {section.binding === 'DISCOVERED' ? ' · suggested binding' : ''}
+                <span className="flex flex-wrap items-baseline gap-2 text-xs">
+                  {section.link && /^https?:\/\//.test(section.link) && (
+                    <a
+                      href={section.link}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      className="underline underline-offset-4"
+                    >
+                      Open
+                    </a>
+                  )}
+                  <span className={`text-xs ${STATUS_CLASS[section.status] ?? ''}`}>
+                    {STATUS_LABEL[section.status] ?? section.status}
+                    {section.binding === 'INFERRED' ? ' · from the alert' : ''}
+                    {section.binding === 'DISCOVERED' ? ' · suggested binding' : ''}
+                  </span>
                 </span>
               </div>
               {section.metric && (
@@ -64,6 +76,25 @@ export function EvidencePackView({ pack }: { pack: EvidencePack }) {
                   <span>last {section.metric.last ?? 'n/a'}</span>
                   <span>max {section.metric.max ?? 'n/a'}</span>
                   {delta(section.metric.deltaPct)}
+                  {section.metric.onsetDeltaPct !== null &&
+                    section.metric.onsetDeltaPct !== undefined && (
+                      <span>
+                        since onset {section.metric.onsetDeltaPct >= 0 ? '+' : ''}
+                        {section.metric.onsetDeltaPct}%
+                      </span>
+                    )}
+                  {section.metric.anomalyScore !== null &&
+                    section.metric.anomalyScore !== undefined && (
+                      <span
+                        className={
+                          Math.abs(section.metric.anomalyScore) >= 3
+                            ? 'text-status-elevated-deep'
+                            : undefined
+                        }
+                      >
+                        anomaly {section.metric.anomalyScore}
+                      </span>
+                    )}
                 </p>
               )}
               {!section.metric && (

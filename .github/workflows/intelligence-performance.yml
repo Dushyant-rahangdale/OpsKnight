@@ -168,6 +168,16 @@ jobs:
           TS_NODE_PROJECT=tsconfig.script.json node --conditions=react-server
           -r ts-node/register -r tsconfig-paths/register
           tests/load/intelligence-query-plans.ts --output reports/intelligence-query-plans.json
+      - name: Auto-investigation storm keeps model runs bounded with no failures
+        if: always()
+        env:
+          DATABASE_URL: postgresql://intel_perf:local-ci-performance@127.0.0.1:5432/opsknight_auto_investigation_test
+        run: >-
+          PGPASSWORD=local-ci-performance psql -h 127.0.0.1 -U intel_perf -d opsknight_intel_perf_bench
+          -c 'CREATE DATABASE opsknight_auto_investigation_test' &&
+          npx prisma migrate deploy &&
+          npx vitest run -c vitest.int.config.ts --no-file-parallelism --maxWorkers=1
+          tests/integration/intelligence/squire-auto-investigation.test.ts -t 'storm'
       - name: Upload storm and plan reports
         if: always()
         uses: actions/upload-artifact@v4

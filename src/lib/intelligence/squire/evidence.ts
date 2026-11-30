@@ -301,6 +301,7 @@ export class SquireEvidenceRegistry {
       case 'get_azure_pipeline_runs':
       case 'get_deployment_status':
       case 'get_apm_kpis':
+      case 'call_mcp_tool':
       case 'get_service_topology':
       case 'list_metrics':
       case 'label_values':

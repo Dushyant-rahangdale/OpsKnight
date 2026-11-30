@@ -114,7 +114,11 @@ export async function synthesizeSummary(input: {
   pack: EvidencePack;
   route: (typeof SYNTHESIS_ROUTES)[number];
   signal?: AbortSignal;
-}): Promise<{ summary: AutoSummary; model: string } | null> {
+}): Promise<{
+  summary: AutoSummary;
+  model: string;
+  usage: { inputTokens: number; cacheReadTokens: number };
+} | null> {
   try {
     if (input.signal?.aborted) return null;
     const definition = getBuiltInPrompt('squire.auto-summary');
@@ -159,7 +163,14 @@ export async function synthesizeSummary(input: {
       schemaName: 'auto_investigation_summary',
       maxOutputTokens: outputTokensFor('squire.auto-summary'),
     });
-    return { summary: result.object, model: result.served.model };
+    return {
+      summary: result.object,
+      model: result.served.model,
+      usage: {
+        inputTokens: result.usage.inputTokens,
+        cacheReadTokens: result.usage.cacheReadTokens ?? 0,
+      },
+    };
   } catch (error) {
     logger.info('[Squire] Auto-investigation summary unavailable', {
       error: error instanceof Error ? error.name : 'error',

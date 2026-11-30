@@ -5916,6 +5916,298 @@
         ],
         "additionalProperties": false
       },
+      "AutoInvestigationPolicy": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "scopeKey": {
+            "type": "string",
+            "pattern": "^(WORKSPACE|TEAM:[A-Za-z0-9_-]{1,64}|SERVICE:[A-Za-z0-9_-]{1,64})$"
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["OFF", "SHADOW", "ON"]
+          },
+          "inheritParent": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "definition": {
+            "type": "object",
+            "properties": {
+              "rules": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "type": "object"
+                }
+              },
+              "extraction": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "type": "object"
+                }
+              },
+              "stormCap": {
+                "type": "object"
+              },
+              "budget": {
+                "type": "object"
+              },
+              "autoUseSuggestionsAbove": {
+                "type": "number"
+              }
+            }
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedById": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": [
+          "id",
+          "scopeKey",
+          "mode",
+          "inheritParent",
+          "revision",
+          "definition",
+          "updatedAt",
+          "updatedById"
+        ],
+        "additionalProperties": false
+      },
+      "AutoInvestigationPolicyVersion": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer"
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["OFF", "SHADOW", "ON"]
+          },
+          "inheritParent": {
+            "type": "boolean"
+          },
+          "rules": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdById": {
+            "type": ["string", "null"]
+          },
+          "definition": {
+            "type": "object",
+            "properties": {
+              "rules": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "type": "object"
+                }
+              },
+              "extraction": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "type": "object"
+                }
+              },
+              "stormCap": {
+                "type": "object"
+              },
+              "budget": {
+                "type": "object"
+              },
+              "autoUseSuggestionsAbove": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "required": [
+          "revision",
+          "mode",
+          "inheritParent",
+          "rules",
+          "createdAt",
+          "createdById",
+          "definition"
+        ],
+        "additionalProperties": false
+      },
+      "AutoInvestigationSimulation": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "incidents": {
+            "type": "integer"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "byDepth": {
+            "type": "object"
+          },
+          "unmatched": {
+            "type": "integer"
+          },
+          "outOfScope": {
+            "type": "integer"
+          },
+          "estimatedUsd": {
+            "type": "number"
+          }
+        }
+      },
+      "AutoInvestigationDecision": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "incidentId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "scopeKey": {
+            "type": ["string", "null"]
+          },
+          "ruleId": {
+            "type": ["string", "null"]
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["OFF", "SHADOW", "ON"]
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "depth": {
+            "type": "string"
+          },
+          "ranDepth": {
+            "type": ["string", "null"]
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "costMicros": {
+            "type": ["integer", "null"]
+          },
+          "evidenceMs": {
+            "type": ["integer", "null"]
+          },
+          "feedback": {
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "AutoInvestigationQuality": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "runs": {
+            "type": "integer"
+          },
+          "modelRuns": {
+            "type": "integer"
+          },
+          "timeToEvidenceP50": {
+            "type": ["number", "null"]
+          },
+          "timeToEvidenceP95": {
+            "type": ["number", "null"]
+          },
+          "inconclusiveRate": {
+            "type": ["number", "null"]
+          },
+          "helpfulRate": {
+            "type": ["number", "null"]
+          },
+          "costMicros": {
+            "type": "integer"
+          },
+          "cacheReadRatio": {
+            "type": ["number", "null"]
+          }
+        }
+      },
+      "TelemetryBinding": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "connectionId": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "selector": {
+            "type": "object"
+          },
+          "recipes": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "object"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": ["number", "null"]
+          },
+          "reviewed": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer"
+          }
+        }
+      },
+      "DeletedResult": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": ["deleted"],
+        "additionalProperties": false
+      },
       "DependencyGraphAt": {
         "type": "object",
         "properties": {
@@ -42610,6 +42902,1207 @@
         },
         "operationId": "getBusinessServiceSlaReport",
         "x-required-scope": "services:read"
+      }
+    },
+    "/settings/auto-investigation/policies": {
+      "get": {
+        "tags": ["Settings"],
+        "summary": "List Squire auto-investigation policies",
+        "description": "Administrators only. Workspace, team and service scopes with their rules and revision.\n\nRequires API scope `auto-investigation:read` (Auto-investigation read).",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Operation completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AutoInvestigationPolicy"
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": ["data", "requestId", "timestamp"]
+                }
+              }
+            },
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Unix time at which the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/ProblemError"
+          }
+        },
+        "operationId": "listAutoInvestigationPolicies",
+        "x-required-scope": "auto-investigation:read"
+      },
+      "put": {
+        "tags": ["Settings"],
+        "summary": "Create or replace one scope’s auto-investigation policy",
+        "description": "Compare-and-set on expectedRevision (0 = new). Turning a scope ON requires a recent shadow run unless skipShadowCheck is true. Audited; every revision is kept.\n\nRequires API scope `auto-investigation:write` (Auto-investigation change).",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "scopeKey": {
+                    "type": "string",
+                    "pattern": "^(WORKSPACE|TEAM:[A-Za-z0-9_-]{1,64}|SERVICE:[A-Za-z0-9_-]{1,64})$"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": ["OFF", "SHADOW", "ON"]
+                  },
+                  "inheritParent": {
+                    "type": "boolean"
+                  },
+                  "definition": {
+                    "type": "object",
+                    "properties": {
+                      "rules": {
+                        "type": "array",
+                        "maxItems": 50,
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      "extraction": {
+                        "type": "array",
+                        "maxItems": 50,
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      "stormCap": {
+                        "type": "object"
+                      },
+                      "budget": {
+                        "type": "object"
+                      },
+                      "autoUseSuggestionsAbove": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "expectedRevision": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "skipShadowCheck": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["scopeKey", "mode", "definition", "expectedRevision"],
+                "additionalProperties": false
+              },
+              "example": {
+                "scopeKey": "WORKSPACE",
+                "mode": "SHADOW",
+                "definition": {
+                  "rules": [
+                    {
+                      "id": "high",
+                      "label": "High urgency",
+                      "match": {
+                        "urgency": {
+                          "in": ["HIGH"]
+                        }
+                      },
+                      "action": {
+                        "depth": "ESCALATING"
+                      }
+                    }
+                  ]
+                },
+                "expectedRevision": 0
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AutoInvestigationPolicy"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": ["data", "requestId", "timestamp"]
+                }
+              }
+            },
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Unix time at which the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/ProblemError"
+          }
+        },
+        "operationId": "saveAutoInvestigationPolicy",
+        "x-required-scope": "auto-investigation:write",
+        "x-idempotency": "natural",
+        "x-concurrency": "none"
+      },
+      "delete": {
+        "tags": ["Settings"],
+        "summary": "Remove one scope’s auto-investigation policy",
+        "parameters": [
+          {
+            "name": "scopeKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(WORKSPACE|TEAM:[A-Za-z0-9_-]{1,64}|SERVICE:[A-Za-z0-9_-]{1,64})$"
+            }
+          },
+          {
+            "name": "expectedRevision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DeletedResult"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": ["data", "requestId", "timestamp"]
+                }
+              }
+            },
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Unix time at which the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/ProblemError"
+          }
+        },
+        "operationId": "deleteAutoInvestigationPolicy",
+        "x-required-scope": "auto-investigation:write",
+        "description": "Requires API scope `auto-investigation:write` (Auto-investigation change).",
+        "x-idempotency": "natural",
+        "x-concurrency": "none"
+      }
+    },
+    "/settings/auto-investigation/policies/history": {
+      "get": {
+        "tags": ["Settings"],
+        "summary": "List the saved revisions of one policy",
+        "parameters": [
+          {
+            "name": "scopeKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(WORKSPACE|TEAM:[A-Za-z0-9_-]{1,64}|SERVICE:[A-Za-z0-9_-]{1,64})$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AutoInvestigationPolicyVersion"
+                      }
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": ["data", "requestId", "timestamp"]
+                }
+              }
+            },
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Unix time at which the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/ProblemError"
+          }
+        },
+        "operationId": "listAutoInvestigationPolicyVersions",
+        "x-required-scope": "auto-investigation:read",
+        "description": "Requires API scope `auto-investigation:read` (Auto-investigation read)."
+      }
+    },
+    "/settings/auto-investigation/policies/rollback": {
+      "post": {
+        "tags": ["Settings"],
+        "summary": "Restore an earlier policy revision as a new one",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "scopeKey": {
+                    "type": "string",
+                    "pattern": "^(WORKSPACE|TEAM:[A-Za-z0-9_-]{1,64}|SERVICE:[A-Za-z0-9_-]{1,64})$"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "expectedRevision": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": ["scopeKey", "revision", "expectedRevision"],
+                "additionalProperties": false
+              },
+              "example": {
+                "scopeKey": "WORKSPACE",
+                "revision": 1,
+                "expectedRevision": 2
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AutoInvestigationPolicy"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": ["data", "requestId", "timestamp"]
+                }
+              }
+            },
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Unix time at which the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/ProblemError"
+          }
+        },
+        "operationId": "rollbackAutoInvestigationPolicy",
+        "x-required-scope": "auto-investigation:write",
+        "description": "Requires API scope `auto-investigation:write` (Auto-investigation change).",
+        "x-idempotency": "natural",
+        "x-concurrency": "none"
+      }
+    },
+    "/settings/auto-investigation/simulate": {
+      "post": {
+        "tags": ["Settings"],
+        "summary": "Replay recent incidents through a candidate policy",
+        "description": "Read-only: matched rules, depths and estimated model spend; nothing is saved or run.\n\nRequires API scope `auto-investigation:read` (Auto-investigation read).",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "scopeKey": {
+                    "type": "string",
+                    "pattern": "^(WORKSPACE|TEAM:[A-Za-z0-9_-]{1,64}|SERVICE:[A-Za-z0-9_-]{1,64})$"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": ["OFF", "SHADOW", "ON"]
+                  },
+                  "inheritParent": {
+                    "type": "boolean"
+                  },
+                  "definition": {
+                    "type": "object",
+                    "properties": {
+                      "rules": {
+                        "type": "array",
+                        "maxItems": 50,
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      "extraction": {
+                        "type": "array",
+                        "maxItems": 50,
+                        "items": {
+                          "type": "object"
+                        }
+                      },
+                      "stormCap": {
+                        "type": "object"
+                      },
+                      "budget": {
+                        "type": "object"
+                      },
+                      "autoUseSuggestionsAbove": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30
+                  }
+                },
+                "required": ["scopeKey", "mode", "definition"],
+                "additionalProperties": false
+              },
+              "example": {
+                "scopeKey": "WORKSPACE",
+                "mode": "SHADOW",
+                "definition": {
+                  "rules": []
+                },
+                "days": 7
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AutoInvestigationSimulation"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": ["data", "requestId", "timestamp"]
+                }
+              }
+            },
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Unix time at which the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/ProblemError"
+          }
+        },
+        "operationId": "simulateAutoInvestigationPolicy",
+        "x-required-scope": "auto-investigation:read",
+        "x-idempotency": "natural",
+        "x-concurrency": "none"
+      }
+    },
+    "/settings/auto-investigation/decisions": {
+      "get": {
+        "tags": ["Settings"],
+        "summary": "List recent auto-investigation decisions",
+        "parameters": [
+          {
+            "name": "incidentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scopeKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(WORKSPACE|TEAM:[A-Za-z0-9_-]{1,64}|SERVICE:[A-Za-z0-9_-]{1,64})$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AutoInvestigationDecision"
+                      }
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": ["data", "requestId", "timestamp"]
+                }
+              }
+            },
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Unix time at which the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/ProblemError"
+          }
+        },
+        "operationId": "listAutoInvestigationDecisions",
+        "x-required-scope": "auto-investigation:read",
+        "description": "Requires API scope `auto-investigation:read` (Auto-investigation read)."
+      }
+    },
+    "/settings/auto-investigation/quality": {
+      "get": {
+        "tags": ["Settings"],
+        "summary": "Read auto-investigation quality and spend",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90
+            }
+          },
+          {
+            "name": "scopeKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(WORKSPACE|TEAM:[A-Za-z0-9_-]{1,64}|SERVICE:[A-Za-z0-9_-]{1,64})$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AutoInvestigationQuality"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": ["data", "requestId", "timestamp"]
+                }
+              }
+            },
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Unix time at which the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/ProblemError"
+          }
+        },
+        "operationId": "getAutoInvestigationQuality",
+        "x-required-scope": "auto-investigation:read",
+        "description": "Requires API scope `auto-investigation:read` (Auto-investigation read)."
+      }
+    },
+    "/settings/auto-investigation/bindings": {
+      "get": {
+        "tags": ["Settings"],
+        "summary": "List telemetry bindings",
+        "parameters": [
+          {
+            "name": "serviceId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TelemetryBinding"
+                      }
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": ["data", "requestId", "timestamp"]
+                }
+              }
+            },
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Unix time at which the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/ProblemError"
+          }
+        },
+        "operationId": "listTelemetryBindings",
+        "x-required-scope": "auto-investigation:read",
+        "description": "Requires API scope `auto-investigation:read` (Auto-investigation read)."
+      },
+      "put": {
+        "tags": ["Settings"],
+        "summary": "Create or update a telemetry binding",
+        "description": "Compare-and-set on expectedRevision (0 = new). Saving a discovered suggestion accepts it.\n\nRequires API scope `auto-investigation:write` (Auto-investigation change).",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "serviceId": {
+                    "type": "string"
+                  },
+                  "connectionId": {
+                    "type": "string"
+                  },
+                  "environment": {
+                    "type": "string"
+                  },
+                  "selector": {
+                    "type": "object"
+                  },
+                  "recipes": {
+                    "type": ["array", "null"],
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "expectedRevision": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": ["serviceId", "connectionId", "expectedRevision"],
+                "additionalProperties": false
+              },
+              "example": {
+                "serviceId": "svc_123",
+                "connectionId": "conn_123",
+                "selector": {
+                  "service": "checkout",
+                  "env": "prod"
+                },
+                "expectedRevision": 0
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TelemetryBinding"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": ["data", "requestId", "timestamp"]
+                }
+              }
+            },
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Unix time at which the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/ProblemError"
+          }
+        },
+        "operationId": "saveTelemetryBinding",
+        "x-required-scope": "auto-investigation:write",
+        "x-idempotency": "natural",
+        "x-concurrency": "none"
+      },
+      "delete": {
+        "tags": ["Settings"],
+        "summary": "Remove a telemetry binding",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expectedRevision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DeletedResult"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": ["data", "requestId", "timestamp"]
+                }
+              }
+            },
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Unix time at which the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/ProblemError"
+          }
+        },
+        "operationId": "deleteTelemetryBinding",
+        "x-required-scope": "auto-investigation:write",
+        "description": "Requires API scope `auto-investigation:write` (Auto-investigation change).",
+        "x-idempotency": "natural",
+        "x-concurrency": "none"
       }
     },
     "/dependency-graph/at": {

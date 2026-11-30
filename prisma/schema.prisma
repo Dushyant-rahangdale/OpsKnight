@@ -6644,6 +6644,7 @@ enum ObservabilityConnectionKind {
   BASE14_SCOUT
   NEW_RELIC
   AZURE_MONITOR
+  MCP
 }
 
 // A read-only connection Squire may query during an AI turn. Credentials are encrypted at rest and never
@@ -7315,12 +7316,50 @@ model AutoInvestigationDecision {
   costMicros          Int?
   outcome             String
   linkedIncidentId    String?
+  /// The incident's service and owning team when decided: service, team and workspace money caps sum by them.
+  serviceId           String?
+  teamId              String?
+  /// Milliseconds from the incident opening to its evidence pack (time-to-evidence).
+  evidenceMs          Int?
+  /// Model input tokens of the run, and how many of them a provider prompt cache served.
+  inputTokens         Int?
+  cacheReadTokens     Int?
+  /// A responder's verdict on the result: HELPFUL or NOT_HELPFUL.
+  feedback            String?
+  feedbackById        String?
+  feedbackAt          DateTime?
   createdAt           DateTime  @default(now())
   completedAt         DateTime?
 
   @@index([incidentId, createdAt], map: "idx_auto_inv_decision_incident")
   @@index([ruleId, createdAt], map: "idx_auto_inv_decision_rule")
   @@index([createdAt], map: "idx_auto_inv_decision_retention")
+  @@index([serviceId, createdAt], map: "idx_auto_inv_decision_service")
+  @@index([teamId, createdAt], map: "idx_auto_inv_decision_team")
+}
+
+// Every saved revision of an auto-investigation policy, so administrators can see what changed and roll back.
+model AutoInvestigationPolicyVersion {
+  id            String   @id @default(cuid())
+  scopeKey      String
+  revision      Int
+  mode          String
+  inheritParent Boolean
+  definition    Json
+  createdById   String?
+  createdAt     DateTime @default(now())
+
+  @@unique([scopeKey, revision], map: "uq_auto_inv_policy_version")
+}
+
+// A short-lived copy of one telemetry read (connection, recipe, entity, time bucket), shared by every instance so
+// concurrent incidents on one service read a vendor once. Rows expire within minutes.
+model TelemetryReadCache {
+  key       String   @id
+  value     Json
+  expiresAt DateTime
+
+  @@index([expiresAt], map: "idx_telemetry_read_cache_expiry")
 }
 
 // Which telemetry belongs to a service: one observability connection, an entity selector in that vendor's

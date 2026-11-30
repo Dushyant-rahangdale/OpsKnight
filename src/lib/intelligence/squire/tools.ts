@@ -166,6 +166,8 @@ export function buildSquireTools(
     extendedActions?: boolean;
     /** The knowledge index is on: offer search_knowledge and the learn_service_fact proposal (F4). */
     knowledge?: boolean;
+    /** An auto-investigation evidence pack exists for the incident in question (see auto-investigation/). */
+    evidence?: boolean;
     /**
      * More tools, data-class filtered and evidence-observed like the built-in ones. The chat turn passes the
      * operation catalog (operations.ts) here, so the investigation lane's worker bundle never loads it.
@@ -961,30 +963,38 @@ export function buildSquireTools(
   // Each tool carries the class of what it can return; the turn's class is the highest of the tools that
   // actually ran plus the conversation baseline the caller chose. Without Personal clearance, no tool that
   // can return Personal data is offered, whichever module defined it.
-  return tools
-    .filter(
-      tool =>
-        options.personal ||
-        (tool.dataClass ?? SQUIRE_TOOL_DATA_CLASS[tool.name] ?? 'INTERNAL') !== 'PERSONAL'
-    )
-    .map(tool => ({
-      ...tool,
-      dataClass: highestDataClass([
-        options.dataClass ?? 'INTERNAL',
-        tool.dataClass ?? SQUIRE_TOOL_DATA_CLASS[tool.name] ?? 'INTERNAL',
-      ]),
-      ...(options.observe && tool.kind === 'READ'
-        ? {
-            execute: async (input: unknown, call?: { signal?: AbortSignal }) => {
-              const result = await tool.execute!(input, call);
-              // Settled: the call was given up on (deadline, cancelled turn), so its late result must not
-              // become evidence or a chart for an answer that no longer uses it.
-              if (call?.signal?.aborted) throw new Error('Tool call already settled');
-              return options.observe!(tool.name, input, result);
-            },
-          }
-        : {}),
-    }));
+  return (
+    tools
+      // The evidence pack summarises connector reads: offered with the connector tools, or when one exists.
+      .filter(
+        tool =>
+          tool.name !== 'get_telemetry_evidence' ||
+          Boolean(options.observability?.length || options.evidence)
+      )
+      .filter(
+        tool =>
+          options.personal ||
+          (tool.dataClass ?? SQUIRE_TOOL_DATA_CLASS[tool.name] ?? 'INTERNAL') !== 'PERSONAL'
+      )
+      .map(tool => ({
+        ...tool,
+        dataClass: highestDataClass([
+          options.dataClass ?? 'INTERNAL',
+          tool.dataClass ?? SQUIRE_TOOL_DATA_CLASS[tool.name] ?? 'INTERNAL',
+        ]),
+        ...(options.observe && tool.kind === 'READ'
+          ? {
+              execute: async (input: unknown, call?: { signal?: AbortSignal }) => {
+                const result = await tool.execute!(input, call);
+                // Settled: the call was given up on (deadline, cancelled turn), so its late result must not
+                // become evidence or a chart for an answer that no longer uses it.
+                if (call?.signal?.aborted) throw new Error('Tool call already settled');
+                return options.observe!(tool.name, input, result);
+              },
+            }
+          : {}),
+      }))
+  );
 }
 
 /**

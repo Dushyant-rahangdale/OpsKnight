@@ -199,6 +199,11 @@ const CREDENTIAL_LABELS: Record<
     secondary: 'Client (application) ID',
     help: 'An Entra ID app registration with the Log Analytics Reader role on the workspace.',
   },
+  MCP: {
+    secret: 'Service token (optional)',
+    secondary: null,
+    help: 'A token for a service account, sent as a bearer token. Background evidence uses this connection only when a token is set.',
+  },
 };
 
 export function ConnectionForm({
@@ -320,7 +325,8 @@ export function ConnectionForm({
           kind === 'ELASTIC' ||
           kind === 'CLOUDWATCH' ||
           kind === 'AZURE_DEVOPS' ||
-          kind === 'AZURE_MONITOR') && (
+          kind === 'AZURE_MONITOR' ||
+          kind === 'MCP') && (
           <Field
             name="project"
             label={
@@ -334,12 +340,14 @@ export function ConnectionForm({
                       ? 'Default project (optional)'
                       : kind === 'AZURE_MONITOR'
                         ? 'Log Analytics workspace ID'
-                        : 'Log group (for log search)'
+                        : kind === 'MCP'
+                          ? 'Allowed read-only tools (comma-separated)'
+                          : 'Log group (for log search)'
             }
             placeholder={kind === 'ELASTIC' ? 'logs-*' : undefined}
             defaultValue={connection?.project}
             disabled={disabled}
-            required={kind === 'GRAFANA' || kind === 'AZURE_MONITOR'}
+            required={kind === 'GRAFANA' || kind === 'AZURE_MONITOR' || kind === 'MCP'}
           />
         )}
         <Field

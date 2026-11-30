@@ -24,11 +24,12 @@ import {
 import { requirePageAccess } from '@/lib/access/server';
 import {
   AutoInvestigationPolicyEditor,
+  PolicyHistory,
   TelemetryBindingForm,
   TestBindingsButton,
 } from '@/components/settings/AutoInvestigationForms';
 import { POLICY_TEMPLATES } from '@/lib/intelligence/auto-investigation/contract';
-import { getPolicy } from '@/lib/intelligence/auto-investigation/policy';
+import { getPolicy, listPolicyVersions } from '@/lib/intelligence/auto-investigation/policy';
 import { connectionKindLabel, listBindings } from '@/lib/intelligence/auto-investigation/bindings';
 import type { ObservabilityKind } from '@/lib/intelligence/connectors/contract';
 
@@ -56,19 +57,21 @@ export default async function ServiceSquirePage({
     select: { id: true, name: true },
   });
   if (!service) notFound();
-  const [policy, memory, facts, canCurate, autoPolicy, bindings, connections] = await Promise.all([
-    getSquireServicePolicy(service.id),
-    getSquireMemorySettings(),
-    listServiceFacts(actor, service.id),
-    canCurateServiceKnowledge(actor, service.id),
-    getPolicy(`SERVICE:${service.id}`),
-    listBindings({ serviceId: service.id }),
-    prisma.observabilityConnection.findMany({
-      orderBy: { name: 'asc' },
-      take: 50,
-      select: { id: true, name: true, kind: true, enabled: true },
-    }),
-  ]);
+  const [policy, memory, facts, canCurate, autoPolicy, bindings, connections, versions] =
+    await Promise.all([
+      getSquireServicePolicy(service.id),
+      getSquireMemorySettings(),
+      listServiceFacts(actor, service.id),
+      canCurateServiceKnowledge(actor, service.id),
+      getPolicy(`SERVICE:${service.id}`),
+      listBindings({ serviceId: service.id }),
+      prisma.observabilityConnection.findMany({
+        orderBy: { name: 'asc' },
+        take: 50,
+        select: { id: true, name: true, kind: true, enabled: true },
+      }),
+      listPolicyVersions(`SERVICE:${service.id}`),
+    ]);
   const connectionOptions = connections.map(connection => ({
     id: connection.id,
     label: `${connection.name} (${connectionKindLabel(connection.kind as ObservabilityKind)})${connection.enabled ? '' : ' · disabled'}`,
@@ -129,6 +132,19 @@ export default async function ServiceSquirePage({
               : null
           }
         />
+        {autoPolicy && (
+          <PolicyHistory
+            scopeKey={`SERVICE:${service.id}`}
+            currentRevision={autoPolicy.revision}
+            canManage={canManage}
+            versions={versions.map(version => ({
+              revision: version.revision,
+              mode: version.mode,
+              rules: version.rules,
+              createdAt: version.createdAt.toISOString(),
+            }))}
+          />
+        )}
       </SettingsSection>
 
       <SettingsSection

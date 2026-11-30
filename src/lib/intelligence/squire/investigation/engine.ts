@@ -178,6 +178,8 @@ export interface InvestigationInput {
   tokenCeiling?: number;
   maxSteps?: number;
   maxParallel?: number;
+  /** Receives every model call's prompt tokens and how many a provider cache served (spend accounting). */
+  onUsage?: (usage: { inputTokens: number; cacheReadTokens: number }) => void;
   /**
    * When the caller needs the answer (epoch ms), or how long it may take from now. Planning stops early enough
    * (`conclusionMs`) to conclude from what was read, and the conclusion call is cut off at the deadline.
@@ -500,6 +502,10 @@ export async function* runInvestigation(
           thinkingRoom: false,
         });
         tokens += result.usage.inputTokens + result.usage.outputTokens;
+        input.onUsage?.({
+          inputTokens: result.usage.inputTokens,
+          cacheReadTokens: result.usage.cacheReadTokens ?? 0,
+        });
         plan = result.object;
       } catch (error) {
         if (input.context.signal?.aborted) {
@@ -628,6 +634,10 @@ export async function* runInvestigation(
       thinkingRoom: false,
     });
     tokens += result.usage.inputTokens + result.usage.outputTokens;
+    input.onUsage?.({
+      inputTokens: result.usage.inputTokens,
+      cacheReadTokens: result.usage.cacheReadTokens ?? 0,
+    });
     const rendered = renderDiagnosis(result.object, ledger, meta);
     yield { type: 'investigation', step: { ...conclusion, status: 'done' } };
     return {

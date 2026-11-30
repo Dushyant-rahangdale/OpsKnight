@@ -373,26 +373,23 @@ export async function discoverBindings(now = new Date()): Promise<number> {
       suggest(entry.serviceId, connection.id, entry.name, Math.min(0.95, 0.5 + share / 2));
   }
 
-  // (2) Vendor catalogs, matched by name.
+  // (2) Vendor catalogs (every adapter that can list its services), matched to OpsKnight names and aliases.
+  const aliases = await prisma.catalogServiceAlias.findMany({
+    select: { name: true, serviceId: true },
+    take: 5_000,
+  });
   const byName = new Map(services.map(service => [normalize(service.name), service.id]));
+  for (const alias of aliases) byName.set(normalize(alias.name), alias.serviceId);
   for (const connection of connections) {
     const kind = connection.kind as ObservabilityKind;
     // eslint-disable-next-line security/detect-object-injection -- kind is a member of the closed union
     const adapter = CONNECTOR_ADAPTERS[kind];
+    if (!adapter.services) continue;
     let names: string[] = [];
     try {
       const lane = await loadConnectionForLane(connection.id);
       if (!lane?.enabled) continue;
-      const context = contextFor(lane.connection);
-      if (kind === 'BASE14_SCOUT' && adapter.apm) {
-        const result = await adapter.apm(context, {
-          view: 'services',
-          window: { start: new Date(now.getTime() - 3_600_000), end: now },
-        });
-        names = Array.isArray(result.services) ? result.services.map(String) : [];
-      } else if ((kind === 'PROMETHEUS' || kind === 'GRAFANA') && adapter.labelValues) {
-        names = await adapter.labelValues(context, 'up', 'job');
-      }
+      names = await adapter.services(contextFor(lane.connection));
     } catch (error) {
       logger.info('[Squire] Binding discovery read failed', {
         kind,
@@ -435,11 +432,13 @@ export async function discoverBindings(now = new Date()): Promise<number> {
 }
 
 /** Services with no reviewed, enabled binding: where the evidence pack can only rely on alert labels. */
-export async function bindingCoverage(): Promise<{
+export async function bindingCoverage(now = new Date()): Promise<{
   services: number;
   covered: number;
   uncovered: Array<{ id: string; name: string }>;
   suggestions: number;
+  /** Bindings whose last read failed, or that no incident has used for 30 days. */
+  stale: Array<{ id: string; serviceId: string; serviceName: string; reason: string }>;
 }> {
   const [services, covered, suggestions] = await Promise.all([
     prisma.service.count(),
@@ -459,7 +458,37 @@ export async function bindingCoverage(): Promise<{
     take: 25,
     select: { id: true, name: true },
   });
-  return { services, covered: covered.length, uncovered, suggestions };
+  const month = new Date(now.getTime() - 30 * 86_400_000);
+  const staleRows = await prisma.telemetryBinding.findMany({
+    where: {
+      enabled: true,
+      OR: [
+        { lastStatus: { startsWith: 'ERROR' } },
+        { lastUsedAt: { lt: month } },
+        { lastUsedAt: null, createdAt: { lt: month } },
+      ],
+    },
+    orderBy: { updatedAt: 'asc' },
+    take: 25,
+    select: {
+      id: true,
+      serviceId: true,
+      lastStatus: true,
+      lastUsedAt: true,
+      service: { select: { name: true } },
+    },
+  });
+  const stale = staleRows.map(row => ({
+    id: row.id,
+    serviceId: row.serviceId,
+    serviceName: row.service.name,
+    reason: row.lastStatus?.startsWith('ERROR')
+      ? `last read failed (${row.lastStatus.slice(6) || 'error'})`
+      : row.lastUsedAt
+        ? 'unused for 30 days'
+        : 'never used',
+  }));
+  return { services, covered: covered.length, uncovered, suggestions, stale };
 }
 
 // eslint-disable-next-line security/detect-object-injection -- kind is a member of the closed union

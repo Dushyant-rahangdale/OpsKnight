@@ -4557,5 +4557,126 @@
     "evidence": "tests/mcp/business-services-tools.test.ts",
     "contractSha256": "3094f92289b7ebf556309a6726211a78b5f09fd4ea8a69da37456fb07e4ab2a0",
     "actions": ["service.read"]
+  },
+  "listAutoInvestigationPolicies": {
+    "status": "UNSUPPORTED_WITH_REASON",
+    "risk": "R2",
+    "reason": "Auto-investigation policy, binding and spend administration is for administrators through the settings page or REST v2 (GitOps); it is not offered to MCP clients.",
+    "tool": null,
+    "routeSha256": "abbf2d07b37543a82d760072f48833f7aa4791fe2cba3005d63bf4261c030c66",
+    "resourceFilter": "existing REST route authorization and scoped projection",
+    "evidence": "pending final-SHA parity certification",
+    "contractSha256": "b8511e80fca06fbd6bffd4d4facc84d80fa5d318b9ce5c48109c87996ae277c7",
+    "actions": ["auto_investigation.read"]
+  },
+  "saveAutoInvestigationPolicy": {
+    "status": "UNSUPPORTED_WITH_REASON",
+    "risk": "R2",
+    "reason": "Auto-investigation policy, binding and spend administration is for administrators through the settings page or REST v2 (GitOps); it is not offered to MCP clients.",
+    "tool": null,
+    "routeSha256": "abbf2d07b37543a82d760072f48833f7aa4791fe2cba3005d63bf4261c030c66",
+    "resourceFilter": "existing REST route authorization and scoped projection",
+    "evidence": "pending final-SHA parity certification",
+    "contractSha256": "a38b20bc19195b6f4ae74a36ad9e6e2dd340ebdf32d7ce72880df3185be9b24c",
+    "actions": ["auto_investigation.manage"]
+  },
+  "deleteAutoInvestigationPolicy": {
+    "status": "UNSUPPORTED_WITH_REASON",
+    "risk": "R2",
+    "reason": "Auto-investigation policy, binding and spend administration is for administrators through the settings page or REST v2 (GitOps); it is not offered to MCP clients.",
+    "tool": null,
+    "routeSha256": "abbf2d07b37543a82d760072f48833f7aa4791fe2cba3005d63bf4261c030c66",
+    "resourceFilter": "existing REST route authorization and scoped projection",
+    "evidence": "pending final-SHA parity certification",
+    "contractSha256": "db2442a2f1e21d1f17655ba750f5f8ea7ad2bc2a8981f30a9ec644eedf15ee7d",
+    "actions": ["auto_investigation.manage"]
+  },
+  "listAutoInvestigationPolicyVersions": {
+    "status": "UNSUPPORTED_WITH_REASON",
+    "risk": "R2",
+    "reason": "Auto-investigation policy, binding and spend administration is for administrators through the settings page or REST v2 (GitOps); it is not offered to MCP clients.",
+    "tool": null,
+    "routeSha256": "3b7496e6f38633a57a3599e1f8062a2c6afc7963bc91a760e128d7f1e814d6b4",
+    "resourceFilter": "existing REST route authorization and scoped projection",
+    "evidence": "pending final-SHA parity certification",
+    "contractSha256": "570b44f699a61d1eaf0e9b871f0bb30deea1e79c4d76e106070cb036e92823cc",
+    "actions": ["auto_investigation.read"]
+  },
+  "rollbackAutoInvestigationPolicy": {
+    "status": "UNSUPPORTED_WITH_REASON",
+    "risk": "R2",
+    "reason": "Auto-investigation policy, binding and spend administration is for administrators through the settings page or REST v2 (GitOps); it is not offered to MCP clients.",
+    "tool": null,
+    "routeSha256": "75181a5a14d736fb5109a342e98463add58a473b0e4dfbda646b17538476ae5c",
+    "resourceFilter": "existing REST route authorization and scoped projection",
+    "evidence": "pending final-SHA parity certification",
+    "contractSha256": "d370ac3820a1c769705bea6394f4329f0a5ed4247cae390eeadc6be40b264784",
+    "actions": ["auto_investigation.manage"]
+  },
+  "simulateAutoInvestigationPolicy": {
+    "status": "UNSUPPORTED_WITH_REASON",
+    "risk": "R2",
+    "reason": "Auto-investigation policy, binding and spend administration is for administrators through the settings page or REST v2 (GitOps); it is not offered to MCP clients.",
+    "tool": null,
+    "routeSha256": "a0efc4def09a8db79ce9c20dc5920393d431fd3d0df2fbe08a4650f3bb0513c5",
+    "resourceFilter": "existing REST route authorization and scoped projection",
+    "evidence": "pending final-SHA parity certification",
+    "contractSha256": "44d3d91b58fa9216d6b0bf6914084678674cbba7dc03624aedfc2250083ce9f2",
+    "actions": ["auto_investigation.read"]
+  },
+  "listAutoInvestigationDecisions": {
+    "status": "UNSUPPORTED_WITH_REASON",
+    "risk": "R2",
+    "reason": "Auto-investigation policy, binding and spend administration is for administrators through the settings page or REST v2 (GitOps); it is not offered to MCP clients.",
+    "tool": null,
+    "routeSha256": "2bc4bfe1ede4ec6f1370c385a071a53122233333a137a4e97cb35eaddedc8013",
+    "resourceFilter": "existing REST route authorization and scoped projection",
+    "evidence": "pending final-SHA parity certification",
+    "contractSha256": "f13690cd6096935af2ce7bccab5637e1d57915d6e7d39703e06943b295cc1a74",
+    "actions": ["auto_investigation.read"]
+  },
+  "getAutoInvestigationQuality": {
+    "status": "UNSUPPORTED_WITH_REASON",
+    "risk": "R2",
+    "reason": "Auto-investigation policy, binding and spend administration is for administrators through the settings page or REST v2 (GitOps); it is not offered to MCP clients.",
+    "tool": null,
+    "routeSha256": "62852cd446f36ebb0bafdae679136bb9b0abd51e8ad0a9cb1a6175a4e1e12573",
+    "resourceFilter": "existing REST route authorization and scoped projection",
+    "evidence": "pending final-SHA parity certification",
+    "contractSha256": "bb22d7e88c278a3e024f66afad12c22df1cc60c623f2b76bdc065d9774e7fe09",
+    "actions": ["auto_investigation.read"]
+  },
+  "listTelemetryBindings": {
+    "status": "UNSUPPORTED_WITH_REASON",
+    "risk": "R2",
+    "reason": "Auto-investigation policy, binding and spend administration is for administrators through the settings page or REST v2 (GitOps); it is not offered to MCP clients.",
+    "tool": null,
+    "routeSha256": "78707ec9ae7eed2b4dcbd517ed405ce0d3ccb9523899705169a5a714575b7486",
+    "resourceFilter": "existing REST route authorization and scoped projection",
+    "evidence": "pending final-SHA parity certification",
+    "contractSha256": "0fd14310cad79f36eeab535c68e5f7b9bf319adc74e7e70ea34466214273bb8e",
+    "actions": ["auto_investigation.read"]
+  },
+  "saveTelemetryBinding": {
+    "status": "UNSUPPORTED_WITH_REASON",
+    "risk": "R2",
+    "reason": "Auto-investigation policy, binding and spend administration is for administrators through the settings page or REST v2 (GitOps); it is not offered to MCP clients.",
+    "tool": null,
+    "routeSha256": "78707ec9ae7eed2b4dcbd517ed405ce0d3ccb9523899705169a5a714575b7486",
+    "resourceFilter": "existing REST route authorization and scoped projection",
+    "evidence": "pending final-SHA parity certification",
+    "contractSha256": "1be21a4e9e30ff7922aa1e3af3d1d1767504bd3ee3e644c53581876518d176f2",
+    "actions": ["auto_investigation.manage"]
+  },
+  "deleteTelemetryBinding": {
+    "status": "UNSUPPORTED_WITH_REASON",
+    "risk": "R2",
+    "reason": "Auto-investigation policy, binding and spend administration is for administrators through the settings page or REST v2 (GitOps); it is not offered to MCP clients.",
+    "tool": null,
+    "routeSha256": "78707ec9ae7eed2b4dcbd517ed405ce0d3ccb9523899705169a5a714575b7486",
+    "resourceFilter": "existing REST route authorization and scoped projection",
+    "evidence": "pending final-SHA parity certification",
+    "contractSha256": "ae44605f613472ec0165f8a26cdb8f8f8125cc9bbffea145f04f0d5649be7fe1",
+    "actions": ["auto_investigation.manage"]
   }
 }

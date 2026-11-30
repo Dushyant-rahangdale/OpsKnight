@@ -63,7 +63,14 @@ export const EVIDENCE_SIGNALS = [
 export type EvidenceSignal = (typeof EVIDENCE_SIGNALS)[number];
 
 // No timeline target: intelligence code never writes incident history (the evidence card is on the incident page).
-export const DELIVERY_TARGETS = ['WAR_ROOM', 'ALERT_THREAD', 'WEBHOOK'] as const;
+export const DELIVERY_TARGETS = [
+  'WAR_ROOM',
+  'ALERT_THREAD',
+  'CHANNEL',
+  'WEBHOOK',
+  'EMAIL',
+  'JIRA',
+] as const;
 export type DeliveryTarget = (typeof DELIVERY_TARGETS)[number];
 /** VERDICT: hypothesis titles, confidence and a link (channel-safe). SUMMARY: adds KPI deltas, never raw logs. */
 export const CONTENT_LEVELS = ['VERDICT', 'SUMMARY'] as const;
@@ -178,6 +185,8 @@ export const ruleMatchSchema = z
     severity: oneOf(SEVERITIES).extend({ raw: safePattern.optional() }).strict().optional(),
     source: oneOf(ALERT_SOURCES).optional(),
     services: anyText.optional(),
+    /** The business services the incident's service belongs to (services carry no tags of their own). */
+    businessServices: anyText.optional(),
     teams: anyText.optional(),
     /** The environment resolved from the alert (extraction rules), e.g. prod. */
     environments: anyText.optional(),
@@ -211,14 +220,60 @@ export const deliverySchema = z
       .url({ protocol: /^https$/ })
       .max(500)
       .optional(),
+    /** For CHANNEL: a Slack channel (id or #name), or a Teams channel with its team and tenant. */
+    channel: z
+      .object({
+        provider: z.enum(['SLACK', 'MICROSOFT_TEAMS']),
+        channel: shortText(200).min(1),
+        teamId: shortText(200).optional(),
+        tenantId: shortText(200).optional(),
+      })
+      .strict()
+      .optional(),
+    /** For EMAIL: who gets the verdict (at most 10 addresses). */
+    emails: z.array(z.email().max(254)).max(10).optional(),
+    /** Chat, email and webhook posts are held back inside this window (the in-app note is always written). */
+    quietHours: z
+      .object({
+        timezone: shortText(64).min(1).default('UTC'),
+        from: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+        to: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+      })
+      .strict()
+      .optional(),
+    /**
+     * Optional message template. Placeholders: {{title}}, {{verdict}}, {{confidence}}, {{signals}}, {{link}},
+     * {{depth}}. Only channel-safe values are ever substituted.
+     */
+    template: shortText(2_000).optional(),
   })
   .strict()
   .superRefine((delivery, ctx) => {
-    if (delivery.targets.includes('WEBHOOK') && !delivery.webhookUrl)
+    const need = (target: DeliveryTarget, ok: boolean, path: string, message: string) => {
+      if (delivery.targets.includes(target) && !ok)
+        ctx.addIssue({ code: 'custom', path: [path], message });
+    };
+    need(
+      'WEBHOOK',
+      Boolean(delivery.webhookUrl),
+      'webhookUrl',
+      'A webhook URL is required for WEBHOOK'
+    );
+    need('CHANNEL', Boolean(delivery.channel), 'channel', 'A channel is required for CHANNEL');
+    need(
+      'EMAIL',
+      Boolean(delivery.emails?.length),
+      'emails',
+      'At least one address is required for EMAIL'
+    );
+    if (
+      delivery.channel?.provider === 'MICROSOFT_TEAMS' &&
+      (!delivery.channel.teamId || !delivery.channel.tenantId)
+    )
       ctx.addIssue({
         code: 'custom',
-        path: ['webhookUrl'],
-        message: 'A webhook URL is required for WEBHOOK',
+        path: ['channel'],
+        message: 'A Teams channel needs its team id and tenant id',
       });
   });
 export type DeliveryPlan = z.infer<typeof deliverySchema>;
@@ -232,13 +287,19 @@ export const ruleActionSchema = z
     onlyIfStillOpen: z.boolean().default(true),
     reassess: z
       .object({
-        mode: z.enum(['OFF', 'ON_SIGNAL']).default('ON_SIGNAL'),
+        /** ON_SIGNAL: after new alerts, notes, status changes or deploys. INTERVAL: every debounce, signals or not. */
+        mode: z.enum(['OFF', 'ON_SIGNAL', 'INTERVAL']).default('ON_SIGNAL'),
         debounceMinutes: z.number().int().min(1).max(1_440).default(10),
+        /**
+         * ON_SIGNAL only: with no new alert or deploy, re-run only when a golden-signal metric moved at least this
+         * many percentage points since the last run (0 = any signal is enough).
+         */
+        minDeltaPct: z.number().min(0).max(10_000).default(0),
         // At most the 12 attempts an investigation note records (PROACTIVE_LIMITS.reassessPerIncidentDaily).
         maxPerDay: z.number().int().min(0).max(12).default(12),
       })
       .strict()
-      .default({ mode: 'ON_SIGNAL', debounceMinutes: 10, maxPerDay: 12 }),
+      .default({ mode: 'ON_SIGNAL', debounceMinutes: 10, minDeltaPct: 0, maxPerDay: 12 }),
     budget: z
       .object({
         /** Model tokens one run may use (planning and conclusion). */
@@ -251,8 +312,16 @@ export const ruleActionSchema = z
       .strict()
       .default({ onExhaustion: 'DOWNGRADE_TO_EVIDENCE' }),
     maxSteps: z.number().int().min(1).max(12).optional(),
-    /** The model route the one-call summary uses (the investigation keeps its planner/diagnosis routes). */
+    /** The model route the one-call summary uses. */
     synthesisRoute: z.enum(SYNTHESIS_ROUTES).default('SUMMARIZE'),
+    /** Model routes the investigation's planner and conclusion use (defaults: CLASSIFY and DIAGNOSE). */
+    routes: z
+      .object({
+        planner: z.enum(SYNTHESIS_ROUTES).optional(),
+        diagnosis: z.enum(SYNTHESIS_ROUTES).optional(),
+      })
+      .strict()
+      .optional(),
     evidence: z
       .object({
         signals: z
@@ -322,6 +391,22 @@ export const definitionSchema = z
       })
       .strict()
       .default({ maxRuns: 30, windowMinutes: 10 }),
+    /**
+     * Money every model-backed run governed by this scope may spend together: a service policy caps its service,
+     * a team policy its team's services, the workspace policy everything.
+     */
+    budget: z
+      .object({
+        dailyUsd: z.number().min(0).max(100_000).optional(),
+        monthlyUsd: z.number().min(0).max(1_000_000).optional(),
+      })
+      .strict()
+      .optional(),
+    /**
+     * Workspace scope only: discovered binding suggestions at or above this confidence are used before anyone
+     * reviews them (shown as suggested). Omitted: suggestions wait for review.
+     */
+    autoUseSuggestionsAbove: z.number().min(0.5).max(1).optional(),
   })
   .strict()
   .superRefine((definition, ctx) => {
@@ -349,6 +434,11 @@ export const policyInputSchema = z
     definition: definitionSchema,
     /** 0 = the policy must not exist yet. */
     expectedRevision: z.number().int().min(0),
+    /**
+     * Turning a scope ON normally requires a shadow run first (decisions recorded in SHADOW within 7 days).
+     * True skips that check, for example when importing a policy already proven elsewhere.
+     */
+    skipShadowCheck: z.boolean().default(false),
   })
   .strict();
 export type PolicyInput = z.infer<typeof policyInputSchema>;
@@ -457,6 +547,32 @@ export interface AutoInvestigationFacts {
   storm: (typeof STORM_ROLES)[number];
   inMaintenance: boolean;
   visibility: (typeof VISIBILITIES)[number];
+  /** Business services the incident's service belongs to. */
+  businessServiceIds?: readonly string[];
 }
 
 export { DEFAULT_TRIGGERS };
+
+export const TEMPLATE_PLACEHOLDERS = [
+  'title',
+  'verdict',
+  'confidence',
+  'signals',
+  'link',
+  'depth',
+] as const;
+
+/**
+ * Fills a delivery template. Values are already channel-safe (hypothesis titles, numbers, a link); unknown
+ * placeholders are left out. Pure, so the editor previews exactly what will be posted.
+ */
+export function renderDeliveryTemplate(
+  template: string,
+  values: Partial<Record<(typeof TEMPLATE_PLACEHOLDERS)[number], string>>
+): string {
+  return template
+    .replace(/\{\{(\w+)\}\}/g, (_match, key: string) =>
+      Object.hasOwn(values, key) ? (values[key as keyof typeof values] ?? '') : ''
+    )
+    .slice(0, 4_000);
+}

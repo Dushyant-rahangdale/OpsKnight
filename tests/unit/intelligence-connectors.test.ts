@@ -52,6 +52,7 @@ const BASE: Record<ObservabilityKind, string> = {
   BASE14_SCOUT: 'https://api.base14.io',
   NEW_RELIC: 'https://api.newrelic.com',
   AZURE_MONITOR: 'https://api.loganalytics.io',
+  MCP: 'https://mcp.example.com/mcp',
 };
 
 function connection(
@@ -81,7 +82,9 @@ function connection(
           ? '/aws/lambda/api'
           : kind === 'AZURE_MONITOR'
             ? '66666666-7777-8888-9999-000000000000'
-            : null,
+            : kind === 'MCP'
+              ? 'search_logs'
+              : null,
     allowPrivateNetwork: false,
     timeoutMs: 1_000,
     credential:
@@ -522,19 +525,19 @@ describe('connector adapters: failure modes for every kind', () => {
   const kinds = [...OBSERVABILITY_KINDS];
 
   // base14 Scout and Azure Monitor exchange a token first; their test reads are covered on their own.
-  it.each(kinds.filter(kind => kind !== 'BASE14_SCOUT' && kind !== 'AZURE_MONITOR'))(
-    '%s: a harmless test read is a GET (or a read-only POST) that succeeds',
-    async kind => {
-      const { fetch, calls } = fakeFetch(() => json({ status: 'success' }));
-      await CONNECTOR_ADAPTERS[kind].test(context(kind, fetch));
-      expect(calls).toHaveLength(1);
-      // CloudWatch's JSON protocol is POST-only (ListMetrics); NerdGraph is GraphQL over POST (a query).
-      expect(calls[0].init.method).toBe(
-        kind === 'CLOUDWATCH' || kind === 'NEW_RELIC' ? 'POST' : 'GET'
-      );
-      expect(calls[0].init.redirect).toBe('error');
-    }
-  );
+  // MCP initializes a session before its tools/list read; covered in its own test.
+  it.each(
+    kinds.filter(kind => kind !== 'BASE14_SCOUT' && kind !== 'AZURE_MONITOR' && kind !== 'MCP')
+  )('%s: a harmless test read is a GET (or a read-only POST) that succeeds', async kind => {
+    const { fetch, calls } = fakeFetch(() => json({ status: 'success' }));
+    await CONNECTOR_ADAPTERS[kind].test(context(kind, fetch));
+    expect(calls).toHaveLength(1);
+    // CloudWatch's JSON protocol is POST-only (ListMetrics); NerdGraph is GraphQL over POST (a query).
+    expect(calls[0].init.method).toBe(
+      kind === 'CLOUDWATCH' || kind === 'NEW_RELIC' ? 'POST' : 'GET'
+    );
+    expect(calls[0].init.redirect).toBe('error');
+  });
 
   it.each(kinds)('%s: times out at the connection timeout', async kind => {
     const { fetch } = fakeFetch(

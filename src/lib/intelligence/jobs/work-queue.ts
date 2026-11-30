@@ -56,6 +56,8 @@ export const WORK_KINDS = {
   EVALUATE_SLO_POLICY: 'EVALUATE_SLO_POLICY',
   /** Squire auto-investigation of one incident (subject = incident id); see auto-investigation/run.ts. Opt-in. */
   AUTO_INVESTIGATION: 'AUTO_INVESTIGATION',
+  /** Daily telemetry binding suggestions from alerts and vendor catalogs (subject `all`). Opt-in. */
+  DISCOVER_TELEMETRY: 'DISCOVER_TELEMETRY',
 } as const;
 export type WorkKind = (typeof WORK_KINDS)[keyof typeof WORK_KINDS];
 
@@ -86,6 +88,8 @@ export const WORK_PRIORITY: Record<WorkKind, number> = {
   EVALUATE_SLO_POLICY: 20,
   // Evidence for a live incident's responders: right after first analysis, ahead of proactive notes.
   AUTO_INVESTIGATION: 30,
+  // Background housekeeping: behind every live-incident kind.
+  DISCOVER_TELEMETRY: 66,
 };
 
 export const MAX_WORK_ATTEMPTS = 8;

@@ -1222,6 +1222,87 @@ export type BusinessServiceSlaReport = {
   estimatedCostCents?: number | null;
   currency?: string;
 };
+export type AutoInvestigationPolicy = {
+  id: string;
+  scopeKey: string;
+  mode: 'OFF' | 'SHADOW' | 'ON';
+  inheritParent: boolean;
+  revision: number;
+  definition: {
+    rules?: Array<Record<string, unknown>>;
+    extraction?: Array<Record<string, unknown>>;
+    stormCap?: Record<string, unknown>;
+    budget?: Record<string, unknown>;
+    autoUseSuggestionsAbove?: number;
+  } & Record<string, unknown>;
+  updatedAt: string;
+  updatedById: string | null;
+};
+export type AutoInvestigationPolicyVersion = {
+  revision: number;
+  mode: 'OFF' | 'SHADOW' | 'ON';
+  inheritParent: boolean;
+  rules: number;
+  createdAt: string;
+  createdById: string | null;
+  definition: {
+    rules?: Array<Record<string, unknown>>;
+    extraction?: Array<Record<string, unknown>>;
+    stormCap?: Record<string, unknown>;
+    budget?: Record<string, unknown>;
+    autoUseSuggestionsAbove?: number;
+  } & Record<string, unknown>;
+};
+export type AutoInvestigationSimulation = {
+  days?: number;
+  incidents?: number;
+  truncated?: boolean;
+  rules?: Array<Record<string, unknown>>;
+  byDepth?: Record<string, unknown>;
+  unmatched?: number;
+  outOfScope?: number;
+  estimatedUsd?: number;
+} & Record<string, unknown>;
+export type AutoInvestigationDecision = {
+  id?: string;
+  incidentId?: string;
+  createdAt?: string;
+  scopeKey?: string | null;
+  ruleId?: string | null;
+  mode?: 'OFF' | 'SHADOW' | 'ON';
+  trigger?: string;
+  depth?: string;
+  ranDepth?: string | null;
+  outcome?: string;
+  costMicros?: number | null;
+  evidenceMs?: number | null;
+  feedback?: string | null;
+} & Record<string, unknown>;
+export type AutoInvestigationQuality = {
+  days?: number;
+  runs?: number;
+  modelRuns?: number;
+  timeToEvidenceP50?: number | null;
+  timeToEvidenceP95?: number | null;
+  inconclusiveRate?: number | null;
+  helpfulRate?: number | null;
+  costMicros?: number;
+  cacheReadRatio?: number | null;
+} & Record<string, unknown>;
+export type TelemetryBinding = {
+  id?: string;
+  serviceId?: string;
+  connectionId?: string;
+  environment?: string;
+  selector?: Record<string, unknown>;
+  recipes?: Array<Record<string, unknown>> | null;
+  enabled?: boolean;
+  source?: string;
+  confidence?: number | null;
+  reviewed?: boolean;
+  revision?: number;
+} & Record<string, unknown>;
+export type DeletedResult = { deleted: boolean };
 export type DependencyGraphAt = {
   at: string;
   truncated: boolean;
@@ -3104,6 +3185,61 @@ export type IncidentDetail = {
   } & Record<string, unknown>;
 } & Record<string, unknown>;
 export interface OperationRequests {
+  listAutoInvestigationPolicies: Record<string, never>;
+  saveAutoInvestigationPolicy: {
+    body: {
+      scopeKey: string;
+      mode: 'OFF' | 'SHADOW' | 'ON';
+      inheritParent?: boolean;
+      definition: {
+        rules?: Array<Record<string, unknown>>;
+        extraction?: Array<Record<string, unknown>>;
+        stormCap?: Record<string, unknown>;
+        budget?: Record<string, unknown>;
+        autoUseSuggestionsAbove?: number;
+      } & Record<string, unknown>;
+      expectedRevision: number;
+      skipShadowCheck?: boolean;
+    };
+  };
+  deleteAutoInvestigationPolicy: { query?: { scopeKey?: string; expectedRevision?: number } };
+  listAutoInvestigationPolicyVersions: { query?: { scopeKey?: string; limit?: number } };
+  rollbackAutoInvestigationPolicy: {
+    body: { scopeKey: string; revision: number; expectedRevision: number };
+  };
+  simulateAutoInvestigationPolicy: {
+    body: {
+      scopeKey: string;
+      mode: 'OFF' | 'SHADOW' | 'ON';
+      inheritParent?: boolean;
+      definition: {
+        rules?: Array<Record<string, unknown>>;
+        extraction?: Array<Record<string, unknown>>;
+        stormCap?: Record<string, unknown>;
+        budget?: Record<string, unknown>;
+        autoUseSuggestionsAbove?: number;
+      } & Record<string, unknown>;
+      days?: number;
+    };
+  };
+  listAutoInvestigationDecisions: {
+    query?: { incidentId?: string; scopeKey?: string; limit?: number };
+  };
+  getAutoInvestigationQuality: { query?: { days?: number; scopeKey?: string } };
+  listTelemetryBindings: { query?: { serviceId?: string } };
+  saveTelemetryBinding: {
+    body: {
+      id?: string;
+      serviceId: string;
+      connectionId: string;
+      environment?: string;
+      selector?: Record<string, unknown>;
+      recipes?: Array<Record<string, unknown>> | null;
+      enabled?: boolean;
+      expectedRevision: number;
+    };
+  };
+  deleteTelemetryBinding: { query?: { id?: string; expectedRevision?: number } };
   getChatOpsConfiguration: Record<string, never>;
   updateChatOpsConfiguration: {
     headers: { 'Idempotency-Key': string; 'If-Match': string };
@@ -5118,6 +5254,61 @@ export interface OperationRequests {
   listUsers: { query?: { limit?: number; cursor?: string; search?: string; role?: string } };
 }
 export interface OperationResponses {
+  listAutoInvestigationPolicies: {
+    data: Array<AutoInvestigationPolicy>;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
+  saveAutoInvestigationPolicy: {
+    data: AutoInvestigationPolicy;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
+  deleteAutoInvestigationPolicy: {
+    data: DeletedResult;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
+  listAutoInvestigationPolicyVersions: {
+    data: Array<AutoInvestigationPolicyVersion>;
+    pagination?: Pagination;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
+  rollbackAutoInvestigationPolicy: {
+    data: AutoInvestigationPolicy;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
+  simulateAutoInvestigationPolicy: {
+    data: AutoInvestigationSimulation;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
+  listAutoInvestigationDecisions: {
+    data: Array<AutoInvestigationDecision>;
+    pagination?: Pagination;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
+  getAutoInvestigationQuality: {
+    data: AutoInvestigationQuality;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
+  listTelemetryBindings: {
+    data: Array<TelemetryBinding>;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
+  saveTelemetryBinding: { data: TelemetryBinding; requestId: string; timestamp: string } & Record<
+    string,
+    unknown
+  >;
+  deleteTelemetryBinding: { data: DeletedResult; requestId: string; timestamp: string } & Record<
+    string,
+    unknown
+  >;
   getChatOpsConfiguration: {
     data: ChatOpsConfiguration;
     requestId: string;
@@ -6901,6 +7092,94 @@ export interface OperationResponses {
   } & Record<string, unknown>;
 }
 export const OPERATIONS = {
+  listAutoInvestigationPolicies: {
+    method: 'GET',
+    path: '/settings/auto-investigation/policies',
+    kind: 'list',
+    idempotency: null,
+    requiredHeaders: [],
+    bodyRequired: false,
+  },
+  saveAutoInvestigationPolicy: {
+    method: 'PUT',
+    path: '/settings/auto-investigation/policies',
+    kind: 'item',
+    idempotency: 'natural',
+    requiredHeaders: [],
+    bodyRequired: true,
+  },
+  deleteAutoInvestigationPolicy: {
+    method: 'DELETE',
+    path: '/settings/auto-investigation/policies',
+    kind: 'item',
+    idempotency: 'natural',
+    requiredHeaders: [],
+    bodyRequired: false,
+  },
+  listAutoInvestigationPolicyVersions: {
+    method: 'GET',
+    path: '/settings/auto-investigation/policies/history',
+    kind: 'list',
+    idempotency: null,
+    requiredHeaders: [],
+    bodyRequired: false,
+  },
+  rollbackAutoInvestigationPolicy: {
+    method: 'POST',
+    path: '/settings/auto-investigation/policies/rollback',
+    kind: 'item',
+    idempotency: 'natural',
+    requiredHeaders: [],
+    bodyRequired: true,
+  },
+  simulateAutoInvestigationPolicy: {
+    method: 'POST',
+    path: '/settings/auto-investigation/simulate',
+    kind: 'item',
+    idempotency: 'natural',
+    requiredHeaders: [],
+    bodyRequired: true,
+  },
+  listAutoInvestigationDecisions: {
+    method: 'GET',
+    path: '/settings/auto-investigation/decisions',
+    kind: 'list',
+    idempotency: null,
+    requiredHeaders: [],
+    bodyRequired: false,
+  },
+  getAutoInvestigationQuality: {
+    method: 'GET',
+    path: '/settings/auto-investigation/quality',
+    kind: 'item',
+    idempotency: null,
+    requiredHeaders: [],
+    bodyRequired: false,
+  },
+  listTelemetryBindings: {
+    method: 'GET',
+    path: '/settings/auto-investigation/bindings',
+    kind: 'list',
+    idempotency: null,
+    requiredHeaders: [],
+    bodyRequired: false,
+  },
+  saveTelemetryBinding: {
+    method: 'PUT',
+    path: '/settings/auto-investigation/bindings',
+    kind: 'item',
+    idempotency: 'natural',
+    requiredHeaders: [],
+    bodyRequired: true,
+  },
+  deleteTelemetryBinding: {
+    method: 'DELETE',
+    path: '/settings/auto-investigation/bindings',
+    kind: 'item',
+    idempotency: 'natural',
+    requiredHeaders: [],
+    bodyRequired: false,
+  },
   getChatOpsConfiguration: {
     method: 'GET',
     path: '/settings/chatops',

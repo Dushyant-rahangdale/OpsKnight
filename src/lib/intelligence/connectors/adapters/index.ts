@@ -12,6 +12,7 @@ import { kubernetesAdapter } from './kubernetes';
 import { sentryAdapter } from './sentry';
 import { newRelicAdapter } from './newrelic';
 import { azureMonitorAdapter } from './azure-monitor';
+import { mcpAdapter } from './mcp';
 import type { ConnectorAdapter } from './types';
 
 export const CONNECTOR_ADAPTERS: Readonly<Record<ObservabilityKind, ConnectorAdapter>> = {
@@ -33,6 +34,7 @@ export const CONNECTOR_ADAPTERS: Readonly<Record<ObservabilityKind, ConnectorAda
   BASE14_SCOUT: base14Adapter,
   NEW_RELIC: newRelicAdapter,
   AZURE_MONITOR: azureMonitorAdapter,
+  MCP: mcpAdapter,
 };
 
 export type * from './types';

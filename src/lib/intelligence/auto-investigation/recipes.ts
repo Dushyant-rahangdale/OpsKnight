@@ -9,7 +9,15 @@ import { EVIDENCE_SIGNALS, type AlertSource, type EvidenceSignal } from './contr
  * Dependency-free so the settings UI can list the defaults.
  */
 
-export const RECIPE_CAPABILITIES = ['metrics', 'logs', 'traces', 'errors', 'apm'] as const;
+export const RECIPE_CAPABILITIES = [
+  'metrics',
+  'logs',
+  'traces',
+  'errors',
+  'apm',
+  'releases',
+  'mcp',
+] as const;
 export type RecipeCapability = (typeof RECIPE_CAPABILITIES)[number];
 
 /** Service, environment and entity names: no quotes, braces, spaces or backslashes can reach a query. */
@@ -69,16 +77,22 @@ export const recipeSchema = z
     label: z.string().trim().min(1).max(80),
     signal: z.enum(EVIDENCE_SIGNALS),
     capability: z.enum(RECIPE_CAPABILITIES),
-    /** The query template; for `apm` the view instead. */
+    /** The query template; for `apm` the view instead; for `mcp` the tool name. */
     query: z.string().trim().max(1_000).optional(),
     view: z.enum(['kpis', 'dependencies']).optional(),
+    /** `mcp` only: the tool's arguments; string values take the same {{placeholders}} as queries. */
+    arguments: z
+      .record(z.string().max(64), z.union([z.string().max(500), z.number(), z.boolean()]))
+      .optional(),
     /** Compare a metric with the same window a week earlier. */
     baseline: z.boolean().default(false),
   })
   .strict()
   .superRefine((recipe, ctx) => {
     if (
-      recipe.capability === 'apm' ? !recipe.view : recipe.capability !== 'errors' && !recipe.query
+      recipe.capability === 'apm'
+        ? !recipe.view
+        : recipe.capability !== 'errors' && recipe.capability !== 'releases' && !recipe.query
     )
       ctx.addIssue({ code: 'custom', path: ['query'], message: 'A query is required' });
   });
@@ -228,6 +242,12 @@ export const DEFAULT_RECIPES: Readonly<Partial<Record<ObservabilityKind, readonl
       signal: 'errors',
       capability: 'errors',
     }),
+    recipe({
+      id: 'releases',
+      label: 'Releases in the window',
+      signal: 'changes',
+      capability: 'releases',
+    }),
   ],
   NEW_RELIC: [
     recipe({
@@ -293,6 +313,14 @@ export const DEFAULT_RECIPES: Readonly<Partial<Record<ObservabilityKind, readonl
         "AppExceptions | where AppRoleName == '{{service}}' | project TimeGenerated, Message = OuterMessage",
     }),
     recipe({
+      id: 'resource-metrics',
+      label: 'Resource metrics',
+      signal: 'golden',
+      capability: 'metrics',
+      query: 'resource={{entity}} metric=Requests,Http5xx,AverageResponseTime,Percentage CPU',
+      baseline: true,
+    }),
+    recipe({
       id: 'error-logs',
       label: 'Error traces',
       signal: 'logs',
@@ -302,6 +330,13 @@ export const DEFAULT_RECIPES: Readonly<Partial<Record<ObservabilityKind, readonl
     }),
   ],
   CLOUDWATCH: [
+    recipe({
+      id: 'xray-faults',
+      label: 'Faulting traces (X-Ray)',
+      signal: 'traces',
+      capability: 'traces',
+      query: 'service("{{service}}") { fault = true OR error = true }',
+    }),
     recipe({
       id: 'error-logs',
       label: 'Error logs',

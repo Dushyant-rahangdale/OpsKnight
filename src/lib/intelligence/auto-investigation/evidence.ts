@@ -1,6 +1,7 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { z } from 'zod/v4';
+import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 import { checkRateLimit } from '@/lib/rate-limit';
@@ -54,12 +55,18 @@ export const evidenceSectionSchema = z
         max: z.number().nullable(),
         baselineMean: z.number().nullable().optional(),
         deltaPct: z.number().nullable().optional(),
+        /** Mean before the incident opened, the change since, and that change in pre-onset MAD units. */
+        preMean: z.number().nullable().optional(),
+        onsetDeltaPct: z.number().nullable().optional(),
+        anomalyScore: z.number().nullable().optional(),
       })
       .strict()
       .optional(),
     /** Compact, numeric-first text; log and error text is masked and short. */
     summary: text(AUTO_INVESTIGATION_LIMITS.sectionChars),
     link: text(500).optional(),
+    /** PERSONAL for log, error and trace text; INTERNAL for numbers, topology and changes. */
+    dataClass: z.enum(['INTERNAL', 'PERSONAL']).optional(),
   })
   .strict();
 export type EvidenceSection = z.infer<typeof evidenceSectionSchema>;
@@ -115,6 +122,8 @@ export interface EvidenceRequest {
   /** The lead alert's stored payload (Uptime Kuma checks read their state from it, no network). */
   leadAlert?: { payload: unknown } | null;
   signal?: AbortSignal;
+  /** Unreviewed suggestions at or above this confidence are used (workspace setting). */
+  autoUseSuggestionsAbove?: number;
 }
 
 export interface EvidenceDependencies {
@@ -132,9 +141,28 @@ const BASELINE_OFFSET_MS = 7 * 24 * 3_600_000;
 const CACHE_TTL_MS = 60_000;
 const CACHE_MAX = 500;
 
-// shortcut: per-process cache and singleflight; concurrent incidents on another instance read again. Move to the
-// shared AiResultCache-style table if vendor rate limits bite across replicas.
+// In process: one read in flight per key (singleflight). Across instances: TelemetryReadCache rows, so incidents on
+// one service handled by different lane workers still read a vendor once per minute bucket.
 const cache = new Map<string, { at: number; value: Promise<unknown> }>();
+const cacheId = (key: string) => createHash('sha256').update(key).digest('hex');
+
+async function sharedRead<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const id = cacheId(key);
+  const hit = await prisma.telemetryReadCache
+    .findFirst({ where: { key: id, expiresAt: { gt: new Date() } }, select: { value: true } })
+    .catch(() => null);
+  if (hit) return hit.value as T;
+  const value = await load();
+  const expiresAt = new Date(Date.now() + CACHE_TTL_MS);
+  await prisma.telemetryReadCache
+    .upsert({
+      where: { key: id },
+      create: { key: id, value: value as Prisma.InputJsonValue, expiresAt },
+      update: { value: value as Prisma.InputJsonValue, expiresAt },
+    })
+    .catch(() => undefined);
+  return value;
+}
 
 function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
   const now = Date.now();
@@ -143,7 +171,7 @@ function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
   if (cache.size >= CACHE_MAX)
     for (const [entry, value] of cache) if (now - value.at >= CACHE_TTL_MS) cache.delete(entry);
   if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
-  const value = load();
+  const value = sharedRead(key, load);
   cache.set(key, { at: now, value });
   // A failed read is not cached: the next incident tries again.
   value.catch(() => cache.delete(key));
@@ -151,9 +179,14 @@ function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
 }
 
 /** Tests only. */
-export function resetEvidenceCache(): void {
+export async function resetEvidenceCache(): Promise<void> {
   cache.clear();
+  await prisma.telemetryReadCache.deleteMany().catch(() => undefined);
 }
+
+const backoffKey = (connectionId: string) => `telemetry:${connectionId}`;
+/** A vendor said slow down (429) or did not answer: every instance leaves it alone for a while. */
+const BACKOFF_MS = { rateLimited: 60_000, failing: 120_000 } as const;
 
 const bucket = (at: Date) => Math.floor(at.getTime() / 60_000);
 const round = (value: number | null | undefined) =>
@@ -180,8 +213,14 @@ async function resolveBindings(request: EvidenceRequest): Promise<Binding[]> {
       serviceId: request.serviceId,
       enabled: true,
       environment: { in: request.resolution.env ? [request.resolution.env, ''] : [''] },
-      // A discovered binding is a suggestion until someone reviews it.
-      OR: [{ source: { not: 'DISCOVERED' } }, { reviewedAt: { not: null } }],
+      // A discovered binding is a suggestion until someone reviews it, unless confident enough to auto-use.
+      OR: [
+        { source: { not: 'DISCOVERED' } },
+        { reviewedAt: { not: null } },
+        ...(request.autoUseSuggestionsAbove !== undefined
+          ? [{ confidence: { gte: request.autoUseSuggestionsAbove } }]
+          : []),
+      ],
     },
     orderBy: [{ environment: 'desc' }, { createdAt: 'asc' }],
     take: MAX_BINDINGS * 2,
@@ -238,6 +277,135 @@ async function resolveBindings(request: EvidenceRequest): Promise<Binding[]> {
 
 type Gap = EvidencePack['missing'][number];
 
+interface MetricStats {
+  mean: number | null;
+  last: number | null;
+  max: number | null;
+  series: number;
+  preMean: number | null;
+  onsetDeltaPct: number | null;
+  anomalyScore: number | null;
+}
+
+const median = (values: number[]) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  // eslint-disable-next-line security/detect-object-injection -- numeric indexes within the sorted array
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+};
+
+/**
+ * One metric read reduced to numbers. With raw points (adapters that expose `series`), it also compares the
+ * minutes before the incident opened with the minutes since (onset delta) and scores the change against the
+ * pre-onset spread (median absolute deviation, as metric-anomaly does): an anomaly score above ~3 is unusual.
+ */
+export async function readMetric(
+  adapter: ConnectorAdapter,
+  context: ReturnType<typeof contextFor>,
+  query: string,
+  window: TimeWindow,
+  cacheKey: string,
+  openedAt: Date
+): Promise<MetricStats | null> {
+  if (adapter.series) {
+    const raw = await cached(`${cacheKey}|raw`, () => adapter.series!(context, { query, window }));
+    const series = raw.slice(0, 8).filter(entry => entry.points.length);
+    if (!series.length) return null;
+    const points = series.flatMap(entry => entry.points);
+    const values = points.map(([, value]) => value);
+    const means = series.map(
+      entry => entry.points.reduce((sum, [, v]) => sum + v, 0) / entry.points.length
+    );
+    const onset = openedAt.getTime();
+    const pre = points.filter(([at]) => at < onset).map(([, value]) => value);
+    const post = points.filter(([at]) => at >= onset).map(([, value]) => value);
+    const preMean = pre.length ? pre.reduce((a, b) => a + b, 0) / pre.length : null;
+    const postMean = post.length ? post.reduce((a, b) => a + b, 0) / post.length : null;
+    let anomalyScore: number | null = null;
+    if (pre.length >= 3 && postMean !== null) {
+      const center = median(pre);
+      const mad = median(pre.map(value => Math.abs(value - center))) * 1.4826;
+      anomalyScore = mad > 0 ? round((postMean - center) / mad) : null;
+    }
+    const firstPoints = series[0].points;
+    return {
+      mean: round(means.reduce((a, b) => a + b, 0) / means.length),
+      last: round(firstPoints[firstPoints.length - 1]?.[1]),
+      max: round(Math.max(...values)),
+      series: series.length,
+      preMean: round(preMean),
+      onsetDeltaPct:
+        preMean !== null && postMean !== null && preMean !== 0
+          ? round(((postMean - preMean) / Math.abs(preMean)) * 100)
+          : null,
+      anomalyScore,
+    };
+  }
+  const summary = await cached(cacheKey, () => adapter.metrics!(context, { query, window }));
+  if (!summary.series.length) return null;
+  const max = Math.max(...summary.series.map(s => s.max ?? Number.NEGATIVE_INFINITY));
+  return {
+    mean: round(summary.series.reduce((sum, s) => sum + (s.mean ?? 0), 0) / summary.series.length),
+    last: round(summary.series[0]?.last),
+    max: Number.isFinite(max) ? round(max) : null,
+    series: summary.series.length,
+    preMean: null,
+    onsetDeltaPct: null,
+    anomalyScore: null,
+  };
+}
+
+/** Where a person can see the same data in the vendor's own UI (only for an http(s) address). */
+function deepLink(
+  connection: { kind: ObservabilityKind; baseUrl: string; org: string | null },
+  recipe: Recipe,
+  query: string,
+  service: string | null
+): string | undefined {
+  let base: URL;
+  try {
+    base = new URL(connection.baseUrl);
+  } catch {
+    return undefined;
+  }
+  if (base.protocol !== 'https:' && base.protocol !== 'http:') return undefined;
+  const root = base.origin;
+  const q = encodeURIComponent(query);
+  switch (connection.kind) {
+    case 'DATADOG': {
+      const app = root.replace('://api.', '://app.');
+      if (recipe.capability === 'logs') return `${app}/logs?query=${q}`;
+      if (recipe.capability === 'traces') return `${app}/apm/traces?query=${q}`;
+      return service
+        ? `${app}/apm/services/${encodeURIComponent(service)}`
+        : `${app}/metric/explorer`;
+    }
+    case 'PROMETHEUS':
+      return `${root}/graph?g0.expr=${q}&g0.tab=0`;
+    case 'GRAFANA':
+    case 'LOKI':
+    case 'TEMPO':
+      return `${root}/explore`;
+    case 'SENTRY':
+      return connection.org
+        ? `${root}/organizations/${encodeURIComponent(connection.org)}/issues/?query=${q}`
+        : undefined;
+    case 'NEW_RELIC':
+      return 'https://one.newrelic.com/data-exploration';
+    default:
+      return undefined;
+  }
+}
+
+/** Log lines and error text can name people; metrics, KPIs, topology and changes are operational data. */
+const SECTION_DATA_CLASS = (capability: string) =>
+  capability === 'logs' ||
+  capability === 'errors' ||
+  capability === 'traces' ||
+  capability === 'mcp'
+    ? ('PERSONAL' as const)
+    : ('INTERNAL' as const);
+
 async function runRecipe(
   recipe: Recipe,
   binding: Binding,
@@ -262,6 +430,7 @@ async function runRecipe(
       kind,
     },
     binding: binding.source,
+    dataClass: SECTION_DATA_CLASS(recipe.capability),
   };
   const skipped = (reason: string, gapReason: Gap['reason'], detail: string) => ({
     section: { ...base, status: 'skipped' as const, reason, summary: detail.slice(0, 200) },
@@ -296,6 +465,8 @@ async function runRecipe(
   if (!admitted)
     return skipped('RATE_LIMITED', 'RATE_LIMITED', 'read limit reached for this minute');
   const context = contextFor(connection.connection, { fetch: deps.fetch, signal: request.signal });
+  const link = deepLink(connection.connection, recipe, query, vars.service);
+  if (link) Object.assign(base, { link });
   const key = (window: TimeWindow) =>
     [
       connection.connection.id,
@@ -311,22 +482,14 @@ async function runRecipe(
       case 'metrics': {
         if (!adapter?.metrics) return skipped('UNSUPPORTED', 'UNSUPPORTED', 'no metrics read');
         const read = (window: TimeWindow) =>
-          cached(key(window), () => adapter.metrics!(context, { query, window }));
+          readMetric(adapter, context, query, window, key(window), request.openedAt);
         const current = await read(windows.current);
-        const series = current.series;
-        if (!series.length)
+        if (!current)
           return { section: { ...base, status: 'empty', summary: 'No data in the window.' } };
-        const mean = round(series.reduce((sum, s) => sum + (s.mean ?? 0), 0) / series.length);
-        const last = round(series[0]?.last);
-        const max = round(Math.max(...series.map(s => s.max ?? Number.NEGATIVE_INFINITY)));
         let baselineMean: number | null = null;
-        if (recipe.baseline && windows.baseline) {
-          const previous = await read(windows.baseline).catch(() => null);
-          if (previous?.series.length)
-            baselineMean = round(
-              previous.series.reduce((sum, s) => sum + (s.mean ?? 0), 0) / previous.series.length
-            );
-        }
+        if (recipe.baseline && windows.baseline)
+          baselineMean = (await read(windows.baseline).catch(() => null))?.mean ?? null;
+        const { mean, last, max, preMean, onsetDeltaPct, anomalyScore } = current;
         const deltaPct =
           baselineMean !== null && mean !== null && baselineMean !== 0
             ? round(((mean - baselineMean) / Math.abs(baselineMean)) * 100)
@@ -336,6 +499,9 @@ async function runRecipe(
           parts.push(
             `a week ago ${baselineMean}${deltaPct !== null ? ` (${deltaPct >= 0 ? '+' : ''}${deltaPct}%)` : ''}`
           );
+        if (onsetDeltaPct !== null)
+          parts.push(`since onset ${onsetDeltaPct >= 0 ? '+' : ''}${onsetDeltaPct}% vs before`);
+        if (anomalyScore !== null) parts.push(`anomaly score ${anomalyScore}`);
         return {
           section: {
             ...base,
@@ -343,11 +509,14 @@ async function runRecipe(
             metric: {
               mean,
               last,
-              max: Number.isFinite(max ?? NaN) ? max : null,
+              max,
               baselineMean,
               deltaPct,
+              preMean,
+              onsetDeltaPct,
+              anomalyScore,
             },
-            summary: `${parts.join(', ')}; ${series.length} series.`,
+            summary: `${parts.join(', ')}; ${current.series} series.`,
           },
         };
       }
@@ -468,11 +637,68 @@ async function runRecipe(
           },
         };
       }
+      case 'releases': {
+        if (!adapter?.releases) return skipped('UNSUPPORTED', 'UNSUPPORTED', 'no release read');
+        const result = await cached(key(windows.current), () =>
+          adapter.releases!(context, { window: windows.current })
+        );
+        const releases = Array.isArray(result.releases)
+          ? (result.releases as Array<Record<string, unknown>>)
+          : [];
+        return {
+          section: {
+            ...base,
+            status: releases.length ? 'ok' : 'empty',
+            summary: releases.length
+              ? releases
+                  .slice(0, 5)
+                  .map(
+                    release =>
+                      `${clip(release.version, 60)} at ${clip(release.at, 30)}${num(release.newIssues) ? `, ${num(release.newIssues)} new issues` : ''}`
+                  )
+                  .join('\n')
+              : 'No releases in the window.',
+          },
+        };
+      }
+      case 'mcp': {
+        if (!adapter?.mcp) return skipped('UNSUPPORTED', 'UNSUPPORTED', 'not an MCP connection');
+        if (!/^[A-Za-z0-9_.-]{1,64}$/.test(query))
+          return skipped('UNSUPPORTED', 'UNSUPPORTED', 'not a valid tool name');
+        const entries: Array<[string, unknown]> = [];
+        for (const [name, value] of Object.entries(recipe.arguments ?? {})) {
+          if (typeof value !== 'string') {
+            entries.push([name, value]);
+            continue;
+          }
+          const rendered = renderRecipe(value, vars);
+          if ('missing' in rendered)
+            return skipped('UNRESOLVED', 'UNRESOLVED', `needs a ${rendered.missing} value`);
+          entries.push([name, rendered.query]);
+        }
+        const args: Record<string, unknown> = Object.fromEntries(entries);
+        const result = await cached(`${key(windows.current)}|${JSON.stringify(args)}`, () =>
+          adapter.mcp!(context, { tool: query, arguments: args })
+        );
+        const text = typeof result.text === 'string' ? result.text : JSON.stringify(result);
+        return {
+          section: {
+            ...base,
+            status: text.trim() ? 'ok' : 'empty',
+            summary: maskVolatileText(text).slice(0, AUTO_INVESTIGATION_LIMITS.sectionChars),
+          },
+        };
+      }
     }
   } catch (error) {
     if (request.signal?.aborted) throw error;
-    const code = error instanceof ConnectorError ? error.code : 'FAILED';
-    if (code === 'TIMEOUT' || code === 'UNREACHABLE' || code === 'BLOCKED')
+    const raw = error instanceof ConnectorError ? error.code : 'FAILED';
+    // A 429 is the vendor's rate limit: back off this connection everywhere, not just in this pack.
+    const code =
+      raw === 'HTTP_ERROR' && error instanceof ConnectorError && error.status === 429
+        ? 'HTTP_429'
+        : raw;
+    if (code === 'TIMEOUT' || code === 'UNREACHABLE' || code === 'BLOCKED' || code === 'HTTP_429')
       broken.add(connection.connection.id);
     return {
       section: { ...base, status: 'error', reason: code, summary: `Read failed (${code}).` },
@@ -591,8 +817,31 @@ export async function collectEvidence(
     });
 
   const broken = new Set<string>();
+  // Connections another run saw rate limited or failing are left alone until their backoff ends.
+  const backingOff = new Set(
+    (
+      await prisma.squireChannelBackoff
+        .findMany({
+          where: {
+            key: { in: bindings.map(binding => backoffKey(binding.connectionId)) },
+            until: { gt: new Date() },
+          },
+          select: { key: true },
+        })
+        .catch(() => [])
+    ).map(row => row.key)
+  );
   const jobs: Array<() => Promise<{ section: EvidenceSection; gap?: Gap }>> = [];
+  const used: Array<{ id: string; connectionId: string }> = [];
   for (const binding of bindings) {
+    if (backingOff.has(backoffKey(binding.connectionId))) {
+      missing.push({
+        reason: 'RATE_LIMITED',
+        detail:
+          'A bound connection is backing off after a rate limit or failure; read again shortly.',
+      });
+      continue;
+    }
     const lane = await loadConnectionForLane(binding.connectionId);
     if (!lane || !lane.enabled) {
       missing.push({
@@ -612,6 +861,14 @@ export async function collectEvidence(
       });
       continue;
     }
+    // The MCP bridge is chat-first: background reads only with a service token on the connection.
+    if (lane.connection.kind === 'MCP' && !lane.connection.credential.secret) {
+      missing.push({
+        reason: 'NOT_ALLOWED',
+        detail: `${lane.connection.name.slice(0, 64)} has no service token, so it is used in chat only.`,
+      });
+      continue;
+    }
     const recipes = (binding.recipes ?? DEFAULT_RECIPES[lane.connection.kind] ?? []).filter(
       recipe => wanted.has(recipe.signal)
     );
@@ -620,10 +877,79 @@ export async function collectEvidence(
       jobs.push(() =>
         runRecipe(recipe, binding, lane, request, { current, baseline }, deps, broken)
       );
-    if (binding.id)
-      await prisma.telemetryBinding
-        .update({ where: { id: binding.id }, data: { lastUsedAt: request.now } })
-        .catch(() => undefined);
+    if (binding.id) used.push({ id: binding.id, connectionId: binding.connectionId });
+  }
+  // Metric templates (the anomaly evidence administrators already curate) run as recipes too, and anomalies the
+  // template evaluations recorded in the window are a section of their own.
+  if (wanted.has('golden')) {
+    const [anomalies, templates] = await Promise.all([
+      prisma.metricAnomaly.findMany({
+        where: { serviceId: request.serviceId, at: { gte: start, lte: end } },
+        orderBy: { score: 'desc' },
+        take: 5,
+        select: {
+          score: true,
+          direction: true,
+          value: true,
+          baselineMedian: true,
+          at: true,
+          template: { select: { name: true } },
+        },
+      }),
+      prisma.serviceMetricTemplate.findMany({
+        where: { serviceId: request.serviceId, enabled: true, connectionId: { not: null } },
+        orderBy: { name: 'asc' },
+        take: 5,
+        select: { name: true, query: true, connectionId: true },
+      }),
+    ]);
+    if (anomalies.length)
+      sections.push({
+        recipeId: 'anomalies',
+        signal: 'golden',
+        label: 'Detected metric anomalies',
+        connection: null,
+        binding: 'BUILT_IN',
+        status: 'ok',
+        dataClass: 'INTERNAL',
+        summary: anomalies
+          .map(
+            row =>
+              `${clip(row.template.name, 60)}: ${row.direction.toLowerCase()} to ${round(row.value)} (usual ${round(row.baselineMedian)}), score ${round(row.score)}`
+          )
+          .join('\n'),
+      });
+    for (const template of templates) {
+      if (!template.connectionId || backingOff.has(backoffKey(template.connectionId))) continue;
+      const lane = await loadConnectionForLane(template.connectionId);
+      if (
+        !lane?.enabled ||
+        (lane.allowedTeamIds.length > 0 &&
+          !(request.teamId && lane.allowedTeamIds.includes(request.teamId)))
+      )
+        continue;
+      const recipe: Recipe = {
+        id: `template-${template.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .slice(0, 30)}`,
+        label: template.name.slice(0, 80),
+        signal: 'golden',
+        capability: 'metrics',
+        query: template.query.replace(/\{\{/g, '{ {'),
+        baseline: true,
+      };
+      const binding: Binding = {
+        id: null,
+        connectionId: template.connectionId,
+        source: 'BUILT_IN',
+        selector: {},
+        recipes: null,
+      };
+      jobs.push(() =>
+        runRecipe(recipe, binding, lane, request, { current, baseline }, deps, broken)
+      );
+    }
   }
   // At most CONCURRENCY reads in flight; results keep the recipe order.
   const results = new Array<Awaited<ReturnType<(typeof jobs)[number]>>>(jobs.length);
@@ -641,6 +967,38 @@ export async function collectEvidence(
     sections.push(result.section);
     if (result.gap) missing.push(result.gap);
   }
+  // Remember what failed, for every instance and the next incident: rate limits and dead endpoints back off.
+  const backoffs = new Map<string, { until: Date; reason: string }>();
+  for (const result of results) {
+    const id = result.section.connection?.id;
+    const reason = result.section.reason;
+    if (!id || result.section.status !== 'error' || !reason) continue;
+    if (reason === 'HTTP_429')
+      backoffs.set(id, { until: new Date(Date.now() + BACKOFF_MS.rateLimited), reason });
+    else if (reason === 'TIMEOUT' || reason === 'UNREACHABLE')
+      backoffs.set(id, { until: new Date(Date.now() + BACKOFF_MS.failing), reason });
+  }
+  for (const [id, backoff] of backoffs)
+    await prisma.squireChannelBackoff
+      .upsert({
+        where: { key: backoffKey(id) },
+        create: { key: backoffKey(id), ...backoff },
+        update: backoff,
+      })
+      .catch(() => undefined);
+  // Binding health for the coverage report: OK when anything read, ERROR when every read failed.
+  for (const binding of used) {
+    const own = results.filter(result => result.section.connection?.id === binding.connectionId);
+    const status = own.some(result => result.section.status === 'ok')
+      ? 'OK'
+      : own.some(result => result.section.status === 'error')
+        ? `ERROR:${own.find(result => result.section.status === 'error')?.section.reason ?? ''}`
+        : 'EMPTY';
+    await prisma.telemetryBinding
+      .update({ where: { id: binding.id }, data: { lastUsedAt: request.now, lastStatus: status } })
+      .catch(() => undefined);
+  }
+  rankSections(sections);
   const failed = results.filter(result => result.section.status === 'error').length;
   if (failed)
     logger.info('[Squire] Evidence reads failed', { incidentId: request.incidentId, failed });
@@ -661,6 +1019,26 @@ export async function collectEvidence(
     missing: missing.slice(0, 40),
     digest: evidenceDigest(sections),
   });
+}
+
+const STATUS_RANK: Readonly<Record<EvidenceSection['status'], number>> = {
+  ok: 0,
+  empty: 1,
+  skipped: 2,
+  error: 3,
+};
+
+/** Strongest evidence first: read sections before gaps, then by how far a metric moved. */
+export function rankSections(sections: EvidenceSection[]): EvidenceSection[] {
+  const strength = (section: EvidenceSection) =>
+    Math.max(
+      Math.abs(section.metric?.deltaPct ?? 0),
+      Math.abs(section.metric?.onsetDeltaPct ?? 0),
+      Math.abs(section.metric?.anomalyScore ?? 0) * 25
+    );
+  return sections.sort(
+    (a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || strength(b) - strength(a)
+  );
 }
 
 /** The pack as model input: numbers and masked templates only, one block per section. */

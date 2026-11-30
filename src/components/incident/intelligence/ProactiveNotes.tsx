@@ -5,6 +5,7 @@ import RelativeTime from '@/components/patterns/RelativeTime';
 import SquireMarkdown from '@/components/squire/SquireMarkdown';
 import { toneClasses } from '@/components/patterns/status-tone';
 import { EvidencePackView } from './EvidencePackView';
+import { AutoInvestigationFeedback } from './AutoInvestigationFeedback';
 import type {
   InvestigationView,
   ProactiveNotesView,
@@ -242,6 +243,9 @@ export function ProactiveNotes({
             </p>
           )}
           {autoInvestigation.evidence && <EvidencePackView pack={autoInvestigation.evidence} />}
+          {decision?.mode === 'ON' && decision.completedAt && decision.ranDepth && (
+            <AutoInvestigationFeedback incidentId={incidentId} current={decision.feedback} />
+          )}
         </details>
       )}
 

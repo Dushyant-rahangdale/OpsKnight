@@ -5,7 +5,12 @@ import { AppError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { assertCapability } from '@/lib/rbac';
 import { CAPABILITIES } from '@/lib/authorization';
-import { deletePolicy, savePolicy } from '@/lib/intelligence/auto-investigation/policy';
+import { parse as parseYaml } from 'yaml';
+import {
+  deletePolicy,
+  rollbackPolicy,
+  savePolicy,
+} from '@/lib/intelligence/auto-investigation/policy';
 import {
   simulatePolicy,
   type SimulationResult,
@@ -62,12 +67,21 @@ function definitionFrom(form: FormData): unknown {
   try {
     return JSON.parse(raw);
   } catch {
-    throw new AppError({
-      code: 'VALIDATION_FAILED',
-      fields: [
-        { field: 'definition', code: 'invalid_json', message: 'The rules are not valid JSON' },
-      ],
-    });
+    try {
+      // JSON or YAML (the GitOps export format); the schema bounds whatever it parses to.
+      return parseYaml(raw.slice(0, 200_000), { maxAliasCount: 50 });
+    } catch {
+      throw new AppError({
+        code: 'VALIDATION_FAILED',
+        fields: [
+          {
+            field: 'definition',
+            code: 'invalid_format',
+            message: 'The rules are not valid JSON or YAML',
+          },
+        ],
+      });
+    }
   }
 }
 
@@ -85,7 +99,11 @@ export async function saveAutoInvestigationPolicyAction(
   try {
     const actor = await assertCapability(CAPABILITIES.INTELLIGENCE_MANAGE);
     const saved = await savePolicy(
-      { ...policyInput(form), expectedRevision: Number(text(form, 'expectedRevision') || 0) },
+      {
+        ...policyInput(form),
+        expectedRevision: Number(text(form, 'expectedRevision') || 0),
+        skipShadowCheck: form.get('skipShadowCheck') === 'on',
+      },
       { actorId: actor.id, source: 'UI' }
     );
     revalidatePath(AI_PATH);
@@ -224,5 +242,26 @@ export async function discoverTelemetryBindingsAction(
     };
   } catch (error) {
     return failure(error, 'Unable to look for bindings.');
+  }
+}
+
+export async function rollbackAutoInvestigationPolicyAction(
+  _state: AutoInvestigationActionState,
+  form: FormData
+): Promise<AutoInvestigationActionState> {
+  try {
+    const actor = await assertCapability(CAPABILITIES.INTELLIGENCE_MANAGE);
+    const scopeKey = text(form, 'scopeKey');
+    const saved = await rollbackPolicy(
+      scopeKey,
+      Number(text(form, 'revision')),
+      Number(text(form, 'expectedRevision') || 0),
+      { actorId: actor.id, source: 'UI' }
+    );
+    revalidatePath(AI_PATH);
+    if (scopeKey.startsWith('SERVICE:')) revalidatePath(servicePath(scopeKey.slice(8)));
+    return { ok: true, message: `Restored as revision ${saved.revision}.` };
+  } catch (error) {
+    return failure(error, 'Unable to restore that revision. Refresh and try again.');
   }
 }

@@ -75,7 +75,15 @@ export async function investigateIncident(
   signal?: AbortSignal,
   previous?: PreviousInvestigation,
   deadline?: number,
-  limits: { tokenCeiling?: number; maxSteps?: number } = {}
+  limits: {
+    tokenCeiling?: number;
+    maxSteps?: number;
+    routes?: {
+      planner?: 'CLASSIFY' | 'SUMMARIZE' | 'DIAGNOSE';
+      diagnosis?: 'CLASSIFY' | 'SUMMARIZE' | 'DIAGNOSE';
+    };
+    onUsage?: (usage: { inputTokens: number; cacheReadTokens: number }) => void;
+  } = {}
 ): Promise<InvestigationContent | null> {
   const settings = await getAiSettings();
   if (!settings.enabled || !settings.squireEnabled || !settings.squireInvestigationEnabled)

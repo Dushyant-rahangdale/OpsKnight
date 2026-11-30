@@ -82,7 +82,7 @@ export async function findReassessCandidates(
     ? Prisma.sql`COALESCE((${reassess}->>'maxPerDay')::int, ${PROACTIVE_LIMITS.reassessPerIncidentDaily})`
     : Prisma.sql`${PROACTIVE_LIMITS.reassessPerIncidentDaily}`;
   const scope = options.auto
-    ? Prisma.sql`${reassess}->>'mode' = 'ON_SIGNAL'`
+    ? Prisma.sql`${reassess}->>'mode' IN ('ON_SIGNAL', 'INTERVAL')`
     : Prisma.sql`i."serviceId" = ANY(${serviceIds}::text[]) AND n."content"->'auto' IS NULL`;
   const rows = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
     SELECT n."incidentId" AS id
@@ -102,6 +102,7 @@ export async function findReassessCandidates(
         AND COALESCE(${utcFromJson(Prisma.sql`n."content"->'reassessedAt'->>0`)} > ${utc(dayAgo)}, false)
       )
       AND (
+        ${options.auto ? Prisma.sql`${reassess}->>'mode' = 'INTERVAL' OR` : Prisma.empty}
         EXISTS (SELECT 1 FROM "Alert" a WHERE a."incidentId" = i."id" AND a."createdAt" > s.since)
         OR EXISTS (SELECT 1 FROM "IncidentNote" x WHERE x."incidentId" = i."id" AND x."createdAt" > s.since)
         OR EXISTS (

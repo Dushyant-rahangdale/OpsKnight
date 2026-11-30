@@ -6,7 +6,7 @@ product_area: platform
 audience: [developer, operator, administrator]
 verification:
   level: source
-  verified_at: 2026-10-27
+  verified_at: 2026-11-30
   evidence:
     - generated/docs-discovery/current.json
     - generated/docs-contracts/current.json
@@ -19,37 +19,37 @@ source. Public documentation is generated from public, administrator, and
 operator contracts; internal nodes remain classified without becoming public
 API promises.
 
-- Total classified nodes: 1983
+- Total classified nodes: 5227
 - Unclassified nodes: 0
-- Evidence-backed generated claims: 2795
+- Evidence-backed generated claims: 6799
 - Unsupported generated claims: 0
-- Supported product nodes: 851
-- Documented supported nodes: 851
-- Undocumented supported nodes: 0
+- Supported product nodes: 1323
+- Documented supported nodes: 1275
+- Undocumented supported nodes: 48
 - Unresolved semantic contracts: 0
 
-- `api`: 475
-- `api-scope`: 73
-- `authorization-action`: 82
-- `configuration`: 519
+- `api`: 577
+- `api-scope`: 75
+- `authorization-action`: 90
+- `configuration`: 2763
 - `deployment-topology`: 4
-- `enum`: 93
+- `enum`: 139
 - `integration`: 28
-- `limit`: 337
-- `model`: 178
+- `limit`: 995
+- `model`: 306
 - `notification-provider`: 9
-- `permission`: 52
+- `permission`: 59
 - `runtime-role`: 8
-- `ui`: 119
+- `ui`: 168
 - `worker-lane`: 6
 
 ## Classification totals
 
-- `ADMIN_FEATURE`: 172
-- `INTERNAL_IMPLEMENTATION`: 1132
-- `OPERATOR_FEATURE`: 370
-- `PUBLIC_API`: 121
-- `PUBLIC_FEATURE`: 188
+- `ADMIN_FEATURE`: 213
+- `INTERNAL_IMPLEMENTATION`: 3904
+- `OPERATOR_FEATURE`: 712
+- `PUBLIC_API`: 132
+- `PUBLIC_FEATURE`: 266
 
 The complete node-level contract, including provenance and extracted API
 semantics, is stored in `generated/docs-contracts/current.json`.

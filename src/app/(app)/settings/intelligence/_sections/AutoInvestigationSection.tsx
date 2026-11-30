@@ -6,11 +6,17 @@ import RelativeTime from '@/components/patterns/RelativeTime';
 import {
   AutoInvestigationPolicyEditor,
   DiscoverBindingsButton,
+  PolicyHistory,
 } from '@/components/settings/AutoInvestigationForms';
 import { logger } from '@/lib/logger';
 import prisma from '@/lib/prisma';
 import { POLICY_TEMPLATES } from '@/lib/intelligence/auto-investigation/contract';
-import { getPolicy, listPolicies } from '@/lib/intelligence/auto-investigation/policy';
+import {
+  getPolicy,
+  listPolicies,
+  listPolicyVersions,
+} from '@/lib/intelligence/auto-investigation/policy';
+import { autoInvestigationQuality } from '@/lib/intelligence/auto-investigation/quality';
 import { bindingCoverage } from '@/lib/intelligence/auto-investigation/bindings';
 import { autoInvestigationWebhookSecret } from '@/lib/intelligence/auto-investigation/deliver';
 
@@ -27,7 +33,7 @@ const usd = (micros: number | null) =>
 async function load() {
   try {
     const since = new Date(Date.now() - 86_400_000);
-    const [workspace, policies, decisions, coverage, today] = await Promise.all([
+    const [workspace, policies, decisions, coverage, today, versions, quality] = await Promise.all([
       getPolicy('WORKSPACE'),
       listPolicies(),
       prisma.autoInvestigationDecision.findMany({
@@ -44,6 +50,7 @@ async function load() {
           outcome: true,
           ruleId: true,
           scopeKey: true,
+          feedback: true,
           costMicros: true,
           estimatedCostMicros: true,
           incident: { select: { title: true } },
@@ -55,6 +62,8 @@ async function load() {
         _sum: { costMicros: true },
         _count: { _all: true },
       }),
+      listPolicyVersions('WORKSPACE'),
+      autoInvestigationQuality({ days: 30 }),
     ]);
     const teams = policies.filter(policy => policy.scopeKey.startsWith('TEAM:'));
     const services = policies.filter(policy => policy.scopeKey.startsWith('SERVICE:'));
@@ -68,7 +77,7 @@ async function load() {
         select: { id: true, name: true },
       }),
     ]);
-    return { workspace, teams, services, names, decisions, coverage, today };
+    return { workspace, teams, services, names, decisions, coverage, today, versions, quality };
   } catch (error) {
     logger.warn('[Squire] Auto-investigation settings could not load', {
       error: error instanceof Error ? error.name : 'error',
@@ -119,6 +128,61 @@ export default async function AutoInvestigationSection({ canManage }: { canManag
                 : null
             }
           />
+
+          {data.workspace && (
+            <PolicyHistory
+              scopeKey="WORKSPACE"
+              currentRevision={data.workspace.revision}
+              canManage={canManage}
+              versions={data.versions.map(version => ({
+                revision: version.revision,
+                mode: version.mode,
+                rules: version.rules,
+                createdAt: version.createdAt.toISOString(),
+              }))}
+            />
+          )}
+
+          <div className="space-y-2">
+            <h3 className="text-sm font-medium">Quality, last {data.quality.days} days</h3>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
+              {[
+                ['Runs', String(data.quality.runs)],
+                ['With a model', String(data.quality.modelRuns)],
+                [
+                  'Time to evidence (p50 / p95)',
+                  data.quality.timeToEvidenceP50 === null
+                    ? '—'
+                    : `${Math.round(data.quality.timeToEvidenceP50 / 1000)} s / ${Math.round((data.quality.timeToEvidenceP95 ?? 0) / 1000)} s`,
+                ],
+                [
+                  'Inconclusive',
+                  data.quality.inconclusiveRate === null
+                    ? '—'
+                    : `${Math.round(data.quality.inconclusiveRate * 100)}%`,
+                ],
+                [
+                  'Rated helpful',
+                  data.quality.helpfulRate === null
+                    ? '—'
+                    : `${Math.round(data.quality.helpfulRate * 100)}% of ${data.quality.rated}`,
+                ],
+                ['Model spend', usd(data.quality.costMicros)],
+                [
+                  'Prompt cache reads',
+                  data.quality.cacheReadRatio === null
+                    ? '—'
+                    : `${Math.round(data.quality.cacheReadRatio * 100)}%`,
+                ],
+                ['Reused / linked', `${data.quality.reused} / ${data.quality.deduped}`],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className="tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
 
           <div className="space-y-2">
             <h3 className="text-sm font-medium">Team and service policies</h3>
@@ -190,6 +254,24 @@ export default async function AutoInvestigationSection({ canManage }: { canManag
                   : ''}
               </p>
             )}
+            {data.coverage.stale.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-medium">Bindings to check</p>
+                <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
+                  {data.coverage.stale.map(binding => (
+                    <li key={binding.id}>
+                      <Link
+                        href={`/settings/intelligence/services/${encodeURIComponent(binding.serviceId)}/squire`}
+                        className="underline underline-offset-4"
+                      >
+                        {binding.serviceName}
+                      </Link>
+                      : {binding.reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {canManage && <DiscoverBindingsButton />}
           </div>
 
@@ -247,6 +329,9 @@ export default async function AutoInvestigationSection({ canManage }: { canManag
                         <td className="py-1 pr-3">
                           {decision.mode} · {decision.trigger.toLowerCase().replace(/_/g, ' ')} ·{' '}
                           {decision.ranDepth ?? decision.depth} · {decision.outcome}
+                          {decision.feedback
+                            ? ` · rated ${decision.feedback === 'HELPFUL' ? 'helpful' : 'not helpful'}`
+                            : ''}
                         </td>
                         <td className="py-1 text-right tabular-nums">
                           {decision.mode === 'SHADOW'

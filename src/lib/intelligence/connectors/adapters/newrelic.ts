@@ -4,6 +4,7 @@ import {
   asArray,
   asRecord,
   httpFor,
+  uniqueNames,
   type AdapterContext,
   type ConnectorAdapter,
   type MetricsQuery,
@@ -107,5 +108,23 @@ export const newRelicAdapter: ConnectorAdapter = {
         labels: { level: row.level, service: row['entity.name'] ?? row['service.name'] },
       }))
     );
+  },
+
+  /** APM application names, from NerdGraph entity search (binding suggestions). */
+  async services(context) {
+    account(context);
+    const body = asRecord(
+      await httpFor(context, headers(context)).postJson('/graphql', {
+        query:
+          'query($query: String!) { actor { entitySearch(query: $query) { results { entities { name } } } } }',
+        variables: {
+          query: `domain = 'APM' AND type = 'APPLICATION' AND accountId = ${account(context)}`,
+        },
+      })
+    );
+    const entities = asRecord(
+      asRecord(asRecord(asRecord(body.data).actor).entitySearch).results
+    ).entities;
+    return uniqueNames(asArray(entities).map(entity => asRecord(entity).name));
   },
 };

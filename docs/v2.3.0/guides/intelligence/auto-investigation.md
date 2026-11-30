@@ -57,11 +57,18 @@ Every decision is recorded, with the rule, the facts it matched and the cost, an
   and no model is called. Use it to tune rules on real traffic.
 - **On**: matching incidents are handled as each rule says.
 
+A scope can be switched **On** only after its rules ran in **Shadow** on at least one incident in the
+last 7 days. **Turn on without a shadow run** skips that check, for example for a policy already proven
+elsewhere.
+
 ## Write rules
 
 Open **Settings → Intelligence → Assistant → Auto-investigation** for the workspace policy, or a
-service's **Squire** page for that service's own policy. Rules are edited as JSON, which is also the
-export and import format, so you can keep policies in version control. Start from a template:
+service's **Squire** page for that service's own policy. Rules are edited as JSON or YAML (switch with
+the buttons above the editor; **Export** downloads them), which is also the import format, so you can keep
+policies in version control. **Add a rule without writing JSON** builds one rule from choices (urgency,
+priority, severity, source, depth, delay, budget, where to post and a message template with a live
+preview) and appends it. Start from a template:
 
 - **Recommended tiers**: P1 or P2 investigate; high urgency gets a summary that escalates to an
   investigation when it is inconclusive; medium urgency gets a summary; low urgency gets evidence only.
@@ -114,6 +121,7 @@ Every field is optional; the ones present must all hold. Lists take `in` (only t
 | `severity`          | `critical`, `error`, `warning`, `info`; `raw` matches the provider's own value (for example `Sev1`)                                                |
 | `source`            | `BASE14`, `UPTIME_KUMA`, `DATADOG`, `GRAFANA`, `PROMETHEUS`, `CLOUDWATCH`, `AZURE_MONITOR`, `NEW_RELIC`, `SENTRY`, `ELASTIC`, `DYNATRACE`, `OTHER` |
 | `services`, `teams` | Service and team ids                                                                                                                               |
+| `businessServices`  | Business services the incident's service belongs to (services have no tags of their own)                                                           |
 | `environments`      | The environment the alert names (for example `prod`)                                                                                               |
 | `labels`            | Alert label conditions: `eq`, `neq`, `in`, `regex`, `exists`, `absent`                                                                             |
 | `triggers`          | `CREATED`, `REOPENED`, `URGENCY_RAISED`, `PRIORITY_RAISED` (default: all four)                                                                     |
@@ -129,23 +137,32 @@ is evaluated again, once, and the deeper rule runs. So is a reopened incident.
 
 ### What a rule does
 
-| Field                                  | Default                 | Meaning                                                                                          |
-| -------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------ |
-| `depth`                                | (required)              | See the table above                                                                              |
-| `startDelaySeconds`                    | 45                      | Wait for grouping to settle and flapping alerts to resolve first                                 |
-| `onlyIfStillOpen`                      | true                    | Skip incidents resolved before the run starts                                                    |
-| `reassess`                             | on, 10 min, 12/day      | Re-run on new alerts, notes, status or urgency changes, or deploys                               |
-| `budget.maxTokens`                     | 40,000                  | Model tokens one investigation may use                                                           |
-| `budget.dailyUsd`, `budget.monthlyUsd` | none                    | Money this rule may spend                                                                        |
-| `budget.onExhaustion`                  | `DOWNGRADE_TO_EVIDENCE` | Or `SKIP` once the money is spent                                                                |
-| `synthesisRoute`                       | `SUMMARIZE`             | The model route the one-call summary uses (`CLASSIFY` for a small model)                         |
-| `evidence`                             | all signals, 30 min     | Which signals the pack reads, how far before the incident, and whether to compare with last week |
-| `dedupWindowMinutes`                   | 360                     | Reuse a run on a correlated incident (same group or storm) this recent                           |
-| `delivery`                             | war room, verdict       | Where and what to post (see below)                                                               |
+| Field                                  | Default                 | Meaning                                                                                                                                                                                     |
+| -------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `depth`                                | (required)              | See the table above                                                                                                                                                                         |
+| `startDelaySeconds`                    | 45                      | Wait for grouping to settle and flapping alerts to resolve first                                                                                                                            |
+| `onlyIfStillOpen`                      | true                    | Skip incidents resolved before the run starts                                                                                                                                               |
+| `reassess`                             | on, 10 min, 12/day      | `ON_SIGNAL`: re-run on new alerts, notes, status or urgency changes, or deploys; `INTERVAL`: every debounce; `minDeltaPct`: with no new alert or deploy, only when a metric moved that much |
+| `budget.maxTokens`                     | 40,000                  | Model tokens one investigation may use                                                                                                                                                      |
+| `budget.dailyUsd`, `budget.monthlyUsd` | none                    | Money this rule may spend                                                                                                                                                                   |
+| `budget.onExhaustion`                  | `DOWNGRADE_TO_EVIDENCE` | Or `SKIP` once the money is spent                                                                                                                                                           |
+| `synthesisRoute`                       | `SUMMARIZE`             | The model route the one-call summary uses (`CLASSIFY` for a small model)                                                                                                                    |
+| `routes.planner`, `routes.diagnosis`   | `CLASSIFY`, `DIAGNOSE`  | The model routes an investigation plans and concludes with                                                                                                                                  |
+| `evidence`                             | all signals, 30 min     | Which signals the pack reads, how far before the incident, and whether to compare with last week                                                                                            |
+| `dedupWindowMinutes`                   | 360                     | Link to a run on a correlated incident (same group or storm), or reuse the conclusion of an incident opened by the same alert fingerprint whose evidence is identical, this recent          |
+| `delivery`                             | war room, verdict       | Where and what to post (see below)                                                                                                                                                          |
 
 **Simulate** replays the incidents of the last 1 to 30 days through the rules you are editing (with the
 policies already saved for the other scopes) and shows how many incidents each rule would take and the
 estimated model spend, before you save anything.
+
+**History.** Every save is kept as a revision; **History** lists them and **Restore** brings an earlier one
+back as a new revision.
+
+**Workspace-only settings** in the same JSON: `extraction` (where to find the service, environment and
+entity in alerts; CloudWatch alarm dimensions are read with `cwdim:<Name>`), `stormCap`, `budget` (a cap for
+the whole scope; team and service policies can set one too) and `autoUseSuggestionsAbove` (use discovered
+binding suggestions at or above this confidence before anyone reviews them).
 
 ## Bind each service's telemetry
 
@@ -163,22 +180,32 @@ Without a binding, Squire still reads the connection the alert's source implies 
 Datadog connection), using the service and environment the alert itself names. A name that could change a
 query (quotes, braces, spaces) is never used; the pack reports it as missing instead.
 
-**Suggest bindings** (on the Assistant page) proposes bindings from the alerts received in the last week
-and from the service lists Scout and Prometheus report. Suggestions are not used until someone accepts
-them on the service's page. The same section shows which services have no binding.
+**Suggest bindings** (on the Assistant page, and once a day on its own) proposes bindings from the alerts
+received in the last week, from catalog aliases, and from the service lists every connection can report
+(Scout, Datadog's service catalog, Prometheus and Grafana jobs, Loki and Tempo service names, Elastic APM,
+Sentry projects, New Relic entities, Azure Application Insights roles and Resource Graph tags, the X-Ray
+service graph). Suggestions are not used until someone accepts them on the service's page, unless the
+workspace sets `autoUseSuggestionsAbove`. The same section shows which services have no binding and which
+bindings to check (the last read failed, or nothing used them for 30 days). A binding's confidence moves
+with responders' **Helpful** and **Not helpful** ratings of the evidence it fed.
 
 Default recipes:
 
-| Connection          | Reads                                                                    |
-| ------------------- | ------------------------------------------------------------------------ |
-| base14 Scout        | Service KPIs, dependencies, error logs, recent traces                    |
-| Datadog             | Request hits, errors and latency (vs last week), error logs, error spans |
-| Prometheus, Grafana | Targets up, request rate, 5xx ratio, p95 latency (OTel HTTP metrics)     |
-| Loki, Tempo         | Error log lines, erroring traces                                         |
-| Elastic, CloudWatch | Error logs                                                               |
-| Sentry              | Issues seen in the window                                                |
-| New Relic           | Throughput, error rate, duration (NRQL), error logs                      |
-| Azure Monitor       | Requests and failures, p95 duration, exceptions, error traces (KQL)      |
+| Connection          | Reads                                                                                                                                                |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| base14 Scout        | Service KPIs, dependencies, error logs, recent traces                                                                                                |
+| Datadog             | Request hits, errors and latency (vs last week), error logs, error spans                                                                             |
+| Prometheus, Grafana | Targets up, request rate, 5xx ratio, p95 latency (OTel HTTP metrics)                                                                                 |
+| Loki, Tempo         | Error log lines, erroring traces                                                                                                                     |
+| Elastic             | Error logs; APM traces (`traces-apm*`) through the traces capability                                                                                 |
+| CloudWatch          | Error logs, faulting X-Ray traces                                                                                                                    |
+| Sentry              | Issues seen in the window, releases in the window                                                                                                    |
+| New Relic           | Throughput, error rate, duration (NRQL), error logs                                                                                                  |
+| Azure Monitor       | Requests and failures, p95 duration, exceptions, error traces (KQL); resource metrics through Azure Monitor Metrics for the resource the alert names |
+| MCP server          | Only the recipes you add (`capability: "mcp"`, the tool name as `query`, `arguments` with placeholders)                                              |
+
+Enabled metric templates of the service (Services & changes → Metric anomaly evidence) run as recipes too,
+and anomalies they detected in the window appear as their own section.
 
 Uptime Kuma alerts carry their check's state, which the pack shows without any connection.
 
@@ -188,13 +215,21 @@ The pack covers from shortly before the incident opened until now: golden-signal
 against the same window a week earlier, log lines grouped into templates (numbers and ids masked), trace
 and error counts, dependencies, changes on the service, and a **Not read** list of what could not be read
 and why (no binding, connection disabled or not shared with the team, read limit reached, read failed).
+Where a connection gives raw points, each metric also compares the minutes since the incident opened with
+the minutes before (**since onset**) and scores that change against the earlier spread (**anomaly**; 3 or
+more is unusual). Sections are ranked strongest first, carry a data class (log, error and trace text is
+Personal), and link to the same view in the vendor's own UI where one exists.
 
 It appears on the incident page under **Telemetry evidence**, with the latest decision. Each viewer sees
 only the sections read through connections they may use themselves. The investigation reads the pack
 first, so it starts from facts instead of guessing queries.
 
-Reads are bounded: at most 30 reads a minute per connection across all incidents, a short shared cache
-so incidents on one service reuse the same reads, and each connection's own timeout and size limit.
+Reads are bounded: at most 30 reads a minute per connection across all incidents, a one-minute cache
+shared by every OpsKnight instance so incidents on one service reuse the same reads, and each
+connection's own timeout and size limit. A connection that answers 429 is left alone for a minute, one
+that times out or cannot be reached for two minutes, on every instance.
+
+Below the evidence, responders can rate the result **Helpful** or **Not helpful**.
 
 ## Control spend
 
@@ -204,7 +239,10 @@ so incidents on one service reuse the same reads, and each connection's own time
   falls back to evidence only (or skips, if you chose that).
 - The workspace policy's `stormCap` (default 30 model runs per 10 minutes) makes further incidents
   evidence-only during an alert storm. Storm children are skipped unless a rule asks for them.
-- A correlated incident links to a run already done for its group or storm instead of paying again.
+- A correlated incident links to a run already done for its group or storm instead of paying again, and an
+  incident opened by the same alert fingerprint with identical evidence reuses the earlier conclusion.
+- Team and service policies can cap their scope's spend with `budget` too.
+- During a storm, the queue serves P1 and P2, then high, medium and low urgency incidents in that order.
 - With AI off, every rule falls back to evidence only.
 
 The usual AI settings still apply: the daily token budget, team and capability budgets, and the provider's
@@ -216,6 +254,9 @@ data class.
 
 - `ALERT_THREAD`: a reply under the original alert notification in the service's Slack or Teams channel.
 - `WAR_ROOM`: the incident's Slack or Teams war room.
+- `CHANNEL`: a Slack channel (`#name` or id), or a Teams channel with its team and tenant ids.
+- `EMAIL`: up to 10 addresses (`emails`); the email has the verdict and key signals only.
+- `JIRA`: a comment on every Jira issue linked to the incident.
 - `WEBHOOK`: a signed JSON POST to `webhookUrl` (HTTPS). It carries
   `X-OpsKnight-Signature: sha256=<HMAC of the body>`; the secret is shown to administrators under
   **Webhook signing secret** and changes when the encryption key is rotated.
@@ -226,7 +267,25 @@ An empty list keeps the result on the incident page only.
 changes). Chat and webhooks never get log lines, error text or the model's explanations; those stay on the
 incident page, behind each viewer's permissions. `updates` is `EDIT_IN_PLACE` (default), `POST_ONCE` or
 `THREAD_UPDATES` (each re-assessment as a new reply). Quiet rules: `minConfidence`,
-`suppressInconclusive`, `suppressIfResolved` (default on) and `maxPostsPerHour`.
+`suppressInconclusive`, `suppressIfResolved` (default on), `maxPostsPerHour` and `quietHours` (a time
+zone with `from` and `to`; nothing is sent inside it). `template` replaces the default message: use
+`{{title}}`, `{{verdict}}`, `{{confidence}}`, `{{signals}}`, `{{link}}` and `{{depth}}`.
+
+Webhook, channel, email and Jira deliveries go through OpsKnight's durable queues, so they are retried and
+recorded like every other notification. There is no timeline target: the result lives on the incident page.
+
+## Quality and spend reporting
+
+**Quality** on the Assistant page shows the last 30 days: runs, how many used a model, time to evidence
+(p50 and p95), the inconclusive rate, the share rated helpful, model spend, how much of the prompt a
+provider cache served, and how many runs were reused or linked.
+
+## REST API
+
+Administrators can manage everything here over REST v2 with the `auto-investigation:read` and
+`auto-investigation:write` scopes: `/api/v2/settings/auto-investigation/policies` (list, create or
+replace, delete, `/history`, `/rollback`), `/simulate`, `/decisions`, `/quality` and `/bindings`.
+Writes use the same revision compare-and-set and audit as the settings page.
 
 ## The old per-service switch
 
@@ -244,4 +303,8 @@ Connections**:
   `https://api.eu.newrelic.com` as the base URL.
 - **Azure Monitor (Log Analytics)**: an Entra ID app registration (tenant id, client id and secret) with
   **Log Analytics Reader** on the workspace, and the workspace id. Workspace-based Application Insights
-  tables are read through it.
+  tables are read through it; **Monitoring Reader** on resources adds their platform metrics, and Reader on
+  subscriptions lets discovery read Resource Graph tags.
+- **MCP server (read-only tools)**: the server's MCP endpoint, an optional service token, and the tool
+  names Squire may call. Squire can call those tools in chat (`call_mcp_tool`); auto-investigation recipes
+  use the connection only when a service token is set.

@@ -43,7 +43,7 @@ export function investigationCeiling(settings: Pick<AiSettingsView, 'dailyTokenB
 
 /** A routed port for the capability, or the conversation's own port when no route resolves. */
 export async function portFor(
-  capability: 'CLASSIFY' | 'DIAGNOSE',
+  capability: 'CLASSIFY' | 'SUMMARIZE' | 'DIAGNOSE',
   dataClass: AiDataClass,
   fallback: LanguageModelPort
 ): Promise<LanguageModelPort> {
@@ -84,6 +84,12 @@ export async function* streamInvestigation(input: {
   maxSteps?: number;
   /** An evidence pack exists for the incident: read it in the first, planner-free step. */
   seedEvidence?: boolean;
+  /** Planner and conclusion model routes (an auto-investigation rule may choose others). */
+  routes?: {
+    planner?: 'CLASSIFY' | 'SUMMARIZE' | 'DIAGNOSE';
+    diagnosis?: 'CLASSIFY' | 'SUMMARIZE' | 'DIAGNOSE';
+  };
+  onUsage?: (usage: { inputTokens: number; cacheReadTokens: number }) => void;
 }): AsyncGenerator<SquireEvent> {
   const ranClasses: AiDataClass[] = [];
   const tools = buildSquireTools(input.actor, {
@@ -93,6 +99,7 @@ export async function* streamInvestigation(input: {
     // The same sources as an ordinary AI answer: metrics, logs, traces, errors, diffs and past knowledge.
     ...(input.observability?.length ? { observability: input.observability } : {}),
     ...(input.knowledge ? { knowledge: true } : {}),
+    ...(input.seedEvidence ? { evidence: true } : {}),
     observe: (name, toolInput, result) => {
       // eslint-disable-next-line security/detect-object-injection -- lookup in a fixed table; unknown names fall back
       ranClasses.push(SQUIRE_TOOL_DATA_CLASS[name] ?? 'INTERNAL');
@@ -108,8 +115,8 @@ export async function* streamInvestigation(input: {
     )
     .map(traceReadTool);
   const [planner, diagnoser] = await Promise.all([
-    portFor('CLASSIFY', input.dataClass, input.chatPort),
-    portFor('DIAGNOSE', input.dataClass, input.chatPort),
+    portFor(input.routes?.planner ?? 'CLASSIFY', input.dataClass, input.chatPort),
+    portFor(input.routes?.diagnosis ?? 'DIAGNOSE', input.dataClass, input.chatPort),
   ]);
   const run = runInvestigation({
     question: input.question,
@@ -132,6 +139,7 @@ export async function* streamInvestigation(input: {
       input.tokenCeiling ?? Number.POSITIVE_INFINITY
     ),
     ...(input.maxSteps !== undefined ? { maxSteps: input.maxSteps } : {}),
+    ...(input.onUsage ? { onUsage: input.onUsage } : {}),
     ...(input.deadlineAt !== undefined ? { deadlineAt: input.deadlineAt } : {}),
     ...(input.deadlineMs !== undefined ? { deadlineMs: input.deadlineMs } : {}),
   });

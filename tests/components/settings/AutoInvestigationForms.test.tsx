@@ -100,8 +100,8 @@ describe('auto-investigation policy editor', () => {
         value={null}
       />
     );
-    fireEvent.change(screen.getByLabelText(/Rules \(JSON/), { target: { value: '{ nope' } });
-    expect(screen.getByText('Not valid JSON yet.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Rules \(JSON/), { target: { value: '{ nope: [' } });
+    expect(screen.getByText('Not valid JSON or YAML yet.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     expect(screen.getByRole('checkbox', { name: /Fall back to the parent scope/ })).toBeChecked();
     unmount();

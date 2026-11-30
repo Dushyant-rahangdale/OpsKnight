@@ -9,6 +9,15 @@ import { autoInvestigationConfigured } from './policy';
 
 type Budget = { maxDbMs: number };
 
+/**
+ * Queue priority (lower is served first): during a storm, P1/P2 and high-urgency incidents get their evidence
+ * before the rest; everything stays behind paging work and first analysis.
+ */
+export function autoInvestigationPriority(urgency: string, priority: string | null): number {
+  if (priority && /^p[12]$/i.test(priority.trim())) return 24;
+  return urgency === 'HIGH' ? 26 : urgency === 'MEDIUM' ? 30 : 34;
+}
+
 /** A new incident is evaluated only while it is fresh; older ones are never investigated after the fact. */
 export const FIRST_EVALUATION_WINDOW_MS = 30 * 60_000;
 
@@ -40,15 +49,15 @@ export async function scanAutoInvestigations(budget: Budget): Promise<number> {
       SELECT 1 FROM "IntelligenceWorkItem" w
       WHERE w."kind" = ${WORK_KINDS.AUTO_INVESTIGATION} AND w."subjectKey" = i."id")`;
     const [missed, changed, reassess] = await Promise.all([
-      tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-        SELECT i."id" FROM "Incident" i
+      tx.$queryRaw<Array<{ id: string; urgency: string; priority: string | null }>>(Prisma.sql`
+        SELECT i."id", i."urgency"::text AS urgency, i."priority" FROM "Incident" i
         WHERE i."status"::text IN ('OPEN', 'ACKNOWLEDGED') AND i."createdAt" >= ${fresh}
           AND NOT EXISTS (SELECT 1 FROM "AutoInvestigationDecision" d WHERE d."incidentId" = i."id")
           AND ${notQueued}
         ORDER BY i."createdAt" ASC
         LIMIT ${AUTO_INVESTIGATION_LIMITS.scanBatch}`),
-      tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-        SELECT i."id" FROM "Incident" i
+      tx.$queryRaw<Array<{ id: string; urgency: string; priority: string | null }>>(Prisma.sql`
+        SELECT i."id", i."urgency"::text AS urgency, i."priority" FROM "Incident" i
         CROSS JOIN LATERAL (
           SELECT d."urgency", d."priority", d."createdAt" FROM "AutoInvestigationDecision" d
           WHERE d."incidentId" = i."id" ORDER BY d."createdAt" DESC LIMIT 1
@@ -67,11 +76,19 @@ export async function scanAutoInvestigations(budget: Budget): Promise<number> {
         LIMIT ${AUTO_INVESTIGATION_LIMITS.scanBatch}`),
       aiReady ? findReassessCandidates(tx, [], now, { auto: true }) : Promise.resolve([]),
     ]);
-    return [...new Set([...missed, ...changed].map(row => row.id).concat(reassess))];
+    const items = new Map<string, number>();
+    for (const row of [...missed, ...changed])
+      items.set(row.id, autoInvestigationPriority(row.urgency, row.priority));
+    for (const id of reassess) if (!items.has(id)) items.set(id, 32);
+    return [...items];
   });
   if (subjects.length)
     await enqueueWorkItems(
-      subjects.map(subjectKey => ({ kind: WORK_KINDS.AUTO_INVESTIGATION, subjectKey }))
+      subjects.map(([subjectKey, priority]) => ({
+        kind: WORK_KINDS.AUTO_INVESTIGATION,
+        subjectKey,
+        priority,
+      }))
     );
   return subjects.length;
 }

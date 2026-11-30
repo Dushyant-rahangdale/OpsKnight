@@ -52,6 +52,17 @@ export const DEFAULT_EXTRACTION: readonly ExtractionRule[] = [
     ],
   },
   { source: 'UPTIME_KUMA', variable: 'service', paths: ['monitor.name'] },
+  // CloudWatch alarms name the resource in the alarm's metric dimensions.
+  {
+    source: 'CLOUDWATCH',
+    variable: 'service',
+    paths: ['cwdim:ServiceName', 'cwdim:FunctionName', 'cwdim:ClusterName', 'cwdim:LoadBalancer'],
+  },
+  {
+    source: 'CLOUDWATCH',
+    variable: 'entity',
+    paths: ['cwdim:InstanceId', 'cwdim:DBInstanceIdentifier', 'payload.trigger.Dimensions.0.value'],
+  },
   {
     variable: 'env',
     paths: [
@@ -103,6 +114,23 @@ function tagValue(tags: unknown, name: string): string | null {
   return null;
 }
 
+/** One CloudWatch alarm dimension by name (`trigger.Dimensions` is a list of {name, value}). */
+function dimensionValue(details: unknown, name: string): string | null {
+  const trigger =
+    details && typeof details === 'object' ? Reflect.get(details, 'trigger') : undefined;
+  const dimensions =
+    trigger && typeof trigger === 'object' ? Reflect.get(trigger, 'Dimensions') : undefined;
+  if (!Array.isArray(dimensions)) return null;
+  for (const dimension of dimensions) {
+    if (!dimension || typeof dimension !== 'object') continue;
+    if (Reflect.get(dimension, 'name') === name || Reflect.get(dimension, 'Name') === name) {
+      const value = Reflect.get(dimension, 'value') ?? Reflect.get(dimension, 'Value');
+      return typeof value === 'string' && value.trim() ? value.trim().slice(0, 128) : null;
+    }
+  }
+  return null;
+}
+
 export interface AlertView {
   labels: Readonly<Record<string, string>>;
   /** The stored payload's custom details. */
@@ -121,17 +149,19 @@ export function extractVariable(
     for (const path of rule.paths) {
       const value = path.startsWith('payload.')
         ? atPath(alert.details, path.slice('payload.'.length))
-        : path.startsWith('tag:')
-          ? tagValue(
-              alert.details && typeof alert.details === 'object'
-                ? Reflect.get(alert.details, 'tags')
-                : undefined,
-              path.slice(4)
-            )
-          : Object.hasOwn(alert.labels, path)
-            ? // eslint-disable-next-line security/detect-object-injection -- own-property lookup
-              alert.labels[path]
-            : null;
+        : path.startsWith('cwdim:')
+          ? dimensionValue(alert.details, path.slice('cwdim:'.length))
+          : path.startsWith('tag:')
+            ? tagValue(
+                alert.details && typeof alert.details === 'object'
+                  ? Reflect.get(alert.details, 'tags')
+                  : undefined,
+                path.slice(4)
+              )
+            : Object.hasOwn(alert.labels, path)
+              ? // eslint-disable-next-line security/detect-object-injection -- own-property lookup
+                alert.labels[path]
+              : null;
       if (value) return value;
     }
   }
@@ -161,8 +191,14 @@ export interface IncidentForFacts {
   maintenanceWindowId: string | null;
   createdAt: Date;
   resolvedAt: Date | null;
-  alerts: Array<{ severity: string | null; labels: unknown; payload: unknown }>;
+  alerts: Array<{
+    severity: string | null;
+    labels: unknown;
+    payload: unknown;
+    fingerprintHash?: string | null;
+  }>;
   storm: AutoInvestigationFacts['storm'];
+  businessServiceIds?: readonly string[];
 }
 
 const asLabels = (value: unknown): Record<string, string> =>
@@ -220,6 +256,7 @@ export function buildFacts(
     storm: incident.storm,
     inMaintenance: Boolean(incident.maintenanceWindowId),
     visibility: incident.visibility,
+    businessServiceIds: incident.businessServiceIds ?? [],
   };
 }
 
@@ -246,12 +283,12 @@ export async function loadIncidentForFacts(
       alerts: {
         orderBy: { createdAt: 'asc' },
         take: 5,
-        select: { severity: true, labels: true, payload: true },
+        select: { severity: true, labels: true, payload: true, fingerprintHash: true },
       },
     },
   });
   if (!incident) return null;
-  const [asChild, asParent] = await Promise.all([
+  const [asChild, asParent, memberships] = await Promise.all([
     tx.incidentRelationship.findFirst({
       where: { sourceIncidentId: incidentId, type: 'PARENT_CHILD', decision: 'ACCEPTED' },
       select: { id: true },
@@ -259,6 +296,11 @@ export async function loadIncidentForFacts(
     tx.incidentRelationship.findFirst({
       where: { targetIncidentId: incidentId, type: 'PARENT_CHILD', decision: 'ACCEPTED' },
       select: { id: true },
+    }),
+    tx.businessServiceMember.findMany({
+      where: { serviceId: incident.serviceId },
+      select: { businessServiceId: true },
+      take: 50,
     }),
   ]);
   return {
@@ -276,5 +318,6 @@ export async function loadIncidentForFacts(
     resolvedAt: incident.resolvedAt,
     alerts: incident.alerts,
     storm: asChild ? 'CHILD' : asParent ? 'PARENT' : 'NONE',
+    businessServiceIds: memberships.map(row => row.businessServiceId),
   };
 }

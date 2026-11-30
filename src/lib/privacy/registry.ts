@@ -488,8 +488,10 @@ export const personalDataRegistry = [
       'SquireChannelMessage',
       'KnowledgeDocSource',
       'AutoInvestigationPolicy',
+      'AutoInvestigationPolicyVersion',
       'AutoInvestigationDecision',
       'TelemetryBinding',
+      'TelemetryReadCache',
     ],
     fields: [
       'KnowledgeChunk.title',

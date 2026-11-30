@@ -30,8 +30,13 @@ import {
 import { classificationTrigger, selectRule } from './evaluate';
 import { buildFacts, loadIncidentForFacts } from './facts';
 import { getPolicy, policyChain } from './policy';
-import { collectEvidence, type EvidenceDependencies, type EvidencePack } from './evidence';
-import { renderSummary, synthesizeSummary } from './synthesize';
+import {
+  collectEvidence,
+  evidencePackSchema,
+  type EvidenceDependencies,
+  type EvidencePack,
+} from './evidence';
+import { readVerdict, renderSummary, synthesizeSummary } from './synthesize';
 import { deliverAutoInvestigation } from './deliver';
 import { EVIDENCE_NOTE_KIND } from './view';
 
@@ -95,6 +100,77 @@ async function spentByRule(scopeKey: string, ruleId: string, since: Date): Promi
     WHERE "scopeKey" = ${scopeKey} AND "ruleId" = ${ruleId} AND "mode" = 'ON'
       AND "ranDepth" IN ('SUMMARY', 'INVESTIGATE', 'ESCALATING') AND "createdAt" >= ${since}`);
   return Number(rows[0]?.cost ?? 0);
+}
+
+/**
+ * What every model-backed run a policy governs has spent since `since`: the workspace counts all of them, a team
+ * its services' incidents, a service its own.
+ */
+async function spentByScope(scopeKey: string, since: Date): Promise<number> {
+  const [kind, id] = scopeKey.split(':');
+  const scope =
+    kind === 'TEAM'
+      ? Prisma.sql`AND "teamId" = ${id}`
+      : kind === 'SERVICE'
+        ? Prisma.sql`AND "serviceId" = ${id}`
+        : Prisma.empty;
+  const rows = await prisma.$queryRaw<Array<{ cost: bigint | null }>>(Prisma.sql`
+    SELECT COALESCE(SUM(COALESCE("costMicros", "estimatedCostMicros")), 0)::bigint AS cost
+    FROM "AutoInvestigationDecision"
+    WHERE "mode" = 'ON' AND "ranDepth" IN ('SUMMARY', 'INVESTIGATE', 'ESCALATING')
+      AND "createdAt" >= ${since} ${scope}`);
+  return Number(rows[0]?.cost ?? 0);
+}
+
+/**
+ * Conclusion reuse: a recent run on another incident of the same service, opened by the same alert fingerprint,
+ * whose evidence says the same thing (equal pack digest). Its conclusion is reused instead of paying again.
+ */
+async function reusableConclusion(
+  incidentId: string,
+  serviceId: string,
+  fingerprint: string | null,
+  digest: string,
+  windowMinutes: number,
+  now: Date
+): Promise<{ incidentId: string; content: InvestigationContent } | null> {
+  if (!fingerprint || windowMinutes <= 0) return null;
+  const since = new Date(now.getTime() - windowMinutes * 60_000);
+  const peers = await prisma.alert.findMany({
+    where: {
+      serviceId,
+      fingerprintHash: fingerprint,
+      createdAt: { gte: since },
+      incidentId: { not: incidentId },
+    },
+    distinct: ['incidentId'],
+    orderBy: { createdAt: 'desc' },
+    take: 10,
+    select: { incidentId: true },
+  });
+  const ids = peers.flatMap(row => (row.incidentId ? [row.incidentId] : []));
+  if (!ids.length) return null;
+  const notes = await prisma.squireProactiveNote.findMany({
+    where: {
+      incidentId: { in: ids },
+      kind: { in: [EVIDENCE_NOTE_KIND, 'INVESTIGATION'] },
+      updatedAt: { gte: since },
+    },
+    select: { incidentId: true, kind: true, content: true },
+  });
+  for (const id of ids) {
+    const evidence = notes.find(note => note.incidentId === id && note.kind === EVIDENCE_NOTE_KIND);
+    const conclusion = notes.find(note => note.incidentId === id && note.kind === 'INVESTIGATION');
+    const sameEvidence =
+      evidence &&
+      typeof evidence.content === 'object' &&
+      evidence.content !== null &&
+      Reflect.get(evidence.content, 'digest') === digest;
+    const parsed = conclusion ? investigationContentSchema.safeParse(conclusion.content) : null;
+    if (sameEvidence && parsed?.success && parsed.data.auto && !parsed.data.partial)
+      return { incidentId: id, content: parsed.data };
+  }
+  return null;
 }
 
 const startOfUtcDay = (at: Date) =>
@@ -252,6 +328,8 @@ export async function runAutoInvestigation(
         estimatedCostMicros: data.estimatedCostMicros ?? 0,
         outcome: data.outcome,
         linkedIncidentId: data.linkedIncidentId ?? null,
+        serviceId: incident.serviceId,
+        teamId: incident.teamId,
         completedAt: data.completedAt === undefined ? now : data.completedAt,
       },
       select: { id: true },
@@ -336,6 +414,28 @@ export async function runAutoInvestigation(
       downgrade = 'BUDGET';
     }
   }
+  // Service, team and workspace money caps: every policy in the chain with a budget must have room.
+  for (const scoped of chain) {
+    const cap = scoped.definition.budget;
+    if (!usesModel(depth) || !cap || (cap.dailyUsd === undefined && cap.monthlyUsd === undefined))
+      continue;
+    const [day, month] = await Promise.all([
+      cap.dailyUsd !== undefined ? spentByScope(scoped.scopeKey, startOfUtcDay(now)) : 0,
+      cap.monthlyUsd !== undefined ? spentByScope(scoped.scopeKey, startOfUtcMonth(now)) : 0,
+    ]);
+    if (
+      (cap.dailyUsd !== undefined && day + estimate > usd(cap.dailyUsd)) ||
+      (cap.monthlyUsd !== undefined && month + estimate > usd(cap.monthlyUsd))
+    ) {
+      if (action.budget.onExhaustion === 'SKIP') {
+        await record({ ...base, mode: 'ON', depth: action.depth, outcome: 'BUDGET_SKIPPED' });
+        metric('ON', action.depth, 'BUDGET_SKIPPED');
+        return 'skipped';
+      }
+      depth = 'EVIDENCE';
+      downgrade = `BUDGET_${scoped.scopeKey.split(':')[0]}`;
+    }
+  }
   if (usesModel(depth)) {
     const cap = parseDefinition(loaded.workspace?.definition ?? {}).stormCap;
     const recent = await prisma.autoInvestigationDecision.count({
@@ -379,6 +479,22 @@ export async function runAutoInvestigation(
   let ran: Depth = 'EVIDENCE';
   let content: InvestigationContent | null = null;
   let outcome = 'DONE';
+  let linkedIncidentId: string | null = null;
+  let evidenceAt = 0;
+  const usage = { inputTokens: 0, cacheReadTokens: 0 };
+  const addUsage = (part: { inputTokens: number; cacheReadTokens: number }) => {
+    usage.inputTokens += part.inputTokens;
+    usage.cacheReadTokens += part.cacheReadTokens;
+  };
+  // The alert named no service: a catalog alias of the incident's service is the next best name for it.
+  const alias = facts.serviceName
+    ? null
+    : await prisma.catalogServiceAlias.findFirst({
+        where: { serviceId: incident.serviceId },
+        orderBy: { name: 'asc' },
+        select: { name: true },
+      });
+  const autoUseAbove = parseDefinition(loaded.workspace?.definition ?? {}).autoUseSuggestionsAbove;
   try {
     pack = await collectEvidence(
       {
@@ -388,7 +504,7 @@ export async function runAutoInvestigation(
         openedAt: incident.createdAt,
         now,
         resolution: {
-          service: facts.serviceName,
+          service: facts.serviceName ?? alias?.name ?? null,
           env: facts.environment,
           entity: facts.entity,
           source: facts.source,
@@ -396,6 +512,7 @@ export async function runAutoInvestigation(
         options: action.evidence,
         leadAlert: incident.alerts[0] ?? null,
         signal,
+        ...(autoUseAbove !== undefined ? { autoUseSuggestionsAbove: autoUseAbove } : {}),
       },
       deps
     ).catch(error => {
@@ -405,6 +522,7 @@ export async function runAutoInvestigation(
       });
       return null;
     });
+    evidenceAt = Date.now();
     if (pack)
       await withDbBudget(budget, tx =>
         writeProactiveNote(tx, {
@@ -430,8 +548,25 @@ export async function runAutoInvestigation(
       depth: ranDepth,
       action,
     });
-    let escalate = depth === 'ESCALATING' && !pack;
-    if ((depth === 'SUMMARY' || depth === 'ESCALATING') && pack) {
+    const reused =
+      pack && usesModel(depth)
+        ? await reusableConclusion(
+            incidentId,
+            incident.serviceId,
+            incident.alerts.find(alert => alert.fingerprintHash)?.fingerprintHash ?? null,
+            pack.digest,
+            action.dedupWindowMinutes,
+            now
+          )
+        : null;
+    if (reused) {
+      content = { ...reused.content, auto: meta(reused.content.auto?.depth ?? 'SUMMARY') };
+      ran = reused.content.auto?.depth ?? 'SUMMARY';
+      linkedIncidentId = reused.incidentId;
+      outcome = 'REUSED';
+    }
+    let escalate = !reused && depth === 'ESCALATING' && !pack;
+    if (!reused && (depth === 'SUMMARY' || depth === 'ESCALATING') && pack) {
       const summary = await synthesizeSummary({
         incidentId,
         title: incident.title,
@@ -441,6 +576,7 @@ export async function runAutoInvestigation(
         signal,
       });
       if (summary) {
+        addUsage(summary.usage);
         const rendered = renderSummary(summary.summary, pack);
         content = summaryContent(
           incidentId,
@@ -465,6 +601,8 @@ export async function runAutoInvestigation(
         {
           ...(action.budget.maxTokens ? { tokenCeiling: action.budget.maxTokens } : {}),
           ...(action.maxSteps ? { maxSteps: action.maxSteps } : {}),
+          ...(action.routes ? { routes: action.routes } : {}),
+          onUsage: addUsage,
         }
       ).catch(error => {
         if (signal?.aborted) throw error;
@@ -509,13 +647,30 @@ export async function runAutoInvestigation(
     throw error;
   }
 
-  const cost = usesModel(depth) ? await spentOnIncident(incidentId, startedAt) : 0;
+  const cost =
+    usesModel(depth) && !linkedIncidentId ? await spentOnIncident(incidentId, startedAt) : 0;
   await prisma.autoInvestigationDecision.update({
     where: { id: decision.id },
     data: {
       outcome: downgrade ? `${outcome}:${downgrade}` : outcome,
       ranDepth: content ? ran : 'EVIDENCE',
       costMicros: cost,
+      linkedIncidentId,
+      evidenceMs: pack ? Math.max(0, evidenceAt - incident.createdAt.getTime()) : null,
+      // The verdict, for quality reporting (inconclusive rate) without re-reading the note.
+      ...(content
+        ? {
+            facts: {
+              ...facts,
+              labels: undefined,
+              labelCount: Object.keys(facts.labels).length,
+              verdict: readVerdict(content.answer),
+            } as unknown as Prisma.InputJsonValue,
+          }
+        : {}),
+      ...(usage.inputTokens
+        ? { inputTokens: usage.inputTokens, cacheReadTokens: usage.cacheReadTokens }
+        : {}),
       completedAt: new Date(),
     },
   });
@@ -593,7 +748,8 @@ async function reassess(input: {
 }): Promise<AutoInvestigationOutcome> {
   const { incidentId, incident, previous, auto, note, now, budget, signal } = input;
   const { action } = auto;
-  if (action.reassess.mode !== 'ON_SIGNAL') return 'skipped';
+  if (action.reassess.mode === 'OFF') return 'skipped';
+  const interval = action.reassess.mode === 'INTERVAL';
   if (now.getTime() - note.updatedAt.getTime() < action.reassess.debounceMinutes * 60_000)
     return 'waiting';
   const attempted: InvestigationContent = { ...previous, reassessedAt: withAttempt(previous, now) };
@@ -622,11 +778,21 @@ async function reassess(input: {
       since: assessedSince(previous, note.createdAt),
     })
   );
-  if (!hasNewSignals(signals)) return keep();
+  // INTERVAL re-runs on its schedule; ON_SIGNAL only after something new.
+  if (!interval && !hasNewSignals(signals)) return keep();
   const ai = await getAiSettings().catch(() => null);
   if (!ai?.enabled || !ai.squireEnabled) return keep();
+  const before = await prisma.squireProactiveNote.findUnique({
+    where: { incidentId_kind: { incidentId, kind: EVIDENCE_NOTE_KIND } },
+    select: { content: true },
+  });
 
   const startedAt = new Date();
+  const usage = { inputTokens: 0, cacheReadTokens: 0 };
+  const addUsage = (part: { inputTokens: number; cacheReadTokens: number }) => {
+    usage.inputTokens += part.inputTokens;
+    usage.cacheReadTokens += part.cacheReadTokens;
+  };
   const decision = await prisma.autoInvestigationDecision.create({
     data: {
       incidentId,
@@ -639,6 +805,8 @@ async function reassess(input: {
       urgency: incident.urgency,
       priority: incident.priority,
       facts: { signals: signalLines(signals) } as Prisma.InputJsonValue,
+      serviceId: incident.serviceId,
+      teamId: incident.teamId,
       estimatedCostMicros: Math.round(
         estimatedTokens({ depth: auto.depth, budget: action.budget }) * (await microsPerToken())
       ),
@@ -671,6 +839,21 @@ async function reassess(input: {
         content: pack as unknown as Prisma.InputJsonValue,
       })
     );
+  // Re-run discipline: with no new alert or deploy, only a golden signal that moved enough is worth a model call.
+  if (
+    pack &&
+    !interval &&
+    action.reassess.minDeltaPct > 0 &&
+    signals.alerts === 0 &&
+    signals.changes === 0 &&
+    !materialShift(before?.content, pack, action.reassess.minDeltaPct)
+  ) {
+    await prisma.autoInvestigationDecision.update({
+      where: { id: decision.id },
+      data: { outcome: 'NOT_MATERIAL', costMicros: 0, completedAt: new Date() },
+    });
+    return keep();
+  }
   let next: InvestigationContent | null = null;
   if (auto.depth === 'SUMMARY' && pack) {
     const service = await prisma.service.findUnique({
@@ -685,6 +868,7 @@ async function reassess(input: {
       route: action.synthesisRoute,
       signal,
     });
+    if (summary) addUsage(summary.usage);
     if (summary)
       next = summaryContent(
         incidentId,
@@ -703,6 +887,8 @@ async function reassess(input: {
       {
         ...(action.budget.maxTokens ? { tokenCeiling: action.budget.maxTokens } : {}),
         ...(action.maxSteps ? { maxSteps: action.maxSteps } : {}),
+        ...(action.routes ? { routes: action.routes } : {}),
+        onUsage: addUsage,
       }
     ).catch(() => null);
     if (run) next = { ...run, auto: { ...auto, decisionId: decision.id } };
@@ -730,7 +916,14 @@ async function reassess(input: {
   );
   await prisma.autoInvestigationDecision.update({
     where: { id: decision.id },
-    data: { outcome: saved ? 'DONE' : 'STALE', costMicros: cost, completedAt: new Date() },
+    data: {
+      outcome: saved ? 'DONE' : 'STALE',
+      costMicros: cost,
+      ...(usage.inputTokens
+        ? { inputTokens: usage.inputTokens, cacheReadTokens: usage.cacheReadTokens }
+        : {}),
+      completedAt: new Date(),
+    },
   });
   metric('ON', auto.depth, 'REASSESSED');
   if (saved)
@@ -744,4 +937,21 @@ async function reassess(input: {
       revision: written.revision ?? 2,
     }).catch(() => undefined);
   return 'ran';
+}
+
+/** Whether any golden-signal metric's week-over-week change moved by at least `minDeltaPct` points. */
+export function materialShift(previous: unknown, pack: EvidencePack, minDeltaPct: number): boolean {
+  const parsed = evidencePackSchema.safeParse(previous);
+  const old = new Map(
+    (parsed.success ? parsed.data.sections : []).map(section => [
+      `${section.connection?.id ?? ''}:${section.recipeId}`,
+      section.metric?.deltaPct ?? null,
+    ])
+  );
+  return pack.sections.some(section => {
+    const delta = section.metric?.deltaPct;
+    if (delta === null || delta === undefined) return false;
+    const before = old.get(`${section.connection?.id ?? ''}:${section.recipeId}`);
+    return Math.abs(delta - (before ?? 0)) >= minDeltaPct;
+  });
 }

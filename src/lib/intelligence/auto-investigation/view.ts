@@ -84,6 +84,7 @@ export interface AutoInvestigationDecisionView {
   scopeKey: string | null;
   costMicros: number | null;
   linkedIncidentId: string | null;
+  feedback: string | null;
 }
 
 /**
@@ -115,6 +116,7 @@ export async function getAutoInvestigationForActor(
         scopeKey: true,
         costMicros: true,
         linkedIncidentId: true,
+        feedback: true,
       },
     }),
   ]);

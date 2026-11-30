@@ -82,7 +82,12 @@ function localClock(now: Date, timeZone: string): { day: number; minutes: number
 
 const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
-function inTimeWindow(window: NonNullable<RuleMatch['time']>, now: Date): boolean {
+export function inTimeWindow(
+  window: Pick<NonNullable<RuleMatch['time']>, 'timezone' | 'from' | 'to' | 'when'> & {
+    days?: number[];
+  },
+  now: Date
+): boolean {
   let clock: { day: number; minutes: number };
   try {
     clock = localClock(now, window.timezone);
@@ -115,6 +120,15 @@ export function matchesRule(match: RuleMatch, facts: AutoInvestigationFacts, now
   }
   if (!inList(match.source, facts.source)) return false;
   if (!inList(match.services, facts.serviceId)) return false;
+  if (match.businessServices) {
+    const ids = facts.businessServiceIds ?? [];
+    if (
+      match.businessServices.in?.length &&
+      !ids.some(id => match.businessServices!.in!.includes(id))
+    )
+      return false;
+    if (ids.some(id => match.businessServices!.notIn?.includes(id))) return false;
+  }
   if (!inList(match.teams, facts.teamId)) return false;
   if (!inList(match.environments, facts.environment)) return false;
   if (match.labels?.some(matcher => !labelMatches(matcher, facts.labels))) return false;

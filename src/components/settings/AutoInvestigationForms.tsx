@@ -1,8 +1,10 @@
 'use client';
 
 import { useActionState, useId, useState } from 'react';
+import { parse as parseYaml, stringify as toYaml } from 'yaml';
 import {
   deleteAutoInvestigationPolicyAction,
+  rollbackAutoInvestigationPolicyAction,
   deleteTelemetryBindingAction,
   discoverTelemetryBindingsAction,
   saveAutoInvestigationPolicyAction,
@@ -15,6 +17,31 @@ import { Button } from '@/components/ui/shadcn/button';
 import { ActionMessage as Status } from '@/components/settings/form-kit';
 import { EvidencePackView } from '@/components/incident/intelligence/EvidencePackView';
 import type { SimulationResult } from '@/lib/intelligence/auto-investigation/simulate';
+import {
+  ALERT_SOURCES,
+  DELIVERY_TARGETS,
+  DEPTHS,
+  PRIORITY_TOKENS,
+  renderDeliveryTemplate,
+  SEVERITIES,
+  TEMPLATE_PLACEHOLDERS,
+  URGENCIES,
+} from '@/lib/intelligence/auto-investigation/contract';
+
+/** The rules as an object, from JSON or YAML text; null while it does not parse. */
+function parseRules(text: string): Record<string, unknown> | null {
+  try {
+    const value = JSON.parse(text) as unknown;
+    return value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
+  } catch {
+    try {
+      const value = parseYaml(text) as unknown;
+      return value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
+    } catch {
+      return null;
+    }
+  }
+}
 
 const initial: AutoInvestigationActionState = { ok: false, message: '' };
 
@@ -67,14 +94,30 @@ export function AutoInvestigationPolicyEditor({
   const [mode, setMode] = useState<PolicyEditorValue['mode']>(value?.mode ?? 'SHADOW');
   const id = useId();
   const disabled = !canManage || saving || simulating;
-  const jsonError = (() => {
-    try {
-      JSON.parse(definition);
-      return null;
-    } catch {
-      return 'Not valid JSON yet.';
-    }
-  })();
+  const [format, setFormat] = useState<'json' | 'yaml'>('json');
+  const parsedRules = parseRules(definition);
+  const jsonError = parsedRules ? null : 'Not valid JSON or YAML yet.';
+  const switchFormat = (next: 'json' | 'yaml') => {
+    if (!parsedRules || next === format) return;
+    setDefinition(next === 'yaml' ? toYaml(parsedRules) : JSON.stringify(parsedRules, null, 2));
+    setFormat(next);
+  };
+  const exportRules = () => {
+    if (!parsedRules) return;
+    const body = format === 'yaml' ? toYaml(parsedRules) : JSON.stringify(parsedRules, null, 2);
+    const url = URL.createObjectURL(new Blob([body], { type: 'text/plain' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `auto-investigation-${scopeKey.replace(/[^A-Za-z0-9_-]/g, '-').toLowerCase()}.${format}`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+  const addRule = (rule: Record<string, unknown>) => {
+    const current = parsedRules ?? { rules: [] };
+    const rules = Array.isArray(current.rules) ? current.rules : [];
+    const next = { ...current, rules: [...rules, rule] };
+    setDefinition(format === 'yaml' ? toYaml(next) : JSON.stringify(next, null, 2));
+  };
   return (
     <div className="space-y-3 py-3">
       <form className="space-y-3">
@@ -123,8 +166,32 @@ export function AutoInvestigationPolicyEditor({
         <div className="space-y-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label htmlFor={`${id}-definition`} className="text-sm font-medium">
-              Rules (JSON, first match wins)
+              Rules ({format === 'yaml' ? 'YAML' : 'JSON'}, first match wins)
             </label>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Format">
+              {(['json', 'yaml'] as const).map(option => (
+                <Button
+                  key={option}
+                  type="button"
+                  size="sm"
+                  variant={format === option ? 'secondary' : 'outline'}
+                  aria-pressed={format === option}
+                  disabled={!parsedRules}
+                  onClick={() => switchFormat(option)}
+                >
+                  {option.toUpperCase()}
+                </Button>
+              ))}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!parsedRules}
+                onClick={exportRules}
+              >
+                Export
+              </Button>
+            </div>
             {canManage && templates.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {templates.map(template => (
@@ -155,6 +222,18 @@ export function AutoInvestigationPolicyEditor({
           />
           {jsonError && <p className="text-xs text-destructive">{jsonError}</p>}
         </div>
+        {mode === 'ON' && value?.mode !== 'ON' && canManage && (
+          <label htmlFor={`${id}-skip`} className="flex items-start gap-2 text-sm">
+            <input id={`${id}-skip`} type="checkbox" name="skipShadowCheck" className="mt-0.5" />
+            <span>
+              <span className="font-medium">Turn on without a shadow run</span>
+              <span className="block text-muted-foreground">
+                Normally a policy must run in Shadow for at least one incident in the last 7 days
+                first.
+              </span>
+            </span>
+          </label>
+        )}
         {canManage && (
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -194,6 +273,7 @@ export function AutoInvestigationPolicyEditor({
         <Status state={simState.ok ? { ok: true, message: '' } : simState} />
       </form>
       {simState.simulation && <SimulationTable result={simState.simulation} />}
+      {canManage && <RuleBuilder onAdd={addRule} />}
       {canManage && value && scopeKey !== 'WORKSPACE' && (
         <form action={remove} className="flex items-center gap-2">
           <input type="hidden" name="scopeKey" value={scopeKey} />
@@ -420,5 +500,270 @@ export function DiscoverBindingsButton() {
       </Button>
       <Status state={state} />
     </form>
+  );
+}
+
+const fieldClass = 'w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm';
+
+/** Multi-select as checkboxes: what a rule matches, without writing JSON. */
+function Choices({
+  legend,
+  name,
+  options,
+  value,
+  onChange,
+}: {
+  legend: string;
+  name: string;
+  options: readonly string[];
+  value: string[];
+  onChange: (next: string[]) => void;
+}) {
+  return (
+    <fieldset className="space-y-1">
+      <legend className="text-xs font-medium">{legend}</legend>
+      <div className="flex flex-wrap gap-x-3 gap-y-1">
+        {options.map(option => (
+          <label key={option} className="flex items-center gap-1 text-xs">
+            <input
+              type="checkbox"
+              name={name}
+              checked={value.includes(option)}
+              onChange={event =>
+                onChange(
+                  event.target.checked ? [...value, option] : value.filter(item => item !== option)
+                )
+              }
+            />
+            {option}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+const SAMPLE = {
+  title: 'Checkout 500s',
+  verdict: '1. **Release 42 broke payment calls** — confidence 75%',
+  confidence: '75%',
+  signals: '- Request errors (Datadog): 20 (+300% vs last week)',
+  link: '/incidents/inc_123?insights=why',
+  depth: 'investigate',
+};
+
+/**
+ * Builds one rule from choices (urgency, priority, severity, source, depth, delivery, budget, delay) and appends it
+ * to the rules above, with a live preview of the message template. Everything else stays editable as text.
+ */
+export function RuleBuilder({ onAdd }: { onAdd: (rule: Record<string, unknown>) => void }) {
+  const [label, setLabel] = useState('');
+  const [urgency, setUrgency] = useState<string[]>([]);
+  const [priority, setPriority] = useState<string[]>([]);
+  const [severity, setSeverity] = useState<string[]>([]);
+  const [source, setSource] = useState<string[]>([]);
+  const [depth, setDepth] = useState<string>('SUMMARY');
+  const [targets, setTargets] = useState<string[]>(['ALERT_THREAD']);
+  const [delay, setDelay] = useState('45');
+  const [dailyUsd, setDailyUsd] = useState('');
+  const [template, setTemplate] = useState('');
+  const id = useId();
+  const slug = label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+  const add = () => {
+    const match: Record<string, unknown> = {};
+    if (urgency.length) match.urgency = { in: urgency };
+    if (priority.length) match.priority = { in: priority };
+    if (severity.length) match.severity = { in: severity };
+    if (source.length) match.source = { in: source };
+    onAdd({
+      id: slug || `rule-${Date.now().toString(36)}`,
+      label: label.trim() || 'New rule',
+      match,
+      action: {
+        depth,
+        startDelaySeconds: Math.max(0, Math.min(3_600, Number(delay) || 0)),
+        ...(dailyUsd ? { budget: { dailyUsd: Number(dailyUsd) } } : {}),
+        delivery: {
+          targets: targets.filter(
+            target => target !== 'WEBHOOK' && target !== 'EMAIL' && target !== 'CHANNEL'
+          ),
+          ...(template.trim() ? { template: template.trim() } : {}),
+        },
+      },
+    });
+  };
+  return (
+    <details className="rounded-md border border-border p-3">
+      <summary className="cursor-pointer text-sm font-medium">
+        Add a rule without writing JSON
+      </summary>
+      <div className="mt-3 space-y-3">
+        <label htmlFor={`${id}-label`} className="block space-y-1 text-xs font-medium">
+          Name
+          <input
+            id={`${id}-label`}
+            value={label}
+            onChange={event => setLabel(event.target.value)}
+            className={fieldClass}
+            placeholder="P1 or high urgency"
+          />
+        </label>
+        <Choices
+          legend="Urgency (none = any)"
+          name="urgency"
+          options={URGENCIES}
+          value={urgency}
+          onChange={setUrgency}
+        />
+        <Choices
+          legend="Priority (none = any)"
+          name="priority"
+          options={PRIORITY_TOKENS}
+          value={priority}
+          onChange={setPriority}
+        />
+        <Choices
+          legend="Severity (none = any)"
+          name="severity"
+          options={SEVERITIES}
+          value={severity}
+          onChange={setSeverity}
+        />
+        <Choices
+          legend="Alert source (none = any)"
+          name="source"
+          options={ALERT_SOURCES}
+          value={source}
+          onChange={setSource}
+        />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label htmlFor={`${id}-depth`} className="space-y-1 text-xs font-medium">
+            Depth
+            <select
+              id={`${id}-depth`}
+              value={depth}
+              onChange={event => setDepth(event.target.value)}
+              className={fieldClass}
+            >
+              {DEPTHS.map(option => (
+                <option key={option} value={option}>
+                  {/* eslint-disable-next-line security/detect-object-injection -- a member of the closed DEPTHS list */}
+                  {DEPTH_LABEL[option] ?? option}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label htmlFor={`${id}-delay`} className="space-y-1 text-xs font-medium">
+            Start delay (seconds)
+            <input
+              id={`${id}-delay`}
+              type="number"
+              min={0}
+              max={3600}
+              value={delay}
+              onChange={event => setDelay(event.target.value)}
+              className={fieldClass}
+            />
+          </label>
+          <label htmlFor={`${id}-usd`} className="space-y-1 text-xs font-medium">
+            Daily budget (USD, blank = none)
+            <input
+              id={`${id}-usd`}
+              type="number"
+              min={0}
+              step="0.01"
+              value={dailyUsd}
+              onChange={event => setDailyUsd(event.target.value)}
+              className={fieldClass}
+            />
+          </label>
+        </div>
+        <Choices
+          legend="Post to (webhook, email and channel need details: add them in the text after)"
+          name="targets"
+          options={DELIVERY_TARGETS}
+          value={targets}
+          onChange={setTargets}
+        />
+        <label htmlFor={`${id}-template`} className="block space-y-1 text-xs font-medium">
+          Message template (optional): {TEMPLATE_PLACEHOLDERS.map(name => `{{${name}}}`).join(' ')}
+          <textarea
+            id={`${id}-template`}
+            rows={3}
+            value={template}
+            onChange={event => setTemplate(event.target.value)}
+            className={`${fieldClass} font-mono`}
+            placeholder={'**{{title}}**\n{{verdict}}\n{{signals}}\n{{link}}'}
+          />
+        </label>
+        {template.trim() && (
+          <div className="space-y-1">
+            <p className="text-xs font-medium">Preview (sample incident)</p>
+            <pre className="whitespace-pre-wrap rounded-md bg-muted p-2 text-xs">
+              {renderDeliveryTemplate(template, SAMPLE)}
+            </pre>
+          </div>
+        )}
+        <Button type="button" size="sm" variant="outline" onClick={add}>
+          Add rule
+        </Button>
+      </div>
+    </details>
+  );
+}
+
+export interface PolicyVersionRow {
+  revision: number;
+  mode: string;
+  rules: number;
+  createdAt: string;
+}
+
+/** Saved revisions of one policy; any earlier one can be restored as a new revision. */
+export function PolicyHistory({
+  scopeKey,
+  currentRevision,
+  versions,
+  canManage,
+}: {
+  scopeKey: string;
+  currentRevision: number;
+  versions: readonly PolicyVersionRow[];
+  canManage: boolean;
+}) {
+  const [state, action, pending] = useActionState(rollbackAutoInvestigationPolicyAction, initial);
+  if (!versions.length) return null;
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer font-medium">History ({versions.length})</summary>
+      <ul className="mt-2 divide-y divide-border">
+        {versions.map(version => (
+          <li
+            key={version.revision}
+            className="flex flex-wrap items-center justify-between gap-2 py-2"
+          >
+            <span className="text-xs">
+              Revision {version.revision} · {version.mode} · {version.rules} rule
+              {version.rules === 1 ? '' : 's'} · {new Date(version.createdAt).toLocaleString()}
+            </span>
+            {canManage && version.revision !== currentRevision && (
+              <form action={action}>
+                <input type="hidden" name="scopeKey" value={scopeKey} />
+                <input type="hidden" name="revision" value={version.revision} />
+                <input type="hidden" name="expectedRevision" value={currentRevision} />
+                <Button type="submit" size="sm" variant="outline" disabled={pending}>
+                  Restore
+                </Button>
+              </form>
+            )}
+          </li>
+        ))}
+      </ul>
+      <Status state={state} />
+    </details>
   );
 }

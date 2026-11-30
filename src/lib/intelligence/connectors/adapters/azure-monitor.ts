@@ -5,6 +5,7 @@ import {
   asArray,
   asRecord,
   httpFor,
+  uniqueNames,
   type AdapterContext,
   type ConnectorAdapter,
   type MetricsQuery,
@@ -57,10 +58,10 @@ function ids(context: AdapterContext): { tenant: string; workspace: string } {
   return { tenant: org, workspace: project };
 }
 
-async function token(context: AdapterContext, fresh = false): Promise<string> {
+async function token(context: AdapterContext, fresh = false, scope = SCOPE): Promise<string> {
   const { tenant } = ids(context);
   const { credential, id } = context.connection;
-  const key = `${id}:${createHash('sha256').update(`${tenant}\n${credential.secondary}\n${credential.secret}`).digest('hex')}`;
+  const key = `${id}:${scope}:${createHash('sha256').update(`${tenant}\n${credential.secondary}\n${credential.secret}`).digest('hex')}`;
   const cached = tokens.get(key);
   if (!fresh && cached && cached.expiresAt > Date.now()) return cached.token;
   const grant = asRecord(
@@ -71,7 +72,7 @@ async function token(context: AdapterContext, fresh = false): Promise<string> {
         grant_type: 'client_credentials',
         client_id: credential.secondary!,
         client_secret: credential.secret!,
-        scope: SCOPE,
+        scope,
       }).toString(),
     })
   );
@@ -145,6 +146,65 @@ async function azureSeries(context: AdapterContext, query: MetricsQuery): Promis
   return series;
 }
 
+/** Azure Resource Manager for the same cloud as the saved Log Analytics address (public, US Gov or China). */
+function armRoot(context: AdapterContext): string {
+  const host = new URL(context.connection.baseUrl).hostname;
+  if (host.endsWith('loganalytics.us')) return 'https://management.usgovcloudapi.net';
+  if (host.endsWith('loganalytics.azure.cn')) return 'https://management.chinacloudapi.cn';
+  return 'https://management.azure.com';
+}
+
+const RESOURCE_ID =
+  /^\/subscriptions\/[0-9a-f-]{36}\/resourceGroups\/[A-Za-z0-9._()-]{1,90}\/providers\/[A-Za-z0-9.]{1,100}\/[A-Za-z0-9._/-]{1,300}$/i;
+const METRIC_NAME = /^[A-Za-z0-9 ._/-]{1,60}$/;
+const isMetricNames = (value: string) => {
+  const names = value.split(',');
+  return names.length <= 10 && names.every(name => METRIC_NAME.test(name));
+};
+
+/**
+ * `resource=<Azure resource id> metric=<name[,name]>`: platform metrics of one resource through Azure Monitor
+ * Metrics (ARM), averaged per 5 minutes. Needs Monitoring Reader on the resource.
+ */
+async function armSeries(context: AdapterContext, query: MetricsQuery): Promise<RawSeries[]> {
+  ids(context);
+  const resource = /(?:^|\s)resource=(\S+)/.exec(query.query)?.[1] ?? '';
+  const metric = /(?:^|\s)metric=([^=]+?)(?=\s+\w+=|$)/.exec(query.query)?.[1]?.trim() ?? '';
+  if (!RESOURCE_ID.test(resource) || !isMetricNames(metric))
+    throw new ConnectorError('UNSUPPORTED', 'Use resource=<Azure resource id> metric=<names>');
+  const root = armRoot(context);
+  const body = asRecord(
+    await httpFor(context, {
+      authorization: `Bearer ${await token(context, false, `${root}/.default`)}`,
+    }).getJson('', {
+      absoluteUrl: `${root}${resource}/providers/microsoft.insights/metrics`,
+      query: {
+        'api-version': '2023-10-01',
+        metricnames: metric,
+        timespan: `${query.window.start.toISOString()}/${query.window.end.toISOString()}`,
+        interval: 'PT5M',
+        aggregation: 'Average',
+      },
+    })
+  );
+  return asArray(body.value).map(item => {
+    const entry = asRecord(item);
+    return {
+      labels: { metric: asRecord(entry.name).value },
+      points: asArray(asRecord(asArray(entry.timeseries)[0]).data).flatMap(point => {
+        const row = asRecord(point);
+        const at = Date.parse(String(row.timeStamp ?? ''));
+        const value = Number(row.average);
+        return Number.isFinite(at) && row.average !== undefined && Number.isFinite(value)
+          ? [[at, value] as [number, number]]
+          : [];
+      }),
+    };
+  });
+}
+
+const isArmQuery = (query: string) => /^\s*resource=/.test(query);
+
 export const azureMonitorAdapter: ConnectorAdapter = {
   async test(context) {
     await kql(context, 'print ok = 1', {
@@ -154,10 +214,44 @@ export const azureMonitorAdapter: ConnectorAdapter = {
   },
 
   async metrics(context, query) {
-    return summarizeSeries(query.query, query.window, await azureSeries(context, query));
+    const series = isArmQuery(query.query)
+      ? await armSeries(context, query)
+      : await azureSeries(context, query);
+    return summarizeSeries(query.query, query.window, series);
   },
 
-  series: (context, query) => azureSeries(context, query),
+  series: (context, query) =>
+    isArmQuery(query.query) ? armSeries(context, query) : azureSeries(context, query),
+
+  /**
+   * Service names: Application Insights role names seen in the last day, plus resources tagged `service` in
+   * Azure Resource Graph (when the app may read subscriptions).
+   */
+  async services(context) {
+    const now = new Date();
+    const roles = await kql(context, 'AppRequests | distinct AppRoleName | take 300', {
+      start: new Date(now.getTime() - 86_400_000),
+      end: now,
+    });
+    const names: unknown[] = roles.rows.map(row => row[0]);
+    const root = armRoot(context);
+    const graph = await httpFor(context, {
+      authorization: `Bearer ${await token(context, false, `${root}/.default`)}`,
+    })
+      .postJson(
+        '',
+        {
+          query:
+            "Resources | where isnotempty(tags['service']) | project service = tostring(tags['service']) | distinct service | take 200",
+        },
+        {
+          absoluteUrl: `${root}/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01`,
+        }
+      )
+      .catch(() => null);
+    for (const row of asArray(asRecord(graph).data)) names.push(asRecord(row).service);
+    return uniqueNames(names);
+  },
 
   async logs(context, query) {
     const text = /\|\s*take\b|\|\s*limit\b/i.test(query.query)

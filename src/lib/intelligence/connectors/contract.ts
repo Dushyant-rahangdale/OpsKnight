@@ -23,6 +23,7 @@ export const OBSERVABILITY_KINDS = [
   'BASE14_SCOUT',
   'NEW_RELIC',
   'AZURE_MONITOR',
+  'MCP',
 ] as const;
 export type ObservabilityKind = (typeof OBSERVABILITY_KINDS)[number];
 
@@ -40,6 +41,7 @@ export const CONNECTOR_CAPABILITIES = [
   'azurePipelines',
   'deployments',
   'apm',
+  'mcp',
 ] as const;
 export type ConnectorCapability = (typeof CONNECTOR_CAPABILITIES)[number];
 
@@ -52,8 +54,8 @@ export const KIND_CAPABILITIES: Readonly<
   // Grafana is reached through its data-source proxy: a Prometheus or Loki data source.
   GRAFANA: ['metrics', 'logs', 'catalog'],
   DATADOG: ['metrics', 'logs', 'traces'],
-  ELASTIC: ['logs'],
-  CLOUDWATCH: ['metrics', 'logs'],
+  ELASTIC: ['logs', 'traces'],
+  CLOUDWATCH: ['metrics', 'logs', 'traces'],
   SENTRY: ['errors'],
   GITHUB: ['diff'],
   GITLAB: ['diff'],
@@ -67,6 +69,8 @@ export const KIND_CAPABILITIES: Readonly<
   NEW_RELIC: ['metrics', 'logs'],
   // KQL over Log Analytics: App Insights tables, AzureMetrics and logs.
   AZURE_MONITOR: ['metrics', 'logs'],
+  // Allowlisted read tools on a remote MCP server (the bridge for vendors without a native adapter).
+  MCP: ['mcp'],
 };
 
 const CAPABILITY_LABELS: Readonly<Record<ConnectorCapability, string>> = {
@@ -82,6 +86,7 @@ const CAPABILITY_LABELS: Readonly<Record<ConnectorCapability, string>> = {
   azurePipelines: 'Azure pipeline runs and failed-job logs',
   deployments: 'application sync, health and deploy history',
   apm: 'service KPIs and topology',
+  mcp: 'allowlisted read tools on an MCP server',
 };
 
 /** "metrics, logs" — what a kind of connection can answer, for the settings page. */
@@ -109,6 +114,7 @@ export const KIND_LABELS: Readonly<Record<ObservabilityKind, string>> = {
   BASE14_SCOUT: 'base14 Scout',
   NEW_RELIC: 'New Relic (NerdGraph)',
   AZURE_MONITOR: 'Azure Monitor (Log Analytics)',
+  MCP: 'MCP server (read-only tools)',
 };
 
 /** The public endpoint used when an administrator leaves the base URL blank. */
@@ -217,6 +223,16 @@ export const observabilityConnectionInputSchema = z
         code: 'custom',
         path: ['allowPrivateNetwork'],
         message: 'base14 Scout is reached at its public endpoints',
+      });
+    }
+    if (
+      value.kind === 'MCP' &&
+      !(value.project ?? '').split(',').some(name => /^[A-Za-z0-9_.-]{1,64}$/.test(name.trim()))
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['project'],
+        message: 'List the read-only tool names Squire may call, separated by commas',
       });
     }
     if (value.kind === 'NEW_RELIC' && !/^\d{1,12}$/.test(value.org ?? '')) {

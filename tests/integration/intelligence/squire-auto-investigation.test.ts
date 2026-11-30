@@ -71,6 +71,22 @@ const allText = (body: Body) =>
 const reads: string[] = [];
 const fakeDatadog: ConnectorAdapter = {
   async test() {},
+  // Raw points too, so the pack can compare before and after the incident opened.
+  async series(_context, query) {
+    reads.push(query.query);
+    const lastWeek = query.window.end.getTime() < Date.now() - 86_400_000;
+    const onset = Date.now() - 5 * MIN;
+    const start = query.window.start.getTime();
+    return [
+      {
+        labels: { metric: 'trace.http.request.errors' },
+        points: Array.from({ length: 12 }, (_, i) => {
+          const at = start + i * 5 * MIN;
+          return [at, lastWeek ? 5 : at >= onset ? 40 : 5 + (i % 2)] as [number, number];
+        }),
+      },
+    ];
+  },
   async metrics(_context, query) {
     reads.push(query.query);
     const lastWeek = query.window.end.getTime() < Date.now() - 86_400_000;
@@ -212,7 +228,15 @@ const policy = (
   scopeKey = 'WORKSPACE'
 ) =>
   savePolicy(
-    { scopeKey, mode, inheritParent: true, definition: { rules }, expectedRevision },
+    {
+      scopeKey,
+      mode,
+      inheritParent: true,
+      definition: { rules },
+      expectedRevision,
+      // Most tests start ON directly; the promotion gate has its own test.
+      skipShadowCheck: true,
+    },
     audit
   );
 
@@ -325,7 +349,8 @@ describe('squire auto-investigation', () => {
     expect(pack.resolution).toMatchObject({ service: 'checkout', env: 'prod' });
     expect(reads).toContain('sum:trace.http.request.errors{service:checkout,env:prod}.as_count()');
     const errors = pack.sections.find(section => section.recipeId === 'errors')!;
-    expect(errors).toMatchObject({ binding: 'INFERRED', metric: { deltaPct: 300 } });
+    expect(errors).toMatchObject({ binding: 'INFERRED' });
+    expect(errors.metric!.deltaPct).toBeGreaterThan(100);
     expect(pack.sections.find(section => section.recipeId === 'changes')!.summary).toContain(
       'release 42'
     );
@@ -364,7 +389,7 @@ describe('squire auto-investigation', () => {
     // The queued payload is encrypted at rest, like every other notification.
     const payload = await decrypt(queued.payloadEncrypted!);
     expect(payload).toContain('squire.auto_investigation');
-    expect(payload).toContain('+300% vs last week');
+    expect(payload).toMatch(/\+[\d.]+% vs last week/);
     expect(payload).not.toContain('timeout calling payments');
   });
 
@@ -564,5 +589,205 @@ describe('squire auto-investigation', () => {
       where: { action: 'intelligence.auto_investigation.policy.updated' },
     });
     expect(audits).toBe(1);
+  });
+
+  it('turns a scope on only after a shadow run, unless confirmed, and keeps every revision', async () => {
+    const { audit, high } = await setup();
+    const save = (mode: 'SHADOW' | 'ON', expectedRevision: number, skipShadowCheck = false) =>
+      savePolicy(
+        {
+          scopeKey: 'WORKSPACE',
+          mode,
+          inheritParent: true,
+          definition: { rules: [rule('all', {}, { depth: 'EVIDENCE' })] },
+          expectedRevision,
+          skipShadowCheck,
+        },
+        audit
+      );
+    await save('SHADOW', 0);
+    await expect(save('ON', 1)).rejects.toThrow();
+    await run(high.id);
+    const on = await save('ON', 1);
+    expect(on.mode).toBe('ON');
+    const { listPolicyVersions, rollbackPolicy } =
+      await import('@/lib/intelligence/auto-investigation/policy');
+    expect((await listPolicyVersions('WORKSPACE')).map(v => [v.revision, v.mode])).toEqual([
+      [2, 'ON'],
+      [1, 'SHADOW'],
+    ]);
+    const restored = await rollbackPolicy('WORKSPACE', 1, 2, audit);
+    expect(restored).toMatchObject({ revision: 3, mode: 'SHADOW' });
+  });
+
+  it('compares the minutes before and after onset and scores the change', async () => {
+    const { audit, high } = await setup();
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'EVIDENCE' })]);
+    await run(high.id);
+    const note = await db.squireProactiveNote.findUniqueOrThrow({
+      where: { incidentId_kind: { incidentId: high.id, kind: 'EVIDENCE' } },
+    });
+    const errors = (
+      note.content as { sections: Array<{ recipeId: string; metric?: Record<string, number> }> }
+    ).sections.find(section => section.recipeId === 'errors')!;
+    expect(errors.metric!.onsetDeltaPct).toBeGreaterThan(300);
+    expect(errors.metric!.anomalyScore).toBeGreaterThan(3);
+  });
+
+  it('reuses a recent conclusion for the same alert fingerprint and identical evidence', async () => {
+    const { audit, high, low } = await setup({ ai: true });
+    await db.alert.updateMany({ data: { fingerprintHash: 'fp-checkout' } });
+    await db.incident.update({ where: { id: low.id }, data: { urgency: 'HIGH' } });
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'SUMMARY', delivery: { targets: [] } })]);
+    scriptSummary();
+    await run(high.id);
+    const calls = model.requests.length;
+    expect(await run(low.id)).toBe('ran');
+    expect(model.requests).toHaveLength(calls);
+    expect(
+      await db.autoInvestigationDecision.findFirstOrThrow({ where: { incidentId: low.id } })
+    ).toMatchObject({ outcome: 'REUSED', linkedIncidentId: high.id, costMicros: 0 });
+  });
+
+  it('caps spend for a whole scope, not just per rule', async () => {
+    const { audit, high } = await setup({ ai: true });
+    await savePolicy(
+      {
+        scopeKey: 'WORKSPACE',
+        mode: 'ON',
+        inheritParent: true,
+        definition: {
+          rules: [rule('all', {}, { depth: 'SUMMARY', delivery: { targets: [] } })],
+          budget: { dailyUsd: 0 },
+        },
+        expectedRevision: 0,
+        skipShadowCheck: true,
+      },
+      audit
+    );
+    await run(high.id);
+    expect(
+      await db.autoInvestigationDecision.findFirstOrThrow({ where: { incidentId: high.id } })
+    ).toMatchObject({ ranDepth: 'EVIDENCE', outcome: 'DONE:BUDGET_WORKSPACE' });
+    expect(model.requests).toHaveLength(0);
+  });
+
+  it('delivers to a chat channel, email and linked Jira issues through durable queues', async () => {
+    const { audit, admin, high, service } = await setup();
+    await db.jiraConfig.create({
+      data: {
+        baseUrl: 'https://jira.example.test',
+        userEmail: 'bot@example.test',
+        apiTokenEncrypted: 'sealed',
+        enabled: true,
+        updatedBy: admin.id,
+      },
+    });
+    await db.jiraServiceMapping.create({
+      data: {
+        serviceId: service.id,
+        projectKey: 'OPS',
+        incidentIssueType: 'Incident',
+        actionItemIssueType: 'Task',
+      },
+    });
+    await db.externalIssueLink.create({
+      data: {
+        provider: 'JIRA',
+        incidentId: high.id,
+        externalId: '10001',
+        externalKey: 'OPS-1',
+        externalUrl: 'https://jira.example.com/browse/OPS-1',
+      },
+    });
+    await policy(audit, 'ON', [
+      rule(
+        'all',
+        {},
+        {
+          depth: 'EVIDENCE',
+          delivery: {
+            targets: ['CHANNEL', 'EMAIL', 'JIRA'],
+            channel: { provider: 'SLACK', channel: '#ops' },
+            emails: ['oncall@example.com'],
+            template: '{{title}}: {{signals}}',
+          },
+        }
+      ),
+    ]);
+    await run(high.id);
+    const notifications = await db.notification.findMany({
+      where: { incidentId: high.id, sourceType: 'SQUIRE_AUTO_INVESTIGATION' },
+      select: { channel: true },
+    });
+    expect(notifications.map(row => row.channel).sort()).toEqual(['EMAIL', 'SLACK']);
+    const jira = await db.externalOperation.findFirstOrThrow({
+      where: { incidentId: high.id, operation: 'ADD_COMMENT' },
+    });
+    expect(JSON.stringify(jira.requestPayload)).toContain('Checkout 500s');
+    expect(JSON.stringify(jira.requestPayload)).not.toContain('timeout calling payments');
+  });
+
+  it('learns from feedback: helpful raises the confidence of the bindings that fed the evidence', async () => {
+    const { audit, high, member, service, connection } = await setup();
+    const binding = await saveBinding(
+      {
+        serviceId: service.id,
+        connectionId: connection.id,
+        selector: { service: 'checkout' },
+        expectedRevision: 0,
+      },
+      audit
+    );
+    await db.telemetryBinding.update({ where: { id: binding.id }, data: { confidence: 0.5 } });
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'EVIDENCE' })]);
+    await run(high.id);
+    const { recordAutoInvestigationFeedback } =
+      await import('@/lib/intelligence/auto-investigation/feedback');
+    await recordAutoInvestigationFeedback((await resolveUserActor(member.id))!, high.id, 'HELPFUL');
+    expect(
+      (await db.telemetryBinding.findUniqueOrThrow({ where: { id: binding.id } })).confidence
+    ).toBe(0.55);
+    const { autoInvestigationQuality } =
+      await import('@/lib/intelligence/auto-investigation/quality');
+    const quality = await autoInvestigationQuality({ days: 1 });
+    expect(quality).toMatchObject({ runs: 1, rated: 1, helpfulRate: 1 });
+    expect(quality.timeToEvidenceP50).not.toBeNull();
+  });
+
+  it('storm: model-backed runs stay under the workspace cap and the rest still get evidence', async () => {
+    const { audit, service, team } = await setup({ ai: true });
+    await savePolicy(
+      {
+        scopeKey: 'WORKSPACE',
+        mode: 'ON',
+        inheritParent: true,
+        definition: {
+          rules: [rule('all', {}, { depth: 'SUMMARY', delivery: { targets: [] } })],
+          stormCap: { maxRuns: 3, windowMinutes: 10 },
+        },
+        expectedRevision: 0,
+        skipShadowCheck: true,
+      },
+      audit
+    );
+    scriptSummary();
+    const storm = await Promise.all(
+      Array.from({ length: 12 }, (_, index) =>
+        createTestIncident(`Storm ${index}`, service.id, {
+          teamId: team.id,
+          urgency: 'HIGH',
+          createdAt: past(2 * MIN),
+        })
+      )
+    );
+    for (const incident of storm) expect(await run(incident.id)).toBe('ran');
+    const decisions = await db.autoInvestigationDecision.findMany({
+      where: { incidentId: { in: storm.map(incident => incident.id) } },
+      select: { ranDepth: true, outcome: true },
+    });
+    expect(decisions.filter(d => d.ranDepth === 'SUMMARY')).toHaveLength(3);
+    expect(decisions.filter(d => d.outcome === 'DONE:STORM_CAP')).toHaveLength(9);
+    expect(decisions.every(d => !d.outcome.startsWith('FAILED'))).toBe(true);
   });
 });
