@@ -256,6 +256,19 @@ function sortIncidents(items: IncidentListItem[], sort: string = 'newest'): Inci
   });
 }
 
+const REOPEN_VERB: Record<string, string> = {
+  ACKNOWLEDGED: 'unacknowledged',
+  SNOOZED: 'unsnoozed',
+  SUPPRESSED: 'unsuppressed',
+};
+
+/** Toast copy for a status change; moving back to OPEN names the action undone. */
+export function statusChangeToast(status: string, previousStatus?: string): string {
+  const verb =
+    status === 'OPEN' ? (REOPEN_VERB[previousStatus ?? ''] ?? 'reopened') : status.toLowerCase();
+  return `Incident ${verb}`;
+}
+
 export function matchesRealtimeFilter(
   raw: Record<string, unknown>,
   filter: NonNullable<IncidentsListTableProps['realtimeFilter']>
@@ -421,7 +434,7 @@ export default function IncidentsListTable({
       startTransition(async () => {
         try {
           await updateIncidentStatus(incidentId, status, expectedStatus);
-          showToast(`Incident ${status.toLowerCase()} successfully`, 'success');
+          showToast(statusChangeToast(status, expectedStatus), 'success');
           router.refresh();
         } catch (error) {
           const { getUserFacingErrorMessage } = await import('@/lib/user-facing-error');
