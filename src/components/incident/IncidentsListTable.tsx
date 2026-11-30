@@ -783,8 +783,11 @@ export default function IncidentsListTable({
 
         if (result?.success) {
           showToast(`${result.count} incident(s) updated successfully`, 'success');
-          if (action === 'resolve' || (action === 'status' && value === 'RESOLVED')) {
-            celebrateSquire({ reason: 'resolved', count: result.count ?? ids.length });
+          if (
+            (action === 'resolve' || (action === 'status' && value === 'RESOLVED')) &&
+            (result.count ?? 0) > 0
+          ) {
+            celebrateSquire({ reason: 'resolved', count: result.count });
           }
           setSelectedIds(new Set());
           setBulkAction(null);

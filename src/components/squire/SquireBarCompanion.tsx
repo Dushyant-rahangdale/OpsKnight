@@ -511,6 +511,17 @@ export default function SquireBarCompanion({
     void celebrateResolved();
   }, [bar, home, open, partyTick, celebrateResolved]);
 
+  // Flush queued hidden-tab celebrations as soon as the user returns to the tab.
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (!document.hidden && pendingPartyAt.current !== null) {
+        setPartyTick(tick => tick + 1);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, []);
+
   // Wave the All-Clear pennant proudly when transitioning from urgent alert back to calm.
   useEffect(() => {
     const previous = prevLauncher.current;

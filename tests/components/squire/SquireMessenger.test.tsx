@@ -847,6 +847,43 @@ describe('Squire on the status bar', () => {
     expect(document.querySelector('.sqbar-scroll.open')).not.toBeNull();
     expect(document.querySelector('.sqbar-bubble')).toHaveTextContent('Daily Spark');
   });
+
+  it('flushes a queued hidden-tab celebration when the tab becomes visible again', async () => {
+    let hidden = true;
+    const originalHidden = Object.getOwnPropertyDescriptor(document, 'hidden');
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    try {
+      render(
+        <SquireBarCompanion
+          name="Pip"
+          open={false}
+          onOpen={vi.fn()}
+          launcherState="idle"
+          animated
+        />
+      );
+      const stage = () => document.querySelector('.sqbar-stage')!;
+
+      act(() => {
+        celebrateSquire({ reason: 'resolved', incidentId: 'inc-hidden-1', count: 1 });
+      });
+      expect(stage().className).not.toContain('pose-walk');
+      expect(stage().querySelector('svg')).not.toHaveAttribute('data-prop', 'popper');
+
+      hidden = false;
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(400);
+      });
+      expect(stage().className).toContain('pose-walk');
+      expect(stage().querySelector('svg')).toHaveAttribute('data-prop', 'popper');
+    } finally {
+      if (originalHidden) Object.defineProperty(document, 'hidden', originalHidden);
+      else delete (document as { hidden?: boolean }).hidden;
+    }
+  });
 });
 
 describe('a helpful rating', () => {

@@ -13,6 +13,8 @@ vi.mock('next/link', () => ({
 }));
 
 import SquireLauncher from '@/components/squire/SquireLauncher';
+import { pickDailyQuote } from '@/components/squire/squire-quotes';
+import { TimezoneProvider } from '@/contexts/TimezoneContext';
 import { EMPTY_HEALTH, STATUS_BAR_EVENT } from '@/lib/status-bar';
 
 function streamOf(events: unknown[]) {
@@ -1204,5 +1206,37 @@ describe('answers that finish in the background', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Ask Pip' }));
     expect(screen.getByText(/Today's spark/i)).toBeInTheDocument();
+  });
+
+  it('rolls Today’s spark over at local midnight even with no upcoming on-call shifts', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      // 2026-12-01 00:00:00 in Asia/Kolkata (+05:30) is 2026-11-30T18:30:00Z.
+      vi.setSystemTime(Date.UTC(2026, 10, 30, 18, 29, 59, 500));
+      const dayOneQuote = pickDailyQuote('usr-midnight-1', '2026-11-30').text;
+      const dayTwoQuote = pickDailyQuote('usr-midnight-1', '2026-12-01').text;
+
+      render(
+        <TimezoneProvider initialTimeZone="Asia/Kolkata">
+          <SquireLauncher
+            name="Pip"
+            userId="usr-midnight-1"
+            shifts={[]}
+            counts={{ assigned: 0, unacked: 0 }}
+            health={EMPTY_HEALTH}
+          />
+        </TimezoneProvider>
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Ask Pip' }));
+      expect(screen.getByText(text => text.includes(dayOneQuote))).toBeInTheDocument();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+      expect(screen.getByText(text => text.includes(dayTwoQuote))).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

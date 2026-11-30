@@ -55,7 +55,7 @@ import SquireHeader from './SquireHeader';
 import SquireEmptyState from './SquireEmptyState';
 import SquireComposer, { type SquireMention } from './SquireComposer';
 import { buildBulletins, buildNotes, buildQuickPrompts, nextNoteAt } from './squire-messages';
-import { localDayKey, pickDailyQuote } from './squire-quotes';
+import { localDayKey, nextLocalMidnightAt, pickDailyQuote } from './squire-quotes';
 import {
   emptyHeadline,
   emptyTip,
@@ -465,15 +465,31 @@ export default function SquireLauncher({
     openRef.current = open;
   }, [open]);
   if (open && answerReady !== null) setAnswerReady(null);
-  // Re-evaluate on-call notes exactly when one becomes due, never by polling.
+  // Re-evaluate on-call and daily quote notes when a boundary or local midnight is reached, never by polling.
   const [clock, setClock] = useState(() => Date.now());
-  const noteDueAt = nextNoteAt(shifts, clock);
+  const shiftDueAt = nextNoteAt(shifts, clock);
+  const midnightDueAt = useMemo(
+    () => (userId ? nextLocalMidnightAt(clock, userTimeZone) : null),
+    [userId, clock, userTimeZone]
+  );
+  const noteDueAt =
+    shiftDueAt !== null && midnightDueAt !== null
+      ? Math.min(shiftDueAt, midnightDueAt)
+      : (shiftDueAt ?? midnightDueAt);
   useEffect(() => {
     if (noteDueAt === null) return;
     const delay = Math.min(Math.max(noteDueAt - Date.now(), 0) + 250, MAX_TIMEOUT_MS);
     const timer = window.setTimeout(() => setClock(Date.now()), delay);
     return () => window.clearTimeout(timer);
   }, [noteDueAt]);
+  useEffect(() => {
+    if (!userId) return;
+    const onVisible = () => {
+      if (!document.hidden) setClock(Date.now());
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [userId]);
   const openPanel = useCallback(() => setOpen(true), []);
   // Docked display, hand-off evidence and the ?squire=open deep link live in their own hook.
   const surfaces = useSquireSurfaces({

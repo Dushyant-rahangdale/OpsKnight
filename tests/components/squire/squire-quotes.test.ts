@@ -3,6 +3,7 @@ import {
   DAILY_QUOTES,
   formatQuoteLine,
   localDayKey,
+  nextLocalMidnightAt,
   pickDailyQuote,
 } from '@/components/squire/squire-quotes';
 
@@ -17,6 +18,12 @@ describe('Squire daily uplifting quotes', () => {
       expect(seen.has(normalized)).toBe(false);
       seen.add(normalized);
       expect(formatQuoteLine(quote)).toContain(quote.text);
+    }
+  });
+
+  it('keeps wording supportive and uplifting without harsh or shaming phrasing', () => {
+    for (const quote of DAILY_QUOTES) {
+      expect(quote.text).not.toMatch(/\b(useless|despise|defeat|wounds|survive[ds]?)\b/i);
     }
   });
 
@@ -42,9 +49,22 @@ describe('Squire daily uplifting quotes', () => {
     expect(new Set([a1.text, b1.text, c1.text]).size).toBeGreaterThanOrEqual(2);
   });
 
+  it('computes the exact next local midnight across timezones and DST boundaries', () => {
+    // Asia/Kolkata is UTC+5:30 -> local midnight for 2026-11-30 is 2026-11-29T18:30:00Z,
+    // so next local midnight (2026-12-01 00:00 IST) is 2026-11-30T18:30:00Z.
+    const istNow = Date.UTC(2026, 10, 30, 8, 0);
+    expect(nextLocalMidnightAt(istNow, 'Asia/Kolkata')).toBe(Date.UTC(2026, 10, 30, 18, 30));
+
+    // America/New_York DST fall-back day (2026-11-01, 25-hour local day).
+    const dstNow = Date.UTC(2026, 10, 1, 12, 0);
+    const dstMidnight = nextLocalMidnightAt(dstNow, 'America/New_York');
+    expect(localDayKey(dstMidnight - 1, 'America/New_York')).toBe('2026-11-01');
+    expect(localDayKey(dstMidnight, 'America/New_York')).toBe('2026-11-02');
+  });
+
   it('falls back cleanly if an invalid timezone is passed', () => {
-    expect(localDayKey(Date.UTC(2026, 5, 15, 12, 0), 'Invalid/Zone')).toMatch(
-      /^\d{4}-\d{2}-\d{2}$/
-    );
+    const noon = Date.UTC(2026, 5, 15, 12, 0);
+    expect(localDayKey(noon, 'Invalid/Zone')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(nextLocalMidnightAt(noon, 'Invalid/Zone')).toBeGreaterThan(noon);
   });
 });
