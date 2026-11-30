@@ -11,11 +11,17 @@ import {
 export type IncidentSlaClientInput = Partial<
   Omit<
     IncidentSlaProjectionInput,
-    'createdAt' | 'acknowledgedAt' | 'resolvedAt' | 'slaPauseStartedAt' | 'slaTargetCapturedAt'
+    | 'createdAt'
+    | 'acknowledgedAt'
+    | 'slaFirstAcknowledgedAt'
+    | 'resolvedAt'
+    | 'slaPauseStartedAt'
+    | 'slaTargetCapturedAt'
   >
 > & {
   createdAt: Date | string;
   acknowledgedAt?: Date | string | null;
+  slaFirstAcknowledgedAt?: Date | string | null;
   resolvedAt?: Date | string | null;
   slaPauseStartedAt?: Date | string | null;
   slaTargetCapturedAt?: Date | string | null;
@@ -33,6 +39,7 @@ export function normalizeIncidentSlaInput(
     status: input.status ?? 'OPEN',
     createdAt: asDate(input.createdAt),
     acknowledgedAt: nullableDate(input.acknowledgedAt ?? null),
+    slaFirstAcknowledgedAt: nullableDate(input.slaFirstAcknowledgedAt ?? null),
     resolvedAt: nullableDate(input.resolvedAt ?? null),
     slaPauseStartedAt: nullableDate(input.slaPauseStartedAt ?? null),
     slaTargetCapturedAt: nullableDate(input.slaTargetCapturedAt ?? null),
