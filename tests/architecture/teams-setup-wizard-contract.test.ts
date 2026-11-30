@@ -16,3 +16,14 @@ describe('Microsoft Teams setup wizard', () => {
     expect(source).toContain('config?.warRoomsEnabled ?? false');
   });
 });
+
+describe('Microsoft Teams app package domains', () => {
+  it.each([
+    'src/app/api/microsoft-teams/package/route.ts',
+    'src/app/(app)/settings/integrations/microsoft-teams/page.tsx',
+  ])('%s trusts only the instance host and configured domains, not vendor domains', file => {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed repository file list
+    const source = readFileSync(file, 'utf8');
+    expect(source).not.toMatch(/opssentinal\.com|'\*?\.?opsknight\.com'/);
+  });
+});
