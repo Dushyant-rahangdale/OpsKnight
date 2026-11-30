@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { SETTINGS_NAV_ITEMS, SETTINGS_NAV_SECTIONS } from '@/components/settings/navConfig';
 import ServiceObjectivesPage from '@/app/(app)/settings/service-objectives/page';
-const mocks = vi.hoisted(() => ({ actor: vi.fn(), list: vi.fn() }));
+const mocks = vi.hoisted(() => ({ actor: vi.fn(), list: vi.fn(), count: vi.fn() }));
 vi.mock('@/lib/rbac', () => ({ getCurrentAuthorizationActor: mocks.actor }));
-vi.mock('@/lib/prisma', () => ({ default: { serviceObjective: { findMany: mocks.list } } }));
+vi.mock('@/lib/prisma', () => ({
+  default: { serviceObjective: { findMany: mocks.list, count: mocks.count } },
+}));
 vi.mock('@/components/settings/ServiceObjectiveForm', () => ({
   ServiceObjectiveForm: ({ archive }: { archive?: boolean }) => (
     <div>{archive ? 'Archive objective' : 'Objective mutation form'}</div>
@@ -15,6 +17,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.actor.mockResolvedValue({ id: 'admin', role: 'ADMIN', status: 'ACTIVE', teamIds: [] });
   mocks.list.mockResolvedValue([]);
+  mocks.count.mockResolvedValue(0);
 });
 describe('Service objectives management', () => {
   it('makes the supported management page discoverable in settings navigation', () => {
@@ -108,6 +111,35 @@ describe('Service objectives management', () => {
     expect(screen.getAllByRole('meter', { name: 'Error budget remaining' })[0]).toHaveAttribute(
       'aria-valuenow',
       '10'
+    );
+  });
+  it('counts every objective and links back to the first page from later pages', async () => {
+    mocks.count.mockResolvedValue(60);
+    mocks.list.mockResolvedValue(
+      Array.from({ length: 26 }, (_, i) => ({
+        id: `obj-${String(i).padStart(2, '0')}`,
+        lineageId: `obj-${i}`,
+        version: 1,
+        name: `Objective ${i}`,
+        service: { name: 'Checkout' },
+        metricType: 'UPTIME',
+        target: 99,
+        comparator: 'GREATER_THAN_OR_EQUAL',
+        windowType: 'SEVEN_DAYS',
+        windowValue: null,
+        description: null,
+        snapshots: [],
+      }))
+    );
+    render(await ServiceObjectivesPage({ searchParams: Promise.resolve({ after: 'obj-prev' }) }));
+    expect(screen.getByText('60 objectives')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'First objectives' })).toHaveAttribute(
+      'href',
+      '/settings/service-objectives'
+    );
+    expect(screen.getByRole('link', { name: 'Next objectives' })).toHaveAttribute(
+      'href',
+      '/settings/service-objectives?after=obj-24'
     );
   });
   it('requires authentication before querying objective definitions', async () => {

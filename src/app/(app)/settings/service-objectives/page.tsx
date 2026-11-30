@@ -34,10 +34,11 @@ export default async function ServiceObjectivesPage({
     })
     .parse(await searchParams);
   const canReadHistory = hasCapability(actor.role, CAPABILITIES.METRICS_READ_ALL);
+  const activeWhere = { ...serviceObjectiveReadWhere(actor), activeTo: null };
+  const totalCount = await prisma.serviceObjective.count({ where: activeWhere });
   const rows = await prisma.serviceObjective.findMany({
     where: {
-      ...serviceObjectiveReadWhere(actor),
-      activeTo: null,
+      ...activeWhere,
       ...(query.after ? { id: { gt: query.after } } : {}),
     },
     include: {
@@ -78,7 +79,7 @@ export default async function ServiceObjectivesPage({
       forecast: forecast ? <ObjectiveBudgetForecast forecast={forecast} /> : undefined,
     };
   });
-  const total = rows.length > 25 ? '25+' : String(rows.length);
+  const total = String(totalCount);
   const count = (health: ServiceObjectiveItem['health']) =>
     items.filter(item => item.health === health).length;
   const healthStat = (
@@ -94,8 +95,8 @@ export default async function ServiceObjectivesPage({
       icon,
       valueClassName: canReadHistory && value > 0 ? activeClass : undefined,
       subtext: canReadHistory
-        ? rows.length > 25
-          ? 'Of the first 25'
+        ? rows.length > 25 || query.after
+          ? 'On this page'
           : 'Latest snapshot'
         : 'Needs global metrics',
     };
@@ -141,6 +142,7 @@ export default async function ServiceObjectivesPage({
         items={items}
         admin={admin}
         total={total}
+        firstHref={query.after ? '/settings/service-objectives' : null}
         nextHref={
           rows.length > 25
             ? `/settings/service-objectives?after=${encodeURIComponent(rows[24].id)}`
