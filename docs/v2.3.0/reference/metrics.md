@@ -7,12 +7,12 @@ audience: [operator, developer]
 verification:
   level: source
   verified_at: 2026-09-29
-  evidence: [src/app/api/metrics/route.ts, src/lib/metrics/operational/registry.ts, tests/api/metrics.test.ts]
+  evidence: [src/app/api/metrics/route.ts, src/lib/metrics/scrape.ts, src/lib/metrics/operational/registry.ts, tests/api/metrics.test.ts]
 ---
 
 # Metrics reference
 
-`GET /api/metrics` exposes Prometheus text format after Admin-session or Bearer-token authentication. See [Scrape OpsKnight with Prometheus](../operate/reliability/prometheus/) for setup and security.
+`GET /api/metrics` (also served at the conventional `GET /metrics`) exposes Prometheus text format after Admin-session or Bearer-token authentication. See [Scrape OpsKnight with Prometheus](../operate/reliability/prometheus/) for setup and security.
 
 Every emitted family includes `# HELP` and `# TYPE`. Labels are deliberately bounded: incident, user, service, team, request, email, phone, IP, and other high-cardinality identifiers are forbidden by the registry.
 
@@ -38,7 +38,25 @@ Every emitted family includes `# HELP` and `# TYPE`. Labels are deliberately bou
 | `opsknight_notifications_oldest_undelivered_age_seconds` | gauge | — | cluster snapshot | Age of the oldest undelivered notification. Alert against the delivery objective. |
 | `opsknight_escalations_overdue` | gauge | — | cluster snapshot | Incidents whose next escalation execution is overdue. |
 | `opsknight_escalation_max_lag_seconds` | gauge | — | cluster snapshot | Largest current escalation delay. Treat sustained non-zero lag as paging-path risk. |
-| `opsknight_rollup_freshness_age_seconds` | gauge | — | cluster snapshot | Age of the newest daily analytics rollup update. |
+| `opsknight_rollup_freshness_age_seconds` | gauge | — | cluster snapshot | Age of the newest daily analytics rollup update. Omitted, not an error, before the first rollup exists. |
+
+## Incident, System Health, and process metrics
+
+| Metric | Type | Labels | Scope | Meaning and use |
+|---|---|---|---|---|
+| `opsknight_incidents_open` | gauge | `status`, `urgency` | cluster snapshot | Active incidents by lowercase status and urgency. Sum the labels for the same total as `opsknight_active_incidents`. |
+| `opsknight_incidents_opened_last_24h` | gauge | — | cluster snapshot | Incidents created in the last 24 hours. |
+| `opsknight_incident_time_to_acknowledge_seconds` | gauge | `quantile` (`0.5`, `0.95`) | cluster snapshot | Creation-to-acknowledgement time for incidents opened in the last 24 hours. Omitted when none were acknowledged. |
+| `opsknight_incident_time_to_resolve_seconds` | gauge | `quantile` (`0.5`, `0.95`) | cluster snapshot | Creation-to-resolution time for incidents opened in the last 24 hours. Omitted when none were resolved. |
+| `opsknight_notifications_last_24h` | gauge | `channel`, `status` | cluster snapshot | Notifications created in the last 24 hours by lowercase channel and current status; divide `failed` by the total for a failure rate. |
+| `opsknight_health_status` | gauge | — | cluster snapshot | Latest recorded Health Center verdict: 0 healthy, 1 unknown, 2 degraded, 3 unhealthy. |
+| `opsknight_health_score_percent` | gauge | — | cluster snapshot | Latest recorded Health Center score. |
+| `opsknight_health_check_failing` | gauge | `check` | cluster snapshot | 1 when that required Health Center check was not passing in the latest sample, else 0. |
+| `opsknight_health_sample_age_seconds` | gauge | — | cluster snapshot | Age of the latest Health Center sample. The scheduler records one every five minutes; a growing value means it stopped. |
+| `opsknight_process_resident_memory_bytes` | gauge | — | instance | Resident memory of the scraped process. |
+| `opsknight_process_heap_used_bytes` | gauge | — | instance | V8 heap in use by the scraped process. |
+| `opsknight_process_uptime_seconds` | gauge | — | instance | Seconds since the scraped process started; a drop means a restart. |
+| `opsknight_process_event_loop_lag_p99_seconds` | gauge | — | instance | p99 event-loop delay since the previous scrape of this process. |
 
 ## HTTP and collection metrics
 
@@ -66,7 +84,7 @@ Every emitted family includes `# HELP` and `# TYPE`. Labels are deliberately bou
 | `opsknight_provider_permission_failures_total` | counter | `provider` | counter | Provider permission failures. |
 | `opsknight_notification_provider_429_total` | counter | `provider` | counter | Notification delivery attempts rejected with provider throttling. |
 | `opsknight_notification_queue_depth` | gauge | `traffic_class`, `provider`, `channel` | cluster snapshot | Ready notification work by bounded delivery dimensions. |
-| `opsknight_notification_oldest_age_seconds` | gauge | `traffic_class` | cluster snapshot | Oldest ready notification by traffic class. |
+| `opsknight_notification_oldest_age_seconds` | gauge | `traffic_class` | cluster snapshot | Reserved; not emitted yet. Use `opsknight_notifications_oldest_undelivered_age_seconds`. |
 | `opsknight_notification_throughput_per_second` | counter | `provider`, `traffic_class` | counter | Provider acceptances; despite the name, apply `rate()` to the counter. |
 | `opsknight_notification_effective_rate` | gauge | `provider`, `channel` | instance | Current adaptive delivery rate on an instance. |
 | `opsknight_notification_admission_deferred_total` | counter | `reason`, `traffic_class` | counter | Work deferred by provider admission control. |
@@ -110,8 +128,16 @@ Compliance exposes monitor/evaluation/drift counters, `opsknight_compliance_drif
 # HTTP 5xx rate by route
 sum by (route) (rate(opsknight_http_requests_total{status_class="5xx"}[5m]))
 
-# Oldest critical notification work
-max(opsknight_notification_oldest_age_seconds{traffic_class="critical"})
+# Oldest undelivered notification
+max without(instance) (opsknight_notifications_oldest_undelivered_age_seconds)
+
+# Health Center is unhealthy, or the scheduler stopped recording it
+max without(instance) (opsknight_health_status) >= 3
+max without(instance) (opsknight_health_sample_age_seconds) > 900
+
+# Notification failure rate over the last 24 hours, by channel
+sum by (channel) (max without(instance) (opsknight_notifications_last_24h{status="failed"}))
+  / sum by (channel) (max without(instance) (opsknight_notifications_last_24h))
 
 # p95 request latency across replicas
 histogram_quantile(0.95,

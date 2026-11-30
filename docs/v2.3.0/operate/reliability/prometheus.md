@@ -15,7 +15,9 @@ verification:
 
 # Scrape OpsKnight with Prometheus
 
-`GET /api/metrics` returns Prometheus text format. A request is authorized by
+`GET /api/metrics` returns Prometheus text format. The same endpoint is also
+served at `GET /metrics`, the path most scrapers expect by default; both paths
+use the same authorization. A request is authorized by
 either an authenticated OpsKnight `ADMIN` session or the single value in
 `PROMETHEUS_SCRAPE_TOKEN`, supplied as an exact Bearer token. Missing, malformed,
 or incorrect credentials return `401 Unauthorized`.
@@ -24,7 +26,7 @@ or incorrect credentials return `401 Unauthorized`.
 
 Generate a high-entropy token, set the same `PROMETHEUS_SCRAPE_TOKEN` on every
 web replica, restart them, and permit the Prometheus network path to the web
-service. Do not expose `/api/metrics` directly to the public Internet.
+service. Do not expose `/api/metrics` or `/metrics` directly to the public Internet.
 
 Verify the endpoint before configuring Prometheus:
 
@@ -51,7 +53,7 @@ scrape_configs:
       type: Bearer
       credentials_file: /run/secrets/opsknight_metrics_token
     static_configs:
-      - targets: ["opsknight-web:3000"]
+      - targets: ['opsknight-web:3000']
 ```
 
 In a split deployment (`docker-compose.split.yml`, the Swarm stack, or Helm
@@ -69,9 +71,9 @@ scrape_configs:
       type: Bearer
       credentials_file: /run/secrets/opsknight_metrics_token
     static_configs:
-      - targets: ["opsknight-web:3000"]
+      - targets: ['opsknight-web:3000']
         labels: { role: web }
-      - targets: ["opsknight-scheduler:3000"]
+      - targets: ['opsknight-scheduler:3000']
         labels: { role: scheduler }
       - targets:
           - opsknight-general-worker:3000
