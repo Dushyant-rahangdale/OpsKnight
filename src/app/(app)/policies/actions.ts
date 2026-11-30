@@ -22,12 +22,15 @@ import {
   type ValidatedEscalationStep,
 } from '@/lib/escalation/policy-validation';
 import prisma from '@/lib/prisma';
-import { NotificationChannel } from '@prisma/client';
+import { NotificationChannel, Prisma } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { assertAdmin } from '@/lib/rbac';
 import { logAudit } from '@/lib/audit';
 import { assertEscalationPolicyNameAvailable, UniqueNameConflictError } from '@/lib/unique-names';
+
+const isUniqueViolation = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 
 export type PolicyFormState = {
   error?: string | null;
@@ -209,6 +212,10 @@ export async function createPolicy(formData: FormData) {
     });
     await assertResponderPolicySnapshotSafe(tx, created.id);
     return created;
+  }).catch(error => {
+    // A concurrent create can take the name between the check above and this insert.
+    if (isUniqueViolation(error)) redirect('/policies?error=duplicate-policy');
+    throw error;
   });
 
   await logAudit({
@@ -265,6 +272,9 @@ export async function updatePolicy(policyId: string, formData: FormData) {
       },
     });
     await assertResponderPolicySnapshotSafe(tx, policyId);
+  }).catch(error => {
+    if (isUniqueViolation(error)) redirect(`/policies/${policyId}?error=duplicate-policy`);
+    throw error;
   });
 
   await logAudit({
