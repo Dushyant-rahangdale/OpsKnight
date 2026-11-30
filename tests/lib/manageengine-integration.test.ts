@@ -509,4 +509,13 @@ describe('ManageEngine Integration — Comprehensive Real-World Suite', () => {
       expect(defaultAlertClassification(criticalEvent.payload.severity).urgency).toBe('HIGH');
     });
   });
+
+  it('reads "Not Available" as down, not as available', () => {
+    const event = transformManageEngineToEvent({
+      monitorName: 'web-01',
+      availability: 'Not Available',
+    } as never);
+    expect(event.event_action).toBe('trigger');
+    expect(event.payload.severity).toBe('critical');
+  });
 });
