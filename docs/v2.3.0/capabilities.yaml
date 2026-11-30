@@ -125,6 +125,8 @@ capabilities:
       [
         tests/integration/notification-flow.test.ts,
         tests/integration/notification-policy-outcomes.test.ts,
+        tests/lib/notifications/alerts-contact.test.ts,
+        tests/api/alerts-contact-route.test.ts,
       ]
     sources:
       [

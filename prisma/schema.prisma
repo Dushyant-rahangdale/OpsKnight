@@ -559,6 +559,8 @@ model User {
   quietHoursStartMinutes       Int        @default(1080)
   quietHoursEndMinutes         Int        @default(480)
   quietHoursWeekendAllDay      Boolean    @default(true)
+  /// Number-set hash of the "OpsKnight Alerts" contact card this person last downloaded.
+  alertsContactHash            String?
   /// Opt-in: related low-urgency pages within a short window arrive as one bundled notification.
   bundleLowUrgencyPages        Boolean    @default(false)
   department                   String?

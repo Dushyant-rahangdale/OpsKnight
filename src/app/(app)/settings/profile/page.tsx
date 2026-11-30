@@ -24,6 +24,13 @@ import { getCurrentAuthorizationActor } from '@/lib/rbac';
 import { Users, Calendar, Flame, ShieldCheck } from 'lucide-react';
 import ConnectedChatOpsAccounts from '@/components/settings/ConnectedChatOpsAccounts';
 import { requirePageAccess } from '@/lib/access/server';
+import AlertsContactCard from '@/components/settings/AlertsContactCard';
+import { getAppUrl } from '@/lib/app-url';
+import {
+  alertsContactHash,
+  createAlertsContactToken,
+  getAlertsContactNumbers,
+} from '@/lib/notifications/alerts-contact';
 
 export const revalidate = 0;
 
@@ -75,6 +82,7 @@ export default async function ProfileSettingsPage({ searchParams }: ProfileSetti
           pushNotificationsEnabled: true,
           whatsappNotificationsEnabled: true,
           slackNotificationsEnabled: true,
+          alertsContactHash: true,
           analyticsDigest: { select: { optedOut: true } },
           squireSettings: { select: { headsUpEnabled: true, headsUpLeadMinutes: true } },
           phoneNumber: true,
@@ -153,6 +161,21 @@ export default async function ProfileSettingsPage({ searchParams }: ProfileSetti
     : null;
 
   const localTimeStr = formatLocalTimeInTz(timeZone);
+
+  // "OpsKnight Alerts" contact card: hidden when no provider has a sender number.
+  const alertsContactNumbers = user?.id ? await getAlertsContactNumbers() : [];
+  const alertsContact =
+    user?.id && alertsContactNumbers.length > 0
+      ? {
+          numbers: alertsContactNumbers,
+          phoneUrl: `${await getAppUrl()}/api/alerts-contact?t=${encodeURIComponent(
+            await createAlertsContactToken(user.id)
+          )}`,
+          outdated:
+            Boolean(user.alertsContactHash) &&
+            user.alertsContactHash !== alertsContactHash(alertsContactNumbers),
+        }
+      : null;
 
   // Centralized SLA Metrics Calculation for Current User (Last 30 Days)
   const actor = user?.id ? await getCurrentAuthorizationActor() : null;
@@ -274,6 +297,9 @@ export default async function ProfileSettingsPage({ searchParams }: ProfileSetti
               slackEnabled={user?.slackNotificationsEnabled ?? false}
               slackDm={slackDm}
             />
+            {alertsContact && (
+              <AlertsContactCard {...alertsContact} downloadUrl="/api/alerts-contact" />
+            )}
             {user?.id && <NoiseSettings viewer={{ id: user.id }} />}
             <WeeklyDigestToggle
               scope="me"

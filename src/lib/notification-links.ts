@@ -45,6 +45,7 @@ export function inAppNotificationHref(notification: {
     return entityId
       ? `/?squire=open&conversation=${encodeURIComponent(entityId)}`
       : '/?squire=open';
+  if (entityType === 'ALERTS_CONTACT') return '/settings/profile?tab=notifications#alerts-contact';
   if (!entityId) return null;
   // Shift cover requests: entityId is the schedule; its Overrides tab lists them with Accept/Decline.
   if (entityType === 'SCHEDULE_COVER_REQUEST')

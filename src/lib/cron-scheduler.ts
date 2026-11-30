@@ -588,9 +588,21 @@ async function runOnce() {
       });
     }
 
+    // Sender numbers changed: tell people who saved the old "OpsKnight Alerts" card. Fenced, cheap.
+    let alertsContactNotices = 0;
+    try {
+      const { notifyAlertsContactChanges } = await import('./notifications/alerts-contact');
+      alertsContactNotices = await notifyAlertsContactChanges();
+    } catch (error) {
+      logger.warn('[Cron] Alerts contact change check failed', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+
     logger.info('[Cron] Critical tasks processed', {
       noiseControls,
       coverRequestsExpired,
+      alertsContactNotices,
       escalations: { processed: escalationResult.processed, total: escalationResult.total },
       jobs: { processed: jobResult.processed, failed: jobResult.failed, total: jobResult.total },
       escalationRecovery: reconciliation,

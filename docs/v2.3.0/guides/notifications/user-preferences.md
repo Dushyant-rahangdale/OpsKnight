@@ -11,7 +11,13 @@ reader:
 verification:
   level: source
   verified_at: 2026-09-29
-  evidence: [src/lib/user-notifications.ts, src/lib/user-notification-endpoints.ts, src/app/api/settings/notifications/]
+  evidence:
+    [
+      src/lib/user-notifications.ts,
+      src/lib/user-notification-endpoints.ts,
+      src/app/api/settings/notifications/,
+      src/lib/notifications/alerts-contact.ts,
+    ]
 ---
 
 # Configure responder notification preferences
@@ -33,6 +39,38 @@ does not contain responder preferences.
 3. Configure quiet hours or opt-out behavior deliberately.
 4. Save and confirm displayed state.
 5. Run a controlled notification/incident test.
+
+## Make sure pages wake you up
+
+A phone in Do Not Disturb or Focus mode silences calls and texts from unknown
+numbers, including OpsKnight pages. Save OpsKnight's numbers as one contact and
+let that contact through.
+
+On the **Notifications** tab, the **Make sure pages wake you up** card lists
+every number OpsKnight calls or texts from: the Twilio voice and SMS sender
+number and the WhatsApp sender number, as configured by your administrator.
+The card is hidden when no voice, SMS or WhatsApp sender number is configured
+(for example when SMS goes only through Amazon SNS, which sends from pooled
+numbers).
+
+1. On your phone, select **Add OpsKnight Alerts to contacts**. On a computer,
+   copy the link under **On a computer? Open this link on your phone** and open
+   it on the phone; it is a signed link that works for 10 minutes without
+   signing in there. Select **Get a new link** for a fresh one.
+2. Open the downloaded `OpsKnight-Alerts.vcf` and save the contact.
+3. Let it through Do Not Disturb:
+   - **iPhone:** open the contact, tap **Edit → Ringtone** and turn on
+     **Emergency Bypass**, then do the same under **Text Tone**.
+   - **Android:** star the contact, then in **Do Not Disturb** allow calls and
+     messages from starred contacts.
+
+The download requires your session or the signed phone link. The
+card contains only provider numbers, never your own data.
+
+When an administrator later changes the sender numbers, everyone who saved an
+older card gets one in-app notification, **OpsKnight numbers changed**, and the
+card shows an "out of date" notice. Download the card again and replace the old
+contact.
 
 ## What OpsKnight does
 

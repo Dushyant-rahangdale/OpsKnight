@@ -64,6 +64,11 @@ general [upgrade runbook](./upgrade), and keep the [rollback runbook](./rollback
   part of their shift; accepting creates a normal override. The migration
   `20261211100000_oncall_cover_requests` only adds the `OnCallCoverRequest` table and its enum.
   See [Add an on-call override](../../guides/on-call/overrides.md#ask-a-teammate-to-cover-cover-requests).
+- **OpsKnight Alerts contact card.** **Settings → Profile → Notifications** offers a contact card
+  with your Twilio voice, SMS and WhatsApp sender numbers so pages get through Do Not Disturb.
+  The migration `20261211110000_oncall_alerts_contact_hash` adds one nullable `User` column.
+  `/api/alerts-contact` is reachable without a session only with a 10-minute signed link. See
+  [Configure responder notification preferences](../../guides/notifications/user-preferences.md#make-sure-pages-wake-you-up).
 
 ## Behaviour changes to prepare for
 
