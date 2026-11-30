@@ -84,4 +84,14 @@ describe('Zabbix Webhooks Integration', () => {
     // Missing severity should default to warning
     expect(transformZabbixToEvent({} as any).payload.severity).toBe('warning');
   });
+
+  it('accepts a numeric event_severity and treats blank as missing', () => {
+    const payload = { event_id: 1, event_name: 'Disk full', event_severity: 5 };
+    expect(validatePayload(ZabbixPayloadSchema, payload).success).toBe(true);
+    expect(transformZabbixToEvent(payload).payload.severity).toBe('critical');
+    expect(transformZabbixToEvent({ event_severity: 0 }).payload.severity).toBe('info');
+    expect(transformZabbixToEvent({ event_severity: '', severity: 'High' }).payload.severity).toBe(
+      'error'
+    );
+  });
 });
