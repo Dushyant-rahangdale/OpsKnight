@@ -564,6 +564,8 @@ export function exportGraphSvg(
   size: (item: GraphItem) => { width: number; height: number },
   options: {
     theme?: 'light' | 'dark';
+    /** Top to bottom draws unrouted links from the bottom edge to the top edge. */
+    vertical?: boolean;
     /** ELK routes by link key; links without one are drawn straight. */
     routes?: Readonly<Record<string, ReadonlyArray<{ x: number; y: number }>>>;
   } = {}
@@ -595,10 +597,15 @@ export function exportGraphSvg(
     const route = options.routes?.[link.key];
     const points = route?.length
       ? route
-      : [
-          { x: a.x + a.width, y: a.y + a.height / 2 },
-          { x: b.x, y: b.y + b.height / 2 },
-        ];
+      : options.vertical
+        ? [
+            { x: a.x + a.width / 2, y: a.y + a.height },
+            { x: b.x + b.width / 2, y: b.y },
+          ]
+        : [
+            { x: a.x + a.width, y: a.y + a.height / 2 },
+            { x: b.x, y: b.y + b.height / 2 },
+          ];
     return [
       `<polyline points="${points.map(p => `${p.x},${p.y}`).join(' ')}" fill="none" stroke="${colors.line}" stroke-width="1.5"${dash} marker-end="url(#arrow)"/>`,
     ];
@@ -760,4 +767,38 @@ export function edgeAppearance(
         }
       : null;
   return { stroke, width, dash: edgeDash(link), label };
+}
+
+const IS_IMPACTED = (status: BsStatus) => status !== 'OPERATIONAL' && status !== 'UNKNOWN';
+
+/** Impacted items plus everything one link away, with the links between them: the "what is wrong" view. */
+export function impactedScope(
+  model: GraphModel
+): { keys: Set<string>; linkKeys: Set<string> } | null {
+  const keys = new Set<string>();
+  for (const item of model.items)
+    if (IS_IMPACTED(item.status)) for (const key of oneHop(model.links, item.key)) keys.add(key);
+  if (keys.size === 0) return null;
+  return {
+    keys,
+    linkKeys: new Set(
+      model.links.filter(link => keys.has(link.source) && keys.has(link.target)).map(l => l.key)
+    ),
+  };
+}
+
+export type StatusChange = { key: string; name: string; from: BsStatus; to: BsStatus };
+
+/** Items whose status differs from `previous`; items not in `previous` (newly loaded) are skipped. */
+export function statusChanges(
+  previous: ReadonlyMap<string, BsStatus>,
+  items: readonly GraphItem[]
+): StatusChange[] {
+  const changes: StatusChange[] = [];
+  for (const item of items) {
+    const from = previous.get(item.key);
+    if (from && from !== item.status)
+      changes.push({ key: item.key, name: item.name, from, to: item.status });
+  }
+  return changes;
 }

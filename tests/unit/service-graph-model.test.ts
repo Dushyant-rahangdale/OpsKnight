@@ -19,6 +19,8 @@ import {
   sortItems,
   mergeViews,
   revealEmphasis,
+  impactedScope,
+  statusChanges,
   traverse,
   type GraphItem,
   type GraphLink,
@@ -240,6 +242,16 @@ describe('exportGraphSvg', () => {
     expect(svg).toContain('stroke-dasharray="10 3 2 3"');
     expect(svg).toContain('marker-end');
   });
+  it('joins unrouted links bottom to top when the layout runs top to bottom', () => {
+    const svg = exportGraphSvg(
+      [item('svc:a'), item('svc:b')],
+      [link('svc:a', 'svc:b')],
+      { 'svc:a': { x: 0, y: 0 }, 'svc:b': { x: 0, y: 200 } },
+      () => ({ width: 200, height: 60 }),
+      { vertical: true }
+    );
+    expect(svg).toContain('points="100,60 100,200"');
+  });
   it('skips nodes without a position and links to them', () => {
     const svg = exportGraphSvg([item('svc:a')], [link('svc:a', 'svc:z')], {}, () => ({
       width: 1,
@@ -434,5 +446,41 @@ describe('edgeAppearance', () => {
     const look = edgeAppearance(link('bs:a', 'bs:b', { kind: 'support' }), false, null);
     expect(look.dash).toBe('12 5');
     expect(look.width).toBe(2);
+  });
+});
+
+describe('impact scope and status changes', () => {
+  it('scopes to impacted items and their direct neighbours only', () => {
+    const model = {
+      items: [
+        item('a'),
+        item('b', { status: 'MAJOR_OUTAGE' }),
+        item('c'),
+        item('d', { status: 'UNKNOWN' }),
+      ],
+      links: [link('a', 'b'), link('b', 'c'), link('c', 'd')],
+    };
+    const scope = impactedScope(model);
+    expect([...(scope?.keys ?? [])].sort()).toEqual(['a', 'b', 'c']);
+    expect(scope?.linkKeys.size).toBe(2);
+  });
+
+  it('has no scope when nothing is impacted', () => {
+    expect(
+      impactedScope({ items: [item('a'), item('b', { status: 'UNKNOWN' })], links: [] })
+    ).toBeNull();
+  });
+
+  it('reports only items whose status differs, skipping newly loaded ones', () => {
+    const previous = new Map<string, GraphItem['status']>([
+      ['a', 'OPERATIONAL'],
+      ['b', 'DEGRADED'],
+    ]);
+    const changes = statusChanges(previous, [
+      item('a', { status: 'MAJOR_OUTAGE' }),
+      item('b', { status: 'DEGRADED' }),
+      item('new', { status: 'MAJOR_OUTAGE' }),
+    ]);
+    expect(changes).toEqual([{ key: 'a', name: 'a', from: 'OPERATIONAL', to: 'MAJOR_OUTAGE' }]);
   });
 });

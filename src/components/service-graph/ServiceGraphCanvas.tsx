@@ -48,6 +48,7 @@ import {
   UNGROUPED,
   gridLayout,
   routePath,
+  type LayoutDirection,
   type LayoutRequest,
   type LayoutResult,
   type Point,
@@ -79,6 +80,8 @@ type ItemData = {
   level: DetailLevel;
   /** Hops from the start of the highlighted impact; null outside it. */
   depth: number | null;
+  /** Handles sit on the top and bottom edges when layers run downwards. */
+  vertical: boolean;
 };
 type TeamData = { label: string };
 type ItemNode = Node<ItemData, 'bs' | 'svc'>;
@@ -158,7 +161,7 @@ const handleClass = (connectable: boolean) =>
   );
 
 const ItemCard = memo(function ItemCard({ data, selected }: NodeProps<ItemNode>) {
-  const { item, connectable, match, pinned, level, depth } = data;
+  const { item, connectable, match, pinned, level, depth, vertical } = data;
   // Semantic zoom: colour tiles far out, names in the middle, the full card up close.
   const tone = toneClasses(GRAPH_STATUS_META[item.status]?.tone ?? 'neutral');
   const Icon = item.kind === 'bs' ? Boxes : Server;
@@ -191,7 +194,7 @@ const ItemCard = memo(function ItemCard({ data, selected }: NodeProps<ItemNode>)
     >
       <Handle
         type="target"
-        position={Position.Left}
+        position={vertical ? Position.Top : Position.Left}
         isConnectable={connectable}
         className={handleClass(connectable)}
       />
@@ -257,7 +260,7 @@ const ItemCard = memo(function ItemCard({ data, selected }: NodeProps<ItemNode>)
       )}
       <Handle
         type="source"
-        position={Position.Right}
+        position={vertical ? Position.Bottom : Position.Right}
         isConnectable={connectable}
         className={handleClass(connectable)}
       />
@@ -367,12 +370,20 @@ export type ServiceGraphCanvasProps = {
   emphasis?: Emphasis | null;
   /** Search matches, ringed on the canvas. */
   matches?: ReadonlySet<string>;
-  /** Pan and zoom to these nodes whenever `token` changes. */
-  fit?: { keys: readonly string[]; token: number } | null;
+  /** Pan and zoom to these nodes whenever `token` changes; no keys fits everything. */
+  fit?: { keys: readonly string[]; token: number; padding?: `${number}%` } | null;
   /** Identifies this graph for remembering dragged positions for the session. */
   layoutId: string;
   /** Hands the parent a function that renders the current layout as SVG (null on unmount). */
   onExportReady?: (exportSvg: (() => string) | null) => void;
+  /** ELK layer direction; left to right by default. */
+  direction?: LayoutDirection;
+  /** Pack nodes into boxes by team or tier; `grouped` alone means by team. */
+  groupBy?: 'team' | 'tier' | null;
+  /** Nodes whose status just changed; their card pulses once. */
+  pulse?: ReadonlySet<string>;
+  /** Right-click on a node, with the position inside the canvas. */
+  onNodeContextMenu?: (key: string, x: number, y: number) => void;
 };
 
 type Positions = Record<string, { x: number; y: number }>;
@@ -412,8 +423,16 @@ function FitController({
 }) {
   const { fitView } = useReactFlow();
   useEffect(() => {
-    if (!fit || fit.keys.length === 0) return;
-    void fitView({ nodes: fit.keys.map(id => ({ id })), padding: 0.4, maxZoom: 1.2, duration });
+    if (!fit) return;
+    // No keys: fit the whole graph again ("Show everything").
+    if (fit.keys.length === 0) void fitView({ padding: '12%', duration });
+    else
+      void fitView({
+        nodes: fit.keys.map(id => ({ id })),
+        padding: fit.padding ?? 0.4,
+        maxZoom: 1.2,
+        duration,
+      });
   }, [fit, fitView, duration]);
   return null;
 }
@@ -446,6 +465,10 @@ export default function ServiceGraphCanvas({
   fit = null,
   layoutId,
   onExportReady,
+  direction = 'RIGHT',
+  groupBy = null,
+  pulse,
+  onNodeContextMenu,
 }: ServiceGraphCanvasProps) {
   const theme = useEffectiveTheme();
   const reducedMotion = useMedia('(prefers-reduced-motion: reduce)');
@@ -459,22 +482,28 @@ export default function ServiceGraphCanvas({
 
   // The layout depends on the structure only. A live status update hands in new item objects but the
   // same ids and links, and must not re-run ELK or move anything.
+  const byTier = grouped && groupBy === 'tier';
+  const groupOf = useCallback(
+    (item: GraphItem) => (byTier ? item.criticality : item.teamId),
+    [byTier]
+  );
   const signature = useMemo(
     () =>
-      `${grouped}|${items.map(item => `${item.key}:${item.teamId ?? ''}`).join(',')}|${links
+      `${grouped}|${direction}|${byTier}|${items.map(item => `${item.key}:${groupOf(item) ?? ''}`).join(',')}|${links
         .map(link => link.key)
         .join(',')}`,
-    [items, links, grouped]
+    [items, links, grouped, direction, byTier, groupOf]
   );
   const request = useMemo<LayoutRequest>(
     () => ({
       nodes: items.map(item => ({
         id: item.key,
         ...SIZE[item.kind],
-        group: item.teamId,
+        group: groupOf(item),
       })),
       edges: links.map(link => ({ id: link.key, source: link.source, target: link.target })),
       grouped,
+      ...(direction === 'DOWN' && { direction }),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by `signature` on purpose
     [signature]
@@ -486,9 +515,20 @@ export default function ServiceGraphCanvas({
     return key ? oneHop(links, key) : null;
   }, [hovered, selectedKey, links, emphasis]);
 
+  const vertical = direction === 'DOWN';
   const teamNames = useMemo(
-    () => new Map(items.map(item => [item.teamId ?? UNGROUPED, item.teamName ?? 'No team'])),
-    [items]
+    () =>
+      new Map(
+        items.map(item =>
+          byTier
+            ? [
+                item.criticality ?? UNGROUPED,
+                item.criticality ? TIER_LABEL[item.criticality] : 'No tier',
+              ]
+            : [item.teamId ?? UNGROUPED, item.teamName ?? 'No team']
+        )
+      ),
+    [items, byTier]
   );
   const itemByKey = useMemo(() => new Map(items.map(item => [item.key, item])), [items]);
   // Node and edge objects are reused while their inputs are the same, so a selection, search,
@@ -516,16 +556,29 @@ export default function ServiceGraphCanvas({
       const dim = !!emphasis && !emphasis.keys.has(item.key);
       const depth = emphasis?.depth?.get(item.key) ?? null;
       const selected = item.key === selectedKey;
+      const pulsing = !!pulse?.has(item.key);
       return nodeCache.get(
         item.key,
-        [item, position, connectable, match, isPinned, level, dim, depth, selected],
+        [
+          item,
+          position,
+          connectable,
+          match,
+          isPinned,
+          level,
+          dim,
+          depth,
+          selected,
+          pulsing,
+          vertical,
+        ],
         (): ItemNode => ({
           id: item.key,
           type: item.kind,
           position,
           // `group` lets the card show a focus ring when the node wrapper has keyboard focus.
-          className: cn('group', dim && 'sg-dim'),
-          data: { item, connectable, match, pinned: isPinned, level, depth },
+          className: cn('group', dim && 'sg-dim', pulsing && 'sg-pulse'),
+          data: { item, connectable, match, pinned: isPinned, level, depth, vertical },
           selected,
           ariaLabel: `${item.kind === 'bs' ? 'Business service' : 'Service'} ${item.name}${item.criticality ? `, ${TIER_LABEL[item.criticality]}` : ''}, ${GRAPH_STATUS_META[item.status]?.label ?? item.status}, ${item.openIncidents} open incidents${depth ? `, ${depth} hop${depth === 1 ? '' : 's'} away` : ''}${item.filteredOut ? ', hidden by filters' : ''}. Arrow keys move along dependencies.`,
           ...SIZE[item.kind],
@@ -535,7 +588,20 @@ export default function ServiceGraphCanvas({
     });
     nodeCache.sweep();
     return [...teams, ...built];
-  }, [layout, items, selectedKey, canEdit, teamNames, pinned, emphasis, matches, level, nodeCache]);
+  }, [
+    layout,
+    items,
+    selectedKey,
+    canEdit,
+    teamNames,
+    pinned,
+    emphasis,
+    matches,
+    level,
+    nodeCache,
+    pulse,
+    vertical,
+  ]);
 
   const edges = useMemo<RoutedEdge[]>(() => {
     const built = links.map(link => {
@@ -611,9 +677,9 @@ export default function ServiceGraphCanvas({
       links,
       { ...(layout?.positions ?? {}), ...pinned },
       item => SIZE[item.kind],
-      { theme, routes }
+      { theme, routes, vertical: direction === 'DOWN' }
     );
-  }, [items, links, layout, pinned, theme]);
+  }, [items, links, layout, pinned, theme, direction]);
   useEffect(() => {
     onExportReady?.(layout ? exportSvg : null);
     return () => onExportReady?.(null);
@@ -643,7 +709,7 @@ export default function ServiceGraphCanvas({
         );
       }}
     >
-      <style>{`.sg-canvas .react-flow__node,.sg-canvas .react-flow__edge{transition:opacity 150ms}@media (prefers-reduced-motion:reduce){.sg-canvas .react-flow__node,.sg-canvas .react-flow__edge{transition:none}}${dimRules('.sg-canvas .sg-dim')}.sg-canvas .sg-dim-edge{opacity:.15}.sg-canvas .react-flow__node:focus-visible{outline:none}${highlight}`}</style>
+      <style>{`.sg-canvas .react-flow__node,.sg-canvas .react-flow__edge{transition:opacity 150ms}@media (prefers-reduced-motion:reduce){.sg-canvas .react-flow__node,.sg-canvas .react-flow__edge{transition:none}}@keyframes sg-pulse{0%{box-shadow:0 0 0 0 hsl(var(--ui-ring)/.7)}100%{box-shadow:0 0 0 14px hsl(var(--ui-ring)/0)}}.sg-canvas .sg-pulse .sg-card,.sg-canvas .sg-pulse .sg-tile{animation:sg-pulse 1.2s ease-out 1}@media (prefers-reduced-motion:reduce){.sg-canvas .sg-pulse .sg-card,.sg-canvas .sg-pulse .sg-tile{animation:none}}${dimRules('.sg-canvas .sg-dim')}.sg-canvas .sg-dim-edge{opacity:.15}.sg-canvas .react-flow__node:focus-visible{outline:none}${highlight}`}</style>
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -651,7 +717,14 @@ export default function ServiceGraphCanvas({
         edgeTypes={edgeTypes}
         forceColorMode={theme}
         fitView
-        fitViewOptions={{ padding: '12%', duration: reducedMotion ? 0 : 200 }}
+        fitViewOptions={{
+          padding: '12%',
+          duration: reducedMotion ? 0 : 200,
+          // The first fit already frames the requested nodes (e.g. what is impacted).
+          ...(fit && fit.keys.length > 0
+            ? { nodes: fit.keys.map(id => ({ id })), maxZoom: 1.2 }
+            : {}),
+        }}
         minZoom={0.05}
         onlyRenderVisibleElements={items.length > 300}
         nodesDraggable
@@ -680,6 +753,16 @@ export default function ServiceGraphCanvas({
         onNodeClick={(_event, node) => node.type !== 'team' && onSelect(node.id)}
         onNodeMouseEnter={(_event, node) => node.type !== 'team' && setHovered(node.id)}
         onNodeMouseLeave={() => setHovered(null)}
+        onNodeContextMenu={(event, node) => {
+          if (node.type === 'team' || !onNodeContextMenu) return;
+          event.preventDefault();
+          const box = root.current?.getBoundingClientRect();
+          onNodeContextMenu(
+            node.id,
+            event.clientX - (box?.left ?? 0),
+            event.clientY - (box?.top ?? 0)
+          );
+        }}
         onPaneClick={() => onSelect(null)}
         onEdgeClick={(_event, edge) => {
           const link = byKey.get(edge.id);

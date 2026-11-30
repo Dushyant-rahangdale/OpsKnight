@@ -133,6 +133,12 @@ export default async function ServiceGraphPage({
                 ? (first(raw?.origin) as 'DECLARED' | 'OBSERVED')
                 : '',
             filterMode: first(raw?.filter) === '1',
+            dir: first(raw?.dir) === 'down' ? 'DOWN' : 'RIGHT',
+            group:
+              first(raw?.group) === 'team' || first(raw?.group) === 'tier'
+                ? (first(raw?.group) as 'team' | 'tier')
+                : '',
+            scope: first(raw?.scope) === 'all' ? 'all' : '',
             impact:
               first(raw?.impact) === 'blast' || first(raw?.impact) === 'root'
                 ? (first(raw?.impact) as 'blast' | 'root')
