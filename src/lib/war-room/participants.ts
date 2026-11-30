@@ -10,6 +10,7 @@ import {
 } from '@/lib/microsoft-teams/graph/members';
 import { scheduleJob } from '@/lib/jobs/queue';
 import { WarRoomRetryableError } from './errors';
+import { lockWarRoomParticipants } from './participant-desired-state';
 
 type ResponderSource = 'ASSIGNEE' | 'WATCHER';
 
@@ -63,6 +64,7 @@ export async function projectMicrosoftTeamsWarRoomParticipants(warRoomId: string
   const now = new Date();
 
   await prisma.$transaction(async tx => {
+    await lockWarRoomParticipants(tx, warRoomId);
     // Preserve historical rows but ensure removed responders are never synced.
     // Bump desiredVersion so concurrent sync workers can detect the generation change.
     if (userIds.length === 0) {

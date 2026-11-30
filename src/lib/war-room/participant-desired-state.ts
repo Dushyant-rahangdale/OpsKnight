@@ -1,9 +1,17 @@
-import type { ChatProvider, WarRoomParticipantSource } from '@prisma/client';
+import type { ChatProvider, Prisma, WarRoomParticipantSource } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import {
   resolveOnCallWarRoomResponders,
   resolveServiceWarRoomResponders,
 } from './oncall-responders';
+
+/**
+ * Serialises participant upserts for one room. There is no (warRoomId, userId) unique key, so two
+ * concurrent find-then-create transactions could otherwise insert the same person twice.
+ */
+export async function lockWarRoomParticipants(tx: Prisma.TransactionClient, warRoomId: string) {
+  await tx.$queryRaw`SELECT id FROM "IncidentWarRoom" WHERE id = ${warRoomId} FOR UPDATE`;
+}
 
 type DesiredResponder = { userId: string; source: WarRoomParticipantSource };
 
@@ -78,6 +86,7 @@ async function replaceDesiredParticipants(
   const now = new Date();
 
   await prisma.$transaction(async tx => {
+    await lockWarRoomParticipants(tx, warRoomId);
     await tx.warRoomParticipant.updateMany({
       where: {
         warRoomId,
@@ -208,6 +217,7 @@ export async function requestWarRoomParticipant(
   const providerUserId = identity.providerUserId;
 
   await prisma.$transaction(async tx => {
+    await lockWarRoomParticipants(tx, warRoomId);
     const existing = await tx.warRoomParticipant.findFirst({ where: { warRoomId, userId } });
     const data = {
       source,
