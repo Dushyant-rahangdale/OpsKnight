@@ -127,8 +127,12 @@ export async function GET(request: NextRequest) {
     const SLACK_CLIENT_SECRET = config
       ? await decrypt(config.clientSecret)
       : process.env.SLACK_CLIENT_SECRET;
+    // Slack requires the exact redirect_uri the authorize step sent; it was saved in a cookie there.
     const redirectUri =
-      config?.redirectUri || process.env.SLACK_REDIRECT_URI || `${appUrl}/api/slack/oauth/callback`;
+      request.cookies.get('slack_oauth_redirect_uri')?.value ||
+      config?.redirectUri ||
+      process.env.SLACK_REDIRECT_URI ||
+      `${appUrl}/api/slack/oauth/callback`;
 
     if (!SLACK_CLIENT_ID || !SLACK_CLIENT_SECRET) {
       return NextResponse.redirect(
@@ -304,6 +308,7 @@ export async function GET(request: NextRequest) {
     );
     response.cookies.delete('slack_oauth_state');
     response.cookies.delete('slack_oauth_service_id');
+    response.cookies.delete('slack_oauth_redirect_uri');
 
     logger.info('[Slack] Integration installed', {
       integrationId: integration.id,
