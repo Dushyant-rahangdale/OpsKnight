@@ -2570,6 +2570,8 @@ async function deliverCentralNotificationOwned(
     error: 'All configured providers failed',
   };
   let anyAttemptDispatched = false;
+  // Counts providers actually dispatched; skipped ones (breaker, concurrency, admission) use no budget.
+  let dispatchedInRoute = 0;
 
   for (const [routeIndex, currentProvider] of route.entries()) {
     const isLastProviderInRoute = routeIndex === route.length - 1;
@@ -2835,7 +2837,8 @@ async function deliverCentralNotificationOwned(
       return { success: false, claimed: true, error: errorMessage };
     }
     anyAttemptDispatched = true;
-    const currentDeliveryAttempt = candidate.attempts + routeIndex + 1;
+    dispatchedInRoute += 1;
+    const currentDeliveryAttempt = candidate.attempts + dispatchedInRoute;
     let result: DeliveryResult;
     let releaseConcurrencyLease = true;
     let circuitTimeout = false;
