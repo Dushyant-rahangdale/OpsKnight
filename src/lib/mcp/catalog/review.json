@@ -302,7 +302,7 @@
     "risk": "R0",
     "reason": "Candidate in-process REST contract adapter; current role, scopes and resource authorization required.",
     "tool": null,
-    "routeSha256": "67aa03376e0f9cee12f9c6b91bcd100eab4006ce16f13ddcf59030cb7a2bcb31",
+    "routeSha256": "8f18d033621bd233614ec26ab60f6d20a4f6ef89e268f30edf8d415ee4e9bc5d",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "pending final-SHA parity certification",
     "contractSha256": "1e18fd1ce6041516c6863eb8c005f68bd1ac38c6e365202228f3d5b70e08a6ce",
