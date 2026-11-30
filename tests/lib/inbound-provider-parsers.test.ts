@@ -18,7 +18,7 @@ import { transformGrafanaToEvents } from '@/lib/integrations/grafana';
 import { transformDatadogToEvent } from '@/lib/integrations/datadog';
 import { transformCloudWatchToEvent } from '@/lib/integrations/cloudwatch';
 import { ingestionDeliveryKey } from '@/lib/ingestion/admission';
-import { isIntegrationAuthorized } from '@/lib/integrations/auth';
+import { isIntegrationAuthorized, parseTokenAuthorization } from '@/lib/integrations/auth';
 import { encrypt } from '@/lib/encryption';
 import { NextRequest } from 'next/server';
 
@@ -292,5 +292,13 @@ describe('integration key extraction', () => {
       headers: { authorization: 'Bearer also-wrong' },
     });
     expect(await isIntegrationAuthorized(wrong, stored)).toBe(false);
+  });
+
+  it('parses a Token header in any case, padded or quoted, as /api/events does', () => {
+    expect(parseTokenAuthorization('Token token=abc')).toBe('abc');
+    expect(parseTokenAuthorization('token TOKEN=abc ')).toBe('abc');
+    expect(parseTokenAuthorization('Token token="abc"')).toBe('abc');
+    expect(parseTokenAuthorization('Bearer abc')).toBeNull();
+    expect(parseTokenAuthorization(null)).toBeNull();
   });
 });

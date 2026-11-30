@@ -24,7 +24,11 @@ import { resolveApiKeyActor } from '@/lib/authorization-actors';
 import { AUTHORIZATION_ACTIONS, authorize } from '@/lib/authorization-policy';
 import { authorizationDecisionError } from '@/lib/api-authorization-error';
 import { AppError } from '@/lib/errors';
-import { isIntegrationAuthorized, safeEqual } from '@/lib/integrations/auth';
+import {
+  isIntegrationAuthorized,
+  parseTokenAuthorization,
+  safeEqual,
+} from '@/lib/integrations/auth';
 import { integrationKeyFingerprint } from '@/lib/integrations/credentials';
 
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -38,15 +42,15 @@ const LEGACY_NOT_FOUND_MESSAGE =
 
 async function postEvent(req: NextRequest) {
   try {
-    const authHeader = req.headers.get('Authorization');
+    const tokenKey = parseTokenAuthorization(req.headers.get('Authorization'));
     let integrationId: string | null = null;
     let integrationType = 'EVENTS_API';
     let serviceId: string | null = null;
     let apiKeyIdentity: Awaited<ReturnType<typeof authenticateApiKey>> = null;
     let apiKeyId: string | null = null;
 
-    if (authHeader?.startsWith('Token token=')) {
-      const key = authHeader.slice('Token token='.length).trim();
+    if (tokenKey !== null) {
+      const key = tokenKey;
       const fingerprint = integrationKeyFingerprint(key);
       // Keys are stored encrypted and found by fingerprint; plaintext-key
       // lookups only cover legacy rows, and every match is re-verified below.
