@@ -26,9 +26,8 @@ import {
   parseDefinition,
   usesModel,
   type Depth,
-  type Trigger,
 } from './contract';
-import { priorityToken, selectRule } from './evaluate';
+import { classificationTrigger, selectRule } from './evaluate';
 import { buildFacts, loadIncidentForFacts } from './facts';
 import { getPolicy, policyChain } from './policy';
 import { collectEvidence, type EvidenceDependencies, type EvidencePack } from './evidence';
@@ -51,16 +50,6 @@ export type AutoInvestigationOutcome = 'ran' | 'shadow' | 'waiting' | 'deduped' 
 /** The lane's job budget for this kind; the investigation concludes this long before it ends. */
 export const AUTO_INVESTIGATION_BUDGET_MS = 180_000;
 const INVESTIGATION_DEADLINE_MS = 150_000;
-const URGENCY_RANK = { LOW: 0, MEDIUM: 1, HIGH: 2 } as const;
-const PRIORITY_RANK: Record<string, number> = {
-  P1: 1,
-  P2: 2,
-  P3: 3,
-  P4: 4,
-  P5: 5,
-  OTHER: 6,
-  UNSET: 7,
-};
 /** An escalating summary below this top confidence hands over to the full investigation. */
 const ESCALATE_BELOW = 0.5;
 
@@ -157,29 +146,6 @@ async function correlatedRun(incidentId: string, windowMinutes: number, now: Dat
   });
 }
 
-function classificationTrigger(
-  incident: { urgency: keyof typeof URGENCY_RANK; priority: string | null },
-  previous: { urgency: string; priority: string | null } | null,
-  reopened: boolean
-): Trigger | 'CHANGED' | null {
-  if (!previous) return 'CREATED';
-  if (reopened) return 'REOPENED';
-  const before = URGENCY_RANK[previous.urgency as keyof typeof URGENCY_RANK] ?? 0;
-  if (URGENCY_RANK[incident.urgency] > before) return 'URGENCY_RAISED';
-  if (
-    PRIORITY_RANK[priorityToken(incident.priority)] <
-    PRIORITY_RANK[priorityToken(previous.priority)]
-  )
-    return 'PRIORITY_RAISED';
-  // Lowered or otherwise changed: nothing to run, but the decision records the new baseline.
-  if (
-    incident.urgency !== previous.urgency ||
-    (incident.priority ?? null) !== (previous.priority ?? null)
-  )
-    return 'CHANGED';
-  return null;
-}
-
 export async function runAutoInvestigation(
   item: Pick<ClaimedWorkItem, 'subjectKey' | 'generation'>,
   budget: Budget,
@@ -199,7 +165,7 @@ export async function runAutoInvestigation(
       tx.autoInvestigationDecision.findFirst({
         where: { incidentId },
         orderBy: { createdAt: 'desc' },
-        select: { createdAt: true, urgency: true, priority: true },
+        select: { createdAt: true, urgency: true, priority: true, trigger: true, outcome: true },
       }),
       tx.squireProactiveNote.findUnique({
         where: { incidentId_kind: { incidentId, kind: 'INVESTIGATION' } },
@@ -224,7 +190,9 @@ export async function runAutoInvestigation(
   const auto = existing?.success ? existing.data.auto : undefined;
 
   const extraction = parseDefinition(loaded.workspace?.definition ?? {}).extraction;
-  const trigger = classificationTrigger(incident, previous, loaded.reopened);
+  const trigger = classificationTrigger(incident, previous, loaded.reopened, now, {
+    abandonedAfterMs: 2 * AUTO_INVESTIGATION_BUDGET_MS,
+  });
   if (trigger === null) {
     // Nothing about the incident changed: only a live re-assessment of an earlier auto run can be due.
     if (!auto || !existing?.success || !note || !open) return 'skipped';

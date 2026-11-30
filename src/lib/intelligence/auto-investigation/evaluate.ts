@@ -1,5 +1,7 @@
 import {
   DEFAULT_TRIGGERS,
+  MATCH_TRIGGERS,
+  type Trigger,
   type AutoInvestigationDefinition,
   type AutoInvestigationFacts,
   type AutoInvestigationRule,
@@ -165,4 +167,58 @@ export function selectRule(
 /** The scope keys that can govern an incident, most specific first. */
 export function scopeChain(serviceId: string, teamId: string | null): string[] {
   return [`SERVICE:${serviceId}`, ...(teamId ? [`TEAM:${teamId}`] : []), 'WORKSPACE'];
+}
+
+const URGENCY_RANK = { LOW: 0, MEDIUM: 1, HIGH: 2 } as const;
+const PRIORITY_RANK: Readonly<Record<PriorityToken, number>> = {
+  P1: 1,
+  P2: 2,
+  P3: 3,
+  P4: 4,
+  P5: 5,
+  OTHER: 6,
+  UNSET: 7,
+};
+const MATCHABLE: ReadonlySet<string> = new Set(MATCH_TRIGGERS);
+
+/**
+ * What is new about an incident since its last decision: CREATED (none yet), a retry of a failed or abandoned
+ * run, REOPENED, URGENCY_RAISED, PRIORITY_RAISED, CHANGED (lowered or otherwise changed: only the baseline is
+ * recorded) or null (nothing).
+ */
+export function classificationTrigger(
+  incident: { urgency: keyof typeof URGENCY_RANK; priority: string | null },
+  previous: {
+    urgency: string;
+    priority: string | null;
+    trigger: string;
+    outcome: string;
+    createdAt: Date;
+  } | null,
+  reopened: boolean,
+  now: Date,
+  options: { abandonedAfterMs: number }
+): Trigger | 'CHANGED' | null {
+  if (!previous) return 'CREATED';
+  // A run that failed, or was abandoned mid-way (its job budget long past), is retried as what it was.
+  const abandoned =
+    previous.outcome === 'RUNNING' &&
+    now.getTime() - previous.createdAt.getTime() > options.abandonedAfterMs;
+  if ((previous.outcome === 'FAILED' || abandoned) && MATCHABLE.has(previous.trigger))
+    return previous.trigger as Trigger;
+  if (reopened) return 'REOPENED';
+  const before = URGENCY_RANK[previous.urgency as keyof typeof URGENCY_RANK] ?? 0;
+  if (URGENCY_RANK[incident.urgency] > before) return 'URGENCY_RAISED';
+  if (
+    PRIORITY_RANK[priorityToken(incident.priority)] <
+    PRIORITY_RANK[priorityToken(previous.priority)]
+  )
+    return 'PRIORITY_RAISED';
+  // Lowered or otherwise changed: nothing to run, but the decision records the new baseline.
+  if (
+    incident.urgency !== previous.urgency ||
+    (incident.priority ?? null) !== (previous.priority ?? null)
+  )
+    return 'CHANGED';
+  return null;
 }

@@ -8,6 +8,7 @@ import {
   type AutoInvestigationFacts,
 } from '@/lib/intelligence/auto-investigation/contract';
 import {
+  classificationTrigger,
   matchesRule,
   priorityToken,
   scopeChain,
@@ -374,5 +375,50 @@ describe('summary rendering', () => {
     );
     expect(rendered.inconclusive).toBe(true);
     expect(readVerdict(rendered.answer).inconclusive).toBe(true);
+  });
+});
+
+describe('what is new about an incident', () => {
+  const before = (over: Record<string, unknown> = {}) => ({
+    urgency: 'LOW',
+    priority: 'P3',
+    trigger: 'CREATED',
+    outcome: 'DONE',
+    createdAt: new Date(NOW.getTime() - 60_000),
+    ...over,
+  });
+  const detect = (
+    incident: { urgency: 'LOW' | 'MEDIUM' | 'HIGH'; priority: string | null },
+    previous: ReturnType<typeof before> | null,
+    reopened = false
+  ) => classificationTrigger(incident, previous, reopened, NOW, { abandonedAfterMs: 360_000 });
+
+  it('detects creation, reopen and raised urgency or priority, and records lowered values only', () => {
+    expect(detect({ urgency: 'LOW', priority: null }, null)).toBe('CREATED');
+    expect(detect({ urgency: 'LOW', priority: 'P3' }, before(), true)).toBe('REOPENED');
+    expect(detect({ urgency: 'HIGH', priority: 'P3' }, before())).toBe('URGENCY_RAISED');
+    expect(detect({ urgency: 'LOW', priority: 'P1' }, before())).toBe('PRIORITY_RAISED');
+    // A priority set for the first time counts as raised; a legacy string ranks below P5.
+    expect(detect({ urgency: 'LOW', priority: 'SEV-1' }, before({ priority: null }))).toBe(
+      'PRIORITY_RAISED'
+    );
+    expect(detect({ urgency: 'LOW', priority: 'P4' }, before())).toBe('CHANGED');
+    expect(detect({ urgency: 'LOW', priority: 'P3' }, before())).toBeNull();
+  });
+
+  it('retries a failed or abandoned run as what it was, but not one still in flight', () => {
+    expect(
+      detect(
+        { urgency: 'LOW', priority: 'P3' },
+        before({ outcome: 'FAILED', trigger: 'URGENCY_RAISED' })
+      )
+    ).toBe('URGENCY_RAISED');
+    expect(
+      detect(
+        { urgency: 'LOW', priority: 'P3' },
+        before({ outcome: 'RUNNING', createdAt: new Date(NOW.getTime() - 3_600_000) })
+      )
+    ).toBe('CREATED');
+    expect(detect({ urgency: 'LOW', priority: 'P3' }, before({ outcome: 'RUNNING' }))).toBeNull();
   });
 });
