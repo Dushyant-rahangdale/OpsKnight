@@ -190,8 +190,9 @@ export async function saveSlaSchedulerModeAction(rawMode: unknown) {
         if (unhinted.some(incident => deriveNextSlaTransition(incident, now) !== null))
           return 'Run Shadow mode until all active incidents have scheduling hints.';
       }
+      // Entering SHADOW starts certification afresh; re-selecting it keeps the progress so far.
       const nextValue =
-        mode === 'SHADOW'
+        mode === 'SHADOW' && currentValue.mode !== 'SHADOW'
           ? { mode, consecutiveCleanChecks: 0, lastShadowMismatchCount: 0 }
           : { ...currentValue, mode };
       await tx.systemConfig.upsert({
