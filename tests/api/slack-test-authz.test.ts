@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { AuthorizationError } from '@/lib/authorization';
+import { AuthorizationError, CAPABILITIES } from '@/lib/authorization';
 import { assertAdmin } from '@/lib/rbac';
 import { getSlackBotToken } from '@/lib/slack';
 import { POST } from '@/app/api/slack/test/route';
@@ -22,7 +22,7 @@ const post = (body: object) =>
 
 describe('POST /api/slack/test authorization', () => {
   beforeEach(() => {
-    vi.mocked(assertAdmin).mockRejectedValue(new AuthorizationError('Admin access required.'));
+    vi.mocked(assertAdmin).mockRejectedValue(new AuthorizationError('Admin access required.', CAPABILITIES.ADMIN_MANAGE));
   });
 
   it('does not let a non-admin post to an arbitrary channel', async () => {
