@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { NextRequest } from 'next/server';
 import {
   isValidJiraKey,
+  extractJiraKey,
   normalizeJiraBaseUrl,
   assertJiraProjectKey,
   assertJiraIssueType,
@@ -30,6 +31,14 @@ describe('jira validation helpers', () => {
       expect(isValidJiraKey('OPS-')).toBe(false); // missing number
       expect(isValidJiraKey('-123')).toBe(false); // missing project
       expect(isValidJiraKey('OPS-abc')).toBe(false); // letters after dash
+    });
+  });
+
+  describe('extractJiraKey', () => {
+    it('reads the issue key from a pasted URL, not from a site name with -<digits>', () => {
+      expect(extractJiraKey('https://acme-2024.atlassian.net/browse/ABC-1')).toBe('ABC-1');
+      expect(extractJiraKey('https://myteam.atlassian.net/browse/ops-42')).toBe('OPS-42');
+      expect(extractJiraKey(' ops-7 ')).toBe('OPS-7');
     });
   });
 
