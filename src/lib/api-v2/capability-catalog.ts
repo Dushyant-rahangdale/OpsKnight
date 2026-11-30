@@ -394,6 +394,8 @@ const decisions: readonly ApiCapability[] = [
     operationIds: [
       'getMyNotificationPreferences',
       'updateMyNotificationPreferences',
+      'getMyNotificationRules',
+      'updateMyNotificationRules',
       'listNotificationProviders',
       'getNotificationProvider',
       'configureNotificationProvider',

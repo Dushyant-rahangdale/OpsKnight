@@ -441,6 +441,30 @@ export type UserNotificationPreferences = {
   voiceNotificationsEnabled: boolean;
   whatsappNotificationsEnabled: boolean;
 };
+export type UserNotificationRules = {
+  userId: string;
+  revision: number;
+  high: Array<{
+    channel: 'PUSH' | 'SMS' | 'VOICE' | 'EMAIL' | 'WHATSAPP' | 'SLACK';
+    delayMinutes: number;
+  }>;
+  low: Array<{
+    channel: 'PUSH' | 'SMS' | 'VOICE' | 'EMAIL' | 'WHATSAPP' | 'SLACK';
+    delayMinutes: number;
+  }>;
+  availableChannels: Array<'PUSH' | 'SMS' | 'VOICE' | 'EMAIL' | 'WHATSAPP' | 'SLACK'>;
+  recommended: {
+    high: Array<{
+      channel: 'PUSH' | 'SMS' | 'VOICE' | 'EMAIL' | 'WHATSAPP' | 'SLACK';
+      delayMinutes: number;
+    }>;
+    low: Array<{
+      channel: 'PUSH' | 'SMS' | 'VOICE' | 'EMAIL' | 'WHATSAPP' | 'SLACK';
+      delayMinutes: number;
+    }>;
+  };
+  highUrgencyPhoneGap: boolean;
+};
 export type NotificationProvider = {
   id: string;
   provider: 'twilio' | 'aws-sns' | 'resend' | 'sendgrid' | 'smtp' | 'ses' | 'web-push';
@@ -3197,6 +3221,19 @@ export interface OperationRequests {
       timeZone?: string;
     };
   };
+  getMyNotificationRules: Record<string, never>;
+  updateMyNotificationRules: {
+    body: {
+      high: Array<{
+        channel: 'PUSH' | 'SMS' | 'VOICE' | 'EMAIL' | 'WHATSAPP' | 'SLACK';
+        delayMinutes: number;
+      }>;
+      low: Array<{
+        channel: 'PUSH' | 'SMS' | 'VOICE' | 'EMAIL' | 'WHATSAPP' | 'SLACK';
+        delayMinutes: number;
+      }>;
+    };
+  };
   listTeamActivity: { params: { id: string }; query?: { limit?: number; cursor?: string } };
   listTeamServices: { params: { id: string }; query?: { limit?: number; cursor?: string } };
   assignTeamService: {
@@ -5203,6 +5240,16 @@ export interface OperationResponses {
     requestId: string;
     timestamp: string;
   } & Record<string, unknown>;
+  getMyNotificationRules: {
+    data: UserNotificationRules;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
+  updateMyNotificationRules: {
+    data: UserNotificationRules;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
   listTeamActivity: {
     data: Array<TeamActivity>;
     pagination?: Pagination;
@@ -7049,6 +7096,22 @@ export const OPERATIONS = {
     kind: 'item',
     idempotency: 'required',
     requiredHeaders: ['Idempotency-Key', 'If-Match'],
+    bodyRequired: true,
+  },
+  getMyNotificationRules: {
+    method: 'GET',
+    path: '/users/me/notification-rules',
+    kind: 'item',
+    idempotency: null,
+    requiredHeaders: [],
+    bodyRequired: false,
+  },
+  updateMyNotificationRules: {
+    method: 'PUT',
+    path: '/users/me/notification-rules',
+    kind: 'item',
+    idempotency: null,
+    requiredHeaders: [],
     bodyRequired: true,
   },
   listTeamActivity: {

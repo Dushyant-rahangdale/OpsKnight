@@ -152,6 +152,22 @@ export const V2_OPERATIONS: readonly V2OperationDefinition[] = [
     'item',
     'UserNotificationPreferences'
   ),
+  op(
+    'get',
+    '/users/me/notification-rules',
+    'getMyNotificationRules',
+    'notification-preferences:read',
+    'item',
+    'UserNotificationRules'
+  ),
+  op(
+    'put',
+    '/users/me/notification-rules',
+    'updateMyNotificationRules',
+    'notification-preferences:write',
+    'item',
+    'UserNotificationRules'
+  ),
   op('get', '/teams/{id}/activity', 'listTeamActivity', 'teams:read', 'list', 'TeamActivity'),
   op('get', '/teams/{id}/services', 'listTeamServices', 'teams:read', 'list', 'TeamManagedService'),
   op(

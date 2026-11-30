@@ -143,6 +143,22 @@
     "requiredHeaders": ["Idempotency-Key", "If-Match"],
     "bodyRequired": true
   },
+  "getMyNotificationRules": {
+    "method": "GET",
+    "path": "/users/me/notification-rules",
+    "kind": "item",
+    "idempotency": null,
+    "requiredHeaders": [],
+    "bodyRequired": false
+  },
+  "updateMyNotificationRules": {
+    "method": "PUT",
+    "path": "/users/me/notification-rules",
+    "kind": "item",
+    "idempotency": null,
+    "requiredHeaders": [],
+    "bodyRequired": true
+  },
   "listTeamActivity": {
     "method": "GET",
     "path": "/teams/{id}/activity",

@@ -2009,6 +2009,125 @@
           "whatsappNotificationsEnabled"
         ]
       },
+      "UserNotificationRules": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "high": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "channel": {
+                  "type": "string",
+                  "enum": ["PUSH", "SMS", "VOICE", "EMAIL", "WHATSAPP", "SLACK"]
+                },
+                "delayMinutes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 60
+                }
+              },
+              "required": ["channel", "delayMinutes"]
+            }
+          },
+          "low": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "channel": {
+                  "type": "string",
+                  "enum": ["PUSH", "SMS", "VOICE", "EMAIL", "WHATSAPP", "SLACK"]
+                },
+                "delayMinutes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 60
+                }
+              },
+              "required": ["channel", "delayMinutes"]
+            }
+          },
+          "availableChannels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["PUSH", "SMS", "VOICE", "EMAIL", "WHATSAPP", "SLACK"]
+            }
+          },
+          "recommended": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "high": {
+                "type": "array",
+                "maxItems": 10,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "channel": {
+                      "type": "string",
+                      "enum": ["PUSH", "SMS", "VOICE", "EMAIL", "WHATSAPP", "SLACK"]
+                    },
+                    "delayMinutes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 60
+                    }
+                  },
+                  "required": ["channel", "delayMinutes"]
+                }
+              },
+              "low": {
+                "type": "array",
+                "maxItems": 10,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "channel": {
+                      "type": "string",
+                      "enum": ["PUSH", "SMS", "VOICE", "EMAIL", "WHATSAPP", "SLACK"]
+                    },
+                    "delayMinutes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 60
+                    }
+                  },
+                  "required": ["channel", "delayMinutes"]
+                }
+              }
+            },
+            "required": ["high", "low"]
+          },
+          "highUrgencyPhoneGap": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "userId",
+          "revision",
+          "high",
+          "low",
+          "availableChannels",
+          "recommended",
+          "highUrgencyPhoneGap"
+        ]
+      },
       "NotificationProvider": {
         "type": "object",
         "additionalProperties": false,
@@ -31407,6 +31526,210 @@
         "x-required-scope": "notification-preferences:write",
         "x-idempotency": "required",
         "x-concurrency": "etag"
+      }
+    },
+    "/users/me/notification-rules": {
+      "get": {
+        "tags": ["Incidents"],
+        "summary": "Read the credential owner’s personal notification rules",
+        "description": "Ordered paging steps per urgency (HIGH also covers MEDIUM incidents): each step sends one channel a number of minutes after the page. Empty lists mean every enabled channel is paged at once. Includes the channels usable right now, a recommended rule set and whether any HIGH step can ring a phone.\n\nRequires API scope `notification-preferences:read` (Notification preferences read).",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Operation completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/UserNotificationRules"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": ["data", "requestId", "timestamp"]
+                }
+              }
+            },
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Unix time at which the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/ProblemError"
+          }
+        },
+        "operationId": "getMyNotificationRules",
+        "x-required-scope": "notification-preferences:read"
+      },
+      "put": {
+        "tags": ["Incidents"],
+        "summary": "Replace the credential owner’s personal notification rules",
+        "description": "Self-service only. Requires notification-preferences:write, a concrete User If-Match and Idempotency-Key. At most 10 steps per urgency, delays 0-60 minutes, no duplicate channel+delay, and every channel must currently be enabled, configured and healthy for the caller. Pending steps stop when the incident is acknowledged, resolved, snoozed, suppressed, re-escalated or reassigned away.\n\nRequires API scope `notification-preferences:write` (Notification preferences update).",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "high": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "channel": {
+                          "type": "string",
+                          "enum": ["PUSH", "SMS", "VOICE", "EMAIL", "WHATSAPP", "SLACK"]
+                        },
+                        "delayMinutes": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 60
+                        }
+                      },
+                      "required": ["channel", "delayMinutes"]
+                    }
+                  },
+                  "low": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "channel": {
+                          "type": "string",
+                          "enum": ["PUSH", "SMS", "VOICE", "EMAIL", "WHATSAPP", "SLACK"]
+                        },
+                        "delayMinutes": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 60
+                        }
+                      },
+                      "required": ["channel", "delayMinutes"]
+                    }
+                  }
+                },
+                "required": ["high", "low"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/UserNotificationRules"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": ["data", "requestId", "timestamp"]
+                }
+              }
+            },
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Unix time at which the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/ProblemError"
+          }
+        },
+        "operationId": "updateMyNotificationRules",
+        "x-required-scope": "notification-preferences:write"
       }
     },
     "/notification-providers": {

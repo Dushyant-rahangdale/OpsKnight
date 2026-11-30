@@ -199,6 +199,32 @@
     "contractSha256": "b42f5a4c59d31770141260a979e854f9feb094ca6611f15071e8b20f34534f96",
     "actions": ["notification.preferences.manage"]
   },
+  "getMyNotificationRules": {
+    "status": "CURATED",
+    "risk": "R0",
+    "reason": "Self-service read of the caller's own paging steps (channel and delay only, no contact addresses) through the existing REST route authorization.",
+    "tool": "my_notification_rules",
+    "title": "My notification rules",
+    "agentDescription": "The caller's personal paging rules: for HIGH (also MEDIUM) and LOW urgency, which channel is used how many minutes after a page, plus the channels usable now and a recommended set. Empty lists mean every enabled channel at once. Use for 'how will I get paged' or 'what are my notification rules'.",
+    "routeSha256": "7bc8add5ce77c42fe496c6665442d39aa1a48ef00b2c25c0edaf3093b2f2954e",
+    "resourceFilter": "existing REST route authorization and scoped projection",
+    "evidence": "tests/unit/api-v2-notification-rules.test.ts",
+    "contractSha256": "5331aa595373088b2e1a634ca219647588e172b341951086f2e63744428b53c2",
+    "actions": ["notification.preferences.read"]
+  },
+  "updateMyNotificationRules": {
+    "status": "CURATED",
+    "risk": "R1",
+    "reason": "Self-service write of the caller's own paging steps; If-Match revision and idempotency required, channels limited to ones the caller can already receive on.",
+    "tool": "my_notification_rules_update",
+    "title": "Update my notification rules",
+    "agentDescription": "Replace the caller's personal paging rules. Send both lists (high, low) of {channel, delayMinutes}; at most 10 steps each, delays 0-60, channels must be enabled and working for the caller. Read my_notification_rules first for the revision and available channels. Use for 'call me if I don't answer the push within 5 minutes'.",
+    "routeSha256": "7bc8add5ce77c42fe496c6665442d39aa1a48ef00b2c25c0edaf3093b2f2954e",
+    "resourceFilter": "existing REST route authorization and scoped projection",
+    "evidence": "tests/unit/api-v2-notification-rules.test.ts",
+    "contractSha256": "9ec36a2455e2cc629e5d1bfdd35feaa8fd5a89c1be5849c5fb615a9d42454211",
+    "actions": ["notification.preferences.manage"]
+  },
   "listTeamActivity": {
     "status": "SENSITIVE_READ",
     "risk": "R2",

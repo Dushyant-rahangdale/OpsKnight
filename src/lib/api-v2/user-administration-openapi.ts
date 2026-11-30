@@ -23,10 +23,21 @@ export const USER_ADMINISTRATION_SCHEMAS = {
     userRevision: { type: 'integer', minimum: 1 },
     asOf: { type: 'string', format: 'date-time' },
     total: { type: 'integer', minimum: 0 },
-    counts: object(Object.fromEntries(
-      ['teams', 'teamsLed', 'escalationPolicies', 'scheduleLayers', 'overrides', 'shifts', 'incidents', 'actionItems', 'dashboards']
-        .map(kind => [kind, { type: 'integer', minimum: 0 }])
-    )),
+    counts: object(
+      Object.fromEntries(
+        [
+          'teams',
+          'teamsLed',
+          'escalationPolicies',
+          'scheduleLayers',
+          'overrides',
+          'shifts',
+          'incidents',
+          'actionItems',
+          'dashboards',
+        ].map(kind => [kind, { type: 'integer', minimum: 0 }])
+      )
+    ),
   }),
 };
 export const USER_ADMINISTRATION_OPERATIONS: Array<{
@@ -154,6 +165,19 @@ export const USER_INVITATION_OPERATIONS: typeof USER_ADMINISTRATION_OPERATIONS =
   },
 ];
 
+const notificationRuleChannel = {
+  type: 'string',
+  enum: ['PUSH', 'SMS', 'VOICE', 'EMAIL', 'WHATSAPP', 'SLACK'],
+};
+const notificationRuleList = {
+  type: 'array',
+  maxItems: 10,
+  items: object({
+    channel: notificationRuleChannel,
+    delayMinutes: { type: 'integer', minimum: 0, maximum: 60 },
+  }),
+};
+
 export const USER_NOTIFICATION_PREFERENCE_SCHEMAS = {
   UserNotificationPreferences: object({
     id: { type: 'string' },
@@ -165,6 +189,15 @@ export const USER_NOTIFICATION_PREFERENCE_SCHEMAS = {
     pushNotificationsEnabled: { type: 'boolean' },
     voiceNotificationsEnabled: { type: 'boolean' },
     whatsappNotificationsEnabled: { type: 'boolean' },
+  }),
+  UserNotificationRules: object({
+    userId: { type: 'string' },
+    revision: { type: 'integer', minimum: 1 },
+    high: notificationRuleList,
+    low: notificationRuleList,
+    availableChannels: { type: 'array', items: notificationRuleChannel },
+    recommended: object({ high: notificationRuleList, low: notificationRuleList }),
+    highUrgencyPhoneGap: { type: 'boolean' },
   }),
 };
 
@@ -194,5 +227,20 @@ export const USER_NOTIFICATION_PREFERENCE_OPERATIONS: typeof USER_ADMINISTRATION
       }),
       required: ['emailEnabled', 'smsEnabled', 'pushEnabled', 'voiceEnabled', 'whatsappEnabled'],
     },
+  },
+  {
+    method: 'get',
+    path: '/users/me/notification-rules',
+    summary: 'Read the credential owner’s personal notification rules',
+    description:
+      'Ordered paging steps per urgency (HIGH also covers MEDIUM incidents): each step sends one channel a number of minutes after the page. Empty lists mean every enabled channel is paged at once. Includes the channels usable right now, a recommended rule set and whether any HIGH step can ring a phone.',
+  },
+  {
+    method: 'put',
+    path: '/users/me/notification-rules',
+    summary: 'Replace the credential owner’s personal notification rules',
+    description:
+      'Self-service only. Requires notification-preferences:write, a concrete User If-Match and Idempotency-Key. At most 10 steps per urgency, delays 0-60 minutes, no duplicate channel+delay, and every channel must currently be enabled, configured and healthy for the caller. Pending steps stop when the incident is acknowledged, resolved, snoozed, suppressed, re-escalated or reassigned away.',
+    body: object({ high: notificationRuleList, low: notificationRuleList }),
   },
 ];
