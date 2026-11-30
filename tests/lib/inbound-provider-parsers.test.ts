@@ -316,6 +316,11 @@ describe('gen-1 provider parsing', () => {
     const headers = new Headers({ 'x-amz-sns-message-id': 'msg-1' });
     expect(ingestionDeliveryKey(headers, 'CLOUDWATCH')).toBe('msg-1');
   });
+
+  it('Sentry deliveries key on the documented Request-ID header', () => {
+    const headers = new Headers({ 'request-id': 'req-1' });
+    expect(ingestionDeliveryKey(headers, 'SENTRY')).toBe('req-1');
+  });
 });
 
 describe('integration key extraction', () => {

@@ -20,6 +20,8 @@ export function ingestionDeliveryKey(headers: Headers, provider: string): string
   // SNS keeps the same MessageId across its delivery retries.
   if (provider === 'CLOUDWATCH') return headers.get('x-amz-sns-message-id') ?? undefined;
   if (provider === 'SENTRY') {
+    const requestId = headers.get('request-id');
+    if (requestId) return requestId;
     const timestamp = headers.get('sentry-hook-timestamp');
     const signature = headers.get('sentry-hook-signature');
     return timestamp && signature ? `${timestamp}:${signature}` : undefined;
