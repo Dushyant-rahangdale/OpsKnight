@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import ServiceNotificationSettings from '@/components/service/ServiceNotificationSettings';
 
 vi.mock('next/navigation', () => ({
@@ -95,5 +95,23 @@ describe('ServiceNotificationSettings', () => {
         container.querySelector<HTMLInputElement>('input[name="expectedRevision"]')?.value
       ).toBe('9')
     );
+  });
+
+  it('reports a failed Teams unlink instead of claiming success', async () => {
+    const dest = { id: 'd1', teamId: 't1', channelId: 'c1', teamName: 'Ops', channelName: 'alerts' };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) =>
+        init?.method === 'DELETE'
+          ? new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403 })
+          : new Response(JSON.stringify({ data: { destinations: [dest], teams: [] } }))
+      )
+    );
+    render(<ServiceNotificationSettings {...base} serviceNotificationChannels={['MICROSOFT_TEAMS']} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Unlink' }));
+
+    expect(await screen.findByText('Forbidden')).toBeInTheDocument();
+    expect(screen.queryByText('Teams channel unlinked.')).toBeNull();
   });
 });

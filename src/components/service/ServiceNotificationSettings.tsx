@@ -1286,10 +1286,18 @@ export default function ServiceNotificationSettings({
                               onClick={async () => {
                                 setTeamsLinking(true);
                                 try {
-                                  await fetch(
+                                  const delRes = await fetch(
                                     `/api/microsoft-teams/destinations?serviceId=${encodeURIComponent(serviceId)}&destinationId=${encodeURIComponent(dest.id)}`,
                                     { method: 'DELETE' }
                                   );
+                                  if (!delRes.ok) {
+                                    const delData = await delRes.json().catch(() => ({}));
+                                    throw new Error(
+                                      typeof delData?.error === 'string'
+                                        ? delData.error
+                                        : 'Failed to unlink the Teams channel.'
+                                    );
+                                  }
                                   const getRes = await fetch(
                                     `/api/microsoft-teams/destinations?serviceId=${encodeURIComponent(serviceId)}`
                                   );
