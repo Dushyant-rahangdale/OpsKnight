@@ -91,10 +91,6 @@ export default async function MicrosoftTeamsIntegrationRoute() {
     includeWarRoomPermissions: config?.warRoomsEnabled ?? false,
     includeWarRoomCollaborationPermissions: config?.warRoomsEnabled ?? false,
     extraValidDomains: [
-      'opssentinal.com',
-      '*.opssentinal.com',
-      'opsknight.com',
-      '*.opsknight.com',
       ...(process.env.MICROSOFT_TEAMS_VALID_DOMAINS
         ? process.env.MICROSOFT_TEAMS_VALID_DOMAINS.split(',').map(s => s.trim())
         : []),

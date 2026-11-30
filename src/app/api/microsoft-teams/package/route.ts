@@ -26,10 +26,6 @@ export async function GET() {
       includeWarRoomPermissions: resolved.config.warRoomsEnabled,
       includeWarRoomCollaborationPermissions: resolved.config.warRoomsEnabled,
       extraValidDomains: [
-        'opssentinal.com',
-        '*.opssentinal.com',
-        'opsknight.com',
-        '*.opsknight.com',
         ...(process.env.MICROSOFT_TEAMS_VALID_DOMAINS
           ? process.env.MICROSOFT_TEAMS_VALID_DOMAINS.split(',').map(s => s.trim())
           : []),
