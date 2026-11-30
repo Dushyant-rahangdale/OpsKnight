@@ -526,7 +526,10 @@ function CreateIncidentModalContent({
   const submitInFlightRef = useRef(false);
   const submitKeyRef = useRef(newSubmitKey());
   const [state, formAction, isPending] = useActionState(
-    async (_prevState: { id: string } | null, formData: FormData) => {
+    async (
+      _prevState: { id: string; outcome?: 'CREATED' | 'MERGED' | 'REOPENED' } | null,
+      formData: FormData
+    ) => {
       try {
         return await createIncident(formData);
       } catch (err) {
@@ -544,6 +547,9 @@ function CreateIncidentModalContent({
     if (state?.id) {
       submitInFlightRef.current = false;
       submitKeyRef.current = newSubmitKey();
+      // Dedup can land the report on an existing incident; say so instead of a silent jump.
+      if (state.outcome === 'MERGED') toast.info('Report merged into the existing incident');
+      else if (state.outcome === 'REOPENED') toast.info('Incident reopened from your report');
       onClose();
       router.push(`/incidents/${state.id}`);
     }
