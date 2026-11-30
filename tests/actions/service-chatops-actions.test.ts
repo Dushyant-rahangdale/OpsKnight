@@ -327,6 +327,30 @@ describe('updateServiceIncidentHygiene', () => {
     expect(mocks.logAudit).not.toHaveBeenCalled();
   });
 
+  it('saves both settings together and leaves omitted ones alone', async () => {
+    await expect(
+      updateServiceIncidentHygiene('svc-1', {
+        autoResolveAfterMinutes: null,
+        updateReminderMinutes: 30,
+      })
+    ).resolves.toEqual({ ok: true });
+    expect(mocks.serviceUpdate).toHaveBeenCalledWith({
+      where: { id: 'svc-1' },
+      data: { autoResolveAfterMinutes: null, updateReminderMinutes: 30 },
+    });
+    await updateServiceIncidentHygiene('svc-1', { updateReminderMinutes: 10 });
+    expect(mocks.serviceUpdate).toHaveBeenLastCalledWith({
+      where: { id: 'svc-1' },
+      data: { updateReminderMinutes: 10 },
+    });
+  });
+
+  it.each([9, 1441])('refuses update reminder %s', async minutes => {
+    const result = await updateServiceIncidentHygiene('svc-1', { updateReminderMinutes: minutes });
+    expect(result.ok).toBe(false);
+    expect(mocks.serviceUpdate).not.toHaveBeenCalled();
+  });
+
   it('refuses unknown fields', async () => {
     const result = await updateServiceIncidentHygiene('svc-1', { name: 'renamed' });
     expect(result.ok).toBe(false);

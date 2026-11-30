@@ -807,7 +807,7 @@ export async function updateServiceDefaultVisibility(
   return { success: true, visibility };
 }
 
-/** Auto-resolve on inactivity (and later hygiene knobs). Omitted fields stay as they are; null turns one off. */
+/** Service incident hygiene: auto-resolve and update reminders. Omitted fields stay as they are; null turns one off. */
 export async function updateServiceIncidentHygiene(
   serviceId: string,
   input: unknown

@@ -11,8 +11,21 @@ export const autoResolveAfterMinutesSchema = z
   .max(AUTO_RESOLVE_MAX_MINUTES)
   .nullable();
 
+export const UPDATE_REMINDER_MIN_MINUTES = 10;
+export const UPDATE_REMINDER_MAX_MINUTES = 1440;
+
+export const updateReminderMinutesSchema = z
+  .number()
+  .int()
+  .min(UPDATE_REMINDER_MIN_MINUTES)
+  .max(UPDATE_REMINDER_MAX_MINUTES)
+  .nullable();
+
 export const ServiceIncidentHygieneSchema = z
-  .object({ autoResolveAfterMinutes: autoResolveAfterMinutesSchema.optional() })
+  .object({
+    autoResolveAfterMinutes: autoResolveAfterMinutesSchema.optional(),
+    updateReminderMinutes: updateReminderMinutesSchema.optional(),
+  })
   .strict();
 
 export type ServiceIncidentHygiene = z.infer<typeof ServiceIncidentHygieneSchema>;

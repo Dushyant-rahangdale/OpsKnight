@@ -51,6 +51,7 @@ capabilities:
         tests/lib/incidents/reopen.test.ts,
         tests/lib/incidents/assignment.test.ts,
         tests/integration/incident-auto-resolve.test.ts,
+        tests/integration/incident-update-reminder.test.ts,
       ]
     sources:
       [
@@ -58,6 +59,7 @@ capabilities:
         src/lib/incidents/reopen.ts,
         src/lib/incidents/assignment.ts,
         src/lib/incidents/auto-resolve.ts,
+        src/lib/incidents/update-reminder.ts,
         src/app/(app)/incidents/actions.ts,
       ]
     evidence:

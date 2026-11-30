@@ -31,3 +31,15 @@ describe('v2 service update autoResolveAfterMinutes', () => {
     expect(ServiceUpdateV2Schema.parse({ name: 'Checkout' })).toEqual({ name: 'Checkout' });
   });
 });
+
+describe('v2 service update updateReminderMinutes', () => {
+  it.each([10, 1440, null])('accepts %s', value => {
+    expect(ServiceUpdateV2Schema.parse({ updateReminderMinutes: value })).toEqual({
+      updateReminderMinutes: value,
+    });
+  });
+
+  it.each([9, 1441, 12.5, '30'])('rejects %s', value => {
+    expect(ServiceUpdateV2Schema.safeParse({ updateReminderMinutes: value }).success).toBe(false);
+  });
+});

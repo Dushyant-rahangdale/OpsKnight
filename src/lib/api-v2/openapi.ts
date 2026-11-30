@@ -226,6 +226,14 @@ function buildBaseSpec(): Record<string, unknown> {
               description:
                 'Resolve OPEN/ACKNOWLEDGED incidents after this many minutes with no activity; null = off.',
             },
+            updateReminderMinutes: {
+              type: 'integer',
+              nullable: true,
+              minimum: 10,
+              maximum: 1440,
+              description:
+                'Remind the incident commander (else the assignee) when an OPEN/ACKNOWLEDGED P1/P2 incident has no status-page post or note for this many minutes; null = off.',
+            },
             createdAt: { type: 'string', format: 'date-time' },
             updatedAt: { type: 'string', format: 'date-time' },
           },
@@ -1080,6 +1088,14 @@ function buildBaseSpec(): Record<string, unknown> {
                       maximum: 10080,
                       description:
                         'Minutes with no activity before an OPEN/ACKNOWLEDGED incident is auto-resolved; null turns it off.',
+                    },
+                    updateReminderMinutes: {
+                      type: 'integer',
+                      nullable: true,
+                      minimum: 10,
+                      maximum: 1440,
+                      description:
+                        'Minutes without a status-page post or note before the commander of a P1/P2 incident is reminded; null turns it off.',
                     },
                   },
                 },

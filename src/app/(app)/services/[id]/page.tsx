@@ -1272,6 +1272,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
             key={`hygiene-${id}`}
             serviceId={id}
             autoResolveAfterMinutes={service.autoResolveAfterMinutes}
+            updateReminderMinutes={service.updateReminderMinutes}
             canManage={canManageService}
           />
 

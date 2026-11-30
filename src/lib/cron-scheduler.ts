@@ -662,6 +662,15 @@ async function runOnce() {
       logger.warn('[Cron] Inactive incident auto-resolve failed', { error });
     }
 
+    // Commander nudge for P1/P2 incidents with no update in the service's window; once per window.
+    try {
+      const { processIncidentUpdateReminders } = await import('./incidents/update-reminder');
+      const reminders = await processIncidentUpdateReminders(new Date());
+      if (reminders.candidates > 0) logger.info('[Cron] Incident update reminders sent', reminders);
+    } catch (error) {
+      logger.warn('[Cron] Incident update reminders failed', { error });
+    }
+
     // Squire on-call heads-up: once per shift, within each person's lead time.
     try {
       const { sendSquireHeadsUps } = await import('./intelligence/squire/heads-up');

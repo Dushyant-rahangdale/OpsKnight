@@ -19,6 +19,7 @@ verification:
     - src/app/(app)/services/[id]/integrations/page.tsx
     - src/components/service/ServiceIncidentHygieneSettings.tsx
     - src/lib/incidents/auto-resolve.ts
+    - src/lib/incidents/update-reminder.ts
 ---
 
 # Create and manage a service
@@ -77,6 +78,34 @@ resolution SLA (see [Incident SLA](../../concepts/incident-sla.md)).
 API v2 `PATCH /api/v2/services/{id}` and the MCP `updateService` tool accept
 `autoResolveAfterMinutes` (30 to 10080, or `null` to turn it off), and
 `GET /api/v2/services/{id}` returns it.
+
+## Remind the commander to post updates
+
+**Settings → Incident Hygiene → Remind to post an update** keeps stakeholders
+informed during big incidents. It is off by default; choose a window from 10
+minutes to 4 hours (the API accepts 10 to 1440) and select **Save**.
+
+While an incident on the service is open or acknowledged and has priority P1 or
+P2, OpsKnight checks for an update: a status page post linked to the incident
+(including a draft) or an incident note. When neither has appeared for the
+window (counted from the incident's creation when there is none):
+
+- the incident commander gets an in-app "Incident update due" notification; when
+  no commander is assigned, the assignee gets it instead;
+- the incident's Slack or Microsoft Teams war room, if it has one, gets the
+  message "Update due: no status update or note for 30 min".
+
+It reminds once per window: after a reminder, the next one is due a full window
+later unless an update arrives first, which restarts the clock. Other timeline
+activity (acknowledging, reassigning, escalating) is not an update. The reminder
+writes no timeline entry, so it never keeps an incident from auto-resolving.
+
+This is separate from the workspace-wide Slack **Nudge when there is no update**
+thread reply (see [Slack incident notifications](../../integrations/communication/slack/incident-notifications.md#reminders-in-the-thread)),
+which applies to every incident and counts any human activity.
+
+API v2 `PATCH /api/v2/services/{id}` and the MCP `updateService` tool accept
+`updateReminderMinutes` (10 to 1440, or `null` to turn it off).
 
 ## How service ownership works
 

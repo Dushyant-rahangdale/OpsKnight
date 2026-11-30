@@ -150,6 +150,16 @@ resolution kind `AUTO_TIMEOUT` (already counted as automatic resolutions in anal
 resolve time is the sweep time, so the quiet window counts toward resolution SLA and MTTR. See
 [Create and manage a service](../../guides/services/manage-service.md#auto-resolve-inactive-incidents).
 
+### Incident update reminders (opt-in)
+
+Services can remind the incident commander (or the assignee when there is none) to post an update
+when an open P1 or P2 incident has had no status page post or note for a chosen window, in-app and
+in the incident's Slack or Teams war room. It is **off for every existing service**; turn it on
+under **Settings → Incident Hygiene** or with `updateReminderMinutes` on
+`PATCH /api/v2/services/{id}`. The migration adds two nullable columns
+(`Service.updateReminderMinutes`, `Incident.updateReminderSentAt`) and needs no downtime. See
+[Create and manage a service](../../guides/services/manage-service.md#remind-the-commander-to-post-updates).
+
 ## Slack and Microsoft Teams ChatOps
 
 2.3.0 also brings the Slack and Teams integrations up to date. Nothing here needs action on upgrade; the optional steps below switch on the extra features.

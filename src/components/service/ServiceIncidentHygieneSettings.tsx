@@ -24,6 +24,7 @@ import { notify } from '@/lib/toast';
 
 const OFF = 'off';
 const AUTO_RESOLVE_PRESETS = [30, 60, 120, 240, 480, 720, 1440, 2880, 4320, 10_080];
+const UPDATE_REMINDER_PRESETS = [10, 15, 30, 45, 60, 90, 120, 240];
 
 /** Presets, plus whatever an API client stored, so the select always shows the saved value. */
 function optionsWith(presets: number[], saved: number | null): number[] {
@@ -32,40 +33,89 @@ function optionsWith(presets: number[], saved: number | null): number[] {
     : [...presets, saved].sort((a, b) => a - b);
 }
 
-interface Props {
+type Hygiene = { autoResolveAfterMinutes: number | null; updateReminderMinutes: number | null };
+
+interface Props extends Hygiene {
   serviceId: string;
-  autoResolveAfterMinutes: number | null;
   canManage: boolean;
+}
+
+function WindowSetting({
+  id,
+  label,
+  help,
+  presets,
+  saved,
+  value,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  help: string;
+  presets: number[];
+  saved: number | null;
+  value: number | null;
+  disabled: boolean;
+  onChange: (value: number | null) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="space-y-0.5">
+        <label htmlFor={id} className="text-xs font-semibold">
+          {label}
+        </label>
+        <p className="text-[11px] text-muted-foreground leading-snug max-w-prose">{help}</p>
+      </div>
+      <Select
+        value={value === null ? OFF : String(value)}
+        onValueChange={next => onChange(next === OFF ? null : Number(next))}
+        disabled={disabled}
+      >
+        <SelectTrigger id={id} className="h-11 w-full sm:w-40 text-sm">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={OFF}>Off</SelectItem>
+          {optionsWith(presets, saved).map(minutes => (
+            <SelectItem key={minutes} value={String(minutes)}>
+              {formatInactivityWindow(minutes)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
 }
 
 export default function ServiceIncidentHygieneSettings({
   serviceId,
   autoResolveAfterMinutes,
+  updateReminderMinutes,
   canManage,
 }: Props) {
-  const [saved, setSaved] = useState(autoResolveAfterMinutes);
-  const [selected, setSelected] = useState(autoResolveAfterMinutes);
+  const [saved, setSaved] = useState<Hygiene>({ autoResolveAfterMinutes, updateReminderMinutes });
+  const [selected, setSelected] = useState<Hygiene>(saved);
   const [isPending, startTransition] = useTransition();
-  const dirty = selected !== saved;
+  const dirty =
+    selected.autoResolveAfterMinutes !== saved.autoResolveAfterMinutes ||
+    selected.updateReminderMinutes !== saved.updateReminderMinutes;
 
   const save = () => {
     if (!dirty || !canManage || isPending) return;
     startTransition(async () => {
-      const result = await updateServiceIncidentHygiene(serviceId, {
-        autoResolveAfterMinutes: selected,
-      });
+      const result = await updateServiceIncidentHygiene(serviceId, selected);
       if (!result.ok) {
         notify.error(result.error);
         return;
       }
       setSaved(selected);
-      notify.success(
-        selected === null
-          ? 'Auto-resolve turned off'
-          : `Inactive incidents now auto-resolve after ${formatInactivityWindow(selected)}`
-      );
+      notify.success('Incident hygiene settings saved');
     });
   };
+
+  const summary = (name: string, minutes: number | null) =>
+    `${name}: ${minutes === null ? 'Off' : formatInactivityWindow(minutes)}`;
 
   return (
     <Card className="rounded-xl border border-border/80 bg-card/90 shadow-2xs">
@@ -78,48 +128,49 @@ export default function ServiceIncidentHygieneSettings({
             <div>
               <CardTitle className="text-xs sm:text-sm font-bold">Incident Hygiene</CardTitle>
               <CardDescription className="text-[11px] leading-tight">
-                Close incidents nobody is working on, so the open list stays honest.
+                Keep open incidents honest: close abandoned ones, nudge owners of quiet big ones.
               </CardDescription>
             </div>
           </div>
-          <Badge variant="outline" className="text-[10px] font-semibold w-fit px-2 py-0.5 shrink-0">
-            {saved === null
-              ? 'Auto-resolve: Off'
-              : `Auto-resolve: ${formatInactivityWindow(saved)}`}
-          </Badge>
+          <div className="flex flex-wrap gap-1.5">
+            <Badge
+              variant="outline"
+              className="text-[10px] font-semibold w-fit px-2 py-0.5 shrink-0"
+            >
+              {summary('Auto-resolve', saved.autoResolveAfterMinutes)}
+            </Badge>
+            <Badge
+              variant="outline"
+              className="text-[10px] font-semibold w-fit px-2 py-0.5 shrink-0"
+            >
+              {summary('Update reminder', saved.updateReminderMinutes)}
+            </Badge>
+          </div>
         </div>
       </CardHeader>
-      <CardContent className="p-3.5 sm:p-4 space-y-3">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-0.5">
-            <label htmlFor="auto-resolve-after" className="text-xs font-semibold">
-              Auto-resolve after inactivity
-            </label>
-            <p className="text-[11px] text-muted-foreground leading-snug max-w-prose">
-              Resolves open or acknowledged incidents with no new alert, note, status change or
-              timeline activity for this long. Snoozed, suppressed and maintenance-held incidents
-              and incidents with a running runbook are never touched. The resolve time counts toward
-              the SLA.
-            </p>
-          </div>
-          <Select
-            value={selected === null ? OFF : String(selected)}
-            onValueChange={value => setSelected(value === OFF ? null : Number(value))}
-            disabled={!canManage || isPending}
-          >
-            <SelectTrigger id="auto-resolve-after" className="h-11 w-full sm:w-40 text-sm">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={OFF}>Off</SelectItem>
-              {optionsWith(AUTO_RESOLVE_PRESETS, saved).map(minutes => (
-                <SelectItem key={minutes} value={String(minutes)}>
-                  {formatInactivityWindow(minutes)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+      <CardContent className="p-3.5 sm:p-4 space-y-4">
+        <WindowSetting
+          id="auto-resolve-after"
+          label="Auto-resolve after inactivity"
+          help="Resolves open or acknowledged incidents with no new alert, note, status change or timeline activity for this long. Snoozed, suppressed and maintenance-held incidents and incidents with a running runbook are never touched. The resolve time counts toward the SLA."
+          presets={AUTO_RESOLVE_PRESETS}
+          saved={saved.autoResolveAfterMinutes}
+          value={selected.autoResolveAfterMinutes}
+          disabled={!canManage || isPending}
+          onChange={value =>
+            setSelected(current => ({ ...current, autoResolveAfterMinutes: value }))
+          }
+        />
+        <WindowSetting
+          id="update-reminder-after"
+          label="Remind to post an update"
+          help="When an open or acknowledged P1 or P2 incident has had no status page post or note for this long, the incident commander (or the assignee when there is none) gets an in-app reminder and the war room gets a message. Once per window."
+          presets={UPDATE_REMINDER_PRESETS}
+          saved={saved.updateReminderMinutes}
+          value={selected.updateReminderMinutes}
+          disabled={!canManage || isPending}
+          onChange={value => setSelected(current => ({ ...current, updateReminderMinutes: value }))}
+        />
         {dirty && (
           <div className="flex justify-end">
             <Button size="sm" className="min-h-11" onClick={save} disabled={isPending}>
