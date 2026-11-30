@@ -25,13 +25,11 @@ export async function removeTagFromIncident(incidentId: string, tagId: string) {
   revalidatePath('/incidents');
 }
 
+/** Tag suggestions for the add-tag picker, so only for people who can add tags. */
 export async function getAllTags() {
+  await assertResponderOrAbove();
   return prisma.tag.findMany({
     orderBy: { name: 'asc' },
-    include: {
-      _count: {
-        select: { incidents: true },
-      },
-    },
+    select: { id: true, name: true, color: true },
   });
 }
