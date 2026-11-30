@@ -240,22 +240,18 @@ export default function GraphSidePanel({
           </dd>
           <dt className="text-muted-foreground">{item.kind === 'bs' ? 'Owner' : 'Team'}</dt>
           <dd className="truncate">{details?.owner?.name ?? item.teamName ?? 'Unassigned'}</dd>
-          {item.kind === 'svc' && (
-            <>
-              <dt className="text-muted-foreground">On call now</dt>
-              <dd className="min-w-0">
-                {details === undefined ? (
-                  <span className="text-muted-foreground">Loading…</span>
-                ) : details?.onCall && details.onCall.names.length ? (
-                  <span className="truncate" title={details.onCall.label}>
-                    {details.onCall.names.join(', ')}
-                  </span>
-                ) : (
-                  <span className="text-muted-foreground">No one</span>
-                )}
-              </dd>
-            </>
-          )}
+          <dt className="text-muted-foreground">On call now</dt>
+          <dd className="min-w-0">
+            {details === undefined ? (
+              <span className="text-muted-foreground">Loading…</span>
+            ) : details?.onCall && details.onCall.names.length ? (
+              <span className="truncate" title={details.onCall.label}>
+                {details.onCall.names.join(', ')}
+              </span>
+            ) : (
+              <span className="text-muted-foreground">No one</span>
+            )}
+          </dd>
         </dl>
         {item.reasons.length > 0 && (
           <section className="space-y-1.5">

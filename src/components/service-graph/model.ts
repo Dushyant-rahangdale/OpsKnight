@@ -761,3 +761,37 @@ export function edgeAppearance(
       : null;
   return { stroke, width, dash: edgeDash(link), label };
 }
+
+const IS_IMPACTED = (status: BsStatus) => status !== 'OPERATIONAL' && status !== 'UNKNOWN';
+
+/** Impacted items plus everything one link away, with the links between them: the "what is wrong" view. */
+export function impactedScope(
+  model: GraphModel
+): { keys: Set<string>; linkKeys: Set<string> } | null {
+  const keys = new Set<string>();
+  for (const item of model.items)
+    if (IS_IMPACTED(item.status)) for (const key of oneHop(model.links, item.key)) keys.add(key);
+  if (keys.size === 0) return null;
+  return {
+    keys,
+    linkKeys: new Set(
+      model.links.filter(link => keys.has(link.source) && keys.has(link.target)).map(l => l.key)
+    ),
+  };
+}
+
+export type StatusChange = { key: string; name: string; from: BsStatus; to: BsStatus };
+
+/** Items whose status differs from `previous`; items not in `previous` (newly loaded) are skipped. */
+export function statusChanges(
+  previous: ReadonlyMap<string, BsStatus>,
+  items: readonly GraphItem[]
+): StatusChange[] {
+  const changes: StatusChange[] = [];
+  for (const item of items) {
+    const from = previous.get(item.key);
+    if (from && from !== item.status)
+      changes.push({ key: item.key, name: item.name, from, to: item.status });
+  }
+  return changes;
+}

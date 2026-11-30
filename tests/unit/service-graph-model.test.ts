@@ -19,6 +19,8 @@ import {
   sortItems,
   mergeViews,
   revealEmphasis,
+  impactedScope,
+  statusChanges,
   traverse,
   type GraphItem,
   type GraphLink,
@@ -434,5 +436,41 @@ describe('edgeAppearance', () => {
     const look = edgeAppearance(link('bs:a', 'bs:b', { kind: 'support' }), false, null);
     expect(look.dash).toBe('12 5');
     expect(look.width).toBe(2);
+  });
+});
+
+describe('impact scope and status changes', () => {
+  it('scopes to impacted items and their direct neighbours only', () => {
+    const model = {
+      items: [
+        item('a'),
+        item('b', { status: 'MAJOR_OUTAGE' }),
+        item('c'),
+        item('d', { status: 'UNKNOWN' }),
+      ],
+      links: [link('a', 'b'), link('b', 'c'), link('c', 'd')],
+    };
+    const scope = impactedScope(model);
+    expect([...(scope?.keys ?? [])].sort()).toEqual(['a', 'b', 'c']);
+    expect(scope?.linkKeys.size).toBe(2);
+  });
+
+  it('has no scope when nothing is impacted', () => {
+    expect(
+      impactedScope({ items: [item('a'), item('b', { status: 'UNKNOWN' })], links: [] })
+    ).toBeNull();
+  });
+
+  it('reports only items whose status differs, skipping newly loaded ones', () => {
+    const previous = new Map<string, GraphItem['status']>([
+      ['a', 'OPERATIONAL'],
+      ['b', 'DEGRADED'],
+    ]);
+    const changes = statusChanges(previous, [
+      item('a', { status: 'MAJOR_OUTAGE' }),
+      item('b', { status: 'DEGRADED' }),
+      item('new', { status: 'MAJOR_OUTAGE' }),
+    ]);
+    expect(changes).toEqual([{ key: 'a', name: 'a', from: 'OPERATIONAL', to: 'MAJOR_OUTAGE' }]);
   });
 });

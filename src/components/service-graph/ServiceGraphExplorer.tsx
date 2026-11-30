@@ -20,6 +20,8 @@ import {
   ChevronDown,
   Download,
   History,
+  Keyboard,
+  LayoutGrid,
   List,
   Network,
   Plus,
@@ -74,6 +76,8 @@ import { formatGraphFocus } from '@/lib/service-graph/focus';
 import { notify } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import type { Emphasis } from './ServiceGraphCanvas';
+import type { LayoutDirection } from './layout';
+import { svgToPngBlob } from './png-export';
 import GraphDependencyDialog, { EMPTY_DRAFT, type DependencyDraft } from './GraphDependencyDialog';
 import { GRAPH_STATUS_META } from './GraphHealthBadge';
 import GraphLegend from './GraphLegend';
@@ -105,12 +109,15 @@ import {
   formatRate,
   filterGraph,
   findPath,
+  impactedScope,
   impactSubgraph,
   matchItems,
   mergeViews,
   revealEmphasis,
+  statusChanges,
   svcKey,
   type GraphLink,
+  type StatusChange,
   type ImpactMode,
 } from './model';
 
@@ -171,6 +178,21 @@ const TIERS: Array<{ value: BusinessServiceTier; label: string }> = [
 ];
 const STATUS_OPTIONS = Object.keys(GRAPH_STATUS_META) as BsStatus[];
 const POLL_MS = 30_000;
+const NOTICE_MS = 10_000;
+const PULSE_MS = 1_500;
+const GROUP_OPTIONS = [
+  { value: '', label: 'None' },
+  { value: 'team', label: 'Team' },
+  { value: 'tier', label: 'Tier' },
+] as const;
+const menuItemClass =
+  'flex w-full items-center rounded-sm px-2 py-1.5 text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-hidden';
+const SHORTCUTS = [
+  ['/', 'Search'],
+  ['f', 'Focus the selected service'],
+  ['l', 'Show or hide the legend'],
+  ['?', 'This list'],
+] as const;
 
 export type GraphExplorerParams = {
   q: string;
@@ -183,6 +205,12 @@ export type GraphExplorerParams = {
   /** Search hides non-matches instead of highlighting them. */
   filterMode?: boolean;
   impact?: ImpactMode | null;
+  /** `top-to-bottom` layers; left to right when absent. */
+  dir?: LayoutDirection;
+  /** Pack nodes into boxes by team or tier; none packs only large graphs, by team. */
+  group?: '' | 'team' | 'tier';
+  /** `all` opens on the whole graph instead of what is impacted. */
+  scope?: '' | 'all';
 };
 
 const CLIENT_KEYS = [
@@ -195,10 +223,16 @@ const CLIENT_KEYS = [
   'origin',
   'filter',
   'impact',
+  'dir',
+  'group',
+  'scope',
 ];
 
-function download(name: string, text: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+const changeSummary = (changes: readonly StatusChange[]) =>
+  `${changes.length} ${changes.length === 1 ? 'service' : 'services'} changed status`;
+
+function download(name: string, data: string | Blob, type: string) {
+  const url = URL.createObjectURL(new Blob([data], { type }));
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = name;
@@ -288,6 +322,28 @@ export default function ServiceGraphExplorer({
   const [origin, setOrigin] = useState(initial.origin ?? '');
   const [impactedOnly, setImpactedOnly] = useState(initial.impacted);
   const [view, setView] = useState<View>(initial.view);
+  const [direction, setDirection] = useState<LayoutDirection>(
+    initial.dir === 'DOWN' ? 'DOWN' : 'RIGHT'
+  );
+  const [groupBy, setGroupBy] = useState<'' | 'team' | 'tier'>(initial.group ?? '');
+  const [scopeAll, setScopeAll] = useState(initial.scope === 'all');
+  // Opening on what is wrong: with no focus, filters or saved view, the impacted nodes and their
+  // direct neighbours are framed and everything else dims, until "Show everything".
+  const [scope] = useState(() =>
+    initial.view === 'graph' &&
+    !graph.focus &&
+    !graph.incident &&
+    !initial.q &&
+    !initial.team &&
+    !initial.impacted &&
+    !initial.tier &&
+    !initial.status &&
+    !initial.origin &&
+    !initial.filterMode &&
+    !initial.impact
+      ? impactedScope(buildGraphModel(graph))
+      : null
+  );
   const incidentKey = graph.incident ? svcKey(graph.incident.serviceId) : null;
   const [impactMode, setImpactMode] = useState<ImpactMode | null>(
     initial.impact ?? (incidentKey ? 'root' : null)
@@ -326,6 +382,11 @@ export default function ServiceGraphExplorer({
       setTravel(snapshot && at ? { snapshot, at } : null),
     []
   );
+  const searchInput = useRef<HTMLInputElement>(null);
+  const canvasWrap = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [menu, setMenu] = useState<{ key: string; x: number; y: number } | null>(null);
   const exportSvg = useRef<(() => string) | null>(null);
   const onExportReady = useCallback((fn: (() => string) | null) => {
     exportSvg.current = fn;
@@ -343,8 +404,24 @@ export default function ServiceGraphExplorer({
     set('origin', origin);
     set('filter', filterMode ? '1' : '');
     set('impact', impactMode ?? '');
+    set('dir', direction === 'DOWN' ? 'down' : '');
+    set('group', groupBy);
+    set('scope', scopeAll ? 'all' : '');
     return params;
-  }, [query, teamId, impactedOnly, view, tier, status, origin, filterMode, impactMode]);
+  }, [
+    query,
+    teamId,
+    impactedOnly,
+    view,
+    tier,
+    status,
+    origin,
+    filterMode,
+    impactMode,
+    direction,
+    groupBy,
+    scopeAll,
+  ]);
 
   // Filters live in the URL without a server round trip; focus, hops and incident changes are real navigations.
   useEffect(() => {
@@ -380,6 +457,10 @@ export default function ServiceGraphExplorer({
     setFilterMode(params.get('filter') === '1');
     const nextImpact = params.get('impact');
     setImpactMode(nextImpact === 'blast' || nextImpact === 'root' ? nextImpact : null);
+    setDirection(params.get('dir') === 'down' ? 'DOWN' : 'RIGHT');
+    const nextGroup = params.get('group');
+    setGroupBy(nextGroup === 'team' || nextGroup === 'tier' ? nextGroup : '');
+    setScopeAll(params.get('scope') === 'all');
   };
 
   const baseModel = useMemo(
@@ -456,6 +537,33 @@ export default function ServiceGraphExplorer({
     };
   }, [selected, details]);
 
+  // A refresh that moves a node to another status pulses its card once and lists what changed.
+  const knownStatuses = useRef<Map<string, BsStatus> | null>(null);
+  const seenLive = useRef<GraphStatuses | null>(null);
+  const [changed, setChanged] = useState<StatusChange[] | null>(null);
+  const [pulse, setPulse] = useState<ReadonlySet<string>>(() => new Set<string>());
+  useEffect(() => {
+    const previous = knownStatuses.current;
+    knownStatuses.current = new Map(model.items.map(entry => [entry.key, entry.status]));
+    const fresh = live !== seenLive.current;
+    seenLive.current = live;
+    if (!live || !fresh || travel || !previous) return;
+    const changes = statusChanges(previous, model.items);
+    if (changes.length === 0) return;
+    setChanged(changes);
+    setPulse(new Set(changes.map(change => change.key)));
+  }, [model.items, live, travel]);
+  useEffect(() => {
+    if (!changed) return;
+    const timer = setTimeout(() => setChanged(null), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [changed]);
+  useEffect(() => {
+    if (pulse.size === 0) return;
+    const timer = setTimeout(() => setPulse(new Set<string>()), PULSE_MS);
+    return () => clearTimeout(timer);
+  }, [pulse]);
+
   const relations = useMemo(() => {
     if (!selected) return { dependsOn: [], usedBy: [] };
     const dependsOn: PanelRelation[] = [];
@@ -501,7 +609,8 @@ export default function ServiceGraphExplorer({
         : null,
     [impactMode, selectedKey, shown.links, byKey]
   );
-  const emphasis = useMemo<Emphasis | null>(() => {
+  const filtersActive = !!query || !!teamId || impactedOnly || !!tier || !!status || !!origin;
+  const userEmphasis = useMemo<Emphasis | null>(() => {
     if (pathResult)
       return { keys: new Set(pathResult.keys), linkKeys: new Set(pathResult.linkKeys) };
     if (showCycles && cycles.length) {
@@ -519,6 +628,17 @@ export default function ServiceGraphExplorer({
     }
     return impact ? { keys: impact.keys, linkKeys: impact.linkKeys, depth: impact.depth } : null;
   }, [pathResult, showCycles, cycles, shown.links, impact]);
+  // What is impacted, until the person asks for everything, filters, focuses or looks at the past.
+  const scopeOn = !!scope && !scopeAll && !filtersActive && !data.focus && !travel;
+  const emphasis = useMemo<Emphasis | null>(
+    () => userEmphasis ?? (scopeOn && scope ? scope : null),
+    [userEmphasis, scopeOn, scope]
+  );
+  const showEverything = () => {
+    setScopeAll(true);
+    setFitAllAt(fitToken + 1);
+    setFitToken(fitToken + 1);
+  };
   const onCanvas = useMemo(
     () => revealEmphasis(visible, shown, emphasis),
     [visible, shown, emphasis]
@@ -544,20 +664,24 @@ export default function ServiceGraphExplorer({
   const matchSet = useMemo(() => new Set(matches), [matches]);
   const matchSignature = matches.join('|');
   const [fitToken, setFitToken] = useState(0);
+  const [fitAllAt, setFitAllAt] = useState<number | null>(null);
   // A node picked from the side panel's relations; the canvas pans to it until the next re-fit.
   const [fitTo, setFitTo] = useState<{ key: string; token: number } | null>(null);
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs local state with the prop/open transition; cannot be derived during render
     if (matchSignature) setFitToken(token => token + 1);
   }, [matchSignature]);
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs local state with the prop/open transition; cannot be derived during render
     if (pathResult) setFitToken(token => token + 1);
   }, [pathResult]);
   const fit = useMemo(
     () => {
       const keys = fitTo?.token === fitToken ? [fitTo.key] : (pathResult?.keys ?? matches);
-      return keys.length ? { keys, token: fitToken } : null;
+      if (keys.length) return { keys, token: fitToken };
+      if (fitAllAt === fitToken) return { keys: [], token: fitToken };
+      // First paint: frame what is impacted and its neighbours.
+      return fitToken === 0 && scopeOn && scope
+        ? { keys: [...scope.keys], token: 0, padding: '15%' }
+        : null;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-fit only when the token changes
     [fitToken]
@@ -581,9 +705,14 @@ export default function ServiceGraphExplorer({
     [model.links]
   );
 
-  const announcement = selected
-    ? `${selected.name}, ${GRAPH_STATUS_META[selected.status]?.label ?? selected.status}. Depends on ${relations.dependsOn.length}, used by ${relations.usedBy.length}.`
-    : '';
+  const announcement = [
+    selected
+      ? `${selected.name}, ${GRAPH_STATUS_META[selected.status]?.label ?? selected.status}. Depends on ${relations.dependsOn.length}, used by ${relations.usedBy.length}.`
+      : '',
+    changed ? changeSummary(changed) : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   const run = (
     action: () => Promise<GraphActionResult>,
@@ -655,7 +784,6 @@ export default function ServiceGraphExplorer({
 
   const linkLabel = (link: GraphLink) => `${nameOf(link.source)} → ${nameOf(link.target)}`;
   const grouped = !data.focus && visible.items.length > GROUP_THRESHOLD;
-  const filtersActive = !!query || !!teamId || impactedOnly || !!tier || !!status || !!origin;
   const serviceOptions = useMemo(
     () =>
       model.items
@@ -708,7 +836,8 @@ export default function ServiceGraphExplorer({
       });
     return asks;
   }, [selected, viewer.squireName, pathResult, nameOf]);
-  const layoutId = `${data.focus ? formatGraphFocus(data.focus) : 'all'}:${hops}:${graph.incident?.id ?? ''}`;
+  const layoutId = `${data.focus ? formatGraphFocus(data.focus) : 'all'}:${hops}:${graph.incident?.id ?? ''}${direction === 'DOWN' ? ':down' : ''}${groupBy ? `:${groupBy}` : ''}`;
+  const canvasGrouped = grouped || groupBy !== '';
 
   const canvasMode = view === 'graph' && visible.items.length > 0;
   const activeFilterCount =
@@ -847,6 +976,15 @@ export default function ServiceGraphExplorer({
       )}
     </>
   );
+  const exportPng = async () => {
+    const svg = exportSvg.current?.();
+    if (!svg) return notify.error('The graph is still laying out.');
+    try {
+      download('service-graph.png', await svgToPngBlob(svg), 'image/png');
+    } catch {
+      notify.error('Unable to export the PNG. Try the SVG export.');
+    }
+  };
   const actionButtons = (
     <div className="flex flex-wrap items-center gap-2">
       {data.focus && (
@@ -887,6 +1025,64 @@ export default function ServiceGraphExplorer({
           <List className="h-3.5 w-3.5" aria-hidden="true" /> List
         </button>
       </div>
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button size="sm" variant="outline">
+            <LayoutGrid className="h-4 w-4" aria-hidden="true" /> Layout
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-64 space-y-3">
+          <div className="space-y-1.5">
+            <p className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Direction
+            </p>
+            <div
+              role="group"
+              aria-label="Direction"
+              className="inline-flex rounded-md bg-muted p-0.5"
+            >
+              {(
+                [
+                  ['RIGHT', 'Left to right'],
+                  ['DOWN', 'Top to bottom'],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={direction === value}
+                  className={segmentClass(direction === value)}
+                  onClick={() => setDirection(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Group by
+            </p>
+            <div
+              role="group"
+              aria-label="Group by"
+              className="inline-flex rounded-md bg-muted p-0.5"
+            >
+              {GROUP_OPTIONS.map(option => (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={groupBy === option.value}
+                  className={segmentClass(groupBy === option.value)}
+                  onClick={() => setGroupBy(option.value)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </PopoverContent>
+      </Popover>
       <GraphViewsMenu
         focus={data.focus ? formatGraphFocus(data.focus) : null}
         hops={hops}
@@ -923,6 +1119,9 @@ export default function ServiceGraphExplorer({
           >
             SVG (current layout)
           </DropdownMenuItem>
+          <DropdownMenuItem disabled={view !== 'graph'} onSelect={() => void exportPng()}>
+            PNG (current layout)
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {canEdit && (
@@ -946,6 +1145,90 @@ export default function ServiceGraphExplorer({
       )}
     </div>
   );
+
+  const menuItem = menu ? (byKey.get(menu.key) ?? null) : null;
+  const menuEntries: Array<{ label: string; href: string } | { label: string; run: () => void }> =
+    menuItem
+      ? [
+          {
+            label: menuItem.kind === 'bs' ? 'Open business service' : 'Open service',
+            href:
+              menuItem.kind === 'bs'
+                ? `/services/business/${menuItem.id}`
+                : `/services/${menuItem.id}`,
+          },
+          {
+            label: 'Open incidents',
+            href:
+              menuItem.kind === 'svc'
+                ? `/incidents?serviceId=${encodeURIComponent(menuItem.id)}`
+                : `/services/business/${menuItem.id}`,
+          },
+          { label: 'Focus here', href: `/services/graph?focus=${formatGraphFocus(menuItem)}` },
+          {
+            label: 'Show blast radius',
+            run: () => {
+              select(menuItem.key);
+              setImpactMode('blast');
+            },
+          },
+          ...(canEdit && menuItem.kind === 'svc' && editableOptions.some(o => o.id === menuItem.id)
+            ? [
+                {
+                  label: 'Add dependency from here',
+                  run: () =>
+                    setDialog({
+                      fixedEnds: false,
+                      draft: { ...EMPTY_DRAFT, dependentId: menuItem.id },
+                    }),
+                },
+              ]
+            : []),
+        ]
+      : [];
+  useEffect(() => {
+    if (!menu) return;
+    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    const close = (event: Event) => {
+      if (event.type === 'keydown' && (event as KeyboardEvent).key !== 'Escape') return;
+      if (event.type === 'pointerdown' && menuRef.current?.contains(event.target as Node)) return;
+      setMenu(null);
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [menu]);
+
+  // Single-key shortcuts; never while typing, with a modifier, or over an open dialog or popover.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? ''))
+        return;
+      if (
+        document.querySelector(
+          '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]'
+        )
+      )
+        return;
+      if (event.key === '/') {
+        event.preventDefault();
+        searchInput.current?.focus();
+      } else if (event.key === 'f' && selected) {
+        router.push(`/services/graph?focus=${formatGraphFocus(selected)}`);
+      } else if (event.key === 'l' && canvasMode) {
+        setLegendOpen(open => !open);
+      } else if (event.key === '?' && canvasMode) {
+        setHelpOpen(true);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [selected, canvasMode, router]);
 
   return (
     <div className={cn('absolute inset-0', !canvasMode && 'flex flex-col')}>
@@ -977,6 +1260,7 @@ export default function ServiceGraphExplorer({
                 aria-hidden="true"
               />
               <Input
+                ref={searchInput}
                 value={draft}
                 onChange={event => setDraft(event.target.value)}
                 placeholder="Search services…"
@@ -1128,6 +1412,7 @@ export default function ServiceGraphExplorer({
 
       {canvasMode ? (
         <div
+          ref={canvasWrap}
           className="absolute inset-0 overflow-hidden bg-background"
           aria-label="Service dependency graph. Focus a service and use the arrow keys to move along dependencies, or use the List view for a table."
           role="region"
@@ -1138,7 +1423,18 @@ export default function ServiceGraphExplorer({
               layoutId={layoutId}
               items={canvasItems}
               links={canvasLinks}
-              grouped={grouped}
+              grouped={canvasGrouped}
+              groupBy={groupBy || null}
+              direction={direction}
+              pulse={pulse}
+              onNodeContextMenu={(key, x, y) => {
+                const box = canvasWrap.current;
+                setMenu({
+                  key,
+                  x: Math.max(4, Math.min(x, (box?.clientWidth ?? 9999) - 208)),
+                  y: Math.max(4, Math.min(y, (box?.clientHeight ?? 9999) - 200)),
+                });
+              }}
               selectedKey={selectedKey}
               canEdit={canEdit && !saving}
               editableTeamIds={editableTeamIds}
@@ -1156,13 +1452,76 @@ export default function ServiceGraphExplorer({
               }
             />
           </CanvasBoundary>
+          <div
+            className="pointer-events-none absolute left-1/2 z-10 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-col items-center gap-1.5 max-sm:bottom-14 sm:top-(--sg-top)"
+            style={{ '--sg-top': `${barBottom + 8}px` } as CSSProperties}
+          >
+            {emphasis && emphasis === scope && (
+              <p className="pointer-events-auto inline-flex items-center gap-2 whitespace-nowrap rounded-full border bg-card/90 px-3 py-1 text-xs shadow-md backdrop-blur">
+                <span>Showing what is impacted</span>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  className="font-medium underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={showEverything}
+                >
+                  Show everything
+                </button>
+              </p>
+            )}
+            {canEdit && data.edges.length === 0 && model.items.length > 0 && (
+              <p className="text-center text-xs text-muted-foreground">
+                No dependencies yet. Drag from one service to another, or use Add dependency.
+              </p>
+            )}
+          </div>
+          {menu && menuItem && (
+            <div
+              ref={menuRef}
+              role="menu"
+              aria-label={`Actions for ${menuItem.name}`}
+              className="absolute z-30 min-w-48 rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md"
+              style={{ left: menu.x, top: menu.y }}
+            >
+              {menuEntries.map(entry =>
+                'href' in entry ? (
+                  <Link
+                    key={entry.label}
+                    role="menuitem"
+                    href={entry.href}
+                    className={menuItemClass}
+                    onClick={() => setMenu(null)}
+                  >
+                    {entry.label}
+                  </Link>
+                ) : (
+                  <button
+                    key={entry.label}
+                    type="button"
+                    role="menuitem"
+                    className={cn(menuItemClass, 'text-left')}
+                    onClick={() => {
+                      setMenu(null);
+                      entry.run();
+                    }}
+                  >
+                    {entry.label}
+                  </button>
+                )
+              )}
+            </div>
+          )}
           <div className="absolute bottom-2 left-14 z-10 max-w-[calc(100%-4.5rem)] sm:max-w-[36rem]">
             {legendOpen && (
               <div
                 id="graph-legend"
                 className="mb-2 max-h-[45vh] overflow-y-auto rounded-lg border bg-card p-3 shadow-md"
               >
-                <GraphLegend grouped={grouped} canEdit={canEdit} />
+                <GraphLegend
+                  grouped={canvasGrouped}
+                  by={groupBy === 'tier' ? 'tier' : 'team'}
+                  canEdit={canEdit}
+                />
               </div>
             )}
             <Button
@@ -1179,6 +1538,33 @@ export default function ServiceGraphExplorer({
                 aria-hidden="true"
               />
             </Button>
+            <Popover open={helpOpen} onOpenChange={setHelpOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="ml-1.5 bg-card shadow-xs"
+                  aria-label="Keyboard shortcuts"
+                >
+                  <Keyboard className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" side="top" className="w-64">
+                <p className="mb-2 text-xs font-semibold">Keyboard shortcuts</p>
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 text-xs">
+                  {SHORTCUTS.map(([key, label]) => (
+                    <div key={key} className="contents">
+                      <dt>
+                        <kbd className="rounded-sm border bg-muted px-1.5 py-0.5 font-mono text-2xs">
+                          {key}
+                        </kbd>
+                      </dt>
+                      <dd className="text-muted-foreground">{label}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </PopoverContent>
+            </Popover>
           </div>
         </div>
       ) : (
@@ -1240,6 +1626,32 @@ export default function ServiceGraphExplorer({
             }
             squire={viewer.squireName ? { name: viewer.squireName, asks: squireAsks } : null}
           />
+        </div>
+      )}
+      {changed && (
+        <div
+          role="status"
+          className="absolute bottom-14 left-1/2 z-20 max-sm:bottom-24 w-[min(24rem,calc(100%-2rem))] -translate-x-1/2 rounded-lg border bg-card p-2.5 pr-9 text-xs shadow-md"
+        >
+          <p className="font-semibold">{changeSummary(changed)}</p>
+          <ul className="mt-1 space-y-0.5 text-muted-foreground">
+            {changed.slice(0, 5).map(change => (
+              <li key={change.key} className="truncate">
+                <span className="font-medium text-foreground">{change.name}</span>{' '}
+                {GRAPH_STATUS_META[change.from]?.label ?? change.from} to{' '}
+                {GRAPH_STATUS_META[change.to]?.label ?? change.to}
+              </li>
+            ))}
+            {changed.length > 5 && <li>and {changed.length - 5} more</li>}
+          </ul>
+          <button
+            type="button"
+            aria-label="Dismiss"
+            className="absolute right-1.5 top-1.5 rounded-sm p-1 text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => setChanged(null)}
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
         </div>
       )}
       <GraphWhatIfDialog service={whatIf} onClose={() => setWhatIf(null)} />

@@ -31,7 +31,15 @@ function Line({ dash, color, width = 1.5 }: { dash?: string; color?: string; wid
 const chip = 'shrink-0 rounded-sm border px-1 text-2xs font-semibold';
 
 /** What the shapes, lines, labels and colours on the canvas mean. */
-export default function GraphLegend({ grouped, canEdit }: { grouped: boolean; canEdit: boolean }) {
+export default function GraphLegend({
+  grouped,
+  by = 'team',
+  canEdit,
+}: {
+  grouped: boolean;
+  by?: 'team' | 'tier';
+  canEdit: boolean;
+}) {
   const item = 'inline-flex items-center gap-1.5';
   const heading =
     'col-span-full text-2xs font-semibold uppercase tracking-wide text-muted-foreground';
@@ -117,7 +125,8 @@ export default function GraphLegend({ grouped, canEdit }: { grouped: boolean; ca
       </span>
 
       <p className="col-span-full mt-1 text-2xs">
-        {grouped && 'Grouped by team; lines between teams are drawn as steps. '}
+        {grouped &&
+          `Grouped by ${by}; lines between ${by === 'tier' ? 'tiers' : 'teams'} are drawn as steps. `}
         {canEdit && 'Drag from a service’s right handle to another service to add a dependency. '}
         Statuses refresh every 30 seconds while this tab is open.
       </p>

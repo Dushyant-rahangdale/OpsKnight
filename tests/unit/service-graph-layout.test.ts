@@ -137,3 +137,30 @@ describe('incident and hops query parsing', () => {
     expect(parseGraphHops(undefined)).toBe(2);
   });
 });
+
+describe('layout direction', () => {
+  const request = (direction?: 'RIGHT' | 'DOWN', grouped = false): LayoutRequest => ({
+    nodes: [
+      { id: 'a', width: 100, height: 40, group: 't1' },
+      { id: 'b', width: 100, height: 40, group: 't1' },
+    ],
+    edges: [{ id: 'e', source: 'a', target: 'b' }],
+    grouped,
+    ...(direction ? { direction } : {}),
+  });
+
+  it('runs left to right unless asked otherwise, grouped or not', () => {
+    expect(toElkGraph(request()).layoutOptions?.['elk.direction']).toBe('RIGHT');
+    const grouped = toElkGraph(request(undefined, true));
+    expect(grouped.children?.[0].layoutOptions?.['elk.direction']).toBe('RIGHT');
+  });
+
+  it('passes top to bottom to every layered box and lays the dependency below', async () => {
+    const grouped = toElkGraph(request('DOWN', true));
+    expect(grouped.children?.[0].layoutOptions?.['elk.direction']).toBe('DOWN');
+    const { positions } = await runLayout(new ELK(), request('DOWN'));
+    expect(positions.b.y).toBeGreaterThan(positions.a.y);
+    const across = await runLayout(new ELK(), request());
+    expect(across.positions.b.x).toBeGreaterThan(across.positions.a.x);
+  });
+});
