@@ -826,22 +826,35 @@ function ScheduleRow({
               </Button>
             }
           />
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={isPending}
-            onClick={() =>
-              run(
-                () =>
-                  updateMaintenanceScheduleAction(serviceId, schedule.id, {
-                    paused: !schedule.paused,
-                  }),
-                schedule.paused ? 'Schedule resumed' : 'Schedule paused'
-              )
-            }
-          >
-            {schedule.paused ? 'Resume' : 'Pause'}
-          </Button>
+          {schedule.paused ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isPending}
+              onClick={() =>
+                run(
+                  () => updateMaintenanceScheduleAction(serviceId, schedule.id, { paused: false }),
+                  'Schedule resumed'
+                )
+              }
+            >
+              Resume
+            </Button>
+          ) : (
+            <ConfirmButton
+              label="Pause"
+              title="Pause this recurring schedule?"
+              description="Upcoming occurrences are removed and their status-page notices are withdrawn until you resume. An occurrence in progress keeps running."
+              confirmLabel="Pause"
+              disabled={isPending}
+              onConfirm={() =>
+                run(
+                  () => updateMaintenanceScheduleAction(serviceId, schedule.id, { paused: true }),
+                  'Schedule paused'
+                )
+              }
+            />
+          )}
           <ConfirmButton
             label="Delete"
             title="Delete this recurring schedule?"
