@@ -18,6 +18,7 @@ import {
 } from '@/lib/runbooks/presentation/summaries';
 import { GET as optionsRouteHandler } from '@/app/api/runbooks/options/route';
 import { CAPABILITIES } from '@/lib/authorization';
+import { AppError } from '@/lib/errors/app-error';
 
 const { mockPrisma, mockAssertCapability } = vi.hoisted(() => {
   const mockPrisma = {
@@ -388,11 +389,14 @@ describe('/api/runbooks/options route handler', () => {
     vi.clearAllMocks();
   });
 
-  it('requires RUNBOOK_READ_ALL capability', async () => {
-    mockAssertCapability.mockRejectedValueOnce(new Error('Forbidden'));
+  it('requires RUNBOOK_READ_ALL capability and answers 403 without it', async () => {
+    mockAssertCapability.mockRejectedValueOnce(
+      new AppError({ code: 'AUTHORIZATION_DENIED', userMessage: 'Forbidden' })
+    );
     const req = new NextRequest('http://localhost/api/runbooks/options?kind=pool');
 
-    await expect(optionsRouteHandler(req)).rejects.toThrow('Forbidden');
+    const response = await optionsRouteHandler(req);
+    expect(response.status).toBe(403);
     expect(mockAssertCapability).toHaveBeenCalledWith(CAPABILITIES.RUNBOOK_READ_ALL);
   });
 
