@@ -64,6 +64,7 @@ The adapter emits the lifecycle actions found in its current source:
 - `acknowledge`
 - `resolve`
 Correlation contract: **adapter EventPayload.dedup_key**. Recovery contract: **adapter emits resolve for its recovery state**.
+Legacy (pre-unified) Grafana alerts in the `pending` or `paused` state are accepted but open no incident.
 ## Recovery and deduplication
 
 When signature verification runs, delivery identity is read from `x-request-id`, `x-grafana-delivery` and protected by the inbound-delivery fence.
