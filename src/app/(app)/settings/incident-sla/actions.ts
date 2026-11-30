@@ -11,6 +11,7 @@ import {
   saveClassificationPolicy,
   saveWorkspaceClassificationPolicy,
 } from '@/lib/incidents/classification-policy';
+import { isAppError } from '@/lib/errors/app-error';
 import { logger } from '@/lib/logger';
 import prisma from '@/lib/prisma';
 import { explainIncidentResponsePolicy } from '@/lib/incidents/response-policy';
@@ -63,6 +64,18 @@ function policySaveError(
       };
     }
     return { ok: false, code: error.code, message: 'The selected service no longer exists.' };
+  }
+  // Service-scope saves are authorised by assertCanModifyService, which throws AppError.
+  if (isAppError(error) && (error.status === 401 || error.status === 403)) {
+    logger.warn('[IncidentResponsePolicy] Unauthorized save attempt', { code: error.code });
+    return {
+      ok: false,
+      code: 'UNAUTHORIZED',
+      message: 'You no longer have permission to change this policy.',
+    };
+  }
+  if (isAppError(error) && error.status === 404) {
+    return { ok: false, code: 'NOT_FOUND', message: 'The selected service no longer exists.' };
   }
 
   logger.error('[IncidentResponsePolicy] Save failed', { error });
