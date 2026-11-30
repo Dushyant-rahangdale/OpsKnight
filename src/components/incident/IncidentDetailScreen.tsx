@@ -1018,6 +1018,8 @@ export default async function IncidentDetailScreen({
         reopenAssignees={
           incident.status === 'RESOLVED' ? { users: pageableUsers, teams } : undefined
         }
+        canEscalate={canManageIncident || operator.canEscalate}
+        escalationUsers={incident.status === 'RESOLVED' ? undefined : pageableUsers}
         resolvingIncident={{
           id: incident.id,
           title: incident.title,

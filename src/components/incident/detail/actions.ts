@@ -25,6 +25,12 @@ import {
 } from '@/app/(app)/incidents/actions';
 import { reopenIncidentAsOperator } from '@/lib/incidents/operator-lifecycle';
 import { MAX_REOPEN_REASON_LENGTH } from '@/lib/incidents/reopen-reason';
+import { requestIncidentEscalation } from '@/lib/escalation/authorization';
+import {
+  describeManualEscalation,
+  manualEscalationTargetSchema,
+} from '@/lib/escalation/manual-target';
+import { previewIncidentEscalation, type EscalationPreview } from '@/lib/escalation/preview';
 
 const incidentIdSchema = z.string().trim().min(1).max(191);
 const noteSchema = z.string().trim().min(1).max(50_000);
@@ -399,4 +405,65 @@ export async function searchIncidentDetailBusinessServices(query: string) {
     .then(snapshot => snapshot.health)
     .catch(() => null);
   return rows.map(row => ({ ...row, status: health?.get(row.id)?.status ?? null }));
+}
+
+const escalationRequestKeySchema = z.string().trim().min(8).max(100);
+const OPTION_LIMIT = 200;
+
+/** Who the Escalate dialog's choice would page, without paging anyone. */
+export async function previewIncidentEscalationDetail(
+  incidentIdValue: string,
+  target: z.input<typeof manualEscalationTargetSchema>
+): Promise<EscalationPreview> {
+  const user = await getCurrentUser();
+  return previewIncidentEscalation({
+    incidentId: incidentId(incidentIdValue),
+    actorId: user.id,
+    target: manualEscalationTargetSchema.parse(target),
+  });
+}
+
+/**
+ * The Escalate dialog (web and mobile). `requestKey` is minted once per dialog confirmation, so a
+ * double submit or a retried request replays the first result instead of paging twice.
+ */
+export async function escalateIncidentDetail(
+  incidentIdValue: string,
+  target: z.input<typeof manualEscalationTargetSchema>,
+  requestKey: string
+): Promise<{ requested: boolean; escalated: boolean; message: string }> {
+  const user = await getCurrentUser();
+  const result = await requestIncidentEscalation({
+    incidentId: incidentId(incidentIdValue),
+    actor: { userId: user.id, name: user.name },
+    source: 'WEB',
+    target: manualEscalationTargetSchema.parse(target),
+    idempotency: { key: escalationRequestKeySchema.parse(requestKey), principalId: user.id },
+  });
+  revalidatePath(`/incidents/${incidentIdValue}`);
+  return {
+    requested: result.requested,
+    escalated: result.requested && result.execution.escalated,
+    message: describeManualEscalation(result),
+  };
+}
+
+/** Pickers for the Escalate dialog: bounded, names only. Users come from the assignee picker. */
+export async function listEscalationTargetOptions(): Promise<{
+  teams: Array<{ id: string; name: string }>;
+  schedules: Array<{ id: string; name: string }>;
+  policies: Array<{ id: string; name: string }>;
+}> {
+  await getCurrentUser();
+  const byName = { orderBy: { name: 'asc' as const }, take: OPTION_LIMIT };
+  const [teams, schedules, policies] = await Promise.all([
+    prisma.team.findMany({ select: { id: true, name: true }, ...byName }),
+    prisma.onCallSchedule.findMany({ select: { id: true, name: true }, ...byName }),
+    prisma.escalationPolicy.findMany({
+      where: { archivedAt: null },
+      select: { id: true, name: true },
+      ...byName,
+    }),
+  ]);
+  return { teams, schedules, policies };
 }

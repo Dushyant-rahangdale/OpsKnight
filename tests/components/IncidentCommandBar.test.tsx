@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ error: vi.fn() }));
+const mocks = vi.hoisted(() => ({ error: vi.fn(), preview: vi.fn(), escalate: vi.fn() }));
 vi.mock('@/lib/toast', () => ({ notify: { error: mocks.error, success: vi.fn() } }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
@@ -18,6 +18,13 @@ vi.mock('@/components/incident/ResolveIncidentModal', () => ({ default: () => nu
 vi.mock('@/components/incident/detail/SnoozeDurationDialog', () => ({ default: () => null }));
 vi.mock('@/components/incident/detail/IncidentTags', () => ({ default: () => null }));
 vi.mock('@/components/incident/detail/StatusUpdateAction', () => ({ default: () => null }));
+vi.mock('@/components/incident/detail/actions', () => ({
+  previewIncidentEscalationDetail: mocks.preview,
+  escalateIncidentDetail: mocks.escalate,
+  listEscalationTargetOptions: vi
+    .fn()
+    .mockResolvedValue({ teams: [], schedules: [], policies: [] }),
+}));
 
 import IncidentCommandBar from '@/components/incident/detail/IncidentCommandBar';
 
@@ -101,4 +108,69 @@ it('hides Reopen from people who may not manage the incident', () => {
   });
 
   expect(screen.queryByRole('button', { name: /Reopen/ })).toBeNull();
+});
+
+it.each(['OPEN', 'ACKNOWLEDGED'] as const)(
+  'offers Escalate on a %s incident (desktop bar and phone bottom bar)',
+  currentStatus => {
+    renderBar({ currentStatus, canEscalate: true });
+    expect(screen.getAllByRole('button', { name: /^Escalate$/ })).toHaveLength(2);
+  }
+);
+
+it.each(['RESOLVED', 'SNOOZED', 'SUPPRESSED'] as const)(
+  'hides Escalate on a %s incident',
+  currentStatus => {
+    renderBar({ currentStatus, canEscalate: true });
+    expect(screen.queryByRole('button', { name: /^Escalate$/ })).toBeNull();
+  }
+);
+
+it('hides Escalate from people who may not escalate', () => {
+  renderBar({ currentStatus: 'OPEN' });
+  expect(screen.queryByRole('button', { name: /^Escalate$/ })).toBeNull();
+});
+
+const preview = {
+  incidentId: 'inc-1',
+  target: { type: 'NEXT_LEVEL' },
+  eligible: true,
+  reason: null,
+  targetName: null,
+  stepLabel: 'Level 2 of 3 (Payments primary)',
+  delayMinutes: null,
+  willUnacknowledge: true,
+  recipients: [{ userId: 'u1', name: 'Ada', channels: ['EMAIL'], deferredChannels: ['SMS'] }],
+  unreachable: [{ userId: 'u2', name: 'Bob' }],
+};
+
+it('previews the next level and escalates with a request key', async () => {
+  mocks.preview.mockResolvedValue(preview);
+  mocks.escalate.mockResolvedValue({ requested: true, escalated: true, message: 'Escalated' });
+  renderBar({ currentStatus: 'ACKNOWLEDGED', canEscalate: true });
+
+  fireEvent.click(screen.getAllByRole('button', { name: /^Escalate$/ })[0]);
+
+  expect(await screen.findByText('Level 2 of 3 (Payments primary)')).toBeTruthy();
+  expect(screen.getByText(/acknowledgement is withdrawn/)).toBeTruthy();
+  expect(screen.getByText(/held by quiet hours: SMS/)).toBeTruthy();
+  expect(screen.getByText(/reached: Bob/)).toBeTruthy();
+  expect(mocks.preview).toHaveBeenCalledWith('inc-1', { type: 'NEXT_LEVEL' });
+
+  const dialog = screen.getByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: /^Escalate$/ }));
+  await waitFor(() =>
+    expect(mocks.escalate).toHaveBeenCalledWith('inc-1', { type: 'NEXT_LEVEL' }, expect.any(String))
+  );
+});
+
+it('blocks confirming when the preview says nobody would be paged', async () => {
+  mocks.preview.mockResolvedValue({ ...preview, eligible: false, reason: 'No next level.' });
+  renderBar({ currentStatus: 'OPEN', canEscalate: true });
+
+  fireEvent.click(screen.getAllByRole('button', { name: /^Escalate$/ })[0]);
+
+  expect(await screen.findByText('No next level.')).toBeTruthy();
+  const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: /^Escalate$/ });
+  expect((confirm as HTMLButtonElement).disabled).toBe(true);
 });

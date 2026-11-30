@@ -31,6 +31,7 @@ import type { IncidentCollaborationView } from '@/lib/incident-collaboration/typ
 import ResolveIncidentModal, { type ResolvingIncidentData } from '../ResolveIncidentModal';
 import SnoozeDurationDialog from './SnoozeDurationDialog';
 import ReopenIncidentDialog, { type ReopenIncidentInput } from './ReopenIncidentDialog';
+import EscalateIncidentDialog from './EscalateIncidentDialog';
 import IncidentTags from './IncidentTags';
 import StatusUpdateAction, { type IncidentStatusUpdateView } from './StatusUpdateAction';
 import { snoozeIncidentWithDuration } from '@/app/(app)/incidents/snooze-actions';
@@ -61,6 +62,7 @@ import {
   Settings2,
   ChevronDown,
   RotateCcw,
+  ArrowUpCircle,
 } from 'lucide-react';
 import { notify } from '@/lib/toast';
 
@@ -113,6 +115,10 @@ type IncidentCommandBarProps = {
     users: Array<{ id: string; name: string; email: string; avatarUrl?: string | null }>;
     teams: Array<{ id: string; name: string }>;
   };
+  /** Offers Escalate on an open or acknowledged incident. */
+  canEscalate?: boolean;
+  /** People the Escalate dialog can page (the assignee picker's list). */
+  escalationUsers?: Array<{ id: string; name: string }>;
   resolvingIncident: ResolvingIncidentData;
   postmortemHref: string;
   postmortemExists: boolean;
@@ -169,6 +175,8 @@ export default function IncidentCommandBar({
   onUnsuppress,
   onReopen,
   reopenAssignees,
+  canEscalate = false,
+  escalationUsers = [],
   resolvingIncident,
   postmortemHref,
   postmortemExists,
@@ -182,6 +190,7 @@ export default function IncidentCommandBar({
   const [showSnoozeDialog, setShowSnoozeDialog] = useState(false);
   const [showResolveModal, setShowResolveModal] = useState(false);
   const [showReopenDialog, setShowReopenDialog] = useState(false);
+  const [showEscalateDialog, setShowEscalateDialog] = useState(false);
   const [showMobileMore, setShowMobileMore] = useState(false);
   const [showJiraDialog, setShowJiraDialog] = useState(false);
   const [jiraLinkKey, setJiraLinkKey] = useState('');
@@ -214,6 +223,7 @@ export default function IncidentCommandBar({
   const showUnsnooze = canManage && isSnoozed;
   const showResolve = canResolve && !isResolved;
   const showReopen = canManage && isResolved && Boolean(onReopen);
+  const showEscalate = canEscalate && (currentStatus === 'OPEN' || isAcknowledged);
 
   const hasVisibleWarRoom = Boolean(collaboration?.visible);
 
@@ -620,6 +630,19 @@ export default function IncidentCommandBar({
                     </span>
                   </Button>
                 )}
+                {showEscalate && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-incident-action="escalate"
+                    className="h-8 gap-1.5 px-3.5 font-medium shadow-2xs border-border/80 bg-background hover:bg-muted/40 text-foreground text-xs"
+                    onClick={() => setShowEscalateDialog(true)}
+                  >
+                    <ArrowUpCircle className="h-3.5 w-3.5" />
+                    <span>Escalate</span>
+                  </Button>
+                )}
                 {showTakeCommand && (
                   <Button
                     type="button"
@@ -688,6 +711,17 @@ export default function IncidentCommandBar({
                 >
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
                   <span className="truncate">Resolve incident</span>
+                </Button>
+              )}
+              {showEscalate && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="flex-1 min-w-0 h-11 gap-2 text-sm font-semibold truncate"
+                  onClick={() => setShowEscalateDialog(true)}
+                >
+                  <ArrowUpCircle className="h-4 w-4 shrink-0" />
+                  <span className="truncate">Escalate</span>
                 </Button>
               )}
               {collaboration?.visible && (
@@ -994,6 +1028,15 @@ export default function IncidentCommandBar({
           onReopen={onReopen}
           users={reopenAssignees?.users ?? []}
           teams={reopenAssignees?.teams ?? []}
+        />
+      )}
+
+      {showEscalate && (
+        <EscalateIncidentDialog
+          incidentId={incidentId}
+          open={showEscalateDialog}
+          onOpenChange={setShowEscalateDialog}
+          users={escalationUsers}
         />
       )}
 
