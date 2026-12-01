@@ -559,8 +559,6 @@ model User {
   quietHoursStartMinutes       Int        @default(1080)
   quietHoursEndMinutes         Int        @default(480)
   quietHoursWeekendAllDay      Boolean    @default(true)
-  /// Number-set hash of the "OpsKnight Alerts" contact card this person last downloaded.
-  alertsContactHash            String?
   /// Opt-in: related low-urgency pages within a short window arrive as one bundled notification.
   bundleLowUrgencyPages        Boolean    @default(false)
   department                   String?
@@ -646,6 +644,7 @@ model User {
   savedReports                SavedReport[]
   analyticsViews              AnalyticsView[]
   analyticsDigest             AnalyticsDigestSubscription?
+  alertsContact               UserAlertsContact?
   reportExports               ReportExport[]
   auditExports                AuditExport[]
   assignedActionItems         ActionItem[]
@@ -3889,6 +3888,15 @@ model AnalyticsDigestSubscription {
   lastSentAt DateTime?
   updatedAt  DateTime  @updatedAt
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Number set of the "OpsKnight Alerts" contact card a person last downloaded. Kept off the User
+/// row so a download does not bump User.revision (the ETag of rules and subscriptions forms).
+model UserAlertsContact {
+  userId      String   @id
+  numbersHash String
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model ReportExport {

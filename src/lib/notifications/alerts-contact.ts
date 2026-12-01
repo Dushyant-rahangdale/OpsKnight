@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import prisma from '@/lib/prisma';
 import { logger } from '@/lib/logger';
+import { getBaseUrl } from '@/lib/env-validation';
 import { getNextAuthSecret } from '@/lib/secret-manager';
 import { createInAppNotifications } from '@/lib/in-app-notifications';
 import { getSMSConfig, getVoiceConfig, getWhatsAppConfig } from '@/lib/notification-providers';
@@ -135,7 +136,8 @@ export function buildAlertsVCard(input: {
       return `TEL;TYPE=${['work', ...types].join(',')}:${entry.number}`;
     }),
     ...(input.note ? [`NOTE:${escapeVCardText(input.note)}`] : []),
-    'URL:https://opsknight.com/',
+    // This instance, so tapping the contact's link opens the console that pages you.
+    `URL:${getBaseUrl()}/`,
     ...(input.photoPngBase64 ? [`PHOTO;ENCODING=b;TYPE=PNG:${input.photoPngBase64}`] : []),
     'END:VCARD',
   ];
@@ -208,20 +210,19 @@ export async function notifyAlertsContactChanges(): Promise<number> {
   let notified = 0;
   let cursor: string | undefined;
   for (;;) {
-    const stale = await prisma.user.findMany({
+    const stale = await prisma.userAlertsContact.findMany({
       where: {
-        status: 'ACTIVE',
-        alertsContactHash: { not: null },
-        NOT: { alertsContactHash: numberSet },
+        user: { status: 'ACTIVE' },
+        NOT: { numbersHash: numberSet },
       },
-      select: { id: true },
-      orderBy: { id: 'asc' },
+      select: { userId: true },
+      orderBy: { userId: 'asc' },
       take: NOTICE_BATCH,
-      ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
+      ...(cursor ? { skip: 1, cursor: { userId: cursor } } : {}),
     });
     if (stale.length === 0) break;
     await createInAppNotifications({
-      userIds: stale.map(user => user.id),
+      userIds: stale.map(row => row.userId),
       type: 'SYSTEM',
       title: 'OpsKnight numbers changed',
       message:
@@ -231,7 +232,7 @@ export async function notifyAlertsContactChanges(): Promise<number> {
       dedupeKey: `alerts-contact-numbers:${numberSet}`,
     });
     notified += stale.length;
-    cursor = stale[stale.length - 1].id;
+    cursor = stale[stale.length - 1].userId;
     if (stale.length < NOTICE_BATCH) break;
   }
 

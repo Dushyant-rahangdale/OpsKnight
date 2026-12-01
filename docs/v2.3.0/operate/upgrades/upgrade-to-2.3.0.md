@@ -66,7 +66,7 @@ general [upgrade runbook](./upgrade), and keep the [rollback runbook](./rollback
   See [Add an on-call override](../../guides/on-call/overrides.md#ask-a-teammate-to-cover-cover-requests).
 - **OpsKnight Alerts contact card.** **Settings → Profile → Notifications** offers a contact card
   with your Twilio voice, SMS and WhatsApp sender numbers so pages get through Do Not Disturb.
-  The migration `20261211110000_oncall_alerts_contact_hash` adds one nullable `User` column.
+  The migration `20261211110000_user_alerts_contact` only adds the `UserAlertsContact` table.
   `/api/alerts-contact` is reachable without a session only with a 10-minute signed link. See
   [Configure responder notification preferences](../../guides/notifications/user-preferences.md#make-sure-pages-wake-you-up).
 - **Personal notification rules.** Responders can order their paging channels per urgency, for

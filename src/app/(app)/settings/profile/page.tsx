@@ -87,7 +87,7 @@ export default async function ProfileSettingsPage({ searchParams }: ProfileSetti
           pushNotificationsEnabled: true,
           whatsappNotificationsEnabled: true,
           slackNotificationsEnabled: true,
-          alertsContactHash: true,
+          alertsContact: { select: { numbersHash: true } },
           analyticsDigest: { select: { optedOut: true } },
           squireSettings: { select: { headsUpEnabled: true, headsUpLeadMinutes: true } },
           phoneNumber: true,
@@ -177,8 +177,8 @@ export default async function ProfileSettingsPage({ searchParams }: ProfileSetti
             await createAlertsContactToken(user.id)
           )}`,
           outdated:
-            Boolean(user.alertsContactHash) &&
-            user.alertsContactHash !== alertsContactHash(alertsContactNumbers),
+            Boolean(user.alertsContact) &&
+            user.alertsContact?.numbersHash !== alertsContactHash(alertsContactNumbers),
         }
       : null;
 

@@ -7,7 +7,7 @@ const h = vi.hoisted(() => ({
   notify: vi.fn(),
   prisma: {
     systemConfig: { findUnique: vi.fn(), upsert: vi.fn() },
-    user: { findMany: vi.fn() },
+    userAlertsContact: { findMany: vi.fn() },
   },
 }));
 
@@ -18,6 +18,7 @@ vi.mock('@/lib/notification-providers', () => ({
 }));
 vi.mock('@/lib/in-app-notifications', () => ({ createInAppNotifications: h.notify }));
 vi.mock('@/lib/prisma', () => ({ default: h.prisma }));
+vi.mock('@/lib/env-validation', () => ({ getBaseUrl: () => 'https://ops.example.com' }));
 
 import {
   ALERTS_CONTACT_LINK_TTL_MS,
@@ -150,7 +151,7 @@ describe('vCard', () => {
       'ORG:OpsKnight',
       'TEL;TYPE=work,voice,text:+15550100001',
       'TEL;TYPE=work,text:+15550100002',
-      'URL:https://opsknight.com/',
+      'URL:https://ops.example.com/',
       `PHOTO;ENCODING=b;TYPE=PNG:${'A'.repeat(300)}`,
       'END:VCARD',
       '',
@@ -217,19 +218,18 @@ describe('numbers-changed notice', () => {
     const hash = alertsContactHash(await getAlertsContactNumbers());
     h.prisma.systemConfig.findUnique.mockResolvedValue({ value: { hash } });
     expect(await notifyAlertsContactChanges()).toBe(0);
-    expect(h.prisma.user.findMany).not.toHaveBeenCalled();
+    expect(h.prisma.userAlertsContact.findMany).not.toHaveBeenCalled();
   });
 
   it('tells each user with an older saved card once per number set, then records the set', async () => {
     const hash = alertsContactHash(await getAlertsContactNumbers());
     h.prisma.systemConfig.findUnique.mockResolvedValue({ value: { hash: 'old' } });
-    h.prisma.user.findMany.mockResolvedValueOnce([{ id: 'u1' }, { id: 'u2' }]);
+    h.prisma.userAlertsContact.findMany.mockResolvedValueOnce([{ userId: 'u1' }, { userId: 'u2' }]);
 
     expect(await notifyAlertsContactChanges()).toBe(2);
-    expect(h.prisma.user.findMany.mock.calls[0][0].where).toEqual({
-      status: 'ACTIVE',
-      alertsContactHash: { not: null },
-      NOT: { alertsContactHash: hash },
+    expect(h.prisma.userAlertsContact.findMany.mock.calls[0][0].where).toEqual({
+      user: { status: 'ACTIVE' },
+      NOT: { numbersHash: hash },
     });
     expect(h.notify).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -245,11 +245,15 @@ describe('numbers-changed notice', () => {
 
   it('pages through many users', async () => {
     h.prisma.systemConfig.findUnique.mockResolvedValue(null);
-    const page = Array.from({ length: 500 }, (_, i) => ({ id: `u${String(i).padStart(4, '0')}` }));
-    h.prisma.user.findMany.mockResolvedValueOnce(page).mockResolvedValueOnce([{ id: 'u9999' }]);
+    const page = Array.from({ length: 500 }, (_, i) => ({
+      userId: `u${String(i).padStart(4, '0')}`,
+    }));
+    h.prisma.userAlertsContact.findMany
+      .mockResolvedValueOnce(page)
+      .mockResolvedValueOnce([{ userId: 'u9999' }]);
     expect(await notifyAlertsContactChanges()).toBe(501);
-    expect(h.prisma.user.findMany.mock.calls[1][0]).toMatchObject({
-      cursor: { id: 'u0499' },
+    expect(h.prisma.userAlertsContact.findMany.mock.calls[1][0]).toMatchObject({
+      cursor: { userId: 'u0499' },
       skip: 1,
     });
   });

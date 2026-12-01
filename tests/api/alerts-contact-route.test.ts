@@ -5,11 +5,12 @@ const m = vi.hoisted(() => ({
   session: vi.fn(),
   numbers: vi.fn(),
   user: { findUnique: vi.fn(), update: vi.fn() },
+  saved: { upsert: vi.fn() },
 }));
 
 vi.mock('next-auth', () => ({ getServerSession: m.session }));
 vi.mock('@/lib/auth', () => ({ getAuthOptions: async () => ({}) }));
-vi.mock('@/lib/prisma', () => ({ default: { user: m.user } }));
+vi.mock('@/lib/prisma', () => ({ default: { user: m.user, userAlertsContact: m.saved } }));
 vi.mock('@/lib/notification-providers', () => ({
   getVoiceConfig: async () => m.numbers('VOICE'),
   getSMSConfig: async () => m.numbers('SMS'),
@@ -45,15 +46,32 @@ describe('GET /api/alerts-contact', () => {
     expect(body).toMatch(/^BEGIN:VCARD\r\n/);
     expect(body).toContain('TEL;TYPE=work,voice,text:+15550100001');
     expect(body).toContain('TEL;TYPE=work,text:+15550100002');
-    expect(m.user.update).toHaveBeenCalledWith({
-      where: { id: 'user-1' },
-      data: {
-        alertsContactHash: alertsContactHash([
+    const numbersHash = alertsContactHash([
+      { number: '+15550100001', channels: ['VOICE', 'SMS'] },
+      { number: '+15550100002', channels: ['WHATSAPP'] },
+    ]);
+    expect(m.saved.upsert).toHaveBeenCalledWith({
+      where: { userId: 'user-1' },
+      create: { userId: 'user-1', numbersHash },
+      update: { numbersHash },
+    });
+    // The User row (and so User.revision, the rules/subscriptions ETag) is never written.
+    expect(m.user.update).not.toHaveBeenCalled();
+  });
+
+  it('skips the write when the saved number set is unchanged', async () => {
+    m.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      status: 'ACTIVE',
+      alertsContact: {
+        numbersHash: alertsContactHash([
           { number: '+15550100001', channels: ['VOICE', 'SMS'] },
           { number: '+15550100002', channels: ['WHATSAPP'] },
         ]),
       },
     });
+    expect((await GET(request())).status).toBe(200);
+    expect(m.saved.upsert).not.toHaveBeenCalled();
   });
 
   it('refuses an anonymous request', async () => {
@@ -77,7 +95,7 @@ describe('GET /api/alerts-contact', () => {
   ])('refuses %s even with a session', async (_label, token) => {
     const response = await GET(request(`?t=${token}`));
     expect(response.status).toBe(401);
-    expect(m.user.update).not.toHaveBeenCalled();
+    expect(m.saved.upsert).not.toHaveBeenCalled();
   });
 
   it('refuses a link issued to a user who is no longer active', async () => {
@@ -91,6 +109,6 @@ describe('GET /api/alerts-contact', () => {
     m.numbers.mockReturnValue({ enabled: false, provider: null });
     const response = await GET(request());
     expect(response.status).toBe(404);
-    expect(m.user.update).not.toHaveBeenCalled();
+    expect(m.saved.upsert).not.toHaveBeenCalled();
   });
 });

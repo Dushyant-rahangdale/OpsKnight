@@ -23,8 +23,8 @@ function text(status: number, body: string) {
 
 /**
  * The "OpsKnight Alerts" contact card. Signed-in users download it directly; a phone that scanned
- * the profile page's QR code presents the short-lived signed token instead (this path is public
- * in middleware for that reason, and refuses anything else).
+ * the profile page's QR code presents the short-lived signed token instead (middleware lets every
+ * /api path through to its own auth, and this route refuses anything else).
  */
 export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get('t');
@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, status: true },
+    select: { id: true, status: true, alertsContact: { select: { numbersHash: true } } },
   });
   if (!user || user.status !== 'ACTIVE') return text(401, 'This account cannot download the card.');
 
@@ -50,10 +50,15 @@ export async function GET(request: NextRequest) {
   }
 
   // Remember which number set this person saved, so a later change can tell them to update it.
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { alertsContactHash: alertsContactHash(numbers) },
-  });
+  // Its own table, not the User row: User.revision is the ETag of other profile forms.
+  const numbersHash = alertsContactHash(numbers);
+  if (user.alertsContact?.numbersHash !== numbersHash) {
+    await prisma.userAlertsContact.upsert({
+      where: { userId: user.id },
+      create: { userId: user.id, numbersHash },
+      update: { numbersHash },
+    });
+  }
 
   const card = buildAlertsVCard({ numbers, photoPngBase64: await alertsContactPhoto() });
   return new NextResponse(card, {
