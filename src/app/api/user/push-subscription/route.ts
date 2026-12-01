@@ -81,10 +81,14 @@ async function postSubscription(req: NextRequest) {
         update: { token, lastUsed: new Date(), userAgent, platform: 'web' },
         create: { userId, deviceId, token, platform: 'web', userAgent },
       });
-      await tx.user.update({
-        where: { id: userId },
-        data: { pushNotificationsEnabled: true },
-      });
+      // Enrolling a device is an opt-in; the service worker's endpoint rotation is not, so a user
+      // who switched push off in their profile stays off.
+      if (req.headers.get('x-push-subscription-source') !== 'rotation') {
+        await tx.user.update({
+          where: { id: userId },
+          data: { pushNotificationsEnabled: true },
+        });
+      }
     });
 
     return jsonOk({ success: true });

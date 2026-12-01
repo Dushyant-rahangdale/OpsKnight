@@ -92,6 +92,7 @@ describe('service worker pushsubscriptionchange recovery', () => {
     const [save, retire] = worker.fetchCalls;
     expect(save).toMatchObject({ url: '/api/user/push-subscription', init: { method: 'POST', credentials: 'include' } });
     expect(body(save).endpoint).toBe('https://fcm.googleapis.com/fcm/send/rotated-token');
+    expect((save.init as RequestInit).headers).toMatchObject({ 'X-Push-Subscription-Source': 'rotation' });
     expect(retire).toMatchObject({ url: '/api/user/push-subscription', init: { method: 'DELETE' } });
     expect(body(retire)).toEqual({ endpoint: 'https://fcm.googleapis.com/fcm/send/old-token' });
     expect(worker.messages).toContainEqual({ type: 'PUSH_SUBSCRIPTION_CHANGED' });

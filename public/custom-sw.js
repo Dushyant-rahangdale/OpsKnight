@@ -645,7 +645,8 @@ const recoverPushSubscription = async event => {
 
   const saved = await fetchWithDeadline(PUSH_SUBSCRIPTION_API, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    // Rotation keeps this device enrolled without turning the user's push preference back on.
+    headers: { 'Content-Type': 'application/json', 'X-Push-Subscription-Source': 'rotation' },
     body: JSON.stringify(subscription.toJSON ? subscription.toJSON() : subscription),
   });
   if (!saved.ok) {
