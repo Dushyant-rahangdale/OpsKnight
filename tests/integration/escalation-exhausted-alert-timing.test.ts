@@ -16,6 +16,7 @@ import {
 } from '../helpers/test-db';
 import { executeEscalation } from '@/lib/escalation';
 import { executeIncidentLifecycleCommand } from '@/lib/incidents/lifecycle';
+import { loadIncidentResponders } from '@/lib/incidents/responders';
 import { syncUserNotificationEndpoint } from '@/lib/user-notification-endpoints';
 
 beforeEach(async () => {
@@ -119,6 +120,14 @@ it('pages the last level without alerting, then alerts the team lead once after 
     select: { channel: true },
   });
   expect(intents).toEqual([{ channel: 'EMAIL' }]);
+
+  // The alert is a notice to the lead, not a page: the responders card does not list it.
+  const responders = await loadIncidentResponders({
+    incidentId: incident.id,
+    viewerId: lead.id,
+    scheduleWhere: null,
+  });
+  expect(responders?.people.map(person => person.userId)).not.toContain(lead.id);
 });
 
 it('an acknowledgement during the window cancels the alert', async () => {

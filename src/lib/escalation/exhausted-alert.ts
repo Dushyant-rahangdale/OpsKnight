@@ -18,6 +18,9 @@ import { privateIncidentNonReaders } from './responder-page';
 
 const MAX_ALERT_RECIPIENTS = 50;
 
+/** Source type of the alert's durable rows: a notice to leads, not a page of a responder. */
+export const ESCALATION_EXHAUSTED_SOURCE_TYPE = 'ESCALATION_EXHAUSTED';
+
 /**
  * The service team's lead, owners and admins (active only, at most 50). A service with no team
  * has nobody to alert: the org admins are deliberately never emailed instead.
@@ -177,6 +180,7 @@ export async function planEscalationExhaustedAlert(input: {
       notifications.inAppUserIds = [input.incident.assigneeId];
   }
   notifications.inAppTitle = 'Escalation Exhausted';
+  notifications.sourceType = ESCALATION_EXHAUSTED_SOURCE_TYPE;
   return {
     notifications,
     timelineMessage: escalationExhaustedTimelineMessage(
