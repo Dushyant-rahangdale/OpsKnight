@@ -17,6 +17,13 @@ import {
 import { cn } from '@/lib/utils';
 import { MAX_STATUS_PAGES } from '@/lib/status-pages/limits';
 
+export function slugFromName(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
 export function StatusPageManager({
   className,
   variant = 'hero',
@@ -36,14 +43,9 @@ export function StatusPageManager({
 
   function handleNameChange(val: string) {
     setName(val);
-    if (!slug || slug === name.toLowerCase().replace(/[^a-z0-9]+/g, '-')) {
-      setSlug(
-        val
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/^-|-$/g, '')
-      );
-    }
+    // Keep following the name until the slug is edited by hand. Compare with the same trimmed
+    // form we set, or a trailing space ('Acme ') would stop the sync.
+    if (!slug || slug === slugFromName(name)) setSlug(slugFromName(val));
   }
 
   async function createPage(event: FormEvent<HTMLFormElement>) {
