@@ -81,6 +81,8 @@ export interface SquireChannelUpdate {
 export const squireBriefCardSchema = z.object({
   headline: z.string().max(300),
   inconclusive: z.boolean(),
+  /** An AI conclusion was written (evidence alone has nothing to rate). */
+  concluded: z.boolean().optional(),
   /** Ranked likely causes with the model's confidence (0..1). */
   causes: z.array(z.object({ title: z.string().max(200), confidence: z.number() })).max(4),
   /** Metric changes, e.g. "Request errors (Datadog): 20 (+300% vs last week)". */
@@ -98,6 +100,11 @@ export const squireBriefCardSchema = z.object({
   nextChecks: z.array(z.string().max(240)).max(3),
 });
 export type SquireBriefCard = z.infer<typeof squireBriefCardSchema>;
+/** Slack action ids of the brief card's rating buttons (handled in slack.ts). */
+export const SQUIRE_BRIEF_FEEDBACK_ACTIONS = {
+  HELPFUL: 'squire_brief_helpful',
+  NOT_HELPFUL: 'squire_brief_not_helpful',
+} as const;
 
 export type SquireDestination = 'WAR_ROOM' | 'ALERT_THREAD';
 /** Alert-thread messages are recorded under their own kind, so they never collide with the war room's. */
@@ -814,7 +821,7 @@ function slackBriefBlocks(
       ],
     });
   blocks.push({ type: 'divider' });
-  const buttons = [
+  const buttons: Record<string, unknown>[] = [
     ...(link
       ? [
           {
@@ -833,6 +840,22 @@ function slackBriefBlocks(
         ]
       : []),
   ];
+  // Rating buttons only on an AI conclusion (evidence alone has nothing to rate).
+  if (card.concluded)
+    buttons.push(
+      {
+        type: 'button',
+        text: { type: 'plain_text', text: 'Helpful' },
+        value: update.incidentId,
+        action_id: SQUIRE_BRIEF_FEEDBACK_ACTIONS.HELPFUL,
+      },
+      {
+        type: 'button',
+        text: { type: 'plain_text', text: 'Not helpful' },
+        value: update.incidentId,
+        action_id: SQUIRE_BRIEF_FEEDBACK_ACTIONS.NOT_HELPFUL,
+      }
+    );
   if (buttons.length) blocks.push({ type: 'actions', elements: buttons });
   blocks.push({
     type: 'context',
@@ -895,7 +918,9 @@ function teamsBriefBody(update: SquireChannelUpdate, baseUrl: string): Record<st
             text: `Checked: ${card.sources
               .map(source => {
                 const href = safeLink(source.link, baseUrl);
-                return `${STATUS_ICON[source.status]} ${href ? `[${source.label}](${href})` : source.label}`;
+                // Labels are names typed by an administrator: no markdown survives into the card.
+                const label = source.label.replace(/[[\]()*_`<>|]/g, '');
+                return `${STATUS_ICON[source.status]} ${href ? `[${label}](${href})` : label}`;
               })
               .join('  ')}`,
           },

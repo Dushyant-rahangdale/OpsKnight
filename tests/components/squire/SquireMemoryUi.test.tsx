@@ -70,9 +70,10 @@ describe('Squire memory settings forms', () => {
     expect(minutes).toBeEnabled();
     fireEvent.change(minutes, { target: { value: '45' } });
     fireEvent.click(screen.getByRole('checkbox', { name: /Briefing when an incident opens/ }));
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: /Investigate high-urgency incidents automatically/ })
-    );
+    // The old per-service switch is replaced by the workspace auto-investigation setting.
+    expect(
+      screen.queryByRole('checkbox', { name: /Investigate high-urgency incidents automatically/ })
+    ).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(actions.saveSquireServicePolicyAction).toHaveBeenCalledTimes(1));
     const form = formOf(actions.saveSquireServicePolicyAction);
@@ -81,8 +82,27 @@ describe('Squire memory settings forms', () => {
     expect(form.get('nudgeEnabled')).toBe('on');
     expect(form.get('nudgeAfterMinutes')).toBe('45');
     expect(form.get('postmortemDraftEnabled')).toBeNull();
-    expect(form.get('investigationEnabled')).toBe('on');
+    expect(form.get('investigationEnabled')).toBeNull();
     expect(form.get('expectedRevision')).toBe('0');
+  });
+
+  it('keeps the old switch on for a service that had it, when other settings are saved', async () => {
+    render(
+      <ProactivePolicyForm
+        canManage
+        row={{
+          serviceId: 'svc-2',
+          briefingEnabled: false,
+          nudgeAfterMinutes: null,
+          postmortemDraftEnabled: false,
+          investigationEnabled: true,
+          revision: 3,
+        }}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(actions.saveSquireServicePolicyAction).toHaveBeenCalled());
+    expect(formOf(actions.saveSquireServicePolicyAction).get('investigationEnabled')).toBe('on');
   });
 
   it('removes one fact by id and reports the result', async () => {

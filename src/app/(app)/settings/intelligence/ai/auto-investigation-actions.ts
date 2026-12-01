@@ -9,6 +9,7 @@ import { parse as parseYaml } from 'yaml';
 import {
   deletePolicy,
   getPolicy,
+  retireLegacyInvestigationSwitches,
   rollbackPolicy,
   savePolicy,
 } from '@/lib/intelligence/auto-investigation/policy';
@@ -148,12 +149,19 @@ export async function saveQuickAutoInvestigationAction(
       },
       { actorId: actor.id, source: 'UI' }
     );
+    // Every incident is covered now: the old per-service switch has nothing left to do.
+    const retired =
+      setup.data.enabled && setup.data.incidents === 'ALL'
+        ? await retireLegacyInvestigationSwitches({ actorId: actor.id, source: 'UI' })
+        : 0;
     revalidatePath(AI_PATH);
     return {
       ok: true,
-      message: setup.data.enabled
-        ? `On: new incidents are checked automatically (revision ${saved.revision}).`
-        : `Off (revision ${saved.revision}).`,
+      message: retired
+        ? `On for every incident (revision ${saved.revision}); the old per-service switch was turned off on ${retired} service${retired === 1 ? '' : 's'}.`
+        : setup.data.enabled
+          ? `On: new incidents are checked automatically (revision ${saved.revision}).`
+          : `Off (revision ${saved.revision}).`,
     };
   } catch (error) {
     return failure(error, 'Unable to save. Refresh and try again.');

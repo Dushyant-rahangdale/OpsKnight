@@ -13,6 +13,7 @@ import { logger } from '@/lib/logger';
 import prisma from '@/lib/prisma';
 import { POLICY_TEMPLATES, readQuickSetup } from '@/lib/intelligence/auto-investigation/contract';
 import {
+  countLegacyInvestigationSwitches,
   getPolicy,
   listPolicies,
   listPolicyVersions,
@@ -38,44 +39,54 @@ const usd = (micros: number | null) =>
 async function load() {
   try {
     const since = new Date(Date.now() - 86_400_000);
-    const [workspace, policies, decisions, coverage, today, versions, quality, connections] =
-      await Promise.all([
-        getPolicy('WORKSPACE'),
-        listPolicies(),
-        prisma.autoInvestigationDecision.findMany({
-          orderBy: { createdAt: 'desc' },
-          take: 15,
-          select: {
-            id: true,
-            incidentId: true,
-            createdAt: true,
-            mode: true,
-            trigger: true,
-            depth: true,
-            ranDepth: true,
-            outcome: true,
-            ruleId: true,
-            scopeKey: true,
-            feedback: true,
-            costMicros: true,
-            estimatedCostMicros: true,
-            incident: { select: { title: true } },
-          },
-        }),
-        bindingCoverage(),
-        prisma.autoInvestigationDecision.aggregate({
-          where: { createdAt: { gte: since }, mode: 'ON' },
-          _sum: { costMicros: true },
-          _count: { _all: true },
-        }),
-        listPolicyVersions('WORKSPACE'),
-        autoInvestigationQuality({ days: 30 }),
-        prisma.observabilityConnection.findMany({
-          orderBy: [{ enabled: 'desc' }, { name: 'asc' }],
-          take: 30,
-          select: { id: true, name: true, kind: true, enabled: true },
-        }),
-      ]);
+    const [
+      workspace,
+      policies,
+      decisions,
+      coverage,
+      today,
+      versions,
+      quality,
+      connections,
+      legacySwitches,
+    ] = await Promise.all([
+      getPolicy('WORKSPACE'),
+      listPolicies(),
+      prisma.autoInvestigationDecision.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: 15,
+        select: {
+          id: true,
+          incidentId: true,
+          createdAt: true,
+          mode: true,
+          trigger: true,
+          depth: true,
+          ranDepth: true,
+          outcome: true,
+          ruleId: true,
+          scopeKey: true,
+          feedback: true,
+          costMicros: true,
+          estimatedCostMicros: true,
+          incident: { select: { title: true } },
+        },
+      }),
+      bindingCoverage(),
+      prisma.autoInvestigationDecision.aggregate({
+        where: { createdAt: { gte: since }, mode: 'ON' },
+        _sum: { costMicros: true },
+        _count: { _all: true },
+      }),
+      listPolicyVersions('WORKSPACE'),
+      autoInvestigationQuality({ days: 30 }),
+      prisma.observabilityConnection.findMany({
+        orderBy: [{ enabled: 'desc' }, { name: 'asc' }],
+        take: 30,
+        select: { id: true, name: true, kind: true, enabled: true },
+      }),
+      countLegacyInvestigationSwitches(),
+    ]);
     const teams = policies.filter(policy => policy.scopeKey.startsWith('TEAM:'));
     const services = policies.filter(policy => policy.scopeKey.startsWith('SERVICE:'));
     const names = await Promise.all([
@@ -101,6 +112,7 @@ async function load() {
       versions,
       quality,
       connections,
+      legacySwitches,
     };
   } catch (error) {
     logger.warn('[Squire] Auto-investigation settings could not load', {
@@ -134,6 +146,13 @@ export default async function AutoInvestigationSection({ canManage }: { canManag
         />
       ) : (
         <div className="space-y-6">
+          {data.legacySwitches > 0 && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {data.legacySwitches} service{data.legacySwitches === 1 ? '' : 's'} still use the old
+              per-service switch for high-urgency incidents. Turning this on for every new incident
+              replaces it and turns it off.
+            </p>
+          )}
           <AutoInvestigationQuickSetup
             key={`quick-${data.workspace?.revision ?? 0}`}
             value={data.quick}

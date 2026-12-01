@@ -625,6 +625,13 @@ export function quickSetupDefinition(
         : top;
   const depth: RuleInput['action']['depth'] = setup.depth;
   const investigate: RuleInput['action']['depth'] = 'INVESTIGATE';
+  // Fields edited as code on a quick rule (template, re-assessment, delay…) survive a save here.
+  const prior = (id: string) => current?.rules.find(rule => rule.id === id)?.action;
+  const action = (id: string, ruleDepth: RuleInput['action']['depth']): RuleInput['action'] => ({
+    ...prior(id),
+    depth: ruleDepth,
+    delivery: { ...prior(id)?.delivery, targets: delivery.targets },
+  });
   const rules: RuleInput[] = [
     ...(setup.investigateTopPriority && setup.depth !== 'INVESTIGATE'
       ? [
@@ -632,7 +639,7 @@ export function quickSetupDefinition(
             id: 'quick-top-priority',
             label: 'P1 and P2: full investigation',
             match: top,
-            action: { depth: investigate, delivery },
+            action: action('quick-top-priority', investigate),
           },
         ]
       : []),
@@ -640,13 +647,21 @@ export function quickSetupDefinition(
       id: 'quick-main',
       label: 'Every matching incident',
       match,
-      action: { depth, delivery },
+      action: action('quick-main', depth),
     },
   ];
+  // The monthly cap is the form's; a daily cap set as code is kept.
+  const { monthlyUsd: _previousMonthly, ...kept } = current?.budget ?? {};
+  const budget =
+    setup.monthlyUsd !== undefined
+      ? { ...kept, monthlyUsd: setup.monthlyUsd }
+      : Object.keys(kept).length
+        ? kept
+        : null;
   return {
     ...(current ? { extraction: current.extraction, stormCap: current.stormCap } : {}),
     rules,
-    ...(setup.monthlyUsd !== undefined ? { budget: { monthlyUsd: setup.monthlyUsd } } : {}),
+    ...(budget ? { budget } : {}),
     // Service names found by discovery are used without review (industry default; overrides stay manual).
     autoUseSuggestionsAbove: current?.autoUseSuggestionsAbove ?? 0.7,
   };

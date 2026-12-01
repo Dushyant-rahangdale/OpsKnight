@@ -398,8 +398,35 @@ describe('squire auto-investigation', () => {
         occurredAt: past(8 * MIN),
       },
     });
+    // A workspace-wide change (no service) is listed but never points GitHub at its repository.
+    await db.changeEvent.create({
+      data: {
+        source: 'webhook',
+        kind: 'DEPLOY',
+        summary: 'Unrelated deploy',
+        url: 'https://github.com/acme/payroll-private/commit/1111111111111111111111111111111111111111',
+        occurredAt: past(7 * MIN),
+      },
+    });
+    // Another service's change in another org: excluded by the connection's org allowlist too.
+    await db.changeEvent.create({
+      data: {
+        serviceId: service.id,
+        source: 'webhook',
+        kind: 'DEPLOY',
+        summary: 'Fork deploy',
+        url: 'https://github.com/evil/fork/commit/2222222222222222222222222222222222222222',
+        occurredAt: past(6 * MIN),
+      },
+    });
     await db.observabilityConnection.create({
-      data: { name: 'GitHub', kind: 'GITHUB', baseUrl: 'https://api.github.com', enabled: true },
+      data: {
+        name: 'GitHub',
+        kind: 'GITHUB',
+        baseUrl: 'https://api.github.com',
+        org: 'acme',
+        enabled: true,
+      },
     });
     const diffs: string[] = [];
     const fakeGitHub: ConnectorAdapter = {
@@ -638,6 +665,32 @@ describe('squire auto-investigation', () => {
     await db.intelligenceWorkItem.deleteMany();
     await policy(audit, 'ON', [rule('all', {}, { depth: 'EVIDENCE' })]);
     expect(await scanProactiveWork(budget)).toBe(0);
+  });
+
+  it('turns the old per-service switch off, audited, once the workspace setting covers everything', async () => {
+    const { audit, admin, service } = await setup();
+    await updateSquireServicePolicy(
+      service.id,
+      {
+        briefingEnabled: false,
+        nudgeAfterMinutes: null,
+        postmortemDraftEnabled: false,
+        investigationEnabled: true,
+        expectedRevision: 0,
+      },
+      admin.id
+    );
+    const { countLegacyInvestigationSwitches, retireLegacyInvestigationSwitches } =
+      await import('@/lib/intelligence/auto-investigation/policy');
+    expect(await countLegacyInvestigationSwitches()).toBe(1);
+    expect(await retireLegacyInvestigationSwitches(audit)).toBe(1);
+    expect(await countLegacyInvestigationSwitches()).toBe(0);
+    expect(
+      await db.auditLog.count({
+        where: { action: 'intelligence.auto_investigation.legacy_switch.retired' },
+      })
+    ).toBe(1);
+    expect(await retireLegacyInvestigationSwitches(audit)).toBe(0);
   });
 
   it('hands an incident no ON rule matched back to the old per-service switch', async () => {

@@ -650,8 +650,10 @@ export async function runAutoInvestigation(
       linkedIncidentId = reused.incidentId;
       outcome = 'REUSED';
     }
+    let summaryTried = false;
     const summarize = async (): Promise<boolean> => {
-      if (!pack) return false;
+      if (!pack || summaryTried) return false;
+      summaryTried = true;
       const summary = await synthesizeSummary({
         incidentId,
         title: incident.title,

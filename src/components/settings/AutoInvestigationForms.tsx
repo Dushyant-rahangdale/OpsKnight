@@ -101,6 +101,11 @@ export function AutoInvestigationQuickSetup({
   const start = value ?? { ...QUICK_DEFAULTS, enabled: false };
   const [enabled, setEnabled] = useState(start.enabled);
   const [depth, setDepth] = useState<QuickSetup['depth']>(start.depth);
+  // Every choice is state, so a failed save (React resets the form) shows what was chosen, not the old values.
+  const [incidents, setIncidents] = useState<QuickSetup['incidents']>(start.incidents);
+  const [top, setTop] = useState(start.investigateTopPriority);
+  const [chat, setChat] = useState(start.postToChat);
+  const [cap, setCap] = useState(start.monthlyUsd === undefined ? '' : String(start.monthlyUsd));
   const [resets, setResets] = useState(0);
   const id = useId();
   const disabled = !canManage || saving;
@@ -168,7 +173,8 @@ export function AutoInvestigationQuickSetup({
               <select
                 id={`${id}-incidents`}
                 name="incidents"
-                defaultValue={start.incidents}
+                value={incidents}
+                onChange={event => setIncidents(event.target.value as QuickSetup['incidents'])}
                 className="block w-full rounded-md border border-input bg-background px-2 py-1.5"
               >
                 {QUICK_INCIDENTS.map(option => (
@@ -187,7 +193,8 @@ export function AutoInvestigationQuickSetup({
                 min={0}
                 step="1"
                 inputMode="decimal"
-                defaultValue={start.monthlyUsd ?? ''}
+                value={cap}
+                onChange={event => setCap(event.target.value)}
                 placeholder="No cap"
                 className="block w-full rounded-md border border-input bg-background px-2 py-1.5"
               />
@@ -199,7 +206,8 @@ export function AutoInvestigationQuickSetup({
                 id={`${id}-top`}
                 type="checkbox"
                 name="investigateTopPriority"
-                defaultChecked={start.investigateTopPriority}
+                checked={top}
+                onChange={event => setTop(event.target.checked)}
                 className="mt-0.5"
               />
               <span>Full investigation for P1 and P2 incidents</span>
@@ -213,7 +221,8 @@ export function AutoInvestigationQuickSetup({
               id={`${id}-chat`}
               type="checkbox"
               name="postToChat"
-              defaultChecked={start.postToChat}
+              checked={chat}
+              onChange={event => setChat(event.target.checked)}
               className="mt-0.5"
             />
             <span>

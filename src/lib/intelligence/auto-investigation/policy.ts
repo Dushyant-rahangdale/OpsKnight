@@ -345,3 +345,44 @@ export async function rollbackPolicy(
     actor
   );
 }
+
+/**
+ * Services still on the old per-service switch ("Investigate high-urgency incidents automatically"), which
+ * the settings page no longer offers.
+ */
+export async function countLegacyInvestigationSwitches(client: Client = prisma): Promise<number> {
+  return client.squireServicePolicy.count({ where: { investigationEnabled: true } });
+}
+
+/**
+ * Turns the old per-service switch off everywhere, once the workspace setting covers every incident (so no
+ * service loses an investigation). Audited with the services it changed.
+ */
+export async function retireLegacyInvestigationSwitches(actor: IntelligenceActor): Promise<number> {
+  return prisma.$transaction(async tx => {
+    const rows = await tx.squireServicePolicy.findMany({
+      where: { investigationEnabled: true },
+      select: { serviceId: true },
+      take: 1_000,
+    });
+    if (!rows.length) return 0;
+    const serviceIds = rows.map(row => row.serviceId);
+    await tx.squireServicePolicy.updateMany({
+      where: { serviceId: { in: serviceIds } },
+      data: { investigationEnabled: false, revision: { increment: 1 } },
+    });
+    await logAudit(
+      {
+        action: 'intelligence.auto_investigation.legacy_switch.retired',
+        entityType: 'SYSTEM_CONFIG',
+        entityId: 'auto-investigation',
+        actorId: actor.actorId,
+        ...auditSource(actor),
+        oldValue: { investigationEnabled: true, serviceIds },
+        newValue: { investigationEnabled: false, serviceIds },
+      },
+      tx
+    );
+    return serviceIds.length;
+  });
+}

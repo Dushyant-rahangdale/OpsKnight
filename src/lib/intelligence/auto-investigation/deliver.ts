@@ -139,6 +139,7 @@ export function briefCard(input: DeliveryInput): SquireBriefCard {
         : causes[0]!.title
       : 'Evidence gathered; no AI conclusion for this incident.',
     inconclusive,
+    concluded: Boolean(input.answer),
     causes: causes.slice(0, 3),
     signals: input.pack ? evidenceChannelLines(input.pack, 5) : [],
     sources: [...seen.values()].slice(0, 12),

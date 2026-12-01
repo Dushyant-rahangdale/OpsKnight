@@ -416,6 +416,10 @@ function parseCallInput(raw: string): unknown {
  * non-empty). Never throws for model failures; it throws only if the planner fails before anything was read,
  * so the caller can fall back to its ordinary answer path.
  */
+/** A planning answer that came back cut off or off-schema (the model answered; its output was unusable). */
+const UNUSABLE_OUTPUT =
+  /NoObjectGenerated|NoOutputGenerated|TypeValidation|JSONParse|OUTPUT_INVALID|did not match the expected format|could not parse/i;
+
 export async function* runInvestigation(
   input: InvestigationInput
 ): AsyncGenerator<{ type: 'investigation'; step: SquireInvestigationStep }, InvestigationOutcome> {
@@ -516,11 +520,14 @@ export async function* runInvestigation(
         const reason = error instanceof Error ? error.message : '';
         // A planning step that came back unusable (cut off, off-schema) after evidence was read: conclude from
         // what was read, as when the planner says it is done, instead of discarding every read so far.
+        const name = error instanceof Error ? error.name : '';
         stop = /too many|rate.?limit/i.test(reason)
           ? 'rate_limited'
           : /budget|quota/i.test(reason)
             ? 'budget'
-            : 'concluded';
+            : UNUSABLE_OUTPUT.test(`${name} ${reason}`)
+              ? 'concluded'
+              : 'planner_failed';
         break;
       }
     }

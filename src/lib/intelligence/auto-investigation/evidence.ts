@@ -268,7 +268,8 @@ async function resolveBindings(request: EvidenceRequest): Promise<Binding[]> {
       ],
     },
     orderBy: { name: 'asc' },
-    take: MAX_BINDINGS * 2,
+    // Enough to sort the alert's own tool first before the per-incident cap.
+    take: 100,
     select: { id: true, kind: true },
   });
   const inferred = others
@@ -460,7 +461,10 @@ async function runRecipe(
   };
   let query = '';
   // A rollout in the window names its namespace: better than guessing it from the environment.
-  if (recipe.capability === 'kubernetes' && code.namespaces.length) query = code.namespaces[0]!;
+  // A rollout of this service names its namespace: better than guessing from the environment (a binding's own
+  // recipes always win).
+  if (recipe.capability === 'kubernetes' && !binding.recipes && code.namespaces.length)
+    query = code.namespaces[0]!;
   else if (recipe.query) {
     const rendered = renderRecipe(recipe.query, vars);
     if ('missing' in rendered)
@@ -685,7 +689,9 @@ async function runRecipe(
             ref.provider === provider &&
             (kind === 'AZURE_DEVOPS'
               ? ref.url.startsWith(`${connection.connection.baseUrl.replace(/\/+$/, '')}/`)
-              : webHostOf(kind as 'GITHUB' | 'GITLAB', connection.connection.baseUrl) === ref.host)
+              : webHostOf(kind as 'GITHUB' | 'GITLAB', connection.connection.baseUrl) ===
+                ref.host) &&
+            repositoryAllowed(connection.connection.org, ref.repository)
         );
         if (!refs.length)
           return {
@@ -727,7 +733,16 @@ async function runRecipe(
       case 'pipelines': {
         if (!adapter?.pipelines) return skipped('UNSUPPORTED', 'UNSUPPORTED', 'no pipeline read');
         const provider = kind === 'GITLAB_CI' ? 'gitlab' : 'github';
-        const repositories = code.repositories.filter(repo => repo.provider === provider);
+        const host = webHostOf(
+          kind === 'GITLAB_CI' ? 'GITLAB' : 'GITHUB',
+          connection.connection.baseUrl
+        );
+        const repositories = code.repositories.filter(
+          repo =>
+            repo.provider === provider &&
+            repo.host === host &&
+            repositoryAllowed(connection.connection.org, repo.repository)
+        );
         if (!repositories.length)
           return {
             section: {
@@ -790,6 +805,8 @@ async function runRecipe(
       }
       case 'kubernetes': {
         if (!adapter?.kubernetes) return skipped('UNSUPPORTED', 'UNSUPPORTED', 'no workload read');
+        if (!isNamespace(query))
+          return skipped('UNRESOLVED', 'UNRESOLVED', 'needs a Kubernetes namespace');
         const result = await cached(key(windows.current), () =>
           adapter.kubernetes!(context, { namespace: query })
         );
@@ -898,9 +915,39 @@ interface WindowChange {
 /** What the window's changes say about code: commits and pull requests to diff, repositories, namespaces. */
 export interface CodeContext {
   refs: ChangeRef[];
-  repositories: Array<{ provider: ChangeRef['provider']; repository: string }>;
+  repositories: Array<{ provider: ChangeRef['provider']; host: string; repository: string }>;
   namespaces: string[];
 }
+
+/**
+ * The commit a deploy names when it links its run or environment instead: repository and sha on the same host
+ * (GitHub: owner/repo/commit/sha; GitLab: group/project/-/commit/sha).
+ */
+function commitUrlOf(
+  row: { url: string | null; version: string | null },
+  labels: Record<string, unknown>
+) {
+  if (!row.version || !SHA.test(row.version)) return null;
+  let origin = 'https://github.com';
+  try {
+    if (row.url) origin = new URL(row.url).origin;
+  } catch {
+    return null;
+  }
+  if (typeof labels.repository === 'string')
+    return `${origin}/${labels.repository}/commit/${row.version}`;
+  if (typeof labels.project === 'string')
+    return `${origin}/${labels.project}/-/commit/${row.version}`;
+  return null;
+}
+
+/** A Git or CI connection's org (if set) limits which repositories a change may point it at. */
+const repositoryAllowed = (org: string | null | undefined, repository: string) =>
+  !org ||
+  org
+    .split(',')
+    .map(entry => entry.trim().toLowerCase())
+    .some(entry => entry && repository.toLowerCase().startsWith(`${entry}/`));
 
 const SHA = /^[0-9a-f]{7,40}$/i;
 /** A Kubernetes namespace name (RFC 1123 label). */
@@ -922,7 +969,15 @@ async function windowChanges(
     },
     orderBy: { occurredAt: 'desc' },
     take: 10,
-    select: { summary: true, kind: true, occurredAt: true, url: true, version: true, labels: true },
+    select: {
+      serviceId: true,
+      summary: true,
+      kind: true,
+      occurredAt: true,
+      url: true,
+      version: true,
+      labels: true,
+    },
   });
   const refs = new Map<string, ChangeRef>();
   const repositories = new Map<string, CodeContext['repositories'][number]>();
@@ -931,27 +986,32 @@ async function windowChanges(
   for (const row of rows) {
     const labels =
       row.labels && typeof row.labels === 'object' ? (row.labels as Record<string, unknown>) : {};
-    const repository = typeof labels.repository === 'string' ? labels.repository : null;
     // A deploy webhook links its run or environment, not the commit: the repository and sha name the commit.
+    const built = commitUrlOf(row, labels);
     const ref =
-      (row.url ? parseChangeUrl(row.url) : null) ??
-      (repository && row.version && SHA.test(row.version)
-        ? parseChangeUrl(`https://github.com/${repository}/commit/${row.version}`)
-        : null);
-    if (ref) {
+      (row.url ? parseChangeUrl(row.url) : null) ?? (built ? parseChangeUrl(built) : null);
+    // Code, pipelines and namespaces are read only for this service's own changes: a workspace-wide change
+    // (no service) stays in the list but never points a connection at a repository or namespace.
+    if (ref && row.serviceId === request.serviceId) {
       refs.set(ref.url, ref);
-      repositories.set(`${ref.provider}:${ref.repository}`, {
+      repositories.set(`${ref.provider}:${ref.host}:${ref.repository}`, {
         provider: ref.provider,
+        host: ref.host,
         repository: ref.repository,
       });
     }
-    if (typeof labels.namespace === 'string' && isNamespace(labels.namespace))
+    if (
+      row.serviceId === request.serviceId &&
+      typeof labels.namespace === 'string' &&
+      isNamespace(labels.namespace)
+    )
       namespaces.add(labels.namespace);
     changes.push({
       summary: row.summary,
       kind: String(row.kind),
       occurredAt: row.occurredAt,
-      url: ref?.url ?? row.url ?? null,
+      // Only a parsed commit or pull request link is shown as a link; any other URL stays text.
+      url: ref?.url ?? null,
     });
   }
   return {
@@ -1084,6 +1144,8 @@ export async function collectEvidence(
       continue;
     }
     // The MCP bridge is chat-first: background reads only with a service token on the connection.
+    // MCP is read only through a binding's own recipes: nothing to report for an inferred one.
+    if (lane.connection.kind === 'MCP' && binding.id === null) continue;
     if (lane.connection.kind === 'MCP' && !lane.connection.credential.secret) {
       missing.push({
         reason: 'NOT_ALLOWED',

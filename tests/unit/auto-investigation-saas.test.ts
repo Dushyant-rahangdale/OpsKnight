@@ -52,6 +52,24 @@ describe('simple setup', () => {
     });
   });
 
+  it('keeps a daily cap and fields edited as code on its own rules', () => {
+    const edited = definitionSchema.parse({
+      ...quickSetupDefinition(QUICK_DEFAULTS, null),
+      budget: { dailyUsd: 5, monthlyUsd: 40 },
+    });
+    edited.rules[1]!.action.startDelaySeconds = 120;
+    edited.rules[1]!.action.delivery.template = 'Squire: {{headline}}';
+    const saved = definitionSchema.parse(
+      quickSetupDefinition({ ...QUICK_DEFAULTS, depth: 'EVIDENCE' }, edited)
+    );
+    expect(saved.budget).toEqual({ dailyUsd: 5 });
+    expect(saved.rules[1]!.action).toMatchObject({
+      depth: 'EVIDENCE',
+      startDelaySeconds: 120,
+      delivery: { template: 'Squire: {{headline}}', targets: ['WAR_ROOM', 'ALERT_THREAD'] },
+    });
+  });
+
   it('does not claim hand-written rules', () => {
     const custom = definitionSchema.parse({
       rules: [{ id: 'mine', label: 'Mine', match: {}, action: { depth: 'SUMMARY' } }],
@@ -197,6 +215,17 @@ describe('chat brief card', () => {
     expect(text).toContain(`${BASE}/incidents/inc_1?insights=why`);
     expect(text).not.toContain('fallback');
     expect(slack.blocks.some(block => block.type === 'header')).toBe(true);
+    // A conclusion can be rated from Slack; the value is only the incident id.
+    expect(text).toContain('squire_brief_helpful');
+    expect(text).toContain('"value":"inc_1"');
+
+    const evidenceOnly = renderSlackSquireUpdate(
+      { ...update, card: briefCard({ ...input, answer: null }) },
+      identity,
+      BASE,
+      true
+    );
+    expect(JSON.stringify(evidenceOnly.blocks)).not.toContain('squire_brief_helpful');
 
     const teams = JSON.stringify(renderTeamsSquireUpdate(update, identity, BASE));
     expect(teams).toContain('Release 42 broke payment calls');
