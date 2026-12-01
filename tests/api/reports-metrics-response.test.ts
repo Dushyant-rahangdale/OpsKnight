@@ -39,6 +39,14 @@ describe('GET /api/reports/metrics response contract', () => {
     mocks.serializeSlaMetrics.mockReturnValue({ mtta: 12, mttr: 34 });
   });
 
+  it('answers 400 to an unknown urgency or status instead of passing it on', async () => {
+    for (const query of ['urgency=CRITICAL', 'status=closed']) {
+      const response = await GET(new NextRequest(`http://localhost/api/reports/metrics?${query}`));
+      expect(response.status).toBe(400);
+    }
+    expect(mocks.calculateActorSLAMetrics).not.toHaveBeenCalled();
+  });
+
   it('keeps metrics directly under data while adding canonical response metadata', async () => {
     const response = await GET(
       new NextRequest('http://localhost/api/reports/metrics?window=7&serviceId=svc-1')
