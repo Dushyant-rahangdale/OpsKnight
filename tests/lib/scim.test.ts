@@ -106,14 +106,30 @@ describe('SCIM protocol helpers', () => {
 
   it('never rescues an invalid database credential with an environment token', async () => {
     process.env.SCIM_BEARER_TOKEN = 'a-secure-scim-token-with-at-least-32-characters';
-    vi.mocked(prisma.systemConfig.findUnique).mockResolvedValue({
-      value: { enabled: true, secretTokenHash: '0'.repeat(64) },
-    } as never);
-    expect(await isScimRequestAuthorized(`Bearer ${process.env.SCIM_BEARER_TOKEN}`)).toBe(false);
+    // The outage first: a refused token is then remembered for 5 s and never reaches PostgreSQL.
     vi.mocked(prisma.systemConfig.findUnique).mockRejectedValueOnce(
       new Error('database unavailable')
     );
     expect(await isScimRequestAuthorized(`Bearer ${process.env.SCIM_BEARER_TOKEN}`)).toBe(false);
+    vi.mocked(prisma.systemConfig.findUnique).mockResolvedValue({
+      value: { enabled: true, secretTokenHash: '0'.repeat(64) },
+    } as never);
+    expect(await isScimRequestAuthorized(`Bearer ${process.env.SCIM_BEARER_TOKEN}`)).toBe(false);
+  });
+
+  it('remembers a token the legacy lane refused, so repeats cost no database work', async () => {
+    const { authenticate } = await import('@/lib/scim/security/credentials');
+    process.env.SCIM_BEARER_TOKEN = 'legacy-environment-token-00000000000000000002';
+    vi.mocked(prisma.scimConnector.findUnique).mockResolvedValueOnce({
+      id: 'legacy',
+      enabled: true,
+      credentialAuthority: 'LEGACY',
+    } as never);
+    const token = `Bearer wrong-legacy-token-${Date.now()}-0000000000000000`;
+    const before = vi.mocked(prisma.scimCredential.findUnique).mock.calls.length;
+    expect(await authenticate(token)).toBeNull();
+    expect(await authenticate(token)).toBeNull();
+    expect(vi.mocked(prisma.scimCredential.findUnique).mock.calls.length - before).toBe(1);
   });
 
   it('reports active legacy authentication independently of another connector registry key', async () => {

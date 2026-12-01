@@ -46,6 +46,14 @@ function preauthenticate(authorization: string | null) {
       throw new ScimFailure(429, 'Credential admission limit exceeded. Retry in one minute.');
   } else localAdmission.set(key, { count: 1, until: now + 60000 });
 }
+/**
+ * A token that matched nothing is refused for 5 s without database work. This covers the legacy
+ * lane too: a seeded install has the legacy connector enabled until a registry credential exists.
+ */
+function rememberInvalid(invalidKey: string) {
+  if (invalidTokens.size >= 4096) invalidTokens.delete(invalidTokens.keys().next().value!);
+  invalidTokens.set(invalidKey, Date.now() + 5000);
+}
 function denied(connectorId: string, reason: string): null {
   recordAuthFailure(connectorId, reason);
   return null;
@@ -105,8 +113,7 @@ async function authenticateDatabase(
   }
   const legacy = await prisma.scimConnector.findUnique({ where: { id: 'legacy' } });
   if (!legacy?.enabled || legacy.credentialAuthority !== 'LEGACY') {
-    if (invalidTokens.size >= 4096) invalidTokens.delete(invalidTokens.keys().next().value!);
-    invalidTokens.set(invalidKey, Date.now() + 5000);
+    rememberInvalid(invalidKey);
     return denied('unknown', 'unknown_credential');
   }
   const record = await prisma.systemConfig.findUnique({ where: { key: 'scim_configuration' } });
@@ -117,12 +124,16 @@ async function authenticateDatabase(
       config.enabled !== true ||
       !config.secretTokenHash ||
       !matches(token, config.secretTokenHash)
-    )
+    ) {
+      rememberInvalid(invalidKey);
       return denied('legacy', 'invalid_database_token');
+    }
   } else {
     const env = process.env.SCIM_BEARER_TOKEN?.trim() ?? '';
-    if (env.length < 32 || !matches(token, hashToken(env)))
+    if (env.length < 32 || !matches(token, hashToken(env))) {
+      rememberInvalid(invalidKey);
       return denied('legacy', 'invalid_environment_token');
+    }
   }
   return { connectorId: 'legacy', credentialId: 'legacy', scopes: [...scopes] };
 }
