@@ -232,7 +232,7 @@ describe('Teams messages route: conversational bot', () => {
         headers: { 'content-type': 'application/json', authorization: 'Bearer t' },
         body: stream,
         duplex: 'half',
-      } as RequestInit & { duplex: 'half' })
+      } as ConstructorParameters<typeof NextRequest>[1])
     );
     expect(res.status).toBe(413);
   });
