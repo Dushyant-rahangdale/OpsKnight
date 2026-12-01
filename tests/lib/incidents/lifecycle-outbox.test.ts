@@ -94,6 +94,16 @@ describe('unified lifecycle delivery matrix', () => {
       getLifecycleSideEffects({ command: 'UNACKNOWLEDGE', source: 'CHATOPS', status: 'OPEN' })
     ).not.toContain('LIFECYCLE_WAR_ROOM_SYNC');
   });
+  it('a monitor acknowledging a suppressed incident notifies no responder', () => {
+    const effects = getLifecycleSideEffects({
+      command: 'ACKNOWLEDGE',
+      source: 'EVENT',
+      previousStatus: 'SUPPRESSED',
+      status: 'ACKNOWLEDGED',
+    });
+    expect(effects).not.toContain('LIFECYCLE_USER_NOTIFICATION');
+    expect(effects).toEqual(expect.arrayContaining(['LIFECYCLE_STATUS_PAGE', 'LIFECYCLE_WEBHOOK']));
+  });
   it.each(['SNOOZED', 'SUPPRESSED'] as const)(
     '%s refreshes the chat cards without paging anyone',
     status => {
