@@ -710,6 +710,7 @@ export default async function ScheduleDetailPage({
           {...overrideListProps}
           overrides={historyOverrides}
           status="COMPLETED"
+          emptyTitle="No past overrides"
           emptyMessage="No completed overrides."
         />
         {historyTotalPages > 1 && (

@@ -53,3 +53,19 @@ describe('OverrideList confirmation toast', () => {
     await waitFor(() => expect(mocks.success).toHaveBeenCalledWith('Override deleted successfully.'));
   });
 });
+
+it('uses the caller-supplied empty-state title for the past list', () => {
+  render(
+    <OverrideList
+      overrides={[]}
+      scheduleId="sched-1"
+      canDeleteOverride={false}
+      deleteOverride={vi.fn()}
+      timeZone="UTC"
+      status="COMPLETED"
+      emptyTitle="No past overrides"
+      emptyMessage="No completed overrides."
+    />
+  );
+  expect(screen.getByText('No past overrides')).toBeInTheDocument();
+});
