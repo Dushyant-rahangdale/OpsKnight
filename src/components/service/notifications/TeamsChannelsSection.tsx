@@ -160,10 +160,16 @@ export default function TeamsChannelsSection({
   const unlinkDestination = async (dest: TeamsDestination) => {
     setTeamsLinking(true);
     try {
-      await fetch(
+      const res = await fetch(
         `/api/microsoft-teams/destinations?serviceId=${encodeURIComponent(serviceId)}&destinationId=${encodeURIComponent(dest.id)}`,
         { method: 'DELETE' }
       );
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(
+          typeof data?.error === 'string' ? data.error : 'Failed to unlink the Teams channel.'
+        );
+      }
       await reloadDestinations();
       setTeamsLinkResult({ status: 'success', message: 'Teams channel unlinked.' });
     } catch (e) {
