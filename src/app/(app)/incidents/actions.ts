@@ -434,7 +434,7 @@ export async function getIncidentCreationContext() {
       select: { id: true, name: true, email: true, avatarUrl: true },
       orderBy: { name: 'asc' },
     }),
-    prisma.customField.findMany({ orderBy: { order: 'asc' } }),
+    prisma.customField.findMany({ orderBy: [{ order: 'asc' }, { id: 'asc' }] }),
     prisma.team.findMany({ where: teamScope, orderBy: { name: 'asc' } }),
     getAllTemplates(permissions.id, isAdministratorRole(permissions.role)),
   ]);

@@ -164,7 +164,7 @@ async function validateCustomFields(
     suppliedMap.set(fieldId, entry.value);
   }
 
-  const fields = await tx.customField.findMany({ orderBy: { order: 'asc' } });
+  const fields = await tx.customField.findMany({ orderBy: [{ order: 'asc' }, { id: 'asc' }] });
   const knownIds = new Set(fields.map(field => field.id));
   const invalidIds = [...suppliedMap.keys()].filter(fieldId => !knownIds.has(fieldId));
   if (invalidIds.length > 0) {
