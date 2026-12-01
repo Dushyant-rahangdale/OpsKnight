@@ -174,7 +174,9 @@ export default async function RunbookHealthPage() {
       title: `${circuits} ${circuits === 1 ? 'Service' : 'Services'} at Circuit Threshold`,
       description:
         'Several runs on these services failed or timed out within 15 minutes. New automatic write runbooks there are blocked until the failures age out; manual runs can still start.',
-      actionHref: '/runbooks/executions?status=FAILED',
+      actionHref: health.circuitServiceId
+        ? `/runbooks/executions?service=${encodeURIComponent(health.circuitServiceId)}`
+        : '/runbooks/executions?status=FAILED',
       actionLabel: 'Inspect Failures',
     });
   }

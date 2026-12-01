@@ -283,6 +283,22 @@ describe('Runbook Presentation Summaries', () => {
     expect(summary.successRate).toEqual({ total: 20, percent: 90 });
   });
 
+  it('getRunbookHealthSummary names the service when exactly one circuit is tripped', async () => {
+    mockPrisma.$queryRaw.mockImplementation(async (strings: unknown) => {
+      const sql = Array.isArray(strings) ? strings.join(' ') : String(strings);
+      if (sql.includes('SELECT NOW()')) return [{ now: dbNow }];
+      if (sql.includes('RunbookAgent')) return [{ enrolled: 0, unhealthy: 0 }];
+      if (sql.includes('tripped')) return [{ count: 1, serviceId: 'svc-1' }];
+      return [{ count: 0 }];
+    });
+    mockPrisma.runbookStepAttempt.count.mockResolvedValueOnce(0).mockResolvedValueOnce(0);
+    mockPrisma.runbookStepAttempt.findFirst.mockResolvedValueOnce(null);
+
+    const health = await getRunbookHealthSummary();
+    expect(health.circuits).toBe(1);
+    expect(health.circuitServiceId).toBe('svc-1');
+  });
+
   it('getRunbookHealthSummary evaluates DEGRADED when unhealthy agents exist', async () => {
     const mockFleet = {
       enrolled: 5,
