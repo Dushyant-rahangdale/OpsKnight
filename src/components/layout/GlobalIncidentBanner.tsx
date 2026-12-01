@@ -7,7 +7,7 @@ import { ArrowRight, ChevronLeft, ChevronRight, X, Clock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useIncidentAlert, AUTO_DISMISS_TIMEOUT_MS } from '@/contexts/IncidentAlertContext';
 
-function formatElapsed(dateInput: string | Date): string {
+export function formatElapsed(dateInput: string | Date): string {
   const date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
   const now = Date.now();
   const diffMs = Math.max(0, now - date.getTime());
@@ -17,7 +17,8 @@ function formatElapsed(dateInput: string | Date): string {
   if (diffMins < 60) return `${diffMins}m`;
   const diffHours = Math.floor(diffMins / 60);
   const remMins = diffMins % 60;
-  return `${diffHours}h ${remMins}m`;
+  if (diffHours < 24) return `${diffHours}h ${remMins}m`;
+  return `${Math.floor(diffHours / 24)}d ${diffHours % 24}h`;
 }
 
 export default function GlobalIncidentBanner() {

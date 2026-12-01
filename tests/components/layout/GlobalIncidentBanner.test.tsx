@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
-import GlobalIncidentBanner from '@/components/layout/GlobalIncidentBanner';
+import GlobalIncidentBanner, { formatElapsed } from '@/components/layout/GlobalIncidentBanner';
 import type { CriticalIncidentSummary } from '@/contexts/IncidentAlertContext';
 
 const mockContextValue = {
@@ -229,5 +229,10 @@ describe('GlobalIncidentBanner', () => {
     // Should have amber styling
     const aside = screen.getByRole('complementary');
     expect(aside.className).toContain('bg-amber-600');
+  });
+  it('shows days once an incident is older than a day', () => {
+    const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+    expect(formatElapsed(ago(72 * 3_600_000 + 5 * 60_000))).toBe('3d 0h');
+    expect(formatElapsed(ago(5 * 3_600_000 + 7 * 60_000))).toBe('5h 7m');
   });
 });
