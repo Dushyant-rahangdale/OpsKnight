@@ -9,6 +9,7 @@ import {
   type Capability,
 } from '@/lib/authorization';
 import { logAudit } from '@/lib/audit';
+import { logger } from '@/lib/logger';
 import { createInAppNotifications } from '@/lib/in-app-notifications';
 import { formatDateTime } from '@/lib/timezone';
 import { createScheduleOverrideMutation } from '@/lib/schedules/mutations';
@@ -485,31 +486,40 @@ export async function expireScheduleCoverRequests(now: Date = new Date()): Promi
   let expired = 0;
   // One small transaction per request, so a race with an accept retries only that row.
   for (const request of due) {
-    const changed = await runSerializableTransaction(async tx => {
-      const updated = await tx.onCallCoverRequest.updateMany({
-        where: { id: request.id, status: 'REQUESTED' },
-        data: { status: 'EXPIRED', respondedAt: now },
+    let changed = false;
+    try {
+      changed = await runSerializableTransaction(async tx => {
+        const updated = await tx.onCallCoverRequest.updateMany({
+          where: { id: request.id, status: 'REQUESTED' },
+          data: { status: 'EXPIRED', respondedAt: now },
+        });
+        if (updated.count !== 1) return false;
+        await logAudit(
+          {
+            action: 'schedule.cover.expired',
+            entityType: 'SCHEDULE',
+            entityId: request.scheduleId,
+            details: { requestId: request.id, requesterId: request.requesterId },
+          },
+          tx
+        );
+        await notify(
+          tx,
+          request,
+          'expired',
+          [request.requesterId],
+          'Cover request expired',
+          `No one accepted your cover request on ${request.schedule.name} (${rangeText(request)}). You are still on call.`
+        );
+        return true;
       });
-      if (updated.count !== 1) return false;
-      await logAudit(
-        {
-          action: 'schedule.cover.expired',
-          entityType: 'SCHEDULE',
-          entityId: request.scheduleId,
-          details: { requestId: request.id, requesterId: request.requesterId },
-        },
-        tx
-      );
-      await notify(
-        tx,
-        request,
-        'expired',
-        [request.requesterId],
-        'Cover request expired',
-        `No one accepted your cover request on ${request.schedule.name} (${rangeText(request)}). You are still on call.`
-      );
-      return true;
-    });
+    } catch (error) {
+      // One bad row must not stop the rest of the batch; it is retried next tick.
+      logger.warn('[CoverRequests] Failed to expire a cover request', {
+        requestId: request.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
     if (changed) expired += 1;
   }
   return expired;

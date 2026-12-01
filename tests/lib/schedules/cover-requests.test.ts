@@ -444,4 +444,18 @@ describe('expireScheduleCoverRequests', () => {
     expect(h.notify).toHaveBeenCalledTimes(1);
     expect(recipientsOf()).toEqual(['alice']);
   });
+
+  it('keeps expiring the rest of the batch when one row fails', async () => {
+    h.tx.onCallCoverRequest.findMany.mockResolvedValue([
+      stored({ id: 'req-bad' }),
+      stored({ id: 'req-good' }),
+    ]);
+    h.tx.onCallCoverRequest.updateMany
+      .mockRejectedValueOnce(new Error('deadlock'))
+      .mockResolvedValueOnce({ count: 1 });
+
+    expect(await expireScheduleCoverRequests(now)).toBe(1);
+    expect(h.tx.onCallCoverRequest.updateMany).toHaveBeenCalledTimes(2);
+    expect(h.notify).toHaveBeenCalledTimes(1);
+  });
 });
