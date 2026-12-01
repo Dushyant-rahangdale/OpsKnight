@@ -20,6 +20,9 @@ import type { NotificationChannel } from '@/lib/notifications';
 
 export const MAX_NOTIFICATION_RULES_PER_URGENCY = 10;
 export const MAX_NOTIFICATION_RULE_DELAY_MINUTES = 60;
+/** Anti-flood bounds: per urgency, a channel is used at most twice, and its steps sit this far apart. */
+export const MAX_NOTIFICATION_RULE_STEPS_PER_CHANNEL = 2;
+export const MIN_NOTIFICATION_RULE_CHANNEL_GAP_MINUTES = 2;
 /** Personal channels a rule can use. SLACK is the opt-in personal Slack DM. */
 export const NOTIFICATION_RULE_CHANNELS = [
   'PUSH',
@@ -44,17 +47,29 @@ const ruleList = z
   .array(ruleStep)
   .max(MAX_NOTIFICATION_RULES_PER_URGENCY)
   .superRefine((steps, ctx) => {
-    const seen = new Set<string>();
+    const byChannel = new Map<string, Array<{ delay: number; index: number }>>();
     steps.forEach((step, index) => {
-      const key = `${step.channel}:${step.delayMinutes}`;
-      if (seen.has(key))
+      const list = byChannel.get(step.channel) ?? [];
+      list.push({ delay: step.delayMinutes, index });
+      byChannel.set(step.channel, list);
+    });
+    for (const [channel, list] of byChannel) {
+      if (list.length > MAX_NOTIFICATION_RULE_STEPS_PER_CHANNEL) {
         ctx.addIssue({
           code: 'custom',
-          path: [index],
-          message: `${step.channel} after ${step.delayMinutes} minutes is listed twice.`,
+          path: [list[MAX_NOTIFICATION_RULE_STEPS_PER_CHANNEL].index],
+          message: `${channel} can be used at most ${MAX_NOTIFICATION_RULE_STEPS_PER_CHANNEL} times per urgency.`,
         });
-      seen.add(key);
-    });
+        continue;
+      }
+      const [first, second] = [...list].sort((a, b) => a.delay - b.delay);
+      if (second && second.delay - first.delay < MIN_NOTIFICATION_RULE_CHANNEL_GAP_MINUTES)
+        ctx.addIssue({
+          code: 'custom',
+          path: [second.index],
+          message: `Two ${channel} steps must be at least ${MIN_NOTIFICATION_RULE_CHANNEL_GAP_MINUTES} minutes apart.`,
+        });
+    }
   });
 
 export const notificationRulesInput = z.object({ high: ruleList, low: ruleList }).strict();

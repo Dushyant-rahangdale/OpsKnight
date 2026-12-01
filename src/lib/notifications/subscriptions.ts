@@ -30,6 +30,8 @@ export const MAX_SERVICE_SUBSCRIPTIONS = 20;
 /** Bounded fan-out: at most this many service subscribers are notified per incident event. */
 export const MAX_SUBSCRIBERS_PER_EVENT = 100;
 const SUBSCRIBER_CONCURRENCY = 5;
+/** Candidate pages read while looking for readable subscribers (dropped non-readers free up the cap). */
+const MAX_SUBSCRIBER_PAGES = 5;
 
 const events = z.array(z.enum(SUBSCRIPTION_EVENTS)).max(SUBSCRIPTION_EVENTS.length);
 const channels = z.array(z.enum(SUBSCRIPTION_CHANNELS)).max(SUBSCRIPTION_CHANNELS.length);
@@ -316,40 +318,56 @@ export async function notifyIncidentSubscribers(input: {
     for (const userId of await pagedResponderIds(incident, input.pagedStepIndex ?? 0))
       excluded.add(userId);
   }
-  const rows = await prisma.userIncidentSubscription.findMany({
-    where: {
-      scope: 'SERVICE',
-      serviceId: incident.serviceId,
-      events: { has: input.event },
-      // The urgency filter runs in SQL so the bounded page is all real matches.
-      OR: [{ urgencies: { isEmpty: true } }, { urgencies: { has: incident.urgency } }],
-      ...(excluded.size ? { userId: { notIn: [...excluded] } } : {}),
-      user: {
-        status: 'ACTIVE',
-        // Also anyone with a page row already (the legacy fan-out has no policy level).
-        ...(input.event === 'TRIGGERED'
-          ? { notifications: { none: { incidentId: incident.id, eventType: 'triggered' } } }
-          : {}),
-      },
+  const where = {
+    scope: 'SERVICE',
+    serviceId: incident.serviceId,
+    events: { has: input.event },
+    // The urgency filter runs in SQL so the bounded page is all real matches.
+    OR: [{ urgencies: { isEmpty: true } }, { urgencies: { has: incident.urgency } }],
+    ...(excluded.size ? { userId: { notIn: [...excluded] } } : {}),
+    user: {
+      status: 'ACTIVE',
+      // Also anyone with a page row already (the legacy fan-out has no policy level).
+      ...(input.event === 'TRIGGERED'
+        ? { notifications: { none: { incidentId: incident.id, eventType: 'triggered' } } }
+        : {}),
     },
-    orderBy: { createdAt: 'asc' },
-    take: MAX_SUBSCRIBERS_PER_EVENT,
-    select: { userId: true, urgencies: true, events: true, channels: true },
-  });
-  if (rows.length === 0) return 0;
+  } satisfies Prisma.UserIncidentSubscriptionWhereInput;
 
-  const allowed: typeof rows = [];
-  for (let i = 0; i < rows.length; i += SUBSCRIBER_CONCURRENCY) {
-    const batch = rows.slice(i, i + SUBSCRIBER_CONCURRENCY);
-    const readable = await Promise.all(
-      batch.map(async row =>
-        (await userMayActOnIncident(row.userId, incident.id, AUTHORIZATION_ACTIONS.INCIDENT_READ))
-          ? row
-          : null
-      )
-    );
-    for (const row of readable) if (row) allowed.push(row);
+  // Subscribers who can no longer read the incident are dropped, so page on until the cap is filled
+  // with readers (bounded: a few pages, never the whole table).
+  const select = { id: true, userId: true, urgencies: true, events: true, channels: true } as const;
+  type Row = Prisma.UserIncidentSubscriptionGetPayload<{ select: typeof select }>;
+  const allowed: Row[] = [];
+  let cursor: string | undefined;
+  let capped = false;
+  for (let page = 0; page < MAX_SUBSCRIBER_PAGES; page += 1) {
+    const rows: Row[] = await prisma.userIncidentSubscription.findMany({
+      where,
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: MAX_SUBSCRIBERS_PER_EVENT,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      select,
+    });
+    for (let i = 0; i < rows.length; i += SUBSCRIBER_CONCURRENCY) {
+      const batch = rows.slice(i, i + SUBSCRIBER_CONCURRENCY);
+      const readable = await Promise.all(
+        batch.map(async row =>
+          (await userMayActOnIncident(row.userId, incident.id, AUTHORIZATION_ACTIONS.INCIDENT_READ))
+            ? row
+            : null
+        )
+      );
+      for (const row of readable) if (row) allowed.push(row);
+    }
+    if (rows.length < MAX_SUBSCRIBERS_PER_EVENT) break;
+    if (allowed.length >= MAX_SUBSCRIBERS_PER_EVENT || page === MAX_SUBSCRIBER_PAGES - 1) {
+      capped = true;
+      break;
+    }
+    cursor = rows.at(-1)?.id;
   }
+  allowed.splice(MAX_SUBSCRIBERS_PER_EVENT);
   if (allowed.length === 0) return 0;
 
   const eventAt = input.event === 'TRIGGERED' ? incident.createdAt : (input.eventAt ?? new Date());
@@ -431,10 +449,11 @@ export async function notifyIncidentSubscribers(input: {
       );
     }
   }
-  if (rows.length === MAX_SUBSCRIBERS_PER_EVENT)
+  if (capped)
     logger.warn('subscriptions.fanout_capped', {
       incidentId: incident.id,
       cap: MAX_SUBSCRIBERS_PER_EVENT,
+      notified: allowed.length,
     });
   return allowed.length;
 }

@@ -59,7 +59,9 @@ urgency**.
    and a phone call at 3, limited to channels you can receive on. The
    recommended low-urgency list is email at 0.
 3. Pick a channel and a delay (0 to 60 minutes) for each step. Use the arrows to
-   reorder and the bin to remove. Each list holds up to 10 steps.
+   reorder and the bin to remove. Each list holds up to 10 steps, uses a
+   channel at most twice, and puts two steps on the same channel at least 2
+   minutes apart.
 4. Select **Save rules**.
 
 Only channels that are enabled, configured by an administrator and working for
@@ -140,12 +142,12 @@ incident page, checks that you may still act on that incident, refuses a stale
 action when the incident has already moved, records the action once in the
 timeline and audit log, and ignores a repeated reply or click.
 
-| Where | How | Can resolve |
-| --- | --- | --- |
-| Push notification | **Acknowledge** button on the notification | No |
-| SMS (Twilio) | Reply `4` to acknowledge or `6` to resolve, followed by the 6-digit code from the page (`4 042117`) | Yes |
-| Phone call | Press `1` during the call | No |
-| Email | **Acknowledge** or **Resolve** link under the main button | Yes |
+| Where             | How                                                                                                 | Can resolve |
+| ----------------- | --------------------------------------------------------------------------------------------------- | ----------- |
+| Push notification | **Acknowledge** button on the notification                                                          | No          |
+| SMS (Twilio)      | Reply `4` to acknowledge or `6` to resolve, followed by the 6-digit code from the page (`4 042117`) | Yes         |
+| Phone call        | Press `1` during the call                                                                           | No          |
+| Email             | **Acknowledge** or **Resolve** link under the main button                                           | Yes         |
 
 - **SMS:** a page through Twilio looks like this:
 
@@ -175,6 +177,7 @@ timeline and audit log, and ignores a repeated reply or click.
   **A message comes in** webhook to
   `https://<your-host>/api/webhooks/notifications/twilio/sms` (HTTP POST);
   OpsKnight rejects requests without a valid Twilio signature.
+
 - **Email:** the link opens a confirmation page and only the button on that page
   changes the incident, so mail scanners that open links do nothing. Each link
   works once and expires after one hour.

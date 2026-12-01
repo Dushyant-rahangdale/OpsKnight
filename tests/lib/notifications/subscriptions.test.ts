@@ -264,6 +264,31 @@ describe('notifyIncidentSubscribers', () => {
     );
   });
 
+  it('pages past subscribers who cannot read the incident to fill the cap, within a bound', async () => {
+    const page = (prefix: string, count = 100) =>
+      Array.from({ length: count }, (_, i) => ({
+        ...subscriber(`${prefix}${i}`),
+        id: `${prefix}${i}`,
+      }));
+    // First page: nobody may read. Second page: everyone may.
+    mocks.tx.userIncidentSubscription.findMany
+      .mockResolvedValueOnce(page('hidden-'))
+      .mockResolvedValueOnce(page('ok-', 30));
+    mocks.userMayActOnIncident.mockImplementation(async (userId: string) =>
+      userId.startsWith('ok-')
+    );
+
+    expect(await notifyIncidentSubscribers({ incidentId: 'inc-1', event: 'TRIGGERED' })).toBe(30);
+    const calls = mocks.tx.userIncidentSubscription.findMany.mock.calls;
+    expect(calls).toHaveLength(2);
+    expect(calls[1][0]).toMatchObject({ cursor: { id: 'hidden-99' }, skip: 1 });
+
+    // Every page full of non-readers: stops after five pages.
+    mocks.tx.userIncidentSubscription.findMany.mockReset().mockResolvedValue(page('hidden-'));
+    expect(await notifyIncidentSubscribers({ incidentId: 'inc-1', event: 'TRIGGERED' })).toBe(0);
+    expect(mocks.tx.userIncidentSubscription.findMany).toHaveBeenCalledTimes(5);
+  });
+
   it('sends only chosen, reachable non-paging channels, never as a triggered page', async () => {
     mocks.tx.userIncidentSubscription.findMany.mockResolvedValue([
       subscriber('a', { channels: ['EMAIL', 'SLACK'] }),

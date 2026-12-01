@@ -100,6 +100,9 @@ export interface EscalationNotificationPlan {
    * resolution revokes it.
    */
   responderPage?: boolean;
+  /** A responder page's incident status and instant: delayed rule steps stop only if it changes after. */
+  statusAtPage?: string;
+  pagedAt?: Date;
   /** In-app title override; pages default to the responder page title. */
   inAppTitle?: string;
   /** Who owned the incident when paged; a delayed rule step stops if ownership moves elsewhere. */
@@ -439,7 +442,13 @@ export async function materializeEscalationNotificationIntents(
           eventAt: plan.eventAt.toISOString(),
           escalationGeneration: plan.generation,
           escalationStep: plan.stepIndex,
-          ...(plan.responderPage ? { responderPage: true } : {}),
+          ...(plan.responderPage
+            ? {
+                responderPage: true,
+                ...(plan.statusAtPage ? { statusAtPage: plan.statusAtPage } : {}),
+                ...(plan.pagedAt ? { pagedAt: plan.pagedAt.toISOString() } : {}),
+              }
+            : {}),
           durableMessage: plan.durableMessage,
           ...(intent.providerKey ? { providerKey: intent.providerKey } : {}),
           ...(intent.ruleDelayMinutes

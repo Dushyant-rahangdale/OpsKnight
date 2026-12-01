@@ -1513,6 +1513,42 @@ describe('triggeredPageRevocation', () => {
     expect(triggeredPageRevocation(delayed, open)).toBeNull();
   });
 
+  it('keeps the delayed steps of a page sent on an acknowledged incident until it moves on', () => {
+    const pagedAt = '2026-12-01T10:00:00.000Z';
+    const onAck = {
+      responderPage: true,
+      ruleDelayMinutes: 5,
+      statusAtPage: 'ACKNOWLEDGED',
+      pagedAt,
+    };
+    const ackedBefore = {
+      status: 'ACKNOWLEDGED',
+      escalationGeneration: 3,
+      acknowledgedAt: new Date('2026-12-01T09:55:00.000Z'),
+    };
+    expect(triggeredPageRevocation(onAck, ackedBefore)).toBeNull();
+    // Unacknowledged then acknowledged again after the page: someone acted.
+    expect(
+      triggeredPageRevocation(onAck, {
+        ...ackedBefore,
+        acknowledgedAt: new Date('2026-12-01T10:02:00.000Z'),
+      })
+    ).toBe('Incident was acknowledged after the page');
+    expect(triggeredPageRevocation(onAck, { status: 'SNOOZED', escalationGeneration: 3 })).toBe(
+      'Incident is now SNOOZED'
+    );
+    expect(triggeredPageRevocation(onAck, { status: 'RESOLVED', escalationGeneration: 3 })).toBe(
+      'Incident is now RESOLVED'
+    );
+    // Paged on OPEN, then acknowledged: revoked.
+    expect(
+      triggeredPageRevocation(
+        { ...onAck, statusAtPage: 'OPEN' },
+        { ...ackedBefore, acknowledgedAt: new Date('2026-12-01T10:02:00.000Z') }
+      )
+    ).toBe('Incident is now ACKNOWLEDGED');
+  });
+
   it('revokes a policy page when the incident leaves OPEN or its generation moves on', () => {
     expect(
       triggeredPageRevocation(

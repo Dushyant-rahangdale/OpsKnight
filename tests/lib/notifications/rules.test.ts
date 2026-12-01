@@ -36,6 +36,7 @@ describe('notification rule validation', () => {
         high: [
           { channel: 'PUSH', delayMinutes: 0 },
           { channel: 'VOICE', delayMinutes: 60 },
+          { channel: 'PUSH', delayMinutes: 2 },
         ],
         low: [],
       }).success
@@ -54,6 +55,18 @@ describe('notification rule validation', () => {
           { channel: 'SMS', delayMinutes: 2 },
           { channel: 'SMS', delayMinutes: 2 },
         ],
+        low: [],
+      },
+      // Same channel closer than 2 minutes, or a third time.
+      {
+        high: [
+          { channel: 'VOICE', delayMinutes: 5 },
+          { channel: 'VOICE', delayMinutes: 4 },
+        ],
+        low: [],
+      },
+      {
+        high: [0, 5, 10].map(delayMinutes => ({ channel: 'SMS', delayMinutes })),
         low: [],
       },
       { high: [] },

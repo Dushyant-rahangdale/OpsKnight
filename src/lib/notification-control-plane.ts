@@ -130,6 +130,9 @@ export type CentralNotificationPayload =
       escalationStep?: number;
       /** A hand-paged responder: only resolution supersedes it (see escalation/notification-intents). */
       responderPage?: boolean;
+      /** Responder pages: the incident status and instant when paged. */
+      statusAtPage?: string;
+      pagedAt?: string;
       durableMessage: string;
       providerKey?: string;
       emailRoute?: string[];
@@ -1778,15 +1781,33 @@ function isLifecycleEventType(
  * policy page is valid only while the incident is OPEN in the generation that queued it.
  */
 export function triggeredPageRevocation(
-  page: { responderPage?: boolean; escalationGeneration?: number | null; ruleDelayMinutes?: number },
-  incident: { status: string; escalationGeneration: number }
+  page: {
+    responderPage?: boolean;
+    escalationGeneration?: number | null;
+    ruleDelayMinutes?: number;
+    statusAtPage?: string;
+    pagedAt?: string;
+  },
+  incident: { status: string; escalationGeneration: number; acknowledgedAt?: Date | null }
 ): string | null {
   if (page.responderPage) {
+    if (incident.status === 'RESOLVED') return 'Incident is now RESOLVED';
     // The page itself survives an acknowledgement; a later personal-rule step (call me after 5 min)
-    // stops once someone has acknowledged, snoozed or suppressed it.
-    if (page.ruleDelayMinutes && incident.status !== 'OPEN')
-      return `Incident is now ${incident.status}`;
-    return incident.status === 'RESOLVED' ? 'Incident is now RESOLVED' : null;
+    // stops once the incident moved on after the page: a page sent while it was already
+    // acknowledged keeps its steps until someone acts again. Pages from before statusAtPage
+    // existed were sent on OPEN incidents.
+    if (!page.ruleDelayMinutes) return null;
+    const statusAtPage = page.statusAtPage ?? 'OPEN';
+    if (incident.status !== statusAtPage) return `Incident is now ${incident.status}`;
+    const pagedAt = page.pagedAt ? Date.parse(page.pagedAt) : NaN;
+    if (
+      incident.status === 'ACKNOWLEDGED' &&
+      incident.acknowledgedAt &&
+      Number.isFinite(pagedAt) &&
+      incident.acknowledgedAt.getTime() > pagedAt
+    )
+      return 'Incident was acknowledged after the page';
+    return null;
   }
   if (incident.status !== 'OPEN') return `Incident is now ${incident.status}`;
   if (

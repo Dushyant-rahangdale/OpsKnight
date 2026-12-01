@@ -227,7 +227,8 @@ export default function NotificationRulesForm({ view }: { view: NotificationRule
         </div>
         <p className="text-xs text-muted-foreground">
           Steps only use channels that are enabled and working above. Use the test buttons there to
-          check each one. If a channel fails permanently, the next step is sent straight away.
+          check each one. If a channel fails permanently, the next step is sent straight away. Each
+          list uses a channel at most twice, with at least 2 minutes between its two steps.
         </p>
       </div>
     </SettingsSection>
