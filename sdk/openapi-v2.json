@@ -39312,6 +39312,17 @@
               "type": "string",
               "minLength": 1
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Makes retries safe. A replay returns the original result with `Idempotency-Replayed: true`. Keys are scoped to the credential and operation and retained for 7 days; reusing a key with a different body returns 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
           }
         ],
         "requestBody": {
@@ -39389,6 +39400,9 @@
           "404": {
             "$ref": "#/components/responses/ProblemError"
           },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
           "413": {
             "$ref": "#/components/responses/ProblemError"
           },
@@ -39400,7 +39414,9 @@
           }
         },
         "operationId": "declareMajorIncident",
-        "x-required-scope": "incidents:write"
+        "x-required-scope": "incidents:write",
+        "x-idempotency": "required",
+        "x-concurrency": "none"
       },
       "delete": {
         "tags": ["Incidents"],
@@ -39414,6 +39430,17 @@
             "schema": {
               "type": "string",
               "minLength": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Makes retries safe. A replay returns the original result with `Idempotency-Replayed: true`. Keys are scoped to the credential and operation and retained for 7 days; reusing a key with a different body returns 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
             }
           }
         ],
@@ -39473,6 +39500,9 @@
           "404": {
             "$ref": "#/components/responses/ProblemError"
           },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
           "413": {
             "$ref": "#/components/responses/ProblemError"
           },
@@ -39484,7 +39514,9 @@
           }
         },
         "operationId": "standDownMajorIncident",
-        "x-required-scope": "incidents:write"
+        "x-required-scope": "incidents:write",
+        "x-idempotency": "required",
+        "x-concurrency": "none"
       }
     },
     "/business-services": {

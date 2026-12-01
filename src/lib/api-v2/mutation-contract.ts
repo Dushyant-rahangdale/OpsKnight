@@ -901,6 +901,18 @@ export const V2_MUTATION_CONTRACT: Record<string, MutationContract> = {
     concurrency: 'none',
     rationale: 'Removal and position normalization are atomic.',
   },
+  'POST /api/v2/incidents/[id]/major': {
+    idempotency: 'required',
+    concurrency: 'none',
+    rationale:
+      'Declaring is fenced on the current major state; the incident update, commander role, timeline, audit and notification outbox commit with the replay record.',
+  },
+  'DELETE /api/v2/incidents/[id]/major': {
+    idempotency: 'required',
+    concurrency: 'none',
+    rationale:
+      'Standing down a non-major incident is a no-op; the change, timeline and audit commit with the replay record.',
+  },
   'POST /api/v2/incidents/[id]/reopen': {
     idempotency: 'required',
     concurrency: 'none',

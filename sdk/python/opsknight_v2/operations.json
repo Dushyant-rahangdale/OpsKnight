@@ -1843,16 +1843,16 @@
     "method": "POST",
     "path": "/incidents/{id}/major",
     "kind": "item",
-    "idempotency": null,
-    "requiredHeaders": [],
+    "idempotency": "required",
+    "requiredHeaders": ["Idempotency-Key"],
     "bodyRequired": true
   },
   "standDownMajorIncident": {
     "method": "DELETE",
     "path": "/incidents/{id}/major",
     "kind": "item",
-    "idempotency": null,
-    "requiredHeaders": [],
+    "idempotency": "required",
+    "requiredHeaders": ["Idempotency-Key"],
     "bodyRequired": false
   },
   "listIncidentTags": {

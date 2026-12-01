@@ -4570,8 +4570,12 @@ export interface OperationRequests {
     params: { id: string; roleKey: 'COMMANDER' | 'OPS_LEAD' | 'COMMS_LEAD' | 'SCRIBE' };
     headers: { 'Idempotency-Key': string };
   };
-  declareMajorIncident: { params: { id: string }; body: { commanderUserId?: string } };
-  standDownMajorIncident: { params: { id: string } };
+  declareMajorIncident: {
+    params: { id: string };
+    headers: { 'Idempotency-Key': string };
+    body: { commanderUserId?: string };
+  };
+  standDownMajorIncident: { params: { id: string }; headers: { 'Idempotency-Key': string } };
   listIncidentTags: { params: { id: string }; query?: { limit?: number; cursor?: string } };
   listIncidentCustomFields: { params: { id: string }; query?: { limit?: number; cursor?: string } };
   listIncidentTemplates: { query?: { limit?: number; cursor?: string } };
@@ -9164,16 +9168,16 @@ export const OPERATIONS = {
     method: 'POST',
     path: '/incidents/{id}/major',
     kind: 'item',
-    idempotency: null,
-    requiredHeaders: [],
+    idempotency: 'required',
+    requiredHeaders: ['Idempotency-Key'],
     bodyRequired: true,
   },
   standDownMajorIncident: {
     method: 'DELETE',
     path: '/incidents/{id}/major',
     kind: 'item',
-    idempotency: null,
-    requiredHeaders: [],
+    idempotency: 'required',
+    requiredHeaders: ['Idempotency-Key'],
     bodyRequired: false,
   },
   listIncidentTags: {

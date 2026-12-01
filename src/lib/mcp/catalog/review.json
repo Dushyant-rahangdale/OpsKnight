@@ -4094,7 +4094,7 @@
     "evidence": "tests/integration/incident-major.test.ts",
     "actions": ["incident.manage"],
     "routeSha256": "a09e07b81cd57fdd72556b4f064f4e74f45b616a0fd67d51ceb3b2ca8bedf60b",
-    "contractSha256": "f150673e53a2e739cc0ffcb9cdcbb09206d51c49eee52e3fb274cab753d51412"
+    "contractSha256": "5affc26562f259ae5dfe8756ed55c7f172b297f0b51a8e07ca1a292e924d822b"
   },
   "standDownMajorIncident": {
     "status": "DISCOVERABLE",
@@ -4105,7 +4105,7 @@
     "evidence": "tests/integration/incident-major.test.ts",
     "actions": ["incident.manage"],
     "routeSha256": "a09e07b81cd57fdd72556b4f064f4e74f45b616a0fd67d51ceb3b2ca8bedf60b",
-    "contractSha256": "660d8308aee98af956347352fd5ffa4ad0c740258a837b688ecc8b564dca6950"
+    "contractSha256": "bdf434c361183b4f4c950cd110a1aeb0bcc7009e9fca42a886eacff6c831b695"
   },
   "listBusinessServices": {
     "status": "CURATED",
