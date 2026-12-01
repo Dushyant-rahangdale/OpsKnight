@@ -118,7 +118,9 @@ describe('Twilio voice DTMF acknowledgement', () => {
   it('refuses a callee who may no longer acknowledge the incident', async () => {
     mocks.mayAct.mockResolvedValue(false);
     const response = await POST(requestFor(token(), 'CallSid=CA123&Digits=1'));
-    expect(response.status).toBe(403);
+    // 200 so Twilio speaks the refusal instead of its generic application error.
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('not allowed to acknowledge');
     expect(mocks.feedbackCreate).not.toHaveBeenCalled();
     expect(mocks.executeLifecycle).not.toHaveBeenCalled();
   });

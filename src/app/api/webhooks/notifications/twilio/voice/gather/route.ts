@@ -170,7 +170,8 @@ export async function POST(request: NextRequest) {
         AUTHORIZATION_ACTIONS.INCIDENT_ACKNOWLEDGE
       ))
     ) {
-      return xml('You are not allowed to acknowledge this incident. Please use OpsKnight.', 403);
+      // 200 so Twilio speaks the refusal; a non-2xx plays its generic application error instead.
+      return xml('You are not allowed to acknowledge this incident. Please use OpsKnight.');
     }
 
     // 7. Idempotent ACK via provider feedback.

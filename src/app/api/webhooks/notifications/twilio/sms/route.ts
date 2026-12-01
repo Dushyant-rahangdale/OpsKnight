@@ -21,9 +21,10 @@ const HELP =
 const FAILED_CODE_LIMIT = 5;
 const FAILED_CODE_WINDOW_MS = 60 * 60_000;
 
-function reply(message: string, status = 200) {
+// Always 200: Twilio drops the TwiML (and the reply text) of any non-2xx response.
+function reply(message: string) {
   return new NextResponse(smsReplyTwiml(message), {
-    status,
+    status: 200,
     headers: { 'content-type': 'text/xml; charset=utf-8' },
   });
 }
@@ -71,6 +72,6 @@ export async function POST(request: NextRequest) {
     return reply(remoteActionMessage(parsed.action, result));
   } catch (error) {
     logger.error('sms.twilio_reply_failed', { error });
-    return reply('OpsKnight could not process the reply. Please use the app.', 500);
+    return reply('OpsKnight could not process the reply. Please use the app.');
   }
 }

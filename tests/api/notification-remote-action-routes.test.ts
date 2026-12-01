@@ -162,6 +162,15 @@ describe('Twilio SMS reply webhook', () => {
     expect(await response.text()).toContain('no recent page to this number matches');
     expect(mocks.apply).not.toHaveBeenCalled();
   });
+
+  it('answers a failed reply with 200 TwiML so Twilio still sends the text', async () => {
+    mocks.findTarget.mockRejectedValue(new Error('db down'));
+    const response = await smsReply(
+      twilioRequest({ From: '+1555', MessageSid: 'SM5', Body: '4 123456' })
+    );
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('could not process the reply');
+  });
 });
 
 describe('email action link', () => {
