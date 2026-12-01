@@ -170,7 +170,7 @@ export default function ReopenIncidentDialog({
                   <button
                     type="button"
                     className={FIELD_SELECT_CLASS}
-                    aria-label={`Assign to (currently ${ownerLabel ?? 'the current owner'})`}
+                    aria-label={ownerLabel ? `Assign to ${ownerLabel}` : 'Assign to: keep the current owner'}
                   >
                     <span className={ownerLabel ? 'truncate' : 'truncate text-muted-foreground'}>
                       {ownerLabel ?? 'Keep the current owner'}
