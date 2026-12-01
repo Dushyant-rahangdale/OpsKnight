@@ -132,7 +132,7 @@ function int(value: unknown, fallback: number) {
  * A stored widget as the viewer renders it: catalog id (old API keys map to their catalog
  * metric), a position clamped to the grid and a validated config. Returns null for a widget
  * whose metric no longer exists. Stored data was moved onto the catalog by the
- * 20261215100000_report_catalog_widgets migration; this only guards what clients send later.
+ * 20261216100000_report_catalog_widgets migration; this only guards what clients send later.
  */
 export function normalizeWidget(stored: StoredWidget): DashboardWidgetView | null {
   const rawConfig = asRecord(stored.config);

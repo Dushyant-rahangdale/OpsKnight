@@ -276,7 +276,7 @@ describeIfRealDB('report dashboards (database)', { timeout: 90_000 }, () => {
       },
     });
     const sql = readFileSync(
-      'prisma/migrations/20261215100000_report_catalog_widgets/migration.sql',
+      'prisma/migrations/20261216100000_report_catalog_widgets/migration.sql',
       'utf8'
     )
       .replace(/^--.*$/gm, '')
