@@ -125,7 +125,12 @@ export async function updateProfile(
 
     const directAvatarUrl = (formData.get('avatarUrl') as string | null)?.trim();
     const isValidDirectUrl = (url: string) => {
-      if (url.startsWith('/api/avatar') || url.startsWith('/avatars/')) return true;
+      if (url.startsWith('/') && !url.startsWith('//')) {
+        // Exact path match after normalisation, so /api/avatarX or /avatars/../x are refused.
+        const { pathname, search } = new URL(url, 'http://local.invalid');
+        if (pathname === '/api/avatar') return true;
+        return /^\/avatars\/[\w.-]+$/.test(pathname) && url === `${pathname}${search}`;
+      }
       try {
         const parsed = new URL(url);
         return parsed.protocol === 'https:' && parsed.hostname === 'api.dicebear.com';

@@ -218,6 +218,27 @@ describe('settings persistence contracts', () => {
     expect(mocks.topLevelUserAvatarUpsert).not.toHaveBeenCalled();
   });
 
+  it.each(['/api/avatarX', '/avatars/../api/admin', '/api/avatar-evil?x=1'])(
+    'refuses the lookalike avatar path %s',
+    async url => {
+      const formData = new FormData();
+      formData.set('avatarUrl', url);
+
+      expect(await updateProfile({}, formData)).toEqual({ error: 'Invalid avatar URL.' });
+      expect(mocks.transaction).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(['/avatars/avatar-3.svg?auto=1', '/api/avatar?name=Ada'])(
+    'accepts the preset avatar path %s',
+    async url => {
+      const formData = new FormData();
+      formData.set('avatarUrl', url);
+
+      expect(await updateProfile({}, formData)).toEqual({ success: true });
+    }
+  );
+
   it('rejects an invalid submitted profile name instead of silently reporting success', async () => {
     const formData = new FormData();
     formData.set('name', ' ');
