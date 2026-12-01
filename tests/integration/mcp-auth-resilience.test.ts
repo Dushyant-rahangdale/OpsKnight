@@ -518,6 +518,39 @@ describe('SEC-9 / OBS-3: token lifecycle is attributed, logged and counted', () 
     expect(warn).toHaveBeenCalledWith('mcp.token.refresh_reuse_revoked', { grantId: f.grant.id });
   });
 
+  it('retries the reuse revocation once, so a database blip does not leave the grant live', async () => {
+    const f = await fixture();
+    const first = await access(f);
+    const next: Tokens = await (await refresh(f, first.refresh_token)).json();
+    await authenticateMcp(bearer(next.access_token), null);
+    const { logger } = await import('@/lib/logger');
+    // The token route runs on the MCP connection pool when it is set up, else on the primary client.
+    const client =
+      (globalThis as { prismaMcpGlobal?: typeof prisma }).prismaMcpGlobal ?? prisma;
+    const real = client.$transaction.bind(client);
+    let revoking = false;
+    let failed = false;
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(((event: string) => {
+      if (event === 'mcp.token.refresh_reuse_revoked') revoking = true;
+    }) as never);
+    const spy = vi.spyOn(client, '$transaction').mockImplementation(((...args: unknown[]) => {
+      // The first revocation attempt hits a database blip.
+      if (revoking && !failed) {
+        failed = true;
+        return Promise.reject(new Error('connection reset'));
+      }
+      return (real as (...a: unknown[]) => unknown)(...args);
+    }) as never);
+    try {
+      expect((await refresh(f, first.refresh_token)).status).toBe(400);
+    } finally {
+      spy.mockRestore();
+      warn.mockRestore();
+    }
+    expect(failed).toBe(true);
+    expect((await db.mcpGrant.findUniqueOrThrow({ where: { id: f.grant.id } })).revokedAt).not.toBeNull();
+  });
+
   it('names the user and client on an RFC 7009 revocation', async () => {
     const f = await fixture();
     const tokens = await access(f);
