@@ -242,6 +242,8 @@ Below the evidence, responders can rate the result **Helpful** or **Not helpful*
 - A correlated incident links to a run already done for its group or storm instead of paying again, and an
   incident opened by the same alert fingerprint with identical evidence reuses the earlier conclusion.
 - Team and service policies can cap their scope's spend with `budget` too.
+- Live re-assessments pass the same checks, against the policy as it is now: once the policy is turned off
+  or to Shadow, the rule is deleted or disabled, or a budget or the storm cap is reached, they stop.
 - During a storm, the queue serves P1 and P2, then high, medium and low urgency incidents in that order.
 - With AI off, every rule falls back to evidence only.
 
@@ -291,7 +293,9 @@ Writes use the same revision compare-and-set and audit as the settings page.
 
 **Investigate high-urgency incidents automatically** on a service's Squire page keeps working as before.
 Where an **On** auto-investigation policy governs the service (its own, its team's or the workspace's),
-the switch steps aside so an incident is never investigated twice. The **Same as the old switch**
+the switch waits for the policy's decision on each incident: where an **On** rule matched, the rule owns the
+investigation; where none matched, the switch investigates as before. An incident is never investigated
+twice. The **Same as the old switch**
 template reproduces its behaviour as a rule.
 
 ## New connections
