@@ -323,6 +323,7 @@ export async function applyIncidentCreation(
       serviceId: input.serviceId,
       dedupKeys: [input.dedupKey],
       since: new Date(now.getTime() - REOPEN_WINDOW_MS),
+      before: now,
     });
 
     if (recentResolved) {
@@ -433,6 +434,7 @@ export async function applyIncidentCreation(
       serviceId: input.serviceId,
       dedupKeys: [input.dedupKey],
       since: new Date(now.getTime() - RECURRENCE_LINK_WINDOW_MS),
+      before: now,
     });
     if (previous)
       await linkRecurrence(tx, {

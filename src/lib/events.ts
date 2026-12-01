@@ -608,7 +608,10 @@ async function applyEvent(
         const previous = await findRecurrenceCandidate(tx, {
           serviceId,
           dedupKeys: candidateDedupKeys,
-          since: new Date(Date.now() - service.autoReopenWindowMinutes * 60_000),
+          // Bounded by the event's receive time, not the wall clock: a queued trigger processed after a
+          // resolve must not reopen an incident it predates.
+          since: new Date(envelope.receivedAt.getTime() - service.autoReopenWindowMinutes * 60_000),
+          before: envelope.receivedAt,
         });
         if (previous) {
           await applyIncidentReopen(tx, {
@@ -1195,7 +1198,8 @@ async function applyEvent(
         const previous = await findRecurrenceCandidate(tx, {
           serviceId,
           dedupKeys: candidateDedupKeys,
-          since: new Date(incidentCreatedAt.getTime() - RECURRENCE_LINK_WINDOW_MS),
+          since: new Date(envelope.receivedAt.getTime() - RECURRENCE_LINK_WINDOW_MS),
+          before: envelope.receivedAt,
         });
         if (previous)
           await linkRecurrence(tx, { incident: newIncident, previous, dedupKey: dedup_key });

@@ -16,20 +16,27 @@ const HELD_PAUSE_REASONS = [
 export type RecurrenceCandidate = { id: string; title: string; resolvedAt: Date | null };
 
 /**
- * The most recently resolved incident on this service and dedup identity since `since`, for a recurrence
- * link or an auto-reopen. Incidents that were ever maintenance-held or suppressed by noise/flap controls
+ * The most recently resolved incident on this service and dedup identity resolved in [`since`, `before`),
+ * for a recurrence link or an auto-reopen. `before` is the triggering event's time: an incident resolved
+ * after the event was received (a queued event processed late) did not recur, the event predates it. Incidents that were ever maintenance-held or suppressed by noise/flap controls
  * never qualify: they paged nobody, so a new alert must not revive or reference them.
  */
 export function findRecurrenceCandidate(
   tx: Prisma.TransactionClient,
-  input: { serviceId: string; dedupKeys: string[]; since: Date; excludeIncidentId?: string }
+  input: {
+    serviceId: string;
+    dedupKeys: string[];
+    since: Date;
+    before: Date;
+    excludeIncidentId?: string;
+  }
 ): Promise<RecurrenceCandidate | null> {
   return tx.incident.findFirst({
     where: {
       serviceId: input.serviceId,
       dedupKey: { in: input.dedupKeys },
       status: 'RESOLVED',
-      resolvedAt: { gte: input.since },
+      resolvedAt: { gte: input.since, lt: input.before },
       maintenanceWindowId: null,
       slaPauses: { none: { reason: { in: HELD_PAUSE_REASONS } } },
       ...(input.excludeIncidentId ? { id: { not: input.excludeIncidentId } } : {}),

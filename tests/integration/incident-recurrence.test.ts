@@ -117,6 +117,36 @@ describeIfRealDB('incident recurrence link and auto-reopen', { timeout: 60_000 }
     expect(await links()).toHaveLength(1);
   });
 
+  it('neither reopens nor links when the trigger was received before the resolution (queued event)', async () => {
+    const service = await createTestService('Queued trigger', null, {
+      autoReopenWindowMinutes: 30,
+    });
+    const first = await resolvedIncident(service.id, 'k6');
+    const payload = {
+      event_action: 'trigger' as const,
+      dedup_key: 'k6',
+      payload: {
+        summary: 'Checkout errors',
+        source: 'recurrence-test',
+        severity: 'critical' as const,
+      },
+    };
+
+    // Received a minute before the incident resolved, processed only now.
+    await processEvent(payload, service.id, 'recurrence', {
+      serviceId: service.id,
+      integrationId: 'recurrence',
+      integrationType: 'EVENTS_API',
+      providerPayload: payload,
+      receivedAt: new Date(first.resolvedAt!.getTime() - 60_000),
+    });
+
+    const all = await incidents(service.id);
+    expect(all).toHaveLength(2);
+    expect(all[0]).toMatchObject({ id: first.id, status: 'RESOLVED' });
+    expect(await links()).toEqual([]);
+  });
+
   it('never reopens or links an incident that was held by suppression', async () => {
     const service = await createTestService('Held', null, { autoReopenWindowMinutes: 30 });
     const first = await resolvedIncident(service.id, 'k5');
