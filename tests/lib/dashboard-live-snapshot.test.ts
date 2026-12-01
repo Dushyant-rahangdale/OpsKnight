@@ -390,6 +390,14 @@ describe('getLiveDashboardSnapshot', () => {
     });
     expect(snapshot.total).toBe(12_345);
     expect(snapshot.workingSet).toBe(2_001);
+    // The beyond-window read continues strictly after the cut row, keeping same-instant ties.
+    const cut = many[1_999];
+    const beyond = prismaMock.incident.findMany.mock.calls
+      .map(([args]) => JSON.stringify((args as { where?: unknown }).where))
+      .find(where => where?.includes('"createdAt":{"lt"'));
+    expect(beyond).toContain(
+      JSON.stringify({ createdAt: cut.createdAt.toISOString(), id: { lt: cut.id } })
+    );
     // The older critical, unowned incident is still reachable beyond the newest-2000 window.
     expect(snapshot.pinned).toEqual([]);
     const critical = await getLiveDashboardSnapshot(

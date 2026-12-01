@@ -389,7 +389,13 @@ async function loadActiveSet(scope: LiveScope, generation: string | null) {
             AND: [
               partition.where,
               activeWhere,
-              { createdAt: { lt: oldest.createdAt } },
+              // Strictly after the cut row in (createdAt, id) order, so a same-instant tie is kept.
+              {
+                OR: [
+                  { createdAt: { lt: oldest.createdAt } },
+                  { createdAt: oldest.createdAt, id: { lt: oldest.id } },
+                ],
+              },
               {
                 OR: [
                   ...CRITICAL_OR,
