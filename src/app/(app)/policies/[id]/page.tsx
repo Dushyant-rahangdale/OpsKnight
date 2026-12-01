@@ -464,6 +464,11 @@ export default async function PolicyDetailPage({
               <AlertTriangle className="h-4 w-4" />
               An escalation policy with this name already exists.
             </div>
+          ) : errorCode === 'invalid-repeat' ? (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-xs font-medium flex items-center gap-2 dark:bg-red-500/10 dark:border-red-500/30 dark:text-red-300">
+              <AlertTriangle className="h-4 w-4" />
+              Repeat policy must be a whole number from 0 to 9.
+            </div>
           ) : undefined
         }
       />

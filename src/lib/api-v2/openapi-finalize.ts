@@ -1303,6 +1303,11 @@ const extraSchemas: Json = {
             name: { type: 'string' },
             channels: { type: 'array', items: { type: 'string' } },
             deferredChannels: { type: 'array', items: { type: 'string' } },
+            detailHidden: {
+              type: 'boolean',
+              description:
+                "True when the person is outside the caller's teams: channels and quiet hours are not shown.",
+            },
           },
           required: ['userId', 'name', 'channels', 'deferredChannels'],
         },

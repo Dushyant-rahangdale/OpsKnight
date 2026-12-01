@@ -60,6 +60,7 @@ export async function executeChatOpsCommand(input: ChatOpsCommandInput): Promise
         actor,
         ...(reason ? { reason } : {}),
         ...(idempotency ? { idempotency } : {}),
+        provider: provider === 'MICROSOFT_TEAMS' ? 'MICROSOFT_TEAMS' : 'SLACK',
         eventMessage:
           input.eventMessage ?? providerEventMessage(provider, actor.name, 'Reopened', reason),
       });

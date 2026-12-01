@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { reassignIncident } from '@/app/(app)/incidents/actions';
+import { reassignIncidentFromPicker } from '@/app/(app)/incidents/actions';
 import { useToast } from '@/hooks/use-product-notification';
 import UserAvatar from '@/components/UserAvatar';
 import {
@@ -75,7 +75,16 @@ export default function AssigneeSection({
         }
 
         // The owner this page showed: if someone else changed it meanwhile, refuse instead of overwriting.
-        await reassignIncident(incidentId, newAssigneeId, newTeamId, assigneeId);
+        const result = await reassignIncidentFromPicker(
+          incidentId,
+          newAssigneeId,
+          newTeamId,
+          assigneeId ?? null
+        );
+        if (!result.ok) {
+          showToast(result.error, 'error');
+          return;
+        }
         showToast(
           value ? 'Incident reassigned successfully' : 'Incident unassigned successfully',
           'success'

@@ -116,11 +116,14 @@ describe('remapOpenIncidentEscalationCursors', () => {
 
   it('does nothing when the order did not change', async () => {
     const tx = txMock([{ id: 'inc-1', step: 1 }]);
-    const moved = await remapOpenIncidentEscalationCursors(tx as unknown as Prisma.TransactionClient, {
-      policyId: 'pol-1',
-      before: ['A', 'B'],
-      after: ['A', 'B'],
-    });
+    const moved = await remapOpenIncidentEscalationCursors(
+      tx as unknown as Prisma.TransactionClient,
+      {
+        policyId: 'pol-1',
+        before: ['A', 'B'],
+        after: ['A', 'B'],
+      }
+    );
     expect(moved).toBe(0);
     expect(tx.$queryRaw).not.toHaveBeenCalled();
   });
@@ -132,11 +135,14 @@ describe('remapOpenIncidentEscalationCursors', () => {
       { id: 'inc-mid', step: 1 },
       { id: 'inc-first', step: 0 },
     ]);
-    const moved = await remapOpenIncidentEscalationCursors(tx as unknown as Prisma.TransactionClient, {
-      policyId: 'pol-1',
-      before: ['A', 'B', 'C'],
-      after: ['B', 'C'],
-    });
+    const moved = await remapOpenIncidentEscalationCursors(
+      tx as unknown as Prisma.TransactionClient,
+      {
+        policyId: 'pol-1',
+        before: ['A', 'B', 'C'],
+        after: ['B', 'C'],
+      }
+    );
 
     // A is gone: C is next at 1, B is next at 0 (kept), and an unstarted incident stays at 0.
     expect(tx.incident.updateMany.mock.calls.map(call => call[0])).toEqual([
@@ -182,7 +188,8 @@ describe('remapOpenIncidentEscalationCursors', () => {
       data: { currentEscalationStep: 1, escalationProcessingAt: null },
     });
     const created = tx.backgroundJob.create.mock.calls.map(
-      call => call[0] as { data: { status: string; scheduledAt: Date; payload: Record<string, unknown> } }
+      call =>
+        call[0] as { data: { status: string; scheduledAt: Date; payload: Record<string, unknown> } }
     );
     expect(created).toHaveLength(1);
     expect(created[0].data).toMatchObject({
@@ -253,7 +260,8 @@ describe('countOpenIncidentsMidEscalation', () => {
 
     const count = sqlOf(db.$queryRaw).sql;
     const remap = sqlOf(tx.$queryRaw).sql;
-    const where = (sql: string) => sql.slice(sql.indexOf('WHERE')).replace(/\s*FOR UPDATE OF i\s*$/, '');
+    const where = (sql: string) =>
+      sql.slice(sql.indexOf('WHERE')).replace(/\s*FOR UPDATE OF i\s*$/, '');
     expect(where(count).replace(/\s+/g, ' ').trim()).toBe(where(remap).replace(/\s+/g, ' ').trim());
     expect(count).toContain(`d.mode::text <> 'LIVE'`);
     expect(count).not.toContain('FOR UPDATE');
@@ -262,7 +270,9 @@ describe('countOpenIncidentsMidEscalation', () => {
 
 describe('readEscalationStepOrder', () => {
   it('lists step ids in escalation order', async () => {
-    const tx = { escalationRule: { findMany: vi.fn().mockResolvedValue([{ id: 'a' }, { id: 'b' }]) } };
+    const tx = {
+      escalationRule: { findMany: vi.fn().mockResolvedValue([{ id: 'a' }, { id: 'b' }]) },
+    };
     await expect(readEscalationStepOrder(tx as never, 'pol-1')).resolves.toEqual(['a', 'b']);
     expect(tx.escalationRule.findMany).toHaveBeenCalledWith({
       where: { policyId: 'pol-1' },
@@ -295,7 +305,11 @@ describe('matchReplacementSteps', () => {
   it('maps a pure delete or reorder to the stored step ids', () => {
     expect(
       matchReplacementSteps(stored, [
-        { ...base, targetUserId: 'u3', conditions: [{ field: 'PRIORITY', operator: 'IN', values: ['P1', 'P2'] }] },
+        {
+          ...base,
+          targetUserId: 'u3',
+          conditions: [{ field: 'PRIORITY', operator: 'IN', values: ['P1', 'P2'] }],
+        },
         { ...base, targetUserId: 'u1' },
       ])
     ).toEqual(['r3', 'r1']);
@@ -303,7 +317,9 @@ describe('matchReplacementSteps', () => {
 
   it('ignores channel order and delay', () => {
     expect(
-      matchReplacementSteps(stored, [{ ...base, targetUserId: 'u1', notificationChannels: ['SMS', 'EMAIL'] }])
+      matchReplacementSteps(stored, [
+        { ...base, targetUserId: 'u1', notificationChannels: ['SMS', 'EMAIL'] },
+      ])
     ).toEqual(['r1']);
   });
 

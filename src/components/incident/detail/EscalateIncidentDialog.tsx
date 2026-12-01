@@ -65,6 +65,8 @@ export default function EscalateIncidentDialog({
     teams: Option[];
     schedules: Option[];
     policies: Option[];
+    canPage: boolean;
+    canSwitchPolicy: boolean;
   } | null>(null);
   // Keyed by target so a stale answer is never shown for a newer choice.
   const [loaded, setLoaded] = useState<{
@@ -88,7 +90,9 @@ export default function EscalateIncidentDialog({
     if (!open || options) return;
     listEscalationTargetOptions(incidentId)
       .then(setOptions)
-      .catch(() => setOptions({ teams: [], schedules: [], policies: [] }));
+      .catch(() =>
+        setOptions({ teams: [], schedules: [], policies: [], canPage: false, canSwitchPolicy: false })
+      );
   }, [open, options, incidentId]);
 
   useEffect(() => {
@@ -97,7 +101,15 @@ export default function EscalateIncidentDialog({
     if (!open || !targetKey) return;
     let stale = false;
     previewIncidentEscalationDetail(incidentId, JSON.parse(targetKey))
-      .then(result => !stale && setLoaded({ key: targetKey, preview: result }))
+      .then(
+        result =>
+          !stale &&
+          setLoaded(
+            result.ok
+              ? { key: targetKey, preview: result.preview }
+              : { key: targetKey, error: result.error }
+          )
+      )
       .catch(err => {
         if (stale) return;
         setLoaded({
@@ -133,6 +145,11 @@ export default function EscalateIncidentDialog({
     startTransition(async () => {
       try {
         const result = await escalateIncidentDetail(incidentId, target, key);
+        if (!result.ok) {
+          setError(result.error);
+          showToast(result.error, 'error');
+          return;
+        }
         showToast(result.message, result.escalated ? 'success' : 'info');
         handleClose(false);
         router.refresh();
@@ -174,7 +191,12 @@ export default function EscalateIncidentDialog({
         <form onSubmit={handleSubmit} className="space-y-4 pt-1">
           <fieldset className="space-y-1.5">
             <legend className="sr-only">Escalation</legend>
-            {CHOICES.map(option => (
+            {/* Paging people and switching policy need incident manage; the next level does not. */}
+            {CHOICES.filter(
+              option =>
+                option.value === 'NEXT_LEVEL' ||
+                (option.value === 'PAGE' ? options?.canPage : options?.canSwitchPolicy)
+            ).map(option => (
               <label
                 key={option.value}
                 className="flex items-center gap-2 rounded-md border border-border/60 px-3 py-2 text-sm cursor-pointer has-checked:border-primary/60 has-checked:bg-primary/5"

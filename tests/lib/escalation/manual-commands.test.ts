@@ -19,8 +19,19 @@ const h = vi.hoisted(() => {
     snapshot: vi.fn(),
     routing: vi.fn(),
     resume: vi.fn(),
+    // Who can already open the incident; everyone else gets no follower/read access from a page.
+    readers: new Set<string>(),
   };
 });
+vi.mock('@/lib/authorization-actors', () => ({
+  resolveUserActor: async (id: string) => ({ id, role: 'USER', status: 'ACTIVE', teamIds: [] }),
+}));
+vi.mock('@/lib/access/incident-relations', () => ({
+  resolveIncidentResourceForActor: async (actor: { id: string }) =>
+    h.readers.has(actor.id)
+      ? { type: 'incident', id: 'inc-1', assigneeId: actor.id, visibility: 'PRIVATE' }
+      : null,
+}));
 
 vi.mock('@/lib/prisma', () => ({
   __esModule: true,
@@ -147,13 +158,18 @@ describe('pageIncidentResponders', () => {
     eventKey: 'RESPONDER_PAGE:inc-1:k',
   };
   beforeEach(() => {
+    h.readers = new Set(['u2', 'u3']);
     h.prismaIncident.mockResolvedValue({
       id: 'inc-1',
       title: 'Checkout down',
       escalationGeneration: 2,
       currentEscalationStep: 1,
+      visibility: 'PUBLIC',
     });
-    h.plan.mockImplementation(async () => ({ inAppUserIds: ['u2', 'u3'], intents: [] }));
+    h.plan.mockImplementation(async (input: { recipients: string[] }) => ({
+      inAppUserIds: input.recipients,
+      intents: [],
+    }));
     h.tx.incident.findUnique.mockResolvedValue({ status: 'ACKNOWLEDGED' });
     h.deliver.mockResolvedValue([]);
   });
@@ -184,6 +200,41 @@ describe('pageIncidentResponders', () => {
     expect(h.tx.incident.update).not.toHaveBeenCalled();
     expect(h.deliver).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({ outcome: 'STEP_EXECUTED', escalated: true, targetCount: 2 });
+  });
+
+  it('pages but does not make a follower of someone who cannot read a public incident', async () => {
+    h.readers = new Set(['u2']);
+    await pageIncidentResponders(input);
+    expect(h.plan).toHaveBeenCalledWith(expect.objectContaining({ recipients: ['u2', 'u3'] }));
+    expect(h.tx.incidentWatcher.createMany).toHaveBeenCalledWith({
+      data: [{ incidentId: 'inc-1', userId: 'u2', role: 'FOLLOWER' }],
+      skipDuplicates: true,
+    });
+    expect(h.warRoom).toHaveBeenCalledWith(h.tx, 'inc-1', [
+      { effect: 'WAR_ROOM_INVITE_USER', userId: 'u2' },
+    ]);
+  });
+
+  it('never pages someone who cannot read a private incident, and says so', async () => {
+    h.prismaIncident.mockResolvedValue({
+      id: 'inc-1',
+      title: 'Checkout down',
+      escalationGeneration: 2,
+      currentEscalationStep: 1,
+      visibility: 'PRIVATE',
+    });
+    h.readers = new Set(['u2']);
+    await pageIncidentResponders(input);
+    expect(h.plan).toHaveBeenCalledWith(expect.objectContaining({ recipients: ['u2'] }));
+
+    h.readers = new Set();
+    await expect(
+      pageIncidentResponders({
+        ...input,
+        target: { type: 'USER', userId: 'u3' },
+        resolved: { userIds: ['u3'], targetName: 'Bob' },
+      })
+    ).rejects.toThrow(/cannot see this private incident/);
   });
 
   it('pages nobody when the incident was resolved in between', async () => {

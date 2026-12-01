@@ -29,7 +29,7 @@ export default function MajorIncidentDialog({
   isMajor: boolean;
   /** Offered while nobody else holds the commander role and the viewer may take it. */
   canTakeCommand: boolean;
-  onSetMajor: (input: SetMajorIncidentInput) => Promise<{ changed: boolean }>;
+  onSetMajor: (input: SetMajorIncidentInput) => Promise<{ ok: true; changed: boolean } | { ok: false; error: string }>;
 }) {
   const router = useRouter();
   const [takeCommand, setTakeCommand] = useState(canTakeCommand);
@@ -38,11 +38,15 @@ export default function MajorIncidentDialog({
   const confirm = () =>
     startTransition(async () => {
       try {
-        const { changed } = await onSetMajor({
+        const result = await onSetMajor({
           major: !isMajor,
           ...(isMajor ? {} : { takeCommand: canTakeCommand && takeCommand }),
         });
-        if (!changed) notify.info(isMajor ? 'Already stood down' : 'Already a major incident');
+        if (!result.ok) {
+          notify.error(result.error);
+          return;
+        }
+        if (!result.changed) notify.info(isMajor ? 'Already stood down' : 'Already a major incident');
         else notify.success(isMajor ? 'Major incident stood down' : 'Major incident declared');
         onOpenChange(false);
         router.refresh();

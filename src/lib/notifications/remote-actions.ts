@@ -24,12 +24,7 @@ import {
 export type RemoteAction = 'ACKNOWLEDGE' | 'RESOLVE';
 export type RemoteVia = 'SMS' | 'LINK' | 'VOICE';
 export type RemoteActionOutcome =
-  | 'DONE'
-  | 'ALREADY'
-  | 'NOT_ACTIONABLE'
-  | 'FORBIDDEN'
-  | 'CONFLICT'
-  | 'NEEDS_APP';
+  'DONE' | 'ALREADY' | 'NOT_ACTIONABLE' | 'FORBIDDEN' | 'CONFLICT' | 'NEEDS_APP';
 
 export type RemoteActionResult = {
   outcome: RemoteActionOutcome;
@@ -148,11 +143,15 @@ export async function applyNotificationAction(input: {
 
 const ACK_WORDS = new Set(['4', 'ack', 'acknowledge']);
 const RESOLVE_WORDS = new Set(['6', 'res', 'resolve']);
+const SMS_REPLY_CODE = /^\d{6}$/;
 
-/** "4", "ack 1234", "6 1234", "resolve" ... → action and optional code; anything else → null. */
+/**
+ * "4 123456", "ack 123456", "6 123456", "resolve 123456" → action and code. A bare "4" parses
+ * without a code so the caller can answer with the reply format; it never acts on its own.
+ */
 export function parseSmsReply(body: string): { action: RemoteAction; code?: string } | null {
   const [word = '', code, extra] = body.trim().slice(0, 64).toLowerCase().split(/\s+/);
-  if (extra !== undefined || (code !== undefined && !/^\d{4}$/.test(code))) return null;
+  if (extra !== undefined || (code !== undefined && !SMS_REPLY_CODE.test(code))) return null;
   const action = ACK_WORDS.has(word) ? 'ACKNOWLEDGE' : RESOLVE_WORDS.has(word) ? 'RESOLVE' : null;
   return action ? { action, ...(code ? { code } : {}) } : null;
 }
@@ -166,49 +165,35 @@ export type SmsReplyTarget =
   | { kind: 'NONE' };
 
 /**
- * The SMS page a reply refers to. Never guesses who is replying:
- * - the sender number must belong to exactly one active user (a shared number is ambiguous);
- * - only pages sent to that exact number (recipient hash) in the last day count;
- * - with a code, the code must match one of those pages;
- * - without a code, there must be at most one incident still waiting on the reply.
+ * The SMS page a reply refers to. Never guesses who is replying: only pages actually sent to the
+ * sender's number (recipient hash) in the last day count, whoever has that number on their profile
+ * now, and the code must match exactly one of them.
  */
 export async function findSmsReplyTarget(
   from: string,
-  code: string | undefined,
+  code: string,
   now = new Date()
 ): Promise<SmsReplyTarget> {
-  const owners = await prisma.user.findMany({
-    where: { phoneNumber: from, status: 'ACTIVE' },
-    select: { id: true },
-    take: 2,
-  });
-  if (owners.length === 0) return { kind: 'NONE' };
-  if (owners.length > 1) return { kind: 'AMBIGUOUS' };
-  const userId = owners[0].id;
+  // shortcut: no recipientHash index, the channel index plus the 24h window bound it; add one if SMS volume grows.
   const rows = await prisma.notification.findMany({
     where: {
-      userId,
       channel: 'SMS',
       eventType: 'triggered',
       incidentId: { not: null },
+      userId: { not: null },
       recipientHash: notificationEndpointAddressHash('SMS', from),
       createdAt: { gte: new Date(now.getTime() - SMS_REPLY_WINDOW_MS) },
     },
     orderBy: { createdAt: 'desc' },
     take: SMS_REPLY_CANDIDATES,
-    select: { id: true, incidentId: true, incident: { select: { status: true } } },
+    select: { id: true, userId: true },
   });
-  if (code) {
-    const matches = rows.filter(row => smsReplyCode(row.id) === code);
-    if (matches.length > 1) return { kind: 'AMBIGUOUS' };
-    return matches[0] ? { kind: 'TARGET', notificationId: matches[0].id, userId } : { kind: 'NONE' };
-  }
-  const waiting = rows.filter(
-    row => row.incident?.status === 'OPEN' || row.incident?.status === 'ACKNOWLEDGED'
-  );
-  if (new Set(waiting.map(row => row.incidentId)).size > 1) return { kind: 'AMBIGUOUS' };
-  const pick = waiting[0] ?? rows[0];
-  return pick ? { kind: 'TARGET', notificationId: pick.id, userId } : { kind: 'NONE' };
+  const matches = rows.filter(row => smsReplyCode(row.id) === code);
+  if (matches.length > 1) return { kind: 'AMBIGUOUS' };
+  const match = matches[0];
+  return match?.userId
+    ? { kind: 'TARGET', notificationId: match.id, userId: match.userId }
+    : { kind: 'NONE' };
 }
 
 export function remoteActionMessage(action: RemoteAction, result: RemoteActionResult): string {

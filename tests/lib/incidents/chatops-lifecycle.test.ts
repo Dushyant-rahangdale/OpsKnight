@@ -6,7 +6,9 @@ import {
   executeChatOpsLifecycleCommand,
   executeChatOpsNote,
   executeChatOpsPage,
+  executeChatOpsReopen,
 } from '@/lib/incidents/chatops-lifecycle';
+import { applyIncidentReopen } from '@/lib/incidents/reopen';
 import { assignIncidentDomainCommand } from '@/lib/incidents/assignment';
 import { emitAuditEvent } from '@/lib/audit';
 import { applyIncidentLifecycleCommand } from '@/lib/incidents/lifecycle';
@@ -42,6 +44,11 @@ vi.mock('@/lib/audit', () => ({ emitAuditEvent: vi.fn() }));
 const requestIncidentEscalation = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/escalation/authorization', () => ({ requestIncidentEscalation }));
 
+// Real reopen by default; the reopen audit tests stub one result at a time.
+vi.mock('@/lib/incidents/reopen', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/incidents/reopen')>();
+  return { ...actual, applyIncidentReopen: vi.fn(actual.applyIncidentReopen) };
+});
 vi.mock('@/lib/incidents/lifecycle', () => ({
   applyIncidentLifecycleCommand: vi.fn(),
 }));
@@ -467,5 +474,62 @@ describe('ChatOps assignment and page', () => {
       })
     ).rejects.toBeInstanceOf(AppError);
     expect(assignIncidentDomainCommand).not.toHaveBeenCalled();
+  });
+});
+
+describe('ChatOps reopen', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.tx.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      role: 'ADMIN',
+      status: 'ACTIVE',
+      teamMemberships: [],
+    });
+    mocks.tx.incident.findUnique.mockResolvedValue({
+      id: 'inc-1',
+      serviceId: 'svc-1',
+      assigneeId: null,
+      teamId: null,
+      visibility: 'PUBLIC',
+      watchers: [],
+      service: { teamId: 'team-1' },
+    });
+  });
+  const reopened = { changed: true, previousStatus: 'RESOLVED', status: 'OPEN', assignment: null };
+
+  it('audits a Slack reopen in the same transaction', async () => {
+    vi.mocked(applyIncidentReopen).mockResolvedValueOnce(reopened as never);
+    await executeChatOpsReopen({
+      incidentId: 'inc-1',
+      actor: { id: 'user-1', name: 'Alice' },
+      provider: 'SLACK',
+    });
+    expect(emitAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'incident.reopen',
+        target: { type: 'INCIDENT', id: 'inc-1' },
+        oldValue: { status: 'RESOLVED' },
+        newValue: { status: 'OPEN' },
+        metadata: { provider: 'SLACK', command: 'reopen' },
+      }),
+      mocks.tx
+    );
+  });
+
+  it('writes no audit row for a no-op or for Teams', async () => {
+    vi.mocked(applyIncidentReopen).mockResolvedValueOnce({ ...reopened, changed: false } as never);
+    await executeChatOpsReopen({
+      incidentId: 'inc-1',
+      actor: { id: 'user-1', name: 'Alice' },
+      provider: 'SLACK',
+    });
+    vi.mocked(applyIncidentReopen).mockResolvedValueOnce(reopened as never);
+    await executeChatOpsReopen({
+      incidentId: 'inc-1',
+      actor: { id: 'user-1', name: 'Alice' },
+      provider: 'MICROSOFT_TEAMS',
+    });
+    expect(emitAuditEvent).not.toHaveBeenCalled();
   });
 });

@@ -356,15 +356,28 @@ describe('personal notification rules on a page', () => {
     expect(fallback.intents.map(intent => intent.channel)).toEqual(['EMAIL', 'SMS']);
   });
 
-  it('narrows rules to a restricted step, ignoring the restriction when nothing matches', async () => {
+  it('narrows rules to a restricted step, using the restricted legacy fan-out when none match', async () => {
     rules.mockResolvedValue(rows(['PUSH', 0], ['SMS', 2]));
     const restricted = await planEscalationNotificationIntents({ ...input, stepChannels: ['SMS'] });
     expect(restricted.intents.map(intent => intent.channel)).toEqual(['SMS']);
+    // An email-only step (the exhausted alert) never rings a person's phone rules.
+    rules.mockResolvedValue(rows(['PUSH', 0], ['VOICE', 2]));
+    const emailOnly = await planEscalationNotificationIntents({
+      ...input,
+      stepChannels: ['EMAIL'],
+    });
+    expect(emailOnly.intents.map(intent => intent.channel)).toEqual(['EMAIL']);
+    // No overlap with anything reachable: the legacy fan-out pages the enabled channels.
     const unmatched = await planEscalationNotificationIntents({
       ...input,
       stepChannels: ['WHATSAPP'],
     });
-    expect(unmatched.intents.map(intent => intent.channel)).toEqual(['PUSH', 'SMS']);
+    expect(unmatched.intents.map(intent => intent.channel)).toEqual([
+      'PUSH',
+      'SMS',
+      'VOICE',
+      'EMAIL',
+    ]);
   });
 
   it('holds LOW-urgency steps that would ring inside quiet hours, judged at their send time', async () => {

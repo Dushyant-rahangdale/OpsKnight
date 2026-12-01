@@ -68,6 +68,7 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 import {
   createIncident,
   reassignIncident,
+  reassignIncidentFromPicker,
   updateIncidentUrgency,
 } from '@/app/(app)/incidents/actions';
 
@@ -175,6 +176,14 @@ describe('incident server-action typed errors', () => {
     await expect(reassignIncident('inc-1', 'user-2')).rejects.toBe(denied);
     expect(mocks.assertCanReassignIncident).toHaveBeenCalledWith('inc-1');
     expect(mocks.assertResponderOrAbove).not.toHaveBeenCalled();
+    expect(mocks.incidentUpdate).not.toHaveBeenCalled();
+  });
+
+  it('returns the conflict message to the picker instead of throwing', async () => {
+    const result = await reassignIncidentFromPicker('inc-1', '', 'team-1', 'user-1');
+    expect(result).toMatchObject({ ok: false });
+    expect((result as { error: string }).error).toBeTruthy();
+    expect((result as { error: string }).error).not.toMatch(/unexpected|internal/i);
     expect(mocks.incidentUpdate).not.toHaveBeenCalled();
   });
 

@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getBaseUrl } from '@/lib/env-validation';
+import { jsonError } from '@/lib/api-response';
 import { getSMSConfig } from '@/lib/notification-providers';
 import { readIntegrationBody } from '@/lib/integrations/request-security';
 import { logger } from '@/lib/logger';
 import { validateTwilioRequest } from '@/lib/twilio/signature';
 import { smsReplyTwiml } from '@/lib/voice/twiml';
+import { checkRateLimit, releaseRateLimit } from '@/lib/rate-limit';
+import { notificationEndpointAddressHash } from '@/lib/user-notification-endpoints';
 import {
   applyNotificationAction,
   findSmsReplyTarget,
@@ -12,7 +15,11 @@ import {
   remoteActionMessage,
 } from '@/lib/notifications/remote-actions';
 
-const HELP = 'OpsKnight: reply 4 to acknowledge or 6 to resolve, optionally followed by the code from the page.';
+const HELP =
+  'OpsKnight: reply 4 <code> to ack or 6 <code> to resolve, using the 6-digit code from the page.';
+/** Wrong codes a number may send per hour before its replies are refused for the rest of the hour. */
+const FAILED_CODE_LIMIT = 5;
+const FAILED_CODE_WINDOW_MS = 60 * 60_000;
 
 function reply(message: string, status = 200) {
   return new NextResponse(smsReplyTwiml(message), {
@@ -34,25 +41,26 @@ export async function POST(request: NextRequest) {
       !signature ||
       !validateTwilioRequest(callbackUrl, params, signature, config.authToken)
     )
-      return NextResponse.json({ error: 'Invalid Twilio signature' }, { status: 401 });
+      return jsonError('Invalid Twilio signature', 401);
 
     const from = params.get('From')?.trim();
     const messageSid = params.get('MessageSid')?.trim();
-    if (!from || !messageSid) return NextResponse.json({ error: 'Bad request' }, { status: 400 });
+    if (!from || !messageSid) return jsonError('Bad request', 400);
     const parsed = parseSmsReply(params.get('Body') || '');
-    if (!parsed) return reply(HELP);
+    if (!parsed?.code) return reply(HELP);
 
+    // Every code attempt reserves a hit; only the ones that match a page are given back, so the
+    // counter is failed codes per number per hour.
+    const limitKey = `sms-reply:${notificationEndpointAddressHash('SMS', from)}`;
+    const limit = await checkRateLimit(limitKey, FAILED_CODE_LIMIT, FAILED_CODE_WINDOW_MS);
+    if (!limit.allowed)
+      return reply('OpsKnight: too many wrong codes from this number. Please use the app.');
     const target = await findSmsReplyTarget(from, parsed.code);
     if (target.kind === 'AMBIGUOUS')
-      return reply(
-        `OpsKnight: more than one page could match. Reply ${parsed.action === 'ACKNOWLEDGE' ? '4' : '6'} followed by the 4-digit code from the page, or use the app.`
-      );
+      return reply('OpsKnight: more than one page matches that code. Please use the app.');
     if (target.kind === 'NONE')
-      return reply(
-        parsed.code
-          ? 'OpsKnight: no recent page to this number matches that code.'
-          : 'OpsKnight: no recent page to act on.'
-      );
+      return reply('OpsKnight: no recent page to this number matches that code.');
+    await releaseRateLimit(limitKey, FAILED_CODE_WINDOW_MS, limit.resetAt);
     const result = await applyNotificationAction({
       notificationId: target.notificationId,
       userId: target.userId,

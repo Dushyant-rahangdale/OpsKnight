@@ -9,12 +9,15 @@ const mocks = vi.hoisted(() => ({
   pageIncidentResponders: vi.fn(),
   resolveResponderPageTarget: vi.fn(),
   switchIncidentEscalationPolicy: vi.fn(),
+  checkRateLimit: vi.fn(),
 }));
+vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: mocks.checkRateLimit }));
 vi.mock('@/lib/incidents/lifecycle', () => ({
   executeIncidentLifecycleCommand: mocks.executeIncidentLifecycleCommand,
 }));
 vi.mock('@/lib/escalation/routing', () => ({
   resolveIncidentResponderRouting: mocks.resolveIncidentResponderRouting,
+  effectiveIncidentPolicySteps: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('@/lib/escalation/responder-page', () => ({
   pageIncidentResponders: mocks.pageIncidentResponders,
@@ -53,6 +56,7 @@ import prisma from '@/lib/prisma';
 import { AuthorizationError } from '@/lib/authorization';
 import {
   authorizeIncidentEscalation,
+  escalationTargetAccess,
   requestIncidentEscalation,
 } from '@/lib/escalation/authorization';
 
@@ -82,6 +86,7 @@ beforeEach(() => {
   mocks.resolveUserActor.mockResolvedValue(actor());
   mocks.executeEscalation.mockResolvedValue({ outcome: 'STEP_EXECUTED', escalated: true });
   mocks.emitAuditEvent.mockResolvedValue(undefined);
+  mocks.checkRateLimit.mockResolvedValue({ allowed: true, remaining: 19, resetAt: 0, count: 1 });
   vi.mocked(prisma.incident.findUnique).mockResolvedValue(incidentResource() as never);
   vi.mocked(prisma.incidentEvent.create).mockResolvedValue({} as never);
   vi.mocked(prisma.backgroundJob.create).mockResolvedValue({} as never);
@@ -462,6 +467,86 @@ describe('requestIncidentEscalation', () => {
       await expect(
         requestIncidentEscalation({ ...request, target: { type: 'USER', userId: 'u2' } })
       ).resolves.toEqual({ requested: false, reason: 'INCIDENT_NOT_ESCALATABLE' });
+      expect(mocks.pageIncidentResponders).not.toHaveBeenCalled();
+    });
+
+    it('lets an assignee escalate to the next level but not page a chosen team (needs incident.manage)', async () => {
+      // A team-scoped USER who owns the incident: incident.escalate yes, incident.manage no.
+      mocks.resolveUserActor.mockResolvedValue(actor());
+      vi.mocked(prisma.incident.findUnique).mockResolvedValue(
+        incidentResource({ assigneeId: 'user-1' }) as never
+      );
+      await expect(
+        requestIncidentEscalation({ ...request, target: { type: 'TEAM', teamId: 'team-1' } })
+      ).rejects.toThrow(/needs permission to manage this incident/);
+      await expect(
+        requestIncidentEscalation({ ...request, target: { type: 'POLICY', policyId: 'p-2' } })
+      ).rejects.toBeInstanceOf(AuthorizationError);
+      expect(mocks.pageIncidentResponders).not.toHaveBeenCalled();
+      expect(mocks.switchIncidentEscalationPolicy).not.toHaveBeenCalled();
+      await expect(
+        escalationTargetAccess({ actorId: 'user-1', incidentId: 'inc-1' })
+      ).resolves.toEqual({ manage: false, policies: false });
+    });
+
+    it('refuses a policy switch to someone who cannot read escalation policies', async () => {
+      mocks.resolveUserActor.mockResolvedValue(
+        actor({ role: 'RESPONDER', capabilities: new Set(['operations.manage']) })
+      );
+      vi.mocked(prisma.incident.findUnique).mockResolvedValue(incidentResource() as never);
+      await expect(
+        requestIncidentEscalation({ ...request, target: { type: 'POLICY', policyId: 'p-2' } })
+      ).rejects.toThrow(/view escalation policies/);
+      await expect(
+        escalationTargetAccess({ actorId: 'user-1', incidentId: 'inc-1' })
+      ).resolves.toEqual({ manage: true, policies: false });
+    });
+
+    it('does not page twice when a concurrent request with the same key holds the receipt', async () => {
+      vi.mocked(prisma.incident.findUnique)
+        .mockResolvedValueOnce(incidentResource() as never)
+        .mockResolvedValueOnce({ status: 'OPEN' } as never);
+      const target = { type: 'USER' as const, userId: 'u2' };
+      const inFlight = { incidentId: 'inc-1', actorId: 'user-1', source: 'SLACK', target };
+      // No receipt at the replay check; the twin creates it first; no result saved yet.
+      vi.mocked(prisma.backgroundJob.findUnique)
+        .mockResolvedValueOnce(null as never)
+        .mockResolvedValueOnce(null as never)
+        .mockResolvedValueOnce({ payload: inFlight } as never);
+      const { Prisma } = await import('@prisma/client');
+      vi.mocked(prisma.backgroundJob.create).mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('unique', { code: 'P2002', clientVersion: 'x' })
+      );
+      mocks.resolveResponderPageTarget.mockResolvedValue({ userIds: ['u2'], targetName: 'Bob' });
+
+      const result = await requestIncidentEscalation({
+        ...request,
+        target,
+        idempotency: { key: 'k-twin', principalId: 'user-1' },
+      });
+      expect(result).toMatchObject({ requested: true, execution: { outcome: 'ALREADY_CLAIMED' } });
+      expect(mocks.pageIncidentResponders).not.toHaveBeenCalled();
+    });
+
+    it('stops one person paging past the per-person limit', async () => {
+      vi.mocked(prisma.incident.findUnique)
+        .mockResolvedValueOnce(incidentResource() as never)
+        .mockResolvedValueOnce({ status: 'OPEN' } as never);
+      mocks.checkRateLimit.mockResolvedValueOnce({
+        allowed: false,
+        remaining: 0,
+        resetAt: 0,
+        count: 21,
+      });
+      mocks.resolveResponderPageTarget.mockResolvedValue({ userIds: ['u2'], targetName: 'Bob' });
+      await expect(
+        requestIncidentEscalation({ ...request, target: { type: 'USER', userId: 'u2' } })
+      ).rejects.toMatchObject({ code: 'RATE_LIMIT_EXCEEDED' });
+      expect(mocks.checkRateLimit).toHaveBeenCalledWith(
+        'escalation:responder-page:user-1',
+        20,
+        10 * 60_000
+      );
       expect(mocks.pageIncidentResponders).not.toHaveBeenCalled();
     });
 

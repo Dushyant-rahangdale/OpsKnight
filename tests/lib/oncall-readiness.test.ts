@@ -6,11 +6,14 @@ const mocks = vi.hoisted(() => ({
   windowShifts: vi.fn(),
   teamMemberFindMany: vi.fn(),
   scheduleFindMany: vi.fn(),
+  configFindUnique: vi.fn(),
+  configUpsert: vi.fn(),
 }));
 vi.mock('@/lib/prisma', () => ({
   default: {
     teamMember: { findMany: mocks.teamMemberFindMany },
     onCallSchedule: { findMany: mocks.scheduleFindMany },
+    systemConfig: { findUnique: mocks.configFindUnique, upsert: mocks.configUpsert },
   },
 }));
 vi.mock('@/lib/user-notifications', () => ({ getUserNotificationChannels: mocks.channels }));
@@ -97,6 +100,40 @@ describe('coverage gap warnings', () => {
     mocks.inApp.mockClear();
     expect(await warnCoverageGaps(new Date(now.getTime() + 60_000))).toBe(0);
     expect(mocks.inApp).not.toHaveBeenCalled();
+  });
+
+  it('rotates through schedules beyond one batch and wraps around', async () => {
+    mocks.windowShifts.mockResolvedValue([
+      { start: startOfToday, end: new Date(startOfToday.getTime() + 9 * day) },
+    ]);
+    const batch = Array.from({ length: 100 }, (_, i) => ({
+      id: `sch-${String(i).padStart(3, '0')}`,
+      name: `S${i}`,
+      timeZone: 'UTC',
+    }));
+    // Run 1: no cursor, a full batch -> the cursor moves to its last id.
+    mocks.configFindUnique.mockResolvedValueOnce(null);
+    mocks.scheduleFindMany.mockResolvedValueOnce(batch);
+    await warnCoverageGaps(now, true);
+    expect(mocks.scheduleFindMany.mock.calls[0][0].where).not.toHaveProperty('id');
+    expect(mocks.configUpsert).toHaveBeenLastCalledWith(
+      expect.objectContaining({ update: { value: { after: 'sch-099' } } })
+    );
+    // Run 2: continues after the cursor; a short batch resets it.
+    mocks.configFindUnique.mockResolvedValueOnce({ value: { after: 'sch-099' } });
+    mocks.scheduleFindMany.mockResolvedValueOnce([
+      { id: 'sch-100', name: 'Last', timeZone: 'UTC' },
+    ]);
+    await warnCoverageGaps(now, true);
+    expect(mocks.scheduleFindMany.mock.calls[1][0].where).toMatchObject({ id: { gt: 'sch-099' } });
+    expect(mocks.configUpsert).toHaveBeenLastCalledWith(
+      expect.objectContaining({ update: { value: { after: null } } })
+    );
+    // Past the end (schedules deleted): wraps to the start in the same run.
+    mocks.configFindUnique.mockResolvedValueOnce({ value: { after: 'sch-999' } });
+    mocks.scheduleFindMany.mockResolvedValueOnce([]).mockResolvedValueOnce(batch.slice(0, 1));
+    await warnCoverageGaps(now, true);
+    expect(mocks.scheduleFindMany.mock.calls[3][0].where).not.toHaveProperty('id');
   });
 
   it('skips fully covered schedules', async () => {

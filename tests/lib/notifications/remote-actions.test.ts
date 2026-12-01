@@ -24,7 +24,9 @@ vi.mock('@/lib/db-utils', () => ({
 }));
 vi.mock('@/lib/access/user-incident-access', () => ({ userMayActOnIncident: mocks.mayAct }));
 vi.mock('@/lib/audit', () => ({ emitAuditEvent: mocks.audit }));
-vi.mock('@/lib/incidents/lifecycle', () => ({ applyIncidentLifecycleCommand: mocks.applyLifecycle }));
+vi.mock('@/lib/incidents/lifecycle', () => ({
+  applyIncidentLifecycleCommand: mocks.applyLifecycle,
+}));
 
 import {
   applyNotificationAction,
@@ -87,7 +89,10 @@ describe('applyNotificationAction', () => {
       expect.objectContaining({ where: { id: 'n-1', userId: 'u-1', incidentId: { not: null } } })
     );
     expect(mocks.feedbackCreate).toHaveBeenCalledWith({
-      data: expect.objectContaining({ provider: 'notification-action-sms', providerEventId: 'SM1' }),
+      data: expect.objectContaining({
+        provider: 'notification-action-sms',
+        providerEventId: 'SM1',
+      }),
     });
     expect(mocks.applyLifecycle).toHaveBeenCalledWith(
       expect.anything(),
@@ -116,7 +121,11 @@ describe('applyNotificationAction', () => {
     });
     await applyNotificationAction({ ...input, action: 'RESOLVE', via: 'LINK' });
     const call = mocks.applyLifecycle.mock.calls[0][1];
-    expect(call).toMatchObject({ command: 'RESOLVE', source: 'EMAIL', expectedStatus: 'ACKNOWLEDGED' });
+    expect(call).toMatchObject({
+      command: 'RESOLVE',
+      source: 'EMAIL',
+      expectedStatus: 'ACKNOWLEDGED',
+    });
     expect(call.ackedNotification).toBeUndefined();
   });
 
@@ -161,104 +170,71 @@ describe('applyNotificationAction', () => {
   });
 
   it('does not audit an unchanged lifecycle result', async () => {
-    mocks.applyLifecycle.mockResolvedValue({ changed: false, previousStatus: 'OPEN', status: 'OPEN' });
+    mocks.applyLifecycle.mockResolvedValue({
+      changed: false,
+      previousStatus: 'OPEN',
+      status: 'OPEN',
+    });
     expect((await applyNotificationAction(input)).outcome).toBe('ALREADY');
     expect(mocks.audit).not.toHaveBeenCalled();
   });
 });
 
 describe('SMS replies', () => {
-  it('parses ack and resolve replies with an optional code', () => {
+  it('parses ack and resolve replies; a bare word parses without a code and never acts', () => {
     expect(parseSmsReply('4')).toEqual({ action: 'ACKNOWLEDGE' });
-    expect(parseSmsReply(' ack 0123 ')).toEqual({ action: 'ACKNOWLEDGE', code: '0123' });
-    expect(parseSmsReply('6 9876')).toEqual({ action: 'RESOLVE', code: '9876' });
+    expect(parseSmsReply(' ack 012345 ')).toEqual({ action: 'ACKNOWLEDGE', code: '012345' });
+    expect(parseSmsReply('6 987654')).toEqual({ action: 'RESOLVE', code: '987654' });
     expect(parseSmsReply('Resolve')).toEqual({ action: 'RESOLVE' });
-    for (const bad of ['', 'hello', '5', '4 12', '4 12345', 'ack please'])
+    for (const bad of ['', 'hello', '5', '4 12', '4 1234', '4 1234567', 'ack please'])
       expect(parseSmsReply(bad)).toBeNull();
   });
 
-  it('gives a stable four-digit code per notification', () => {
-    expect(smsReplyCode('n-1')).toMatch(/^\d{4}$/);
+  it('gives a stable six-digit code per notification', () => {
+    expect(smsReplyCode('n-1')).toMatch(/^\d{6}$/);
     expect(smsReplyCode('n-1')).toBe(smsReplyCode('n-1'));
   });
 
   const now = new Date('2026-11-30T12:00:00Z');
-  const row = (id: string, incidentId: string, status = 'OPEN') => ({
-    id,
-    incidentId,
-    incident: { status },
-  });
+  const row = (id: string, userId = 'u-1') => ({ id, userId });
 
-  it('only looks at pages sent to that exact number in the last day', async () => {
-    mocks.userFindMany.mockResolvedValue([{ id: 'u-1' }]);
-    mocks.notificationFindMany.mockResolvedValue([row('n-1', 'inc-1')]);
-    expect(await findSmsReplyTarget('+15550001', undefined, now)).toEqual({
-      kind: 'TARGET',
-      notificationId: 'n-1',
-      userId: 'u-1',
-    });
-    expect(mocks.userFindMany.mock.calls[0][0]).toMatchObject({
-      where: { phoneNumber: '+15550001', status: 'ACTIVE' },
-      take: 2,
-    });
-    const query = mocks.notificationFindMany.mock.calls[0][0];
-    expect(query.take).toBe(20);
-    expect(query.where).toMatchObject({
-      userId: 'u-1',
-      channel: 'SMS',
-      eventType: 'triggered',
-      recipientHash: notificationEndpointAddressHash('SMS', '+15550001'),
-      createdAt: { gte: new Date('2026-11-29T12:00:00Z') },
-    });
-  });
-
-  it('does nothing for a number shared by two active users', async () => {
-    mocks.userFindMany.mockResolvedValue([{ id: 'u-1' }, { id: 'u-2' }]);
-    expect(await findSmsReplyTarget('+15550001', '1234', now)).toEqual({ kind: 'AMBIGUOUS' });
-    expect(mocks.notificationFindMany).not.toHaveBeenCalled();
-  });
-
-  it('does nothing for an unknown number', async () => {
-    mocks.userFindMany.mockResolvedValue([]);
-    expect(await findSmsReplyTarget('+15550009', undefined, now)).toEqual({ kind: 'NONE' });
-  });
-
-  it('asks for the code when a bare reply could mean two open incidents', async () => {
-    mocks.userFindMany.mockResolvedValue([{ id: 'u-1' }]);
-    mocks.notificationFindMany.mockResolvedValue([row('n-2', 'inc-2'), row('n-1', 'inc-1')]);
-    expect(await findSmsReplyTarget('+15550001', undefined, now)).toEqual({ kind: 'AMBIGUOUS' });
-  });
-
-  it('treats repeat pages for one incident, or settled ones, as unambiguous', async () => {
-    mocks.userFindMany.mockResolvedValue([{ id: 'u-1' }]);
-    mocks.notificationFindMany.mockResolvedValue([
-      row('n-3', 'inc-1'),
-      row('n-2', 'inc-2', 'RESOLVED'),
-      row('n-1', 'inc-1'),
-    ]);
-    expect(await findSmsReplyTarget('+15550001', undefined, now)).toMatchObject({
-      kind: 'TARGET',
-      notificationId: 'n-3',
-    });
-  });
-
-  it('accepts a code only for a page sent to this number', async () => {
-    mocks.userFindMany.mockResolvedValue([{ id: 'u-1' }]);
-    mocks.notificationFindMany.mockResolvedValue([row('n-2', 'inc-2'), row('n-1', 'inc-1')]);
+  it('matches the page actually sent to that number in the last day, not profile phones', async () => {
+    mocks.notificationFindMany.mockResolvedValue([row('n-2'), row('n-1')]);
     expect(await findSmsReplyTarget('+15550001', smsReplyCode('n-1'), now)).toEqual({
       kind: 'TARGET',
       notificationId: 'n-1',
       userId: 'u-1',
     });
+    // Another user who later puts the same number on their profile cannot block the reply.
+    expect(mocks.userFindMany).not.toHaveBeenCalled();
+    const query = mocks.notificationFindMany.mock.calls[0][0];
+    expect(query.take).toBe(20);
+    expect(query.where).toMatchObject({
+      channel: 'SMS',
+      eventType: 'triggered',
+      recipientHash: notificationEndpointAddressHash('SMS', '+15550001'),
+      createdAt: { gte: new Date('2026-11-29T12:00:00Z') },
+    });
+    expect(query.where.userId).toEqual({ not: null });
+  });
+
+  it('refuses a code that matches pages for two people', async () => {
+    mocks.notificationFindMany.mockResolvedValue([row('n-1', 'u-1'), row('n-1', 'u-2')]);
+    expect(await findSmsReplyTarget('+15550001', smsReplyCode('n-1'), now)).toEqual({
+      kind: 'AMBIGUOUS',
+    });
+  });
+
+  it('accepts a code only for a page sent to this number', async () => {
+    mocks.notificationFindMany.mockResolvedValue([row('n-2'), row('n-1')]);
     // A code from a page sent to another number (or older than a day) is not among the rows.
-    const foreign = ['0000', '1111', '2222', '3333'].find(
+    const foreign = ['000000', '111111', '222222', '333333'].find(
       code => code !== smsReplyCode('n-1') && code !== smsReplyCode('n-2')
-    );
+    )!;
     expect(await findSmsReplyTarget('+15550001', foreign, now)).toEqual({ kind: 'NONE' });
   });
 
   it('treats an expired page (outside the window) as no match', async () => {
-    mocks.userFindMany.mockResolvedValue([{ id: 'u-1' }]);
     // The window filter is in the query; the database returns nothing older than a day.
     mocks.notificationFindMany.mockResolvedValue([]);
     expect(await findSmsReplyTarget('+15550001', smsReplyCode('n-old'), now)).toEqual({

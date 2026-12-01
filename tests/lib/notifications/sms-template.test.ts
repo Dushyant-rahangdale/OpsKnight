@@ -40,7 +40,7 @@ describe('GSM-7 helpers', () => {
 
 describe('buildIncidentSms', () => {
   const variants = [
-    { event: 'triggered' as const, replyCode: '0421' },
+    { event: 'triggered' as const, replyCode: '042117' },
     { event: 'triggered' as const },
     { event: 'acknowledged' as const },
     { event: 'resolved' as const },
@@ -57,11 +57,11 @@ describe('buildIncidentSms', () => {
   });
 
   it('puts the reply line before the link, only when a code is given for a trigger', () => {
-    expect(buildIncidentSms({ ...base, event: 'triggered', replyCode: '0421' })).toBe(
-      `OpsKnight CRITICAL: Checkout API 5xx\nPayments\nReply 4 to ack, 6 to resolve (code 0421)\n${url}`
+    expect(buildIncidentSms({ ...base, event: 'triggered', replyCode: '042117' })).toBe(
+      `OpsKnight CRITICAL: Checkout API 5xx\nPayments\nReply 4 042117 to ack, 6 042117 to resolve\n${url}`
     );
     expect(buildIncidentSms({ ...base, event: 'triggered' })).not.toContain('Reply');
-    expect(buildIncidentSms({ ...base, event: 'resolved', replyCode: '0421' })).toBe(
+    expect(buildIncidentSms({ ...base, event: 'resolved', replyCode: '042117' })).toBe(
       `OpsKnight RESOLVED: Checkout API 5xx\nPayments\n${url}`
     );
   });
@@ -70,7 +70,7 @@ describe('buildIncidentSms', () => {
     const text = buildIncidentSms({
       ...base,
       event: 'triggered',
-      replyCode: '0421',
+      replyCode: '042117',
       title: 'Database connection pool exhausted on the primary cluster in ap-south-1 '.repeat(4),
       service: 'Checkout and payments platform (EU and APAC)',
     });
@@ -78,18 +78,28 @@ describe('buildIncidentSms', () => {
     const [head, service, reply] = text.split('\n');
     expect(head.endsWith('...')).toBe(true);
     expect(service.endsWith('...')).toBe(true);
-    expect(reply).toBe('Reply 4 to ack, 6 to resolve (code 0421)');
+    expect(reply).toBe('Reply 4 042117 to ack, 6 042117 to resolve');
   });
 
   it('sanitises a non-GSM title and stays one segment', () => {
-    const text = buildIncidentSms({ ...base, event: 'triggered', title: '🔥 Ошибка «оплаты» — 支付', replyCode: '1' });
+    const text = buildIncidentSms({
+      ...base,
+      event: 'triggered',
+      title: '🔥 Ошибка «оплаты» — 支付',
+      replyCode: '000001',
+    });
     expect(isGsm7(text)).toBe(true);
     expect(smsSegments(text)).toBe(1);
   });
 
   it('uses two segments only when the link leaves no room, never more', () => {
     const longUrl = `https://ops.example.com/${'a'.repeat(120)}`;
-    const text = buildIncidentSms({ ...base, event: 'triggered', replyCode: '0421', url: longUrl });
+    const text = buildIncidentSms({
+      ...base,
+      event: 'triggered',
+      replyCode: '042117',
+      url: longUrl,
+    });
     expect(smsSegments(text)).toBe(2);
     expect(text).toContain(longUrl);
     const huge = `https://ops.example.com/${'a'.repeat(260)}`;

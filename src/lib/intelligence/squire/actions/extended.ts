@@ -174,7 +174,12 @@ export async function describeExtended(
         // Another person as a responder is paged (escalate permission), not silently subscribed.
         if (incident.status === 'RESOLVED') return null;
         try {
-          await authorizeIncidentEscalation({ actorId: actor.id, incidentId: incident.id });
+          // Paging someone else needs incident.manage (they become a follower), not just escalate.
+          await authorizeIncidentEscalation({
+            actorId: actor.id,
+            incidentId: incident.id,
+            manage: true,
+          });
         } catch {
           return null;
         }
@@ -192,7 +197,12 @@ export async function describeExtended(
           detail: `Page ${who} for ${subject} now. Ownership does not change; they follow the incident's updates.`,
           preview: [
             { label: 'Person', value: who },
-            { label: 'Channels', value: short(person.channels.join(', ') || 'in-app only', 80) },
+            {
+              label: 'Channels',
+              value: person.detailHidden
+                ? 'not shown (outside your teams)'
+                : short(person.channels.join(', ') || 'in-app only', 80),
+            },
           ],
           confirmLabel: 'Page',
           impact: 'PAGES_PEOPLE',

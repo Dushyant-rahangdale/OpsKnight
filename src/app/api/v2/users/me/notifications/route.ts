@@ -1,4 +1,5 @@
 import { z } from 'zod/v3';
+import { redactNotificationError } from '@/lib/notification-operations';
 import { NotificationChannel, NotificationStatus, type Prisma } from '@prisma/client';
 import { defineV2Route } from '@/lib/api-v2/endpoint';
 import { buildCursorWhere, formatCursorPagination } from '@/lib/api-v2/pagination';
@@ -62,6 +63,8 @@ export const GET = defineV2Route({
     });
     const items = rows.map(({ deliveryAttempts, ...row }) => ({
       ...row,
+      // Provider errors can echo addresses or credentials; show the same redacted text as the UI.
+      errorMsg: redactNotificationError(row.errorMsg),
       lastAttempt: deliveryAttempts[0] ?? null,
     }));
     const result = formatCursorPagination(items, pagination.limit);

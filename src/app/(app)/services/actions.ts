@@ -808,13 +808,22 @@ export async function updateServiceDefaultVisibility(
 }
 
 /** Acknowledgement timeout: minutes an idle acknowledgement lasts before the incident reverts to OPEN. */
-export async function updateServiceAckTimeout(serviceId: string, minutes: number | null) {
-  const currentUser = await assertCanModifyService(serviceId);
+export async function updateServiceAckTimeout(
+  serviceId: string,
+  minutes: number | null
+): Promise<{ ok: true; ackTimeoutMinutes: number | null } | { ok: false; error: string }> {
+  let currentUser: { id: string };
+  try {
+    currentUser = await assertCanModifyService(serviceId);
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Unauthorized' };
+  }
   const parsed = z.number().int().min(1).max(1440).nullable().safeParse(minutes);
   if (!parsed.success) {
-    throw new Error(
-      'Acknowledgement timeout must be off or a whole number of minutes from 1 to 1440.'
-    );
+    return {
+      ok: false,
+      error: 'Acknowledgement timeout must be off or a whole number of minutes from 1 to 1440.',
+    };
   }
 
   await prisma.service.update({
@@ -832,7 +841,7 @@ export async function updateServiceAckTimeout(serviceId: string, minutes: number
 
   revalidatePath(`/services/${serviceId}`);
   revalidatePath(`/services/${serviceId}/settings`);
-  return { success: true, ackTimeoutMinutes: parsed.data };
+  return { ok: true, ackTimeoutMinutes: parsed.data };
 }
 
 /** Service incident hygiene: auto-resolve and update reminders. Omitted fields stay as they are; null turns one off. */

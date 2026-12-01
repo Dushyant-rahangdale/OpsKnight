@@ -371,7 +371,8 @@ export async function commitEscalationPlan(input: {
 
     // A repeat restarts the policy at level 1 as a new generation, so level 1's
     // step attempt, pages and job are new rows rather than replays of the last cycle.
-    const repeat = planned.repeat === true && gate !== 'STOPPED';
+    // Only an ACTIVE run repeats; a paused or stopped one keeps its generation.
+    const repeat = planned.repeat === true && gate === 'ACTIVE';
     const jobGeneration = repeat ? input.generation + 1 : input.generation;
     if (repeat) {
       updateData.escalationGeneration = { increment: 1 };
@@ -412,7 +413,12 @@ export async function commitEscalationPlan(input: {
     // whole step rolls back rather than advancing past an unrecorded page.
     const intents =
       gate === 'ACTIVE' && input.notifications
-        ? await materializeEscalationNotificationIntents(tx, input.notifications)
+        ? await materializeEscalationNotificationIntents(
+            tx,
+            // This commit bumps the generation on a repeat, so the last level's pages must carry the
+            // new one or delivery skips them as superseded. Their eventKey keeps the old generation.
+            repeat ? { ...input.notifications, generation: jobGeneration } : input.notifications
+          )
         : { created: 0 };
 
     if (exhausted) {

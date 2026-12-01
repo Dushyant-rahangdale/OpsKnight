@@ -1504,6 +1504,15 @@ describe('triggeredPageRevocation', () => {
     ).toBe('Incident is now RESOLVED');
   });
 
+  it("stops a responder page's delayed rule steps once the incident leaves OPEN", () => {
+    const delayed = { responderPage: true, escalationGeneration: 1, ruleDelayMinutes: 5 };
+    for (const status of ['ACKNOWLEDGED', 'SNOOZED', 'SUPPRESSED', 'RESOLVED'])
+      expect(triggeredPageRevocation(delayed, { status, escalationGeneration: 3 })).toBe(
+        `Incident is now ${status}`
+      );
+    expect(triggeredPageRevocation(delayed, open)).toBeNull();
+  });
+
   it('revokes a policy page when the incident leaves OPEN or its generation moves on', () => {
     expect(
       triggeredPageRevocation(

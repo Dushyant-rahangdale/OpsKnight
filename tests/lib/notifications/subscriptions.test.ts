@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   createInAppNotifications: vi.fn(),
   getUserNotificationChannels: vi.fn(),
   sendNotification: vi.fn(),
+  policySteps: vi.fn(),
+  resolveTarget: vi.fn(),
   tx: {
     $queryRaw: vi.fn(),
     $executeRaw: vi.fn(),
@@ -38,12 +40,15 @@ vi.mock('@/lib/user-notifications', () => ({
   getUserNotificationChannels: mocks.getUserNotificationChannels,
 }));
 vi.mock('@/lib/notifications', () => ({ sendNotification: mocks.sendNotification }));
+vi.mock('@/lib/escalation/routing', () => ({ effectiveIncidentPolicySteps: mocks.policySteps }));
+vi.mock('@/lib/escalation/target-resolution', () => ({
+  resolveEscalationTarget: mocks.resolveTarget,
+}));
 
 import {
   incidentSubscriptionsInput,
   loadInvolvedChannelChoices,
   notifyIncidentSubscribers,
-  subscriptionMatches,
   updateIncidentSubscriptions,
 } from '@/lib/notifications/subscriptions';
 
@@ -52,6 +57,7 @@ const incident = {
   title: 'DB down',
   urgency: 'HIGH',
   serviceId: 'svc-1',
+  assigneeId: null,
   createdAt: new Date('2026-11-30T10:00:00Z'),
   service: { name: 'Payments' },
 };
@@ -76,6 +82,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.tx.incident.findUnique.mockResolvedValue(incident);
   mocks.userMayActOnIncident.mockResolvedValue(true);
+  mocks.policySteps.mockResolvedValue([]);
+  mocks.resolveTarget.mockResolvedValue([]);
 });
 
 describe('incident subscription validation', () => {
@@ -99,21 +107,14 @@ describe('incident subscription validation', () => {
       },
       {
         involved: null,
-        services: Array.from({ length: 21 }, (_, i) => ({ serviceId: `s${i}`, events: ['RESOLVED'] })),
+        services: Array.from({ length: 21 }, (_, i) => ({
+          serviceId: `s${i}`,
+          events: ['RESOLVED'],
+        })),
       },
       { services: [] },
     ])
       expect(incidentSubscriptionsInput.safeParse(bad).success).toBe(false);
-  });
-
-  it('matches by event and urgency (no urgency = all)', () => {
-    expect(subscriptionMatches({ urgencies: [], events: ['RESOLVED'] }, 'RESOLVED', 'LOW')).toBe(true);
-    expect(subscriptionMatches({ urgencies: ['HIGH'], events: ['RESOLVED'] }, 'RESOLVED', 'LOW')).toBe(
-      false
-    );
-    expect(subscriptionMatches({ urgencies: [], events: ['RESOLVED'] }, 'TRIGGERED', 'HIGH')).toBe(
-      false
-    );
   });
 });
 
@@ -201,11 +202,8 @@ describe('loadInvolvedChannelChoices', () => {
 });
 
 describe('notifyIncidentSubscribers', () => {
-  it('bounds the query, skips paged people and excluded users, and filters by urgency', async () => {
-    mocks.tx.userIncidentSubscription.findMany.mockResolvedValue([
-      subscriber('a'),
-      subscriber('low-only', { urgencies: ['LOW'] }),
-    ]);
+  it('bounds the query, skips paged people and excluded users, and filters by urgency in SQL', async () => {
+    mocks.tx.userIncidentSubscription.findMany.mockResolvedValue([subscriber('a')]);
     const count = await notifyIncidentSubscribers({
       incidentId: 'inc-1',
       event: 'TRIGGERED',
@@ -218,6 +216,7 @@ describe('notifyIncidentSubscribers', () => {
       scope: 'SERVICE',
       serviceId: 'svc-1',
       events: { has: 'TRIGGERED' },
+      OR: [{ urgencies: { isEmpty: true } }, { urgencies: { has: 'HIGH' } }],
       userId: { notIn: ['x'] },
       user: {
         status: 'ACTIVE',
@@ -234,8 +233,30 @@ describe('notifyIncidentSubscribers', () => {
     expect(mocks.sendNotification).not.toHaveBeenCalled();
   });
 
+  it("skips the owner and the paged level's targets before their page rows exist", async () => {
+    mocks.tx.incident.findUnique.mockResolvedValue({ ...incident, assigneeId: 'owner' });
+    mocks.policySteps.mockResolvedValue([
+      { targetType: 'USER', targetUserId: 'lvl1', notifyOnlyTeamLead: false },
+      { targetType: 'SCHEDULE', targetScheduleId: 'sch-1', notifyOnlyTeamLead: false },
+    ]);
+    mocks.resolveTarget.mockResolvedValue(['oncall-1', 'oncall-2']);
+    mocks.tx.userIncidentSubscription.findMany.mockResolvedValue([subscriber('a')]);
+    await notifyIncidentSubscribers({ incidentId: 'inc-1', event: 'TRIGGERED', pagedStepIndex: 1 });
+    expect(mocks.resolveTarget).toHaveBeenCalledWith('SCHEDULE', 'sch-1', expect.any(Date), false);
+    expect(mocks.tx.userIncidentSubscription.findMany.mock.calls[0][0].where.userId).toEqual({
+      notIn: ['owner', 'oncall-1', 'oncall-2'],
+    });
+    // Lifecycle events do not look up responders.
+    mocks.policySteps.mockClear();
+    await notifyIncidentSubscribers({ incidentId: 'inc-1', event: 'RESOLVED' });
+    expect(mocks.policySteps).not.toHaveBeenCalled();
+  });
+
   it('drops subscribers who can no longer read the incident', async () => {
-    mocks.tx.userIncidentSubscription.findMany.mockResolvedValue([subscriber('a'), subscriber('b')]);
+    mocks.tx.userIncidentSubscription.findMany.mockResolvedValue([
+      subscriber('a'),
+      subscriber('b'),
+    ]);
     mocks.userMayActOnIncident.mockImplementation(async (userId: string) => userId === 'b');
     expect(await notifyIncidentSubscribers({ incidentId: 'inc-1', event: 'TRIGGERED' })).toBe(1);
     expect(mocks.createInAppNotifications).toHaveBeenCalledWith(

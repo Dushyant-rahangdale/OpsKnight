@@ -111,10 +111,10 @@ type IncidentCommandBarProps = {
   onSuppress: () => void | Promise<void>;
   onUnsuppress: () => void | Promise<void>;
   /** Reopen a RESOLVED incident (shown to people who may manage it). */
-  onReopen?: (input: ReopenIncidentInput) => Promise<{ changed: boolean }>;
+  onReopen?: (input: ReopenIncidentInput) => Promise<{ ok: true; changed: boolean } | { ok: false; error: string }>;
   /** Declared a major incident; with `onSetMajor`, managers can declare or stand it down. */
   isMajor?: boolean;
-  onSetMajor?: (input: SetMajorIncidentInput) => Promise<{ changed: boolean }>;
+  onSetMajor?: (input: SetMajorIncidentInput) => Promise<{ ok: true; changed: boolean } | { ok: false; error: string }>;
   /** Owner choices in the reopen dialog; empty hides the picker. */
   reopenAssignees?: {
     users: Array<{ id: string; name: string; email: string; avatarUrl?: string | null }>;

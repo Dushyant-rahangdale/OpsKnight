@@ -454,7 +454,7 @@ describe('sendIncidentSMS', () => {
     expect(twilioCreate.mock.calls[0]?.[0]?.body).not.toContain('Renamed Service');
     // Pages tell the responder how to acknowledge or resolve by replying.
     const body = twilioCreate.mock.calls[0]?.[0]?.body as string;
-    expect(body.split('\n')[2]).toMatch(/^Reply 4 to ack, 6 to resolve \(code \d{4}\)$/);
+    expect(body.split('\n')[2]).toMatch(/^Reply 4 (\d{6}) to ack, 6 \1 to resolve$/);
     expect(body.length).toBeLessThanOrEqual(160);
   });
 });

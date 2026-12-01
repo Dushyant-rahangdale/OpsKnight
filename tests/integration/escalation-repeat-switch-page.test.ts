@@ -18,8 +18,12 @@ beforeEach(async () => {
 });
 afterAll(() => db.$disconnect());
 
-async function responder(name: string) {
-  const user = await createTestUser({ name, emailNotificationsEnabled: true });
+async function responder(name: string, role?: 'RESPONDER') {
+  const user = await createTestUser({
+    name,
+    emailNotificationsEnabled: true,
+    ...(role ? { role } : {}),
+  });
   await syncUserNotificationEndpoint({ userId: user.id, channel: 'EMAIL', address: user.email });
   return user;
 }
@@ -102,7 +106,8 @@ it('pages a responder without changing the owner, materializing durable intents 
     fromEmail: 'irc@example.com',
   });
   const owner = await responder('Owner');
-  const carol = await responder('Carol');
+  // A responder can read the incident, so the page also makes her a follower.
+  const carol = await responder('Carol', 'RESPONDER');
   const actor = await createTestUser({ name: 'Requester' });
   const service = await createTestService('Page');
   const incident = await createTestIncident('Page someone', service.id, {
@@ -165,7 +170,6 @@ it('repeats a policy after its last level, then completes and alerts the admins 
     escalationGeneration: 2,
     escalationRepeat: 1,
   });
-
   const second = await executeEscalation(incident.id);
   expect(second).toMatchObject({ outcome: 'STEP_EXECUTED', nextStepScheduled: false });
   expect(await db.incident.findUniqueOrThrow({ where: { id: incident.id } })).toMatchObject({

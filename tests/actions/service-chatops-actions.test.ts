@@ -42,6 +42,7 @@ vi.mock('next/navigation', () => ({
 
 import {
   searchWarRoomAutoAddPeople,
+  updateServiceAckTimeout,
   updateServiceChatOpsSettings,
   updateServiceIncidentHygiene,
   updateServiceWarRoomAutoAdd,
@@ -363,5 +364,41 @@ describe('updateServiceIncidentHygiene', () => {
       updateServiceIncidentHygiene('svc-1', { autoResolveAfterMinutes: 60 })
     ).resolves.toEqual({ ok: false, error: 'Unauthorized. No access.' });
     expect(mocks.serviceUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe('updateServiceAckTimeout', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.assertCanModifyService.mockResolvedValue({ id: 'user-1' });
+    mocks.serviceUpdate.mockResolvedValue({});
+  });
+
+  it('saves the timeout and returns it', async () => {
+    await expect(updateServiceAckTimeout('svc-1', 30)).resolves.toEqual({
+      ok: true,
+      ackTimeoutMinutes: 30,
+    });
+    expect(mocks.serviceUpdate).toHaveBeenCalledWith({
+      where: { id: 'svc-1' },
+      data: { ackTimeoutMinutes: 30 },
+    });
+  });
+
+  // Server-action throws are redacted in production, so the message has to come back as data.
+  it('returns the validation message instead of throwing', async () => {
+    await expect(updateServiceAckTimeout('svc-1', 0)).resolves.toEqual({
+      ok: false,
+      error: 'Acknowledgement timeout must be off or a whole number of minutes from 1 to 1440.',
+    });
+    expect(mocks.serviceUpdate).not.toHaveBeenCalled();
+  });
+
+  it('returns the permission message instead of throwing', async () => {
+    mocks.assertCanModifyService.mockRejectedValue(new Error('You cannot change this service.'));
+    await expect(updateServiceAckTimeout('svc-1', 30)).resolves.toEqual({
+      ok: false,
+      error: 'You cannot change this service.',
+    });
   });
 });

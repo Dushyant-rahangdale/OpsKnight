@@ -258,7 +258,7 @@
     "tool": "my_notifications",
     "title": "My notifications",
     "agentDescription": "What OpsKnight sent the caller, newest first: channel, status, the incident and the latest provider attempt with its error code. Filter by channel, status or incidentId. Use for 'did I get paged for incident X', 'why didn't my SMS arrive'.",
-    "routeSha256": "a39e6634784d6876d655dde4e0ffe46e0cb90d2e929ca852e9700100c78d84d3",
+    "routeSha256": "284823855f396882ffb18b56aac58bb6ac2fb9276bbe2fecdf1b121fda86ec26",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/unit/api-v2-incident-subscriptions.test.ts",
     "contractSha256": "eec598b90631f5998b6d5d28dde17e2dfc3ccefe16259484281c174d8570e177",

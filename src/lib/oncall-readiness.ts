@@ -14,16 +14,13 @@ import { createInAppNotifications } from '@/lib/in-app-notifications';
 import { getUserNotificationChannels } from '@/lib/user-notifications';
 import { getWindowOnCallShifts } from '@/lib/oncall-shifts';
 import { findCoverageGapDays } from '@/lib/oncall-load/coverage';
-import {
-  addDaysToDateKey,
-  formatDateKeyInTimeZone,
-  startOfDayFromDateKey,
-} from '@/lib/timezone';
+import { addDaysToDateKey, formatDateKeyInTimeZone, startOfDayFromDateKey } from '@/lib/timezone';
 import type { NotificationChannel } from '@/lib/notifications';
 
 const HIGH_URGENCY_CHANNELS: readonly NotificationChannel[] = ['VOICE', 'SMS', 'PUSH'];
 export const COVERAGE_GAP_WARNING_DAYS = 7;
 /** Bounded sweep: schedules checked per run. */
+const GAP_CURSOR_KEY = 'oncall.coverage_gap_cursor';
 const MAX_GAP_SCHEDULES = 100;
 const GAP_SWEEP_INTERVAL_MS = 60 * 60_000;
 let lastGapSweepAt = 0;
@@ -98,11 +95,25 @@ export async function warnCoverageGaps(now: Date = new Date(), force = false): P
   if (!force && now.getTime() - lastGapSweepAt < GAP_SWEEP_INTERVAL_MS) return 0;
   lastGapSweepAt = now.getTime();
   let warned = 0;
-  const schedules = await prisma.onCallSchedule.findMany({
-    where: { escalationRules: { some: {} }, layers: { some: {} } },
-    select: { id: true, name: true, timeZone: true },
-    orderBy: { id: 'asc' },
-    take: MAX_GAP_SCHEDULES,
+  // A rotating cursor, so a workspace with more schedules than one batch still gets every one checked.
+  const cursorRow = await prisma.systemConfig.findUnique({ where: { key: GAP_CURSOR_KEY } });
+  const after = (cursorRow?.value as { after?: unknown } | null)?.after;
+  const pagedWhere = { escalationRules: { some: {} }, layers: { some: {} } };
+  const page = (cursor: string | null) =>
+    prisma.onCallSchedule.findMany({
+      where: cursor ? { ...pagedWhere, id: { gt: cursor } } : pagedWhere,
+      select: { id: true, name: true, timeZone: true },
+      orderBy: { id: 'asc' },
+      take: MAX_GAP_SCHEDULES,
+    });
+  let schedules = await page(typeof after === 'string' ? after : null);
+  // Past the end: wrap around to the start.
+  if (schedules.length === 0 && typeof after === 'string') schedules = await page(null);
+  const next = schedules.length === MAX_GAP_SCHEDULES ? schedules.at(-1)!.id : null;
+  await prisma.systemConfig.upsert({
+    where: { key: GAP_CURSOR_KEY },
+    create: { key: GAP_CURSOR_KEY, value: { after: next } },
+    update: { value: { after: next } },
   });
   for (const schedule of schedules) {
     try {
@@ -110,12 +121,14 @@ export async function warnCoverageGaps(now: Date = new Date(), force = false): P
       const zone = schedule.timeZone || 'UTC';
       const todayKey = formatDateKeyInTimeZone(now, zone);
       const from = startOfDayFromDateKey(todayKey, zone);
-      const to = startOfDayFromDateKey(
-        addDaysToDateKey(todayKey, COVERAGE_GAP_WARNING_DAYS),
-        zone
-      );
+      const to = startOfDayFromDateKey(addDaysToDateKey(todayKey, COVERAGE_GAP_WARNING_DAYS), zone);
       const shifts = await getWindowOnCallShifts(from, to, schedule.id);
-      const gapDays = findCoverageGapDays(shifts, schedule.timeZone, now, COVERAGE_GAP_WARNING_DAYS);
+      const gapDays = findCoverageGapDays(
+        shifts,
+        schedule.timeZone,
+        now,
+        COVERAGE_GAP_WARNING_DAYS
+      );
       if (gapDays.length === 0) continue;
       const owners = await scheduleOwnerIds(schedule.id);
       if (owners.length === 0) continue;

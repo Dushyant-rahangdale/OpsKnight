@@ -2896,6 +2896,7 @@ export type IncidentEscalationPreview = {
       name: string;
       channels: Array<string>;
       deferredChannels: Array<string>;
+      detailHidden?: boolean;
     } & Record<string, unknown>
   >;
   unreachable: Array<{ userId: string; name: string } & Record<string, unknown>>;

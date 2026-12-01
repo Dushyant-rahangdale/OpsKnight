@@ -9,7 +9,7 @@ import {
   getCurrentUser,
   getUserPermissions,
 } from '@/lib/rbac';
-import { AppError } from '@/lib/errors';
+import { AppError, toPublicAppError } from '@/lib/errors';
 import { AUTHORIZATION_ACTIONS, authorize } from '@/lib/authorization-policy';
 import { INCIDENT_ROLE_KEYS } from '@/lib/incidents/roles';
 import { assertCanChangeIncidentRole } from '@/lib/incidents/role-access';
@@ -29,6 +29,7 @@ import { reopenIncidentAsOperator } from '@/lib/incidents/operator-lifecycle';
 import { MAX_REOPEN_REASON_LENGTH } from '@/lib/incidents/reopen-reason';
 import {
   authorizeIncidentEscalation,
+  escalationTargetAccess,
   requestIncidentEscalation,
 } from '@/lib/escalation/authorization';
 import {
@@ -45,6 +46,19 @@ const descriptionSchema = z.string().max(50_000);
 
 function incidentId(value: string) {
   return incidentIdSchema.parse(value);
+}
+
+/** A failed dialog action, with the user-facing message (production redacts thrown server-action errors). */
+export type IncidentActionFailure = { ok: false; error: string };
+
+async function asResult<T extends object>(
+  run: () => Promise<T>
+): Promise<({ ok: true } & T) | IncidentActionFailure> {
+  try {
+    return { ok: true, ...(await run()) };
+  } catch (error) {
+    return { ok: false, error: toPublicAppError(error).message };
+  }
 }
 
 export async function addIncidentDetailNote(incidentIdValue: string, formData: FormData) {
@@ -83,12 +97,14 @@ const reopenResolvedSchema = z
 export async function reopenResolvedIncidentDetail(
   incidentIdValue: string,
   input: z.input<typeof reopenResolvedSchema>
-): Promise<{ changed: boolean }> {
-  const { changed } = await reopenIncidentAsOperator(
-    incidentId(incidentIdValue),
-    reopenResolvedSchema.parse(input)
-  );
-  return { changed };
+): Promise<{ ok: true; changed: boolean } | IncidentActionFailure> {
+  return asResult(async () => {
+    const { changed } = await reopenIncidentAsOperator(
+      incidentId(incidentIdValue),
+      reopenResolvedSchema.parse(input)
+    );
+    return { changed };
+  });
 }
 
 export async function suppressIncidentDetail(incidentIdValue: string) {
@@ -369,7 +385,11 @@ const majorSchema = z.object({ major: z.boolean(), takeCommand: z.boolean().opti
 export async function setIncidentDetailMajor(
   incidentIdValue: string,
   input: z.input<typeof majorSchema>
-): Promise<{ changed: boolean }> {
+): Promise<{ ok: true; changed: boolean } | IncidentActionFailure> {
+  return asResult(() => setMajor(incidentIdValue, input));
+}
+
+async function setMajor(incidentIdValue: string, input: z.input<typeof majorSchema>) {
   const parsedIncidentId = incidentId(incidentIdValue);
   const parsed = majorSchema.parse(input);
   const permissions = await getUserPermissions();
@@ -447,12 +467,15 @@ const OPTION_LIMIT = 200;
 export async function previewIncidentEscalationDetail(
   incidentIdValue: string,
   target: z.input<typeof manualEscalationTargetSchema>
-): Promise<EscalationPreview> {
-  const user = await getCurrentUser();
-  return previewIncidentEscalation({
-    incidentId: incidentId(incidentIdValue),
-    actorId: user.id,
-    target: manualEscalationTargetSchema.parse(target),
+): Promise<{ ok: true; preview: EscalationPreview } | IncidentActionFailure> {
+  return asResult(async () => {
+    const user = await getCurrentUser();
+    const preview = await previewIncidentEscalation({
+      incidentId: incidentId(incidentIdValue),
+      actorId: user.id,
+      target: manualEscalationTargetSchema.parse(target),
+    });
+    return { preview };
   });
 }
 
@@ -464,43 +487,56 @@ export async function escalateIncidentDetail(
   incidentIdValue: string,
   target: z.input<typeof manualEscalationTargetSchema>,
   requestKey: string
-): Promise<{ requested: boolean; escalated: boolean; message: string }> {
-  const user = await getCurrentUser();
-  const result = await requestIncidentEscalation({
-    incidentId: incidentId(incidentIdValue),
-    actor: { userId: user.id, name: user.name },
-    source: 'WEB',
-    target: manualEscalationTargetSchema.parse(target),
-    idempotency: { key: escalationRequestKeySchema.parse(requestKey), principalId: user.id },
+): Promise<
+  { ok: true; requested: boolean; escalated: boolean; message: string } | IncidentActionFailure
+> {
+  return asResult(async () => {
+    const user = await getCurrentUser();
+    const result = await requestIncidentEscalation({
+      incidentId: incidentId(incidentIdValue),
+      actor: { userId: user.id, name: user.name },
+      source: 'WEB',
+      target: manualEscalationTargetSchema.parse(target),
+      idempotency: { key: escalationRequestKeySchema.parse(requestKey), principalId: user.id },
+    });
+    revalidatePath(`/incidents/${incidentIdValue}`);
+    return {
+      requested: result.requested,
+      escalated: result.requested && result.execution.escalated,
+      message: describeManualEscalation(result),
+    };
   });
-  revalidatePath(`/incidents/${incidentIdValue}`);
-  return {
-    requested: result.requested,
-    escalated: result.requested && result.execution.escalated,
-    message: describeManualEscalation(result),
-  };
 }
 
 /**
  * Pickers for the Escalate dialog: bounded, names only. Users come from the assignee picker. Only
- * someone who may escalate this incident sees the org's team, schedule and policy names.
+ * someone who may escalate this incident gets an answer; team and schedule names (and the person
+ * picker) need incident manage, policy names also need escalation-policy read.
  */
 export async function listEscalationTargetOptions(incidentIdValue: string): Promise<{
   teams: Array<{ id: string; name: string }>;
   schedules: Array<{ id: string; name: string }>;
   policies: Array<{ id: string; name: string }>;
+  canPage: boolean;
+  canSwitchPolicy: boolean;
 }> {
   const user = await getCurrentUser();
-  await authorizeIncidentEscalation({ actorId: user.id, incidentId: incidentId(incidentIdValue) });
+  const scope = { actorId: user.id, incidentId: incidentId(incidentIdValue) };
+  await authorizeIncidentEscalation(scope);
+  const access = await escalationTargetAccess(scope);
   const byName = { orderBy: { name: 'asc' as const }, take: OPTION_LIMIT };
   const [teams, schedules, policies] = await Promise.all([
-    prisma.team.findMany({ select: { id: true, name: true }, ...byName }),
-    prisma.onCallSchedule.findMany({ select: { id: true, name: true }, ...byName }),
-    prisma.escalationPolicy.findMany({
-      where: { archivedAt: null },
-      select: { id: true, name: true },
-      ...byName,
-    }),
+    access.manage ? prisma.team.findMany({ select: { id: true, name: true }, ...byName }) : [],
+    access.manage
+      ? prisma.onCallSchedule.findMany({ select: { id: true, name: true }, ...byName })
+      : [],
+    access.policies
+      ? prisma.escalationPolicy.findMany({
+          where: { archivedAt: null },
+          select: { id: true, name: true },
+          ...byName,
+        })
+      : [],
   ]);
-  return { teams, schedules, policies };
+  return { teams, schedules, policies, canPage: access.manage, canSwitchPolicy: access.policies };
 }

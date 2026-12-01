@@ -92,11 +92,13 @@ describe('resolveRuleSchedule', () => {
     ]);
   });
 
-  it('honours a step channel restriction only when it overlaps', () => {
+  it('honours a step channel restriction, falling back to the legacy fan-out when nothing matches', () => {
     expect(resolveRuleSchedule(rules, ['PUSH', 'SMS', 'VOICE'], ['SMS'])).toEqual([
       { channel: 'SMS', delayMinutes: 2 },
     ]);
-    expect(resolveRuleSchedule(rules, ['PUSH', 'SMS'], ['WHATSAPP'])).toHaveLength(2);
+    // No matching rule: the legacy fan-out (restricted to the step's channels) runs instead.
+    expect(resolveRuleSchedule(rules, ['PUSH', 'SMS'], ['WHATSAPP'])).toBeNull();
+    expect(resolveRuleSchedule(rules, ['PUSH', 'SMS', 'VOICE', 'EMAIL'], ['EMAIL'])).toBeNull();
   });
 });
 

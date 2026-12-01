@@ -116,6 +116,25 @@ describe('/users/me/notifications', () => {
     expect(result.pagination).toMatchObject({ hasMore: true });
   });
 
+  it('redacts provider error text like the in-app log', async () => {
+    mocks.notificationFindMany.mockResolvedValue([
+      {
+        id: 'n-3',
+        createdAt: new Date('2026-11-30T10:00:00Z'),
+        errorMsg: 'Twilio refused +1 555 010 9999 (token=abc123)',
+        deliveryAttempts: [],
+      },
+    ]);
+    const result = await list.handler({
+      actor: { id: 'u-1' },
+      query: list.querySchema.parse({}),
+      pagination: { limit: 5, cursor: null },
+    });
+    const errorMsg = (result.data[0] as { errorMsg: string }).errorMsg;
+    expect(errorMsg).not.toContain('555');
+    expect(errorMsg).not.toContain('abc123');
+  });
+
   it('rejects unknown filters', () => {
     expect(() => list.querySchema.parse({ userId: 'someone-else' })).toThrow();
     expect(() => list.querySchema.parse({ channel: 'CARRIER_PIGEON' })).toThrow();

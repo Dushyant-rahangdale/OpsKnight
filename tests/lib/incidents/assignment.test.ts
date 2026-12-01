@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   createInAppNotifications: vi.fn(),
   requireOperationalUser: vi.fn(),
   resumeEscalationExecution: vi.fn(),
+  effectiveIncidentPolicySteps: vi.fn(),
 }));
 
 vi.mock('server-only', () => ({}));
@@ -21,6 +22,9 @@ vi.mock('@/lib/users/operational-eligibility', () => ({
   requireOperationalUser: mocks.requireOperationalUser,
 }));
 vi.mock('@/lib/authorization', () => ({ assertPageableUser: vi.fn() }));
+vi.mock('@/lib/escalation/routing', () => ({
+  effectiveIncidentPolicySteps: mocks.effectiveIncidentPolicySteps,
+}));
 vi.mock('@/lib/escalation/repository', () => ({
   resumeEscalationExecution: mocks.resumeEscalationExecution,
 }));
@@ -37,7 +41,7 @@ type IncidentRow = {
   nextEscalationAt: Date | null;
   assignee: { name: string } | null;
   team: { name: string } | null;
-  service: { policy: { steps: Array<{ delayMinutes: number }> } | null };
+  serviceId: string;
 };
 
 function incidentRow(overrides: Partial<IncidentRow> = {}): IncidentRow {
@@ -51,7 +55,7 @@ function incidentRow(overrides: Partial<IncidentRow> = {}): IncidentRow {
     nextEscalationAt: null,
     assignee: { name: 'Alice' },
     team: null,
-    service: { policy: { steps: [{ delayMinutes: 0 }, { delayMinutes: 15 }] } },
+    serviceId: 'svc-1',
     ...overrides,
   };
 }
@@ -73,6 +77,10 @@ describe('assignIncidentDomainCommand', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.requireOperationalUser.mockResolvedValue({ id: 'user-b', name: 'Bob', role: 'USER' });
+    mocks.effectiveIncidentPolicySteps.mockResolvedValue([
+      { delayMinutes: 0 },
+      { delayMinutes: 15 },
+    ]);
   });
 
   it('is a no-op when the owner does not change: no write, event or notification', async () => {
@@ -245,6 +253,23 @@ describe('assignIncidentDomainCommand', () => {
       incidentId: 'inc-1',
       reason: 'Superseded by a reassignment',
     });
+  });
+
+  it("uses the incident's pinned policy level for the grace delay, not the service default", async () => {
+    // The pinned policy's level 1 waits 45 minutes; the service default (unused) would wait 15.
+    mocks.effectiveIncidentPolicySteps.mockResolvedValue([
+      { delayMinutes: 0 },
+      { delayMinutes: 45 },
+    ]);
+    const before = Date.now();
+    const tx = makeTx(incidentRow({ escalationStatus: 'ESCALATING', currentEscalationStep: 1 }));
+    await assignIncidentDomainCommand(
+      { incidentId: 'inc-1', assigneeId: 'user-b', actor },
+      tx as never
+    );
+    expect(mocks.effectiveIncidentPolicySteps).toHaveBeenCalledWith('inc-1', 'svc-1', tx);
+    const due = tx.incident.update.mock.calls[0][0].data.nextEscalationAt.getTime();
+    expect(due).toBeGreaterThanOrEqual(before + 45 * 60_000);
   });
 
   it('keeps a later existing escalation time when re-arming', async () => {

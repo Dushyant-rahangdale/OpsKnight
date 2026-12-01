@@ -5,7 +5,10 @@
  */
 import prisma from '../prisma';
 import { AppError } from '../errors';
-import { authorizeIncidentEscalation } from './authorization';
+import { authorizeEscalationTarget } from './authorization';
+import { resolveUserActor } from '../authorization-actors';
+import { CAPABILITIES } from '../authorization';
+import { actorHasCapability } from '../authorization-policy';
 import { planEscalationNotificationIntents } from './notification-intents';
 import { resolveIncidentResponderRouting } from './routing';
 import { resolveEscalationTargetDetailed } from './target-resolution';
@@ -33,6 +36,8 @@ export interface EscalationPreview {
     channels: string[];
     /** Channels held back by the person's quiet hours (recorded as skipped, not sent). */
     deferredChannels: string[];
+    /** True when the person is outside the actor's teams: their channels and quiet hours are not shown. */
+    detailHidden?: boolean;
   }>;
   /** Resolved people with no reachable channel or no longer active. */
   unreachable: Array<{ userId: string; name: string }>;
@@ -56,7 +61,7 @@ export async function previewIncidentEscalation(input: {
   target?: ManualEscalationTarget;
 }): Promise<EscalationPreview> {
   const target = input.target ?? NEXT_LEVEL;
-  await authorizeIncidentEscalation({ actorId: input.actorId, incidentId: input.incidentId });
+  await authorizeEscalationTarget({ actorId: input.actorId, incidentId: input.incidentId, target });
   const incident = await prisma.incident.findUnique({
     where: { id: input.incidentId },
     select: { ...pageNotificationIncidentSelect, escalationStatus: true, escalationRepeat: true },
@@ -99,8 +104,17 @@ export async function previewIncidentEscalation(input: {
     const user = users.find(row => row.id === userId);
     return user?.name || user?.email || 'Unknown user';
   };
+  const visible = await contactDetailVisibility(input.actorId, plan.inAppUserIds);
   const recipients = plan.inAppUserIds.map(userId => {
     const intents = plan.intents.filter(intent => intent.userId === userId);
+    if (!visible(userId))
+      return {
+        userId,
+        name: nameOf(userId),
+        channels: [],
+        deferredChannels: [],
+        detailHidden: true,
+      };
     return {
       userId,
       name: nameOf(userId),
@@ -122,6 +136,24 @@ export async function previewIncidentEscalation(input: {
     recipients,
     unreachable: plan.unreachableUserIds.map(userId => ({ userId, name: nameOf(userId) })),
   };
+}
+
+/**
+ * Whose channels and quiet hours the actor may see: their own teams' members, or everyone for an
+ * actor who can read every user.
+ */
+async function contactDetailVisibility(actorId: string, userIds: string[]) {
+  const actor = await resolveUserActor(actorId);
+  if (actor && actorHasCapability(actor, CAPABILITIES.USER_READ_ALL)) return () => true;
+  const teamIds = actor?.teamIds ?? [];
+  const shared = teamIds.length
+    ? await prisma.teamMember.findMany({
+        where: { userId: { in: userIds }, teamId: { in: [...teamIds] } },
+        select: { userId: true },
+      })
+    : [];
+  const sameTeam = new Set(shared.map(row => row.userId));
+  return (userId: string) => userId === actorId || sameTeam.has(userId);
 }
 
 function repeatSuffix(remaining: number): string {

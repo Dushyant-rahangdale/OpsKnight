@@ -87,9 +87,11 @@ general [upgrade runbook](./upgrade), and keep the [rollback runbook](./rollback
 - **Acknowledge from SMS and email; new SMS layout.** Incident SMS now use only the basic GSM
   character set and fit one 160-character message (two only for very long links), as
   `OpsKnight CRITICAL: <title>`, service, link. Twilio pages add
-  `Reply 4 to ack, 6 to resolve (code 1234)` above the link, and page emails carry one-time Acknowledge and
+  `Reply 4 123456 to ack, 6 123456 to resolve` above the link, and page emails carry one-time Acknowledge and
   Resolve links (one-hour expiry, confirmation page). To accept SMS replies, set the Twilio number's
-  **A message comes in** webhook to `/api/webhooks/notifications/twilio/sms`. Voice acknowledgement
+  **A message comes in** webhook to `/api/webhooks/notifications/twilio/sms`. A reply must include
+  the page's 6-digit code; after 5 wrong codes in an hour a number is refused for the rest of the
+  hour. Voice acknowledgement
   now also checks that the callee may still act on the incident and writes an
   `incident.acknowledged` audit entry. See
   [Acknowledge from anywhere](../../guides/notifications/user-preferences.md#acknowledge-from-anywhere).
@@ -202,6 +204,13 @@ Prepare for:
 - **Replies state the outcome.** Slack and Teams answer with who was paged, or why nobody was
   (policy exhausted, no policy, schedule gap), instead of "Escalation requested". The Teams escalate
   action writes one `incident.escalation.requested` audit entry instead of an extra Teams one.
+- **Paging people and switching policy need manage access.** Escalating to the next level still
+  needs only escalate access. Paging a person, team or schedule, or switching the policy, now also
+  needs manage access to the incident (switching also needs escalation-policy read). Team-scoped
+  users who used these targets before get `403` and see only **Escalate to next level**. Responder
+  pages are limited to 20 per person per 10 minutes (`429`). Paged people become followers only if
+  they can already see the incident, and private incidents never page people who cannot see them.
+  A Slack reopen now writes an `incident.reopen` audit entry.
 
 ### Escalation repeats, acknowledgement timeouts and exhausted alerts
 

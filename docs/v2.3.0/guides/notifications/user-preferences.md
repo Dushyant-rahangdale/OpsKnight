@@ -143,7 +143,7 @@ timeline and audit log, and ignores a repeated reply or click.
 | Where | How | Can resolve |
 | --- | --- | --- |
 | Push notification | **Acknowledge** button on the notification | No |
-| SMS (Twilio) | Reply `4` to acknowledge or `6` to resolve, with the 4-digit code from the page when several are open (`4 0421`) | Yes |
+| SMS (Twilio) | Reply `4` to acknowledge or `6` to resolve, followed by the 6-digit code from the page (`4 042117`) | Yes |
 | Phone call | Press `1` during the call | No |
 | Email | **Acknowledge** or **Resolve** link under the main button | Yes |
 
@@ -152,7 +152,7 @@ timeline and audit log, and ignores a repeated reply or click.
   ```text
   OpsKnight CRITICAL: Checkout API 5xx above 20%
   Payments
-  Reply 4 to ack, 6 to resolve (code 0421)
+  Reply 4 042117 to ack, 6 042117 to resolve
   https://ops.example.com/incidents/cmabc123def456ghi789jkl0
   ```
 
@@ -166,12 +166,12 @@ timeline and audit log, and ignores a repeated reply or click.
   when the link leaves no room even then does a page use two parts (306
   characters). The full link is always kept.
 
-  Reply `4` or `6` on its own when that page is the only open incident, or add
-  the code (`4 0421`) otherwise. OpsKnight does nothing, and asks for the code,
-  when your number belongs to more than one active user, when more than one open
-  incident paged that number in the last 24 hours, or when the code does not
-  match a page sent to that number in that time. The reply must come from the
-  number the page was sent to. The administrator must point the Twilio number's
+  Always include the code (`4 042117`); a bare `4` or `6` only gets a reply
+  explaining the format. The code must match a page sent to that number in the
+  last 24 hours, and the reply must come from the number the page was sent to.
+  OpsKnight does nothing when a code matches pages to more than one person, and
+  after 5 wrong codes in an hour it stops accepting codes from that number for
+  the rest of the hour. The administrator must point the Twilio number's
   **A message comes in** webhook to
   `https://<your-host>/api/webhooks/notifications/twilio/sms` (HTTP POST);
   OpsKnight rejects requests without a valid Twilio signature.

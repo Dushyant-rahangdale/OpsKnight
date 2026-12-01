@@ -34,7 +34,7 @@ type ReopenIncidentDialogProps = {
   incident: { id: string; title: string; serviceName?: string | null };
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onReopen: (input: ReopenIncidentInput) => Promise<{ changed: boolean }>;
+  onReopen: (input: ReopenIncidentInput) => Promise<{ ok: true; changed: boolean } | { ok: false; error: string }>;
   /** Empty when the viewer may not reassign: the owner picker is then hidden. */
   users: PickerUser[];
   teams: Array<{ id: string; name: string }>;
@@ -79,16 +79,23 @@ export default function ReopenIncidentDialog({
     setError(null);
     startTransition(async () => {
       try {
-        const { changed } = await onReopen({
+        const result = await onReopen({
           ...(reason.trim() ? { reason: reason.trim() } : {}),
           ...(owner.startsWith('user:') ? { assigneeId: owner.slice(5) } : {}),
           ...(owner.startsWith('team:') ? { teamId: owner.slice(5) } : {}),
         });
+        if (!result.ok) {
+          setError(result.error);
+          showToast(result.error, 'error');
+          return;
+        }
         showToast(
-          changed
+          result.changed
             ? `Incident ${shortId} reopened`
-            : `Incident ${shortId} was already reopened by someone else`,
-          changed ? 'success' : 'info'
+            : owner
+              ? `Incident ${shortId} was already reopened by someone else; the owner you chose was not applied`
+              : `Incident ${shortId} was already reopened by someone else`,
+          result.changed ? 'success' : 'info'
         );
         handleClose(false);
         router.refresh();

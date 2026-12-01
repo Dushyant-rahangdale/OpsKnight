@@ -7,6 +7,7 @@ import { requireOperationalUser } from '@/lib/users/operational-eligibility';
 import { assertPageableUser } from '@/lib/authorization';
 import { enqueueIncidentUpdateSideEffects, enqueueWarRoomSideEffects } from '@/lib/event-outbox';
 import { createInAppNotifications } from '@/lib/in-app-notifications';
+import { effectiveIncidentPolicySteps } from '@/lib/escalation/routing';
 
 export interface AssignIncidentInput {
   incidentId: string;
@@ -67,15 +68,7 @@ export async function assignIncidentDomainCommand(
         nextEscalationAt: true,
         assignee: { select: { name: true } },
         team: { select: { name: true } },
-        service: {
-          select: {
-            policy: {
-              select: {
-                steps: { orderBy: { stepOrder: 'asc' }, select: { delayMinutes: true } },
-              },
-            },
-          },
-        },
+        serviceId: true,
       },
     });
 
@@ -176,7 +169,9 @@ export async function assignIncidentDomainCommand(
       incident.escalationStatus === 'ESCALATING';
     let nextEscalationAt: Date | undefined;
     if (rearm) {
-      const step = incident.service?.policy?.steps[incident.currentEscalationStep ?? 0];
+      // The pinned policy's level, not the service's current default: the incident pages by its pin.
+      const steps = await effectiveIncidentPolicySteps(incidentId, incident.serviceId, tx);
+      const step = steps[incident.currentEscalationStep ?? 0];
       const handoffDue = new Date(Date.now() + Math.max(step?.delayMinutes ?? 0, 0) * 60_000);
       nextEscalationAt =
         incident.nextEscalationAt && incident.nextEscalationAt > handoffDue

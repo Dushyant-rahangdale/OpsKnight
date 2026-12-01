@@ -57,11 +57,15 @@ describeIfRealDB('incident subscriptions (database)', () => {
       })
     ).rejects.toThrow();
     await expect(
-      updateIncidentSubscriptions(user.id, { involved: null, services: [] }, { expectedRevision: 1 })
+      updateIncidentSubscriptions(
+        user.id,
+        { involved: null, services: [] },
+        { expectedRevision: 1 }
+      )
     ).rejects.toMatchObject({ code: 'PRECONDITION_FAILED' });
-    expect(await db.auditLog.count({ where: { action: 'user.incident_subscriptions.updated' } })).toBe(
-      1
-    );
+    expect(
+      await db.auditLog.count({ where: { action: 'user.incident_subscriptions.updated' } })
+    ).toBe(1);
   });
 
   it('notifies matching subscribers in app, skipping people already paged', async () => {
@@ -91,7 +95,9 @@ describeIfRealDB('incident subscriptions (database)', () => {
       data: { incidentId: incident.id, userId: paged.id, channel: 'EMAIL', eventType: 'triggered' },
     });
 
-    expect(await notifyIncidentSubscribers({ incidentId: incident.id, event: 'TRIGGERED' })).toBe(1);
+    expect(await notifyIncidentSubscribers({ incidentId: incident.id, event: 'TRIGGERED' })).toBe(
+      1
+    );
     // Retry of the same event creates nothing new.
     await notifyIncidentSubscribers({ incidentId: incident.id, event: 'TRIGGERED' });
     const inApp = await db.inAppNotification.findMany({
@@ -137,18 +143,21 @@ describeIfRealDB('incident subscriptions (database)', () => {
       replayKey: 'SM-1',
     });
     expect(replay.outcome).toBe('ALREADY');
-    // A second active user on the same number makes every reply ambiguous.
+    // Someone else putting the same number on their profile does not block replies: the match is
+    // the page actually sent to that number.
     const twin = await createTestUser({ role: 'RESPONDER' });
     await db.user.update({ where: { id: twin.id }, data: { phoneNumber: '+15550100' } });
     expect(await findSmsReplyTarget('+15550100', smsReplyCode(page.id))).toEqual({
-      kind: 'AMBIGUOUS',
+      kind: 'TARGET',
+      notificationId: page.id,
+      userId: responder.id,
     });
     expect((await db.incident.findUniqueOrThrow({ where: { id: incident.id } })).status).toBe(
       'ACKNOWLEDGED'
     );
-    expect(
-      (await db.notification.findUniqueOrThrow({ where: { id: page.id } })).ackedVia
-    ).toBe('SMS');
+    expect((await db.notification.findUniqueOrThrow({ where: { id: page.id } })).ackedVia).toBe(
+      'SMS'
+    );
     expect(
       await db.auditLog.count({ where: { action: 'incident.acknowledged', entityId: incident.id } })
     ).toBe(1);

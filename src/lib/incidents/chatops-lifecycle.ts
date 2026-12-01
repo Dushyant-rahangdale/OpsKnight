@@ -76,7 +76,7 @@ async function withOnCallRelation(
   actor: AuthorizationActor,
   action: (typeof AUTHORIZATION_ACTIONS)[keyof typeof AUTHORIZATION_ACTIONS],
   base: Extract<AuthorizationResource, { type: 'incident' }>,
-  escalationPolicyId: string | null,
+  incident: { id: string; serviceId: string },
   db?: Prisma.TransactionClient
 ) {
   const needsRelation =
@@ -85,7 +85,7 @@ async function withOnCallRelation(
   // The actor's own incident roles, read only when nothing cheaper already decides.
   const resource = await withActorIncidentRoles(actor, action, base, db);
   if (incidentOperatorRelation(actor, resource)) return resource;
-  return (await isPagedForIncident(actor, escalationPolicyId))
+  return (await isPagedForIncident(actor, incident))
     ? { ...resource, onCallUserIds: [actor.id] }
     : resource;
 }
@@ -127,7 +127,8 @@ export async function authorizeChatOpsIncidentInTransaction(
         teamId: true,
         visibility: true,
         watchers: { select: { userId: true } },
-        service: { select: { teamId: true, escalationPolicyId: true } },
+        serviceId: true,
+        service: { select: { teamId: true } },
       },
     }),
   ]);
@@ -159,7 +160,7 @@ export async function authorizeChatOpsIncidentInTransaction(
       actor,
       action,
       incidentResource(incident),
-      incident.service.escalationPolicyId,
+      { id: incident.id, serviceId: incident.serviceId },
       tx
     ),
   });
@@ -314,7 +315,8 @@ export async function executeChatOpsRole(input: {
           visibility: true,
           watchers: { select: { userId: true } },
           roleAssignments: INCIDENT_ROLE_RELATION_SELECT,
-          service: { select: { teamId: true, escalationPolicyId: true } },
+          serviceId: true,
+          service: { select: { teamId: true } },
         },
       }),
     ]);
@@ -329,7 +331,7 @@ export async function executeChatOpsRole(input: {
       actor,
       AUTHORIZATION_ACTIONS.INCIDENT_ACKNOWLEDGE,
       incidentResource(incident),
-      incident.service.escalationPolicyId
+      { id: incident.id, serviceId: incident.serviceId }
     );
     const holderOf = (key: string) =>
       incident.roleAssignments.find(a => a.roleKey === key)?.userId ?? null;
@@ -603,7 +605,8 @@ export async function executeChatOpsLifecycleCommand(
           teamId: true,
           visibility: true,
           watchers: { select: { userId: true } },
-          service: { select: { teamId: true, escalationPolicyId: true } },
+          serviceId: true,
+          service: { select: { teamId: true } },
         },
       }),
     ]);
@@ -637,7 +640,7 @@ export async function executeChatOpsLifecycleCommand(
         actor,
         action,
         incidentResource(incident),
-        incident.service.escalationPolicyId,
+        { id: incident.id, serviceId: incident.serviceId },
         tx
       ),
     });
@@ -693,6 +696,7 @@ export async function executeChatOpsReopen(input: {
   reason?: string;
   eventMessage?: string;
   idempotency?: IdempotencyContext;
+  provider?: 'SLACK' | 'MICROSOFT_TEAMS';
 }): Promise<ReopenIncidentResult> {
   return runSerializableTransaction(async tx => {
     await authorizeChatOpsIncidentInTransaction(tx, input.incidentId, input.actor.id, 'MANAGE');
@@ -700,14 +704,30 @@ export async function executeChatOpsReopen(input: {
       scope: 'chatops-lifecycle:reopen',
       context: input.idempotency,
       payload: { incidentId: input.incidentId, reason: input.reason ?? null },
-      execute: () =>
-        applyIncidentReopen(tx, {
+      execute: async () => {
+        const result = await applyIncidentReopen(tx, {
           incidentId: input.incidentId,
           source: 'CHATOPS',
           actor: input.actor,
           reason: input.reason,
           ...(input.eventMessage ? { eventMessage: clipEventMessage(input.eventMessage) } : {}),
-        }),
+        });
+        // Teams writes its own audit row for every card action (microsoft-teams/invoke.ts).
+        if (result.changed && input.provider !== 'MICROSOFT_TEAMS')
+          await emitAuditEvent(
+            {
+              action: 'incident.reopen',
+              source: 'INTEGRATION',
+              target: { type: 'INCIDENT', id: input.incidentId },
+              actor: { type: 'USER', id: input.actor.id, name: input.actor.name },
+              oldValue: { status: result.previousStatus },
+              newValue: { status: result.status },
+              metadata: { provider: 'SLACK', command: 'reopen' },
+            },
+            tx
+          );
+        return result;
+      },
     });
     return execution.value;
   });

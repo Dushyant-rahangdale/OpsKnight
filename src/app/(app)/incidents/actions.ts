@@ -19,7 +19,7 @@ import {
   isAdministratorRole,
   type AppRole,
 } from '@/lib/authorization';
-import { AppError } from '@/lib/errors';
+import { AppError, toPublicAppError } from '@/lib/errors';
 import { emitAuditEvent } from '@/lib/audit';
 import {
   updateIncidentStatus as updateIncidentStatusWithLifecycle,
@@ -254,6 +254,24 @@ export async function reassignIncident(
 
   revalidatePath(`/incidents/${incidentId}`);
   revalidatePath('/incidents');
+}
+
+/**
+ * The assignee picker. The conflict ("someone changed the owner") and permission messages come back
+ * as data, because production redacts errors thrown from server actions.
+ */
+export async function reassignIncidentFromPicker(
+  incidentId: string,
+  assigneeId: string,
+  teamId: string,
+  expectedAssigneeId: string | null
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await reassignIncident(incidentId, assigneeId, teamId, expectedAssigneeId);
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: toPublicAppError(error).message };
+  }
 }
 
 export async function addWatcher(incidentId: string, userId: string, role: string) {

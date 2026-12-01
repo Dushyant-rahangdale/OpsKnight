@@ -91,7 +91,8 @@ export function recommendedNotificationRules(
  *
  * Rules on channels the recipient cannot currently receive are skipped. A step restricted to some
  * channels keeps only the matching rules, and when none match (or nothing is reachable) the page
- * falls back to the legacy behaviour so a rule set can never leave someone in-app only.
+ * falls back to the legacy fan-out (which honours the same restriction) so a rule set can never
+ * leave someone in-app only.
  */
 export function resolveRuleSchedule(
   rules: readonly NotificationRuleStep[],
@@ -100,11 +101,12 @@ export function resolveRuleSchedule(
 ): NotificationRuleStep[] | null {
   if (rules.length === 0) return null;
   const reachable = rules.filter(rule => availableChannels.includes(rule.channel));
-  const restricted =
+  // A restricted step with no matching rule uses the legacy fan-out, which applies the same
+  // restriction (an email-only exhausted alert must not phone-call a lead's VOICE rule).
+  const chosen =
     stepChannels && stepChannels.length > 0
       ? reachable.filter(rule => stepChannels.includes(rule.channel))
       : reachable;
-  const chosen = restricted.length > 0 ? restricted : reachable;
   if (chosen.length === 0) return null;
   const seen = new Set<string>();
   return chosen

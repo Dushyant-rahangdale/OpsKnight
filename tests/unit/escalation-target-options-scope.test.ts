@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   authorizeEscalation: vi.fn(),
+  access: vi.fn(),
   teams: vi.fn(),
   schedules: vi.fn(),
   policies: vi.fn(),
@@ -27,6 +28,7 @@ vi.mock('@/lib/incidents/roles-command', () => ({ assignIncidentRoleCommand: vi.
 vi.mock('@/app/(app)/incidents/actions', () => ({}));
 vi.mock('@/lib/escalation/authorization', () => ({
   authorizeIncidentEscalation: mocks.authorizeEscalation,
+  escalationTargetAccess: mocks.access,
   requestIncidentEscalation: vi.fn(),
 }));
 
@@ -37,6 +39,7 @@ beforeEach(() => {
   mocks.teams.mockResolvedValue([{ id: 't1', name: 'Payments' }]);
   mocks.schedules.mockResolvedValue([]);
   mocks.policies.mockResolvedValue([]);
+  mocks.access.mockResolvedValue({ manage: true, policies: true });
 });
 
 describe('listEscalationTargetOptions', () => {
@@ -57,5 +60,32 @@ describe('listEscalationTargetOptions', () => {
 
     await expect(listEscalationTargetOptions('inc-1')).rejects.toThrow(/permission/);
     expect(mocks.teams).not.toHaveBeenCalled();
+  });
+  it('lists no team, schedule or policy names to someone who may only escalate to the next level', async () => {
+    mocks.authorizeEscalation.mockResolvedValue(undefined);
+    mocks.access.mockResolvedValue({ manage: false, policies: false });
+
+    await expect(listEscalationTargetOptions('inc-1')).resolves.toEqual({
+      teams: [],
+      schedules: [],
+      policies: [],
+      canPage: false,
+      canSwitchPolicy: false,
+    });
+    expect(mocks.teams).not.toHaveBeenCalled();
+    expect(mocks.schedules).not.toHaveBeenCalled();
+    expect(mocks.policies).not.toHaveBeenCalled();
+  });
+
+  it('lists policies only to someone who may read them', async () => {
+    mocks.authorizeEscalation.mockResolvedValue(undefined);
+    mocks.access.mockResolvedValue({ manage: true, policies: false });
+
+    await expect(listEscalationTargetOptions('inc-1')).resolves.toMatchObject({
+      policies: [],
+      canPage: true,
+      canSwitchPolicy: false,
+    });
+    expect(mocks.policies).not.toHaveBeenCalled();
   });
 });

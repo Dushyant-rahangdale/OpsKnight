@@ -24,7 +24,9 @@ function signingSecret(): string {
 }
 
 const sign = (payload: string) =>
-  createHmac('sha256', signingSecret()).update(`notification-action.${payload}`).digest('base64url');
+  createHmac('sha256', signingSecret())
+    .update(`notification-action.${payload}`)
+    .digest('base64url');
 
 export function createNotificationActionToken(
   input: Pick<NotificationActionClaims, 'notificationId' | 'userId' | 'action'>,
@@ -79,5 +81,5 @@ export function smsReplyCode(notificationId: string): string {
   const digest = createHmac('sha256', `sms-reply.${signingSecret()}`)
     .update(notificationId)
     .digest();
-  return String(digest.readUInt32BE(0) % 10_000).padStart(4, '0');
+  return String(digest.readUInt32BE(0) % 1_000_000).padStart(6, '0');
 }

@@ -45,7 +45,9 @@ You are never paged by your own request: if you are on the team or schedule you 
 
 - **Escalate to next level** works on an **Open** or **Acknowledged** incident. On an acknowledged incident the acknowledgement is withdrawn first (the timeline says so), and then the pending level pages. Snoozed and suppressed incidents resume escalation on their own.
 - **Page** and **Switch escalation policy** work on any incident that is not resolved.
-- You need escalate access to this incident (`incident.escalate.scoped` or broader). Anyone the incident currently pages may also escalate it.
+- **Escalate to next level** needs escalate access to this incident (`incident.escalate.scoped` or broader). Anyone the incident currently pages may also escalate it.
+- **Page** and **Switch escalation policy** also need manage access to the incident. Switching also needs permission to read escalation policies. Without it, the dialog offers only **Escalate to next level**.
+- Each person can send at most 20 pages to people, teams or schedules in 10 minutes.
 - A person you page must be an active responder. Stakeholders are never paged.
 
 ## Escalate from the incident page (web and mobile)
@@ -86,14 +88,15 @@ Both reply with the real outcome, for example _Escalated to level 2: paged “SR
 ## What OpsKnight does
 
 - **Next level** is fenced by the incident's escalation generation: if somebody acknowledges or resolves the incident while the request is running, nothing is paged.
-- **Page** writes the pages durably in the same transaction as the timeline entry and the follower records, then delivers them. A page to an acknowledged incident is still delivered; only resolving the incident cancels undelivered pages.
+- **Page** writes the pages durably in the same transaction as the timeline entry and the follower records, then delivers them. A page to an acknowledged incident is still delivered; only resolving the incident cancels undelivered pages, and a paged person's delayed personal-rule steps (for example "call me after 5 minutes") stop once the incident is acknowledged, snoozed or suppressed. Paged people become followers only if they can already see the incident. On a private incident, people who cannot see it are not paged; if that leaves nobody, the page is refused.
+- The preview shows channels and quiet hours only for people in your teams (or everyone, if you can read all users).
 - **Switch policy** pins the incident to the chosen policy the same way an automation route does, so later edits to the service's default policy do not move it back. The old run's pending jobs are retired.
 
 ## Troubleshooting
 
 ### Escalate is unavailable
 
-The incident is resolved, snoozed or suppressed, or you do not have escalate access to it. On Slack and Teams, your chat account must be linked to an active OpsKnight user.
+The incident is resolved, snoozed or suppressed, or you do not have escalate access to it. If only **Escalate to next level** is offered, you do not have manage access to the incident. On Slack and Teams, your chat account must be linked to an active OpsKnight user.
 
 ### Nobody was paged
 

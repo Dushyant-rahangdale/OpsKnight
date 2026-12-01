@@ -44,6 +44,10 @@ export default function ServiceAckTimeoutSettings({
     startTransition(async () => {
       try {
         const result = await updateServiceAckTimeout(serviceId, next);
+        if (!result.ok) {
+          notify.error(result.error);
+          return;
+        }
         setSaved(result.ackTimeoutMinutes);
         notify.success(
           result.ackTimeoutMinutes === null

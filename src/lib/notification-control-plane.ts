@@ -1773,14 +1773,21 @@ function isLifecycleEventType(
 
 /**
  * Why a queued "triggered" page should no longer go out, or null to send it. A hand-made responder
- * page outlives acknowledgement and new escalation generations (only resolution revokes it); a
+ * page outlives acknowledgement and new escalation generations (only resolution revokes it, and
+ * its delayed rule steps stop once the incident is no longer OPEN); a
  * policy page is valid only while the incident is OPEN in the generation that queued it.
  */
 export function triggeredPageRevocation(
-  page: { responderPage?: boolean; escalationGeneration?: number | null },
+  page: { responderPage?: boolean; escalationGeneration?: number | null; ruleDelayMinutes?: number },
   incident: { status: string; escalationGeneration: number }
 ): string | null {
-  if (page.responderPage) return incident.status === 'RESOLVED' ? 'Incident is now RESOLVED' : null;
+  if (page.responderPage) {
+    // The page itself survives an acknowledgement; a later personal-rule step (call me after 5 min)
+    // stops once someone has acknowledged, snoozed or suppressed it.
+    if (page.ruleDelayMinutes && incident.status !== 'OPEN')
+      return `Incident is now ${incident.status}`;
+    return incident.status === 'RESOLVED' ? 'Incident is now RESOLVED' : null;
+  }
   if (incident.status !== 'OPEN') return `Incident is now ${incident.status}`;
   if (
     page.escalationGeneration != null &&

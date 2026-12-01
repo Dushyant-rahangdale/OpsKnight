@@ -194,6 +194,7 @@ describe('Slack interactive lifecycle actions', () => {
     expect(executeChatOpsReopen).toHaveBeenCalledWith({
       incidentId: 'inc-1',
       actor: { id: 'user-1', name: 'Alice' },
+      provider: 'SLACK',
       eventMessage: 'Reopened via Slack button by Alice',
     });
   });

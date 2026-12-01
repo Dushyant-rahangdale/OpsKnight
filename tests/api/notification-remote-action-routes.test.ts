@@ -6,11 +6,17 @@ const mocks = vi.hoisted(() => ({
   apply: vi.fn(),
   findTarget: vi.fn(),
   notificationFindFirst: vi.fn(),
+  rateLimit: vi.fn(),
+  releaseRateLimit: vi.fn(),
 }));
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/prisma', () => ({
   default: { notification: { findFirst: mocks.notificationFindFirst } },
+}));
+vi.mock('@/lib/rate-limit', () => ({
+  checkRateLimit: mocks.rateLimit,
+  releaseRateLimit: mocks.releaseRateLimit,
 }));
 vi.mock('@/lib/env-validation', () => ({ getBaseUrl: () => 'https://ops.example.com' }));
 vi.mock('@/lib/notification-providers', () => ({
@@ -46,6 +52,7 @@ function twilioRequest(body: Record<string, string>, signature?: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.rateLimit.mockResolvedValue({ allowed: true, remaining: 4, resetAt: 3_600_000, count: 1 });
   process.env.NEXTAUTH_SECRET = 'x'.repeat(40);
 });
 
@@ -65,10 +72,12 @@ describe('Twilio SMS reply webhook', () => {
       incident: { id: 'inc-1', title: 'DB <down>', status: 'ACKNOWLEDGED' },
     });
     const response = await smsReply(
-      twilioRequest({ From: '+1555', MessageSid: 'SM1', Body: '4 1234' })
+      twilioRequest({ From: '+1555', MessageSid: 'SM1', Body: '4 123456' })
     );
     expect(response.status).toBe(200);
-    expect(mocks.findTarget).toHaveBeenCalledWith('+1555', '1234');
+    expect(mocks.findTarget).toHaveBeenCalledWith('+1555', '123456');
+    // A matching code is given back, so only wrong codes count toward the limit.
+    expect(mocks.releaseRateLimit).toHaveBeenCalledTimes(1);
     expect(mocks.apply).toHaveBeenCalledWith({
       notificationId: 'n-1',
       userId: 'u-1',
@@ -84,26 +93,61 @@ describe('Twilio SMS reply webhook', () => {
     const response = await smsReply(
       twilioRequest({ From: '+1555', MessageSid: 'SM2', Body: 'what?' })
     );
-    expect(await response.text()).toContain('reply 4 to acknowledge');
+    expect(await response.text()).toContain('reply 4 &lt;code&gt; to ack');
     expect(mocks.findTarget).not.toHaveBeenCalled();
     expect(mocks.apply).not.toHaveBeenCalled();
   });
 
-  it('does nothing and asks for the code when the reply is ambiguous', async () => {
+  it('never acts on a bare 4 or 6: the code is required', async () => {
+    for (const Body of ['4', '6']) {
+      const response = await smsReply(twilioRequest({ From: '+1555', MessageSid: 'SM4', Body }));
+      expect(await response.text()).toContain(
+        'reply 4 &lt;code&gt; to ack or 6 &lt;code&gt; to resolve'
+      );
+    }
+    expect(mocks.findTarget).not.toHaveBeenCalled();
+    expect(mocks.rateLimit).not.toHaveBeenCalled();
+    expect(mocks.apply).not.toHaveBeenCalled();
+  });
+
+  it('refuses codes from a number after too many wrong ones', async () => {
+    mocks.rateLimit.mockResolvedValue({ allowed: false, remaining: 0, resetAt: 0, count: 6 });
+    const response = await smsReply(
+      twilioRequest({ From: '+1555', MessageSid: 'SM5', Body: '4 123456' })
+    );
+    expect(await response.text()).toContain('too many wrong codes');
+    expect(mocks.rateLimit.mock.calls[0]).toEqual([
+      expect.stringMatching(/^sms-reply:/),
+      5,
+      60 * 60_000,
+    ]);
+    // Keyed on a hash of the number, never the raw phone.
+    expect(mocks.rateLimit.mock.calls[0][0]).not.toContain('1555');
+    expect(mocks.findTarget).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when a code matches pages for two people', async () => {
     mocks.findTarget.mockResolvedValue({ kind: 'AMBIGUOUS' });
     const response = await smsReply(
-      twilioRequest({ From: '+1555', MessageSid: 'SM4', Body: '6' })
+      twilioRequest({ From: '+1555', MessageSid: 'SM6', Body: '6 123456' })
     );
-    expect(await response.text()).toContain('Reply 6 followed by the 4-digit code');
+    expect(await response.text()).toContain('more than one page matches');
     expect(mocks.apply).not.toHaveBeenCalled();
+    expect(mocks.releaseRateLimit).not.toHaveBeenCalled();
   });
 
   it('passes the same MessageSid as the replay key on a Twilio retry', async () => {
     mocks.findTarget.mockResolvedValue({ kind: 'TARGET', notificationId: 'n-1', userId: 'u-1' });
     mocks.apply
-      .mockResolvedValueOnce({ outcome: 'DONE', incident: { id: 'i', title: 'DB', status: 'ACKNOWLEDGED' } })
-      .mockResolvedValueOnce({ outcome: 'ALREADY', incident: { id: 'i', title: 'DB', status: 'ACKNOWLEDGED' } });
-    const body = { From: '+1555', MessageSid: 'SM-same', Body: '4' };
+      .mockResolvedValueOnce({
+        outcome: 'DONE',
+        incident: { id: 'i', title: 'DB', status: 'ACKNOWLEDGED' },
+      })
+      .mockResolvedValueOnce({
+        outcome: 'ALREADY',
+        incident: { id: 'i', title: 'DB', status: 'ACKNOWLEDGED' },
+      });
+    const body = { From: '+1555', MessageSid: 'SM-same', Body: '4 123456' };
     await smsReply(twilioRequest(body));
     const second = await smsReply(twilioRequest(body));
     expect(mocks.apply.mock.calls.map(call => call[0].replayKey)).toEqual(['SM-same', 'SM-same']);
@@ -113,7 +157,7 @@ describe('Twilio SMS reply webhook', () => {
   it('says so when no page matches', async () => {
     mocks.findTarget.mockResolvedValue({ kind: 'NONE' });
     const response = await smsReply(
-      twilioRequest({ From: '+1555', MessageSid: 'SM3', Body: '6 9999' })
+      twilioRequest({ From: '+1555', MessageSid: 'SM3', Body: '6 999999' })
     );
     expect(await response.text()).toContain('no recent page to this number matches');
     expect(mocks.apply).not.toHaveBeenCalled();
@@ -130,7 +174,9 @@ describe('email action link', () => {
     });
     const t = token();
     const response = await linkGet(
-      new NextRequest(`https://ops.example.com/api/notifications/action?token=${encodeURIComponent(t)}`)
+      new NextRequest(
+        `https://ops.example.com/api/notifications/action?token=${encodeURIComponent(t)}`
+      )
     );
     const html = await response.text();
     expect(response.status).toBe(200);

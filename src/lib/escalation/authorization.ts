@@ -51,8 +51,18 @@ export type { ManualEscalationResult, ManualEscalationTarget } from './manual-ta
 export async function authorizeIncidentEscalation(input: {
   actorId: string;
   incidentId: string;
+  /**
+   * Paging a chosen person, team or schedule, or switching the policy, adds people to the incident
+   * (they follow it) or reroutes it, so it needs incident.manage, not just incident.escalate.
+   */
+  manage?: boolean;
 }): Promise<void> {
-  const denied = 'You do not have permission to escalate this incident.';
+  const denied = input.manage
+    ? 'Paging a chosen person, team or schedule, or switching the escalation policy, needs permission to manage this incident.'
+    : 'You do not have permission to escalate this incident.';
+  const action = input.manage
+    ? AUTHORIZATION_ACTIONS.INCIDENT_MANAGE
+    : AUTHORIZATION_ACTIONS.INCIDENT_ESCALATE;
 
   const [actor, incident] = await Promise.all([
     resolveUserActor(input.actorId),
@@ -62,7 +72,8 @@ export async function authorizeIncidentEscalation(input: {
         assigneeId: true,
         teamId: true,
         visibility: true,
-        service: { select: { teamId: true, escalationPolicyId: true } },
+        serviceId: true,
+        service: { select: { teamId: true } },
         watchers: { select: { userId: true } },
       },
     }),
@@ -83,27 +94,15 @@ export async function authorizeIncidentEscalation(input: {
     visibility: incident.visibility,
     watcherIds: incident.watchers.map(watcher => watcher.userId),
   };
-  const withRoles = await withActorIncidentRoles(
-    actor,
-    AUTHORIZATION_ACTIONS.INCIDENT_ESCALATE,
-    resource
-  );
-  let decision = authorize({
-    actor,
-    action: AUTHORIZATION_ACTIONS.INCIDENT_ESCALATE,
-    resource: withRoles,
-  });
+  const withRoles = await withActorIncidentRoles(actor, action, resource);
+  let decision = authorize({ actor, action, resource: withRoles });
   // Whoever this incident pages may escalate it too.
   if (
     !decision.allowed &&
     decision.reason === 'RESOURCE_OUT_OF_SCOPE' &&
-    (await isPagedForIncident(actor, incident.service?.escalationPolicyId ?? null))
+    (await isPagedForIncident(actor, { id: input.incidentId, serviceId: incident.serviceId }))
   ) {
-    decision = authorize({
-      actor,
-      action: AUTHORIZATION_ACTIONS.INCIDENT_ESCALATE,
-      resource: { ...withRoles, onCallUserIds: [actor.id] },
-    });
+    decision = authorize({ actor, action, resource: { ...withRoles, onCallUserIds: [actor.id] } });
   }
 
   if (!decision.allowed) {
@@ -111,10 +110,83 @@ export async function authorizeIncidentEscalation(input: {
       incidentId: input.incidentId,
       actorId: input.actorId,
       reason: decision.reason,
+      manage: input.manage === true,
     });
     throw new AuthorizationError(denied, decision.requiredCapability);
   }
 }
+
+/**
+ * Authorizes one escalation choice: NEXT_LEVEL needs incident.escalate; any other target needs
+ * incident.manage on the incident and, for a policy switch, read access to escalation policies.
+ * Throws `AuthorizationError`.
+ */
+export async function authorizeEscalationTarget(input: {
+  actorId: string;
+  incidentId: string;
+  target: ManualEscalationTarget;
+}): Promise<void> {
+  await authorizeIncidentEscalation({
+    actorId: input.actorId,
+    incidentId: input.incidentId,
+    manage: input.target.type !== 'NEXT_LEVEL',
+  });
+  if (input.target.type !== 'POLICY') return;
+  const actor = await resolveUserActor(input.actorId);
+  const decision = actor
+    ? authorize({ actor, action: AUTHORIZATION_ACTIONS.ESCALATION_POLICY_READ })
+    : null;
+  if (!decision?.allowed)
+    throw new AuthorizationError(
+      'You do not have permission to view escalation policies, so you cannot switch to one.',
+      decision?.requiredCapability ?? CAPABILITIES.POLICY_READ_ALL
+    );
+}
+
+/** Which Escalate choices this actor gets: NEXT_LEVEL for anyone who may escalate; `manage` unlocks pages; `policies` the switch. */
+export async function escalationTargetAccess(input: {
+  actorId: string;
+  incidentId: string;
+}): Promise<{ manage: boolean; policies: boolean }> {
+  const manage = await authorizeIncidentEscalation({ ...input, manage: true }).then(
+    () => true,
+    error => {
+      if (error instanceof AuthorizationError) return false;
+      throw error;
+    }
+  );
+  if (!manage) return { manage, policies: false };
+  const actor = await resolveUserActor(input.actorId);
+  const policies =
+    !!actor && authorize({ actor, action: AUTHORIZATION_ACTIONS.ESCALATION_POLICY_READ }).allowed;
+  return { manage, policies };
+}
+
+/** Per-person ceiling on hand-made pages (person, team, schedule): stops one account flooding pagers. */
+const RESPONDER_PAGE_LIMIT = 20;
+const RESPONDER_PAGE_WINDOW_MS = 10 * 60_000;
+
+async function assertResponderPageRate(actorId: string): Promise<void> {
+  const { checkRateLimit } = await import('@/lib/rate-limit');
+  const limit = await checkRateLimit(
+    `escalation:responder-page:${actorId}`,
+    RESPONDER_PAGE_LIMIT,
+    RESPONDER_PAGE_WINDOW_MS
+  );
+  // A broken counter store must not stop a real page in an incident.
+  if (limit.allowed || limit.unavailable) return;
+  throw new AppError({
+    code: 'RATE_LIMIT_EXCEEDED',
+    userMessage: `You have paged people ${RESPONDER_PAGE_LIMIT} times in 10 minutes. Wait a few minutes before paging again.`,
+  });
+}
+
+/** A concurrent request with the same key is still running: report it instead of paging twice. */
+const IN_PROGRESS: EscalationExecutionResult = {
+  outcome: 'ALREADY_CLAIMED',
+  escalated: false,
+  reason: 'The same escalation request is already being processed.',
+};
 
 /**
  * The one entry point for human-requested escalation.
@@ -136,9 +208,10 @@ export async function requestIncidentEscalation(input: {
 }): Promise<ManualEscalationResult> {
   const target = input.target ?? NEXT_LEVEL;
   const request = { ...input, target };
-  await authorizeIncidentEscalation({
+  await authorizeEscalationTarget({
     actorId: input.actor.userId,
     incidentId: input.incidentId,
+    target,
   });
 
   let incident = await prisma.incident.findUnique({
@@ -167,6 +240,10 @@ export async function requestIncidentEscalation(input: {
     const planned = await planManualEscalation(request, cursorOf(incident));
     if (planned.result)
       return { requested: true, target, execution: planned.result, replayed: true };
+    // shortcut: a receipt whose request crashed before saving a result stays "in progress" for
+    // that key; the caller retries with a new key. Upgrade with a receipt lease if that bites.
+    if (!planned.created)
+      return { requested: true, target, execution: IN_PROGRESS, replayed: true };
     const { switchIncidentEscalationPolicy } = await import('./policy-switch');
     const switched = await switchIncidentEscalationPolicy({
       incidentId: input.incidentId,
@@ -195,9 +272,14 @@ export async function requestIncidentEscalation(input: {
       principalId: input.actor.userId,
     };
     const paging = { ...request, idempotency };
+    if (!(await savedManualEscalation(paging))) await assertResponderPageRate(input.actor.userId);
     const planned = await planManualEscalation(paging, cursorOf(incident));
     if (planned.result)
       return { requested: true, target, execution: planned.result, replayed: true };
+    // Only the request that created the receipt pages: a concurrent twin would duplicate the
+    // timeline entry and war-room invites.
+    if (!planned.created)
+      return { requested: true, target, execution: IN_PROGRESS, replayed: true };
     const execution = await pageIncidentResponders({
       incidentId: input.incidentId,
       actor: input.actor,

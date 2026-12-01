@@ -405,6 +405,7 @@ describe('ChatOps Slash Command Dispatcher', () => {
         incidentId: 'inc-104',
         actor: { id: 'usr-alice', name: 'Alice' },
         reason: 'Errors are back',
+        provider: 'SLACK',
         eventMessage: 'Reopened via Slack by Alice: Errors are back',
       });
     });

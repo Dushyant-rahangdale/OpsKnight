@@ -15,6 +15,8 @@ export const USER_REFERENCE_POLICY = {
   notificationEndpoints: { deactivate: 'SUPPRESS', delete: 'CASCADE' },
   // Inactive users are never paged, so their rules are inert until reactivation.
   notificationRules: { deactivate: 'KEEP', delete: 'CASCADE' },
+  // Subscriptions only send to active users, so they are inert while the user is inactive.
+  incidentSubscriptions: { deactivate: 'KEEP', delete: 'CASCADE' },
   inAppNotifications: { deactivate: 'SUPPRESS', delete: 'CASCADE' },
   devices: { deactivate: 'REVOKE', delete: 'CASCADE' },
   incidentWatchers: { deactivate: 'SUPPRESS', delete: 'CASCADE' },

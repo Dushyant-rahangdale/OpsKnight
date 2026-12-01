@@ -8,7 +8,10 @@ const h = vi.hoisted(() => ({
   routing: vi.fn(),
   resolveTarget: vi.fn(),
   plan: vi.fn(),
+  actor: vi.fn(),
+  teamMembers: vi.fn(),
 }));
+vi.mock('@/lib/authorization-actors', () => ({ resolveUserActor: h.actor }));
 
 vi.mock('@/lib/prisma', () => ({
   __esModule: true,
@@ -16,9 +19,10 @@ vi.mock('@/lib/prisma', () => ({
     incident: { findUnique: h.incident },
     user: { findMany: h.users },
     escalationPolicy: { findUnique: h.policy },
+    teamMember: { findMany: h.teamMembers },
   },
 }));
-vi.mock('@/lib/escalation/authorization', () => ({ authorizeIncidentEscalation: h.authorize }));
+vi.mock('@/lib/escalation/authorization', () => ({ authorizeEscalationTarget: h.authorize }));
 vi.mock('@/lib/escalation/routing', () => ({ resolveIncidentResponderRouting: h.routing }));
 vi.mock('@/lib/escalation/target-resolution', () => ({
   resolveEscalationTargetDetailed: h.resolveTarget,
@@ -40,6 +44,9 @@ const step = (targetUserId: string) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // A responder can read every user, so contact detail shows by default.
+  h.actor.mockResolvedValue({ id: 'me', role: 'RESPONDER', status: 'ACTIVE', teamIds: [] });
+  h.teamMembers.mockResolvedValue([]);
   h.incident.mockResolvedValue({
     id: 'inc-1',
     status: 'ACKNOWLEDGED',
@@ -70,7 +77,11 @@ beforeEach(() => {
 describe('previewIncidentEscalation', () => {
   it('shows the pending level of an acknowledged incident and who it reaches, without writing', async () => {
     const preview = await previewIncidentEscalation({ incidentId: 'inc-1', actorId: 'me' });
-    expect(h.authorize).toHaveBeenCalledWith({ actorId: 'me', incidentId: 'inc-1' });
+    expect(h.authorize).toHaveBeenCalledWith({
+      actorId: 'me',
+      incidentId: 'inc-1',
+      target: { type: 'NEXT_LEVEL' },
+    });
     expect(preview).toMatchObject({
       eligible: true,
       willUnacknowledge: true,
@@ -78,6 +89,19 @@ describe('previewIncidentEscalation', () => {
       recipients: [{ userId: 'u2', name: 'Bo', channels: ['SMS'], deferredChannels: ['VOICE'] }],
       unreachable: [{ userId: 'u9', name: 'nine@x' }],
     });
+  });
+
+  it("hides channels and quiet hours of people outside the actor's teams", async () => {
+    h.actor.mockResolvedValue({ id: 'me', role: 'USER', status: 'ACTIVE', teamIds: ['t1'] });
+    const preview = await previewIncidentEscalation({ incidentId: 'inc-1', actorId: 'me' });
+    expect(preview.recipients).toEqual([
+      { userId: 'u2', name: 'Bo', channels: [], deferredChannels: [], detailHidden: true },
+    ]);
+    // A teammate's detail stays visible.
+    h.teamMembers.mockResolvedValue([{ userId: 'u2' }]);
+    const again = await previewIncidentEscalation({ incidentId: 'inc-1', actorId: 'me' });
+    expect(again.recipients[0]).toMatchObject({ channels: ['SMS'], deferredChannels: ['VOICE'] });
+    expect(again.recipients[0]).not.toHaveProperty('detailHidden');
   });
 
   it('explains an exhausted policy and a resolved incident', async () => {

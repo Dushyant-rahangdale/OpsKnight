@@ -87,7 +87,7 @@ function heading(event: IncidentSmsEvent, urgency: string): string {
 }
 
 /**
- * `OpsKnight CRITICAL: <title>\n<service>\nReply 4 to ack, 6 to resolve (code 1234)\n<url>`.
+ * `OpsKnight CRITICAL: <title>\n<service>\nReply 4 123456 to ack, 6 123456 to resolve\n<url>`.
  * The reply line is only for triggered pages on a provider that delivers replies.
  */
 export function buildIncidentSms(input: {
@@ -100,7 +100,7 @@ export function buildIncidentSms(input: {
 }): string {
   const reply =
     input.event === 'triggered' && input.replyCode
-      ? `Reply 4 to ack, 6 to resolve (code ${input.replyCode})`
+      ? `Reply 4 ${input.replyCode} to ack, 6 ${input.replyCode} to resolve`
       : null;
   const head = `OpsKnight ${heading(input.event, input.urgency)}: `;
   const title = toGsm7Line(input.title) || 'Untitled incident';

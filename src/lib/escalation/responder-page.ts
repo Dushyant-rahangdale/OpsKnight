@@ -18,6 +18,25 @@ import {
 import { resolveEscalationTargetDetailed } from './target-resolution';
 import type { EscalationExecutionResult } from './types';
 import type { ResponderPageTarget } from './manual-target';
+import { resolveUserActor } from '../authorization-actors';
+import { AUTHORIZATION_ACTIONS, authorize } from '../authorization-policy';
+import { resolveIncidentResourceForActor } from '../access/incident-relations';
+
+/** The people in `userIds` who can already open this incident (paging must not grant read access). */
+export async function incidentReaders(incidentId: string, userIds: string[]): Promise<Set<string>> {
+  const readers = new Set<string>();
+  for (const userId of userIds) {
+    const actor = await resolveUserActor(userId);
+    if (!actor) continue;
+    const resource = await resolveIncidentResourceForActor(actor, incidentId);
+    if (
+      resource &&
+      authorize({ actor, action: AUTHORIZATION_ACTIONS.INCIDENT_READ, resource }).allowed
+    )
+      readers.add(userId);
+  }
+  return readers;
+}
 
 export const pageNotificationIncidentSelect = {
   id: true,
@@ -89,15 +108,31 @@ export async function pageIncidentResponders(input: {
   /** Stable per request, so a retry dedupes onto the same pages instead of paging twice. */
   eventKey: string;
 }): Promise<EscalationExecutionResult> {
-  const incident = await prisma.incident.findUnique({
+  const found = await prisma.incident.findUnique({
     where: { id: input.incidentId },
-    select: pageNotificationIncidentSelect,
+    select: { ...pageNotificationIncidentSelect, visibility: true },
   });
-  if (!incident) throw new AppError({ code: 'INCIDENT_NOT_FOUND' });
+  if (!found) throw new AppError({ code: 'INCIDENT_NOT_FOUND' });
+  const { visibility, ...incident } = found;
+  const readers = await incidentReaders(input.incidentId, input.resolved.userIds);
+  // A private incident is never pushed to someone who cannot open it; a public one may page them
+  // (the page carries the title) but does not make them a follower.
+  const recipients =
+    visibility === 'PRIVATE'
+      ? input.resolved.userIds.filter(userId => readers.has(userId))
+      : input.resolved.userIds;
+  if (recipients.length === 0)
+    throw new AppError({
+      code: 'VALIDATION_FAILED',
+      userMessage:
+        input.target.type === 'USER'
+          ? 'That person cannot see this private incident, so they were not paged. Give them access first.'
+          : `Nobody in ${input.resolved.targetName} can see this private incident, so nobody was paged.`,
+    });
   const actorLabel = input.actor.name?.trim() || 'a responder';
   const plan: EscalationNotificationPlan = await planEscalationNotificationIntents({
     incident,
-    recipients: input.resolved.userIds,
+    recipients,
     eventKey: input.eventKey,
     displayMessage: `[OpsKnight] ${actorLabel} paged you for incident: ${incident.title}`,
     generation: incident.escalationGeneration ?? 0,
@@ -128,9 +163,12 @@ export async function pageIncidentResponders(input: {
         userMessage: 'This incident was resolved, so nobody was paged.',
       });
     await materializeEscalationNotificationIntents(tx, plan);
-    // Followers get the incident's updates; an existing watcher keeps their role.
+    // Followers get the incident's updates; an existing watcher keeps their role. Only people who
+    // can already read the incident follow it: a page is not an access grant.
     await tx.incidentWatcher.createMany({
-      data: paged.map(userId => ({ incidentId: input.incidentId, userId, role: 'FOLLOWER' })),
+      data: paged
+        .filter(userId => readers.has(userId))
+        .map(userId => ({ incidentId: input.incidentId, userId, role: 'FOLLOWER' })),
       skipDuplicates: true,
     });
     await tx.incidentEvent.create({
@@ -147,7 +185,9 @@ export async function pageIncidentResponders(input: {
     await enqueueWarRoomSideEffects(
       tx,
       input.incidentId,
-      paged.map(userId => ({ effect: 'WAR_ROOM_INVITE_USER' as const, userId }))
+      paged
+        .filter(userId => readers.has(userId))
+        .map(userId => ({ effect: 'WAR_ROOM_INVITE_USER' as const, userId }))
     );
   });
 

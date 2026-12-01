@@ -37,7 +37,10 @@ const channels = z.array(z.enum(SUBSCRIPTION_CHANNELS)).max(SUBSCRIPTION_CHANNEL
 const serviceSubscription = z
   .object({
     serviceId: z.string().trim().min(1).max(64),
-    urgencies: z.array(z.enum(['HIGH', 'MEDIUM', 'LOW'])).max(3).default([]),
+    urgencies: z
+      .array(z.enum(['HIGH', 'MEDIUM', 'LOW']))
+      .max(3)
+      .default([]),
     events: events.min(1, 'Pick at least one event.'),
     channels: channels.default([]),
   })
@@ -240,13 +243,29 @@ export async function loadInvolvedChannelChoices(
   return choices;
 }
 
-/** Pure: does a SERVICE subscription match this incident event? */
-export function subscriptionMatches(
-  row: { urgencies: IncidentUrgency[]; events: string[] },
-  event: SubscriptionEvent,
-  urgency: IncidentUrgency
-): boolean {
-  return row.events.includes(event) && (row.urgencies.length === 0 || row.urgencies.includes(urgency));
+/** The incident owner plus whoever the given level of its effective policy pages right now. */
+async function pagedResponderIds(
+  incident: { id: string; serviceId: string; assigneeId: string | null },
+  stepIndex: number
+): Promise<string[]> {
+  const ids = incident.assigneeId ? [incident.assigneeId] : [];
+  const [{ effectiveIncidentPolicySteps }, { resolveEscalationTarget }] = await Promise.all([
+    import('@/lib/escalation/routing'),
+    import('@/lib/escalation/target-resolution'),
+  ]);
+  const steps = await effectiveIncidentPolicySteps(incident.id, incident.serviceId);
+  const step = steps.at(stepIndex);
+  const targetId = step && (step.targetUserId ?? step.targetTeamId ?? step.targetScheduleId);
+  if (!step || !targetId) return ids;
+  return [
+    ...ids,
+    ...(await resolveEscalationTarget(
+      step.targetType,
+      targetId,
+      new Date(),
+      step.notifyOnlyTeamLead
+    )),
+  ];
 }
 
 const EVENT_TITLES: Record<SubscriptionEvent, string> = {
@@ -273,6 +292,8 @@ export async function notifyIncidentSubscribers(input: {
   /** Already notified by the lifecycle fan-out, or the actor. */
   excludeUserIds?: readonly string[];
   eventAt?: Date;
+  /** TRIGGERED only: the policy level that just paged, whose targets already know. Defaults to level 1. */
+  pagedStepIndex?: number;
 }): Promise<number> {
   if (!prisma.userIncidentSubscription) return 0;
   const incident = await prisma.incident.findUnique({
@@ -282,20 +303,30 @@ export async function notifyIncidentSubscribers(input: {
       title: true,
       urgency: true,
       serviceId: true,
+      assigneeId: true,
       createdAt: true,
       service: { select: { name: true } },
     },
   });
   if (!incident) return 0;
+  const excluded = new Set(input.excludeUserIds ?? []);
+  // People paged for a new incident already know about it: the owner and the paged level's targets
+  // (their notification rows may not exist yet when this runs).
+  if (input.event === 'TRIGGERED') {
+    for (const userId of await pagedResponderIds(incident, input.pagedStepIndex ?? 0))
+      excluded.add(userId);
+  }
   const rows = await prisma.userIncidentSubscription.findMany({
     where: {
       scope: 'SERVICE',
       serviceId: incident.serviceId,
       events: { has: input.event },
-      ...(input.excludeUserIds?.length ? { userId: { notIn: [...input.excludeUserIds] } } : {}),
+      // The urgency filter runs in SQL so the bounded page is all real matches.
+      OR: [{ urgencies: { isEmpty: true } }, { urgencies: { has: incident.urgency } }],
+      ...(excluded.size ? { userId: { notIn: [...excluded] } } : {}),
       user: {
         status: 'ACTIVE',
-        // People paged for a new incident already know about it.
+        // Also anyone with a page row already (the legacy fan-out has no policy level).
         ...(input.event === 'TRIGGERED'
           ? { notifications: { none: { incidentId: incident.id, eventType: 'triggered' } } }
           : {}),
@@ -305,12 +336,11 @@ export async function notifyIncidentSubscribers(input: {
     take: MAX_SUBSCRIBERS_PER_EVENT,
     select: { userId: true, urgencies: true, events: true, channels: true },
   });
-  const matching = rows.filter(row => subscriptionMatches(row, input.event, incident.urgency));
-  if (matching.length === 0) return 0;
+  if (rows.length === 0) return 0;
 
-  const allowed: typeof matching = [];
-  for (let i = 0; i < matching.length; i += SUBSCRIBER_CONCURRENCY) {
-    const batch = matching.slice(i, i + SUBSCRIBER_CONCURRENCY);
+  const allowed: typeof rows = [];
+  for (let i = 0; i < rows.length; i += SUBSCRIBER_CONCURRENCY) {
+    const batch = rows.slice(i, i + SUBSCRIBER_CONCURRENCY);
     const decisions = await Promise.all(
       batch.map(row =>
         userMayActOnIncident(row.userId, incident.id, AUTHORIZATION_ACTIONS.INCIDENT_READ)
@@ -320,8 +350,7 @@ export async function notifyIncidentSubscribers(input: {
   }
   if (allowed.length === 0) return 0;
 
-  const eventAt =
-    input.event === 'TRIGGERED' ? incident.createdAt : (input.eventAt ?? new Date());
+  const eventAt = input.event === 'TRIGGERED' ? incident.createdAt : (input.eventAt ?? new Date());
   const eventKey = `${incident.id}:subscription:${input.event}:${eventAt.toISOString()}`;
   const message = `[${incident.service.name}] ${incident.title} ${EVENT_VERBS[input.event]}`;
   const { createInAppNotifications } = await import('@/lib/in-app-notifications');
@@ -377,9 +406,7 @@ export async function notifyIncidentSubscribers(input: {
       const user = byId.get(row.userId);
       if (!user) return;
       const reachable = await getUserNotificationChannels(user.id, user);
-      const wanted = reachable.filter(channel =>
-        (row.channels as string[]).includes(channel)
-      );
+      const wanted = reachable.filter(channel => (row.channels as string[]).includes(channel));
       // Not a page: quiet hours apply whatever the incident urgency.
       const { channels: now } = filterChannelsForQuietHours(wanted, 'LOW', user);
       await Promise.all(

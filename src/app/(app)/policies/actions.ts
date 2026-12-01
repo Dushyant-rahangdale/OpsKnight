@@ -233,7 +233,13 @@ export async function updatePolicy(policyId: string, formData: FormData) {
 
   const name = formData.get('name') as string;
   const description = formData.get('description') as string;
-  const repeatCount = parsePolicyRepeatCount(formData.get('repeatCount'));
+  let repeatCount: number | undefined;
+  try {
+    repeatCount = parsePolicyRepeatCount(formData.get('repeatCount'));
+  } catch {
+    // A thrown form-action message is redacted in production; the page explains the code instead.
+    redirect(`/policies/${policyId}?error=invalid-repeat`);
+  }
 
   let normalizedName = name;
   try {
