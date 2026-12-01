@@ -13,7 +13,11 @@ const paramsSchema = z.object({ id: z.string().trim().min(1).max(100) }).strict(
 
 // The command writes the one audit record; the route adds none of its own.
 async function change(
-  context: { params: { id: string }; actor: Parameters<typeof assertCanChangeMajorIncident>[0] },
+  context: {
+    params: { id: string };
+    actor: Parameters<typeof assertCanChangeMajorIncident>[0];
+    apiKey: { name: string };
+  },
   tx: Parameters<typeof setMajorIncident>[0] | undefined,
   major: boolean,
   commanderUserId?: string
@@ -28,7 +32,8 @@ async function change(
   const { commander, ...result } = await setMajorIncident(tx, {
     incidentId: incident.id,
     major,
-    actor: { id: context.actor.id },
+    // Same label as the other v2 incident commands: the timeline reads "by <key name>".
+    actor: { id: context.actor.id, name: context.apiKey.name },
     source: 'API',
     commanderUserId,
   });
@@ -45,8 +50,8 @@ export const POST = defineV2Route({
   bodySchema: MajorIncidentInputSchema,
   idempotent: true,
   idempotencyRequired: true,
-  handler: async ({ params, body, actor, tx }) =>
-    change({ params, actor }, tx, true, body.commanderUserId),
+  handler: async ({ params, body, actor, apiKey, tx }) =>
+    change({ params, actor, apiKey }, tx, true, body.commanderUserId),
 });
 
 /** Stand a major incident down; priority and urgency stay as they are. */
@@ -56,5 +61,5 @@ export const DELETE = defineV2Route({
   querySchema: z.object({}).strict(),
   idempotent: true,
   idempotencyRequired: true,
-  handler: async ({ params, actor, tx }) => change({ params, actor }, tx, false),
+  handler: async ({ params, actor, apiKey, tx }) => change({ params, actor, apiKey }, tx, false),
 });

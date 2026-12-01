@@ -110,11 +110,6 @@ export async function warnCoverageGaps(now: Date = new Date(), force = false): P
   // Past the end: wrap around to the start.
   if (schedules.length === 0 && typeof after === 'string') schedules = await page(null);
   const next = schedules.length === MAX_GAP_SCHEDULES ? schedules.at(-1)!.id : null;
-  await prisma.systemConfig.upsert({
-    where: { key: GAP_CURSOR_KEY },
-    create: { key: GAP_CURSOR_KEY, value: { after: next } },
-    update: { value: { after: next } },
-  });
   for (const schedule of schedules) {
     try {
       // Whole days in the schedule's zone, as findCoverageGapDays judges them.
@@ -148,5 +143,11 @@ export async function warnCoverageGaps(now: Date = new Date(), force = false): P
       logger.warn('oncall.readiness.gap_check_failed', { scheduleId: schedule.id, error });
     }
   }
+  // Advance only after the batch ran, so a crash mid-batch rechecks it rather than skipping it.
+  await prisma.systemConfig.upsert({
+    where: { key: GAP_CURSOR_KEY },
+    create: { key: GAP_CURSOR_KEY, value: { after: next } },
+    update: { value: { after: next } },
+  });
   return warned;
 }

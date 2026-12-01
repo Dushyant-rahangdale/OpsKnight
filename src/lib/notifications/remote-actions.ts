@@ -174,7 +174,6 @@ export async function findSmsReplyTarget(
   code: string,
   now = new Date()
 ): Promise<SmsReplyTarget> {
-  // shortcut: no recipientHash index, the channel index plus the 24h window bound it; add one if SMS volume grows.
   const rows = await prisma.notification.findMany({
     where: {
       channel: 'SMS',
