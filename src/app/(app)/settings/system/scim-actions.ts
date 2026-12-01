@@ -235,7 +235,8 @@ export async function scimDirectoryAction(input: unknown) {
           label: described.label,
           detail: described.detail,
           attention: described.attention,
-          // Kept for support: the provider's request ID correlates with its own logs.
+          // Kept for support: OpsKnight's own request ID, sent to the provider as X-Request-ID and
+          // written to the server log, so one failed call can be found on both sides.
           requestId: r.requestId,
           time: r.createdAt.toISOString(),
         };
