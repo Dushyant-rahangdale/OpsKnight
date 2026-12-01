@@ -24,7 +24,10 @@ import {
   parseServiceNotificationChannels,
   unsupportedServiceChannels,
 } from '@/lib/service-notification-settings';
-import { setServiceWarRoomPolicy } from '@/lib/incident-collaboration/policy';
+import {
+  deleteServiceWarRoomPolicy,
+  setServiceWarRoomPolicy,
+} from '@/lib/incident-collaboration/policy';
 import { revokeSubscriptionsLosingLastSelection } from '@/lib/status-pages/subscriber-administration';
 import type {
   WarRoomProviderSet,
@@ -784,6 +787,7 @@ export async function deleteService(serviceId: string): Promise<{ error?: string
       serviceId,
     });
     await tx.service.delete({ where: { id: serviceId } });
+    await deleteServiceWarRoomPolicy(tx, serviceId);
     await logAudit(
       {
         action: 'service.deleted',

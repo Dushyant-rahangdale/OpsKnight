@@ -568,20 +568,30 @@ export async function setServiceWarRoomPolicy(
     updated.warRoomsEnabled &&
     (updated.serviceProviders === null || updated.serviceProviders.includes('MICROSOFT_TEAMS'));
 
-  if (client?.service?.update) {
-    await client.service
-      .update({
-        where: { id: serviceId },
-        data: {
-          autoCreateWarRoom: updated.autoCreate && isSlackEnabled,
-          microsoftTeamsWarRoomAutoCreate: updated.autoCreate && isTeamsEnabled,
-          ...(updated.meetingProvider !== undefined
-            ? { warRoomVideoBridge: updated.meetingProvider }
-            : {}),
-        },
-      })
-      .catch(() => null);
+  // updateMany tolerates a missing service without throwing; a swallowed error inside a caller's
+  // transaction would leave it aborted and fail the commit with an unrelated message.
+  if (client?.service?.updateMany) {
+    await client.service.updateMany({
+      where: { id: serviceId },
+      data: {
+        autoCreateWarRoom: updated.autoCreate && isSlackEnabled,
+        microsoftTeamsWarRoomAutoCreate: updated.autoCreate && isTeamsEnabled,
+        ...(updated.meetingProvider !== undefined
+          ? { warRoomVideoBridge: updated.meetingProvider }
+          : {}),
+      },
+    });
   }
+}
+
+/** Removes a deleted service's war-room policy row, which has no foreign key to cascade it. */
+export async function deleteServiceWarRoomPolicy(
+  tx: Prisma.TransactionClient,
+  serviceId: string
+): Promise<void> {
+  await tx.systemConfig.deleteMany({
+    where: { key: `${SERVICE_WAR_ROOM_POLICY_PREFIX}${serviceId}` },
+  });
 }
 
 /**

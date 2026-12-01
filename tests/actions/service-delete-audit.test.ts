@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
-  const tx = { service: { delete: vi.fn() } };
+  const tx = { service: { delete: vi.fn() }, systemConfig: { deleteMany: vi.fn() } };
   return {
     tx,
     logAudit: vi.fn(),
@@ -43,5 +43,13 @@ describe('deleteService audit', () => {
       }),
       mocks.tx
     );
+  });
+
+  it('removes the service war-room policy row with the service', async () => {
+    await deleteService('svc-1');
+
+    expect(mocks.tx.systemConfig.deleteMany).toHaveBeenCalledWith({
+      where: { key: 'service_war_room_policy:svc-1' },
+    });
   });
 });
