@@ -52,7 +52,20 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const requestContext = await getRequestActorContext();
+  // A transient database failure here must show DatabaseOffline, not replace the document.
+  let requestContext: Awaited<ReturnType<typeof getRequestActorContext>>;
+  try {
+    requestContext = await getRequestActorContext();
+  } catch (error) {
+    if (isNextRedirectError(error)) throw error;
+    logger.error('[App Layout] Failed to resolve the request actor', {
+      component: 'layout',
+      error,
+    });
+    return (
+      <DatabaseOffline errorMessage={error instanceof Error ? error.message : String(error)} />
+    );
+  }
 
   if (!requestContext) {
     logger.warn('[App Layout] No authenticated actor context', { component: 'layout' });
@@ -110,7 +123,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const userGender = activeShell.user.gender;
   const userId = activeShell.user.id;
   const userTimeZone = activeShell.user.timeZone || 'UTC';
-  const [access, statusBar] = await Promise.all([getAccessSnapshot(), statusBarPromise]);
+  // Without the snapshot the shell falls back to the session role; statusBarPromise never rejects.
+  const [access, statusBar] = await Promise.all([getAccessSnapshot(), statusBarPromise]).catch(
+    async error => {
+      if (isNextRedirectError(error)) throw error;
+      logger.error('[App Layout] Failed to load the access snapshot', {
+        component: 'layout',
+        error,
+      });
+      return [null, await statusBarPromise] as const;
+    }
+  );
   const canCreate = access
     ? access.capabilities.includes(CAPABILITIES.OPERATIONS_MANAGE)
     : isAppRole(userRole) && hasCapability(userRole, CAPABILITIES.OPERATIONS_MANAGE);
