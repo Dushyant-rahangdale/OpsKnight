@@ -1730,6 +1730,26 @@ suite('SCIM PostgreSQL lifecycle certification', () => {
       department: 'Directory department',
     });
   });
+  it('needs no cutover acknowledgement when no legacy token is live', async () => {
+    await prisma.scimConnector.update({
+      where: { id: 'legacy' },
+      data: { enabled: true, credentialAuthority: 'LEGACY' },
+    });
+    await prisma.systemConfig.deleteMany({ where: { key: 'scim_configuration' } });
+    vi.stubEnv('SCIM_BEARER_TOKEN', '');
+    try {
+      const created = await createScimCredentialAction({
+        connectorId: 'legacy',
+        name: 'No legacy token',
+        scopes: ['users:read'],
+        lifetimeDays: 30,
+        overlapMinutes: 60,
+      });
+      expect(created).toMatchObject({ token: expect.any(String) });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it('fences legacy database and environment authentication when moving to registry credentials', async () => {
     const legacySecret = 'legacy-database-certification-secret-0000000000001';
     await prisma.scimConnector.update({

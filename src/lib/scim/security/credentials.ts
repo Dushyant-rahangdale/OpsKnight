@@ -180,6 +180,13 @@ export async function recheck(tx: Prisma.TransactionClient, principal: ScimPrinc
   } else if (connector.credentialAuthority !== 'LEGACY')
     throw new ScimFailure(401, 'Legacy authentication retired.');
 }
+/** Decided on the server so a stale settings page cannot retire a live legacy token unacknowledged. */
+async function legacyTokenLive(tx: Prisma.TransactionClient) {
+  const record = await tx.systemConfig.findUnique({ where: { key: 'scim_configuration' } });
+  if (!record) return (process.env.SCIM_BEARER_TOKEN?.trim().length ?? 0) >= 32;
+  const config = record.value as { enabled?: boolean; secretTokenHash?: string } | null;
+  return config?.enabled === true && Boolean(config.secretTokenHash);
+}
 export async function createCredential(input: {
   connectorId: string;
   name: string;
@@ -200,7 +207,8 @@ export async function createCredential(input: {
     if (
       connector.id === 'legacy' &&
       connector.credentialAuthority === 'LEGACY' &&
-      !input.acknowledgeLegacyCutover
+      !input.acknowledgeLegacyCutover &&
+      (await legacyTokenLive(tx))
     )
       throw new Error(
         'Administrator acknowledgement required for immediate retirement of the legacy token before creating a registry credential.'
