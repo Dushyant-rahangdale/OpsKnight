@@ -312,7 +312,8 @@ export async function requestIncidentEscalation(input: {
         actor: input.actor,
         target,
         resolved,
-        eventKey: `RESPONDER_PAGE:${input.incidentId}:${manualEscalationRecord(idempotency).recordId}`,
+        // Person + key digest, never the credential id: the delivery key is hashed downstream.
+        eventKey: `RESPONDER_PAGE:${input.incidentId}:${input.actor.userId}:${manualEscalationRecord(idempotency).keyDigest}`,
       })
     );
     if (planned.created) await recordManualEscalationRequest(paging, { timeline: false });
@@ -510,7 +511,12 @@ function manualEscalationRecord(idempotency: IdempotencyContext) {
   // The principal is an opaque credential or user id, kept readable; only the client-chosen key
   // is digested so the receipt id stays bounded however long the key is.
   const digest = createHash('sha256').update(key).digest('hex');
-  return { key, principalId, recordId: `idem:manual-escalation:${principalId}:${digest}` };
+  return {
+    key,
+    principalId,
+    keyDigest: digest,
+    recordId: `idem:manual-escalation:${principalId}:${digest}`,
+  };
 }
 
 const conflictingEscalationKey = () =>

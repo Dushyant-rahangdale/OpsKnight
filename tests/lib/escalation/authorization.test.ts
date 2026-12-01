@@ -452,7 +452,10 @@ describe('requestIncidentEscalation', () => {
       expect(receipt.data.id).toMatch(/^idem:manual-escalation:user-1:/);
       expect(receipt.data.payload.target).toEqual(target);
       expect(mocks.pageIncidentResponders).toHaveBeenCalledWith(
-        expect.objectContaining({ eventKey: `RESPONDER_PAGE:inc-1:${receipt.data.id}` })
+        expect.objectContaining({
+          // The person and the key digest (the receipt id's tail), never the credential id.
+          eventKey: `RESPONDER_PAGE:inc-1:user-1:${receipt.data.id.split(':').at(-1)}`,
+        })
       );
       expect(mocks.emitAuditEvent).toHaveBeenCalledTimes(1);
       // The page writes its own timeline entry naming who was paged.
