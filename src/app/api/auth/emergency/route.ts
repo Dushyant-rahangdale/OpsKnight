@@ -1,8 +1,9 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod/v3';
-import { jsonApiOk, jsonError } from '@/lib/api-response';
+import { jsonApiOk } from '@/lib/api-response';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import { readJsonBodyWithLimit } from '@/lib/request-body';
+import { authControlErrorResponse } from '@/lib/auth-control/route-errors';
 import { getClientIp } from '@/lib/client-ip';
 import { assertAuthenticationOrigin } from '@/lib/auth-control/origin';
 import {
@@ -130,14 +131,12 @@ export async function POST(request: NextRequest) {
       response.cookies.set(EMERGENCY_COOKIE, '', { ...emergencyCookieOptions, maxAge: 0 });
     return response;
   } catch (error) {
-    return jsonError(
-      error instanceof z.ZodError
-        ? 'Invalid emergency request.'
-        : error instanceof Error && !('clientVersion' in error)
-          ? error.message
-          : 'Emergency authentication unavailable.',
-      error instanceof z.ZodError ? 400 : 403,
-      undefined,
+    return authControlErrorResponse(
+      error,
+      {
+        invalid: 'Invalid emergency request.',
+        unavailable: 'Emergency authentication unavailable.',
+      },
       noStore
     );
   }

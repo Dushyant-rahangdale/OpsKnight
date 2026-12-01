@@ -235,6 +235,18 @@ suite('independent password emergency identities against PostgreSQL', () => {
       passwordEmergencyLogin(first.id, first.password!, 'fixture-network')
     ).rejects.toThrow('Emergency sign-in failed');
   });
+
+  it('reports a rate-limit store outage as retryable, not as a failed sign-in', async () => {
+    const before = await prisma.emergencyAccessEvent.count();
+    vi.mocked(consumeAuthRateLimit).mockResolvedValueOnce({
+      allowed: false,
+      unavailable: true,
+    } as never);
+    await expect(
+      passwordEmergencyLogin(first.id, first.password!, 'fixture-network')
+    ).rejects.toMatchObject({ code: 'DATABASE_UNAVAILABLE' });
+    expect(await prisma.emergencyAccessEvent.count()).toBe(before);
+  });
   it('guards readiness, revokes sessions on compromise rotation and resets drill readiness', async () => {
     const login = await passwordEmergencyLogin(first.id, first.password!, 'fixture-network');
     const account = await prisma.emergencyAccount.findUniqueOrThrow({ where: { id: first.id } });

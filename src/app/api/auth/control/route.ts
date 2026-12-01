@@ -42,6 +42,7 @@ import {
 } from '@/lib/auth-control/recovery';
 import { changeAuthenticationMode } from '@/app/(app)/settings/system/authentication-actions';
 import { readJsonBodyWithLimit } from '@/lib/request-body';
+import { authControlErrorResponse } from '@/lib/auth-control/route-errors';
 import { consumeAuthRateLimit } from '@/lib/auth-abuse';
 
 const id = z.string().min(1).max(128);
@@ -379,14 +380,12 @@ export async function POST(request: NextRequest) {
         );
     }
   } catch (error) {
-    return jsonError(
-      error instanceof z.ZodError
-        ? 'Invalid authentication request.'
-        : error instanceof Error && !('clientVersion' in error)
-          ? error.message
-          : 'Authentication administration unavailable.',
-      error instanceof z.ZodError ? 400 : 403,
-      undefined,
+    return authControlErrorResponse(
+      error,
+      {
+        invalid: 'Invalid authentication request.',
+        unavailable: 'Authentication administration unavailable.',
+      },
       headers
     );
   }
