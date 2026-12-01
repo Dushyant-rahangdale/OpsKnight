@@ -30,7 +30,7 @@ export default async function NotificationHistoryPage() {
         icon={History}
         primaryAction={
           canManageProviders || canViewOperations ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {canManageProviders && (
                 <Button
                   variant="outline"
