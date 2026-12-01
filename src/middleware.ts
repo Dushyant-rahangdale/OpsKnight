@@ -1203,8 +1203,11 @@ export default async function middleware(req: NextRequest) {
     if (originAllowed) {
       const corsHeaders = {
         'Access-Control-Allow-Origin': origin,
-        'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS',
-        'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-API-Key',
+        'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
+        'Access-Control-Allow-Headers':
+          'Authorization, Content-Type, X-API-Key, Idempotency-Key, If-Match',
+        'Access-Control-Expose-Headers':
+          'ETag, Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, Idempotency-Replayed, x-request-id',
         'Access-Control-Allow-Credentials': 'true',
         Vary: 'Origin',
       };
