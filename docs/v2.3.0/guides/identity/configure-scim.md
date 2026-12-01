@@ -374,6 +374,8 @@ look the group up by `displayName` instead of creating it again. Groups that car
 An unexpected failure while handling a SCIM request answers a generic `503` and the
 cause is written to the server log at error level with the `X-Request-ID` of the
 response. An unexpected failure in a SCIM administration action in the console is logged the same way, without a request ID.
+If the shared rate-limit store (PostgreSQL) cannot be read, requests are still refused, but
+with `503` ("Provisioning is temporarily unavailable"), not the `429` quota message.
 Expected failures (validation, conflicts, `4xx` errors) are not logged this way.
 
 ## Diagnostics and reconciliation

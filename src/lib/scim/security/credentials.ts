@@ -152,6 +152,10 @@ export async function authorize(request: Request, scope?: string) {
     requestsPerMinute,
     60000
   );
+  // A counter-store failure still refuses (fail closed) but says so: the IdP must not be told
+  // it exceeded a limit it never reached.
+  if (limit.unavailable)
+    throw new ScimFailure(503, 'Provisioning is temporarily unavailable. Retry the request.');
   if (!limit.allowed)
     throw new ScimFailure(429, 'Connector request limit exceeded. Retry in one minute.');
   return principal;

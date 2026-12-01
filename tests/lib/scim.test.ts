@@ -81,6 +81,29 @@ describe('SCIM protocol helpers', () => {
     vi.mocked(prisma.scimConnector.findUnique).mockResolvedValueOnce(null);
     expect(await authenticate(`Bearer ${token}`)).toBeNull();
   });
+  it('answers 503, not a quota 429, when the connector rate-limit store is unavailable', async () => {
+    const { authorize, hashToken } = await import('@/lib/scim/security/credentials');
+    const token = 'active-credential-limiter-outage-certification-only';
+    vi.mocked(prisma.scimCredential.findUnique).mockResolvedValueOnce({
+      id: 'key-outage',
+      connectorId: 'source',
+      tokenHash: hashToken(token),
+      revokedAt: null,
+      expiresAt: new Date(Date.now() + 60000),
+      lastUsedAt: new Date(),
+      scopes: ['users:read'],
+      connector: { enabled: true, credentialAuthority: 'REGISTRY' },
+    } as never);
+    // This file's prisma mock has no rateLimit table, so the shared limiter reports unavailable.
+    await expect(
+      authorize(
+        new Request('https://ops.example/scim/v2/Users', {
+          headers: { authorization: `Bearer ${token}` },
+        })
+      )
+    ).rejects.toMatchObject({ status: 503 });
+  });
+
   it('revalidates active credentials while coalescing last-used writes', async () => {
     const { authenticate, hashToken } = await import('@/lib/scim/security/credentials');
     const token = 'active-credential-last-used-certification-only';
