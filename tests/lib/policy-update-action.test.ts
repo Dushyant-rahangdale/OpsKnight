@@ -66,6 +66,14 @@ describe('updatePolicy repeat count', () => {
     expect(logAudit).not.toHaveBeenCalled();
   });
 
+  it('reports a policy deleted meanwhile as an error, not as saved', async () => {
+    db.escalationPolicy.findUnique.mockResolvedValue(null);
+    await expect(
+      updatePolicy('pol-1', form({ name: 'Payments', description: '', repeatCount: '1' }))
+    ).rejects.toThrow('This escalation policy no longer exists.');
+    expect(logAudit).not.toHaveBeenCalled();
+  });
+
   it('saves only what changed and audits its old and new values', async () => {
     await expect(
       updatePolicy('pol-1', form({ name: 'Payments', description: '', repeatCount: '3' }))

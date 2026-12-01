@@ -262,7 +262,8 @@ export async function updatePolicy(policyId: string, formData: FormData) {
       where: { id: policyId },
       select: { name: true, description: true, repeatCount: true },
     });
-    if (!before) return null;
+    // Deleted by someone else since the form loaded: an error, never a "saved" no-op.
+    if (!before) throw new Error('This escalation policy no longer exists.');
     // An empty description leaves it as it is (as before); only fields that really move are saved.
     const oldValue: { name?: string; description?: string | null; repeatCount?: number } = {};
     const newValue: typeof oldValue = {};
