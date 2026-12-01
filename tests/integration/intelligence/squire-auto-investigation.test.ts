@@ -119,6 +119,10 @@ const fakeDatadog: ConnectorAdapter = {
 const deps = { adapters: { DATADOG: fakeDatadog }, admit: async () => true };
 const run = (incidentId: string, generation = 1) =>
   runAutoInvestigation({ subjectKey: incidentId, generation }, budget, undefined, deps);
+const runAutoInvestigationWith = (
+  incidentId: string,
+  with_: Parameters<typeof runAutoInvestigation>[3]
+) => runAutoInvestigation({ subjectKey: incidentId, generation: 1 }, budget, undefined, with_);
 
 async function setup(options: { ai?: boolean; investigationMode?: boolean } = {}) {
   reads.length = 0;
@@ -364,6 +368,83 @@ describe('squire auto-investigation', () => {
     // The team member sees the pack on the incident page.
     const notes = await getProactiveNotesForActor(high.id, (await resolveUserActor(member.id))!);
     expect(notes?.autoInvestigation?.evidence?.sections.length).toBeGreaterThan(0);
+  });
+
+  it('reads every connected tool for a generic alert, including the deployed code from GitHub', async () => {
+    const { audit, service } = await setup();
+    // A generic Events API alert: no vendor source, so nothing points at a tool by itself.
+    const generic = await createTestIncident('Checkout 503s', service.id, {
+      teamId: (await db.service.findUniqueOrThrow({ where: { id: service.id } })).teamId,
+      urgency: 'HIGH',
+      createdAt: past(5 * MIN),
+    });
+    await db.alert.create({
+      data: {
+        serviceId: service.id,
+        incidentId: generic.id,
+        severity: 'critical',
+        payload: { summary: 'checkout 503s', source: 'events-api', severity: 'critical' },
+      },
+    });
+    await db.changeEvent.create({
+      data: {
+        serviceId: service.id,
+        source: 'github',
+        kind: 'DEPLOY',
+        summary: 'GitHub deploy acme/checkout to prod success at 04909f0d',
+        version: '04909f0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b',
+        labels: { repository: 'acme/checkout' },
+        url: 'https://github.com/acme/checkout/actions/runs/1',
+        occurredAt: past(8 * MIN),
+      },
+    });
+    await db.observabilityConnection.create({
+      data: { name: 'GitHub', kind: 'GITHUB', baseUrl: 'https://api.github.com', enabled: true },
+    });
+    const diffs: string[] = [];
+    const fakeGitHub: ConnectorAdapter = {
+      async test() {},
+      async diff(_context, ref) {
+        diffs.push(ref.url);
+        return {
+          kind: 'diff',
+          provider: 'github',
+          ref: ref.id.slice(0, 12),
+          title: 'Retry payments with a shorter timeout',
+          url: ref.url,
+          filesChanged: 2,
+          additions: 40,
+          deletions: 3,
+          files: [
+            { path: 'src/payments/client.ts', status: 'modified', additions: 38, deletions: 3 },
+            { path: 'src/payments/config.ts', status: 'modified', additions: 2, deletions: 0 },
+          ],
+          patch: 'SECRET PATCH TEXT',
+          truncated: false,
+        };
+      },
+    };
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'EVIDENCE' })]);
+    await runAutoInvestigationWith(generic.id, {
+      ...deps,
+      adapters: { DATADOG: fakeDatadog, GITHUB: fakeGitHub },
+    });
+    const pack = (
+      await db.squireProactiveNote.findUniqueOrThrow({
+        where: { incidentId_kind: { incidentId: generic.id, kind: 'EVIDENCE' } },
+      })
+    ).content as {
+      sections: Array<{ recipeId: string; status: string; summary: string; connection: unknown }>;
+    };
+    // Datadog was read with the OpsKnight service's own name although the alert named no tool.
+    expect(reads.some(query => query.includes('service:checkout'))).toBe(true);
+    expect(diffs).toEqual([
+      'https://github.com/acme/checkout/commit/04909f0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b',
+    ]);
+    const code = pack.sections.find(section => section.recipeId === 'code-changes');
+    expect(code).toMatchObject({ status: 'ok' });
+    expect(code!.summary).toContain('src/payments/client.ts');
+    expect(JSON.stringify(pack)).not.toContain('SECRET PATCH TEXT');
   });
 
   it('queues a signed webhook through the notification control plane, never chat text from logs', async () => {
@@ -636,9 +717,9 @@ describe('squire auto-investigation', () => {
     expect(audits).toBe(1);
   });
 
-  it('turns a scope on only after a shadow run, unless confirmed, and keeps every revision', async () => {
-    const { audit, high } = await setup();
-    const save = (mode: 'SHADOW' | 'ON', expectedRevision: number, skipShadowCheck = false) =>
+  it('turns a scope on directly, with no shadow run first, and keeps every revision', async () => {
+    const { audit } = await setup();
+    const save = (mode: 'SHADOW' | 'ON', expectedRevision: number) =>
       savePolicy(
         {
           scopeKey: 'WORKSPACE',
@@ -646,13 +727,10 @@ describe('squire auto-investigation', () => {
           inheritParent: true,
           definition: { rules: [rule('all', {}, { depth: 'EVIDENCE' })] },
           expectedRevision,
-          skipShadowCheck,
         },
         audit
       );
     await save('SHADOW', 0);
-    await expect(save('ON', 1)).rejects.toThrow();
-    await run(high.id);
     const on = await save('ON', 1);
     expect(on.mode).toBe('ON');
     const { listPolicyVersions, rollbackPolicy } =

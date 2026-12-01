@@ -44579,7 +44579,7 @@
       "put": {
         "tags": ["Settings"],
         "summary": "Create or replace one scope’s auto-investigation policy",
-        "description": "Compare-and-set on expectedRevision (0 = new). Turning a scope ON requires a recent shadow run unless skipShadowCheck is true. Audited; every revision is kept.\n\nRequires API scope `auto-investigation:write` (Auto-investigation change).",
+        "description": "Compare-and-set on expectedRevision (0 = new). skipShadowCheck is accepted and ignored. Audited; every revision is kept.\n\nRequires API scope `auto-investigation:write` (Auto-investigation change).",
         "parameters": [],
         "requestBody": {
           "required": true,

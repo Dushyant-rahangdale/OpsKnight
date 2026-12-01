@@ -5,6 +5,7 @@ import { parse as parseYaml, stringify as toYaml } from 'yaml';
 import {
   deleteAutoInvestigationPolicyAction,
   rollbackAutoInvestigationPolicyAction,
+  saveQuickAutoInvestigationAction,
   deleteTelemetryBindingAction,
   discoverTelemetryBindingsAction,
   saveAutoInvestigationPolicyAction,
@@ -22,7 +23,9 @@ import {
   DELIVERY_TARGETS,
   DEPTHS,
   PRIORITY_TOKENS,
+  QUICK_DEFAULTS,
   renderDeliveryTemplate,
+  type QuickSetup,
   SEVERITIES,
   TEMPLATE_PLACEHOLDERS,
   URGENCIES,
@@ -51,6 +54,194 @@ export interface PolicyEditorValue {
   /** Pretty-printed definition JSON. */
   definition: string;
   revision: number;
+}
+
+const QUICK_DEPTHS = [
+  {
+    value: 'EVIDENCE',
+    label: 'Evidence only',
+    help: 'Reads every connected tool and lists what changed. No AI cost.',
+  },
+  {
+    value: 'SUMMARY',
+    label: 'Brief',
+    help: 'Evidence plus one AI call that ranks the likely causes. Recommended.',
+  },
+  {
+    value: 'INVESTIGATE',
+    label: 'Full investigation',
+    help: 'A multi-step AI investigation on every incident. Highest quality and cost.',
+  },
+] as const;
+
+const QUICK_INCIDENTS = [
+  { value: 'ALL', label: 'Every new incident' },
+  { value: 'HIGH_URGENCY', label: 'High-urgency incidents' },
+  { value: 'TOP_PRIORITY', label: 'P1 and P2 incidents' },
+] as const;
+
+/**
+ * The main auto-investigation setting: one switch, how deep, which incidents and where to post. It writes the
+ * workspace policy (rules with `quick-` ids); hand-written rules stay available under Advanced.
+ */
+export function AutoInvestigationQuickSetup({
+  value,
+  revision,
+  customRules,
+  canManage,
+}: {
+  /** The current simple setup, or null when off or never set. */
+  value: QuickSetup | null;
+  revision: number;
+  /** The workspace rules were written by hand: saving here replaces them. */
+  customRules: boolean;
+  canManage: boolean;
+}) {
+  const [state, save, saving] = useActionState(saveQuickAutoInvestigationAction, initial);
+  const start = value ?? { ...QUICK_DEFAULTS, enabled: false };
+  const [enabled, setEnabled] = useState(start.enabled);
+  const [depth, setDepth] = useState<QuickSetup['depth']>(start.depth);
+  const [resets, setResets] = useState(0);
+  const id = useId();
+  const disabled = !canManage || saving;
+  return (
+    <form
+      action={save}
+      onReset={() => setResets(count => count + 1)}
+      className="space-y-4 rounded-lg border border-border p-4"
+    >
+      <input type="hidden" name="expectedRevision" value={revision} />
+      <fieldset key={`quick-${resets}`} disabled={disabled} className="space-y-4">
+        <label htmlFor={`${id}-enabled`} className="flex items-start gap-3">
+          <input
+            id={`${id}-enabled`}
+            type="checkbox"
+            role="switch"
+            name="enabled"
+            checked={enabled}
+            onChange={event => setEnabled(event.target.checked)}
+            className="mt-1 h-4 w-4"
+          />
+          <span>
+            <span className="text-sm font-medium">Investigate new incidents automatically</span>
+            <span className="block text-sm text-muted-foreground">
+              After paging, Squire checks every connected tool (metrics, logs, traces, errors, code
+              changes, CI and deploys) for the incident’s service and posts a brief on the incident.
+            </span>
+          </span>
+        </label>
+        <div className={enabled ? 'space-y-4' : 'space-y-4 opacity-60'}>
+          <div className="space-y-1">
+            <p className="text-sm font-medium" id={`${id}-depth-label`}>
+              How deep
+            </p>
+            <div
+              role="radiogroup"
+              aria-labelledby={`${id}-depth-label`}
+              className="grid gap-2 sm:grid-cols-3"
+            >
+              {QUICK_DEPTHS.map(option => (
+                <label
+                  key={option.value}
+                  className={`flex cursor-pointer flex-col gap-1 rounded-md border p-3 text-sm ${
+                    depth === option.value ? 'border-primary bg-primary/5' : 'border-border'
+                  }`}
+                >
+                  <span className="flex items-center gap-2 font-medium">
+                    <input
+                      type="radio"
+                      name="depth"
+                      value={option.value}
+                      checked={depth === option.value}
+                      onChange={() => setDepth(option.value)}
+                    />
+                    {option.label}
+                  </span>
+                  <span className="text-xs text-muted-foreground">{option.help}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label htmlFor={`${id}-incidents`} className="space-y-1 text-sm">
+              <span className="font-medium">Which incidents</span>
+              <select
+                id={`${id}-incidents`}
+                name="incidents"
+                defaultValue={start.incidents}
+                className="block w-full rounded-md border border-input bg-background px-2 py-1.5"
+              >
+                {QUICK_INCIDENTS.map(option => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label htmlFor={`${id}-cap`} className="space-y-1 text-sm">
+              <span className="font-medium">Monthly AI spend cap (USD, optional)</span>
+              <input
+                id={`${id}-cap`}
+                name="monthlyUsd"
+                type="number"
+                min={0}
+                step="1"
+                inputMode="decimal"
+                defaultValue={start.monthlyUsd ?? ''}
+                placeholder="No cap"
+                className="block w-full rounded-md border border-input bg-background px-2 py-1.5"
+              />
+            </label>
+          </div>
+          {depth !== 'INVESTIGATE' && (
+            <label htmlFor={`${id}-top`} className="flex items-start gap-2 text-sm">
+              <input
+                id={`${id}-top`}
+                type="checkbox"
+                name="investigateTopPriority"
+                defaultChecked={start.investigateTopPriority}
+                className="mt-0.5"
+              />
+              <span>Full investigation for P1 and P2 incidents</span>
+            </label>
+          )}
+          {depth === 'INVESTIGATE' && (
+            <input type="hidden" name="investigateTopPriority" value="on" />
+          )}
+          <label htmlFor={`${id}-chat`} className="flex items-start gap-2 text-sm">
+            <input
+              id={`${id}-chat`}
+              type="checkbox"
+              name="postToChat"
+              defaultChecked={start.postToChat}
+              className="mt-0.5"
+            />
+            <span>
+              Post the brief in Slack or Teams
+              <span className="block text-muted-foreground">
+                In the incident’s war room channel and under the alert notification, edited in place
+                as Squire learns more. Only titles, confidence and metric changes are posted, never
+                log text.
+              </span>
+            </span>
+          </label>
+        </div>
+      </fieldset>
+      {customRules && (
+        <p role="status" className="text-sm text-amber-600 dark:text-amber-400">
+          Hand-written rules are in use (see Advanced). Saving here replaces them.
+        </p>
+      )}
+      {canManage && (
+        <div className="flex items-center gap-3">
+          <Button type="submit" size="sm" disabled={disabled}>
+            {saving ? 'Saving…' : 'Save'}
+          </Button>
+          <Status state={state} />
+        </div>
+      )}
+    </form>
+  );
 }
 
 const MODES = [
@@ -91,7 +282,11 @@ export function AutoInvestigationPolicyEditor({
     initial
   );
   const [definition, setDefinition] = useState(value?.definition ?? '{\n  "rules": []\n}');
-  const [mode, setMode] = useState<PolicyEditorValue['mode']>(value?.mode ?? 'SHADOW');
+  const [mode, setMode] = useState<PolicyEditorValue['mode']>(value?.mode ?? 'OFF');
+  // React resets a form after its action runs; the mode choice is re-rendered from state afterwards.
+  const [resets, setResets] = useState(0);
+  // Shadow is no longer offered; a policy saved in Shadow before keeps it until changed.
+  const modes = MODES.filter(option => option.value !== 'SHADOW' || value?.mode === 'SHADOW');
   const id = useId();
   const disabled = !canManage || saving || simulating;
   const [format, setFormat] = useState<'json' | 'yaml'>('json');
@@ -120,13 +315,13 @@ export function AutoInvestigationPolicyEditor({
   };
   return (
     <div className="space-y-3 py-3">
-      <form className="space-y-3">
+      <form className="space-y-3" onReset={() => setResets(count => count + 1)}>
         <input type="hidden" name="scopeKey" value={scopeKey} />
         <input type="hidden" name="expectedRevision" value={value?.revision ?? 0} />
-        <fieldset className="space-y-1" disabled={disabled}>
+        <fieldset key={`mode-${resets}`} className="space-y-1" disabled={disabled}>
           <legend className="text-sm font-medium">Mode</legend>
           <div className="flex flex-wrap gap-4">
-            {MODES.map(option => (
+            {modes.map(option => (
               <label key={option.value} className="flex items-center gap-2 text-sm">
                 <input
                   type="radio"
@@ -210,6 +405,7 @@ export function AutoInvestigationPolicyEditor({
             )}
           </div>
           <textarea
+            key={`definition-${resets}`}
             id={`${id}-definition`}
             name="definition"
             value={definition}
@@ -222,18 +418,6 @@ export function AutoInvestigationPolicyEditor({
           />
           {jsonError && <p className="text-xs text-destructive">{jsonError}</p>}
         </div>
-        {mode === 'ON' && value?.mode !== 'ON' && canManage && (
-          <label htmlFor={`${id}-skip`} className="flex items-start gap-2 text-sm">
-            <input id={`${id}-skip`} type="checkbox" name="skipShadowCheck" className="mt-0.5" />
-            <span>
-              <span className="font-medium">Turn on without a shadow run</span>
-              <span className="block text-muted-foreground">
-                Normally a policy must run in Shadow for at least one incident in the last 7 days
-                first.
-              </span>
-            </span>
-          </label>
-        )}
         {canManage && (
           <div className="flex flex-wrap items-center gap-2">
             <Button

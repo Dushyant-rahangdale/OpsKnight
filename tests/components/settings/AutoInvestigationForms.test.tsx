@@ -38,11 +38,17 @@ const actions = vi.hoisted(() => ({
     ok: true,
     message: 'No new suggestions.',
   })),
+  saveQuickAutoInvestigationAction: vi.fn(async () => ({
+    ok: true,
+    message: 'On: new incidents are checked automatically (revision 3).',
+  })),
+  rollbackAutoInvestigationPolicyAction: vi.fn(async () => ({ ok: true, message: 'Restored.' })),
 }));
 vi.mock('@/app/(app)/settings/intelligence/ai/auto-investigation-actions', () => actions);
 
 import {
   AutoInvestigationPolicyEditor,
+  AutoInvestigationQuickSetup,
   TelemetryBindingForm,
 } from '@/components/settings/AutoInvestigationForms';
 import { EvidencePackView } from '@/components/incident/intelligence/EvidencePackView';
@@ -60,7 +66,54 @@ const TEMPLATES = [
   },
 ];
 
+describe('auto-investigation simple setup', () => {
+  it('turns on with the recommended defaults and sends every choice with the revision', async () => {
+    render(<AutoInvestigationQuickSetup value={null} revision={2} customRules={false} canManage />);
+    const toggle = screen.getByRole('switch', { name: /Investigate new incidents automatically/ });
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    expect(screen.getByRole('radio', { name: /Brief/ })).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(actions.saveQuickAutoInvestigationAction).toHaveBeenCalledTimes(1));
+    const form = formOf(actions.saveQuickAutoInvestigationAction);
+    expect(form.get('enabled')).toBe('on');
+    expect(form.get('depth')).toBe('SUMMARY');
+    expect(form.get('incidents')).toBe('ALL');
+    expect(form.get('investigateTopPriority')).toBe('on');
+    expect(form.get('postToChat')).toBe('on');
+    expect(form.get('expectedRevision')).toBe('2');
+    expect(await screen.findByText(/checked automatically/)).toBeInTheDocument();
+    // The choice survives React's form reset after the action.
+    expect(screen.getByRole('switch', { name: /Investigate new incidents/ })).toBeChecked();
+  });
+
+  it('warns that saving replaces hand-written rules, and is read-only without manage rights', () => {
+    render(<AutoInvestigationQuickSetup value={null} revision={4} customRules canManage={false} />);
+    expect(screen.getByText(/Hand-written rules are in use/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.getByRole('switch', { name: /Investigate new incidents/ })).toBeDisabled();
+  });
+});
+
 describe('auto-investigation policy editor', () => {
+  it('keeps the chosen mode after a save and offers no Shadow for a new policy', async () => {
+    render(
+      <AutoInvestigationPolicyEditor
+        scopeKey="WORKSPACE"
+        canManage
+        canInherit={false}
+        templates={TEMPLATES}
+        value={{ mode: 'OFF', inheritParent: true, definition: '{"rules":[]}', revision: 1 }}
+      />
+    );
+    expect(screen.queryByRole('radio', { name: 'Shadow' })).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'On' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(actions.saveAutoInvestigationPolicyAction).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'On' })).toBeChecked());
+    expect(formOf(actions.saveAutoInvestigationPolicyAction).get('mode')).toBe('ON');
+  });
+
   it('fills a template, saves the scope with its revision and simulates before saving', async () => {
     render(
       <AutoInvestigationPolicyEditor

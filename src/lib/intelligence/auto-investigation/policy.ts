@@ -16,7 +16,6 @@ import { scopeChain, type PolicyLink } from './evaluate';
 type Client = Prisma.TransactionClient | typeof prisma;
 
 /** Shadow decisions this recent prove a policy before it may go ON. */
-export const SHADOW_PROOF_MS = 7 * 86_400_000;
 
 /** At most this many scopes carry a policy (one per service and team, plus the workspace). */
 export const MAX_POLICIES = 2_000;
@@ -202,28 +201,6 @@ export async function savePolicy(
     const previous = await getPolicy(value.scopeKey, tx);
     if ((previous?.revision ?? 0) !== value.expectedRevision)
       throw new AppError({ code: 'PRECONDITION_FAILED' });
-    // Promotion gate: a scope goes ON only after its rules ran in SHADOW on real incidents.
-    if (value.mode === 'ON' && previous?.mode !== 'ON' && !value.skipShadowCheck) {
-      const shadowed = await tx.autoInvestigationDecision.count({
-        where: {
-          scopeKey: value.scopeKey,
-          mode: 'SHADOW',
-          createdAt: { gte: new Date(Date.now() - SHADOW_PROOF_MS) },
-        },
-      });
-      if (shadowed === 0)
-        throw new AppError({
-          code: 'VALIDATION_FAILED',
-          fields: [
-            {
-              field: 'mode',
-              code: 'shadow_first',
-              message:
-                'Run this policy in Shadow first (no shadow decisions in the last 7 days), or confirm turning it on without one',
-            },
-          ],
-        });
-    }
     if (!previous && (await tx.autoInvestigationPolicy.count()) >= MAX_POLICIES)
       throw new AppError({
         code: 'VALIDATION_FAILED',

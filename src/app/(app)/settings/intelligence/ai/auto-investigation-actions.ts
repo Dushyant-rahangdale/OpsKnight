@@ -8,9 +8,14 @@ import { CAPABILITIES } from '@/lib/authorization';
 import { parse as parseYaml } from 'yaml';
 import {
   deletePolicy,
+  getPolicy,
   rollbackPolicy,
   savePolicy,
 } from '@/lib/intelligence/auto-investigation/policy';
+import {
+  quickSetupDefinition,
+  quickSetupSchema,
+} from '@/lib/intelligence/auto-investigation/contract';
 import {
   simulatePolicy,
   type SimulationResult,
@@ -112,6 +117,46 @@ export async function saveAutoInvestigationPolicyAction(
     return { ok: true, message: `Saved (revision ${saved.revision}).` };
   } catch (error) {
     return failure(error, 'Unable to save the policy. Refresh and try again.');
+  }
+}
+
+/** The settings page's simple setup: one switch, depth, which incidents, chat posting and a monthly cap. */
+export async function saveQuickAutoInvestigationAction(
+  _state: AutoInvestigationActionState,
+  form: FormData
+): Promise<AutoInvestigationActionState> {
+  try {
+    const actor = await assertCapability(CAPABILITIES.INTELLIGENCE_MANAGE);
+    const cap = text(form, 'monthlyUsd');
+    const setup = quickSetupSchema.safeParse({
+      enabled: form.get('enabled') === 'on',
+      depth: text(form, 'depth'),
+      incidents: text(form, 'incidents'),
+      investigateTopPriority: form.get('investigateTopPriority') === 'on',
+      postToChat: form.get('postToChat') === 'on',
+      ...(cap ? { monthlyUsd: Number(cap) } : {}),
+    });
+    if (!setup.success) return { ok: false, message: 'Check the choices and try again.' };
+    const current = await getPolicy('WORKSPACE');
+    const saved = await savePolicy(
+      {
+        scopeKey: 'WORKSPACE',
+        mode: setup.data.enabled ? 'ON' : 'OFF',
+        inheritParent: true,
+        definition: quickSetupDefinition(setup.data, current?.definition ?? null),
+        expectedRevision: Number(text(form, 'expectedRevision') || 0),
+      },
+      { actorId: actor.id, source: 'UI' }
+    );
+    revalidatePath(AI_PATH);
+    return {
+      ok: true,
+      message: setup.data.enabled
+        ? `On: new incidents are checked automatically (revision ${saved.revision}).`
+        : `Off (revision ${saved.revision}).`,
+    };
+  } catch (error) {
+    return failure(error, 'Unable to save. Refresh and try again.');
   }
 }
 

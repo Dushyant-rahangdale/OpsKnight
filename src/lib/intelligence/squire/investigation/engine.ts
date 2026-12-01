@@ -514,11 +514,13 @@ export async function* runInvestigation(
         }
         if (observations.length === 0) throw new InvestigationStartError(error);
         const reason = error instanceof Error ? error.message : '';
+        // A planning step that came back unusable (cut off, off-schema) after evidence was read: conclude from
+        // what was read, as when the planner says it is done, instead of discarding every read so far.
         stop = /too many|rate.?limit/i.test(reason)
           ? 'rate_limited'
           : /budget|quota/i.test(reason)
             ? 'budget'
-            : 'planner_failed';
+            : 'concluded';
         break;
       }
     }

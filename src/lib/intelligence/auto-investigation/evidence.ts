@@ -10,6 +10,8 @@ import { CONNECTOR_ADAPTERS, type ConnectorAdapter } from '../connectors/adapter
 import { CONNECTOR_BOUNDS, KIND_LABELS, type ObservabilityKind } from '../connectors/contract';
 import { ConnectorError, type ConnectorFetch } from '../connectors/http';
 import type { TimeWindow } from '../connectors/normalize';
+import { parseChangeUrl, webHostOf } from '../connectors/adapters/git';
+import type { ChangeRef } from '../connectors/adapters/types';
 import { contextFor, loadConnectionForLane } from '../connectors/service';
 import {
   AUTO_INVESTIGATION_LIMITS,
@@ -138,7 +140,8 @@ export interface EvidenceDependencies {
 /** Reads per connection per minute across every incident and instance (Datadog spans: 50/min per org). */
 export const CONNECTION_READS_PER_MINUTE = 30;
 const CONCURRENCY = 4;
-const MAX_BINDINGS = 6;
+/** Connections read per incident: every one a typical workspace has, bounded for a storm. */
+const MAX_BINDINGS = 12;
 const BASELINE_OFFSET_MS = 7 * 24 * 3_600_000;
 const CACHE_TTL_MS = 60_000;
 const CACHE_MAX = 500;
@@ -208,7 +211,7 @@ interface Binding {
   recipes: Recipe[] | null;
 }
 
-/** Explicit bindings first (exact environment before "any"), else connections the alert's source implies. */
+/** Explicit bindings first (exact environment before "any"), then every other connection the team may use. */
 async function resolveBindings(request: EvidenceRequest): Promise<Binding[]> {
   const rows = await prisma.telemetryBinding.findMany({
     where: {
@@ -250,31 +253,34 @@ async function resolveBindings(request: EvidenceRequest): Promise<Binding[]> {
       recipes: recipes?.success ? recipes.data : null,
     });
   }
-  if (explicit.length) return explicit.slice(0, MAX_BINDINGS);
-  const kinds = request.resolution.source
-    ? (SOURCE_CONNECTION_KINDS[request.resolution.source] ?? [])
-    : [];
-  if (!kinds.length || !request.resolution.service) return [];
-  const inferred = await prisma.observabilityConnection.findMany({
+  // Every other enabled connection this incident's team may use is read too (bindings only override how one
+  // connection is queried, they never switch the rest off): the alert's own tool first, then by name.
+  const preferred = new Set<string>(
+    request.resolution.source ? (SOURCE_CONNECTION_KINDS[request.resolution.source] ?? []) : []
+  );
+  const others = await prisma.observabilityConnection.findMany({
     where: {
       enabled: true,
-      kind: { in: [...kinds] },
+      id: { notIn: [...seen] },
       OR: [
         { allowedTeamIds: { isEmpty: true } },
         ...(request.teamId ? [{ allowedTeamIds: { has: request.teamId } }] : []),
       ],
     },
     orderBy: { name: 'asc' },
-    take: 2,
-    select: { id: true },
+    take: MAX_BINDINGS * 2,
+    select: { id: true, kind: true },
   });
-  return inferred.map(row => ({
-    id: null,
-    connectionId: row.id,
-    source: 'INFERRED' as const,
-    selector: {},
-    recipes: null,
-  }));
+  const inferred = others
+    .sort((a, b) => Number(preferred.has(b.kind)) - Number(preferred.has(a.kind)))
+    .map(row => ({
+      id: null,
+      connectionId: row.id,
+      source: 'INFERRED' as const,
+      selector: {},
+      recipes: null,
+    }));
+  return [...explicit, ...inferred].slice(0, MAX_BINDINGS);
 }
 
 type Gap = EvidencePack['missing'][number];
@@ -400,6 +406,8 @@ function deepLink(
 }
 
 /** Log lines and error text can name people; metrics, KPIs, topology and changes are operational data. */
+const KIND_PROVIDER = { GITHUB: 'github', GITLAB: 'gitlab', AZURE_DEVOPS: 'azure' } as const;
+
 const SECTION_DATA_CLASS = (capability: string) =>
   capability === 'logs' ||
   capability === 'errors' ||
@@ -415,7 +423,8 @@ async function runRecipe(
   request: EvidenceRequest,
   windows: { current: TimeWindow; baseline: TimeWindow | null },
   deps: EvidenceDependencies,
-  broken: Set<string>
+  broken: Set<string>,
+  code: CodeContext = { refs: [], repositories: [], namespaces: [] }
 ): Promise<{ section: EvidenceSection; gap?: Gap }> {
   const kind = connection.connection.kind;
   // eslint-disable-next-line security/detect-object-injection -- kind is a member of the closed union
@@ -450,7 +459,9 @@ async function runRecipe(
     entity: named(binding.selector.entity ?? request.resolution.entity, ENTITY_NAME),
   };
   let query = '';
-  if (recipe.query) {
+  // A rollout in the window names its namespace: better than guessing it from the environment.
+  if (recipe.capability === 'kubernetes' && code.namespaces.length) query = code.namespaces[0]!;
+  else if (recipe.query) {
     const rendered = renderRecipe(recipe.query, vars);
     if ('missing' in rendered)
       return skipped('UNRESOLVED', 'UNRESOLVED', `needs a ${rendered.missing} value`);
@@ -666,6 +677,142 @@ async function runRecipe(
           },
         };
       }
+      case 'diff': {
+        if (!adapter?.diff) return skipped('UNSUPPORTED', 'UNSUPPORTED', 'no diff read');
+        const provider = KIND_PROVIDER[kind as keyof typeof KIND_PROVIDER];
+        const refs = code.refs.filter(
+          ref =>
+            ref.provider === provider &&
+            (kind === 'AZURE_DEVOPS'
+              ? ref.url.startsWith(`${connection.connection.baseUrl.replace(/\/+$/, '')}/`)
+              : webHostOf(kind as 'GITHUB' | 'GITLAB', connection.connection.baseUrl) === ref.host)
+        );
+        if (!refs.length)
+          return {
+            section: {
+              ...base,
+              status: 'empty',
+              summary: 'No commit or pull request in the window points at this connection.',
+            },
+          };
+        const diffs = await Promise.all(
+          refs.map(ref =>
+            cached(`${connection.connection.id}|diff|${ref.url}`, () =>
+              adapter.diff!(context, ref)
+            ).catch(() => null)
+          )
+        );
+        const read = diffs.filter((diff): diff is NonNullable<typeof diff> => diff !== null);
+        if (!read.length) throw new ConnectorError('HTTP_ERROR', 'The diff could not be read');
+        Object.assign(base, { link: read[0]!.url.slice(0, 500) });
+        return {
+          section: {
+            ...base,
+            status: 'ok',
+            // File paths and line counts only: the patch text never leaves OpsKnight in the pack.
+            summary: read
+              .map(
+                diff =>
+                  `${clip(diff.title, 90)} (${clip(diff.ref, 20)}): ${diff.filesChanged} files, +${diff.additions} −${diff.deletions}; ${diff.files
+                    .slice()
+                    .sort((a, b) => b.additions + b.deletions - (a.additions + a.deletions))
+                    .slice(0, 4)
+                    .map(file => clip(file.path, 60))
+                    .join(', ')}`
+              )
+              .join('\n'),
+          },
+        };
+      }
+      case 'pipelines': {
+        if (!adapter?.pipelines) return skipped('UNSUPPORTED', 'UNSUPPORTED', 'no pipeline read');
+        const provider = kind === 'GITLAB_CI' ? 'gitlab' : 'github';
+        const repositories = code.repositories.filter(repo => repo.provider === provider);
+        if (!repositories.length)
+          return {
+            section: {
+              ...base,
+              status: 'empty',
+              summary: 'No repository is linked to a change in the window.',
+            },
+          };
+        const lines: string[] = [];
+        for (const repo of repositories.slice(0, 2)) {
+          const result = await cached(
+            `${connection.connection.id}|pipelines|${repo.repository}|${bucket(windows.current.end)}`,
+            () => adapter.pipelines!(context, { repository: repo.repository })
+          );
+          const inWindow = result.runs.filter(run => {
+            const at = run.startedAt ? Date.parse(run.startedAt) : NaN;
+            return (
+              Number.isFinite(at) &&
+              at >= windows.current.start.getTime() &&
+              at <= windows.current.end.getTime()
+            );
+          });
+          const failed = inWindow.filter(run =>
+            ['failure', 'failed', 'timed_out', 'cancelled', 'canceled'].includes(
+              String(run.conclusion ?? run.status).toLowerCase()
+            )
+          );
+          lines.push(
+            `${clip(repo.repository, 80)}: ${inWindow.length} runs in the window, ${failed.length} failed${
+              failed.length
+                ? ` (${failed
+                    .slice(0, 3)
+                    .map(run => `${clip(run.name, 40)} on ${clip(run.branch, 30)}`)
+                    .join('; ')})`
+                : ''
+            }`
+          );
+        }
+        return { section: { ...base, status: 'ok', summary: lines.join('\n') } };
+      }
+      case 'deployments': {
+        if (!adapter?.deployments)
+          return skipped('UNSUPPORTED', 'UNSUPPORTED', 'no deployment read');
+        const app = await cached(key(windows.current), () =>
+          adapter.deployments!(context, { app: query })
+        );
+        const field = (group: unknown, name: string) =>
+          group && typeof group === 'object' ? Reflect.get(group, name) : undefined;
+        const sync = clip(field(app.sync, 'status') ?? 'unknown', 30);
+        const health = clip(field(app.health, 'status') ?? 'unknown', 30);
+        const revision = field(app.sync, 'revision');
+        const last = app.lastOperation;
+        return {
+          section: {
+            ...base,
+            status: 'ok',
+            summary: `${clip(query, 60)}: sync ${sync}, health ${health}${typeof revision === 'string' ? `, revision ${revision.slice(0, 12)}` : ''}${last ? `; last sync ${clip(field(last, 'phase'), 20)} at ${clip(field(last, 'finishedAt') ?? field(last, 'startedAt'), 30)}` : ''}`,
+          },
+        };
+      }
+      case 'kubernetes': {
+        if (!adapter?.kubernetes) return skipped('UNSUPPORTED', 'UNSUPPORTED', 'no workload read');
+        const result = await cached(key(windows.current), () =>
+          adapter.kubernetes!(context, { namespace: query })
+        );
+        const unhealthy = result.workloads.filter(
+          workload => workload.rollout !== 'complete' || workload.ready < workload.desired
+        );
+        return {
+          section: {
+            ...base,
+            status: result.workloads.length ? 'ok' : 'empty',
+            summary: result.workloads.length
+              ? `${clip(query, 63)}: ${result.workloads.length} workloads, ${unhealthy.length} not healthy${
+                  unhealthy.length
+                    ? ` (${unhealthy
+                        .slice(0, 4)
+                        .map(w => `${clip(w.name, 40)} ${w.ready}/${w.desired} ${w.rollout}`)
+                        .join('; ')})`
+                    : ''
+                }`
+              : `No workloads in namespace ${clip(query, 63)}.`,
+          },
+        };
+      }
       case 'mcp': {
         if (!adapter?.mcp) return skipped('UNSUPPORTED', 'UNSUPPORTED', 'not an MCP connection');
         if (!/^[A-Za-z0-9_.-]{1,64}$/.test(query))
@@ -741,16 +888,84 @@ function uptimeSection(payload: unknown): EvidenceSection | null {
   };
 }
 
-async function changesSection(
+interface WindowChange {
+  summary: string;
+  kind: string;
+  occurredAt: Date;
+  url: string | null;
+}
+
+/** What the window's changes say about code: commits and pull requests to diff, repositories, namespaces. */
+export interface CodeContext {
+  refs: ChangeRef[];
+  repositories: Array<{ provider: ChangeRef['provider']; repository: string }>;
+  namespaces: string[];
+}
+
+const SHA = /^[0-9a-f]{7,40}$/i;
+/** A Kubernetes namespace name (RFC 1123 label). */
+const isNamespace = (value: string) =>
+  value.length <= 63 &&
+  /^[a-z0-9-]+$/.test(value) &&
+  !value.startsWith('-') &&
+  !value.endsWith('-');
+
+/** Changes on the service, and workspace-wide ones (no service), in the window: newest first. */
+async function windowChanges(
   request: EvidenceRequest,
   window: TimeWindow
-): Promise<EvidenceSection> {
-  const changes = await prisma.changeEvent.findMany({
-    where: { serviceId: request.serviceId, occurredAt: { gte: window.start, lte: window.end } },
+): Promise<{ changes: WindowChange[]; code: CodeContext }> {
+  const rows = await prisma.changeEvent.findMany({
+    where: {
+      OR: [{ serviceId: request.serviceId }, { serviceId: null }],
+      occurredAt: { gte: window.start, lte: window.end },
+    },
     orderBy: { occurredAt: 'desc' },
-    take: 5,
-    select: { summary: true, kind: true, occurredAt: true },
+    take: 10,
+    select: { summary: true, kind: true, occurredAt: true, url: true, version: true, labels: true },
   });
+  const refs = new Map<string, ChangeRef>();
+  const repositories = new Map<string, CodeContext['repositories'][number]>();
+  const namespaces = new Set<string>();
+  const changes: WindowChange[] = [];
+  for (const row of rows) {
+    const labels =
+      row.labels && typeof row.labels === 'object' ? (row.labels as Record<string, unknown>) : {};
+    const repository = typeof labels.repository === 'string' ? labels.repository : null;
+    // A deploy webhook links its run or environment, not the commit: the repository and sha name the commit.
+    const ref =
+      (row.url ? parseChangeUrl(row.url) : null) ??
+      (repository && row.version && SHA.test(row.version)
+        ? parseChangeUrl(`https://github.com/${repository}/commit/${row.version}`)
+        : null);
+    if (ref) {
+      refs.set(ref.url, ref);
+      repositories.set(`${ref.provider}:${ref.repository}`, {
+        provider: ref.provider,
+        repository: ref.repository,
+      });
+    }
+    if (typeof labels.namespace === 'string' && isNamespace(labels.namespace))
+      namespaces.add(labels.namespace);
+    changes.push({
+      summary: row.summary,
+      kind: String(row.kind),
+      occurredAt: row.occurredAt,
+      url: ref?.url ?? row.url ?? null,
+    });
+  }
+  return {
+    changes,
+    code: {
+      refs: [...refs.values()].slice(0, 3),
+      repositories: [...repositories.values()].slice(0, 3),
+      namespaces: [...namespaces].slice(0, 2),
+    },
+  };
+}
+
+function changesSection(request: EvidenceRequest, changes: WindowChange[]): EvidenceSection {
+  const linked = changes.find(change => change.url);
   return {
     recipeId: 'changes',
     signal: 'changes',
@@ -758,11 +973,13 @@ async function changesSection(
     connection: null,
     binding: 'BUILT_IN',
     status: changes.length ? 'ok' : 'empty',
+    ...(linked?.url ? { link: linked.url.slice(0, 500) } : {}),
     summary: changes.length
       ? changes
+          .slice(0, 5)
           .map(
             change =>
-              `${Math.max(0, Math.round((request.openedAt.getTime() - change.occurredAt.getTime()) / 60_000))} min before: ${String(change.kind).toLowerCase()} ${clip(change.summary, 120)}`
+              `${Math.max(0, Math.round((request.openedAt.getTime() - change.occurredAt.getTime()) / 60_000))} min before: ${change.kind.toLowerCase()} ${clip(change.summary, 120)}`
           )
           .join('\n')
       : 'No recorded changes.',
@@ -810,15 +1027,15 @@ export async function collectEvidence(
     const section = uptimeSection(request.leadAlert?.payload);
     if (section) sections.push(section);
   }
-  if (wanted.has('changes')) sections.push(await changesSection(request, current));
+  const { changes, code } = await windowChanges(request, current);
+  if (wanted.has('changes')) sections.push(changesSection(request, changes));
 
   const bindings = await resolveBindings(request);
   if (!bindings.length)
     missing.push({
-      reason: request.resolution.service ? 'NO_BINDING' : 'UNRESOLVED',
-      detail: request.resolution.service
-        ? 'No telemetry is bound to this service. Add a binding on the service’s Squire page.'
-        : 'The alert names no service and no telemetry is bound to this service.',
+      reason: 'NO_BINDING',
+      detail:
+        'No connection this incident’s team may use. Connect your tools under Settings → Intelligence → Assistant → Connections.',
     });
 
   const broken = new Set<string>();
@@ -880,7 +1097,7 @@ export async function collectEvidence(
     if (!recipes.length) continue;
     for (const recipe of recipes)
       jobs.push(() =>
-        runRecipe(recipe, binding, lane, request, { current, baseline }, deps, broken)
+        runRecipe(recipe, binding, lane, request, { current, baseline }, deps, broken, code)
       );
     if (binding.id) used.push({ id: binding.id, connectionId: binding.connectionId });
   }

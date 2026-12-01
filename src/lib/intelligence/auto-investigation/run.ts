@@ -176,6 +176,16 @@ async function reusableConclusion(
   return null;
 }
 
+/** An OpsKnight service name as tools usually spell it: "Checkout API" → "checkout-api". */
+export const serviceSlug = (name: string | null | undefined): string | null => {
+  const slug = (name ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 128);
+  return slug || null;
+};
+
 const startOfUtcDay = (at: Date) =>
   new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()));
 const startOfUtcMonth = (at: Date) => new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), 1));
@@ -567,6 +577,12 @@ export async function runAutoInvestigation(
         select: { name: true },
       });
   const autoUseAbove = parseDefinition(loaded.workspace?.definition ?? {}).autoUseSuggestionsAbove;
+  const service = await prisma.service.findUnique({
+    where: { id: incident.serviceId },
+    select: { name: true },
+  });
+  // Why a model-backed run came out lighter than its rule asked (recorded with the outcome).
+  let fallback: string | null = null;
   try {
     pack = await collectEvidence(
       {
@@ -576,7 +592,8 @@ export async function runAutoInvestigation(
         openedAt: incident.createdAt,
         now,
         resolution: {
-          service: facts.serviceName ?? alias?.name ?? null,
+          // Last resort: the OpsKnight service's own name, as most teams name it the same everywhere.
+          service: facts.serviceName ?? alias?.name ?? serviceSlug(service?.name) ?? null,
           env: facts.environment,
           entity: facts.entity,
           source: facts.source,
@@ -607,10 +624,6 @@ export async function runAutoInvestigation(
         })
       );
 
-    const service = await prisma.service.findUnique({
-      where: { id: incident.serviceId },
-      select: { name: true },
-    });
     const meta = (
       ranDepth: 'SUMMARY' | 'INVESTIGATE'
     ): NonNullable<InvestigationContent['auto']> => ({
@@ -637,8 +650,8 @@ export async function runAutoInvestigation(
       linkedIncidentId = reused.incidentId;
       outcome = 'REUSED';
     }
-    let escalate = !reused && depth === 'ESCALATING' && !pack;
-    if (!reused && (depth === 'SUMMARY' || depth === 'ESCALATING') && pack) {
+    const summarize = async (): Promise<boolean> => {
+      if (!pack) return false;
       const summary = await synthesizeSummary({
         incidentId,
         title: incident.title,
@@ -658,12 +671,20 @@ export async function runAutoInvestigation(
           meta('SUMMARY')
         );
         ran = 'SUMMARY';
-        escalate =
-          depth === 'ESCALATING' &&
-          (rendered.inconclusive || rendered.topConfidence < ESCALATE_BELOW);
-      } else escalate = depth === 'ESCALATING';
+        weak = rendered.inconclusive || rendered.topConfidence < ESCALATE_BELOW;
+        return true;
+      }
+      return false;
+    };
+    let weak = false;
+    let escalate = !reused && depth === 'ESCALATING' && !pack;
+    if (!reused && (depth === 'SUMMARY' || depth === 'ESCALATING') && pack) {
+      const summarized = await summarize();
+      escalate = depth === 'ESCALATING' && (!summarized || weak);
     }
-    if (depth === 'INVESTIGATE' || escalate) {
+    // A full investigation reads as the owning team: an incident no team owns gets the brief instead.
+    if ((depth === 'INVESTIGATE' || escalate) && !incident.teamId) fallback = 'NO_OWNING_TEAM';
+    else if (depth === 'INVESTIGATE' || escalate) {
       const investigation = await investigateIncident(
         incidentId,
         incident.serviceId,
@@ -686,8 +707,10 @@ export async function runAutoInvestigation(
       if (investigation) {
         content = { ...investigation, auto: meta('INVESTIGATE') };
         ran = 'INVESTIGATE';
-      }
+      } else fallback = 'INVESTIGATION_UNAVAILABLE';
     }
+    // Never end a model-backed run with nothing to show: the one-call brief from the evidence instead.
+    if (fallback && !content && !reused) await summarize();
     if (content) {
       const prior = existing?.success ? existing.data : null;
       const written: InvestigationContent = {
@@ -724,7 +747,7 @@ export async function runAutoInvestigation(
   await prisma.autoInvestigationDecision.update({
     where: { id: decision.id },
     data: {
-      outcome: downgrade ? `${outcome}:${downgrade}` : outcome,
+      outcome: (downgrade ?? fallback) ? `${outcome}:${downgrade ?? fallback}` : outcome,
       ranDepth: content ? ran : 'EVIDENCE',
       costMicros: cost,
       linkedIncidentId,
