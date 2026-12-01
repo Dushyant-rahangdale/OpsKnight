@@ -59,8 +59,9 @@ jobs:
           archive=prometheus-3.15.0.linux-amd64.tar.gz
           release=https://github.com/prometheus/prometheus/releases/download/v3.15.0
           curl --fail --location --retry 3 "$release/$archive" --output "$tool_dir/$archive"
-          curl --fail --location --retry 3 "$release/sha256sums.txt" --output "$tool_dir/sha256sums.txt"
-          (cd "$tool_dir" && sha256sum --ignore-missing --check sha256sums.txt)
+          # SHA-256 of the pinned linux-amd64 asset from the upstream release.
+          archive_sha256=2a542df32eac02ee17b9d844fb2aa1de00dafa5476579ba8a3ba862e9d572ea0
+          printf '%s  %s\n' "$archive_sha256" "$tool_dir/$archive" | sha256sum --check --strict
           tar -xzf "$tool_dir/$archive" -C "$tool_dir" --strip-components=1 prometheus-3.15.0.linux-amd64/promtool
           "$tool_dir/promtool" check rules monitoring/prometheus/opsknight-alerts.yaml
           "$tool_dir/promtool" test rules monitoring/prometheus/runbook-maintenance.test.yml
