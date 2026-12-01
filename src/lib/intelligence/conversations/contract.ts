@@ -32,6 +32,17 @@ export const sourceReferenceSchema = z
   .strict();
 export type SourceReference = z.infer<typeof sourceReferenceSchema>;
 
+/** The page each linkable source kind opens at (people, status pages and observability have none here). */
+export const SOURCE_PAGE_PREFIXES = {
+  incident: '/incidents/',
+  runbook: '/runbooks/',
+  change: '/changes/',
+  alert: '/alerts/',
+  service: '/services/',
+  schedule: '/schedules/',
+  postmortem: '/postmortems/',
+} as const satisfies Partial<Record<SourceReference['kind'], string>>;
+
 export const savedCitationSchema = z
   .object({
     kind: z.enum(['incident', 'runbook', 'change', 'alert', 'service', 'schedule', 'postmortem']),
@@ -48,20 +59,7 @@ export const savedCitationSchema = z
   })
   .strict()
   .refine(citation => {
-    const prefix =
-      citation.kind === 'incident'
-        ? '/incidents/'
-        : citation.kind === 'runbook'
-          ? '/runbooks/'
-          : citation.kind === 'change'
-            ? '/changes/'
-            : citation.kind === 'service'
-              ? '/services/'
-              : citation.kind === 'schedule'
-                ? '/schedules/'
-                : citation.kind === 'postmortem'
-                  ? '/postmortems/'
-                  : '/alerts/';
+    const prefix = SOURCE_PAGE_PREFIXES[citation.kind];
     return citation.href === `${prefix}${encodeURIComponent(citation.id)}`;
   }, 'A saved citation must use its canonical internal destination');
 

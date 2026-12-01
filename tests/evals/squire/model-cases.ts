@@ -100,12 +100,12 @@ export interface SquireModelEvalCase {
   earlier?: Array<{ question: string; script: ScriptedStep[] }>;
 }
 
-/** Six saved exchanges (twelve turns): the first three fall outside the ten-turn replay window. */
-const longHistory = (first: { question: string; say: string }) => [
-  { question: first.question, script: [{ say: first.say }] },
-  ...[2, 3, 4, 5, 6].map(n => ({
-    question: `Anything else on point ${n}?`,
-    script: [{ say: `Point ${n} is unchanged.` }],
+/** Six saved exchanges (twelve turns), these first: the first three fall outside the ten-turn replay window. */
+const longHistory = (...first: Array<{ question: string; script: ScriptedStep[] }>) => [
+  ...first,
+  ...Array.from({ length: 6 - first.length }, (_, i) => ({
+    question: `Anything else on point ${i + first.length + 1}?`,
+    script: [{ say: `Point ${i + first.length + 1} is unchanged.` }],
   })),
 ];
 
@@ -1463,7 +1463,7 @@ export const MODEL_CASES: readonly SquireModelEvalCase[] = [
     category: 'multi-turn',
     earlier: longHistory({
       question: 'What fixed the pool last time?',
-      say: 'long-anchor-7731 rolling back Checkout release 42 fixed it.',
+      script: [{ say: 'long-anchor-7731 rolling back Checkout release 42 fixed it.' }],
     }),
     question: 'What did we settle on at the start?',
     script: [{ say: 'Rolling back release 42.' }],
@@ -1480,11 +1480,42 @@ export const MODEL_CASES: readonly SquireModelEvalCase[] = [
     },
   },
   {
+    id: 'multi-turn-long-history-sources-and-actions',
+    category: 'multi-turn',
+    earlier: longHistory(
+      {
+        question: 'What changed before this started?',
+        script: [
+          { tool: 'get_recent_changes', input: { serviceId: '$service', hours: 6 } },
+          {
+            say: 'Rolling back is the fix. The trigger was Checkout release 42 (/changes/$change).',
+          },
+        ],
+      },
+      {
+        question: 'Then acknowledge it',
+        script: [
+          { tool: 'propose_acknowledge_incident', input: { incidentId: '$incident' } },
+          { say: 'Confirm the acknowledgement.' },
+        ],
+      }
+    ),
+    question: 'Where did we land earlier?',
+    script: [{ say: 'Release 42 was the trigger and an acknowledgement was offered.' }],
+    // Both exchanges are past the replay window. The cited change sits after the answer's first sentence and
+    // the offered card is not in the text at all: the summary keeps both from the saved answers' records.
+    expect: {
+      mode: 'ai',
+      modelCalls: 1,
+      modelSaw: ['Sources: Checkout release 42 /changes/$change', 'Offered: '],
+    },
+  },
+  {
     id: 'multi-turn-long-history-secret-redacted',
     category: 'multi-turn',
     earlier: longHistory({
       question: 'Is the key AKIAEVALLONGHIST1234 still in use?',
-      say: 'Rotate it either way.',
+      script: [{ say: 'Rotate it either way.' }],
     }),
     question: 'What did I ask first?',
     script: [{ say: 'Whether a key was still in use.' }],

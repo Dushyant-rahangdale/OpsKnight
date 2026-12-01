@@ -24,6 +24,46 @@ describe('earlier-turn summary', () => {
     expect(digest).not.toContain('abcdefghijklmnop');
   });
 
+  it("keeps an answer's cited and read sources and offered actions, which its first sentence lacks", () => {
+    const digest = digestTurns([
+      {
+        role: 'assistant',
+        content: 'Rolling back fixed it. The trigger was a deploy.',
+        envelope: {
+          citations: [{ label: 'Checkout release 42', href: '/changes/c1' }],
+          sources: [
+            { kind: 'change', id: 'c1' },
+            { kind: 'runbook', id: 'r 1' },
+            { kind: 'person', id: 'p1' },
+          ],
+          actions: [{ title: 'Acknowledge incident' }],
+        },
+      },
+    ]);
+    // The cited source is listed once, with its label; a source without a page (a person) is left out.
+    expect(digest).toBe(
+      '- Answered: Rolling back fixed it. Sources: Checkout release 42 /changes/c1; /runbooks/r%201. Offered: Acknowledge incident.'
+    );
+  });
+
+  it('caps the references per answer and redacts secrets in labels', () => {
+    const digest = digestTurns([
+      {
+        role: 'assistant',
+        content: 'Done.',
+        envelope: {
+          citations: [{ label: 'token=abcdefghijklmnop', href: '/incidents/i0' }],
+          sources: Array.from({ length: 10 }, (_, i) => ({
+            kind: 'incident' as const,
+            id: `i${i}`,
+          })),
+        },
+      },
+    ]);
+    expect(digest).not.toContain('abcdefghijklmnop');
+    expect(digest.match(/\/incidents\//g)).toHaveLength(CONTEXT_SUMMARY_LIMITS.digestReferences);
+  });
+
   it('keeps the newest turns when the digest would be too long', () => {
     const many = Array.from({ length: 40 }, (_, i) => ({
       role: 'user' as const,
