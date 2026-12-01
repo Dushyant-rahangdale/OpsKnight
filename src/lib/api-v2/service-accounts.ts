@@ -523,9 +523,11 @@ export async function revokeServiceAccountToken(
 ) {
   const apiKey = await prisma.apiKey.findFirst({
     where: { id: tokenId, userId: serviceAccountId },
+    include: { user: { select: { email: true } } },
   });
 
-  if (!apiKey) {
+  // Only a service account's token: this route must not revoke a person's personal key.
+  if (!apiKey || !isServiceAccountEmail(apiKey.user.email)) {
     throw new AppError({
       code: 'TOKEN_NOT_FOUND',
       userMessage: `Token with id '${tokenId}' not found for this service account.`,
