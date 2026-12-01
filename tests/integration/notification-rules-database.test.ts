@@ -134,6 +134,20 @@ describeIfRealDB('personal notification rules against PostgreSQL', () => {
     expect(await db.userNotificationRule.count()).toBe(0);
   });
 
+  it('saving the alerts contact card does not move the revision the rules form holds', async () => {
+    const user = await createTestUser();
+    const before = await readNotificationRules(user.id, db, ['PUSH']);
+    await db.userAlertsContact.create({ data: { userId: user.id, numbersHash: 'set-a' } });
+    const saved = await updateNotificationRules(
+      user.id,
+      { high: [{ channel: 'PUSH', delayMinutes: 0 }], low: [] },
+      { expectedRevision: before.revision, available: ['PUSH'] }
+    );
+    expect(saved.high).toHaveLength(1);
+    await db.user.delete({ where: { id: user.id } });
+    expect(await db.userAlertsContact.count()).toBe(0);
+  });
+
   it('keeps a delayed step queued, dedupes a replay and drops it once the incident is acknowledged', async () => {
     const user = await createTestUser();
     const incident = await openIncident(user.id);
