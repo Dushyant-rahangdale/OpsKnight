@@ -57,7 +57,7 @@ const ruleList = z
       if (list.length > MAX_NOTIFICATION_RULE_STEPS_PER_CHANNEL) {
         ctx.addIssue({
           code: 'custom',
-          path: [list[MAX_NOTIFICATION_RULE_STEPS_PER_CHANNEL].index],
+          path: [list.at(-1)?.index ?? 0],
           message: `${channel} can be used at most ${MAX_NOTIFICATION_RULE_STEPS_PER_CHANNEL} times per urgency.`,
         });
         continue;
