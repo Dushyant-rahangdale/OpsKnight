@@ -203,6 +203,54 @@ describe('oncall-handoff', () => {
       );
     });
 
+    it('drains more than one batch in a run, paging by keyset past the handed-off rows', async () => {
+      const { default: prisma } = await import('@/lib/prisma');
+      const { getActiveOnCallShifts } = await import('@/lib/oncall-shifts');
+      const now = new Date('2026-08-26T06:31:00Z');
+      vi.mocked(getActiveOnCallShifts).mockImplementation(async (time: Date = new Date()) => [
+        {
+          id: time < now ? 'shift-1' : 'shift-2',
+          scheduleId: 'sched-1',
+          userId: time < now ? 'user-a' : 'user-b',
+          schedule: { id: 'sched-1', name: 'Devops Schedule' },
+          user: { id: time < now ? 'user-a' : 'user-b', name: 'User' },
+          start: now,
+          end: now,
+        } as unknown as DynamicOnCallShift,
+      ]);
+      vi.mocked(prisma.escalationPolicy.findMany).mockResolvedValue([
+        { id: 'ep-1', services: [{ id: 'svc-1' }] },
+      ] as unknown as Awaited<ReturnType<typeof prisma.escalationPolicy.findMany>>);
+      const row = (i: number) => ({
+        id: `inc-${String(i).padStart(3, '0')}`,
+        title: 'Open',
+        status: 'OPEN',
+        assigneeId: 'user-a',
+        createdAt: new Date(now.getTime() - 1_000_000 + i),
+      });
+      vi.mocked(prisma.incident.findMany)
+        .mockResolvedValueOnce(
+          Array.from({ length: 200 }, (_, i) => row(i)) as unknown as Awaited<
+            ReturnType<typeof prisma.incident.findMany>
+          >
+        )
+        .mockResolvedValueOnce([row(200), row(201)] as unknown as Awaited<
+          ReturnType<typeof prisma.incident.findMany>
+        >);
+
+      const result = await processShiftRotations(now);
+
+      expect(result.incidentsReassigned).toBe(202);
+      const calls = vi.mocked(prisma.incident.findMany).mock.calls;
+      expect(calls).toHaveLength(2);
+      expect(calls[1][0]?.where).toMatchObject({
+        OR: [
+          { createdAt: { gt: row(199).createdAt } },
+          { createdAt: row(199).createdAt, id: { gt: 'inc-199' } },
+        ],
+      });
+    });
+
     it('does NOT create duplicate reassignment or timeline events if incident is already assigned to incoming responder', async () => {
       const { default: prisma } = await import('@/lib/prisma');
       const { getActiveOnCallShifts } = await import('@/lib/oncall-shifts');

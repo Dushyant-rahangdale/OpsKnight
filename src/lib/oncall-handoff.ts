@@ -31,6 +31,8 @@ function shiftsBySchedule(shifts: Awaited<ReturnType<typeof getActiveOnCallShift
 const SHIFT_REMINDER_TITLE = 'Upcoming On-Call Shift';
 /** One rotation hands off at most this many incidents per run; the rest move on the next run. */
 const MAX_HANDOFF_INCIDENTS = 200;
+/** Per schedule rotation: batches keep draining until this elapses. */
+const HANDOFF_TIME_BUDGET_MS = 20_000;
 
 /**
  * Dispatches advance reminders to incoming responders (e.g. 60m and 15m prior to shift start)
@@ -223,86 +225,117 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
         if (serviceIds.length > 0) {
           // Only unacknowledged incidents owned by responders who left this schedule move: an
           // ACKNOWLEDGED incident has someone actively working it and must not be taken from them.
-          const incidentsToReassign = await prisma.incident.findMany({
-            where: {
-              serviceId: { in: serviceIds },
-              status: 'OPEN',
-              assigneeId: { in: [...outgoingUserIds] },
-            },
-            select: {
-              id: true,
-              title: true,
-              status: true,
-              assigneeId: true,
-            },
-            orderBy: { createdAt: 'asc' },
-            take: MAX_HANDOFF_INCIDENTS,
-          });
+          // Keyset paging: handed-off rows leave the filter, so a Prisma cursor + skip would skip a row.
+          const findBatch = (after?: { createdAt: Date; id: string }) =>
+            prisma.incident.findMany({
+              where: {
+                serviceId: { in: serviceIds },
+                status: 'OPEN',
+                assigneeId: { in: [...outgoingUserIds] },
+                ...(after
+                  ? {
+                      OR: [
+                        { createdAt: { gt: after.createdAt } },
+                        { createdAt: after.createdAt, id: { gt: after.id } },
+                      ],
+                    }
+                  : {}),
+              },
+              select: {
+                id: true,
+                title: true,
+                status: true,
+                assigneeId: true,
+                createdAt: true,
+              },
+              orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+              take: MAX_HANDOFF_INCIDENTS,
+            });
 
           // Only reassign to someone who is really coming on, not whoever sorts first.
           incomingShifts.sort((a, b) => a.userId.localeCompare(b.userId));
 
+          // Drain in batches within a time budget. Anything left still belongs to an outgoing
+          // owner, so the next tick (the rotation stays visible for the lookback) picks it up.
+          const incidentsToReassign: Awaited<ReturnType<typeof findBatch>> = [];
+          const deadline = Date.now() + HANDOFF_TIME_BUDGET_MS;
           const reassigned: typeof incidentsToReassign = [];
-          for (const incident of incidentsToReassign) {
-            const outgoingUserId = incident.assigneeId as string;
-            const incoming = incomingFor(outgoingUserId, schedulePastShifts, incomingShifts);
-            // The move (canonical assignment command: compare-and-set on the outgoing owner, timeline
-            // entry, escalation re-arm) and its audit row commit together, so a failed write leaves the
-            // incident with its owner and a retry sees it again.
-            let moved = false;
-            try {
-              moved = await runSerializableTransaction(async tx => {
-                const current = await tx.incident.findUnique({
-                  where: { id: incident.id },
-                  select: { status: true },
-                });
-                // Skip if acknowledged since the read; a manual reassignment fails the expected owner.
-                if (current?.status !== 'OPEN') return false;
-                const assignment = await assignIncidentDomainCommand(
-                  {
-                    incidentId: incident.id,
-                    assigneeId: incoming.userId,
-                    expectedAssigneeId: outgoingUserId,
-                    actor: { name: `Shift rotation ("${incoming.schedule.name}")` },
-                    // The handoff digest below tells both people; no per-incident pings.
-                    notify: false,
-                  },
-                  tx
-                );
-                if (!assignment.changed) return false;
-                await logAudit(
-                  {
-                    action: 'incident.reassigned_on_handoff',
-                    entityType: 'INCIDENT',
-                    entityId: incident.id,
-                    source: 'SYSTEM',
-                    actorId: null,
-                    oldValue: { assigneeId: outgoingUserId },
-                    newValue: { assigneeId: incoming.userId },
-                    details: {
-                      reason: 'shift_handoff',
-                      scheduleId,
-                      scheduleName: incoming.schedule.name,
-                      fromUserId: outgoingUserId,
-                      toUserId: incoming.userId,
+          const handOffBatch = async (batch: typeof incidentsToReassign) => {
+            for (const incident of batch) {
+              const outgoingUserId = incident.assigneeId as string;
+              const incoming = incomingFor(outgoingUserId, schedulePastShifts, incomingShifts);
+              // The move (canonical assignment command: compare-and-set on the outgoing owner, timeline
+              // entry, escalation re-arm) and its audit row commit together, so a failed write leaves the
+              // incident with its owner and a retry sees it again.
+              let moved = false;
+              try {
+                moved = await runSerializableTransaction(async tx => {
+                  const current = await tx.incident.findUnique({
+                    where: { id: incident.id },
+                    select: { status: true },
+                  });
+                  // Skip if acknowledged since the read; a manual reassignment fails the expected owner.
+                  if (current?.status !== 'OPEN') return false;
+                  const assignment = await assignIncidentDomainCommand(
+                    {
+                      incidentId: incident.id,
+                      assigneeId: incoming.userId,
+                      expectedAssigneeId: outgoingUserId,
+                      actor: { name: `Shift rotation ("${incoming.schedule.name}")` },
+                      // The handoff digest below tells both people; no per-incident pings.
+                      notify: false,
                     },
-                  },
-                  tx
-                );
-                return true;
-              });
-            } catch (error) {
-              if (!(isAppError(error) && error.code === 'INCIDENT_STATE_CONFLICT')) {
-                logger.warn('[OnCall Handoff] Failed to hand off incident', {
-                  error,
-                  incidentId: incident.id,
-                  scheduleId,
+                    tx
+                  );
+                  if (!assignment.changed) return false;
+                  await logAudit(
+                    {
+                      action: 'incident.reassigned_on_handoff',
+                      entityType: 'INCIDENT',
+                      entityId: incident.id,
+                      source: 'SYSTEM',
+                      actorId: null,
+                      oldValue: { assigneeId: outgoingUserId },
+                      newValue: { assigneeId: incoming.userId },
+                      details: {
+                        reason: 'shift_handoff',
+                        scheduleId,
+                        scheduleName: incoming.schedule.name,
+                        fromUserId: outgoingUserId,
+                        toUserId: incoming.userId,
+                      },
+                    },
+                    tx
+                  );
+                  return true;
                 });
+              } catch (error) {
+                if (!(isAppError(error) && error.code === 'INCIDENT_STATE_CONFLICT')) {
+                  logger.warn('[OnCall Handoff] Failed to hand off incident', {
+                    error,
+                    incidentId: incident.id,
+                    scheduleId,
+                  });
+                }
               }
+              if (!moved) continue;
+              reassigned.push({ ...incident, assigneeId: incoming.userId });
+              result.incidentsReassigned++;
             }
-            if (!moved) continue;
-            reassigned.push({ ...incident, assigneeId: incoming.userId });
-            result.incidentsReassigned++;
+          };
+
+          for (let batch = await findBatch(); batch.length > 0;) {
+            incidentsToReassign.push(...batch);
+            await handOffBatch(batch);
+            if (batch.length < MAX_HANDOFF_INCIDENTS) break;
+            if (Date.now() >= deadline) {
+              logger.warn('[OnCall Handoff] Time budget reached with incidents left to hand off', {
+                scheduleId,
+                handled: incidentsToReassign.length,
+              });
+              break;
+            }
+            batch = await findBatch(batch.at(-1));
           }
 
           // The outgoing responder hears that their unacknowledged incidents moved, and to whom.
