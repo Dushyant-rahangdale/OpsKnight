@@ -70,16 +70,28 @@ function resetTx(request: Record<string, unknown> | null = stored()) {
   };
   h.tx.teamMember = { findMany: vi.fn().mockResolvedValue([{ userId: 'lead' }]) };
   h.tx.onCallLayerUser = {
-    findMany: vi
-      .fn()
-      .mockResolvedValue([
-        { userId: 'alice', user: { role: 'RESPONDER' } },
-        { userId: 'bob', user: { role: 'RESPONDER' } },
-        { userId: 'carol', user: { role: 'RESPONDER' } },
-        { userId: 'bob', user: { role: 'RESPONDER' } },
-        // A role that cannot cover is never asked.
-        { userId: 'stakeholder', user: { role: 'USER' } },
-      ]),
+    findMany: vi.fn().mockResolvedValue([
+      { userId: 'alice', user: { role: 'RESPONDER' } },
+      { userId: 'bob', user: { role: 'RESPONDER' } },
+      { userId: 'carol', user: { role: 'RESPONDER' } },
+      { userId: 'bob', user: { role: 'RESPONDER' } },
+      // A role that cannot cover is never asked...
+      { userId: 'stakeholder', user: { role: 'USER' } },
+      // ...unless a custom role gives it operations access, as accepting would allow.
+      {
+        userId: 'custom-ops',
+        user: {
+          role: 'USER',
+          customRole: {
+            id: 'cr-1',
+            name: 'Ops helper',
+            capabilities: ['operations.manage'],
+            archivedAt: null,
+          },
+          accessGrants: [],
+        },
+      },
+    ]),
   };
 }
 
@@ -224,7 +236,37 @@ describe('requestScheduleCover', () => {
   it('opens a request to every other schedule member, once each', async () => {
     await requestScheduleCover({ ...input, targetUserId: null }, operator('alice'), now);
     expect(h.tx.user.findUnique).not.toHaveBeenCalled();
-    expect(recipientsOf()).toEqual(['bob', 'carol']);
+    expect(recipientsOf()).toEqual(['bob', 'carol', 'custom-ops']);
+  });
+
+  it('accepts a direct request to a USER whose custom role can cover', async () => {
+    h.tx.user.findUnique.mockResolvedValue({
+      id: 'custom-ops',
+      name: 'Ops helper',
+      role: 'USER',
+      status: 'ACTIVE',
+      customRole: {
+        id: 'cr-1',
+        name: 'Ops',
+        capabilities: ['operations.manage'],
+        archivedAt: null,
+      },
+      accessGrants: [],
+    });
+    await expect(
+      requestScheduleCover({ ...input, targetUserId: 'custom-ops' }, operator('alice'), now)
+    ).resolves.toBeDefined();
+
+    h.tx.user.findUnique.mockResolvedValue({
+      id: 'plain',
+      name: 'Plain',
+      role: 'USER',
+      status: 'ACTIVE',
+      accessGrants: [],
+    });
+    await expect(
+      requestScheduleCover({ ...input, targetUserId: 'plain' }, operator('alice'), now)
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
   });
 });
 
@@ -395,7 +437,7 @@ describe('cancelScheduleCover', () => {
   it('tells every other member when an open request is cancelled', async () => {
     resetTx(stored({ targetUserId: null }));
     await cancelScheduleCover('req-1', operator('alice'), now);
-    expect(recipientsOf()).toEqual(['bob', 'carol']);
+    expect(recipientsOf()).toEqual(['bob', 'carol', 'custom-ops']);
   });
 
   it('lets an administrator cancel', async () => {
