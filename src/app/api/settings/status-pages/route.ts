@@ -76,11 +76,11 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    await assertAdmin();
+    const admin = await assertAdmin();
     const id = new URL(req.url).searchParams.get('id');
     if (!id) return jsonError('Status page id is required.', 400);
     const replacementDefaultId = new URL(req.url).searchParams.get('replacementDefaultId');
-    await deleteStatusPage(id, replacementDefaultId || undefined);
+    await deleteStatusPage(id, replacementDefaultId || undefined, admin);
     return jsonOk({ success: true }, 200);
   } catch (error) {
     if (!(error instanceof StatusPageAdminError)) return errorResponse(error);

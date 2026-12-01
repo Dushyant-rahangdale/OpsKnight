@@ -30,6 +30,7 @@ vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: 
 vi.mock('@/lib/status-pages/serving-store', () => ({ getStatusPageServingStore: () => m.store }));
 vi.mock('@/lib/status-pages/snapshot', () => ({ rebuildStatusPageSnapshot: m.rebuild }));
 
+import { emitAuditEvent } from '@/lib/audit';
 import {
   createStatusPage,
   deleteStatusPage,
@@ -78,7 +79,7 @@ describe('two status pages', () => {
         : { id: 'b', isDefault: false, enabled: true, slug: 'partners' }
     );
     m.tx.statusPage.findFirstOrThrow.mockResolvedValue({ id: 'b' });
-    await deleteStatusPage('a');
+    await deleteStatusPage('a', undefined, { id: 'admin_1' });
     expect(m.tx.statusPage.update).toHaveBeenCalledWith({
       where: { id: 'b' },
       data: { isDefault: true },
@@ -94,10 +95,17 @@ describe('two status pages', () => {
       enabled: true,
       slug: 'partners',
     });
-    await deleteStatusPage('b');
+    await deleteStatusPage('b', undefined, { id: 'admin_1', email: 'admin@example.com' });
     expect(m.tx.statusPage.update).not.toHaveBeenCalledWith(
       expect.objectContaining({ data: { isDefault: true } })
     );
     expect(m.rebuild).not.toHaveBeenCalled();
+    expect(vi.mocked(emitAuditEvent)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'STATUS_PAGE_DELETED',
+        actor: expect.objectContaining({ type: 'USER', id: 'admin_1' }),
+      }),
+      m.tx
+    );
   });
 });

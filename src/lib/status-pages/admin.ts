@@ -142,7 +142,11 @@ function defaultRouteClassification({ gained }: { gained: boolean }) {
   };
 }
 
-export async function deleteStatusPage(statusPageId: string, requestedReplacementId?: string) {
+export async function deleteStatusPage(
+  statusPageId: string,
+  requestedReplacementId: string | undefined,
+  actor: { id: string; email?: string | null; name?: string | null }
+) {
   const { page, replacementId } = await prisma.$transaction(async tx => {
     await lockLifecycle(tx);
     const page = await requireStatusPageForAdmin(statusPageId, tx);
@@ -243,6 +247,7 @@ export async function deleteStatusPage(statusPageId: string, requestedReplacemen
       {
         action: 'STATUS_PAGE_DELETED',
         source: 'UI',
+        actor: { type: 'USER', id: actor.id, email: actor.email, name: actor.name },
         target: { type: 'STATUS_PAGE', id: statusPageId },
       },
       tx
