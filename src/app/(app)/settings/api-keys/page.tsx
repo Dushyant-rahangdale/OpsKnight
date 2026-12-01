@@ -183,7 +183,6 @@ export default async function ApiKeysSettingsPage({
   const query = (await searchParams) ?? {};
   const rawTab = Array.isArray(query.tab) ? query.tab[0] : query.tab;
   const activeTab = normalizeWorkspaceTab(rawTab) ?? 'api-keys';
-  const activityFilters = parseApiActivityFilters(query);
   const [session, appUrl] = await Promise.all([
     getServerSession(await getAuthOptions()),
     getAppUrl(),
@@ -197,6 +196,8 @@ export default async function ApiKeysSettingsPage({
       })
     : null;
   const timeZone = getUserTimeZone(user ?? undefined);
+  // Date filters are calendar days in the viewer's zone, like the times the table shows.
+  const activityFilters = parseApiActivityFilters(query, timeZone);
   const isAdmin = user ? hasCapability(user.role, CAPABILITIES.ADMIN_MANAGE) : false;
 
   const now = new Date();

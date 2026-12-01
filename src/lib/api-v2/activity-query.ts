@@ -1,4 +1,5 @@
 import { AuditEntityType, type Prisma } from '@prisma/client';
+import { startOfDayFromDateKey, startOfNextDayFromDateKey } from '@/lib/timezone';
 
 export const API_ACTIVITY_PAGE_SIZE = 25;
 
@@ -28,10 +29,17 @@ function first(params: RawParams, key: string): string | undefined {
   return trimmed ? trimmed.slice(0, 200) : undefined;
 }
 
-function parseDate(value: string | undefined, endOfDay = false): Date | undefined {
+/** A yyyy-mm-dd day in `timeZone`: its first instant, or its last one for an inclusive `to`. */
+function parseDate(
+  value: string | undefined,
+  timeZone: string,
+  endOfDay = false
+): Date | undefined {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
-  const date = new Date(`${value}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}Z`);
-  return Number.isNaN(date.getTime()) ? undefined : date;
+  if (Number.isNaN(new Date(`${value}T00:00:00Z`).getTime())) return undefined;
+  return endOfDay
+    ? new Date(startOfNextDayFromDateKey(value, timeZone).getTime() - 1)
+    : startOfDayFromDateKey(value, timeZone);
 }
 
 export function encodeActivityCursor(row: { createdAt: Date; id: string }): string {
@@ -50,14 +58,14 @@ function decodeActivityCursor(value: string | undefined): ApiActivityFilters['cu
   }
 }
 
-export function parseApiActivityFilters(params: RawParams): ApiActivityFilters {
+export function parseApiActivityFilters(params: RawParams, timeZone = 'UTC'): ApiActivityFilters {
   return {
     action: first(params, 'q'),
     entityType: first(params, 'entity'),
     actor: first(params, 'actor'),
     apiKeyId: first(params, 'key'),
-    from: parseDate(first(params, 'from')),
-    to: parseDate(first(params, 'to'), true),
+    from: parseDate(first(params, 'from'), timeZone),
+    to: parseDate(first(params, 'to'), timeZone, true),
     cursor: decodeActivityCursor(first(params, 'cursor')),
   };
 }
@@ -82,7 +90,8 @@ export function buildApiActivityWhere(filters: ApiActivityFilters): Prisma.Audit
   ];
 
   if (filters.action) and.push({ action: { contains: filters.action, mode: 'insensitive' } });
-  if (filters.entityType && filters.entityType in AuditEntityType) {
+  // Own keys only: `in` would also accept prototype names such as `constructor`.
+  if (filters.entityType && Object.hasOwn(AuditEntityType, filters.entityType)) {
     and.push({ entityType: filters.entityType as AuditEntityType });
   }
   if (filters.actor) {
