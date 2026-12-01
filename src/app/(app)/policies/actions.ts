@@ -259,7 +259,8 @@ export async function updatePolicy(policyId: string, formData: FormData) {
       where: { id: policyId },
       data: {
         name: normalizedName,
-        description: description || undefined,
+        // An emptied field clears the description; a request without the field leaves it alone.
+        description: formData.has('description') ? description.trim() || null : undefined,
         repeatCount,
       },
     });

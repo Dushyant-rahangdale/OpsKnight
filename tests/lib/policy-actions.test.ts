@@ -12,6 +12,7 @@ import {
   deletePolicyStep,
   movePolicyStep,
   reorderPolicySteps,
+  updatePolicy,
   updatePolicyStep,
 } from '@/app/(app)/policies/actions';
 import { ESCALATION_STEP_CHANNELS_SUBMITTED } from '@/lib/escalation/policy-validation';
@@ -300,6 +301,23 @@ describe('Policy Step Actions', () => {
       expect(result.count).toBeUndefined();
       expect(result.error).toBeTruthy();
       expect(prismaMock.$queryRaw).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updatePolicy description', () => {
+    it('clears the description when the field is emptied', async () => {
+      const db = prisma as unknown as {
+        escalationPolicy: { findFirst: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
+      };
+      db.escalationPolicy.findFirst.mockResolvedValue(null);
+      const form = new FormData();
+      form.append('name', 'Payments');
+      form.append('description', '   ');
+      await updatePolicy('pol-1', form);
+      expect(db.escalationPolicy.update).toHaveBeenCalledWith({
+        where: { id: 'pol-1' },
+        data: { name: 'Payments', description: null },
+      });
     });
   });
 
