@@ -157,6 +157,13 @@ function buildBaseSpec(): Record<string, unknown> {
             updatedAt: { type: 'string', format: 'date-time' },
             acknowledgedAt: { type: 'string', format: 'date-time', nullable: true },
             resolvedAt: { type: 'string', format: 'date-time', nullable: true },
+            majorDeclaredAt: {
+              type: 'string',
+              format: 'date-time',
+              nullable: true,
+              description:
+                'When the incident was declared a major incident; null when it is not major.',
+            },
           },
           required: ['id', 'title', 'status', 'urgency', 'serviceId', 'createdAt', 'updatedAt'],
         },
@@ -226,6 +233,30 @@ function buildBaseSpec(): Record<string, unknown> {
               properties: { id: { type: 'string' }, name: { type: 'string' } },
             },
             openIncidentsCount: { type: 'integer' },
+            autoResolveAfterMinutes: {
+              type: 'integer',
+              nullable: true,
+              minimum: 30,
+              maximum: 10080,
+              description:
+                'Resolve OPEN/ACKNOWLEDGED incidents after this many minutes with no activity; null = off.',
+            },
+            updateReminderMinutes: {
+              type: 'integer',
+              nullable: true,
+              minimum: 10,
+              maximum: 1440,
+              description:
+                'Remind the incident commander (else the assignee) when an OPEN/ACKNOWLEDGED P1/P2 incident has no status-page post or note for this many minutes; null = off.',
+            },
+            autoReopenWindowMinutes: {
+              type: 'integer',
+              nullable: true,
+              minimum: 1,
+              maximum: 1440,
+              description:
+                'Reopen a resolved incident instead of opening a new one when the same alert fires again within this many minutes of the resolve; null = off (the new incident is linked as a recurrence instead).',
+            },
             createdAt: { type: 'string', format: 'date-time' },
             updatedAt: { type: 'string', format: 'date-time' },
           },
@@ -701,6 +732,7 @@ function buildBaseSpec(): Record<string, unknown> {
             { name: 'assigneeId', in: 'query', schema: { type: 'string' } },
             { name: 'teamId', in: 'query', schema: { type: 'string' } },
             { name: 'search', in: 'query', schema: { type: 'string' } },
+            { name: 'major', in: 'query', schema: { type: 'string', enum: ['true', 'false'] } },
           ],
           responses: {
             '200': {
@@ -1119,6 +1151,30 @@ function buildBaseSpec(): Record<string, unknown> {
                         'MAJOR_OUTAGE',
                         'MAINTENANCE',
                       ],
+                    },
+                    autoResolveAfterMinutes: {
+                      type: 'integer',
+                      nullable: true,
+                      minimum: 30,
+                      maximum: 10080,
+                      description:
+                        'Minutes with no activity before an OPEN/ACKNOWLEDGED incident is auto-resolved; null turns it off.',
+                    },
+                    updateReminderMinutes: {
+                      type: 'integer',
+                      nullable: true,
+                      minimum: 10,
+                      maximum: 1440,
+                      description:
+                        'Minutes without a status-page post or note before the commander of a P1/P2 incident is reminded; null turns it off.',
+                    },
+                    autoReopenWindowMinutes: {
+                      type: 'integer',
+                      nullable: true,
+                      minimum: 1,
+                      maximum: 1440,
+                      description:
+                        'Minutes after a resolve during which the same alert reopens the incident instead of opening a new one; null turns it off.',
                     },
                   },
                 },

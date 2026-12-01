@@ -71,6 +71,7 @@ export async function GET(req: NextRequest) {
     createdAfter: createdAfter && !Number.isNaN(createdAfter.getTime()) ? createdAfter : undefined,
     createdBefore:
       createdBefore && !Number.isNaN(createdBefore.getTime()) ? createdBefore : undefined,
+    major: searchParams.get('major') === 'true',
   });
 
   if (teamId !== 'all') {

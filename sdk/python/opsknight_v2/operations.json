@@ -1711,6 +1711,22 @@
     "requiredHeaders": ["Idempotency-Key"],
     "bodyRequired": false
   },
+  "declareMajorIncident": {
+    "method": "POST",
+    "path": "/incidents/{id}/major",
+    "kind": "item",
+    "idempotency": null,
+    "requiredHeaders": [],
+    "bodyRequired": true
+  },
+  "standDownMajorIncident": {
+    "method": "DELETE",
+    "path": "/incidents/{id}/major",
+    "kind": "item",
+    "idempotency": null,
+    "requiredHeaders": [],
+    "bodyRequired": false
+  },
   "listIncidentTags": {
     "method": "GET",
     "path": "/incidents/{id}/tags",

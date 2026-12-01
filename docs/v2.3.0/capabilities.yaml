@@ -38,6 +38,7 @@ capabilities:
         guides/incidents/acknowledge.md,
         guides/incidents/assign.md,
         guides/incidents/escalate.md,
+        guides/incidents/major-incidents.md,
         guides/incidents/resolve.md,
         guides/incidents/configure-incident-sla.md,
         guides/incidents/migrate-sla-scheduler.md,
@@ -51,6 +52,10 @@ capabilities:
         tests/lib/incidents/reopen.test.ts,
         tests/lib/incidents/assignment.test.ts,
         tests/lib/incidents/ack-timeout.test.ts,
+        tests/integration/incident-auto-resolve.test.ts,
+        tests/integration/incident-update-reminder.test.ts,
+        tests/integration/incident-recurrence.test.ts,
+        tests/integration/incident-major.test.ts,
       ]
     sources:
       [
@@ -58,6 +63,10 @@ capabilities:
         src/lib/incidents/reopen.ts,
         src/lib/incidents/assignment.ts,
         src/lib/incidents/ack-timeout.ts,
+        src/lib/incidents/auto-resolve.ts,
+        src/lib/incidents/update-reminder.ts,
+        src/lib/incidents/recurrence.ts,
+        src/lib/incidents/major.ts,
         src/app/(app)/incidents/actions.ts,
       ]
     evidence:

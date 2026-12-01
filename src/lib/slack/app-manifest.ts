@@ -76,7 +76,7 @@ export const SLACK_BOT_EVENTS = [
 
 /** Subcommands the dispatcher actually implements — keeps the hint honest. */
 export const SLACK_COMMAND_USAGE_HINT =
-  'declare | list [service] | oncall [service] | ack | resolve [summary] | reopen [reason] | note <text> | who | role <role> @person | page @person|team:<name>|schedule:<name> | assign @person|me | priority P1-P5 | urgency high|medium|low | title <text> | describe <text> | status <message> | runbook | action <text> [@person] [due:date] | actions | postmortem | ask <question> | investigate | help';
+  'declare | list [service] | oncall [service] | ack | resolve [summary] | reopen [reason] | major [off] | note <text> | who | role <role> @person | page @person|team:<name>|schedule:<name> | assign @person|me | priority P1-P5 | urgency high|medium|low | title <text> | describe <text> | status <message> | runbook | action <text> [@person] [due:date] | actions | postmortem | ask <question> | investigate | help';
 
 export interface SlackManifestOptions {
   /** Public base URL, e.g. https://opsknight.example.com */

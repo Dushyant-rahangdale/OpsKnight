@@ -681,11 +681,14 @@ export async function applyIncidentLifecycleCommand(
 
   // Required custom fields gate human/operator resolution from surfaces that
   // can complete them. Event ingestion and system automation resolutions (e.g. a
-  // maintenance window auto-resolving held alerts) are authoritative; chat,
-  // voice and mobile have no field inputs, so they are not gated either.
+  // maintenance window auto-resolving held alerts, or auto-resolve on inactivity)
+  // are authoritative; chat, voice and mobile have no field inputs, so they are not gated either.
   const gated =
     !NO_CUSTOM_FIELD_SOURCES.has(input.source) &&
-    !(input.source === 'SYSTEM' && input.resolutionKind === 'AUTOMATION');
+    !(
+      input.source === 'SYSTEM' &&
+      (input.resolutionKind === 'AUTOMATION' || input.resolutionKind === 'AUTO_TIMEOUT')
+    );
   if (input.command === 'RESOLVE' && gated) {
     await assertRequiredCustomFieldsPresent(tx, input.incidentId, incident.createdAt);
   }

@@ -24,6 +24,7 @@ import IncidentAlertsView from '@/components/incident/detail/IncidentAlertsView'
 import IncidentCustomerCommsCard from '@/components/incident/detail/IncidentCustomerCommsCard';
 import IncidentRespondersCard from '@/components/incident/detail/IncidentRespondersCard';
 import { incidentReadWhere } from '@/lib/authorization-filters';
+import { loadRecurrenceLinks } from '@/lib/incidents/recurrence';
 import DedupRecurrenceChip from '@/components/incident/detail/DedupRecurrenceChip';
 import { CHAT_EVENT_DISPLAY_MAX, LIFECYCLE_EVENT_WHERE } from '@/lib/incidents/event-filters';
 import { keepSince, TIMELINE_PAGE, timelineCompleteSince } from '@/lib/incidents/timeline-window';
@@ -87,6 +88,7 @@ import {
   reopenIncidentDetail,
   reopenResolvedIncidentDetail,
   setIncidentDetailRole,
+  setIncidentDetailMajor,
   suppressIncidentDetail,
   updateIncidentDetailDescription,
 } from '@/components/incident/detail/actions';
@@ -344,6 +346,7 @@ export default async function IncidentDetailScreen({
     statusUpdate,
     alertTotal,
     previousOnKey,
+    recurrence,
     baselineRows,
   ] = await Promise.all([
     prisma.externalIssueLink.findMany({
@@ -366,6 +369,7 @@ export default async function IncidentDetailScreen({
     prisma.alert.count({ where: { incidentId: id } }),
     // The last earlier incident on the same dedup key the viewer may read: "first in 41 days".
     loadPreviousOnDedupKey(id, storedIncident.dedupKey ?? null, storedIncident.createdAt),
+    loadRecurrence(id),
     // The service's usual response times: its recent resolved incidents (bounded), cached per service for
     // 10 minutes so busy incidents and live refreshes do not re-read them.
     getCachedOrFetch(
@@ -662,6 +666,14 @@ export default async function IncidentDetailScreen({
   const metaLine = (
     <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
       <CopyIdText id={id} />
+      {incident.majorDeclaredAt && (
+        <span
+          className="inline-flex items-center gap-1 rounded-sm bg-status-critical px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white"
+          title={`Declared a major incident ${formatDateTime(incident.majorDeclaredAt, userTimeZone, { format: 'datetime' })}`}
+        >
+          Major incident
+        </span>
+      )}
       <DedupRecurrenceChip
         inline
         alertTotal={alertTotal}
@@ -670,6 +682,29 @@ export default async function IncidentDetailScreen({
         previous={previousOnKey}
         routePrefix={routePrefix}
       />
+      {recurrence?.recurrenceOf && (
+        <span className="min-w-0 truncate">
+          Recurrence of{' '}
+          <Link
+            href={`${routePrefix}/incidents/${recurrence.recurrenceOf.id}`}
+            className="text-foreground hover:underline"
+          >
+            {recurrence.recurrenceOf.title}
+          </Link>
+        </span>
+      )}
+      {recurrence?.recurredAs[0] && (
+        <span className="min-w-0 truncate">
+          Recurred as{' '}
+          <Link
+            href={`${routePrefix}/incidents/${recurrence.recurredAs[0].id}`}
+            className="text-foreground hover:underline"
+          >
+            {recurrence.recurredAs[0].title}
+          </Link>
+          {recurrence.recurredAs.length > 1 && ` +${recurrence.recurredAs.length - 1}`}
+        </span>
+      )}
       {presentation === 'mobile' && <span className="truncate">{incident.service.name}</span>}
       <span title={formatDateTime(incident.createdAt, userTimeZone, { format: 'datetime' })}>
         opened {formatRelativeShort(incident.createdAt, userTimeZone).toLowerCase()}
@@ -1014,6 +1049,12 @@ export default async function IncidentDetailScreen({
         onSuppress={handleSuppress}
         onUnsuppress={handleReopen}
         onReopen={reopenResolvedIncidentDetail.bind(null, id)}
+        isMajor={Boolean(incident.majorDeclaredAt)}
+        onSetMajor={
+          canManageIncident && incident.status !== 'RESOLVED'
+            ? setIncidentDetailMajor.bind(null, id)
+            : undefined
+        }
         // Only a resolved page needs the owner choices; the lists are already loaded above.
         reopenAssignees={
           incident.status === 'RESOLVED' ? { users: pageableUsers, teams } : undefined
@@ -1155,6 +1196,16 @@ export default async function IncidentDetailScreen({
       )}
     </div>
   );
+}
+
+async function loadRecurrence(incidentId: string) {
+  try {
+    const readable = incidentReadWhere(await getCurrentAuthorizationActor());
+    return await loadRecurrenceLinks(prisma, incidentId, readable);
+  } catch {
+    // A recurrence link must never block the incident page.
+    return null;
+  }
 }
 
 async function loadPreviousOnDedupKey(

@@ -29,6 +29,7 @@ import {
   Check,
   ChevronsUpDown,
   Layers,
+  Siren,
 } from 'lucide-react';
 
 type IncidentsFiltersProps = {
@@ -36,6 +37,8 @@ type IncidentsFiltersProps = {
   currentSort?: string;
   currentPriority?: string;
   currentUrgency?: string;
+  /** `?major=true`: declared major incidents only. */
+  majorOnly?: boolean;
   currentSearch?: string;
   currentTeamId?: string;
   currentServiceId?: string;
@@ -58,6 +61,7 @@ export default function IncidentsFilters({
   currentSort = 'newest',
   currentPriority = 'all',
   currentUrgency = 'all',
+  majorOnly = false,
   currentSearch = '',
   currentTeamId = 'all',
   currentServiceId = 'all',
@@ -131,6 +135,7 @@ export default function IncidentsFilters({
     currentSearch !== '' ||
     currentPriority !== 'all' ||
     currentUrgency !== 'all' ||
+    majorOnly ||
     currentSort !== 'newest' ||
     currentFilter !== 'all' ||
     currentTeamId !== 'all' ||
@@ -161,6 +166,14 @@ export default function IncidentsFilters({
         onClick={() => toggleFilter('acknowledged')}
       >
         Acknowledged
+      </FilterChip>
+      <FilterChip
+        tone="critical"
+        icon={<Siren />}
+        active={majorOnly}
+        onClick={() => updateParams({ major: majorOnly ? 'all' : 'true' })}
+      >
+        Major only
       </FilterChip>
       {teams.length > 0 && (
         <FilterChip

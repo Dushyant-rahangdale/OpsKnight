@@ -148,6 +148,8 @@ const decisions: readonly ApiCapability[] = [
       'listIncidentRoles',
       'setIncidentRole',
       'clearIncidentRole',
+      'declareMajorIncident',
+      'standDownMajorIncident',
     ],
   },
   {

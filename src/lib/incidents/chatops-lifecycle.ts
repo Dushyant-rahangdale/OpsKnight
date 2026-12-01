@@ -21,6 +21,7 @@ import {
 import { enqueueIncidentUpdateSideEffects, enqueueWarRoomSideEffects } from '@/lib/event-outbox';
 import { clipEventMessage } from '@/lib/incidents/event-message';
 import { applyIncidentReopen, type ReopenIncidentResult } from '@/lib/incidents/reopen';
+import { setMajorIncident, type SetMajorIncidentResult } from '@/lib/incidents/major';
 import { assignIncidentDomainCommand, type AssignIncidentResult } from '@/lib/incidents/assignment';
 import { emitAuditEvent } from '@/lib/audit';
 import type { ManualEscalationResult } from '@/lib/escalation/manual-target';
@@ -706,6 +707,35 @@ export async function executeChatOpsReopen(input: {
           actor: input.actor,
           reason: input.reason,
           ...(input.eventMessage ? { eventMessage: clipEventMessage(input.eventMessage) } : {}),
+        }),
+    });
+    return execution.value;
+  });
+}
+
+/** Declare or stand down a major incident from Slack or Teams (same incident.manage rule as reopen). */
+export async function executeChatOpsMajor(input: {
+  incidentId: string;
+  actor: ChatOpsLifecycleActor;
+  major: boolean;
+  provider: 'SLACK' | 'MICROSOFT_TEAMS';
+  idempotency?: IdempotencyContext;
+}): Promise<SetMajorIncidentResult> {
+  return runSerializableTransaction(async tx => {
+    await authorizeChatOpsIncidentInTransaction(tx, input.incidentId, input.actor.id, 'MANAGE');
+    const execution = await executeIdempotentOperation(tx, {
+      scope: 'chatops-major',
+      context: input.idempotency,
+      payload: { incidentId: input.incidentId, major: input.major },
+      execute: () =>
+        setMajorIncident(tx, {
+          incidentId: input.incidentId,
+          major: input.major,
+          actor: { id: input.actor.id, name: input.actor.name },
+          source: 'INTEGRATION',
+          via: `via ${chatOpsProviderDisplayLabel(input.provider)}`,
+          // Teams writes one audit record for every card action (microsoft-teams/invoke.ts).
+          skipAudit: input.provider === 'MICROSOFT_TEAMS',
         }),
     });
     return execution.value;

@@ -188,6 +188,53 @@ Existing policies and services keep today's behaviour until you change them.
   in-app and email alert per escalation run, and the timeline records who was alerted. Expect these
   alerts for incidents that used to go quiet after the last level.
 
+### Auto-resolve inactive incidents (opt-in)
+
+Services can now resolve open or acknowledged incidents that had no alert, note or timeline
+activity for a chosen window (30 minutes to 7 days). It is **off for every existing service** after
+the upgrade; nothing is resolved until a service manager turns it on under **Settings → Incident
+Hygiene** or sends `autoResolveAfterMinutes` to `PATCH /api/v2/services/{id}`. The migration adds one
+nullable column (`Service.autoResolveAfterMinutes`) and needs no downtime. These incidents carry
+resolution kind `AUTO_TIMEOUT` (already counted as automatic resolutions in analytics), and their
+resolve time is the sweep time, so the quiet window counts toward resolution SLA and MTTR. See
+[Create and manage a service](../../guides/services/manage-service.md#auto-resolve-inactive-incidents).
+
+### Incident update reminders (opt-in)
+
+Services can remind the incident commander (or the assignee when there is none) to post an update
+when an open P1 or P2 incident has had no status page post or note for a chosen window, in-app and
+in the incident's Slack or Teams war room. It is **off for every existing service**; turn it on
+under **Settings → Incident Hygiene** or with `updateReminderMinutes` on
+`PATCH /api/v2/services/{id}`. The migration adds two nullable columns
+(`Service.updateReminderMinutes`, `Incident.updateReminderSentAt`) and needs no downtime. See
+[Create and manage a service](../../guides/services/manage-service.md#remind-the-commander-to-post-updates).
+
+### Recurring alerts are linked; optional auto-reopen
+
+A new incident whose alert repeats one resolved on the same service within 24 hours is now linked
+to it ("Recurrence of" / "Recurred as" on both incident pages and timelines). Services can opt in
+to reopening the resolved incident instead when the alert returns within a chosen window
+(**Settings → Incident Hygiene → Reopen on a repeat alert**, or `autoReopenWindowMinutes` on
+`PATCH /api/v2/services/{id}`); it is **off for every existing service**. Maintenance-held and
+suppressed incidents are never linked or reopened. A manual report with the same dedup key still
+reopens an incident resolved in the last 30 minutes, but no longer one that was held or suppressed.
+The migration adds the `RECURRENCE` relationship type and the nullable
+`Service.autoReopenWindowMinutes` column and needs no downtime. See
+[Create and manage a service](../../guides/services/manage-service.md#recurring-alerts-link-or-reopen).
+
+### Major incident declaration
+
+Responders can declare an incident a major incident from the incident page (web and mobile),
+Slack (`/incident major`, `/incident major off`), the Teams incident card, REST v2
+(`POST`/`DELETE /api/v2/incidents/{id}/major`) and MCP. Declaring raises urgency to High and
+priority to P1, opens a war room where your war-room settings allow it, notifies every watcher
+including executives and stakeholders, and can make the declarer incident commander. Major
+incidents are never auto-resolved and always get update reminders. `GET /api/v2/incidents/{id}`
+now returns `majorDeclaredAt`. The Slack app manifest's `/incident` usage hint lists the new
+subcommand; re-apply the manifest if you want the hint to show it. The migration adds two
+nullable columns (`Incident.majorDeclaredAt`, `Incident.majorDeclaredById`) and needs no
+downtime. See [Major incidents](../../guides/incidents/major-incidents.md).
+
 ## Slack and Microsoft Teams ChatOps
 
 2.3.0 also brings the Slack and Teams integrations up to date. Nothing here needs action on upgrade; the optional steps below switch on the extra features.

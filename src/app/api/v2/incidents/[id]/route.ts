@@ -59,6 +59,7 @@ export const GET = withV2Observability(async function GET(
         currentEscalationStep: true,
         nextEscalationAt: true,
         escalationStatus: true,
+        majorDeclaredAt: true,
       },
     });
 

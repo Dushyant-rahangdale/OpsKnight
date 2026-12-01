@@ -246,6 +246,14 @@ export const MCP_HANDLERS = new Map<string, () => Promise<Handler>>([
     async () => (await import('@/app/api/v2/incidents/[id]/roles/[roleKey]/route')).DELETE,
   ],
   [
+    'declareMajorIncident',
+    async () => (await import('@/app/api/v2/incidents/[id]/major/route')).POST,
+  ],
+  [
+    'standDownMajorIncident',
+    async () => (await import('@/app/api/v2/incidents/[id]/major/route')).DELETE,
+  ],
+  [
     'getIncidentIntelligence',
     async () => (await import('@/app/api/v2/incidents/[id]/intelligence/route')).GET,
   ],

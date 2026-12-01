@@ -45,6 +45,7 @@ export default async function IncidentsPage({
     search?: string;
     priority?: string;
     urgency?: string;
+    major?: string;
     sort?: string;
     page?: string;
     teamId?: string;
@@ -62,6 +63,7 @@ export default async function IncidentsPage({
   const currentSearch = params.search || '';
   const currentPriority = params.priority || 'all';
   const currentUrgency = params.urgency || 'all';
+  const majorOnly = params.major === 'true';
   const currentSort = normalizeIncidentSort(params.sort);
   const currentTeamId = params.teamId || 'all';
   const currentStatus = normalizeIncidentStatus(params.status);
@@ -114,6 +116,7 @@ export default async function IncidentsPage({
     status: currentStatus,
     createdAfter: validCreatedAfter,
     createdBefore: validCreatedBefore,
+    major: majorOnly,
   });
 
   if (currentTeamId !== 'all') {
@@ -248,6 +251,8 @@ export default async function IncidentsPage({
     assignee: currentAssignee,
     createdAfter: params.createdAfter,
     createdBefore: params.createdBefore,
+    major: majorOnly,
+    noise: currentNoise ?? undefined,
   };
 
   const drilldownScope = [
@@ -373,6 +378,7 @@ export default async function IncidentsPage({
           currentSort={currentSort}
           currentPriority={currentPriority}
           currentUrgency={currentUrgency}
+          majorOnly={majorOnly}
           currentSearch={currentSearch}
           currentTeamId={currentTeamId}
           currentServiceId={currentServiceId}
@@ -418,6 +424,7 @@ export default async function IncidentsPage({
               assignee: currentAssignee,
               serviceId: currentServiceId,
               urgency: currentUrgency,
+              major: majorOnly,
               priority: currentPriority,
               teamId: currentTeamId,
               search: currentSearch,

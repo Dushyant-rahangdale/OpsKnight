@@ -1,4 +1,9 @@
 import { z } from 'zod/v3';
+import {
+  autoResolveAfterMinutesSchema,
+  autoReopenWindowMinutesSchema,
+  updateReminderMinutesSchema,
+} from '@/lib/incidents/service-hygiene';
 import { STATUS_ANNOUNCEMENT_TYPES, isStatusPageSlug } from '@/lib/validation';
 import { APP_ROLES, isApiScope } from '@/lib/authorization';
 import { INTEGRATION_TYPES } from '@/lib/integrations/catalog';
@@ -61,6 +66,8 @@ export const IncidentListQuerySchema = PaginationQuerySchema.extend({
   assigneeId: z.string().trim().min(1).optional(),
   teamId: z.string().trim().min(1).optional(),
   search: z.string().trim().max(100).optional(),
+  /** `true` lists only declared major incidents; `false` (or absent) applies no filter. */
+  major: z.enum(['true', 'false']).optional(),
 });
 
 export const IncidentCreateV2Schema = z
@@ -163,6 +170,9 @@ export const ServiceUpdateV2Schema = z.object({
   escalationPolicyId: z.string().trim().min(1).optional(),
   status: z.enum(SERVICE_STATUS_VALUES).optional(),
   ackTimeoutMinutes: AckTimeoutMinutesSchema.optional(),
+  autoResolveAfterMinutes: autoResolveAfterMinutesSchema.optional(),
+  updateReminderMinutes: updateReminderMinutesSchema.optional(),
+  autoReopenWindowMinutes: autoReopenWindowMinutesSchema.optional(),
 });
 
 export const TeamCreateV2Schema = z.object({

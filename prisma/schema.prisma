@@ -784,6 +784,12 @@ model Service {
   warRoomCustomBridgeUrl          String?
   warRoomAutoAddTeam              WarRoomTeamAutoAdd              @default(NONE)
   warRoomAutoAddUserIds           String[]                        @default([])
+  /// Resolve OPEN/ACKNOWLEDGED incidents after this many minutes with no activity; null = off (30..10080).
+  autoResolveAfterMinutes         Int?
+  /// Remind the commander (else assignee) when a P1/P2 incident has no update for this many minutes; null = off (10..1440).
+  updateReminderMinutes           Int?
+  /// Reopen a resolved incident (instead of opening a new one) when its alert fires again within this many minutes; null = off (1..1440).
+  autoReopenWindowMinutes         Int?
   slaDefinitions                  SLADefinition[]
   serviceObjectives               ServiceObjective[]
   runbookBindings                 ServiceAutomationRule[]
@@ -1624,6 +1630,12 @@ model Incident {
   runbookExecutions                   RunbookExecution[]
   runbookSuggestions                  RunbookSuggestion[]
   businessServiceImpacts              IncidentBusinessServiceImpact[]
+  /// When the last update reminder went out; claims each reminder window once (see incidents/update-reminder.ts).
+  updateReminderSentAt                DateTime?
+  /// Declared a major incident (null = not major); see incidents/major.ts. Never auto-resolved.
+  majorDeclaredAt                     DateTime?
+  /// Who declared it; a plain id (no FK) so the record survives the user's deletion.
+  majorDeclaredById                   String?
   /// Set when the incident was created SUPPRESSED because its service was in a maintenance window.
   maintenanceWindowId                 String?
   maintenanceWindow                   MaintenanceWindow?              @relation(fields: [maintenanceWindowId], references: [id], onDelete: Restrict)
@@ -5542,6 +5554,8 @@ enum IncidentRelationshipType {
   CAUSED_BY
   /// Storm or correlation child grouped under a parent incident; the child's paging rolls up to the parent.
   PARENT_CHILD
+  /// A new incident on the same service and dedup key opened within 24 h of this one resolving (source = new, target = previous).
+  RECURRENCE
 }
 
 enum IntelligenceOrigin {

@@ -190,6 +190,13 @@ An authoritative upstream recovery event can auto-resolve without being blocked
 by custom fields that only a human can fill. That transition is recorded as
 source recovery rather than a manual resolution.
 
+A service can also opt in to auto-resolve on inactivity: the system resolves an
+open or acknowledged incident that had no alert, note or timeline activity for
+the service's window, records resolution kind `AUTO_TIMEOUT`, and is not blocked
+by required custom fields either. Snoozed, suppressed and maintenance-held
+incidents and incidents with a running runbook are never auto-resolved. See
+[Create and manage a service](../guides/services/manage-service.md#auto-resolve-inactive-incidents).
+
 ### Reopen
 
 Reopen is valid from `RESOLVED`. It clears current acknowledgement/resolution
@@ -217,8 +224,12 @@ assigned team, followers and the service team, never to the person who reopened
 it, and restores an archived war room. If a new manual incident report is
 created with the same service and explicit deduplication key within the
 30-minute reopen window, OpsKnight also reopens the recently resolved incident.
-Normal monitoring and integration alert ingestion does not reopen a resolved
-incident; it creates a new incident.
+Monitoring and integration alert ingestion creates a new incident and links it
+as a **recurrence** of the incident on the same service and dedup key that
+resolved in the last 24 hours. A service can opt in to reopening that incident
+instead when the alert returns within its own window; see
+[Recurring alerts: link or reopen](../guides/services/manage-service.md#recurring-alerts-link-or-reopen).
+Incidents that were maintenance-held or suppressed are never linked or reopened.
 
 ## Escalation generations prevent stale work
 

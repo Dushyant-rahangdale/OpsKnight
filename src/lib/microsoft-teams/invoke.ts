@@ -424,6 +424,7 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
                 canJoinResponder: true,
                 canTakeCommand: true,
                 canReopen: true,
+                canDeclareMajor: true,
               };
           const eventType =
             current.status === 'RESOLVED'
@@ -463,6 +464,7 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
                 acknowledgedAt: current.acknowledgedAt,
                 resolvedAt: current.resolvedAt,
                 snoozedUntil: current.snoozedUntil ?? null,
+                majorDeclaredAt: current.majorDeclaredAt ?? null,
                 acknowledgedBy: people.acknowledgedBy,
                 resolvedBy: people.resolvedBy,
                 escalation: people.escalation,
@@ -603,6 +605,30 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
                   ? 'You are now the incident commander.'
                   : 'You are already the incident commander.'
               );
+              break;
+            }
+            case 'DECLARE_MAJOR': {
+              const declared = (await executeChatOpsCommand({
+                provider: 'MICROSOFT_TEAMS',
+                actor: { id: activeLink.userId, name: activeLink.displayName },
+                command: { kind: 'MAJOR', incidentId, major: true },
+                idempotency,
+              })) as { changed: boolean };
+              result = declared.changed
+                ? await updatedCardOr('Major incident declared.')
+                : teamsActionSuccess('This is already a major incident.');
+              break;
+            }
+            case 'STAND_DOWN_MAJOR': {
+              const stood = (await executeChatOpsCommand({
+                provider: 'MICROSOFT_TEAMS',
+                actor: { id: activeLink.userId, name: activeLink.displayName },
+                command: { kind: 'MAJOR', incidentId, major: false },
+                idempotency,
+              })) as { changed: boolean };
+              result = stood.changed
+                ? await updatedCardOr('Major incident stood down.')
+                : teamsActionSuccess('This is not a major incident.');
               break;
             }
             case 'REOPEN': {

@@ -114,6 +114,7 @@ import ChatOpsWarRoomSettings from '@/components/service/ChatOpsWarRoomSettings'
 import { SERVICE_ACCOUNT_DOMAIN } from '@/lib/service-account-identity';
 import WarRoomAutoAddCard from '@/components/service/WarRoomAutoAddCard';
 import ServiceVisibilitySettings from '@/components/service/ServiceVisibilitySettings';
+import ServiceIncidentHygieneSettings from '@/components/service/ServiceIncidentHygieneSettings';
 import ServiceResponsePolicyHub from '@/components/service/ServiceResponsePolicyHub';
 import { MissingRunbookSuggestions } from '@/components/service/runbooks/MissingRunbookSuggestions';
 import ServiceRunbooks, {
@@ -1272,6 +1273,15 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
             key={`ack-timeout-${id}`}
             serviceId={id}
             ackTimeoutMinutes={service.ackTimeoutMinutes}
+            canManage={canManageService}
+          />
+
+          <ServiceIncidentHygieneSettings
+            key={`hygiene-${id}`}
+            serviceId={id}
+            autoResolveAfterMinutes={service.autoResolveAfterMinutes}
+            updateReminderMinutes={service.updateReminderMinutes}
+            autoReopenWindowMinutes={service.autoReopenWindowMinutes}
             canManage={canManageService}
           />
 

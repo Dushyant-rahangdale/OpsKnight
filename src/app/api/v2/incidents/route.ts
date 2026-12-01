@@ -40,6 +40,7 @@ export const GET = withV2Observability(async function GET(req: NextRequest) {
     if (query.createdBefore) filters.push({ createdAt: { lt: new Date(query.createdBefore) } });
     if (query.priority) filters.push({ priority: query.priority });
     if (query.urgency) filters.push({ urgency: query.urgency });
+    if (query.major === 'true') filters.push({ majorDeclaredAt: { not: null } });
     if (query.serviceId) filters.push({ serviceId: query.serviceId });
     if (query.assigneeId) filters.push({ assigneeId: query.assigneeId });
     if (query.teamId) filters.push({ teamId: query.teamId });
@@ -70,6 +71,7 @@ export const GET = withV2Observability(async function GET(req: NextRequest) {
         status: true,
         priority: true,
         urgency: true,
+        majorDeclaredAt: true,
         serviceId: true,
         assigneeId: true,
         teamId: true,

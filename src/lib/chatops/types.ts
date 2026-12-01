@@ -28,6 +28,8 @@ export type ChatOpsCommand =
   | { kind: 'RESOLVE'; incidentId: string; resolutionNote?: string }
   | { kind: 'SNOOZE'; incidentId: string; snoozedUntil: Date; snoozeReason?: string | null }
   | { kind: 'REOPEN'; incidentId: string; reason?: string }
+  /** `major: false` stands a major incident down. */
+  | { kind: 'MAJOR'; incidentId: string; major: boolean }
   | { kind: 'UNACKNOWLEDGE'; incidentId: string }
   | { kind: 'UNSNOOZE'; incidentId: string }
   | { kind: 'ASSIGN'; incidentId: string; targetUserId: string }

@@ -224,6 +224,7 @@ export const SLASH_HELP_LINES = [
   '`/incident ack` — Acknowledge this incident',
   '`/incident resolve [summary]` — Resolve with optional summary',
   '`/incident reopen [reason]` — Reopen this resolved incident',
+  '`/incident major` / `/incident major off` — Declare or stand down a major incident',
   '`/incident note <message>` — Add an incident note',
   '`/incident who` — Show incident roles and who is on-call',
   '`/incident roles` — Show who holds each incident role',
@@ -510,6 +511,7 @@ export async function handleSlashCommand(payload: SlashCommandPayload): Promise<
     'acknowledge',
     'resolve',
     'reopen',
+    'major',
     'note',
     'postmortem',
     'who',
@@ -664,6 +666,50 @@ export async function handleSlashCommand(payload: SlashCommandPayload): Promise<
       return {
         response_type: 'in_channel',
         text: `🔁 *Incident Reopened* by <@${user_id}>\n_${incidentTitle}_${args ? `\n${escapeSlack(args)}` : ''}`,
+      };
+    }
+
+    case 'major': {
+      const mode = args.trim().toLowerCase();
+      if (mode && mode !== 'off') {
+        return {
+          response_type: 'ephemeral',
+          text: '⚠️ Use `/incident major` to declare or `/incident major off` to stand down.',
+        };
+      }
+      const major = mode !== 'off';
+      let changed: boolean;
+      try {
+        const { executeChatOpsCommand } = await import('@/lib/chatops/commands');
+        ({ changed } = (await executeChatOpsCommand({
+          provider: 'SLACK',
+          actor: { id: actor!.id, name: actor!.name },
+          command: { kind: 'MAJOR', incidentId: incident.id, major },
+          ...(idempotency ? { idempotency } : {}),
+        })) as { changed: boolean });
+      } catch (error) {
+        logger.warn('[ChatOps] Slash major rejected', {
+          incidentId: incident.id,
+          userId: actor!.id,
+          error,
+        });
+        rethrowIfTransient(error, payload);
+        return { response_type: 'ephemeral', text: `⚠️ ${chatOpsLifecycleErrorMessage(error)}` };
+      }
+      if (!changed) {
+        return {
+          response_type: 'ephemeral',
+          text: major
+            ? 'ℹ️ This is already a major incident.'
+            : 'ℹ️ This is not a major incident, so there is nothing to stand down.',
+        };
+      }
+      // Urgency, priority, war room and notifications follow through the command and its outbox.
+      return {
+        response_type: 'in_channel',
+        text: major
+          ? `🚨 *Major incident declared* by <@${user_id}>\n_${incidentTitle}_`
+          : `✅ *Major incident stood down* by <@${user_id}>\n_${incidentTitle}_`,
       };
     }
 

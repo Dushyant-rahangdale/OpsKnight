@@ -1665,6 +1665,22 @@ export const V2_OPERATIONS: readonly V2OperationDefinition[] = [
     'item',
     'IncidentRoleChange'
   ),
+  op(
+    'post',
+    '/incidents/{id}/major',
+    'declareMajorIncident',
+    'incidents:write',
+    'item',
+    'IncidentMajorChange'
+  ),
+  op(
+    'delete',
+    '/incidents/{id}/major',
+    'standDownMajorIncident',
+    'incidents:write',
+    'item',
+    'IncidentMajorChange'
+  ),
   op('get', '/incidents/{id}/tags', 'listIncidentTags', 'incidents:read', 'list', 'IncidentTag'),
   op(
     'get',

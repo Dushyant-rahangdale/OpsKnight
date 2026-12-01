@@ -35,6 +35,8 @@ export type MicrosoftTeamsIncidentCardInput = {
     slaAckRemainingMs?: number | null;
     slaResolveRemainingMs?: number | null;
     snoozedUntil?: Date | null;
+    /** Set while the incident is a declared major incident: the card offers Stand down instead of Declare. */
+    majorDeclaredAt?: Date | null;
     /** Current escalation level (1-based) and who it is paging, when the policy has moved past level 1. */
     escalation?: { level: number; target?: string | null } | null;
     /** Set when this card replaces a create whose outcome Teams never confirmed. */
@@ -70,6 +72,7 @@ export type MicrosoftTeamsCardOptions = {
       canJoinResponder: boolean;
       canTakeCommand: boolean;
       canReopen: boolean;
+      canDeclareMajor: boolean;
       canRead: boolean;
     }>;
   };
@@ -141,6 +144,8 @@ function interactiveActions(
         return caps.canTakeCommand === true;
       case 'canReopen':
         return caps.canReopen === true;
+      case 'canDeclareMajor':
+        return caps.canDeclareMajor === true;
       case 'canRead':
         return caps.canRead === true;
     }
@@ -165,6 +170,9 @@ function interactiveActions(
         return (CHATOPS_ACTIONS.JOIN_RESPONDER.phases as readonly string[]).includes(phase);
       case 'TAKE_COMMAND':
         return (CHATOPS_ACTIONS.TAKE_COMMAND.phases as readonly string[]).includes(phase);
+      case 'DECLARE_MAJOR':
+      case 'STAND_DOWN_MAJOR':
+        return (CHATOPS_ACTIONS[kind].phases as readonly string[]).includes(phase);
       case 'VIEW_RESPONDERS':
       case 'REFRESH':
         return true;
@@ -377,6 +385,11 @@ function interactiveActions(
         teamsVerbForChatOpsKind('TAKE_COMMAND'),
         'secondary'
       )
+    );
+  const majorKind = input.incident.majorDeclaredAt ? 'STAND_DOWN_MAJOR' : 'DECLARE_MAJOR';
+  if (isAllowedInPhase(majorKind) && allow('canDeclareMajor'))
+    actions.push(
+      execute(CHATOPS_ACTIONS[majorKind].title, teamsVerbForChatOpsKind(majorKind), 'secondary')
     );
   if (isAllowedInPhase('VIEW_RESPONDERS') && allow('canRead'))
     actions.push(
