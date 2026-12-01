@@ -532,7 +532,7 @@ export default function IncidentHeader({
           {/* Right: Quick reference */}
           <div className="flex items-center gap-1.5">
             <span className="font-mono text-[11px] text-muted-foreground">
-              #{incident.id.slice(0, 8)}
+              #{incident.id.slice(-5).toUpperCase()}
             </span>
             <CopyButton
               text={incident.id}
