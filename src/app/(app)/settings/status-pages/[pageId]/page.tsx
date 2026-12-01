@@ -14,6 +14,10 @@ import type { StatusAnnouncementType } from '@/lib/validation';
 import { requirePageAccess } from '@/lib/access/server';
 import { getBaseUrl } from '@/lib/env-validation';
 import { getStatusPagePublicBaseUrl } from '@/lib/status-page-url';
+import {
+  publicationBadge,
+  readStatusPagePublicationState,
+} from '@/lib/status-pages/publish-configuration';
 
 function normalizeAnnouncementType(value: string): StatusAnnouncementType {
   switch (value) {
@@ -49,7 +53,7 @@ export default async function StatusPageWorkspacePage({
   const { announce } = await searchParams;
   const draftIncidentId =
     typeof announce === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(announce) ? announce : undefined;
-  const [statusPage, allServices, liveSnapshotResult] = await Promise.all([
+  const [statusPage, allServices, liveSnapshotResult, publication] = await Promise.all([
     prisma.statusPage.findUnique({
       where: { id: pageId },
       include: {
@@ -76,6 +80,7 @@ export default async function StatusPageWorkspacePage({
     }),
     prisma.service.findMany({ orderBy: { name: 'asc' } }),
     getStatusPageSnapshot(pageId).catch(() => null),
+    readStatusPagePublicationState(pageId).catch(() => null),
   ]);
   const allBusinessServices = (
     await prisma.businessService.findMany({
@@ -143,8 +148,9 @@ export default async function StatusPageWorkspacePage({
           <>
             <IntegrationStatusBadge
               onDark
-              state={statusPage.enabled ? 'connected' : 'not_connected'}
-              label={statusPage.enabled ? 'Published' : 'Draft'}
+              {...publicationBadge(
+                publication?.status ?? (statusPage.enabled ? 'PUBLISHING' : 'DISABLED')
+              )}
             />
             {statusPage.isDefault && <span className={pageHeaderBadgeClass}>Default page</span>}
             <span className={pageHeaderBadgeClass}>
