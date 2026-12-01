@@ -198,3 +198,30 @@ export async function markIncidentRelated(
     };
   }
 }
+
+export type AutoInvestigationFeedbackState = { ok: boolean; message: string };
+
+/** A responder's verdict on the automatic investigation of this incident. */
+export async function rateAutoInvestigation(
+  incidentId: string,
+  _previous: AutoInvestigationFeedbackState,
+  form: FormData
+): Promise<AutoInvestigationFeedbackState> {
+  const verdict = form.get('verdict');
+  if (verdict !== 'HELPFUL' && verdict !== 'NOT_HELPFUL')
+    return { ok: false, message: 'Choose helpful or not helpful.' };
+  try {
+    const actor = await getCurrentAuthorizationActor();
+    const { recordAutoInvestigationFeedback } =
+      await import('@/lib/intelligence/auto-investigation/feedback');
+    await recordAutoInvestigationFeedback(actor, incidentId, verdict);
+    revalidatePath(`/incidents/${incidentId}`);
+    return { ok: true, message: 'Thanks, noted.' };
+  } catch (error) {
+    if (error instanceof AppError) return { ok: false, message: error.userMessage };
+    logger.error('[Squire] Auto-investigation feedback failed', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return { ok: false, message: 'Unable to save your feedback.' };
+  }
+}

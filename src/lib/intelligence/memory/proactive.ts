@@ -51,6 +51,21 @@ import {
   listProactivePolicies,
   type SquireServicePolicyView,
 } from './settings';
+import prisma from '@/lib/prisma';
+import { servicesGovernedByPolicy } from '../auto-investigation/policy';
+
+/** An ON rule matched: the auto lane owns the incident's investigation (even at depth NONE). */
+const AUTO_OWNED = { mode: 'ON', ruleId: { not: null } } as const;
+
+/** Services among these that an ON auto-investigation policy may govern: the old switch defers to its decision. */
+async function governedServices(serviceIds: string[]): Promise<Set<string>> {
+  if (serviceIds.length === 0) return new Set();
+  const services = await prisma.service.findMany({
+    where: { id: { in: serviceIds } },
+    select: { id: true, teamId: true },
+  });
+  return servicesGovernedByPolicy(services.map(row => ({ serviceId: row.id, teamId: row.teamId })));
+}
 
 type Budget = { maxDbMs: number };
 type Tx = Prisma.TransactionClient;
@@ -91,6 +106,11 @@ export async function scanProactiveWork(budget: Budget): Promise<number> {
         .then(ai => ai.enabled && ai.squireEnabled && Boolean(ai.squireInvestigationEnabled))
         .catch(() => false)
     : false;
+  const governed = investigating
+    ? await governedServices(
+        active.filter(policy => policy.investigationEnabled).map(policy => policy.serviceId)
+      )
+    : new Set<string>();
 
   const items = await withDbBudget(budget, async tx => {
     const now = await dbNow(tx);
@@ -100,6 +120,8 @@ export async function scanProactiveWork(budget: Budget): Promise<number> {
     const nudging = active.filter(policy => policy.nudgeAfterMinutes !== null);
     const drafting = ids(policy => policy.postmortemDraftEnabled);
     const investigate = investigating ? ids(policy => policy.investigationEnabled) : [];
+    const ungoverned = investigate.filter(id => !governed.has(id));
+    const governedIds = investigate.filter(id => governed.has(id));
     const take = PROACTIVE_LIMITS.scanBatch;
     const [toBrief, toNudge, toDraft, toInvestigate, toReassess] = await Promise.all([
       briefing.length
@@ -157,7 +179,14 @@ export async function scanProactiveWork(budget: Budget): Promise<number> {
       investigate.length
         ? tx.incident.findMany({
             where: {
-              serviceId: { in: investigate },
+              // A governed service waits for the auto lane's decision and steps in only when no rule owns it.
+              OR: [
+                { serviceId: { in: ungoverned } },
+                {
+                  serviceId: { in: governedIds },
+                  autoInvestigationDecisions: { some: {}, none: AUTO_OWNED },
+                },
+              ],
               status: { in: [...OPEN] },
               urgency: 'HIGH',
               // Mirrors the team-shared part of incidentReadWhere: the team-scoped reader the investigation runs
@@ -508,6 +537,17 @@ export async function runProactiveJob(
     content = nudge as unknown as Prisma.InputJsonValue;
   } else if (kind === 'INVESTIGATION') {
     if (!policy.investigationEnabled) return 'off';
+    // An auto-investigation rule owns this incident's investigation: its own lane job writes and updates it.
+    if (investigationContentSchema.safeParse(existing?.content).data?.auto) return 'off';
+    if ((await governedServices([gathered.serviceId])).has(gathered.serviceId)) {
+      const decisions = await prisma.autoInvestigationDecision.findMany({
+        where: { incidentId },
+        select: { mode: true, ruleId: true },
+        take: 20,
+      });
+      if (decisions.length === 0) return 'skipped';
+      if (decisions.some(row => row.mode === AUTO_OWNED.mode && row.ruleId !== null)) return 'off';
+    }
     // Live updates stop on resolve: a closed incident is never re-assessed.
     if (!open) return 'skipped';
     if (existing) {

@@ -4,6 +4,8 @@ import { Sparkles } from 'lucide-react';
 import RelativeTime from '@/components/patterns/RelativeTime';
 import SquireMarkdown from '@/components/squire/SquireMarkdown';
 import { toneClasses } from '@/components/patterns/status-tone';
+import { EvidencePackView } from './EvidencePackView';
+import { AutoInvestigationFeedback } from './AutoInvestigationFeedback';
 import type {
   InvestigationView,
   ProactiveNotesView,
@@ -100,7 +102,9 @@ export function ProactiveNotes({
   /** Inside the inspector's trail: the step already has the heading and the action, so no own frame. */
   bare?: boolean;
 }) {
-  const { briefing, nudge, postmortemDraft, investigation, verification } = notes;
+  const { briefing, nudge, postmortemDraft, investigation, verification, autoInvestigation } =
+    notes;
+  const decision = autoInvestigation?.decisions[0];
   // Unique per instance: the desktop inspector and the mobile sheet can both render the notes.
   const headingId = useId();
   return (
@@ -110,15 +114,15 @@ export function ProactiveNotes({
       className={bare ? 'space-y-4' : 'space-y-4 rounded-lg border border-border bg-card p-4'}
     >
       {!bare && (
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          <h3 id={headingId} className="text-sm font-semibold">
-            {assistantName}
-          </h3>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            <h3 id={headingId} className="text-sm font-semibold">
+              {assistantName}
+            </h3>
+          </div>
+          {action}
         </div>
-        {action}
-      </div>
       )}
 
       {nudge && (
@@ -211,6 +215,40 @@ export function ProactiveNotes({
         </div>
       )}
 
+      {autoInvestigation && (autoInvestigation.evidence || decision) && (
+        <details className="space-y-2 text-sm" open={!investigation}>
+          <summary className="cursor-pointer font-medium">Telemetry evidence</summary>
+          {decision && (
+            <p className="text-xs text-muted-foreground">
+              Auto-investigation
+              {decision.ruleId ? ` (rule ${decision.ruleId})` : ''}:{' '}
+              {decision.mode === 'SHADOW'
+                ? `would run ${decision.depth.toLowerCase()} (shadow mode)`
+                : decision.outcome === 'DEDUPED' && decision.linkedIncidentId
+                  ? 'linked to a correlated incident’s run'
+                  : `${(decision.ranDepth ?? decision.depth).toLowerCase()} · ${decision.outcome.toLowerCase().replace(/_/g, ' ')}`}{' '}
+              · <RelativeTime date={decision.createdAt} format="long" />
+              {decision.linkedIncidentId && (
+                <>
+                  {' '}
+                  ·{' '}
+                  <Link
+                    href={`${routePrefix}/incidents/${decision.linkedIncidentId}`}
+                    className="hover:underline"
+                  >
+                    open the linked incident
+                  </Link>
+                </>
+              )}
+            </p>
+          )}
+          {autoInvestigation.evidence && <EvidencePackView pack={autoInvestigation.evidence} />}
+          {decision?.mode === 'ON' && decision.completedAt && decision.ranDepth && (
+            <AutoInvestigationFeedback incidentId={incidentId} current={decision.feedback} />
+          )}
+        </details>
+      )}
+
       {briefing && (
         <div className="space-y-4 text-sm">
           <div className="space-y-1.5">
@@ -248,7 +286,10 @@ export function ProactiveNotes({
                     key={cause}
                     className="flex gap-2.5 rounded-lg border border-border/70 bg-muted/30 px-3 py-2 leading-snug"
                   >
-                    <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-status-elevated" />
+                    <span
+                      aria-hidden="true"
+                      className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-status-elevated"
+                    />
                     <span>{cause}</span>
                   </li>
                 ))}
@@ -292,7 +333,10 @@ export function ProactiveNotes({
               <ul className="divide-y divide-border/70 rounded-lg border border-border/70">
                 {briefing.refs.changes.map(item => (
                   <li key={item.id} className="flex items-baseline justify-between gap-3 px-3 py-2">
-                    <Link href={`/changes/${item.id}`} className="min-w-0 font-medium hover:underline">
+                    <Link
+                      href={`/changes/${item.id}`}
+                      className="min-w-0 font-medium hover:underline"
+                    >
                       {item.label}
                     </Link>
                     <span className="shrink-0 text-xs tabular-nums text-muted-foreground">

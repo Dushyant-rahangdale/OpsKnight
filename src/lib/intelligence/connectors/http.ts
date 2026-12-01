@@ -49,6 +49,12 @@ export interface ConnectorHttp {
   getJson(path: string, options?: RequestOptions): Promise<unknown>;
   postJson(path: string, body: unknown, options?: RequestOptions): Promise<unknown>;
   getText(path: string, options?: RequestOptions): Promise<string>;
+  /** A POST whose answer is not JSON-only (an MCP server may stream SSE), with the headers it named. */
+  postRaw(
+    path: string,
+    body: unknown,
+    options?: RequestOptions & { responseHeaders?: string[] }
+  ): Promise<{ text: string; contentType: string; headers: Record<string, string> }>;
 }
 
 export interface RequestOptions {
@@ -128,7 +134,8 @@ export function createConnectorHttp(options: {
     method: 'GET' | 'POST',
     path: string,
     body: unknown,
-    request: RequestOptions = {}
+    request: RequestOptions & { responseHeaders?: string[] } = {},
+    seen?: { contentType: string; headers: Record<string, string> }
   ): Promise<string> {
     const url = request.absoluteUrl ? new URL(request.absoluteUrl) : build(path, request.query);
     if (request.absoluteUrl)
@@ -172,6 +179,13 @@ export function createConnectorHttp(options: {
           response.status
         );
       }
+      if (seen) {
+        seen.contentType = response.headers.get('content-type') ?? '';
+        for (const name of request.responseHeaders ?? []) {
+          const value = response.headers.get(name);
+          if (value) seen.headers[name.toLowerCase()] = value.slice(0, 500);
+        }
+      }
       return await readBounded(response, limit);
     } catch (error) {
       throw classify(error, timedOut, Boolean(options.signal?.aborted));
@@ -194,5 +208,10 @@ export function createConnectorHttp(options: {
     getJson: async (path, request) => json(await send('GET', path, undefined, request)),
     postJson: async (path, body, request) => json(await send('POST', path, body, request)),
     getText: (path, request) => send('GET', path, undefined, request),
+    postRaw: async (path, body, request) => {
+      const seen = { contentType: '', headers: {} as Record<string, string> };
+      const text = await send('POST', path, body, request, seen);
+      return { text, ...seen };
+    },
   };
 }

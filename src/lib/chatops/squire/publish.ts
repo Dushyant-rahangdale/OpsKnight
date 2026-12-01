@@ -68,7 +68,17 @@ export interface SquireChannelUpdate {
   /** The body, in the same Markdown Squire answers use (converted per provider). */
   markdown: string;
   /** SUMMARY and INVESTIGATION are edited in place; DIGEST and VERIFICATION post a new threaded reply. */
+  /**
+   * WAR_ROOM (default): the incident's live war room. ALERT_THREAD: replies under the original alert
+   * notification in the service's Slack or Teams channel (auto-investigation delivery plans opt into it).
+   */
+  destination?: SquireDestination;
 }
+
+export type SquireDestination = 'WAR_ROOM' | 'ALERT_THREAD';
+/** Alert-thread messages are recorded under their own kind, so they never collide with the war room's. */
+const storedKind = (update: SquireChannelUpdate) =>
+  update.destination === 'ALERT_THREAD' ? `${update.kind}@ALERT` : update.kind;
 
 type Provider = 'SLACK' | 'TEAMS';
 type Outcome =
@@ -180,8 +190,10 @@ interface StoredMessage {
 /** One provider's war-room channel, with the calls a publish needs. */
 interface ChannelTarget {
   provider: Provider;
-  /** The war room, whose health carries a problem an administrator must fix. */
-  roomId: string;
+  /** The war room, whose health carries a problem an administrator must fix; null for an alert thread. */
+  roomId: string | null;
+  /** Every post is already a reply under the alert notification, so threaded kinds need no parent. */
+  underAlert?: boolean;
   /** The war-room channel id; also the backoff key. */
   channelId: string;
   /** The installation (Slack workspace, Teams tenant) whose credentials every call uses. */
@@ -227,6 +239,7 @@ const retryPayloadSchema = z.object({
   kind: z.enum(['SUMMARY', 'INVESTIGATION', 'DIGEST', 'VERIFICATION']),
   title: z.string(),
   markdown: z.string(),
+  destination: z.enum(['WAR_ROOM', 'ALERT_THREAD']).optional(),
 });
 
 /**
@@ -234,7 +247,7 @@ const retryPayloadSchema = z.object({
  * edited in place keeps only its newest content, a threaded kind keeps each distinct reply.
  */
 async function scheduleRetry(update: SquireChannelUpdate) {
-  const retryKey = `${update.incidentId}:${update.kind}${
+  const retryKey = `${update.incidentId}:${storedKind(update)}${
     THREADED.has(update.kind) ? `:${digest([update.title, update.markdown])}` : ''
   }`;
   const payload = {
@@ -242,6 +255,7 @@ async function scheduleRetry(update: SquireChannelUpdate) {
     retryKey,
     incidentId: update.incidentId,
     kind: update.kind,
+    ...(update.destination === 'ALERT_THREAD' ? { destination: update.destination } : {}),
     title: cleanTitle(update.title),
     markdown: (update.markdown ?? '').slice(0, MARKDOWN_MAX),
   };
@@ -285,6 +299,7 @@ async function publish(update: SquireChannelUpdate): Promise<Outcome[]> {
   if (!update || typeof update.incidentId !== 'string' || !update.incidentId) return [];
   if (!KINDS.has(update.kind)) return [];
   if (!(await isSquireChatOpsEnabled())) return [];
+  if (update.destination === 'ALERT_THREAD') return publishUnderAlert(update);
   const rooms = await prisma.incidentWarRoom.findMany({
     where: {
       incidentId: update.incidentId,
@@ -305,18 +320,33 @@ async function publish(update: SquireChannelUpdate): Promise<Outcome[]> {
   const identity = await loadSquireIdentity();
   const baseUrl = chatBaseUrl();
   const seen = new Set<string>();
-  const outcomes: Outcome[] = [];
+  const builds: Array<{ provider: Provider; build: () => Promise<ChannelTarget | null> }> = [];
   for (const room of rooms) {
     // Only the newest generation per provider is the live war room.
     if (seen.has(room.provider)) continue;
     seen.add(room.provider);
     const provider: Provider = room.provider === 'SLACK' ? 'SLACK' : 'TEAMS';
+    builds.push({
+      provider,
+      build: () =>
+        provider === 'SLACK'
+          ? slackTarget(room, incident.serviceId, update, identity, baseUrl)
+          : teamsTarget(room, update, identity, baseUrl),
+    });
+  }
+  return deliverAll(update, builds);
+}
+
+/** Delivers one update to each target, counting and logging every outcome; one failing target never stops the rest. */
+async function deliverAll(
+  update: SquireChannelUpdate,
+  builds: ReadonlyArray<{ provider: Provider; build: () => Promise<ChannelTarget | null> }>
+): Promise<Outcome[]> {
+  const outcomes: Outcome[] = [];
+  for (const { provider, build } of builds) {
     let outcome: Outcome;
     try {
-      const target =
-        provider === 'SLACK'
-          ? await slackTarget(room, incident.serviceId, update, identity, baseUrl)
-          : await teamsTarget(room, update, identity, baseUrl);
+      const target = await build();
       outcome = target ? await deliver(update, target) : 'not_allowed';
       // A concurrent publish of the same threaded kind held the row: once it is through, this distinct
       // update still needs its own reply (an identical one is then 'unchanged').
@@ -345,6 +375,113 @@ async function publish(update: SquireChannelUpdate): Promise<Outcome[]> {
   return outcomes;
 }
 
+/**
+ * Replies under the incident's original alert notification: the first Slack message and the first Teams card
+ * the notification path recorded for it. Same authority as that path's own posts (the Slack installation and
+ * the Teams configuration and destination still enabled); nothing posts top level in the alert channel.
+ */
+async function publishUnderAlert(update: SquireChannelUpdate): Promise<Outcome[]> {
+  const incident = await prisma.incident.findUnique({
+    where: { id: update.incidentId },
+    select: { serviceId: true },
+  });
+  if (!incident) return [];
+  const [slack, teams] = await Promise.all([
+    prisma.slackIncidentMessage.findFirst({
+      where: { incidentId: update.incidentId, ts: { not: null }, channelId: { not: null } },
+      orderBy: { createdAt: 'asc' },
+      select: { channelId: true, ts: true, workspaceId: true },
+    }),
+    prisma.microsoftTeamsIncidentMessage.findFirst({
+      where: {
+        incidentId: update.incidentId,
+        messageId: { not: null },
+        conversationId: { not: null },
+        channelId: { not: null },
+        tenantId: { not: null },
+        teamId: { not: null },
+      },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        destinationId: true,
+        conversationId: true,
+        messageId: true,
+        channelId: true,
+        tenantId: true,
+        teamId: true,
+      },
+    }),
+  ]);
+  if (!slack && !teams) return [];
+  const identity = await loadSquireIdentity();
+  const baseUrl = chatBaseUrl();
+  const builds: Array<{ provider: Provider; build: () => Promise<ChannelTarget | null> }> = [];
+  if (slack?.channelId && slack.ts) {
+    const { channelId, ts, workspaceId } = slack;
+    builds.push({
+      provider: 'SLACK',
+      build: async () => {
+        const integration = workspaceId
+          ? await prisma.slackIntegration.findFirst({
+              where: { workspaceId, enabled: true },
+              orderBy: { updatedAt: 'desc' },
+              select: { id: true, botToken: true, refreshToken: true, tokenExpiresAt: true },
+            })
+          : null;
+        if (workspaceId && !integration) return null;
+        const token = integration?.botToken
+          ? await readSlackBotToken(integration).catch(() => null)
+          : await getSlackBotToken(incident.serviceId);
+        if (!token) return null;
+        return slackChannelTarget({
+          channel: channelId,
+          token,
+          serviceId: incident.serviceId,
+          roomId: null,
+          installation: workspaceId ?? `service:${incident.serviceId}`,
+          update,
+          identity,
+          baseUrl,
+          underTs: ts,
+        });
+      },
+    });
+  }
+  if (
+    teams?.conversationId &&
+    teams.messageId &&
+    teams.channelId &&
+    teams.tenantId &&
+    teams.teamId
+  ) {
+    const { conversationId, messageId, channelId, tenantId, teamId, destinationId } = teams;
+    builds.push({
+      provider: 'TEAMS',
+      build: async () => {
+        const [config, destination] = await Promise.all([
+          prisma.microsoftTeamsConfig.findFirst({ where: { enabled: true }, select: { id: true } }),
+          prisma.microsoftTeamsDestination.findUnique({
+            where: { id: destinationId },
+            select: { enabled: true },
+          }),
+        ]);
+        if (!config || !destination?.enabled) return null;
+        return teamsChannelTarget({
+          channel: channelId,
+          tenantId,
+          teamId,
+          roomId: null,
+          update,
+          identity,
+          baseUrl,
+          under: { channelId: conversationId, messageId },
+        });
+      },
+    });
+  }
+  return deliverAll(update, builds);
+}
+
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 /** The claim / call / record cycle shared by both providers. */
@@ -353,7 +490,7 @@ async function deliver(update: SquireChannelUpdate, target: ChannelTarget): Prom
   const key = {
     incidentId: update.incidentId,
     provider: target.provider,
-    kind: update.kind,
+    kind: storedKind(update),
   };
   const existing = await prisma.squireChannelMessage.findUnique({
     where: { incidentId_provider_kind: key },
@@ -415,7 +552,7 @@ async function deliver(update: SquireChannelUpdate, target: ChannelTarget): Prom
       posted = true;
       result = await send(() => target.post());
     }
-  } else if (THREADED.has(update.kind)) {
+  } else if (THREADED.has(update.kind) && !target.underAlert) {
     const parent = await threadParent(update.incidentId, target).catch(() => null);
     result = await send(() => (parent ? target.reply(parent) : target.post()));
   } else {
@@ -443,11 +580,12 @@ async function deliver(update: SquireChannelUpdate, target: ChannelTarget): Prom
   if (result.rateLimitedMs !== undefined)
     await backOff(backoffKey, result.rateLimitedMs, 'rate_limited');
   if (result.authFailed) await backOff(installationKey, SQUIRE_AUTH_BACKOFF_MS, result.error);
-  if (result.attention) {
+  if (result.attention && target.roomId) {
     const reason = result.attention;
+    const roomId = target.roomId;
     await settle(() =>
       prisma.incidentWarRoom.updateMany({
-        where: { id: target.roomId },
+        where: { id: roomId },
         data: {
           health: 'PERMISSION_ERROR',
           lastErrorCode: `SQUIRE_${result.error.toUpperCase()}`,
@@ -677,6 +815,31 @@ async function slackTarget(
     ? await readSlackBotToken(integration).catch(() => null)
     : await getSlackBotToken(serviceId);
   if (!token) return null;
+  return slackChannelTarget({
+    channel,
+    token,
+    serviceId,
+    roomId: room.id,
+    installation: room.providerTenantId,
+    update,
+    identity,
+    baseUrl,
+  });
+}
+
+/** Posts, replies and edits in one Slack channel; with `underTs` every post is a reply in that thread. */
+async function slackChannelTarget(input: {
+  channel: string;
+  token: string;
+  serviceId: string;
+  roomId: string | null;
+  installation: string;
+  update: SquireChannelUpdate;
+  identity: SquireIdentity;
+  baseUrl: string;
+  underTs?: string;
+}): Promise<ChannelTarget> {
+  const { channel, token, serviceId, update, identity, baseUrl } = input;
   const canCustomize = await slackCanCustomizeSender(serviceId);
   const message = renderSlackSquireUpdate(update, identity, baseUrl, canCustomize);
   const textOnly = { text: slackBlocksText(message.blocks, message.text), blocks: [] };
@@ -695,12 +858,13 @@ async function slackTarget(
     }).then(result => slackResult(result, channel));
   return {
     provider: 'SLACK',
-    roomId: room.id,
+    roomId: input.roomId,
+    underAlert: Boolean(input.underTs),
     channelId: channel,
-    installation: room.providerTenantId,
+    installation: input.installation,
     rendered: { ...message, sender: slackSquireSender(identity, canCustomize) },
     holds: stored => stored.channelId === channel,
-    post: () => post(),
+    post: () => post(input.underTs),
     reply: parent => post(parent.messageId),
     edit: stored =>
       call('chat.update', { channel, ts: stored.messageId }).then(result =>
@@ -758,36 +922,66 @@ async function teamsTarget(
   ]);
   if (!config || !destination?.enabled || !destination.warRoomEnabled) return null;
   if (destination.tenantId !== tenantId || destination.teamId !== teamId) return null;
+  return teamsChannelTarget({
+    channel,
+    tenantId,
+    teamId,
+    roomId: room.id,
+    update,
+    identity,
+    baseUrl,
+  });
+}
+
+/**
+ * Posts, replies and edits in one Teams channel; with `under` (the alert card's conversation and message id)
+ * every post is a reply in that thread.
+ */
+function teamsChannelTarget(input: {
+  channel: string;
+  tenantId: string;
+  teamId: string;
+  roomId: string | null;
+  update: SquireChannelUpdate;
+  identity: SquireIdentity;
+  baseUrl: string;
+  under?: StoredMessage;
+}): ChannelTarget {
+  const { channel, tenantId, teamId, update, identity, baseUrl, under } = input;
   const card = renderTeamsSquireUpdate(update, identity, baseUrl);
+  const reply = async (parent: StoredMessage) =>
+    teamsResult(
+      await replyInMicrosoftTeamsChannelThread({
+        tenantId,
+        teamId,
+        conversationId: parent.channelId,
+        replyToId: parent.messageId,
+        card,
+      }),
+      parent.channelId
+    );
   return {
     provider: 'TEAMS',
-    roomId: room.id,
+    roomId: input.roomId,
+    underAlert: Boolean(under),
     channelId: channel,
     installation: tenantId,
     rendered: card,
     holds: stored => stored.channelId.split(';')[0] === channel,
     post: async () =>
-      teamsResult(
-        await postMicrosoftTeamsChannelCard({
-          tenantId,
-          teamId,
-          channelId: channel,
-          incidentId: update.incidentId,
-          card,
-        }),
-        channel
-      ),
-    reply: async parent =>
-      teamsResult(
-        await replyInMicrosoftTeamsChannelThread({
-          tenantId,
-          teamId,
-          conversationId: parent.channelId,
-          replyToId: parent.messageId,
-          card,
-        }),
-        parent.channelId
-      ),
+      under
+        ? reply(under)
+        : teamsResult(
+            await postMicrosoftTeamsChannelCard({
+              tenantId,
+              teamId,
+              channelId: channel,
+              incidentId: update.incidentId,
+              card,
+            }),
+            channel
+          ),
+    reply,
     edit: async stored =>
       teamsResult(
         await updateMicrosoftTeamsChannelCard({

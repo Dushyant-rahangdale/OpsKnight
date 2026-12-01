@@ -145,11 +145,11 @@ Every REST v2 operation by area: how many an assistant can use directly (curated
 | service-objectives | 14 | 9 | 5 | 0 |
 | service-reviews | 3 | 1 | 1 | 1 |
 | services | 45 | 21 | 21 | 3 |
-| settings | 12 | 5 | 5 | 2 |
+| settings | 23 | 5 | 5 | 13 |
 | status-pages | 34 | 15 | 12 | 7 |
 | teams | 14 | 7 | 7 | 0 |
 | users | 13 | 4 | 0 | 9 |
-| **All** | 395 | 180 | 131 | 84 |
+| **All** | 406 | 180 | 131 | 95 |
 
 <details>
 <summary>Operations by area</summary>
@@ -600,12 +600,23 @@ Every REST v2 operation by area: how many an assistant can use directly (curated
 
 | Operation | How an assistant reaches it |
 | --- | --- |
+| `deleteAutoInvestigationPolicy` | not available: not exposed, reason recorded in the catalog (exclusion review pending) |
+| `deleteTelemetryBinding` | not available: not exposed, reason recorded in the catalog (exclusion review pending) |
+| `getAutoInvestigationQuality` | not available: not exposed, reason recorded in the catalog (exclusion review pending) |
 | `getAutomationSettings` | `read_operation` (sensitive reads on) |
 | `getBusinessServiceScorecardRubric` | `read_operation` |
 | `getChatOpsConfiguration` | not available: not exposed, reason recorded in the catalog (exclusion review pending) |
 | `getRunbookSettings` | `read_operation` (sensitive reads on) |
 | `getServiceReviewSettings` | `read_operation` (sensitive reads on) |
 | `getWorkspaceSlaPolicy` | `read_operation` (sensitive reads on) |
+| `listAutoInvestigationDecisions` | not available: not exposed, reason recorded in the catalog (exclusion review pending) |
+| `listAutoInvestigationPolicies` | not available: not exposed, reason recorded in the catalog (exclusion review pending) |
+| `listAutoInvestigationPolicyVersions` | not available: not exposed, reason recorded in the catalog (exclusion review pending) |
+| `listTelemetryBindings` | not available: not exposed, reason recorded in the catalog (exclusion review pending) |
+| `rollbackAutoInvestigationPolicy` | not available: not exposed, reason recorded in the catalog (exclusion review pending) |
+| `saveAutoInvestigationPolicy` | not available: not exposed, reason recorded in the catalog (exclusion review pending) |
+| `saveTelemetryBinding` | not available: not exposed, reason recorded in the catalog (exclusion review pending) |
+| `simulateAutoInvestigationPolicy` | not available: not exposed, reason recorded in the catalog (exclusion review pending) |
 | `updateAutomationSettings` | `operation_prepare`, then approval |
 | `updateBusinessServiceScorecardRubric` | not available: not exposed, reason recorded in the catalog (exclusion review pending) |
 | `updateChatOpsConfiguration` | `operation_prepare`, then approval |
