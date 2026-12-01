@@ -12,6 +12,7 @@ import {
 } from './definition';
 import {
   RunbookDefinitionError,
+  RunbookError,
   RunbookVersionImmutableError,
   RunbookVersionNotFoundError,
 } from './errors';
@@ -130,7 +131,12 @@ export async function updateRunbookMetadata(
     await lockRunbookForUpdate(tx, runbookId, { action: 'update' });
     const current = await tx.runbook.findUniqueOrThrow({ where: { id: runbookId } });
     if (expectedRevision !== undefined && current.revision !== expectedRevision)
-      throw new AppError({ code: 'PRECONDITION_FAILED' });
+      // A RunbookError, so the details sheet shows this message instead of a generic error.
+      throw new RunbookError({
+        code: 'PRECONDITION_FAILED',
+        userMessage:
+          'This runbook changed after you opened it (for example, a version was saved or published). Reload the page and apply your edits again.',
+      });
     const updated = await tx.runbook.update({ where: { id: runbookId }, data });
     await logVersioningAudit(
       actor,
