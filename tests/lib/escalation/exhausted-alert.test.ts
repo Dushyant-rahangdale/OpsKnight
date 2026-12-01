@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   teamFindUnique: vi.fn(),
   userFindMany: vi.fn(),
+  attemptFindFirst: vi.fn(),
   planIntents: vi.fn(),
   incidentFindUnique: vi.fn(),
   nonReaders: vi.fn(),
@@ -14,25 +15,29 @@ vi.mock('@/lib/prisma', () => ({
     team: { findUnique: mocks.teamFindUnique },
     user: { findMany: mocks.userFindMany },
     incident: { findUnique: mocks.incidentFindUnique },
+    escalationStepAttempt: { findFirst: mocks.attemptFindFirst },
   },
 }));
 vi.mock('@/lib/escalation/responder-page', () => ({
   privateIncidentNonReaders: mocks.nonReaders,
 }));
-vi.mock('@/lib/escalation/notification-intents', () => ({
+vi.mock('@/lib/escalation/notification-intents', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/escalation/notification-intents')>()),
   planEscalationNotificationIntents: mocks.planIntents,
 }));
 
 import {
   escalationExhaustedRecipients,
   escalationExhaustedTimelineMessage,
+  escalationRunPaged,
+  escalationRunTriedToPage,
   planEscalationExhaustedAlert,
 } from '@/lib/escalation/exhausted-alert';
 
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.userFindMany.mockResolvedValue([{ id: 'admin-1', name: 'Org Admin' }]);
-  mocks.planIntents.mockImplementation(async input => ({ eventKey: input.eventKey }));
+  mocks.planIntents.mockImplementation(async input => ({ eventKey: input.eventKey, intents: [] }));
   mocks.incidentFindUnique.mockResolvedValue({ visibility: 'PUBLIC' });
   mocks.nonReaders.mockResolvedValue([]);
 });
@@ -61,12 +66,13 @@ describe('planEscalationExhaustedAlert on a private incident', () => {
     expect(result.timelineMessage).toContain('Alerted Lead.');
   });
 
-  it('falls back to the org admins when no lead can open it', async () => {
+  it('emails nobody when no lead can open it, never the org admins', async () => {
     mocks.nonReaders.mockResolvedValue(['lead', 'owner']);
-    await planEscalationExhaustedAlert(input);
-    expect(mocks.planIntents).toHaveBeenCalledWith(
-      expect.objectContaining({ recipients: ['admin-1'] })
-    );
+    const result = await planEscalationExhaustedAlert(input);
+    expect(mocks.planIntents).not.toHaveBeenCalled();
+    expect(mocks.userFindMany).not.toHaveBeenCalled();
+    expect(result.notifications.intents).toEqual([]);
+    expect(result.timelineMessage).toContain('No team lead or owner to alert');
   });
 });
 
@@ -95,17 +101,19 @@ describe('escalationExhaustedRecipients', () => {
     ]);
   });
 
-  it('falls back to org admins with no team or nobody in a lead role', async () => {
+  it('returns nobody with no team or nobody in a lead role (no org-admin fallback)', async () => {
     mocks.teamFindUnique.mockResolvedValue({ teamLead: null, members: [] });
-    await expect(escalationExhaustedRecipients('team-1')).resolves.toEqual([
-      { id: 'admin-1', name: 'Org Admin' },
-    ]);
-    await expect(escalationExhaustedRecipients(null)).resolves.toEqual([
-      { id: 'admin-1', name: 'Org Admin' },
-    ]);
-    expect(mocks.userFindMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { role: 'ADMIN', status: 'ACTIVE' }, take: 50 })
-    );
+    await expect(escalationExhaustedRecipients('team-1')).resolves.toEqual([]);
+    await expect(escalationExhaustedRecipients(null)).resolves.toEqual([]);
+    expect(mocks.userFindMany).not.toHaveBeenCalled();
+  });
+
+  it('caps the recipients at 50', async () => {
+    mocks.teamFindUnique.mockResolvedValue({
+      teamLead: { id: 'lead', name: 'Lead', status: 'ACTIVE' },
+      members: Array.from({ length: 50 }, (_, i) => ({ user: { id: `m${i}`, name: `M${i}` } })),
+    });
+    await expect(escalationExhaustedRecipients('team-1')).resolves.toHaveLength(50);
   });
 });
 
@@ -114,13 +122,22 @@ describe('the alert itself', () => {
     expect(escalationExhaustedTimelineMessage('FAILED', ['A', 'B'])).toBe(
       'Escalation failed with nobody acknowledging. Alerted A, B.'
     );
-    expect(escalationExhaustedTimelineMessage('COMPLETED', [])).toBe(
-      'Escalation policy exhausted with nobody acknowledging. No team lead or admin to alert.'
+    expect(escalationExhaustedTimelineMessage('COMPLETED', ['A'])).toBe(
+      'Escalation policy exhausted with nobody acknowledging. Alerted A.'
+    );
+    expect(escalationExhaustedTimelineMessage('COMPLETED', [], false)).toBe(
+      'Escalation ran out with nobody acknowledging. No team lead or owner to alert — assign this service to a team.'
+    );
+    expect(escalationExhaustedTimelineMessage('COMPLETED', [], true)).toBe(
+      "Escalation ran out with nobody acknowledging. No team lead or owner to alert — give the service's team a lead or owner."
     );
   });
 
   it('is keyed on incident and generation, by email, with its own in-app title', async () => {
-    mocks.teamFindUnique.mockResolvedValue({ teamLead: null, members: [] });
+    mocks.teamFindUnique.mockResolvedValue({
+      teamLead: { id: 'lead', name: 'Lead', status: 'ACTIVE' },
+      members: [],
+    });
 
     const alert = await planEscalationExhaustedAlert({
       incident: {
@@ -137,13 +154,122 @@ describe('the alert itself', () => {
 
     expect(mocks.planIntents).toHaveBeenCalledWith(
       expect.objectContaining({
-        recipients: ['admin-1'],
+        recipients: ['lead'],
         stepChannels: ['EMAIL'],
         eventKey: 'ESCALATION_EXHAUSTED:inc-1:7',
         generation: 7,
       })
     );
     expect(alert.notifications.inAppTitle).toBe('Escalation Exhausted');
-    expect(alert.timelineMessage).toMatch(/Alerted Org Admin\.$/);
+    expect(alert.timelineMessage).toMatch(/Alerted Lead\.$/);
+  });
+
+  it('with no team, emails nobody and tells only the active assignee in-app', async () => {
+    const incident = {
+      id: 'inc-1',
+      title: 'DB down',
+      urgency: 'HIGH' as const,
+      createdAt: new Date(),
+      service: { teamId: null },
+      assigneeId: 'owner-1',
+      assignee: { status: 'ACTIVE' },
+    };
+    const alert = await planEscalationExhaustedAlert({
+      incident,
+      generation: 3,
+      stepIndex: 1,
+      status: 'COMPLETED',
+    });
+    expect(mocks.planIntents).not.toHaveBeenCalled();
+    expect(mocks.userFindMany).not.toHaveBeenCalled();
+    expect(alert.notifications.intents).toEqual([]);
+    expect(alert.notifications.inAppUserIds).toEqual(['owner-1']);
+    expect(alert.notifications.eventKey).toBe('ESCALATION_EXHAUSTED:inc-1:3');
+    expect(alert.timelineMessage).toBe(
+      'Escalation ran out with nobody acknowledging. No team lead or owner to alert — assign this service to a team.'
+    );
+
+    const unassigned = await planEscalationExhaustedAlert({
+      incident: { ...incident, assigneeId: null, assignee: null },
+      generation: 3,
+      stepIndex: 1,
+      status: 'COMPLETED',
+    });
+    expect(unassigned.notifications.inAppUserIds).toEqual([]);
+  });
+});
+
+describe('whether the run paged anyone', () => {
+  it('counts only NOTIFIED attempts of this generation as a page', async () => {
+    mocks.attemptFindFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ stepIndex: 0 });
+    await expect(escalationRunPaged('inc-1', 4)).resolves.toBe(false);
+    await expect(escalationRunPaged('inc-1', 4)).resolves.toBe(true);
+    expect(mocks.attemptFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { incidentId: 'inc-1', generation: 4, outcome: 'NOTIFIED' },
+      })
+    );
+  });
+
+  it('does not count steps that only skipped on their conditions as a try', async () => {
+    mocks.attemptFindFirst.mockResolvedValue(null);
+    await expect(escalationRunTriedToPage('inc-1', 4)).resolves.toBe(false);
+    expect(mocks.attemptFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          incidentId: 'inc-1',
+          generation: 4,
+          OR: [{ skipReason: null }, { skipReason: { not: 'CONDITIONS_NOT_MATCHED' } }],
+        }),
+      })
+    );
+  });
+});
+
+describe('one email per person per run', () => {
+  it("collapses a lead's repeating personal rule steps into one immediate email", async () => {
+    mocks.teamFindUnique.mockResolvedValue({
+      teamLead: { id: 'lead', name: 'Lead', status: 'ACTIVE' },
+      members: [{ user: { id: 'lead', name: 'Lead' } }],
+    });
+    const intent = (delay: number) => ({
+      notificationId: `n-${delay}`,
+      userId: 'lead',
+      channel: 'EMAIL',
+      recipientAddress: 'lead@example.com',
+      ...(delay > 0
+        ? {
+            eventKey: `ESCALATION_EXHAUSTED:inc-1:7:rule:EMAIL:${delay}`,
+            scheduledAt: new Date(),
+            ruleDelayMinutes: delay,
+          }
+        : {}),
+    });
+    mocks.planIntents.mockImplementation(async input => ({
+      eventKey: input.eventKey,
+      intents: [intent(0), intent(1)],
+    }));
+
+    const alert = await planEscalationExhaustedAlert({
+      incident: {
+        id: 'inc-1',
+        title: 'DB down',
+        urgency: 'HIGH',
+        createdAt: new Date(),
+        service: { teamId: 'team-1' },
+      },
+      generation: 7,
+      stepIndex: 2,
+      status: 'COMPLETED',
+    });
+
+    expect(alert.notifications.intents).toEqual([
+      {
+        notificationId: 'n-0',
+        userId: 'lead',
+        channel: 'EMAIL',
+        recipientAddress: 'lead@example.com',
+      },
+    ]);
   });
 });

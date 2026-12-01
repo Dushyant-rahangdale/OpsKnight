@@ -14,7 +14,11 @@ import {
   type EscalationTargetResolution,
 } from './target-resolution';
 import { planEscalationStep, type EscalationPlan } from './planner';
-import { planEscalationExhaustedAlert } from './exhausted-alert';
+import {
+  escalationRunPaged,
+  escalationRunTriedToPage,
+  planEscalationExhaustedAlert,
+} from './exhausted-alert';
 import { privateIncidentNonReaders } from './responder-page';
 import { escalationAttemptForStep } from './step-attempts';
 import { escalationDueAt, escalationPolicyExhausted } from './state';
@@ -163,14 +167,40 @@ export async function executeEscalation(
   }
 
   if (escalationPolicyExhausted(currentStepIndex, policySteps.length)) {
+    // The last level's acknowledgement window is still open: nothing to decide yet.
+    if (incident.nextEscalationAt && incident.nextEscalationAt.getTime() > Date.now()) {
+      return {
+        outcome: 'STEP_SCHEDULED',
+        escalated: false,
+        reason: 'Waiting for acknowledgement',
+        nextEscalationAt: incident.nextEscalationAt,
+      };
+    }
+    // Still OPEN and in this generation after the window (the finalize below is fenced on both):
+    // the team lead hears about it, but only if a page actually went out in this run.
+    const alert =
+      incident.status === 'OPEN' &&
+      incident.escalationStatus === 'ESCALATING' &&
+      (await escalationRunPaged(incidentId, generation))
+        ? await planEscalationExhaustedAlert({
+            incident,
+            generation,
+            stepIndex: currentStepIndex,
+            status: 'COMPLETED',
+          })
+        : undefined;
     const finalized = await finalizeEscalationExecution({
       incidentId,
       expectedGeneration: generation,
       expectedStep: currentStepIndex,
       status: 'COMPLETED',
-      timelineMessage: `Escalation policy exhausted: all ${policySteps.length} step(s) completed without acknowledgment.`,
+      timelineMessage:
+        alert?.timelineMessage ??
+        `Escalation policy exhausted: all ${policySteps.length} step(s) completed without acknowledgment.`,
+      alert: alert?.notifications,
     });
     if (!finalized) return supersededEscalationResult();
+    if (alert) await deliverEscalationNotificationIntents(alert.notifications);
     return { outcome: 'COMPLETED', escalated: false, reason: 'All escalation steps exhausted' };
   }
 
@@ -389,15 +419,19 @@ export async function executeEscalation(
       });
     }
 
-    const terminalStatus = plan.nextState.status;
+    // A run that paged someone waits out its last level instead of ending here (see above); only a
+    // run that could reach nobody ends now. One whose steps were all skipped by their conditions
+    // (a low-urgency incident left for triage) failed by design and alerts nobody.
     const exhaustedAlert =
-      incident.status === 'OPEN' && (terminalStatus === 'COMPLETED' || terminalStatus === 'FAILED')
+      incident.status === 'OPEN' &&
+      plan.nextState.status === 'FAILED' &&
+      (applicable || (await escalationRunTriedToPage(incidentId, generation)))
         ? // Best effort: failing to plan the leads' alert must never hold back the step itself.
           await planEscalationExhaustedAlert({
             incident,
             generation,
             stepIndex: currentStepIndex,
-            status: terminalStatus,
+            status: 'FAILED',
           }).catch(error => {
             logger.warn('escalation.exhausted_alert.plan_failed', {
               incidentId,
@@ -461,7 +495,8 @@ export async function executeEscalation(
         targetCount: recipients.length,
         stepIndex: currentStepIndex,
         notifications,
-        nextStepScheduled: plan.nextJob !== null,
+        // The job that ends the final level's acknowledgement window is not a next step.
+        nextStepScheduled: plan.nextJob !== null && plan.nextJob.stepIndex < policySteps.length,
         ...(plan.nextState.nextEscalationAt
           ? { nextEscalationAt: plan.nextState.nextEscalationAt }
           : {}),

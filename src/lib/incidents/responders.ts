@@ -400,6 +400,14 @@ export function describeEscalation(input: RespondersInput): EscalationView {
       incident.nextEscalationAt && incident.nextEscalationAt > now
         ? `in ${formatDurationShort(now, incident.nextEscalationAt)}`
         : 'due now';
+    // Every level paged: the run is waiting out the last level's acknowledgement window.
+    if (stepCount > 0 && step >= stepCount)
+      return {
+        tone: 'elevated',
+        label: 'All levels paged — awaiting acknowledgement',
+        progress,
+        next: `Final acknowledgement check ${when}`,
+      };
     return {
       tone: 'elevated',
       label: 'Escalating',

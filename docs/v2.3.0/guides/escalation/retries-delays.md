@@ -51,7 +51,15 @@ On the policy page, **Repeat policy** (0 to 9, default 0) restarts the policy at
 - Reopening the incident, or switching its policy, starts the repeat count again.
 - The escalation preview shows how many repeats are left ("Level 2 of 3 (Payments), 1 repeat left"; `repeatsRemaining` in the API).
 
-When the last repeat finishes and the incident is still open, or escalation fails to reach anyone, OpsKnight alerts the service team's lead, owners and admins once for that run (in the app and by email; the workspace admins when the service has no team) and records who was alerted on the timeline.
+## When nobody acknowledges
+
+After the last level of the last repeat pages, the run is not over yet: it waits out that level's acknowledgement window, which is the last level's own delay, or 5 minutes when that delay is shorter. The timeline reads "Final escalation level reached. Waiting for acknowledgement until …".
+
+- If the incident is still open and nobody acknowledged when the window ends, OpsKnight alerts the service team's lead, owners and admins once for that run (in the app and by email, at most 50 people) and records who was alerted on the timeline ("Escalation policy exhausted with nobody acknowledging. Alerted …"). Private incidents alert only the people who can open them.
+- The service needs a team for the email. With no team (or a team with no lead, owner or admin), nobody is emailed and workspace admins are never alerted instead: the incident's assignee gets an in-app notice, and the timeline reads "Escalation ran out with nobody acknowledging. No team lead or owner to alert — assign this service to a team."
+- Acknowledging, resolving, snoozing or suppressing the incident during the window cancels the alert. Reopening starts a new run that waits for its own window again.
+- No alert is sent for a run that paged nobody: for example a low-urgency incident whose step conditions skip it, or whose pages were all held back by quiet hours or the responder's low-urgency notification rules.
+- When escalation fails to reach anyone at all (every target resolved to nobody or is unusable), there is nothing to wait for, so the alert goes out at once.
 
 ## Verify it worked
 
