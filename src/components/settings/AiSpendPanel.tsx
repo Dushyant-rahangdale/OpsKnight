@@ -200,7 +200,7 @@ export default function AiSpendPanel({
   basePath?: string;
 }) {
   return (
-    <div className="space-y-5 py-3" id="ai-spend">
+    <div className="space-y-5 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <dl className="flex flex-wrap gap-6">
           <div>

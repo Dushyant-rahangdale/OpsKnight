@@ -494,6 +494,11 @@ export const personalDataRegistry = [
       'SquireProactiveNote',
       'SquireChannelMessage',
       'KnowledgeDocSource',
+      'AutoInvestigationPolicy',
+      'AutoInvestigationPolicyVersion',
+      'AutoInvestigationDecision',
+      'TelemetryBinding',
+      'TelemetryReadCache',
     ],
     fields: [
       'KnowledgeChunk.title',
@@ -504,6 +509,9 @@ export const personalDataRegistry = [
       'KnowledgeDocSource.url',
       'KnowledgeDocSource.tokenEncrypted',
       'KnowledgeDocSource.createdById',
+      'AutoInvestigationPolicy.updatedById',
+      'AutoInvestigationDecision.facts',
+      'TelemetryBinding.reviewedById',
     ],
     purpose: [
       'Letting the assistant cite what the organisation already learned (postmortems, resolution and incident notes, runbook steps)',
@@ -511,12 +519,13 @@ export const personalDataRegistry = [
       'Opt-in proactive briefings, stakeholder-update nudges and postmortem drafts shown on the incident page',
       'Remembering which Slack or Teams message carries a proactive update so it is edited in place (provider ids only, no message text)',
       'Searching documentation an admin connected from a Git repository or archive',
+      'Opt-in auto-investigation: which rule matched an incident (its urgency, priority, severity, source and the service and environment the alert named), the depth run and its cost, and which telemetry belongs to which service',
     ],
     classifications: ['INTERNAL', 'PERSONAL'],
     locations: ['DATABASE', 'FREE_TEXT', 'EXTERNAL_PROVIDER'],
     retention: {
       current:
-        'Off by default. The knowledge index is a secret-redacted, rebuildable copy of text from postmortems, resolution and incident notes (incident-linked chunks follow the fingerprint retention and cascade with their source) and published runbook steps (removed when the runbook is archived or unpublished); turning the index off removes every derived chunk in bounded sweeps. Confirmed service facts stay until a person removes them or the service is deleted; the approver is a foreign key cleared on user erasure. Proactive notes cascade with their incident and follow finding retention.',
+        'Off by default. The knowledge index is a secret-redacted, rebuildable copy of text from postmortems, resolution and incident notes (incident-linked chunks follow the fingerprint retention and cascade with their source) and published runbook steps (removed when the runbook is archived or unpublished); turning the index off removes every derived chunk in bounded sweeps. Confirmed service facts stay until a person removes them or the service is deleted; the approver is a foreign key cleared on user erasure. Proactive notes cascade with their incident and follow finding retention. Auto-investigation decisions (no free text: rule ids, depth, cost and the matched facts) cascade with their incident and follow finding retention; the evidence pack is a proactive note holding numbers and masked log and error templates; telemetry bindings hold only vendor service names and selectors and go with their service or connection.',
       target: 'Free-text minimization of notes copied into the index.',
     },
     discoverable: 'PARTIAL',

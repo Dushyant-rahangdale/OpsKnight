@@ -7,6 +7,7 @@ import { assertCanViewSchedule, getCurrentAuthorizationActor } from '@/lib/rbac'
 import { enabledOpsInsightAreas } from '@/lib/intelligence/ops-insights/contract';
 import { getIntelligenceSettings } from '@/lib/intelligence/settings/service';
 import { buildScheduleBlocks, getFinalScheduleBlocks } from '@/lib/oncall';
+import { layerRostersQuery, toLayerRosters } from '@/lib/schedules/layer-rosters';
 import { parsePageParam, calculatePaginationBounds } from '@/lib/pagination-parser';
 import {
   addDaysToDateKey,
@@ -92,6 +93,7 @@ async function getScheduleDetails(id: string) {
             },
             orderBy: [{ position: 'asc' }, { id: 'asc' }],
           },
+          rosters: layerRostersQuery({ name: true, avatarUrl: true, gender: true, status: true }),
         },
         orderBy: [{ priority: 'desc' }, { createdAt: 'asc' }],
       },
@@ -263,6 +265,11 @@ export default async function ScheduleDetailPage({
       startHour?: number;
       endHour?: number;
     } | null,
+    rosters: toLayerRosters(
+      layer.rosters,
+      user => ({ name: user?.name ?? '', avatarUrl: user?.avatarUrl, gender: user?.gender }),
+      user => user?.status === 'ACTIVE'
+    ),
   }));
   const layerPriorities = new Map(schedule.layers.map(layer => [layer.id, layer.priority ?? 0]));
   const scheduleBlocks = buildScheduleBlocks(

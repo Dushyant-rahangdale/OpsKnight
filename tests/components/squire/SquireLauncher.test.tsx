@@ -13,6 +13,9 @@ vi.mock('next/link', () => ({
 }));
 
 import SquireLauncher from '@/components/squire/SquireLauncher';
+import { pickDailyQuote } from '@/components/squire/squire-quotes';
+import { TimezoneProvider } from '@/contexts/TimezoneContext';
+import { EMPTY_HEALTH, STATUS_BAR_EVENT } from '@/lib/status-bar';
 
 function streamOf(events: unknown[]) {
   const encoder = new TextEncoder();
@@ -1133,6 +1136,107 @@ describe('answers that finish in the background', () => {
       expect(window.location.search).not.toContain('conversation=');
     } finally {
       window.history.replaceState(null, '', '/');
+    }
+  });
+
+  it('refreshes quick-prompts live when status-bar signals update without reload', () => {
+    const bar = document.createElement('div');
+    bar.id = 'status-bar';
+    document.body.appendChild(bar);
+    try {
+      render(
+        <SquireLauncher
+          name="Pip"
+          counts={{ assigned: 0, unacked: 0 }}
+          health={{ ...EMPTY_HEALTH, asOf: 100 }}
+        />
+      );
+      const actor = document.querySelector('.sqbar-actor')!;
+      fireEvent.pointerOver(actor);
+      expect(screen.getByRole('button', { name: 'Who is on call?' })).toBeInTheDocument();
+
+      act(() => {
+        window.dispatchEvent(
+          new CustomEvent(STATUS_BAR_EVENT, {
+            detail: {
+              counts: { assigned: 2, unacked: 1 },
+              health: { ...EMPTY_HEALTH, slaAtRisk: 1, ingestionDelayed: true, asOf: 200 },
+            },
+          })
+        );
+      });
+
+      expect(
+        screen.getByRole('button', { name: 'Which incidents have SLA at risk?' })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Why is alert ingestion delayed?' })
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'My open incidents' })).toBeInTheDocument();
+
+      act(() => {
+        window.dispatchEvent(
+          new CustomEvent(STATUS_BAR_EVENT, {
+            detail: {
+              counts: { assigned: 0, unacked: 0 },
+              health: {
+                ...EMPTY_HEALTH,
+                unassignedCritical: 2,
+                asOf: 300,
+              },
+            },
+          })
+        );
+      });
+
+      expect(screen.getByRole('button', { name: 'What is on fire?' })).toBeInTheDocument();
+    } finally {
+      bar.remove();
+    }
+  });
+
+  it("renders Today's spark inside the empty drawer when userId is provided", () => {
+    render(
+      <SquireLauncher
+        name="Pip"
+        userId="usr-daily-1"
+        counts={{ assigned: 0, unacked: 0 }}
+        health={EMPTY_HEALTH}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Ask Pip' }));
+    expect(screen.getByText(/Today's spark/i)).toBeInTheDocument();
+  });
+
+  it('rolls Today’s spark over at local midnight even with no upcoming on-call shifts', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      // 2026-12-01 00:00:00 in Asia/Kolkata (+05:30) is 2026-11-30T18:30:00Z.
+      vi.setSystemTime(Date.UTC(2026, 10, 30, 18, 29, 59, 500));
+      const dayOneQuote = pickDailyQuote('usr-midnight-1', '2026-11-30').text;
+      const dayTwoQuote = pickDailyQuote('usr-midnight-1', '2026-12-01').text;
+
+      render(
+        <TimezoneProvider initialTimeZone="Asia/Kolkata">
+          <SquireLauncher
+            name="Pip"
+            userId="usr-midnight-1"
+            shifts={[]}
+            counts={{ assigned: 0, unacked: 0 }}
+            health={EMPTY_HEALTH}
+          />
+        </TimezoneProvider>
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Ask Pip' }));
+      expect(screen.getByText(text => text.includes(dayOneQuote))).toBeInTheDocument();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+      expect(screen.getByText(text => text.includes(dayTwoQuote))).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

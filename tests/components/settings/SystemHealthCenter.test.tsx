@@ -1,6 +1,9 @@
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import SystemHealthCenter, { formatHistoryHour } from '@/components/settings/SystemHealthCenter';
+import SystemHealthCenter, {
+  attentionChecks,
+  formatHistoryHour,
+} from '@/components/settings/SystemHealthCenter';
 import type { AdminHealthReport } from '@/lib/admin-health';
 import { notify } from '@/lib/toast';
 
@@ -16,6 +19,10 @@ vi.mock('@/lib/toast', () => ({
     info: vi.fn(),
   },
 }));
+
+/** Healthy checks are compact rows; open one to see its full card. */
+const expandRow = (label: string) =>
+  fireEvent.click(screen.getByRole('button', { name: name => name.startsWith(label) }));
 
 const mockReport: AdminHealthReport = {
   generatedAt: '2026-09-02T12:00:00.000Z',
@@ -214,14 +221,16 @@ describe('SystemHealthCenter', () => {
     render(<SystemHealthCenter initialReport={mockReport} />);
 
     expect(screen.getByRole('heading', { name: 'System Health Center' })).toBeInTheDocument();
-    expect(screen.getByText('Operational with warnings')).toBeInTheDocument();
+    expect(screen.getAllByText('Needs Attention').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('24-Hour Recorded Signal Trend')).toBeInTheDocument();
     expect(screen.getByText('• 92.5% Signal Score')).toBeInTheDocument();
     expect(screen.getByText(/not an uptime SLO/i)).toBeInTheDocument();
     expect(screen.getByText('24 hours ago')).toBeInTheDocument();
     expect(screen.getByText('12 hours ago')).toBeInTheDocument();
     expect(screen.getByText('Now')).toBeInTheDocument();
-    expect(screen.getAllByText('13').length).toBeGreaterThanOrEqual(1); // Total signals
+    // Three checks need attention; ten of thirteen pass.
+    expect(screen.getAllByText('10 of 13').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole('heading', { name: /needs attention/i })).toHaveTextContent('3 checks');
   });
 
   it('calculates dynamic uptime percentage and displays sample status in ribbon', () => {
@@ -290,15 +299,16 @@ describe('SystemHealthCenter', () => {
   it('renders visual telemetry gauges, latency pills, and queue distribution bars', () => {
     render(<SystemHealthCenter initialReport={mockReport} />);
 
-    // Latency pills
+    // One row opens at a time.
+    expandRow('PostgreSQL Database');
     expect(screen.getByText('12ms')).toBeInTheDocument();
+    expandRow('SLA query performance');
     expect(screen.getByText('p95 1h: 180ms')).toBeInTheDocument();
-
-    // Pool utilization gauge
+    expandRow('Database capacity');
     expect(screen.getByText('Pool Utilization')).toBeInTheDocument();
     expect(screen.getByText('15 / 100 (15%)')).toBeInTheDocument();
 
-    // Queue distribution gauge
+    // Failing jobs are already a full card in the attention section.
     expect(screen.getByText('Queue Distribution')).toBeInTheDocument();
     expect(screen.getByText('Pending: 12')).toBeInTheDocument();
   });
@@ -316,6 +326,7 @@ describe('SystemHealthCenter', () => {
 
   it('opens technical diagnostics inspector modal on Inspect click', () => {
     render(<SystemHealthCenter initialReport={mockReport} />);
+    expandRow('PostgreSQL Database');
 
     const inspectBtn = screen.getByRole('button', { name: /inspect postgresql database/i });
     fireEvent.click(inspectBtn);
@@ -324,48 +335,114 @@ describe('SystemHealthCenter', () => {
     expect(screen.getByText(/Diagnostic Facts/)).toBeInTheDocument();
   });
 
-  it('filters check cards by category when clicking a DetailTabs tab', () => {
+  it('shows failing checks as full cards first and every check as a row grouped by area', () => {
     render(<SystemHealthCenter initialReport={mockReport} />);
 
-    const dbTab = screen.getByRole('tab', { name: /database/i });
-    fireEvent.pointerDown(dbTab, { button: 0 });
-    fireEvent.click(dbTab);
-    fireEvent.keyDown(dbTab, { key: 'Enter' });
+    const attention = screen.getByRole('region', { name: /needs attention/i });
+    expect(attention).toHaveTextContent('Background jobs');
+    expect(attention).toHaveTextContent('Scheduler and workers');
+    expect(attention).not.toHaveTextContent('PostgreSQL Database');
 
-    expect(screen.getByText('PostgreSQL Database')).toBeInTheDocument();
-    expect(screen.getByText('Database capacity')).toBeInTheDocument();
-    expect(screen.getAllByText('Database migrations').length).toBeGreaterThanOrEqual(1);
-
-    // It remains once in the global priority brief, but its diagnostic card is filtered out.
-    expect(screen.getAllByText('Scheduler and workers')).toHaveLength(1);
-    expect(screen.queryByText('Encryption configuration')).not.toBeInTheDocument();
+    const all = screen.getByRole('region', { name: /all checks/i });
+    expect(all).toHaveTextContent('Database & Storage');
+    expect(all).toHaveTextContent('Encryption configuration');
+    // A healthy row stays compact until opened.
+    expect(screen.queryByText('Pool Utilization')).not.toBeInTheDocument();
+    expandRow('Database capacity');
+    expect(screen.getByText('Pool Utilization')).toBeInTheDocument();
   });
 
-  it('filters to only attention-required cards when toggling Needs Attention Only', () => {
-    render(<SystemHealthCenter initialReport={mockReport} />);
-
-    const attentionToggle = screen.getByRole('button', { name: /needs attention only/i });
-    fireEvent.click(attentionToggle);
-
-    expect(screen.getAllByText('Scheduler and workers').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('Background jobs').length).toBeGreaterThanOrEqual(1);
-    expect(screen.queryByText('PostgreSQL Database')).not.toBeInTheDocument();
+  it('puts required missing evidence in attention, but not optional or no-data checks', () => {
+    const checks = mockReport.checks.map(check =>
+      check.id === 'sla-performance'
+        ? { ...check, status: 'unknown' as const }
+        : check.id === 'version'
+          ? { ...check, status: 'unknown' as const, required: false }
+          : check
+    );
+    const ids = attentionChecks(checks).map(check => check.id);
+    expect(ids).toContain('sla-performance');
+    expect(ids).not.toContain('version');
+    // Worst first.
+    expect(ids[0]).toBe('jobs');
   });
 
-  it('includes unknown evidence in the attention filter', () => {
+  it('keeps the ingestion controls reachable when ingestion was not checked', () => {
+    const checks = [
+      ...mockReport.checks,
+      {
+        id: 'ingestion',
+        label: 'Event ingestion',
+        category: 'alerting' as const,
+        status: 'unknown' as const,
+        blockedBy: 'database',
+        summary: 'Not checked: PostgreSQL is unavailable.',
+        details: [],
+      },
+    ];
+    render(
+      <SystemHealthCenter
+        initialReport={{ ...mockReport, checks }}
+        ingestionDetails={<p>Ingestion queue controls</p>}
+      />
+    );
+
+    expect(screen.queryByText('Ingestion queue controls')).not.toBeInTheDocument();
+    expandRow('Event ingestion');
+    expect(screen.getByText('Ingestion queue controls')).toBeInTheDocument();
+  });
+
+  it('mounts the ingestion controls once when ingestion needs attention', () => {
+    const checks = [
+      ...mockReport.checks,
+      {
+        id: 'ingestion',
+        label: 'Event ingestion',
+        category: 'alerting' as const,
+        status: 'unhealthy' as const,
+        summary: '2 accepted event(s) failed permanently.',
+        details: [],
+      },
+    ];
+    render(
+      <SystemHealthCenter
+        initialReport={{ ...mockReport, checks }}
+        ingestionDetails={<p>Ingestion queue controls</p>}
+      />
+    );
+
+    expect(screen.getAllByText('Ingestion queue controls')).toHaveLength(1);
+    expandRow('Event ingestion');
+    expect(screen.getAllByText('Ingestion queue controls')).toHaveLength(1);
+  });
+
+  it('collapses checks skipped because PostgreSQL is down into one line', () => {
     render(
       <SystemHealthCenter
         initialReport={{
           ...mockReport,
+          overall: 'unhealthy',
           checks: mockReport.checks.map(check =>
-            check.id === 'sla-performance' ? { ...check, status: 'unknown' as const } : check
+            check.id === 'database'
+              ? { ...check, status: 'unhealthy' as const, summary: 'PostgreSQL is unavailable.' }
+              : check.category === 'database' || check.category === 'workers'
+                ? {
+                    ...check,
+                    status: 'unknown' as const,
+                    blockedBy: 'database',
+                    summary: 'Not checked: PostgreSQL is unavailable.',
+                    telemetry: undefined,
+                  }
+                : check
           ),
         }}
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /needs attention only/i }));
-    expect(screen.getAllByText('SLA query performance').length).toBeGreaterThanOrEqual(1);
+    const attention = screen.getByRole('region', { name: /needs attention/i });
+    expect(attention).toHaveTextContent('1 check · 6 not checked');
+    expect(attention).toHaveTextContent('6 checks not run until PostgreSQL Database recovers');
+    expect(screen.getAllByText('Not checked').length).toBe(6);
   });
 
   it('re-runs diagnostics when clicking the Re-run Diagnostics button', async () => {
@@ -386,6 +463,71 @@ describe('SystemHealthCenter', () => {
     await waitFor(() => {
       expect(refreshAdminHealthAction).toHaveBeenCalledTimes(1);
     });
+    expect(refreshAdminHealthAction).toHaveBeenCalledWith({ live: false });
+  });
+
+  it('applies the fresh report and says so when a re-tested check is missing from it', async () => {
+    const { refreshSingleHealthCheckAction } = await import('@/app/(app)/settings/system/actions');
+    vi.mocked(refreshSingleHealthCheckAction).mockResolvedValue({
+      check: null,
+      report: {
+        ...mockReport,
+        overall: 'unhealthy',
+        checks: mockReport.checks.filter(check => check.id !== 'database-capacity'),
+      },
+    });
+
+    render(<SystemHealthCenter initialReport={mockReport} />);
+    expandRow('Database capacity');
+    fireEvent.click(screen.getByRole('button', { name: /re-test database capacity/i }));
+
+    await waitFor(() => {
+      expect(notify.error).toHaveBeenCalledWith(
+        expect.stringContaining('not part of the latest run')
+      );
+      expect(screen.queryByText('Database capacity')).not.toBeInTheDocument();
+    });
+  });
+
+  it('switches to the 7-day view and lists what was not passing for a selected bar', () => {
+    render(
+      <SystemHealthCenter
+        initialReport={{
+          ...mockReport,
+          history7d: Array.from({ length: 7 }, (_, day) => ({
+            timestamp: new Date(Date.UTC(2026, 8, day + 1)).toISOString(),
+            hourLabel: `2026-09-0${day + 1}`,
+            status: day === 3 ? ('unhealthy' as const) : ('healthy' as const),
+            scorePercent: day === 3 ? 60 : 100,
+            reason:
+              day === 3 ? 'Not passing: Scheduler and workers' : 'All recorded checks passing',
+            issues: day === 3 ? ['scheduler'] : [],
+          })),
+        }}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '7d' }));
+    expect(screen.getByText('7-Day Recorded Signal Trend')).toBeInTheDocument();
+
+    // The bar's accessible name is "<period>: <status>"; table rows read differently.
+    fireEvent.click(screen.getByRole('button', { name: /: Action Required$/ }));
+    expect(screen.getAllByText('Not passing: Scheduler and workers').length).toBeGreaterThanOrEqual(
+      1
+    );
+    expect(
+      screen.getAllByRole('listitem').some(item => item.textContent === 'Scheduler and workers')
+    ).toBe(true);
+  });
+
+  it('reports a failed clipboard copy instead of claiming success', async () => {
+    vi.mocked(navigator.clipboard.writeText).mockRejectedValueOnce(new Error('denied'));
+    render(<SystemHealthCenter initialReport={mockReport} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /copy command/i }));
+
+    await waitFor(() => expect(notify.error).toHaveBeenCalled());
+    expect(notify.success).not.toHaveBeenCalled();
   });
 
   it('keeps the last successful report visible and explains refresh failures', async () => {
@@ -426,6 +568,8 @@ describe('SystemHealthCenter', () => {
         await vi.advanceTimersByTimeAsync(30_000);
       });
       expect(refreshAdminHealthAction).toHaveBeenCalledTimes(1);
+      // Live ticks use the shared server cache instead of forcing a full re-collection.
+      expect(refreshAdminHealthAction).toHaveBeenCalledWith({ live: true });
     }
 
     it('stays quiet when the status did not change', async () => {
@@ -461,13 +605,14 @@ describe('SystemHealthCenter', () => {
     });
 
     render(<SystemHealthCenter initialReport={mockReport} />);
+    expandRow('PostgreSQL Database');
 
     const retestBtn = screen.getByRole('button', { name: /re-test postgresql database/i });
     fireEvent.click(retestBtn);
 
     await waitFor(() => {
       expect(refreshSingleHealthCheckAction).toHaveBeenCalledWith('database');
-      expect(screen.getByText('PostgreSQL responded in 8 ms.')).toBeInTheDocument();
+      expect(screen.getAllByText('PostgreSQL responded in 8 ms.').length).toBeGreaterThanOrEqual(1);
     });
   });
 });

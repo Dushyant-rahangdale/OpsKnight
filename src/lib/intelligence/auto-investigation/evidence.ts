@@ -1,0 +1,1080 @@
+import 'server-only';
+import { createHash } from 'node:crypto';
+import { z } from 'zod/v4';
+import type { Prisma } from '@prisma/client';
+import prisma from '@/lib/prisma';
+import { logger } from '@/lib/logger';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { maskVolatileText } from '@/lib/alerts/text';
+import { CONNECTOR_ADAPTERS, type ConnectorAdapter } from '../connectors/adapters';
+import { CONNECTOR_BOUNDS, KIND_LABELS, type ObservabilityKind } from '../connectors/contract';
+import { ConnectorError, type ConnectorFetch } from '../connectors/http';
+import type { TimeWindow } from '../connectors/normalize';
+import { contextFor, loadConnectionForLane } from '../connectors/service';
+import {
+  AUTO_INVESTIGATION_LIMITS,
+  EVIDENCE_SIGNALS,
+  type AlertSource,
+  type EvidenceSignal,
+} from './contract';
+import {
+  DEFAULT_RECIPES,
+  ENTITY_NAME,
+  recipeListSchema,
+  renderRecipe,
+  SELECTOR_NAME,
+  selectorSchema,
+  SOURCE_CONNECTION_KINDS,
+  type Recipe,
+  type TelemetrySelector,
+} from './recipes';
+
+/**
+ * The Telemetry Evidence Pack: fixed recipes run against the telemetry bound to the incident's service, with no
+ * model involved. Runs in the intelligence lane only, after paging, bounded in calls (per-connection rate limit,
+ * concurrency, the connection's own timeout and 2 MB cap) and in size. What could not be read is reported as a
+ * gap, never guessed. The result is stored as the incident's EVIDENCE proactive note.
+ */
+
+const text = (max: number) => z.string().max(max);
+export const evidenceSectionSchema = z
+  .object({
+    recipeId: text(40),
+    signal: z.enum(EVIDENCE_SIGNALS),
+    label: text(120),
+    /** null for sections built from OpsKnight's own data (changes, the alert payload). */
+    connection: z
+      .object({ id: text(64), name: text(64), kind: text(32) })
+      .strict()
+      .nullable(),
+    binding: z.enum(['MANUAL', 'DISCOVERED', 'IMPORTED', 'INFERRED', 'BUILT_IN']),
+    status: z.enum(['ok', 'empty', 'error', 'skipped']),
+    reason: text(80).optional(),
+    metric: z
+      .object({
+        mean: z.number().nullable(),
+        last: z.number().nullable(),
+        max: z.number().nullable(),
+        baselineMean: z.number().nullable().optional(),
+        deltaPct: z.number().nullable().optional(),
+        /** Mean before the incident opened, the change since, and that change in pre-onset MAD units. */
+        preMean: z.number().nullable().optional(),
+        onsetDeltaPct: z.number().nullable().optional(),
+        anomalyScore: z.number().nullable().optional(),
+      })
+      .strict()
+      .optional(),
+    /** Compact, numeric-first text; log and error text is masked and short. */
+    summary: text(AUTO_INVESTIGATION_LIMITS.sectionChars),
+    link: text(500).optional(),
+    /** PERSONAL for log, error and trace text; INTERNAL for numbers, topology and changes. */
+    dataClass: z.enum(['INTERNAL', 'PERSONAL']).optional(),
+  })
+  .strict();
+export type EvidenceSection = z.infer<typeof evidenceSectionSchema>;
+
+export const GAP_REASONS = [
+  'NO_BINDING',
+  'UNRESOLVED',
+  'CONNECTION_DISABLED',
+  'NOT_ALLOWED',
+  'RATE_LIMITED',
+  'ERROR',
+  'UNSUPPORTED',
+] as const;
+
+export const evidencePackSchema = z
+  .object({
+    v: z.literal(1),
+    generatedAt: z.iso.datetime(),
+    window: z.object({ start: z.iso.datetime(), end: z.iso.datetime() }).strict(),
+    baselineWindow: z
+      .object({ start: z.iso.datetime(), end: z.iso.datetime() })
+      .strict()
+      .nullable(),
+    resolution: z
+      .object({
+        service: text(128).nullable(),
+        env: text(128).nullable(),
+        entity: text(512).nullable(),
+        source: text(32).nullable(),
+      })
+      .strict(),
+    sections: z.array(evidenceSectionSchema).max(40),
+    missing: z.array(z.object({ reason: z.enum(GAP_REASONS), detail: text(200) }).strict()).max(40),
+    /** Hash of the numeric evidence: two packs with the same digest say the same thing. */
+    digest: text(64),
+  })
+  .strict();
+export type EvidencePack = z.infer<typeof evidencePackSchema>;
+
+export interface EvidenceRequest {
+  incidentId: string;
+  serviceId: string;
+  teamId: string | null;
+  openedAt: Date;
+  now: Date;
+  resolution: {
+    service: string | null;
+    env: string | null;
+    entity: string | null;
+    source: AlertSource | null;
+  };
+  options: { signals: readonly EvidenceSignal[]; lookbackMinutes: number; baseline: boolean };
+  /** The lead alert's stored payload (Uptime Kuma checks read their state from it, no network). */
+  leadAlert?: { payload: unknown } | null;
+  signal?: AbortSignal;
+  /** Unreviewed suggestions at or above this confidence are used (workspace setting). */
+  autoUseSuggestionsAbove?: number;
+}
+
+export interface EvidenceDependencies {
+  fetch?: ConnectorFetch;
+  adapters?: Readonly<Partial<Record<ObservabilityKind, ConnectorAdapter>>>;
+  /** Per-connection admission; defaults to the shared limiter (30 reads a minute per connection). */
+  admit?: (connectionId: string) => Promise<boolean>;
+}
+
+/** Reads per connection per minute across every incident and instance (Datadog spans: 50/min per org). */
+export const CONNECTION_READS_PER_MINUTE = 30;
+const CONCURRENCY = 4;
+const MAX_BINDINGS = 6;
+const BASELINE_OFFSET_MS = 7 * 24 * 3_600_000;
+const CACHE_TTL_MS = 60_000;
+const CACHE_MAX = 500;
+
+// In process: one read in flight per key (singleflight). Across instances: TelemetryReadCache rows, so incidents on
+// one service handled by different lane workers still read a vendor once per minute bucket.
+const cache = new Map<string, { at: number; value: Promise<unknown> }>();
+const cacheId = (key: string) => createHash('sha256').update(key).digest('hex');
+
+async function sharedRead<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const id = cacheId(key);
+  const hit = await prisma.telemetryReadCache
+    .findFirst({ where: { key: id, expiresAt: { gt: new Date() } }, select: { value: true } })
+    .catch(() => null);
+  if (hit) return hit.value as T;
+  const value = await load();
+  const expiresAt = new Date(Date.now() + CACHE_TTL_MS);
+  await prisma.telemetryReadCache
+    .upsert({
+      where: { key: id },
+      create: { key: id, value: value as Prisma.InputJsonValue, expiresAt },
+      update: { value: value as Prisma.InputJsonValue, expiresAt },
+    })
+    .catch(() => undefined);
+  return value;
+}
+
+function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const now = Date.now();
+  const hit = cache.get(key);
+  if (hit && now - hit.at < CACHE_TTL_MS) return hit.value as Promise<T>;
+  if (cache.size >= CACHE_MAX)
+    for (const [entry, value] of cache) if (now - value.at >= CACHE_TTL_MS) cache.delete(entry);
+  if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
+  const value = sharedRead(key, load);
+  cache.set(key, { at: now, value });
+  // A failed read is not cached: the next incident tries again.
+  value.catch(() => cache.delete(key));
+  return value;
+}
+
+/** Tests only. */
+export async function resetEvidenceCache(): Promise<void> {
+  cache.clear();
+  await prisma.telemetryReadCache.deleteMany().catch(() => undefined);
+}
+
+const backoffKey = (connectionId: string) => `telemetry:${connectionId}`;
+/** A vendor said slow down (429) or did not answer: every instance leaves it alone for a while. */
+const BACKOFF_MS = { rateLimited: 60_000, failing: 120_000 } as const;
+
+const bucket = (at: Date) => Math.floor(at.getTime() / 60_000);
+const round = (value: number | null | undefined) =>
+  typeof value === 'number' && Number.isFinite(value) ? Number(value.toPrecision(4)) : null;
+const num = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;
+const clip = (value: unknown, max: number) =>
+  (typeof value === 'string' ? value : JSON.stringify(value ?? ''))
+    .replace(/\s+/g, ' ')
+    .slice(0, max);
+
+interface Binding {
+  id: string | null;
+  connectionId: string;
+  source: EvidenceSection['binding'];
+  selector: TelemetrySelector;
+  recipes: Recipe[] | null;
+}
+
+/** Explicit bindings first (exact environment before "any"), else connections the alert's source implies. */
+async function resolveBindings(request: EvidenceRequest): Promise<Binding[]> {
+  const rows = await prisma.telemetryBinding.findMany({
+    where: {
+      serviceId: request.serviceId,
+      enabled: true,
+      environment: { in: request.resolution.env ? [request.resolution.env, ''] : [''] },
+      // A discovered binding is a suggestion until someone reviews it, unless confident enough to auto-use.
+      OR: [
+        { source: { not: 'DISCOVERED' } },
+        { reviewedAt: { not: null } },
+        ...(request.autoUseSuggestionsAbove !== undefined
+          ? [{ confidence: { gte: request.autoUseSuggestionsAbove } }]
+          : []),
+      ],
+    },
+    orderBy: [{ environment: 'desc' }, { createdAt: 'asc' }],
+    take: MAX_BINDINGS * 2,
+    select: {
+      id: true,
+      connectionId: true,
+      source: true,
+      selector: true,
+      recipes: true,
+      environment: true,
+    },
+  });
+  const seen = new Set<string>();
+  const explicit: Binding[] = [];
+  for (const row of rows) {
+    if (seen.has(row.connectionId)) continue;
+    seen.add(row.connectionId);
+    const selector = selectorSchema.safeParse(row.selector);
+    const recipes = row.recipes ? recipeListSchema.safeParse(row.recipes) : null;
+    explicit.push({
+      id: row.id,
+      connectionId: row.connectionId,
+      source: row.source as Binding['source'],
+      selector: selector.success ? selector.data : {},
+      recipes: recipes?.success ? recipes.data : null,
+    });
+  }
+  if (explicit.length) return explicit.slice(0, MAX_BINDINGS);
+  const kinds = request.resolution.source
+    ? (SOURCE_CONNECTION_KINDS[request.resolution.source] ?? [])
+    : [];
+  if (!kinds.length || !request.resolution.service) return [];
+  const inferred = await prisma.observabilityConnection.findMany({
+    where: {
+      enabled: true,
+      kind: { in: [...kinds] },
+      OR: [
+        { allowedTeamIds: { isEmpty: true } },
+        ...(request.teamId ? [{ allowedTeamIds: { has: request.teamId } }] : []),
+      ],
+    },
+    orderBy: { name: 'asc' },
+    take: 2,
+    select: { id: true },
+  });
+  return inferred.map(row => ({
+    id: null,
+    connectionId: row.id,
+    source: 'INFERRED' as const,
+    selector: {},
+    recipes: null,
+  }));
+}
+
+type Gap = EvidencePack['missing'][number];
+
+interface MetricStats {
+  mean: number | null;
+  last: number | null;
+  max: number | null;
+  series: number;
+  preMean: number | null;
+  onsetDeltaPct: number | null;
+  anomalyScore: number | null;
+}
+
+const median = (values: number[]) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  // eslint-disable-next-line security/detect-object-injection -- numeric indexes within the sorted array
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+};
+
+/**
+ * One metric read reduced to numbers. With raw points (adapters that expose `series`), it also compares the
+ * minutes before the incident opened with the minutes since (onset delta) and scores the change against the
+ * pre-onset spread (median absolute deviation, as metric-anomaly does): an anomaly score above ~3 is unusual.
+ */
+export async function readMetric(
+  adapter: ConnectorAdapter,
+  context: ReturnType<typeof contextFor>,
+  query: string,
+  window: TimeWindow,
+  cacheKey: string,
+  openedAt: Date
+): Promise<MetricStats | null> {
+  if (adapter.series) {
+    const raw = await cached(`${cacheKey}|raw`, () => adapter.series!(context, { query, window }));
+    const series = raw.slice(0, 8).filter(entry => entry.points.length);
+    if (!series.length) return null;
+    const points = series.flatMap(entry => entry.points);
+    const values = points.map(([, value]) => value);
+    const means = series.map(
+      entry => entry.points.reduce((sum, [, v]) => sum + v, 0) / entry.points.length
+    );
+    const onset = openedAt.getTime();
+    const pre = points.filter(([at]) => at < onset).map(([, value]) => value);
+    const post = points.filter(([at]) => at >= onset).map(([, value]) => value);
+    const preMean = pre.length ? pre.reduce((a, b) => a + b, 0) / pre.length : null;
+    const postMean = post.length ? post.reduce((a, b) => a + b, 0) / post.length : null;
+    let anomalyScore: number | null = null;
+    if (pre.length >= 3 && postMean !== null) {
+      const center = median(pre);
+      const mad = median(pre.map(value => Math.abs(value - center))) * 1.4826;
+      anomalyScore = mad > 0 ? round((postMean - center) / mad) : null;
+    }
+    const firstPoints = series[0].points;
+    return {
+      mean: round(means.reduce((a, b) => a + b, 0) / means.length),
+      last: round(firstPoints[firstPoints.length - 1]?.[1]),
+      max: round(Math.max(...values)),
+      series: series.length,
+      preMean: round(preMean),
+      onsetDeltaPct:
+        preMean !== null && postMean !== null && preMean !== 0
+          ? round(((postMean - preMean) / Math.abs(preMean)) * 100)
+          : null,
+      anomalyScore,
+    };
+  }
+  const summary = await cached(cacheKey, () => adapter.metrics!(context, { query, window }));
+  if (!summary.series.length) return null;
+  const max = Math.max(...summary.series.map(s => s.max ?? Number.NEGATIVE_INFINITY));
+  return {
+    mean: round(summary.series.reduce((sum, s) => sum + (s.mean ?? 0), 0) / summary.series.length),
+    last: round(summary.series[0]?.last),
+    max: Number.isFinite(max) ? round(max) : null,
+    series: summary.series.length,
+    preMean: null,
+    onsetDeltaPct: null,
+    anomalyScore: null,
+  };
+}
+
+/** Where a person can see the same data in the vendor's own UI (only for an http(s) address). */
+function deepLink(
+  connection: { kind: ObservabilityKind; baseUrl: string; org: string | null },
+  recipe: Recipe,
+  query: string,
+  service: string | null
+): string | undefined {
+  let base: URL;
+  try {
+    base = new URL(connection.baseUrl);
+  } catch {
+    return undefined;
+  }
+  if (base.protocol !== 'https:' && base.protocol !== 'http:') return undefined;
+  const root = base.origin;
+  const q = encodeURIComponent(query);
+  switch (connection.kind) {
+    case 'DATADOG': {
+      const app = root.replace('://api.', '://app.');
+      if (recipe.capability === 'logs') return `${app}/logs?query=${q}`;
+      if (recipe.capability === 'traces') return `${app}/apm/traces?query=${q}`;
+      return service
+        ? `${app}/apm/services/${encodeURIComponent(service)}`
+        : `${app}/metric/explorer`;
+    }
+    case 'PROMETHEUS':
+      return `${root}/graph?g0.expr=${q}&g0.tab=0`;
+    case 'GRAFANA':
+    case 'LOKI':
+    case 'TEMPO':
+      return `${root}/explore`;
+    case 'SENTRY':
+      return connection.org
+        ? `${root}/organizations/${encodeURIComponent(connection.org)}/issues/?query=${q}`
+        : undefined;
+    case 'NEW_RELIC':
+      return 'https://one.newrelic.com/data-exploration';
+    default:
+      return undefined;
+  }
+}
+
+/** Log lines and error text can name people; metrics, KPIs, topology and changes are operational data. */
+const SECTION_DATA_CLASS = (capability: string) =>
+  capability === 'logs' ||
+  capability === 'errors' ||
+  capability === 'traces' ||
+  capability === 'mcp'
+    ? ('PERSONAL' as const)
+    : ('INTERNAL' as const);
+
+async function runRecipe(
+  recipe: Recipe,
+  binding: Binding,
+  connection: Awaited<ReturnType<typeof loadConnectionForLane>> & object,
+  request: EvidenceRequest,
+  windows: { current: TimeWindow; baseline: TimeWindow | null },
+  deps: EvidenceDependencies,
+  broken: Set<string>
+): Promise<{ section: EvidenceSection; gap?: Gap }> {
+  const kind = connection.connection.kind;
+  // eslint-disable-next-line security/detect-object-injection -- kind is a member of the closed union
+  const adapter = (deps.adapters ?? CONNECTOR_ADAPTERS)[kind];
+  // eslint-disable-next-line security/detect-object-injection -- kind is a member of the closed union
+  const kindLabel = KIND_LABELS[kind] ?? kind;
+  const base = {
+    recipeId: recipe.id,
+    signal: recipe.signal,
+    label: `${recipe.label} (${kindLabel})`.slice(0, 120),
+    connection: {
+      id: connection.connection.id,
+      name: connection.connection.name.slice(0, 64),
+      kind,
+    },
+    binding: binding.source,
+    dataClass: SECTION_DATA_CLASS(recipe.capability),
+  };
+  const skipped = (reason: string, gapReason: Gap['reason'], detail: string) => ({
+    section: { ...base, status: 'skipped' as const, reason, summary: detail.slice(0, 200) },
+    gap: { reason: gapReason, detail: `${base.label}: ${detail}`.slice(0, 200) },
+  });
+  if (broken.has(connection.connection.id))
+    return skipped('CONNECTION_FAILING', 'ERROR', 'skipped after an earlier read failed');
+  // Alert-supplied names reach vendor queries: anything a selector could not hold is treated as missing.
+  const named = (value: string | null | undefined, pattern: RegExp) =>
+    value && pattern.test(value) ? value : null;
+  const vars = {
+    service: named(binding.selector.service ?? request.resolution.service, SELECTOR_NAME),
+    env: named(binding.selector.env ?? request.resolution.env, SELECTOR_NAME),
+    matchers: binding.selector.matchers ?? null,
+    entity: named(binding.selector.entity ?? request.resolution.entity, ENTITY_NAME),
+  };
+  let query = '';
+  if (recipe.query) {
+    const rendered = renderRecipe(recipe.query, vars);
+    if ('missing' in rendered)
+      return skipped('UNRESOLVED', 'UNRESOLVED', `needs a ${rendered.missing} value`);
+    query = rendered.query;
+  } else if (recipe.capability === 'errors' && vars.env) {
+    query = `environment:${vars.env}`;
+  }
+  const admitted = deps.admit
+    ? await deps.admit(connection.connection.id)
+    : (
+        await checkRateLimit(
+          `telemetry:connection:${connection.connection.id}`,
+          CONNECTION_READS_PER_MINUTE,
+          60_000
+        )
+      ).allowed;
+  if (!admitted)
+    return skipped('RATE_LIMITED', 'RATE_LIMITED', 'read limit reached for this minute');
+  const context = contextFor(connection.connection, { fetch: deps.fetch, signal: request.signal });
+  const link = deepLink(connection.connection, recipe, query, vars.service);
+  if (link) Object.assign(base, { link });
+  const key = (window: TimeWindow) =>
+    [
+      connection.connection.id,
+      recipe.capability,
+      recipe.view ?? '',
+      query,
+      vars.service ?? '',
+      bucket(window.start),
+      bucket(window.end),
+    ].join('|');
+  try {
+    switch (recipe.capability) {
+      case 'metrics': {
+        if (!adapter?.metrics) return skipped('UNSUPPORTED', 'UNSUPPORTED', 'no metrics read');
+        const read = (window: TimeWindow) =>
+          readMetric(adapter, context, query, window, key(window), request.openedAt);
+        const current = await read(windows.current);
+        if (!current)
+          return { section: { ...base, status: 'empty', summary: 'No data in the window.' } };
+        let baselineMean: number | null = null;
+        if (recipe.baseline && windows.baseline)
+          baselineMean = (await read(windows.baseline).catch(() => null))?.mean ?? null;
+        const { mean, last, max, preMean, onsetDeltaPct, anomalyScore } = current;
+        const deltaPct =
+          baselineMean !== null && mean !== null && baselineMean !== 0
+            ? round(((mean - baselineMean) / Math.abs(baselineMean)) * 100)
+            : null;
+        const parts = [`mean ${mean ?? 'n/a'}`, `last ${last ?? 'n/a'}`, `max ${max ?? 'n/a'}`];
+        if (baselineMean !== null)
+          parts.push(
+            `a week ago ${baselineMean}${deltaPct !== null ? ` (${deltaPct >= 0 ? '+' : ''}${deltaPct}%)` : ''}`
+          );
+        if (onsetDeltaPct !== null)
+          parts.push(`since onset ${onsetDeltaPct >= 0 ? '+' : ''}${onsetDeltaPct}% vs before`);
+        if (anomalyScore !== null) parts.push(`anomaly score ${anomalyScore}`);
+        return {
+          section: {
+            ...base,
+            status: 'ok',
+            metric: {
+              mean,
+              last,
+              max,
+              baselineMean,
+              deltaPct,
+              preMean,
+              onsetDeltaPct,
+              anomalyScore,
+            },
+            summary: `${parts.join(', ')}; ${current.series} series.`,
+          },
+        };
+      }
+      case 'logs': {
+        if (!adapter?.logs) return skipped('UNSUPPORTED', 'UNSUPPORTED', 'no logs read');
+        const logs = await cached(key(windows.current), () =>
+          adapter.logs!(context, { query, window: windows.current, limit: 50 })
+        );
+        if (!logs.matched)
+          return { section: { ...base, status: 'empty', summary: 'No matching log lines.' } };
+        // Grouped by masked template: numbers, ids and hosts collapse, so the pack holds shapes, not records.
+        const templates = new Map<string, number>();
+        for (const line of logs.lines) {
+          const template = maskVolatileText(line.text).slice(0, 140);
+          templates.set(template, (templates.get(template) ?? 0) + 1);
+        }
+        const top = [...templates.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+        return {
+          section: {
+            ...base,
+            status: 'ok',
+            summary: [
+              `${logs.matched}${logs.truncated ? '+' : ''} matching lines.`,
+              ...top.map(([template, count]) => `${count}× ${template}`),
+            ]
+              .join('\n')
+              .slice(0, AUTO_INVESTIGATION_LIMITS.sectionChars),
+          },
+        };
+      }
+      case 'traces': {
+        if (!adapter?.traces) return skipped('UNSUPPORTED', 'UNSUPPORTED', 'no traces read');
+        const traces = await cached(key(windows.current), () =>
+          adapter.traces!(context, { query, window: windows.current })
+        );
+        if (!traces.traces.length)
+          return { section: { ...base, status: 'empty', summary: 'No matching traces.' } };
+        const errors = traces.traces.reduce((sum, trace) => sum + trace.errorCount, 0);
+        const slowest = [...traces.traces].sort(
+          (a, b) => (b.durationMs ?? 0) - (a.durationMs ?? 0)
+        )[0];
+        const services = [...new Set(traces.traces.flatMap(trace => trace.services))].slice(0, 6);
+        return {
+          section: {
+            ...base,
+            status: 'ok',
+            summary: [
+              `${traces.traces.length} traces, ${errors} error spans.`,
+              slowest
+                ? `Slowest: ${clip(slowest.rootService, 60)} ${clip(slowest.rootName, 80)} ${round(slowest.durationMs)} ms.`
+                : '',
+              services.length ? `Services: ${services.map(s => clip(s, 40)).join(', ')}.` : '',
+            ]
+              .filter(Boolean)
+              .join(' '),
+          },
+        };
+      }
+      case 'errors': {
+        if (!adapter?.errors) return skipped('UNSUPPORTED', 'UNSUPPORTED', 'no error read');
+        const issues = await cached(key(windows.current), () =>
+          adapter.errors!(context, { query, window: windows.current })
+        );
+        if (!issues.issues.length)
+          return {
+            section: { ...base, status: 'empty', summary: 'No issues seen in the window.' },
+          };
+        return {
+          section: {
+            ...base,
+            status: 'ok',
+            summary: [
+              `${issues.issues.length}${issues.truncated ? '+' : ''} issues seen.`,
+              ...issues.issues
+                .slice(0, 3)
+                .map(
+                  issue =>
+                    `${issue.events ?? '?'} events: ${maskVolatileText(issue.title).slice(0, 120)}${issue.status === 'regressed' ? ' (regressed)' : ''}`
+                ),
+            ].join('\n'),
+          },
+        };
+      }
+      case 'apm': {
+        if (!adapter?.apm) return skipped('UNSUPPORTED', 'UNSUPPORTED', 'no APM read');
+        if (!vars.service) return skipped('UNRESOLVED', 'UNRESOLVED', 'needs a service value');
+        const view = recipe.view ?? 'kpis';
+        const result = await cached(key(windows.current), () =>
+          adapter.apm!(context, { view, service: vars.service!, window: windows.current })
+        );
+        if (view === 'kpis') {
+          const summary = (result.summary ?? {}) as Record<string, unknown>;
+          const numbers = Object.entries(summary)
+            .filter(([, value]) => num(value) !== null)
+            .slice(0, 8)
+            .map(([name, value]) => `${clip(name, 40)} ${round(value as number)}`);
+          return {
+            section: {
+              ...base,
+              status: numbers.length ? 'ok' : 'empty',
+              summary: numbers.length ? `${numbers.join(', ')}.` : 'No KPIs in the window.',
+            },
+          };
+        }
+        const dependencies = Array.isArray(result.dependencies)
+          ? (result.dependencies as Array<Record<string, unknown>>)
+          : [];
+        return {
+          section: {
+            ...base,
+            status: dependencies.length ? 'ok' : 'empty',
+            summary: dependencies.length
+              ? `${num(result.total) ?? dependencies.length} edges: ${dependencies
+                  .slice(0, 6)
+                  .map(edge => `${clip(edge.source, 40)} → ${clip(edge.target, 40)}`)
+                  .join('; ')}.`
+              : 'No dependencies recorded.',
+          },
+        };
+      }
+      case 'releases': {
+        if (!adapter?.releases) return skipped('UNSUPPORTED', 'UNSUPPORTED', 'no release read');
+        const result = await cached(key(windows.current), () =>
+          adapter.releases!(context, { window: windows.current })
+        );
+        const releases = Array.isArray(result.releases)
+          ? (result.releases as Array<Record<string, unknown>>)
+          : [];
+        return {
+          section: {
+            ...base,
+            status: releases.length ? 'ok' : 'empty',
+            summary: releases.length
+              ? releases
+                  .slice(0, 5)
+                  .map(
+                    release =>
+                      `${clip(release.version, 60)} at ${clip(release.at, 30)}${num(release.newIssues) ? `, ${num(release.newIssues)} new issues` : ''}`
+                  )
+                  .join('\n')
+              : 'No releases in the window.',
+          },
+        };
+      }
+      case 'mcp': {
+        if (!adapter?.mcp) return skipped('UNSUPPORTED', 'UNSUPPORTED', 'not an MCP connection');
+        if (!/^[A-Za-z0-9_.-]{1,64}$/.test(query))
+          return skipped('UNSUPPORTED', 'UNSUPPORTED', 'not a valid tool name');
+        const entries: Array<[string, unknown]> = [];
+        for (const [name, value] of Object.entries(recipe.arguments ?? {})) {
+          if (typeof value !== 'string') {
+            entries.push([name, value]);
+            continue;
+          }
+          const rendered = renderRecipe(value, vars);
+          if ('missing' in rendered)
+            return skipped('UNRESOLVED', 'UNRESOLVED', `needs a ${rendered.missing} value`);
+          entries.push([name, rendered.query]);
+        }
+        const args: Record<string, unknown> = Object.fromEntries(entries);
+        const result = await cached(`${key(windows.current)}|${JSON.stringify(args)}`, () =>
+          adapter.mcp!(context, { tool: query, arguments: args })
+        );
+        const text = typeof result.text === 'string' ? result.text : JSON.stringify(result);
+        return {
+          section: {
+            ...base,
+            status: text.trim() ? 'ok' : 'empty',
+            summary: maskVolatileText(text).slice(0, AUTO_INVESTIGATION_LIMITS.sectionChars),
+          },
+        };
+      }
+    }
+  } catch (error) {
+    if (request.signal?.aborted) throw error;
+    const raw = error instanceof ConnectorError ? error.code : 'FAILED';
+    // A 429 is the vendor's rate limit: back off this connection everywhere, not just in this pack.
+    const code =
+      raw === 'HTTP_ERROR' && error instanceof ConnectorError && error.status === 429
+        ? 'HTTP_429'
+        : raw;
+    if (code === 'TIMEOUT' || code === 'UNREACHABLE' || code === 'BLOCKED' || code === 'HTTP_429')
+      broken.add(connection.connection.id);
+    return {
+      section: { ...base, status: 'error', reason: code, summary: `Read failed (${code}).` },
+      gap: {
+        reason: code === 'UNSUPPORTED' ? 'UNSUPPORTED' : 'ERROR',
+        detail: `${base.label}: ${code}`.slice(0, 200),
+      },
+    };
+  }
+}
+
+/** An Uptime Kuma alert carries its check's state; no network read is needed. */
+function uptimeSection(payload: unknown): EvidenceSection | null {
+  const details =
+    payload && typeof payload === 'object' ? Reflect.get(payload, 'custom_details') : null;
+  if (!details || typeof details !== 'object') return null;
+  const monitor = Reflect.get(details, 'monitor') as Record<string, unknown> | null;
+  const heartbeat = Reflect.get(details, 'heartbeat') as Record<string, unknown> | null;
+  if (!monitor && !heartbeat) return null;
+  const parts = [
+    monitor?.name ? `Monitor ${clip(monitor.name, 80)}` : null,
+    monitor?.type ? `(${clip(monitor.type, 20)})` : null,
+    heartbeat?.status === 0 ? 'is DOWN' : heartbeat?.status === 1 ? 'is UP' : null,
+    num(heartbeat?.ping) !== null ? `ping ${num(heartbeat?.ping)} ms` : null,
+    heartbeat?.msg ? `: ${maskVolatileText(heartbeat.msg).slice(0, 160)}` : null,
+  ].filter(Boolean);
+  return {
+    recipeId: 'uptime-check',
+    signal: 'uptime',
+    label: 'Uptime check (Uptime Kuma)',
+    connection: null,
+    binding: 'BUILT_IN',
+    status: 'ok',
+    summary: `${parts.join(' ')}.`.slice(0, 400),
+  };
+}
+
+async function changesSection(
+  request: EvidenceRequest,
+  window: TimeWindow
+): Promise<EvidenceSection> {
+  const changes = await prisma.changeEvent.findMany({
+    where: { serviceId: request.serviceId, occurredAt: { gte: window.start, lte: window.end } },
+    orderBy: { occurredAt: 'desc' },
+    take: 5,
+    select: { summary: true, kind: true, occurredAt: true },
+  });
+  return {
+    recipeId: 'changes',
+    signal: 'changes',
+    label: 'Changes in the window',
+    connection: null,
+    binding: 'BUILT_IN',
+    status: changes.length ? 'ok' : 'empty',
+    summary: changes.length
+      ? changes
+          .map(
+            change =>
+              `${Math.max(0, Math.round((request.openedAt.getTime() - change.occurredAt.getTime()) / 60_000))} min before: ${String(change.kind).toLowerCase()} ${clip(change.summary, 120)}`
+          )
+          .join('\n')
+      : 'No recorded changes.',
+  };
+}
+
+export function evidenceDigest(sections: readonly EvidenceSection[]): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify(
+        sections.map(section => [
+          section.recipeId,
+          section.status,
+          section.metric?.deltaPct ?? null,
+        ])
+      )
+    )
+    .digest('hex')
+    .slice(0, 32);
+}
+
+export async function collectEvidence(
+  request: EvidenceRequest,
+  deps: EvidenceDependencies = {}
+): Promise<EvidencePack> {
+  const end = request.now;
+  const start = new Date(
+    Math.max(
+      request.openedAt.getTime() - request.options.lookbackMinutes * 60_000,
+      end.getTime() - CONNECTOR_BOUNDS.maxWindowMs
+    )
+  );
+  const current = { start, end };
+  const baseline = request.options.baseline
+    ? {
+        start: new Date(start.getTime() - BASELINE_OFFSET_MS),
+        end: new Date(end.getTime() - BASELINE_OFFSET_MS),
+      }
+    : null;
+  const wanted = new Set(request.options.signals);
+  const sections: EvidenceSection[] = [];
+  const missing: Gap[] = [];
+
+  if (wanted.has('uptime') && request.resolution.source === 'UPTIME_KUMA') {
+    const section = uptimeSection(request.leadAlert?.payload);
+    if (section) sections.push(section);
+  }
+  if (wanted.has('changes')) sections.push(await changesSection(request, current));
+
+  const bindings = await resolveBindings(request);
+  if (!bindings.length)
+    missing.push({
+      reason: request.resolution.service ? 'NO_BINDING' : 'UNRESOLVED',
+      detail: request.resolution.service
+        ? 'No telemetry is bound to this service. Add a binding on the service’s Squire page.'
+        : 'The alert names no service and no telemetry is bound to this service.',
+    });
+
+  const broken = new Set<string>();
+  // Connections another run saw rate limited or failing are left alone until their backoff ends.
+  const backingOff = new Set(
+    (
+      await prisma.squireChannelBackoff
+        .findMany({
+          where: {
+            key: { in: bindings.map(binding => backoffKey(binding.connectionId)) },
+            until: { gt: new Date() },
+          },
+          select: { key: true },
+        })
+        .catch(() => [])
+    ).map(row => row.key)
+  );
+  const jobs: Array<() => Promise<{ section: EvidenceSection; gap?: Gap }>> = [];
+  const used: Array<{ id: string; connectionId: string }> = [];
+  for (const binding of bindings) {
+    if (backingOff.has(backoffKey(binding.connectionId))) {
+      missing.push({
+        reason: 'RATE_LIMITED',
+        detail:
+          'A bound connection is backing off after a rate limit or failure; read again shortly.',
+      });
+      continue;
+    }
+    const lane = await loadConnectionForLane(binding.connectionId);
+    if (!lane || !lane.enabled) {
+      missing.push({
+        reason: 'CONNECTION_DISABLED',
+        detail: 'A bound connection is disabled or gone.',
+      });
+      continue;
+    }
+    // Read as the owning team: a connection limited to other teams is never used for this service.
+    if (
+      lane.allowedTeamIds.length > 0 &&
+      !(request.teamId && lane.allowedTeamIds.includes(request.teamId))
+    ) {
+      missing.push({
+        reason: 'NOT_ALLOWED',
+        detail: `${lane.connection.name.slice(0, 64)} is not shared with the owning team.`,
+      });
+      continue;
+    }
+    // The MCP bridge is chat-first: background reads only with a service token on the connection.
+    if (lane.connection.kind === 'MCP' && !lane.connection.credential.secret) {
+      missing.push({
+        reason: 'NOT_ALLOWED',
+        detail: `${lane.connection.name.slice(0, 64)} has no service token, so it is used in chat only.`,
+      });
+      continue;
+    }
+    const recipes = (binding.recipes ?? DEFAULT_RECIPES[lane.connection.kind] ?? []).filter(
+      recipe => wanted.has(recipe.signal)
+    );
+    if (!recipes.length) continue;
+    for (const recipe of recipes)
+      jobs.push(() =>
+        runRecipe(recipe, binding, lane, request, { current, baseline }, deps, broken)
+      );
+    if (binding.id) used.push({ id: binding.id, connectionId: binding.connectionId });
+  }
+  // Metric templates (the anomaly evidence administrators already curate) run as recipes too, and anomalies the
+  // template evaluations recorded in the window are a section of their own.
+  if (wanted.has('golden')) {
+    const [anomalies, templates] = await Promise.all([
+      prisma.metricAnomaly.findMany({
+        where: { serviceId: request.serviceId, at: { gte: start, lte: end } },
+        orderBy: { score: 'desc' },
+        take: 5,
+        select: {
+          score: true,
+          direction: true,
+          value: true,
+          baselineMedian: true,
+          at: true,
+          template: { select: { name: true } },
+        },
+      }),
+      prisma.serviceMetricTemplate.findMany({
+        where: { serviceId: request.serviceId, enabled: true, connectionId: { not: null } },
+        orderBy: { name: 'asc' },
+        take: 5,
+        select: { name: true, query: true, connectionId: true },
+      }),
+    ]);
+    if (anomalies.length)
+      sections.push({
+        recipeId: 'anomalies',
+        signal: 'golden',
+        label: 'Detected metric anomalies',
+        connection: null,
+        binding: 'BUILT_IN',
+        status: 'ok',
+        dataClass: 'INTERNAL',
+        summary: anomalies
+          .map(
+            row =>
+              `${clip(row.template.name, 60)}: ${row.direction.toLowerCase()} to ${round(row.value)} (usual ${round(row.baselineMedian)}), score ${round(row.score)}`
+          )
+          .join('\n'),
+      });
+    for (const template of templates) {
+      if (!template.connectionId || backingOff.has(backoffKey(template.connectionId))) continue;
+      const lane = await loadConnectionForLane(template.connectionId);
+      if (
+        !lane?.enabled ||
+        (lane.allowedTeamIds.length > 0 &&
+          !(request.teamId && lane.allowedTeamIds.includes(request.teamId)))
+      )
+        continue;
+      const recipe: Recipe = {
+        id: `template-${template.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .slice(0, 30)}`,
+        label: template.name.slice(0, 80),
+        signal: 'golden',
+        capability: 'metrics',
+        query: template.query.replace(/\{\{/g, '{ {'),
+        baseline: true,
+      };
+      const binding: Binding = {
+        id: null,
+        connectionId: template.connectionId,
+        source: 'BUILT_IN',
+        selector: {},
+        recipes: null,
+      };
+      jobs.push(() =>
+        runRecipe(recipe, binding, lane, request, { current, baseline }, deps, broken)
+      );
+    }
+  }
+  // At most CONCURRENCY reads in flight; results keep the recipe order.
+  const results = new Array<Awaited<ReturnType<(typeof jobs)[number]>>>(jobs.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(CONCURRENCY, jobs.length) }, async () => {
+      while (next < jobs.length) {
+        const index = next++;
+        // eslint-disable-next-line security/detect-object-injection -- index within the array bounds
+        results[index] = await jobs[index]();
+      }
+    })
+  );
+  for (const result of results) {
+    sections.push(result.section);
+    if (result.gap) missing.push(result.gap);
+  }
+  // Remember what failed, for every instance and the next incident: rate limits and dead endpoints back off.
+  const backoffs = new Map<string, { until: Date; reason: string }>();
+  for (const result of results) {
+    const id = result.section.connection?.id;
+    const reason = result.section.reason;
+    if (!id || result.section.status !== 'error' || !reason) continue;
+    if (reason === 'HTTP_429')
+      backoffs.set(id, { until: new Date(Date.now() + BACKOFF_MS.rateLimited), reason });
+    else if (reason === 'TIMEOUT' || reason === 'UNREACHABLE')
+      backoffs.set(id, { until: new Date(Date.now() + BACKOFF_MS.failing), reason });
+  }
+  for (const [id, backoff] of backoffs)
+    await prisma.squireChannelBackoff
+      .upsert({
+        where: { key: backoffKey(id) },
+        create: { key: backoffKey(id), ...backoff },
+        update: backoff,
+      })
+      .catch(() => undefined);
+  // Binding health for the coverage report: OK when anything read, ERROR when every read failed.
+  for (const binding of used) {
+    const own = results.filter(result => result.section.connection?.id === binding.connectionId);
+    const status = own.some(result => result.section.status === 'ok')
+      ? 'OK'
+      : own.some(result => result.section.status === 'error')
+        ? `ERROR:${own.find(result => result.section.status === 'error')?.section.reason ?? ''}`
+        : 'EMPTY';
+    await prisma.telemetryBinding
+      .update({ where: { id: binding.id }, data: { lastUsedAt: request.now, lastStatus: status } })
+      .catch(() => undefined);
+  }
+  rankSections(sections);
+  const failed = results.filter(result => result.section.status === 'error').length;
+  if (failed)
+    logger.info('[Squire] Evidence reads failed', { incidentId: request.incidentId, failed });
+  return evidencePackSchema.parse({
+    v: 1,
+    generatedAt: request.now.toISOString(),
+    window: { start: start.toISOString(), end: end.toISOString() },
+    baselineWindow: baseline
+      ? { start: baseline.start.toISOString(), end: baseline.end.toISOString() }
+      : null,
+    resolution: {
+      service: request.resolution.service,
+      env: request.resolution.env,
+      entity: request.resolution.entity,
+      source: request.resolution.source,
+    },
+    sections: sections.slice(0, 40),
+    missing: missing.slice(0, 40),
+    digest: evidenceDigest(sections),
+  });
+}
+
+const STATUS_RANK: Readonly<Record<EvidenceSection['status'], number>> = {
+  ok: 0,
+  empty: 1,
+  skipped: 2,
+  error: 3,
+};
+
+/** Strongest evidence first: read sections before gaps, then by how far a metric moved. */
+export function rankSections(sections: EvidenceSection[]): EvidenceSection[] {
+  const strength = (section: EvidenceSection) =>
+    Math.max(
+      Math.abs(section.metric?.deltaPct ?? 0),
+      Math.abs(section.metric?.onsetDeltaPct ?? 0),
+      Math.abs(section.metric?.anomalyScore ?? 0) * 25
+    );
+  return sections.sort(
+    (a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || strength(b) - strength(a)
+  );
+}
+
+/** The pack as model input: numbers and masked templates only, one block per section. */
+/** Log or tool text cannot open a section of its own: line-leading heading marks are dropped. */
+const unheaded = (text: string) => text.replace(/^[ \t]*#+/gm, '');
+
+export function evidenceBrief(pack: EvidencePack): string {
+  const lines = pack.sections.map(
+    section =>
+      `## ${section.label} [${section.status}]${section.reason ? ` (${section.reason})` : ''}\n${unheaded(section.summary)}`
+  );
+  const gaps = pack.missing.map(gap => `- ${gap.reason}: ${gap.detail}`);
+  return [
+    `Window ${pack.window.start} → ${pack.window.end}${pack.baselineWindow ? ', baseline one week earlier' : ''}.`,
+    `Resolved service: ${pack.resolution.service ?? 'unknown'}; environment: ${pack.resolution.env ?? 'unknown'}.`,
+    ...lines,
+    ...(gaps.length ? ['## Missing data', ...gaps] : []),
+  ].join('\n\n');
+}
+
+/** Channel-safe KPI lines: metric deltas and counts, never log or error text. */
+export function evidenceChannelLines(pack: EvidencePack, max = 5): string[] {
+  return pack.sections
+    .filter(section => section.status === 'ok' && section.metric)
+    .slice(0, max)
+    .map(section => {
+      const metric = section.metric!;
+      const delta =
+        metric.deltaPct !== null && metric.deltaPct !== undefined
+          ? ` (${metric.deltaPct >= 0 ? '+' : ''}${metric.deltaPct}% vs last week)`
+          : '';
+      return `${section.label.replace(/[*_~`[\]<>|]/g, '')}: ${metric.mean ?? 'n/a'}${delta}`;
+    });
+}

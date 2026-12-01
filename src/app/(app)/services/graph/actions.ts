@@ -20,7 +20,7 @@ import {
   type GraphStatuses,
   type ServiceGraphView,
 } from '@/lib/intelligence/dependencies/graph-view';
-import { onCallFor } from '@/lib/business-services/on-call';
+import { FIRST_STEP_SELECT, onCallFor } from '@/lib/business-services/on-call';
 import { CAPABILITIES } from '@/lib/authorization';
 import { actorHasCapability, type AuthorizationActor } from '@/lib/authorization-policy';
 import {
@@ -195,7 +195,10 @@ export async function getGraphNodeDetailsAction(input: unknown): Promise<GraphNo
     if (parsed.data.kind === 'bs') {
       const bs = await prisma.businessService.findFirst({
         where: { AND: [{ id: parsed.data.id }, businessServiceReadWhere(actor)] },
-        select: { ownerTeam: { select: { id: true, name: true } } },
+        select: {
+          ownerTeam: { select: { id: true, name: true } },
+          escalationPolicy: { select: { steps: FIRST_STEP_SELECT } },
+        },
       });
       if (!bs) return null;
       // The engine's reasons are the incidents impacting it now (unmarked ones already dropped,
@@ -208,16 +211,18 @@ export async function getGraphNodeDetailsAction(input: unknown): Promise<GraphNo
           )
         ),
       ];
-      const incidents =
+      const [incidents, onCall] = await Promise.all([
         incidentScope && impacting.length
-          ? await prisma.incident.findMany({
+          ? prisma.incident.findMany({
               where: { AND: [{ id: { in: impacting } }, open, incidentScope] },
               orderBy: { createdAt: 'desc' },
               take: 3,
               select: incidentSelect,
             })
-          : [];
-      return { owner: bs.ownerTeam, onCall: null, incidents: incidents.map(serialize) };
+          : [],
+        onCallFor(bs.escalationPolicy?.steps[0] ?? null, actor),
+      ]);
+      return { owner: bs.ownerTeam, onCall, incidents: incidents.map(serialize) };
     }
     const service = await prisma.service.findFirst({
       where: { AND: [{ id: parsed.data.id }, services] },

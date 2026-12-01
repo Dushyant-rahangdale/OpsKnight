@@ -1,6 +1,40 @@
 import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { buildScheduleBlocks, getFinalScheduleBlocks, type LayerRestrictions } from './oncall';
+import { layerRostersQuery, toLayerRosters } from '@/lib/schedules/layer-rosters';
+
+const rosterUserSelect = {
+  name: true,
+  email: true,
+  avatarUrl: true,
+  gender: true,
+  status: true,
+  timeZone: true,
+  emailNotificationsEnabled: true,
+} as const;
+
+function rosterUser(
+  user:
+    | {
+        name: string;
+        email: string | null;
+        avatarUrl: string | null;
+        gender: string | null;
+        timeZone: string | null;
+        emailNotificationsEnabled: boolean;
+      }
+    | null
+    | undefined
+) {
+  return {
+    name: user?.name ?? 'Unknown User',
+    email: user?.email ?? null,
+    avatarUrl: user?.avatarUrl ?? null,
+    gender: user?.gender ?? null,
+    timeZone: user?.timeZone ?? null,
+    emailNotificationsEnabled: user?.emailNotificationsEnabled ?? false,
+  };
+}
 
 export interface DynamicOnCallShift {
   id: string;
@@ -15,7 +49,7 @@ export interface DynamicOnCallShift {
     emailNotificationsEnabled?: boolean;
   };
   scheduleId: string;
-  /** Winning layer of the effective block. Set by window reads only. */
+  /** Winning layer of the effective block. */
   layerId?: string;
   schedule: {
     id: string;
@@ -86,6 +120,7 @@ export async function getActiveOnCallShifts(
             },
             orderBy: { position: 'asc' },
           },
+          rosters: layerRostersQuery(rosterUserSelect),
         },
         orderBy: { priority: 'desc' },
       },
@@ -123,49 +158,50 @@ export async function getActiveOnCallShifts(
 
     const activeBlocksUntil = (until: Date) => {
       const blocks = buildScheduleBlocks(
-      schedule.layers.map(layer => ({
-        id: layer.id,
-        name: layer.name,
-        start: layer.start,
-        end: layer.end,
-        rotationLengthHours: layer.rotationLengthHours,
-        shiftLengthHours: (layer as { shiftLengthHours?: number | null }).shiftLengthHours,
-        restrictions: layer.restrictions as LayerRestrictions | null | undefined,
-        priority: (layer as { priority?: number }).priority,
-        users: layer.users
-          .filter(lu => lu.user.status === 'ACTIVE')
-          .map(lu => ({
-            userId: lu.userId,
-            user: {
-              name: lu.user?.name ?? 'Unknown User',
-              email: lu.user?.email ?? null,
-              avatarUrl: lu.user?.avatarUrl ?? null,
-              gender: lu.user?.gender ?? null,
-              timeZone: lu.user?.timeZone ?? null,
-              emailNotificationsEnabled: lu.user?.emailNotificationsEnabled ?? false,
-            },
-            position: lu.position,
-          })),
-      })),
-      schedule.overrides.map(override => ({
-        id: override.id,
-        userId: override.userId,
-        user: {
-          name: override.user?.name ?? 'Unknown User',
-          email: override.user?.email ?? null,
-          avatarUrl: override.user?.avatarUrl ?? null,
-          gender: override.user?.gender ?? null,
-          timeZone: override.user?.timeZone ?? null,
-          emailNotificationsEnabled: override.user?.emailNotificationsEnabled ?? false,
-        },
-        start: override.start,
-        end: override.end,
-        replacesUserId: override.replacesUserId,
-      })),
-      windowStart,
-      until,
-      schedule.timeZone || 'UTC'
-    );
+        schedule.layers.map(layer => ({
+          id: layer.id,
+          name: layer.name,
+          start: layer.start,
+          end: layer.end,
+          rotationLengthHours: layer.rotationLengthHours,
+          shiftLengthHours: (layer as { shiftLengthHours?: number | null }).shiftLengthHours,
+          restrictions: layer.restrictions as LayerRestrictions | null | undefined,
+          priority: (layer as { priority?: number }).priority,
+          users: layer.users
+            .filter(lu => lu.user.status === 'ACTIVE')
+            .map(lu => ({
+              userId: lu.userId,
+              user: {
+                name: lu.user?.name ?? 'Unknown User',
+                email: lu.user?.email ?? null,
+                avatarUrl: lu.user?.avatarUrl ?? null,
+                gender: lu.user?.gender ?? null,
+                timeZone: lu.user?.timeZone ?? null,
+                emailNotificationsEnabled: lu.user?.emailNotificationsEnabled ?? false,
+              },
+              position: lu.position,
+            })),
+          rosters: toLayerRosters(layer.rosters, rosterUser, user => user?.status === 'ACTIVE'),
+        })),
+        schedule.overrides.map(override => ({
+          id: override.id,
+          userId: override.userId,
+          user: {
+            name: override.user?.name ?? 'Unknown User',
+            email: override.user?.email ?? null,
+            avatarUrl: override.user?.avatarUrl ?? null,
+            gender: override.user?.gender ?? null,
+            timeZone: override.user?.timeZone ?? null,
+            emailNotificationsEnabled: override.user?.emailNotificationsEnabled ?? false,
+          },
+          start: override.start,
+          end: override.end,
+          replacesUserId: override.replacesUserId,
+        })),
+        windowStart,
+        until,
+        schedule.timeZone || 'UTC'
+      );
       return getFinalScheduleBlocks(blocks, layerPriority).filter(
         b => b.start.getTime() <= atTime.getTime() && b.end.getTime() > atTime.getTime()
       );
@@ -190,6 +226,7 @@ export async function getActiveOnCallShifts(
           emailNotificationsEnabled: block.userEmailNotificationsEnabled,
         },
         scheduleId: schedule.id,
+        layerId: block.layerId,
         schedule: {
           id: schedule.id,
           name: schedule.name,
@@ -238,6 +275,7 @@ export async function getWindowOnCallShifts(
             },
             orderBy: { position: 'asc' },
           },
+          rosters: layerRostersQuery(rosterUserSelect),
         },
         orderBy: { priority: 'desc' },
       },
@@ -293,6 +331,7 @@ export async function getWindowOnCallShifts(
             },
             position: lu.position,
           })),
+        rosters: toLayerRosters(layer.rosters, rosterUser, user => user?.status === 'ACTIVE'),
       })),
       schedule.overrides.map(override => ({
         id: override.id,

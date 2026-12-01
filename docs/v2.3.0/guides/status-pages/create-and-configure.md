@@ -1,6 +1,6 @@
 ---
 title: Create and configure the status page
-description: Configure the single supported status page, services, routing, access, and publication state.
+description: Configure up to two status pages, services, routing, access, and publication state.
 type: how-to
 product_area: status-pages
 audience: [administrator, responder]
@@ -8,12 +8,18 @@ reader: { status: READER_COMPLETE, task: Create and publish the OpsKnight status
 verification:
   level: source
   verified_at: 2026-10-01
-  evidence: ["src/app/(app)/settings/status-pages/page.tsx", "src/app/(app)/settings/status-pages/[pageId]/page.tsx", "src/components/status-page/StatusPageWorkspace.tsx", "docs/v2.3.0/assets/status-pages.png"]
+  evidence:
+    [
+      'src/app/(app)/settings/status-pages/page.tsx',
+      'src/app/(app)/settings/status-pages/[pageId]/page.tsx',
+      'src/components/status-page/StatusPageWorkspace.tsx',
+      'docs/v2.3.0/assets/status-pages.png',
+    ]
 ---
 
 # Create and configure the status page
 
-OpsKnight 2.0 supports one status page. The control center may use plural route names, but it deliberately disables additional creation after the first page exists.
+OpsKnight supports up to two status pages. One is the default and serves `/status`; the other serves `/status/{slug}`. Creation is disabled once both exist. Deleting the default page promotes the remaining one.
 
 ## Before you begin
 
@@ -23,7 +29,7 @@ List customer-facing services, choose a stable slug/domain, decide public versus
 
 Open **Settings → Status Pages**. If no page exists, select **Create Status Page**; otherwise open the existing page workspace.
 
-![Status-page administration for the single supported page, mapped services, and publication state](/docs/v2.3.0/assets/status-pages.png)
+![Status-page administration for the status pages, mapped services, and publication state](/docs/v2.3.0/assets/status-pages.png)
 
 ## Configure the page
 
@@ -42,6 +48,10 @@ The page workspace builds a public/preview snapshot from mapped services, incide
 
 Creating a page (`status_page.created`) and making a page the default (`status_page.updated`) are recorded in the [audit log](../administration/audit-logs) with the acting administrator.
 
+### How status, history and uptime are calculated
+
+Each service's current status, history bars and 30- and 90-day uptime come from its public incidents. An incident is an outage from its creation until it is resolved, whatever its status in between: a snoozed incident still shows and still counts, and snoozing an incident later never erases a past outage. This is the same rule as service uptime in Analytics. Two things never count against a public page: suppressed incidents (noise controls or a maintenance window held them, and they are never announced publicly) and maintenance. Private incidents never appear on a status page, so a service's public uptime can be higher than its uptime in Analytics.
+
 ## Verify the page
 
 Open the exact public URL in a private browser. Confirm access behavior, branding, service order/status, announcement visibility, and absence of private fields. Trigger and resolve a synthetic incident and verify the projected update.
@@ -52,7 +62,7 @@ Disable the page before risky routing/privacy changes. Preserve the old domain u
 
 ## Troubleshooting
 
-- **Cannot create another page:** one page is supported in 2.0; configure the existing page.
+- **Cannot create another page:** two pages are supported; delete a page you no longer need first.
 - **Page unavailable:** confirm enabled state, route resolution, DNS/TLS, and access mode.
 - **Service missing:** map it and enable **Show on page**.
 - **Private data visible:** disable the page, correct allowed fields/privacy, rebuild snapshot, and retest signed out.

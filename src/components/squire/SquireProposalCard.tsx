@@ -7,6 +7,7 @@ import { Check, ExternalLink, X } from 'lucide-react';
 import { toneClasses } from '@/components/patterns/status-tone';
 import { useTimezone } from '@/contexts/TimezoneContext';
 import { formatDateTime } from '@/lib/timezone';
+import { celebrateSquire } from './squire-bus';
 
 export type SquireProposalView = {
   token: string;
@@ -70,6 +71,16 @@ export default function SquireProposalCard({
   const { refresh } = useRouter();
   const { userTimeZone } = useTimezone();
   const attempted = useRef(false);
+  const celebrated = useRef(false);
+  const triggerResolveCelebration = useCallback(() => {
+    if (celebrated.current || proposal.action !== 'resolve_incident') return;
+    celebrated.current = true;
+    celebrateSquire({
+      reason: 'resolved',
+      ...(proposal.incidentId ? { incidentId: proposal.incidentId } : {}),
+      count: 1,
+    });
+  }, [proposal.action, proposal.incidentId]);
   // The buttons go away after Dismiss or Confirm; focus moves to the card (or its "dismissed" line), not <body>.
   const card = useRef<HTMLDivElement>(null);
   // What to check after an uncertain result: the incident, or the record a catalog change targets.
@@ -140,7 +151,10 @@ export default function SquireProposalCard({
         });
         if (outcome.status === 'SUCCEEDED' && outcome.result?.followUp)
           setFollowUp(outcome.result.followUp);
-        if (outcome.status === 'SUCCEEDED') refresh();
+        if (outcome.status === 'SUCCEEDED') {
+          triggerResolveCelebration();
+          refresh();
+        }
       } catch {
         if (!signal?.aborted)
           setState({
@@ -150,7 +164,7 @@ export default function SquireProposalCard({
           });
       }
     },
-    [proposal.receiptId, refresh, subject]
+    [proposal.receiptId, refresh, subject, triggerResolveCelebration]
   );
 
   useEffect(() => {
@@ -203,6 +217,7 @@ export default function SquireProposalCard({
       } | null;
       if (response.ok && body?.ok) {
         onOutcome?.('success');
+        triggerResolveCelebration();
         setState({ phase: 'done', message: body.message ?? 'Done.' });
         if (body.followUp) setFollowUp(body.followUp);
         refresh();

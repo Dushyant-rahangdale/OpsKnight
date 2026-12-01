@@ -28,6 +28,7 @@ import {
   bulkReopen,
 } from '@/app/(app)/incidents/bulk-actions';
 import { useToast } from '@/hooks/use-product-notification';
+import { celebrateSquire } from '@/components/squire/squire-bus';
 import Pagination from './Pagination';
 import ConfirmDialog from '@/components/ConfirmDialog';
 
@@ -804,6 +805,12 @@ export default function IncidentsListTable({
             `${result.count} incident(s) ${action === 'reopen' ? 'reopened' : 'updated successfully'}.${skipped}`,
             'success'
           );
+          if (
+            (action === 'resolve' || (action === 'status' && value === 'RESOLVED')) &&
+            (result.count ?? 0) > 0
+          ) {
+            celebrateSquire({ reason: 'resolved', count: result.count });
+          }
           setSelectedIds(new Set());
           setBulkAction(null);
           setBulkResolutionNote('');

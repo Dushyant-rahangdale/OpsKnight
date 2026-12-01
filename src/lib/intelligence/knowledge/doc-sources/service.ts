@@ -1,12 +1,11 @@
 import 'server-only';
 import { Prisma, type KnowledgeDocSource } from '@prisma/client';
-import { Agent } from 'undici';
 import prisma from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 import { decrypt } from '@/lib/encryption';
 import { incidentReadWhere } from '@/lib/authorization-filters';
 import type { AuthorizationActor } from '@/lib/authorization-policy';
-import { assertSafeOutboundUrl, safeOutboundLookup } from '@/lib/network-security';
+import { assertSafeOutboundUrl, safeOutboundFetchManual } from '@/lib/network-security';
 import { redactSecrets } from '../../ai/redact';
 import { KNOWLEDGE_LIMITS, knowledgeTsQuery } from '../../memory/contract';
 import { getSquireMemorySettings, squireKnowledgeEnabled } from '../../memory/settings';
@@ -21,9 +20,6 @@ import {
   type ExtractedDocument,
 } from './archive';
 
-// Same socket-level address check as safeOutboundFetch, which refuses every redirect: GitHub answers a tarball
-// request with a redirect to its download host, so each hop is validated here instead.
-const dispatcher = new Agent({ connect: { lookup: safeOutboundLookup } });
 const MAX_REDIRECTS = 3;
 
 async function readBounded(response: Response, limit: number): Promise<Buffer> {
@@ -67,12 +63,10 @@ export async function downloadArchive(
       const target = await assertSafeOutboundUrl(current, { requireHttps: true }).catch(() => {
         throw new DocSourceError('Only HTTPS addresses on the public internet are allowed.');
       });
-      const response = await fetch(target, {
+      const response = await safeOutboundFetchManual(target, {
         headers: sent,
-        redirect: 'manual',
         signal: controller.signal,
-        dispatcher,
-      } as RequestInit);
+      });
       if (response.status >= 300 && response.status < 400) {
         await response.body?.cancel().catch(() => undefined);
         const location = response.headers.get('location');

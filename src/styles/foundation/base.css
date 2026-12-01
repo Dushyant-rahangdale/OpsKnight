@@ -307,6 +307,21 @@ select option {
     z-index: 1;
 }
 
+/* Full-bleed pages (the service graph): one child fills the content area edge to edge, with no
+   gutter. Wins over the breakpoint paddings below by specificity. */
+.page-shell:has(> .page-bleed) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 0;
+}
+
+.page-bleed {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 30rem;
+}
+
 /* Big-screen scaling (AGENTS.md "Big-Screen & Responsive Scaling").
    The operations console stays fluid so dense views use the whole display;
    gutters grow with the viewport, and ultrawide screens get a centred

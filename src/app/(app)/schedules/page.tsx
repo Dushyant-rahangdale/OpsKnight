@@ -16,6 +16,7 @@ import { Prisma } from '@prisma/client';
 import { parsePageParam, calculatePaginationBounds } from '@/lib/pagination-parser';
 import { requirePageAccess } from '@/lib/access/server';
 import { summarizeScheduleOnCall } from '@/components/schedules/schedule-oncall-summary';
+import { layerRostersQuery, toLayerRosters } from '@/lib/schedules/layer-rosters';
 import type { LayerRestrictions } from '@/lib/oncall';
 
 export default async function SchedulesPage({
@@ -130,6 +131,7 @@ export default async function SchedulesPage({
               },
             },
           },
+          rosters: layerRostersQuery({ name: true, avatarUrl: true, gender: true, status: true }),
         },
       },
     },
@@ -174,6 +176,11 @@ export default async function SchedulesPage({
         layers: schedule.layers.map(layer => ({
           ...layer,
           restrictions: layer.restrictions as LayerRestrictions | null,
+          rosters: toLayerRosters(
+            layer.rosters,
+            user => ({ name: user?.name ?? '', avatarUrl: user?.avatarUrl, gender: user?.gender }),
+            user => user?.status === 'ACTIVE'
+          ),
         })),
       },
       overrides.filter(o => o.scheduleId === schedule.id),

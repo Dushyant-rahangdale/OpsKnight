@@ -37,7 +37,9 @@ import {
 } from '@/lib/intelligence/settings/routes';
 import ConnectionsSection from '../_sections/ConnectionsSection';
 import KnowledgeMemorySection from '../_sections/KnowledgeMemorySection';
+import AutoInvestigationSection from '../_sections/AutoInvestigationSection';
 import { requirePageAccess } from '@/lib/access/server';
+import { ViewOnlyNotice } from '@/components/settings/form-kit';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -60,7 +62,7 @@ export default async function IntelligenceAssistantPage({
 }) {
   await requirePageAccess('/settings/intelligence/ai');
   const user = await assertCapability(CAPABILITIES.INTELLIGENCE_READ);
-  // Usage, spend and budgets moved to Evaluation & spend; links carrying the spend period follow.
+  // Usage, spend and budgets moved to Results & spend; links carrying the spend period follow.
   const params = await searchParams;
   if (params?.spend !== undefined) {
     redirect(`${intelligenceSettingsPath('evaluation')}${serializeSearchParams(params)}#ai-spend`);
@@ -89,6 +91,13 @@ export default async function IntelligenceAssistantPage({
       </InlineNotice>
     ) : null;
 
+  // "On" means something can answer: AI is switched on and at least one model is enabled.
+  const hasModel = Boolean(providers?.some(provider => provider.enabled));
+  const aiBadge = !settings.enabled
+    ? 'AI off'
+    : hasModel
+      ? 'AI model connected'
+      : 'AI on, no model yet';
   return (
     <div className="space-y-6">
       <IntelligenceGroupHeader
@@ -100,22 +109,29 @@ export default async function IntelligenceAssistantPage({
               aria-hidden="true"
               className={cn(
                 'h-1.5 w-1.5 rounded-full',
-                toneClasses(settings.enabled ? 'ok' : 'neutral').solid
+                toneClasses(settings.enabled && hasModel ? 'ok' : 'neutral').solid
               )}
             />
-            {settings.enabled ? 'AI on' : 'AI off'}
+            {aiBadge}
           </span>
         }
         about={
           <p>
-            Everything is set here: no environment variables. The assistant reads only what you can
-            open. Proposed changes require your confirmation and use the same permissions as the
+            Looking for a specific AI feature, such as summaries, briefings or reminders? See{' '}
+            <Link
+              href="/settings/intelligence/features"
+              className="font-medium text-foreground underline underline-offset-4"
+            >
+              AI features
+            </Link>
+            . Everything is set here: no environment variables. The assistant reads only what you
+            can open. Proposed changes require your confirmation and use the same permissions as the
             application. Usage, spend and budgets are under{' '}
             <Link
               href={intelligenceSettingsHref('evaluation', 'usage')}
               className="font-medium text-foreground underline underline-offset-4"
             >
-              Evaluation &amp; spend
+              Results &amp; spend
             </Link>
             .
           </p>
@@ -123,21 +139,31 @@ export default async function IntelligenceAssistantPage({
       >
         {`Configure ${settings.squireName}, the in-app assistant, and the models behind it.`}
       </IntelligenceGroupHeader>
+      {!canManage && <ViewOnlyNotice what="Intelligence settings" />}
+      <nav aria-label="On this page" className="flex flex-wrap gap-2 text-sm">
+        {[
+          ['ai-model', 'AI model'],
+          ['assistant', 'Assistant'],
+          ['safety-limits', 'Safety and limits'],
+          ['advanced', 'Advanced'],
+        ].map(([id, label]) => (
+          <a
+            key={id}
+            href={`#${id}`}
+            className="inline-flex min-h-11 items-center rounded-md border border-border px-3 font-medium text-foreground hover:bg-muted/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10"
+          >
+            {label}
+          </a>
+        ))}
+      </nav>
 
       <SettingsSection
-        id="assistant"
-        title="General"
-        description="Both switches are off by default."
+        id="ai-model"
+        title="AI model"
+        description="The AI models Squire can use, tried in order. Add one to turn on summaries and written answers. Each has its own limit on what it may read."
       >
-        {personalNotice}
-        <AiSettingsForm settings={settings} canManage={canManage} />
-      </SettingsSection>
-
-      <SettingsSection
-        id="providers"
-        title="Providers"
-        description="Tried in priority order. Each provider has its own limit on the data it may receive."
-      >
+        {/* Kept so existing #providers links still land here. */}
+        <span id="providers" className="block scroll-mt-24" />
         {personalNotice}
         {providers && providers.length > 0 ? (
           <ul className="my-4 divide-y divide-border overflow-hidden rounded-lg border border-border">
@@ -171,12 +197,16 @@ export default async function IntelligenceAssistantPage({
                     <ProviderForm provider={provider} canManage={canManage} />
                     {canManage && (
                       <div className="flex flex-wrap items-center gap-3">
-                        <TestProviderButton id={provider.id} name={provider.name} />
                         <DeleteProviderButton id={provider.id} name={provider.name} />
                       </div>
                     )}
                   </div>
                 </details>
+                {canManage && (
+                  <div className="border-t border-border px-3 py-2">
+                    <TestProviderButton id={provider.id} name={provider.name} />
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -205,6 +235,8 @@ export default async function IntelligenceAssistantPage({
           </details>
         )}
       </SettingsSection>
+
+      <AiSettingsForm settings={settings} canManage={canManage} />
 
       <SettingsSection
         id="model-routing"
@@ -332,6 +364,8 @@ export default async function IntelligenceAssistantPage({
           </Button>
         </div>
       </SettingsSection>
+
+      <AutoInvestigationSection canManage={canManage} />
     </div>
   );
 }

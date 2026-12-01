@@ -69,12 +69,13 @@ export async function testNotificationProvider(
 /**
  * Re-collect admin health diagnostic report
  */
-export async function refreshAdminHealthAction(): Promise<{
+export async function refreshAdminHealthAction(options?: { live?: boolean }): Promise<{
   report: import('@/lib/admin-health').AdminHealthReport;
 }> {
   await assertAdmin();
   const { collectAdminHealth } = await import('@/lib/admin-health');
-  const report = await collectAdminHealth({ force: true });
+  // Live polling shares the short server cache across tabs; only an explicit refresh forces.
+  const report = await collectAdminHealth({ force: options?.live !== true });
   return { report };
 }
 
@@ -93,9 +94,7 @@ export async function refreshSingleHealthCheckAction(checkId: string): Promise<{
 }
 
 /** Client input for the outgoing-webhook setting, parsed strictly before authorization. */
-const outboundWebhookSettingsInput = z
-  .object({ allowInsecureWebhookUrls: z.boolean() })
-  .strict();
+const outboundWebhookSettingsInput = z.object({ allowInsecureWebhookUrls: z.boolean() }).strict();
 
 /**
  * Allow or forbid plain http:// URLs for outgoing service webhooks (HTTPS-only by default).

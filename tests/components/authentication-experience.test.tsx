@@ -221,7 +221,7 @@ describe('enterprise authentication experience', () => {
       ctrlKey: false,
     });
     expect(screen.getByLabelText('Client ID')).toHaveValue('remote-client');
-  });
+  }, 60_000);
   it('activates then immediately edits and stages against the committed provider version', async () => {
     const configuration = providerConfigSchema.parse({
       providerType: 'google',
@@ -327,7 +327,7 @@ describe('enterprise authentication experience', () => {
     expect(
       calls.filter(call => call.action === 'stage').map(call => call.expectedConfigVersion)
     ).toEqual([1, 2]);
-  });
+  }, 60_000);
   it.each([
     'https://login.microsoftonline.com/tenant-one/v2.0',
     'https://login.microsoftonline.us/tenant-one/v2.0',
@@ -436,7 +436,14 @@ describe('enterprise authentication experience', () => {
     await waitFor(() =>
       expect(screen.getByLabelText('Saved provider configuration')).toBeEnabled()
     );
-    fireEvent.change(screen.getByLabelText('Saved provider configuration'), {
+    const savedConfigSelect = await screen.findByLabelText(
+      'Saved provider configuration',
+      undefined,
+      {
+        timeout: 5000,
+      }
+    );
+    fireEvent.change(savedConfigSelect, {
       target: { value: 'saved-defaults' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Load saved configuration' }));

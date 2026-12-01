@@ -1,3 +1,5 @@
+export const GENERATED_AVATAR_VERSION = '11';
+
 /**
  * Curated modern palette for default avatars (clean, accessible tones).
  */

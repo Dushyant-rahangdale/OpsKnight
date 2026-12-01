@@ -51,7 +51,7 @@ general [upgrade runbook](./upgrade), and keep the [rollback runbook](./rollback
   (`connection_limit`, `pool_timeout`, `connect_timeout`, `schema`, `options`, `pgbouncer`, and the
   `ssl*` parameters) keep their meaning. The schema is unchanged and the data is not rewritten.
 - **Node.js 22 LTS** replaces Node.js 20. The image is `node:22-alpine`. Anything you run outside the
-  image (scripts, CI, local development) needs Node.js 22.12 or newer within 22.x.
+  image (scripts, CI, local development) needs Node.js 22.19 or newer within 22.x.
 - **Prisma is pinned exactly** (`prisma`, `@prisma/client`, `@prisma/adapter-pg`,
   `@prisma/driver-adapter-utils` at 7.3.0). Do not float these versions.
 - **PgBouncer 1.26.1** replaces 1.26.0 in the deployment defaults and the custom pooler image.

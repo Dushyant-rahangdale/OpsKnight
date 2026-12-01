@@ -2,8 +2,9 @@ import { logger } from '@/lib/logger';
 import { CAPABILITIES, hasCapability } from '@/lib/authorization';
 import { getCurrentAuthorizationActor } from '@/lib/rbac';
 import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
+import { askAdminsText, listIntelligenceAdminNames } from '@/lib/intelligence/settings/admins';
 import SquireLauncher from '@/components/squire/LazySquireLauncher';
-import type { StatusBarShift } from '@/lib/status-bar';
+import type { MyIncidentCounts, StatusBarShift, WorkspaceHealth } from '@/lib/status-bar';
 
 async function loadStatus() {
   try {
@@ -11,7 +12,11 @@ async function loadStatus() {
     if (!hasCapability(actor.role, CAPABILITIES.INTELLIGENCE_SUGGESTIONS_READ)) return null;
     const status = await getAiPublicStatus();
     return status.squireEnabled
-      ? { ...status, canManageAi: hasCapability(actor.role, CAPABILITIES.INTELLIGENCE_MANAGE) }
+      ? {
+          ...status,
+          userId: actor.id,
+          canManageAi: hasCapability(actor.role, CAPABILITIES.INTELLIGENCE_MANAGE),
+        }
       : null;
   } catch (error) {
     logger.debug('[Squire] Not mounted', {
@@ -28,14 +33,22 @@ async function loadStatus() {
  */
 export default async function SquireMount({
   shifts = [],
+  counts = null,
+  health = null,
   userName = null,
 }: {
   /** The person's upcoming on-call shifts, already loaded for the status bar; Squire gives heads-ups. */
   shifts?: StatusBarShift[];
+  counts?: MyIncidentCounts | null;
+  health?: WorkspaceHealth | null;
   userName?: string | null;
 }) {
   const status = await loadStatus();
   if (!status) return null;
+  const askText =
+    !status.aiEnabled && !status.canManageAi
+      ? askAdminsText(await listIntelligenceAdminNames().catch(() => ({ names: [], more: false })))
+      : undefined;
   return (
     <SquireLauncher
       name={status.squireName}
@@ -44,9 +57,13 @@ export default async function SquireMount({
       aiEnabled={status.aiEnabled}
       history={status.historyEnabled ? { retentionDays: status.historyRetentionDays } : null}
       canManageAi={status.canManageAi}
+      askText={askText}
       pinBriefing
       shifts={shifts}
+      counts={counts}
+      health={health}
       userName={userName}
+      userId={status.userId}
     />
   );
 }

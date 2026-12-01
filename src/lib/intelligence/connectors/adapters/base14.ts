@@ -15,6 +15,7 @@ import {
   asArray,
   asRecord,
   httpFor,
+  uniqueNames,
   type AdapterContext,
   type ApmQuery,
   type ConnectorAdapter,
@@ -324,6 +325,18 @@ export const base14Adapter: ConnectorAdapter = {
       })
     );
     return summarizeTraces(window, asArray(body.data).map(toSpan));
+  },
+
+  async services(context) {
+    const now = Date.now();
+    const body = asRecord(
+      await scoutGet(
+        context,
+        '/services',
+        range({ start: new Date(now - 3_600_000), end: new Date(now) })
+      )
+    );
+    return uniqueNames(asArray(body.services));
   },
 
   async apm(context, query: ApmQuery) {

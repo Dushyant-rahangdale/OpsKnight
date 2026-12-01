@@ -6,7 +6,7 @@ product_area: api
 audience: [developer, operator, administrator]
 verification:
   level: source
-  verified_at: 2026-10-27
+  verified_at: 2026-11-30
   evidence:
     - src/app/api/
 ---
@@ -41,10 +41,13 @@ public route has a full success/authorization/validation/concurrency matrix.
 
 > These routes support the OpsKnight UI and are not a supported external API contract. Do not build external automation against them unless a dedicated contract page says otherwise.
 
+- `GET /api/access/explain` — `src/app/api/access/explain/route.ts`
+- `GET /api/access/reviews/[id]/export` — `src/app/api/access/reviews/[id]/export/route.ts`
 - `GET /api/action-items/owners` — `src/app/api/action-items/owners/route.ts`
 - `POST /api/admin/generate-reset-link` — `src/app/api/admin/generate-reset-link/route.ts`
 - `POST /api/admin/incident-collaboration/meetings/[meetingId]/retry-cleanup` — `src/app/api/admin/incident-collaboration/meetings/[meetingId]/retry-cleanup/route.ts`
 - `GET, POST /api/admin/incident-collaboration` — `src/app/api/admin/incident-collaboration/route.ts`
+- `GET, POST /api/admin/ingestion` — `src/app/api/admin/ingestion/route.ts`
 - `GET, PATCH /api/admin/notifications/capacity` — `src/app/api/admin/notifications/capacity/route.ts`
 - `POST /api/admin/notifications/operations/[id]/retry` — `src/app/api/admin/notifications/operations/[id]/retry/route.ts`
 - `GET /api/admin/notifications/operations` — `src/app/api/admin/notifications/operations/route.ts`
@@ -57,7 +60,6 @@ public route has a full success/authorization/validation/concurrency matrix.
 - `POST /api/admin/war-rooms/[warRoomId]/repair` — `src/app/api/admin/war-rooms/[warRoomId]/repair/route.ts`
 - `GET /api/admin/war-rooms/[warRoomId]` — `src/app/api/admin/war-rooms/[warRoomId]/route.ts`
 - `GET /api/admin/war-rooms` — `src/app/api/admin/war-rooms/route.ts`
-- `GET /api/analytics/export` — `src/app/api/analytics/export/route.ts`
 - `GET, POST /api/auth/[...nextauth]` — `src/app/api/auth/[...nextauth]/route.ts`
 - `GET /api/auth/control/diagnostics` — `src/app/api/auth/control/diagnostics/route.ts`
 - `GET, POST /api/auth/control` — `src/app/api/auth/control/route.ts`
@@ -67,6 +69,7 @@ public route has a full success/authorization/validation/concurrency matrix.
 - `GET /api/auth/oidc/test/callback` — `src/app/api/auth/oidc/test/callback/route.ts`
 - `POST /api/auth/reset-password` — `src/app/api/auth/reset-password/route.ts`
 - `GET /api/avatar` — `src/app/api/avatar/route.ts`
+- `GET /api/business-services/[id]/sla-report` — `src/app/api/business-services/[id]/sla-report/route.ts`
 - `GET /api/compliance/control-center` — `src/app/api/compliance/control-center/route.ts`
 - `GET /api/compliance/controls/[id]/evaluations` — `src/app/api/compliance/controls/[id]/evaluations/route.ts`
 - `GET /api/compliance/controls/[id]/evidence` — `src/app/api/compliance/controls/[id]/evidence/route.ts`
@@ -103,19 +106,23 @@ public route has a full success/authorization/validation/concurrency matrix.
 - `POST /api/compliance/retention-holds/[id]/release` — `src/app/api/compliance/retention-holds/[id]/release/route.ts`
 - `GET /api/compliance/retention-holds/[id]` — `src/app/api/compliance/retention-holds/[id]/route.ts`
 - `GET, POST /api/compliance/retention-holds` — `src/app/api/compliance/retention-holds/route.ts`
-- `GET /api/dashboard/analytics` — `src/app/api/dashboard/analytics/route.ts`
+- `GET /api/dashboard/insights` — `src/app/api/dashboard/insights/route.ts`
 - `GET /api/dashboard/live/incidents/[id]` — `src/app/api/dashboard/live/incidents/[id]/route.ts`
 - `GET /api/dashboard/live/page` — `src/app/api/dashboard/live/page/route.ts`
 - `GET /api/dashboard/live` — `src/app/api/dashboard/live/route.ts`
 - `GET /api/dashboard/metrics` — `src/app/api/dashboard/metrics/route.ts`
 - `GET, PUT, DELETE /api/dashboards/[id]` — `src/app/api/dashboards/[id]/route.ts`
 - `GET, POST /api/dashboards` — `src/app/api/dashboards/route.ts`
+- `GET /api/events/receipts/[id]` — `src/app/api/events/receipts/[id]/route.ts`
 - `POST /api/events` — `src/app/api/events/route.ts`
 - `GET /api/events/stream` — `src/app/api/events/stream/route.ts`
+- `GET /api/graph-embed/[token]` — `src/app/api/graph-embed/[token]/route.ts`
+- `GET, POST /api/heartbeats/[token]` — `src/app/api/heartbeats/[token]/route.ts`
 - `GET /api/incidents/[id]/collaboration` — `src/app/api/incidents/[id]/collaboration/route.ts`
 - `GET /api/incidents/[id]/context` — `src/app/api/incidents/[id]/context/route.ts`
 - `POST /api/incidents/[id]/custom-fields` — `src/app/api/incidents/[id]/custom-fields/route.ts`
 - `GET, POST /api/incidents/[id]/meeting` — `src/app/api/incidents/[id]/meeting/route.ts`
+- `POST /api/incidents/[id]/presence/leave` — `src/app/api/incidents/[id]/presence/leave/route.ts`
 - `GET, PATCH /api/incidents/[id]` — `src/app/api/incidents/[id]/route.ts`
 - `POST, PATCH /api/incidents/[id]/status` — `src/app/api/incidents/[id]/status/route.ts`
 - `POST /api/incidents/[id]/war-rooms/[roomId]/abandon` — `src/app/api/incidents/[id]/war-rooms/[roomId]/abandon/route.ts`
@@ -128,12 +135,29 @@ public route has a full success/authorization/validation/concurrency matrix.
 - `POST /api/incidents/create` — `src/app/api/incidents/create/route.ts`
 - `GET /api/incidents/export` — `src/app/api/incidents/export/route.ts`
 - `GET, POST /api/incidents` — `src/app/api/incidents/route.ts`
+- `GET /api/insights/business-impact/export` — `src/app/api/insights/business-impact/export/route.ts`
+- `POST /api/insights/digest/unsubscribe/[token]` — `src/app/api/insights/digest/unsubscribe/[token]/route.ts`
+- `GET /api/insights/export` — `src/app/api/insights/export/route.ts`
+- `GET /api/insights/incidents` — `src/app/api/insights/incidents/route.ts`
+- `GET, POST /api/intelligence/incidents/[id]/analysis` — `src/app/api/intelligence/incidents/[id]/analysis/route.ts`
+- `GET /api/intelligence/squire/actions/[id]` — `src/app/api/intelligence/squire/actions/[id]/route.ts`
+- `POST /api/intelligence/squire/actions` — `src/app/api/intelligence/squire/actions/route.ts`
+- `DELETE /api/intelligence/squire/background/[id]` — `src/app/api/intelligence/squire/background/[id]/route.ts`
+- `GET, POST /api/intelligence/squire/background` — `src/app/api/intelligence/squire/background/route.ts`
+- `GET /api/intelligence/squire/briefing` — `src/app/api/intelligence/squire/briefing/route.ts`
+- `GET, DELETE /api/intelligence/squire/conversations/[id]` — `src/app/api/intelligence/squire/conversations/[id]/route.ts`
+- `GET, DELETE /api/intelligence/squire/conversations` — `src/app/api/intelligence/squire/conversations/route.ts`
+- `POST /api/intelligence/squire/feedback` — `src/app/api/intelligence/squire/feedback/route.ts`
+- `POST /api/intelligence/squire` — `src/app/api/intelligence/squire/route.ts`
+- `GET /api/intelligence/topology/graph` — `src/app/api/intelligence/topology/graph/route.ts`
+- `POST /api/intelligence/topology/import` — `src/app/api/intelligence/topology/import/route.ts`
 - `POST /api/jira/test` — `src/app/api/jira/test/route.ts`
 - `POST /api/jira/webhook` — `src/app/api/jira/webhook/route.ts`
 - `POST /api/logs/ingest` — `src/app/api/logs/ingest/route.ts`
 - `GET, POST, PATCH, DELETE /api/microsoft-teams/destinations` — `src/app/api/microsoft-teams/destinations/route.ts`
 - `GET /api/microsoft-teams/discovery/channels` — `src/app/api/microsoft-teams/discovery/channels/route.ts`
 - `GET /api/microsoft-teams/discovery/teams` — `src/app/api/microsoft-teams/discovery/teams/route.ts`
+- `GET /api/microsoft-teams/health` — `src/app/api/microsoft-teams/health/route.ts`
 - `GET, POST /api/microsoft-teams/messages` — `src/app/api/microsoft-teams/messages/route.ts`
 - `GET /api/microsoft-teams/package` — `src/app/api/microsoft-teams/package/route.ts`
 - `POST /api/microsoft-teams/test` — `src/app/api/microsoft-teams/test/route.ts`
@@ -175,7 +199,7 @@ public route has a full success/authorization/validation/concurrency matrix.
 - `PATCH, DELETE /api/settings/custom-fields/[id]` — `src/app/api/settings/custom-fields/[id]/route.ts`
 - `GET, POST /api/settings/custom-fields` — `src/app/api/settings/custom-fields/route.ts`
 - `GET /api/settings/email-providers` — `src/app/api/settings/email-providers/route.ts`
-- `POST, DELETE /api/settings/microsoft-teams` — `src/app/api/settings/microsoft-teams/route.ts`
+- `POST, PUT, DELETE /api/settings/microsoft-teams` — `src/app/api/settings/microsoft-teams/route.ts`
 - `GET, POST /api/settings/notifications` — `src/app/api/settings/notifications/route.ts`
 - `GET, POST, PUT /api/settings/retention` — `src/app/api/settings/retention/route.ts`
 - `POST, DELETE /api/settings/slack-oauth` — `src/app/api/settings/slack-oauth/route.ts`
@@ -196,29 +220,40 @@ public route has a full success/authorization/validation/concurrency matrix.
 - `GET, POST /api/slack/channels` — `src/app/api/slack/channels/route.ts`
 - `POST /api/slack/commands` — `src/app/api/slack/commands/route.ts`
 - `GET, POST, DELETE /api/slack/destinations` — `src/app/api/slack/destinations/route.ts`
-- `DELETE /api/slack/disconnect` — `src/app/api/slack/disconnect/route.ts`
+- `POST, DELETE /api/slack/disconnect` — `src/app/api/slack/disconnect/route.ts`
 - `POST /api/slack/events` — `src/app/api/slack/events/route.ts`
+- `GET /api/slack/health` — `src/app/api/slack/health/route.ts`
 - `GET /api/slack/oauth/callback` — `src/app/api/slack/oauth/callback/route.ts`
 - `GET /api/slack/oauth` — `src/app/api/slack/oauth/route.ts`
+- `GET, POST, DELETE /api/slack/oncall-sync` — `src/app/api/slack/oncall-sync/route.ts`
 - `POST /api/slack/test` — `src/app/api/slack/test/route.ts`
 - `POST /api/slack/war-room` — `src/app/api/slack/war-room/route.ts`
+- `GET /api/status-bar` — `src/app/api/status-bar/route.ts`
 - `GET /api/status-page/domains` — `src/app/api/status-page/domains/route.ts`
 - `GET /api/status-page/logo/[id]` — `src/app/api/status-page/logo/[id]/route.ts`
 - `POST /api/status-page/subscribe` — `src/app/api/status-page/subscribe/route.ts`
 - `GET, DELETE /api/status-page/subscribers` — `src/app/api/status-page/subscribers/route.ts`
 - `GET, POST, PATCH, DELETE /api/status-page/webhooks` — `src/app/api/status-page/webhooks/route.ts`
 - `POST /api/status-page/webhooks/test` — `src/app/api/status-page/webhooks/test/route.ts`
+- `GET /api/status/[slug]/badge` — `src/app/api/status/[slug]/badge/route.ts`
+- `GET /api/status/[slug]/groups/[id]` — `src/app/api/status/[slug]/groups/[id]/route.ts`
 - `GET /api/status/[slug]/history` — `src/app/api/status/[slug]/history/route.ts`
 - `GET /api/status/[slug]` — `src/app/api/status/[slug]/route.ts`
 - `GET /api/status/[slug]/rss` — `src/app/api/status/[slug]/rss/route.ts`
+- `POST /api/status/[slug]/subscribe/chat` — `src/app/api/status/[slug]/subscribe/chat/route.ts`
 - `POST /api/status/[slug]/subscribe` — `src/app/api/status/[slug]/subscribe/route.ts`
+- `POST /api/status/[slug]/subscribe/sms` — `src/app/api/status/[slug]/subscribe/sms/route.ts`
+- `POST /api/status/[slug]/subscribe/sms/verify` — `src/app/api/status/[slug]/subscribe/sms/verify/route.ts`
+- `POST /api/status/[slug]/subscribe/webhook` — `src/app/api/status/[slug]/subscribe/webhook/route.ts`
 - `GET /api/status/[slug]/uptime-export` — `src/app/api/status/[slug]/uptime-export/route.ts`
 - `GET /api/status/history` — `src/app/api/status/history/route.ts`
 - `GET /api/status` — `src/app/api/status/route.ts`
 - `GET /api/status/rss` — `src/app/api/status/rss/route.ts`
 - `POST /api/status/subscribe` — `src/app/api/status/subscribe/route.ts`
+- `POST /api/status/subscriptions/unsubscribe/one-click/[token]` — `src/app/api/status/subscriptions/unsubscribe/one-click/[token]/route.ts`
 - `POST /api/status/subscriptions/unsubscribe` — `src/app/api/status/subscriptions/unsubscribe/route.ts`
 - `POST /api/status/subscriptions/verify` — `src/app/api/status/subscriptions/verify/route.ts`
+- `GET, POST /api/status/subscriptions/webhook-unsubscribe` — `src/app/api/status/subscriptions/webhook-unsubscribe/route.ts`
 - `GET /api/status/uptime-export` — `src/app/api/status/uptime-export/route.ts`
 - `GET /api/system/vapid-public-key` — `src/app/api/system/vapid-public-key/route.ts`
 - `GET /api/teams/[id]/available-users` — `src/app/api/teams/[id]/available-users/route.ts`
@@ -242,10 +277,27 @@ public route has a full success/authorization/validation/concurrency matrix.
 - `GET /api/v1/service-objectives/[id]/versions` — `src/app/api/v1/service-objectives/[id]/versions/route.ts`
 - `GET, POST /api/v1/service-objectives` — `src/app/api/v1/service-objectives/route.ts`
 - `GET, PUT /api/v1/services/[id]/response-policy` — `src/app/api/v1/services/[id]/response-policy/route.ts`
+- `GET /api/v2/action-items` — `src/app/api/v2/action-items/route.ts`
 - `GET /api/v2/audit-exports/[id]/download` — `src/app/api/v2/audit-exports/[id]/download/route.ts`
 - `GET /api/v2/audit-exports/[id]` — `src/app/api/v2/audit-exports/[id]/route.ts`
 - `POST /api/v2/audit-exports` — `src/app/api/v2/audit-exports/route.ts`
 - `GET /api/v2/audit-logs` — `src/app/api/v2/audit-logs/route.ts`
+- `POST /api/v2/business-service-templates/[id]/instantiate` — `src/app/api/v2/business-service-templates/[id]/instantiate/route.ts`
+- `PATCH, DELETE /api/v2/business-service-templates/[id]` — `src/app/api/v2/business-service-templates/[id]/route.ts`
+- `GET, POST /api/v2/business-service-templates` — `src/app/api/v2/business-service-templates/route.ts`
+- `GET /api/v2/business-services/[id]/changes` — `src/app/api/v2/business-services/[id]/changes/route.ts`
+- `GET, POST /api/v2/business-services/[id]/customer-reports` — `src/app/api/v2/business-services/[id]/customer-reports/route.ts`
+- `GET /api/v2/business-services/[id]/error-budget` — `src/app/api/v2/business-services/[id]/error-budget/route.ts`
+- `GET /api/v2/business-services/[id]/graph` — `src/app/api/v2/business-services/[id]/graph/route.ts`
+- `GET /api/v2/business-services/[id]/impact-timeline` — `src/app/api/v2/business-services/[id]/impact-timeline/route.ts`
+- `GET /api/v2/business-services/[id]/incidents` — `src/app/api/v2/business-services/[id]/incidents/route.ts`
+- `GET, PATCH, DELETE /api/v2/business-services/[id]` — `src/app/api/v2/business-services/[id]/route.ts`
+- `GET /api/v2/business-services/[id]/scorecard` — `src/app/api/v2/business-services/[id]/scorecard/route.ts`
+- `GET /api/v2/business-services/[id]/sla-report` — `src/app/api/v2/business-services/[id]/sla-report/route.ts`
+- `PUT /api/v2/business-services/[id]/supporting` — `src/app/api/v2/business-services/[id]/supporting/route.ts`
+- `POST /api/v2/business-services/bulk` — `src/app/api/v2/business-services/bulk/route.ts`
+- `POST /api/v2/business-services/import` — `src/app/api/v2/business-services/import/route.ts`
+- `GET, POST /api/v2/business-services` — `src/app/api/v2/business-services/route.ts`
 - `GET, PATCH, DELETE /api/v2/custom-fields/[id]` — `src/app/api/v2/custom-fields/[id]/route.ts`
 - `GET, POST /api/v2/custom-fields` — `src/app/api/v2/custom-fields/route.ts`
 - `GET /api/v2/dashboards/[id]/data` — `src/app/api/v2/dashboards/[id]/data/route.ts`
@@ -254,6 +306,14 @@ public route has a full success/authorization/validation/concurrency matrix.
 - `GET, PATCH, DELETE /api/v2/dashboards/[id]` — `src/app/api/v2/dashboards/[id]/route.ts`
 - `GET, PUT /api/v2/dashboards/[id]/widgets` — `src/app/api/v2/dashboards/[id]/widgets/route.ts`
 - `GET, POST /api/v2/dashboards` — `src/app/api/v2/dashboards/route.ts`
+- `GET /api/v2/dependency-graph/at` — `src/app/api/v2/dependency-graph/at/route.ts`
+- `GET /api/v2/dependency-graph/diff` — `src/app/api/v2/dependency-graph/diff/route.ts`
+- `POST /api/v2/dependency-graph/edge-stats` — `src/app/api/v2/dependency-graph/edge-stats/route.ts`
+- `GET, POST /api/v2/dependency-graph/simulate` — `src/app/api/v2/dependency-graph/simulate/route.ts`
+- `GET /api/v2/dependency-graph/spof` — `src/app/api/v2/dependency-graph/spof/route.ts`
+- `GET, PATCH, DELETE /api/v2/dependency-graph/views/[id]` — `src/app/api/v2/dependency-graph/views/[id]/route.ts`
+- `POST, DELETE /api/v2/dependency-graph/views/[id]/share` — `src/app/api/v2/dependency-graph/views/[id]/share/route.ts`
+- `GET, POST /api/v2/dependency-graph/views` — `src/app/api/v2/dependency-graph/views/route.ts`
 - `GET /api/v2/escalation-policies/[id]/dependencies` — `src/app/api/v2/escalation-policies/[id]/dependencies/route.ts`
 - `POST /api/v2/escalation-policies/[id]/preview` — `src/app/api/v2/escalation-policies/[id]/preview/route.ts`
 - `GET, PATCH, DELETE /api/v2/escalation-policies/[id]` — `src/app/api/v2/escalation-policies/[id]/route.ts`
@@ -263,18 +323,25 @@ public route has a full success/authorization/validation/concurrency matrix.
 - `GET /api/v2/incidents/[id]/alerts` — `src/app/api/v2/incidents/[id]/alerts/route.ts`
 - `POST /api/v2/incidents/[id]/assign` — `src/app/api/v2/incidents/[id]/assign/route.ts`
 - `GET /api/v2/incidents/[id]/available-actions` — `src/app/api/v2/incidents/[id]/available-actions/route.ts`
+- `PUT, DELETE /api/v2/incidents/[id]/business-service-impacts/[businessServiceId]` — `src/app/api/v2/incidents/[id]/business-service-impacts/[businessServiceId]/route.ts`
 - `GET, PUT /api/v2/incidents/[id]/custom-fields/[fieldId]` — `src/app/api/v2/incidents/[id]/custom-fields/[fieldId]/route.ts`
 - `GET /api/v2/incidents/[id]/custom-fields` — `src/app/api/v2/incidents/[id]/custom-fields/route.ts`
+- `POST /api/v2/incidents/[id]/escalate` — `src/app/api/v2/incidents/[id]/escalate/route.ts`
+- `GET /api/v2/incidents/[id]/intelligence` — `src/app/api/v2/incidents/[id]/intelligence/route.ts`
 - `GET, POST /api/v2/incidents/[id]/notes` — `src/app/api/v2/incidents/[id]/notes/route.ts`
 - `GET /api/v2/incidents/[id]/notification-attempts` — `src/app/api/v2/incidents/[id]/notification-attempts/route.ts`
 - `GET /api/v2/incidents/[id]/related-incidents` — `src/app/api/v2/incidents/[id]/related-incidents/route.ts`
 - `POST /api/v2/incidents/[id]/reopen` — `src/app/api/v2/incidents/[id]/reopen/route.ts`
 - `POST /api/v2/incidents/[id]/resolve` — `src/app/api/v2/incidents/[id]/resolve/route.ts`
 - `GET /api/v2/incidents/[id]/response-activity` — `src/app/api/v2/incidents/[id]/response-activity/route.ts`
+- `PUT, DELETE /api/v2/incidents/[id]/roles/[roleKey]` — `src/app/api/v2/incidents/[id]/roles/[roleKey]/route.ts`
+- `GET /api/v2/incidents/[id]/roles` — `src/app/api/v2/incidents/[id]/roles/route.ts`
 - `GET, PATCH /api/v2/incidents/[id]` — `src/app/api/v2/incidents/[id]/route.ts`
 - `GET /api/v2/incidents/[id]/routing-decision` — `src/app/api/v2/incidents/[id]/routing-decision/route.ts`
 - `GET /api/v2/incidents/[id]/runbook-executions` — `src/app/api/v2/incidents/[id]/runbook-executions/route.ts`
+- `GET /api/v2/incidents/[id]/similar` — `src/app/api/v2/incidents/[id]/similar/route.ts`
 - `POST /api/v2/incidents/[id]/snooze` — `src/app/api/v2/incidents/[id]/snooze/route.ts`
+- `POST /api/v2/incidents/[id]/stakeholder-notify` — `src/app/api/v2/incidents/[id]/stakeholder-notify/route.ts`
 - `POST /api/v2/incidents/[id]/suppress` — `src/app/api/v2/incidents/[id]/suppress/route.ts`
 - `DELETE /api/v2/incidents/[id]/tags/[tagId]` — `src/app/api/v2/incidents/[id]/tags/[tagId]/route.ts`
 - `GET, POST /api/v2/incidents/[id]/tags` — `src/app/api/v2/incidents/[id]/tags/route.ts`
@@ -283,7 +350,7 @@ public route has a full success/authorization/validation/concurrency matrix.
 - `POST /api/v2/incidents/[id]/unsnooze` — `src/app/api/v2/incidents/[id]/unsnooze/route.ts`
 - `POST /api/v2/incidents/[id]/unsuppress` — `src/app/api/v2/incidents/[id]/unsuppress/route.ts`
 - `GET /api/v2/incidents/[id]/war-rooms` — `src/app/api/v2/incidents/[id]/war-rooms/route.ts`
-- `DELETE /api/v2/incidents/[id]/watchers/[watcherId]` — `src/app/api/v2/incidents/[id]/watchers/[watcherId]/route.ts`
+- `GET, DELETE /api/v2/incidents/[id]/watchers/[watcherId]` — `src/app/api/v2/incidents/[id]/watchers/[watcherId]/route.ts`
 - `GET, POST /api/v2/incidents/[id]/watchers` — `src/app/api/v2/incidents/[id]/watchers/route.ts`
 - `GET, POST /api/v2/incidents` — `src/app/api/v2/incidents/route.ts`
 - `GET, PATCH, DELETE /api/v2/incidents/templates/[templateId]` — `src/app/api/v2/incidents/templates/[templateId]/route.ts`
@@ -296,6 +363,11 @@ public route has a full success/authorization/validation/concurrency matrix.
 - `POST /api/v2/integrations/[id]/validate` — `src/app/api/v2/integrations/[id]/validate/route.ts`
 - `GET /api/v2/integrations` — `src/app/api/v2/integrations/route.ts`
 - `GET /api/v2/integrations/types` — `src/app/api/v2/integrations/types/route.ts`
+- `GET, PATCH, DELETE /api/v2/maintenance-schedules/[id]` — `src/app/api/v2/maintenance-schedules/[id]/route.ts`
+- `GET, POST /api/v2/maintenance-schedules` — `src/app/api/v2/maintenance-schedules/route.ts`
+- `POST /api/v2/maintenance-windows/[id]/end` — `src/app/api/v2/maintenance-windows/[id]/end/route.ts`
+- `GET, PATCH, DELETE /api/v2/maintenance-windows/[id]` — `src/app/api/v2/maintenance-windows/[id]/route.ts`
+- `GET, POST /api/v2/maintenance-windows` — `src/app/api/v2/maintenance-windows/route.ts`
 - `GET /api/v2/notification-providers/[provider]/diagnostics` — `src/app/api/v2/notification-providers/[provider]/diagnostics/route.ts`
 - `GET, PUT /api/v2/notification-providers/[provider]` — `src/app/api/v2/notification-providers/[provider]/route.ts`
 - `POST /api/v2/notification-providers/[provider]/test` — `src/app/api/v2/notification-providers/[provider]/test/route.ts`
@@ -307,7 +379,7 @@ public route has a full success/authorization/validation/concurrency matrix.
 - `GET /api/v2/notifications` — `src/app/api/v2/notifications/route.ts`
 - `GET /api/v2/openapi.json` — `src/app/api/v2/openapi.json/route.ts`
 - `GET /api/v2/operational-events` — `src/app/api/v2/operational-events/route.ts`
-- `PATCH, DELETE /api/v2/postmortems/[id]/action-items/[itemId]` — `src/app/api/v2/postmortems/[id]/action-items/[itemId]/route.ts`
+- `GET, PATCH, DELETE /api/v2/postmortems/[id]/action-items/[itemId]` — `src/app/api/v2/postmortems/[id]/action-items/[itemId]/route.ts`
 - `GET, PUT /api/v2/postmortems/[id]/action-items` — `src/app/api/v2/postmortems/[id]/action-items/route.ts`
 - `GET, PUT /api/v2/postmortems/[id]/contributors` — `src/app/api/v2/postmortems/[id]/contributors/route.ts`
 - `POST /api/v2/postmortems/[id]/publish` — `src/app/api/v2/postmortems/[id]/publish/route.ts`
@@ -374,21 +446,24 @@ public route has a full success/authorization/validation/concurrency matrix.
 - `POST /api/v2/schedules/[id]/coverage/preview` — `src/app/api/v2/schedules/[id]/coverage/preview/route.ts`
 - `GET /api/v2/schedules/[id]/coverage` — `src/app/api/v2/schedules/[id]/coverage/route.ts`
 - `GET /api/v2/schedules/[id]/dependencies` — `src/app/api/v2/schedules/[id]/dependencies/route.ts`
-- `PATCH, DELETE /api/v2/schedules/[id]/layers/[layerId]/participants/[userId]` — `src/app/api/v2/schedules/[id]/layers/[layerId]/participants/[userId]/route.ts`
+- `GET, PATCH, DELETE /api/v2/schedules/[id]/layers/[layerId]/participants/[userId]` — `src/app/api/v2/schedules/[id]/layers/[layerId]/participants/[userId]/route.ts`
 - `POST /api/v2/schedules/[id]/layers/[layerId]/participants` — `src/app/api/v2/schedules/[id]/layers/[layerId]/participants/route.ts`
 - `GET, PATCH, DELETE /api/v2/schedules/[id]/layers/[layerId]` — `src/app/api/v2/schedules/[id]/layers/[layerId]/route.ts`
 - `PUT /api/v2/schedules/[id]/layers/order` — `src/app/api/v2/schedules/[id]/layers/order/route.ts`
 - `GET, POST /api/v2/schedules/[id]/layers` — `src/app/api/v2/schedules/[id]/layers/route.ts`
 - `GET /api/v2/schedules/[id]/on-call` — `src/app/api/v2/schedules/[id]/on-call/route.ts`
-- `DELETE /api/v2/schedules/[id]/overrides/[overrideId]` — `src/app/api/v2/schedules/[id]/overrides/[overrideId]/route.ts`
+- `GET, DELETE /api/v2/schedules/[id]/overrides/[overrideId]` — `src/app/api/v2/schedules/[id]/overrides/[overrideId]/route.ts`
 - `GET, POST /api/v2/schedules/[id]/overrides` — `src/app/api/v2/schedules/[id]/overrides/route.ts`
 - `GET, PATCH, DELETE /api/v2/schedules/[id]` — `src/app/api/v2/schedules/[id]/route.ts`
+- `GET /api/v2/schedules/on-call-now` — `src/app/api/v2/schedules/on-call-now/route.ts`
 - `GET, POST /api/v2/schedules` — `src/app/api/v2/schedules/route.ts`
 - `GET, DELETE /api/v2/service-accounts/[id]` — `src/app/api/v2/service-accounts/[id]/route.ts`
 - `DELETE /api/v2/service-accounts/[id]/tokens/[tokenId]` — `src/app/api/v2/service-accounts/[id]/tokens/[tokenId]/route.ts`
 - `POST /api/v2/service-accounts/[id]/tokens` — `src/app/api/v2/service-accounts/[id]/tokens/route.ts`
 - `GET, POST /api/v2/service-accounts` — `src/app/api/v2/service-accounts/route.ts`
+- `GET, PUT /api/v2/service-objectives/[id]/alert-policy` — `src/app/api/v2/service-objectives/[id]/alert-policy/route.ts`
 - `POST /api/v2/service-objectives/[id]/archive` — `src/app/api/v2/service-objectives/[id]/archive/route.ts`
+- `GET /api/v2/service-objectives/[id]/burn-history` — `src/app/api/v2/service-objectives/[id]/burn-history/route.ts`
 - `POST /api/v2/service-objectives/[id]/evaluate` — `src/app/api/v2/service-objectives/[id]/evaluate/route.ts`
 - `GET /api/v2/service-objectives/[id]/evaluations/[evaluationId]` — `src/app/api/v2/service-objectives/[id]/evaluations/[evaluationId]/route.ts`
 - `GET /api/v2/service-objectives/[id]/history` — `src/app/api/v2/service-objectives/[id]/history/route.ts`
@@ -397,6 +472,9 @@ public route has a full success/authorization/validation/concurrency matrix.
 - `GET /api/v2/service-objectives/[id]/versions` — `src/app/api/v2/service-objectives/[id]/versions/route.ts`
 - `GET /api/v2/service-objectives/catalog` — `src/app/api/v2/service-objectives/catalog/route.ts`
 - `GET, POST /api/v2/service-objectives` — `src/app/api/v2/service-objectives/route.ts`
+- `POST /api/v2/service-reviews/preview` — `src/app/api/v2/service-reviews/preview/route.ts`
+- `POST /api/v2/service-reviews/run` — `src/app/api/v2/service-reviews/run/route.ts`
+- `GET /api/v2/service-reviews/runs` — `src/app/api/v2/service-reviews/runs/route.ts`
 - `GET, DELETE /api/v2/services/[id]/automation/candidate` — `src/app/api/v2/services/[id]/automation/candidate/route.ts`
 - `POST /api/v2/services/[id]/automation/candidates/activate` — `src/app/api/v2/services/[id]/automation/candidates/activate/route.ts`
 - `GET /api/v2/services/[id]/automation/decisions` — `src/app/api/v2/services/[id]/automation/decisions/route.ts`
@@ -404,6 +482,7 @@ public route has a full success/authorization/validation/concurrency matrix.
 - `PATCH /api/v2/services/[id]/automation/mode` — `src/app/api/v2/services/[id]/automation/mode/route.ts`
 - `GET /api/v2/services/[id]/automation/observations` — `src/app/api/v2/services/[id]/automation/observations/route.ts`
 - `POST /api/v2/services/[id]/automation/publish` — `src/app/api/v2/services/[id]/automation/publish/route.ts`
+- `GET, POST /api/v2/services/[id]/automation/replay` — `src/app/api/v2/services/[id]/automation/replay/route.ts`
 - `POST /api/v2/services/[id]/automation/restore` — `src/app/api/v2/services/[id]/automation/restore/route.ts`
 - `GET /api/v2/services/[id]/automation` — `src/app/api/v2/services/[id]/automation/route.ts`
 - `POST /api/v2/services/[id]/automation/simulate` — `src/app/api/v2/services/[id]/automation/simulate/route.ts`
@@ -427,14 +506,26 @@ public route has a full success/authorization/validation/concurrency matrix.
 - `GET, POST /api/v2/services/[id]/runbook-rules` — `src/app/api/v2/services/[id]/runbook-rules/route.ts`
 - `GET, PUT /api/v2/services/[id]/support-hours` — `src/app/api/v2/services/[id]/support-hours/route.ts`
 - `GET, POST /api/v2/services` — `src/app/api/v2/services/route.ts`
+- `GET, PUT, DELETE /api/v2/settings/auto-investigation/bindings` — `src/app/api/v2/settings/auto-investigation/bindings/route.ts`
+- `GET /api/v2/settings/auto-investigation/decisions` — `src/app/api/v2/settings/auto-investigation/decisions/route.ts`
+- `GET /api/v2/settings/auto-investigation/policies/history` — `src/app/api/v2/settings/auto-investigation/policies/history/route.ts`
+- `POST /api/v2/settings/auto-investigation/policies/rollback` — `src/app/api/v2/settings/auto-investigation/policies/rollback/route.ts`
+- `GET, PUT, DELETE /api/v2/settings/auto-investigation/policies` — `src/app/api/v2/settings/auto-investigation/policies/route.ts`
+- `GET /api/v2/settings/auto-investigation/quality` — `src/app/api/v2/settings/auto-investigation/quality/route.ts`
+- `POST /api/v2/settings/auto-investigation/simulate` — `src/app/api/v2/settings/auto-investigation/simulate/route.ts`
 - `GET, PATCH /api/v2/settings/automation` — `src/app/api/v2/settings/automation/route.ts`
+- `GET, PUT /api/v2/settings/business-service-scorecard` — `src/app/api/v2/settings/business-service-scorecard/route.ts`
 - `GET, PUT /api/v2/settings/chatops` — `src/app/api/v2/settings/chatops/route.ts`
 - `GET, PUT /api/v2/settings/incident-sla` — `src/app/api/v2/settings/incident-sla/route.ts`
 - `GET, PATCH /api/v2/settings/runbooks` — `src/app/api/v2/settings/runbooks/route.ts`
+- `GET, PUT /api/v2/settings/service-reviews` — `src/app/api/v2/settings/service-reviews/route.ts`
+- `POST /api/v2/status-pages/[id]/announcements/[announcementId]/end` — `src/app/api/v2/status-pages/[id]/announcements/[announcementId]/end/route.ts`
 - `GET, POST /api/v2/status-pages/[id]/announcements` — `src/app/api/v2/status-pages/[id]/announcements/route.ts`
 - `GET, PATCH /api/v2/status-pages/[id]/appearance` — `src/app/api/v2/status-pages/[id]/appearance/route.ts`
-- `DELETE /api/v2/status-pages/[id]/assets/[assetId]` — `src/app/api/v2/status-pages/[id]/assets/[assetId]/route.ts`
+- `GET, DELETE /api/v2/status-pages/[id]/assets/[assetId]` — `src/app/api/v2/status-pages/[id]/assets/[assetId]/route.ts`
 - `GET, POST /api/v2/status-pages/[id]/assets` — `src/app/api/v2/status-pages/[id]/assets/route.ts`
+- `PUT /api/v2/status-pages/[id]/business-services/[businessServiceId]/override` — `src/app/api/v2/status-pages/[id]/business-services/[businessServiceId]/override/route.ts`
+- `GET, PUT /api/v2/status-pages/[id]/business-services` — `src/app/api/v2/status-pages/[id]/business-services/route.ts`
 - `GET, PATCH /api/v2/status-pages/[id]/content` — `src/app/api/v2/status-pages/[id]/content/route.ts`
 - `GET /api/v2/status-pages/[id]/preview` — `src/app/api/v2/status-pages/[id]/preview/route.ts`
 - `GET, PATCH /api/v2/status-pages/[id]/privacy` — `src/app/api/v2/status-pages/[id]/privacy/route.ts`
@@ -452,7 +543,7 @@ public route has a full success/authorization/validation/concurrency matrix.
 - `GET, POST /api/v2/status-pages` — `src/app/api/v2/status-pages/route.ts`
 - `GET /api/v2/teams/[id]/activity` — `src/app/api/v2/teams/[id]/activity/route.ts`
 - `GET, PUT /api/v2/teams/[id]/lead` — `src/app/api/v2/teams/[id]/lead/route.ts`
-- `PUT, DELETE /api/v2/teams/[id]/members/[userId]` — `src/app/api/v2/teams/[id]/members/[userId]/route.ts`
+- `GET, PUT, DELETE /api/v2/teams/[id]/members/[userId]` — `src/app/api/v2/teams/[id]/members/[userId]/route.ts`
 - `GET /api/v2/teams/[id]/members` — `src/app/api/v2/teams/[id]/members/route.ts`
 - `GET, PATCH, DELETE /api/v2/teams/[id]` — `src/app/api/v2/teams/[id]/route.ts`
 - `PUT /api/v2/teams/[id]/services/[serviceId]` — `src/app/api/v2/teams/[id]/services/[serviceId]/route.ts`
@@ -464,7 +555,9 @@ public route has a full success/authorization/validation/concurrency matrix.
 - `GET /api/v2/users/[id]` — `src/app/api/v2/users/[id]/route.ts`
 - `GET /api/v2/users/invitation-policy` — `src/app/api/v2/users/invitation-policy/route.ts`
 - `POST /api/v2/users/invitations` — `src/app/api/v2/users/invitations/route.ts`
+- `GET /api/v2/users/me/catch-up` — `src/app/api/v2/users/me/catch-up/route.ts`
 - `GET, PATCH /api/v2/users/me/notification-preferences` — `src/app/api/v2/users/me/notification-preferences/route.ts`
+- `GET /api/v2/users/me/on-call-shifts` — `src/app/api/v2/users/me/on-call-shifts/route.ts`
 - `GET /api/v2/users` — `src/app/api/v2/users/route.ts`
 - `GET /api/widgets/data` — `src/app/api/widgets/data/route.ts`
 - `GET /api/widgets/stream` — `src/app/api/widgets/stream/route.ts`
@@ -478,21 +571,28 @@ public route has a full success/authorization/validation/concurrency matrix.
 ## Alert ingestion endpoints
 
 - `POST /api/integrations/appdynamics` — `src/app/api/integrations/appdynamics/route.ts`
+- `POST /api/integrations/argocd` — `src/app/api/integrations/argocd/route.ts`
 - `POST /api/integrations/azure` — `src/app/api/integrations/azure/route.ts`
+- `POST /api/integrations/base14` — `src/app/api/integrations/base14/route.ts`
 - `POST /api/integrations/better-uptime` — `src/app/api/integrations/better-uptime/route.ts`
 - `POST /api/integrations/bitbucket` — `src/app/api/integrations/bitbucket/route.ts`
+- `POST /api/integrations/changes` — `src/app/api/integrations/changes/route.ts`
 - `POST /api/integrations/cloudwatch` — `src/app/api/integrations/cloudwatch/route.ts`
 - `POST /api/integrations/datadog` — `src/app/api/integrations/datadog/route.ts`
 - `POST /api/integrations/dynatrace` — `src/app/api/integrations/dynatrace/route.ts`
 - `POST /api/integrations/elastic` — `src/app/api/integrations/elastic/route.ts`
 - `GET, POST /api/integrations/failures` — `src/app/api/integrations/failures/route.ts`
+- `POST /api/integrations/github-deployments` — `src/app/api/integrations/github-deployments/route.ts`
 - `POST /api/integrations/github` — `src/app/api/integrations/github/route.ts`
+- `POST /api/integrations/gitlab-deployments` — `src/app/api/integrations/gitlab-deployments/route.ts`
 - `POST /api/integrations/gitlab` — `src/app/api/integrations/gitlab/route.ts`
 - `POST /api/integrations/google-cloud-monitoring` — `src/app/api/integrations/google-cloud-monitoring/route.ts`
 - `POST /api/integrations/grafana` — `src/app/api/integrations/grafana/route.ts`
 - `GET, POST /api/integrations/health` — `src/app/api/integrations/health/route.ts`
 - `POST /api/integrations/honeycomb` — `src/app/api/integrations/honeycomb/route.ts`
 - `POST /api/integrations/icinga` — `src/app/api/integrations/icinga/route.ts`
+- `POST /api/integrations/kubernetes-rollouts` — `src/app/api/integrations/kubernetes-rollouts/route.ts`
+- `POST /api/integrations/launchdarkly` — `src/app/api/integrations/launchdarkly/route.ts`
 - `POST /api/integrations/manageengine` — `src/app/api/integrations/manageengine/route.ts`
 - `POST /api/integrations/nagios` — `src/app/api/integrations/nagios/route.ts`
 - `POST /api/integrations/newrelic` — `src/app/api/integrations/newrelic/route.ts`
@@ -503,6 +603,8 @@ public route has a full success/authorization/validation/concurrency matrix.
 - `POST /api/integrations/sentry` — `src/app/api/integrations/sentry/route.ts`
 - `POST /api/integrations/splunk-observability` — `src/app/api/integrations/splunk-observability/route.ts`
 - `POST /api/integrations/splunk-oncall` — `src/app/api/integrations/splunk-oncall/route.ts`
+- `POST /api/integrations/terraform` — `src/app/api/integrations/terraform/route.ts`
+- `POST /api/integrations/unleash` — `src/app/api/integrations/unleash/route.ts`
 - `POST /api/integrations/uptime-kuma` — `src/app/api/integrations/uptime-kuma/route.ts`
 - `POST /api/integrations/uptimerobot` — `src/app/api/integrations/uptimerobot/route.ts`
 - `POST /api/integrations/vercel` — `src/app/api/integrations/vercel/route.ts`

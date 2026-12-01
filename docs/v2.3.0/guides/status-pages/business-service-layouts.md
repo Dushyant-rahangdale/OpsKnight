@@ -47,7 +47,9 @@ Every row shows its service count, for example "3 services", or how many are aff
 "1 of 3 services affected". On the expandable layout a full-width **Show services** bar under the history opens the row, and
 flips to **Hide services**. A row with active incidents shows a chip such as "1 active incident" that jumps to
 the incidents section. Technical services that are in no business service on the page appear under
-**Other services**.
+**Other services**. On the expandable layout that is one more card, closed unless one of its
+services is affected, so ungrouped services look like part of the page rather than an afterthought.
+To keep a service out of that card, add it to a business service or hide it from the page.
 
 Only **Active incidents** appear above the services, so an outage is the first thing a visitor
 reads. **Past incidents** (resolved ones from the last 14 days, with older ones behind **View
@@ -61,7 +63,10 @@ row when the page loads. Off (the default), only affected rows start open.
 
 - **Status** is the worst current status of the business service's services on this page.
 - **History** shows, for every moment in the last 90 days, the worst status of any of them.
-- **Uptime** is the uptime of its least available service; incident counts are added up.
+- **Uptime** is the share of the window in which none of its services was in an outage. The services'
+  outage intervals are merged, so overlapping incidents count once, and planned maintenance is not
+  downtime. It is the same availability rule as service uptime, SLO objectives and burn rates. Incident
+  counts are added up.
 
 Only services published on this page count. Hide a technical service under its business service
 in the editor to keep it out of the business service's status.

@@ -202,7 +202,7 @@ export default function GraphSidePanel({
     <aside
       aria-labelledby="graph-panel-title"
       // Below lg it is a bottom sheet over the graph, so the canvas keeps the full width.
-      className="fixed inset-x-0 bottom-0 z-[var(--z-fixed)] flex max-h-[60vh] w-full flex-col overflow-y-auto rounded-t-xl border bg-card pb-[env(safe-area-inset-bottom)] shadow-lg lg:static lg:z-auto lg:max-h-none lg:w-80 lg:shrink-0 lg:rounded-lg lg:pb-0 lg:shadow-xs"
+      className="fixed inset-x-0 bottom-0 z-[var(--z-fixed)] flex max-h-[60vh] w-full flex-col overflow-y-auto rounded-t-xl border bg-card pb-[env(safe-area-inset-bottom)] shadow-lg lg:static lg:z-auto lg:max-h-full lg:w-full lg:shrink-0 lg:rounded-lg lg:pb-0 lg:shadow-lg"
       onKeyDown={event => {
         if (event.key === 'Escape') onClose();
       }}
@@ -240,22 +240,18 @@ export default function GraphSidePanel({
           </dd>
           <dt className="text-muted-foreground">{item.kind === 'bs' ? 'Owner' : 'Team'}</dt>
           <dd className="truncate">{details?.owner?.name ?? item.teamName ?? 'Unassigned'}</dd>
-          {item.kind === 'svc' && (
-            <>
-              <dt className="text-muted-foreground">On call now</dt>
-              <dd className="min-w-0">
-                {details === undefined ? (
-                  <span className="text-muted-foreground">Loading…</span>
-                ) : details?.onCall && details.onCall.names.length ? (
-                  <span className="truncate" title={details.onCall.label}>
-                    {details.onCall.names.join(', ')}
-                  </span>
-                ) : (
-                  <span className="text-muted-foreground">No one</span>
-                )}
-              </dd>
-            </>
-          )}
+          <dt className="text-muted-foreground">On call now</dt>
+          <dd className="min-w-0">
+            {details === undefined ? (
+              <span className="text-muted-foreground">Loading…</span>
+            ) : details?.onCall && details.onCall.names.length ? (
+              <span className="truncate" title={details.onCall.label}>
+                {details.onCall.names.join(', ')}
+              </span>
+            ) : (
+              <span className="text-muted-foreground">No one</span>
+            )}
+          </dd>
         </dl>
         {item.reasons.length > 0 && (
           <section className="space-y-1.5">

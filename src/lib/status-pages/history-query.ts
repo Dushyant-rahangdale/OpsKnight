@@ -12,6 +12,7 @@ export type HistoryIncident = {
   updatedAt: Date;
   urgency: string;
   status: string;
+  maintenanceWindowId?: string | null;
 };
 
 /** Reads the complete window in bounded pages or rejects without returning partial history. */
@@ -19,7 +20,12 @@ export async function loadHistoryIncidentsByService(
   serviceIds: string[],
   earliestRequiredStart: Date,
   now: Date,
-  db: Prisma.TransactionClient | typeof prisma = prisma
+  db: Prisma.TransactionClient | typeof prisma = prisma,
+  /**
+   * Include SNOOZED and SUPPRESSED incidents. The uptime figure follows the shared outage-interval rule, where an
+   * incident's status does not matter, so it needs them; the bars are built without them.
+   */
+  includeMuted = false
 ): Promise<Map<string, HistoryIncident[]>> {
   const byService = new Map<string, HistoryIncident[]>();
   let cursor: string | undefined;
@@ -29,7 +35,7 @@ export async function loadHistoryIncidentsByService(
       where: {
         serviceId: { in: serviceIds },
         visibility: 'PUBLIC',
-        status: { notIn: ['SUPPRESSED', 'SNOOZED'] },
+        ...(includeMuted ? {} : { status: { notIn: ['SUPPRESSED', 'SNOOZED'] } }),
         createdAt: { lt: now },
         OR: [
           { resolvedAt: { gte: earliestRequiredStart } },
@@ -48,6 +54,7 @@ export async function loadHistoryIncidentsByService(
         updatedAt: true,
         urgency: true,
         status: true,
+        maintenanceWindowId: true,
       },
     });
 
@@ -70,6 +77,7 @@ const CURRENT_INCIDENT_SELECT = {
   updatedAt: true,
   urgency: true,
   status: true,
+  maintenanceWindowId: true,
 } as const;
 
 /** Active public incidents only — enough for current health without scanning history. */
@@ -83,7 +91,8 @@ export async function loadCurrentIncidentsByService(
     where: {
       serviceId: { in: serviceIds },
       visibility: 'PUBLIC',
-      status: { in: ['OPEN', 'ACKNOWLEDGED'] },
+      // A snoozed incident is still an unresolved outage.
+      status: { in: ['OPEN', 'ACKNOWLEDGED', 'SNOOZED'] },
     },
     select: CURRENT_INCIDENT_SELECT,
   });

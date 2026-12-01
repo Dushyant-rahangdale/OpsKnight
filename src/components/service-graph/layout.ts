@@ -15,7 +15,10 @@ export type LayoutRequest = {
    * groups have no route and the canvas draws them as orthogonal steps between the cards.
    */
   grouped: boolean;
+  /** ELK layer direction; left to right when omitted. */
+  direction?: LayoutDirection;
 };
+export type LayoutDirection = 'RIGHT' | 'DOWN';
 export type LayoutGroup = { id: string; x: number; y: number; width: number; height: number };
 export type Point = { x: number; y: number };
 export type LayoutResult = {
@@ -45,13 +48,15 @@ function layered(
   id: string,
   nodes: LayoutNodeInput[],
   edges: LayoutEdgeInput[],
-  padding = 0
+  padding = 0,
+  direction: LayoutDirection = 'RIGHT'
 ): ElkNode {
   const ids = new Set(nodes.map(node => node.id));
   return {
     id,
     layoutOptions: {
       ...LAYERED,
+      'elk.direction': direction,
       'elk.padding': `[top=${padding},left=${padding},bottom=${padding},right=${padding}]`,
     },
     children: nodes.map(({ id: nodeId, width, height }) => ({ id: nodeId, width, height })),
@@ -66,7 +71,7 @@ function layered(
 }
 
 export function toElkGraph(request: LayoutRequest): ElkNode {
-  if (!request.grouped) return layered('root', request.nodes, request.edges);
+  if (!request.grouped) return layered('root', request.nodes, request.edges, 0, request.direction);
   const byGroup = new Map<string, LayoutNodeInput[]>();
   for (const node of request.nodes) {
     const key = node.group ?? UNGROUPED;
@@ -82,7 +87,7 @@ export function toElkGraph(request: LayoutRequest): ElkNode {
       'elk.aspectRatio': '1.6',
     },
     children: [...byGroup].map(([group, nodes]) =>
-      layered(`${GROUP_PREFIX}${group}`, nodes, request.edges, GROUP_PADDING)
+      layered(`${GROUP_PREFIX}${group}`, nodes, request.edges, GROUP_PADDING, request.direction)
     ),
   };
 }

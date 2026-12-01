@@ -43,9 +43,9 @@ test('remote request requires a different native reviewer and commits one recove
   const register = registration.getByRole('button', { name: 'Register client', exact: true });
   await registration.getByLabel('Display name', { exact: true }).fill(name);
   await registration.getByLabel('Exact redirect URI').fill(redirectUri);
-  // Each scope's accessible name ends with its scope string, e.g. "View runbooks READ runbooks:read".
-  for (const scope of [/ runbooks:execute$/, / runbooks:read$/])
-    await registration.getByRole('checkbox', { name: scope }).check();
+  for (const name of ['Run runbooks after approval', 'View runbooks']) {
+    await registration.getByRole('checkbox', { name, exact: true }).check();
+  }
   await register.click();
   const client = main.getByRole('row').filter({ hasText: name });
   await expect(client).toHaveCount(1);
@@ -63,13 +63,16 @@ test('remote request requires a different native reviewer and commits one recove
     code_challenge: createHash('sha256').update(verifier).digest('base64url'),
     resource: `${origin}/mcp`,
   }).toString();
-  await page.route(`${redirectUri}?**`, route =>
+  // Registration refreshes the settings tab. The OAuth client opens its own tab in the same session.
+  const consentPage = await page.context().newPage();
+  await consentPage.route(`${redirectUri}?**`, route =>
     route.fulfill({ status: 200, contentType: 'text/plain', body: 'Local callback.' })
   );
-  await page.goto(authorize.href);
-  await page.getByRole('button', { name: 'Allow', exact: true }).click();
-  await page.waitForURL(url => url.origin === new URL(redirectUri).origin);
-  const callback = new URL(page.url());
+  await consentPage.goto(authorize.href);
+  await consentPage.getByRole('button', { name: 'Allow', exact: true }).click();
+  await consentPage.waitForURL(url => url.origin === new URL(redirectUri).origin);
+  const callback = new URL(consentPage.url());
+  await consentPage.close();
   expect(callback.searchParams.get('state')).toBe(state);
   expect(callback.searchParams.get('iss')).toBe(`${origin}/oauth/mcp`);
   const exchange = await request.post('/oauth/mcp/token', {

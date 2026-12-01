@@ -39,6 +39,7 @@ export default async function GlobalSlackIntegrationPage(props: {
   const globalIntegration = await prisma.slackIntegration.findFirst({
     where: {
       services: { none: {} }, // Global integration
+      restoreServiceIds: { isEmpty: true }, // not a disconnected service-level workspace
     },
     orderBy: { updatedAt: 'desc' }, // same row the disconnect route removes
     select: {
@@ -46,6 +47,7 @@ export default async function GlobalSlackIntegrationPage(props: {
       workspaceId: true,
       workspaceName: true,
       enabled: true,
+      disconnectedAt: true,
       createdAt: true,
       updatedAt: true,
       scopes: true,

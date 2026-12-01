@@ -73,6 +73,8 @@ export const ASK_SQUIRE_EXCLUDED_TOOLS = [
   'read_operation',
   // The person's own shift hand-off; an MCP client has getMyCatchUp under its own scopes.
   'get_catch_up',
+  // A summary of observability connector reads (logs can hold customer data): like those, never over MCP.
+  'get_telemetry_evidence',
 ] as const;
 
 /** The Squire read tools an MCP turn may use, given the connection's scopes and the MCP policy. */

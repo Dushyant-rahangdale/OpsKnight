@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import IncidentsListTable from '@/components/incident/IncidentsListTable';
+import { SQUIRE_CELEBRATE_EVENT } from '@/components/squire/squire-bus';
 import type { IncidentListItem } from '@/types/incident-list';
 
 const mocks = vi.hoisted(() => ({
@@ -148,5 +149,32 @@ describe('bulk select actions', () => {
       true
     );
     finish({ success: true, count: 1 });
+  });
+
+  it('skips Squire celebration when bulk resolve updates zero incidents', async () => {
+    const onCelebrate = vi.fn();
+    window.addEventListener(SQUIRE_CELEBRATE_EVENT, onCelebrate);
+    try {
+      mocks.bulkResolve.mockResolvedValueOnce({ success: true, count: 0 });
+      render(
+        <IncidentsListTable
+          incidents={incidents}
+          users={[{ id: 'user-1', name: 'Alex Doe', email: 'alex@example.com' }]}
+          canManageIncidents
+        />
+      );
+      fireEvent.click(screen.getByRole('checkbox', { name: /select incident/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Resolve' }));
+      fireEvent.change(screen.getByLabelText('Resolution note for the selected incidents'), {
+        target: { value: 'Already resolved by upstream check' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Resolve' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Apply' }));
+
+      await waitFor(() => expect(mocks.bulkResolve).toHaveBeenCalledTimes(1));
+      expect(onCelebrate).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener(SQUIRE_CELEBRATE_EVENT, onCelebrate);
+    }
   });
 });

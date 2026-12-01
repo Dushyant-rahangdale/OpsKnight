@@ -88,9 +88,13 @@ test('UI and REST share team membership, lead, revision and session-revocation o
         .locator('p')
         .filter({ hasText: target.email })
         .locator('xpath=ancestor::div[contains(@class, "p-3.5")][1]');
-    await row().getByRole('switch').click();
+    const roleButton = row().getByRole('button', { name: 'ADMIN', exact: true });
+    const notificationSwitch = row().getByRole('switch');
+    await expect(roleButton).toBeVisible();
+    await notificationSwitch.click();
     await expect.poll(async () => (await membership())?.receiveTeamNotifications).toBe(false);
-    await row().getByRole('button', { name: 'ADMIN', exact: true }).click();
+    await expect(notificationSwitch).not.toBeChecked();
+    await roleButton.click();
     await page.getByRole('menuitem', { name: 'Set as Team Lead', exact: true }).click();
     await expect
       .poll(async () => (await db.team.findUniqueOrThrow({ where: { id: team.id } })).teamLeadId)

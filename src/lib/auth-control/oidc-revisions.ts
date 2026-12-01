@@ -1,6 +1,6 @@
 import 'server-only';
 import { coerceBooleanClaim, normalizeOidcBoundaryClaims } from '@/lib/oidc/claims';
-import { Issuer, custom, generators, errors as openidErrors } from 'openid-client';
+import * as oidc from 'openid-client';
 import { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { logger } from '@/lib/logger';
@@ -11,7 +11,7 @@ import {
   type OidcRuntimeMetadata,
   resetOidcRuntimeMetadataCache,
 } from '@/lib/oidc-validation';
-import { safeOutboundLookup } from '@/lib/network-security';
+import { safeOutboundFetch } from '@/lib/network-security';
 import { getOidcProviderPolicy } from '@/lib/oidc/provider-policy';
 import {
   evaluateOidcRoleClaims,
@@ -149,13 +149,13 @@ function sanitizedProviderMessage(value: unknown): string | undefined {
 /** Converts token-exchange and validation errors into a catalogued failure. */
 function classifyTestError(error: unknown): OidcTestFailure {
   if (error instanceof OidcTestFailure) return error;
-  if (error instanceof openidErrors.OPError)
+  if (error instanceof oidc.ResponseBodyError || error instanceof oidc.AuthorizationResponseError)
     return new OidcTestFailure(providerFailureCode(error.error), {
       providerMessage: sanitizedProviderMessage(
         [error.error, error.error_description].filter(Boolean).join(': ')
       ),
     });
-  if (error instanceof openidErrors.RPError)
+  if (error instanceof oidc.ClientError || error instanceof oidc.WWWAuthenticateChallengeError)
     return new OidcTestFailure('TOKEN_EXCHANGE_FAILED', {
       providerMessage: sanitizedProviderMessage(error.message),
     });
@@ -184,21 +184,39 @@ async function recordTestFailure(
   });
 }
 
+// Match the HTTP Basic encoding used by the production NextAuth OIDC client.
+function stagedClientSecretBasic(secret: string): oidc.ClientAuth {
+  const encode = (value: string) => encodeURIComponent(value).replace(/%20/g, '+');
+  return (_server, client, _body, headers) => {
+    const credentials = Buffer.from(`${encode(client.client_id)}:${encode(secret)}`).toString(
+      'base64'
+    );
+    headers.set('authorization', `Basic ${credentials}`);
+  };
+}
+
 export function oidcTestClient(config: ProviderConfiguration, metadata: OidcRuntimeMetadata) {
-  const issuer = new Issuer({
-    issuer: metadata.issuer,
-    authorization_endpoint: metadata.authorizationEndpoint,
-    token_endpoint: metadata.tokenEndpoint,
-    jwks_uri: metadata.jwksUri,
-  });
-  issuer[custom.http_options] = () => ({ lookup: safeOutboundLookup, timeout: 5000 });
-  const client = new issuer.Client({
-    client_id: config.clientId,
-    client_secret: config.clientSecret,
-    id_token_signed_response_alg: 'RS256',
-    token_endpoint_auth_method: config.tokenEndpointAuthMethod,
-  });
-  client[custom.http_options] = () => ({ lookup: safeOutboundLookup, timeout: 5000 });
+  const client = new oidc.Configuration(
+    {
+      issuer: metadata.issuer,
+      authorization_endpoint: metadata.authorizationEndpoint,
+      token_endpoint: metadata.tokenEndpoint,
+      jwks_uri: metadata.jwksUri,
+    },
+    config.clientId,
+    { id_token_signed_response_alg: 'RS256' },
+    config.tokenEndpointAuthMethod === 'client_secret_post'
+      ? oidc.ClientSecretPost(config.clientSecret)
+      : stagedClientSecretBasic(config.clientSecret)
+  );
+  client.timeout = 5;
+  client[oidc.customFetch] = (url, { body, ...options }) =>
+    safeOutboundFetch(url, {
+      ...options,
+      body: body instanceof Uint8Array ? new Uint8Array(body) : body,
+    });
+  // Staged proof still requires a valid signature against the configured JWKS.
+  oidc.enableNonRepudiationChecks(client);
   return client;
 }
 
@@ -412,7 +430,8 @@ export async function beginOidcRevisionTest(
   const state = secret();
   const browserToken = secret();
   const nonce = secret();
-  const verifier = generators.codeVerifier();
+  const verifier = oidc.randomPKCECodeVerifier();
+  const challenge = await oidc.calculatePKCECodeChallenge(verifier);
   await prisma.$transaction(async tx => {
     await lockControlActor(tx, actor);
     const admin = await tx.user.findUnique({ where: { id: adminUserId } });
@@ -446,18 +465,18 @@ export async function beginOidcRevisionTest(
     });
   });
   const client = oidcTestClient(config, metadata);
-  const url = client.authorizationUrl({
+  const url = oidc.buildAuthorizationUrl(client, {
     redirect_uri: `${origin}/api/auth/oidc/test/callback`,
     response_type: 'code',
     scope: `openid email profile ${config.customScopes ?? ''}`.trim(),
     state,
     nonce,
     prompt: 'login',
-    code_challenge: generators.codeChallenge(verifier),
+    code_challenge: challenge,
     code_challenge_method: 'S256',
     ...(config.organizationId ? { organization: config.organizationId } : {}),
   });
-  return { url, browserToken };
+  return { url: url.href, browserToken };
 }
 
 /** Real code exchange/JWKS/nonce/PKCE verification. Staged tests never issue production sessions. */
@@ -526,12 +545,15 @@ export async function completeOidcRevisionTest(
     config.clientSecret = await decrypt(config.clientSecret);
     const metadata = await validate(config);
     const client = oidcTestClient(config, metadata);
-    const tokens = await client.callback(
-      `${origin}/api/auth/oidc/test/callback`,
-      { code, state },
-      { state, nonce: secrets.nonce, code_verifier: secrets.verifier }
-    );
+    const callbackUrl = new URL('/api/auth/oidc/test/callback', origin);
+    callbackUrl.search = new URLSearchParams({ code, state }).toString();
+    const tokens = await oidc.authorizationCodeGrant(client, callbackUrl, {
+      expectedState: state,
+      expectedNonce: secrets.nonce,
+      pkceCodeVerifier: secrets.verifier,
+    });
     const claims = tokens.claims();
+    if (!claims) throw new OidcTestFailure('TOKEN_EXCHANGE_FAILED');
     diagnostics = claimDiagnostics(
       claims,
       config.roleMapping.map(rule => rule.claim)

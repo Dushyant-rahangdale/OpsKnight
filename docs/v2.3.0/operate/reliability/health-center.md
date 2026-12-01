@@ -44,33 +44,60 @@ Treat a green page as a point-in-time signal, not proof that delivery and paging
 workflows are healthy end to end. Each check declares its scope: cluster-wide
 database state, an external dependency, or only the replica serving the page.
 
+## Read the page
+
+- The header shows the health score, how many checks need attention, and how
+  many pass.
+- **Needs attention** lists failing checks, and required checks that could not
+  be read, as full cards with their fix, worst first. Checks skipped because
+  PostgreSQL is down are one line under the database card instead of separate
+  cards.
+- **All checks** lists every check as a row grouped by area, with its key
+  figure. Select a row to open its details, diagnostics, and re-test. The
+  **Event ingestion** row also opens the ingestion queue controls.
+
 ## Interpret statuses
 
 - **Healthy**: the observed condition is within the check's current threshold.
 - **Degraded**: the workflow may still operate, but backlog, latency, failures,
   or incomplete configuration needs attention.
 - **Unhealthy**: a measured condition can prevent or materially delay work.
-- **Unknown**: the collector had no data or could not read it. Unknown is not
-  healthy; inspect the check details and cited dependency.
+- **Unknown**: the collector could not read its data. Unknown is not healthy;
+  inspect the check details and cited dependency. When PostgreSQL is down, every
+  database-backed check stays on the page as **Not checked** and evidence
+  coverage drops accordingly.
 
-## Read the 24-hour trend
+A check with nothing to measure yet does not lower the score or the overall
+status: no SLA calculations, no services, no completed daily rollup, or a
+release lookup that cannot reach GitHub (air-gapped installs). These still show
+as unknown on their card. A fresh install with nothing wrong reads **Healthy**.
 
-The ribbon at the top has one bar for each of the last 24 clock hours (UTC hour
-boundaries; the last bar is the hour in progress). Hover a bar to see the hour it
-starts, shown in your browser's time zone with the zone named. A failed
-background job is counted in the hour it failed, whenever it was created. A bar
-shows the worst status that applies to its hour; the bar for the hour in
-progress also takes the live overall status, so a critical check is not shown as
-merely degraded because a job failed. If a history query fails, the hours it
-cannot vouch for show as unknown (grey) and are left out of the **Signal
-Score**, which is averaged only over the hours that were read.
+## Read the 24-hour and 7-day trend
+
+The elected scheduler records the full health verdict every five minutes and
+keeps seven days of samples. The ribbon at the top has one bar for each of the
+last 24 clock hours (UTC hour boundaries; the last bar is the hour in progress),
+or, with **7d**, one bar per 24 hours. Each bar shows the worst recorded status
+in its period and the lowest recorded score. Hover a bar for a summary, or
+select it to list the checks that were not passing.
+
+- An hour with no sample after recording started shows as unknown (grey): the
+  scheduler or database was not available to record it.
+- Hours before recording started (for example right after upgrading) are
+  estimated from background-job, inbound-delivery, and notification failures,
+  and say so when selected.
+- The bar for the hour in progress also takes the live overall status.
+
+Unknown bars are left out of the **Signal Score**, which is averaged only over
+the periods that were read.
 
 ## What the checks measure
 
 - **Database** tests connectivity. **Database capacity** inspects connection
   use against configured/runtime capacity; neither proves query performance.
-  Connection use counts client backends only. A transaction that has been
-  actively running for more than five minutes marks the check unhealthy. Idle
+  Connection use counts client backends only. An application transaction that
+  has been actively running for more than five minutes marks the check
+  unhealthy; autovacuum and other background workers are not counted. Idle
   sessions, including idle-in-transaction ones, and transactions run by
   `pg_dump` or `pg_basebackup` (matched by `application_name`) are ignored, so a
   backup does not turn the card red.
@@ -90,19 +117,28 @@ Score**, which is averaged only over the hours that were read.
 - **SLA query performance** uses real calculation samples from the last hour or
   24 hours. With no samples it reports unknown rather than running a synthetic
   query; p95 above 10 seconds or recent slow queries degrades the check.
-- **Escalation backlog** counts escalation steps whose next timer is overdue.
+- **Escalation backlog** counts escalation steps whose next timer is more than
+  two minutes overdue; a timer due since the last scheduler tick is on time.
 - **Paging configuration coverage** finds services without a policy or whose
   policy has no steps. It does not send a page.
 - **Notification providers** combines enabled provider configuration with
   delivery records, including failures in 24 hours and notifications due for
   more than five minutes but still unsent. Notifications held to a later attempt
-  by provider backoff or quiet hours are not counted. Fewer than ten late
-  notifications degrade the check; ten or more, or an enabled provider without
-  configuration, mark it unhealthy. Open Notification History for provider
+  by provider backoff or quiet hours are not counted. A failure in the last hour,
+  a 24-hour failure rate of 5% or more, or fewer than ten late notifications
+  degrade the check; one old failure does not. Ten or more late notifications,
+  or an enabled provider without configuration, mark it unhealthy. Open Notification History for provider
   responses and retries.
+- **Event ingestion** reads the durable queue of accepted events. Any event that
+  failed permanently (a dead letter) marks the check unhealthy, because later
+  events for the same alert, such as its resolve, wait behind it until you
+  replay or archive it from the ingestion controls under the **Event ingestion** check. An event that has
+  waited more than five minutes degrades the check. An event for a service that
+  no longer exists is dead-lettered at once rather than retried ten times.
 - **Inbound integrations** uses process-local adapter metrics. Those counters
-  reset on restart and are not cluster-aggregated; durable delivery state and
-  logs remain authoritative.
+  reset on restart and are not cluster-aggregated, so an unknown result here
+  does not lower the score; durable delivery state and logs remain
+  authoritative.
 - **Public authentication origin** compares application URL settings used by
   authentication. A healthy result does not test DNS, TLS, or every IdP.
 - **Encryption** checks the configured encryption contract. It cannot prove
@@ -111,8 +147,9 @@ Score**, which is averaged only over the hours that were read.
   this replica; compare every replica and the deployed image digest. The latest
   release comes from the public GitHub Releases API and is cached for six hours
   (15 minutes after a failed lookup), so **Live (30s)** refresh does not call
-  GitHub every time. Live refresh shows a notice only when the overall status
-  changes; **Re-run Diagnostics** always confirms.
+  GitHub every time. Live refresh reuses the server's 15-second result cache and
+  shows a notice only when the overall status changes; **Re-run Diagnostics**
+  always collects fresh results and confirms.
 - **Analytics rollups** checks the latest completed daily rollup. To rebuild a range by hand, an administrator calls `POST /api/admin/rollups/backfill` with `fromDate`, `toDate` (`YYYY-MM-DD`, at most 366 days) and an optional `serviceId`. It answers `status: "completed"` only when every service rollup was generated. If some failed it answers HTTP 500 with `status: "partial"`, `failedServiceRollups` and `failedDays`; those days have no complete rollup, so run the range again.
 - **Integration delivery control plane** detects stale durable external
   operations and inbound delivery leases plus recent terminal failures.

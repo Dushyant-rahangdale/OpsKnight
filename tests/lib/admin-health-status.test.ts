@@ -1,8 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const m = vi.hoisted(() => ({
   jobCount: vi.fn(),
   notificationCount: vi.fn(),
+  incidentCount: vi.fn(async (_args: unknown) => 0),
   queryRaw: vi.fn(async (_strings: TemplateStringsArray) => []),
 }));
 
@@ -28,6 +31,7 @@ vi.mock('@/lib/prisma', () => {
       findFirst: async () => null,
     },
     notification: { count: m.notificationCount, findMany: async () => [] },
+    incident: { count: m.incidentCount, findMany: async () => [] },
     notificationProvider: {
       findMany: async () => [{ provider: 'EMAIL', enabled: true, config: { host: 'smtp' } }],
     },
@@ -43,6 +47,9 @@ import {
   calculateOperationalScore,
   JOB_FAILURES_UNHEALTHY_PER_HOUR,
   NOTIFICATIONS_STUCK_UNHEALTHY,
+  NOTIFICATION_FAILURE_RATE_DEGRADED,
+  ESCALATION_OVERDUE_GRACE_MS,
+  CHECK_ORDER,
   backgroundJobsStatus,
   collectAdminHealth,
   notificationsStatus,
@@ -78,7 +85,13 @@ describe('backgroundJobsStatus', () => {
 });
 
 describe('notificationsStatus', () => {
-  const quiet = { incompleteProviders: 0, stuck: 0, failed24h: 0 };
+  const quiet = {
+    incompleteProviders: 0,
+    stuck: 0,
+    failedLastHour: 0,
+    failed24h: 0,
+    total24h: 200,
+  };
 
   it('degrades, not unhealthy, for one notification that is late', () => {
     expect(notificationsStatus({ ...quiet, stuck: 1 })).toBe('degraded');
@@ -98,8 +111,19 @@ describe('notificationsStatus', () => {
 
   it('keeps an enabled provider without configuration unhealthy, and failures degraded', () => {
     expect(notificationsStatus({ ...quiet, incompleteProviders: 1 })).toBe('unhealthy');
-    expect(notificationsStatus({ ...quiet, failed24h: 3 })).toBe('degraded');
+    expect(notificationsStatus({ ...quiet, failedLastHour: 1, failed24h: 1 })).toBe('degraded');
     expect(notificationsStatus(quiet)).toBe('healthy');
+  });
+
+  it('does not stay amber all day for one old failure, but does for a high failure rate', () => {
+    // One bad phone number 20 hours ago is not an ongoing delivery problem.
+    expect(notificationsStatus({ ...quiet, failed24h: 1 })).toBe('healthy');
+    expect(
+      notificationsStatus({
+        ...quiet,
+        failed24h: quiet.total24h * NOTIFICATION_FAILURE_RATE_DEGRADED,
+      })
+    ).toBe('degraded');
   });
 });
 
@@ -116,11 +140,12 @@ describe('what the health report counts', () => {
 
     const wheres = m.jobCount.mock.calls.map(([args]) => args.where);
     const overdue = wheres.find(w => w.status === 'PENDING' && w.scheduledAt);
-    const failedRecent = wheres.filter(w => w.status === 'FAILED' && w.updatedAt);
+    // failedAt, matching the history ribbon; updatedAt moves when a failed row is touched later.
+    const failedRecent = wheres.filter(w => w.status === 'FAILED' && w.failedAt);
     expect(Date.now() - overdue.scheduledAt.lt.getTime()).toBeGreaterThanOrEqual(5 * 60_000 - 1000);
     expect(failedRecent).toHaveLength(2);
     const windows = failedRecent
-      .map(w => Date.now() - w.updatedAt.gte.getTime())
+      .map(w => Date.now() - w.failedAt.gte.getTime())
       .sort((a, b) => a - b);
     expect(windows[0]).toBeLessThanOrEqual(60 * 60_000 + 1000);
   });
@@ -172,6 +197,8 @@ describe('database capacity query', () => {
       sql.indexOf('"longTransactions"')
     );
     expect(longTransactions).toContain("state = 'active'");
+    // Autovacuum and other background workers are not stuck application transactions.
+    expect(longTransactions).toContain("backend_type = 'client backend'");
     expect(longTransactions).toContain("'pg_dump'");
     expect(longTransactions).toContain("'pg_basebackup'");
     expect(sql).toContain("backend_type = 'client backend'");
@@ -196,5 +223,99 @@ describe('release check', () => {
     await collectAdminHealth({ force: true });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('report verdicts', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetAdminHealthCacheForTests();
+    m.jobCount.mockResolvedValue(0);
+    m.notificationCount.mockResolvedValue(0);
+    m.queryRaw.mockImplementation(async () => []);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    resetAdminHealthCacheForTests();
+  });
+
+  it('calls a fresh, air-gapped install healthy instead of degraded', async () => {
+    // A real, idle database: capacity answers and every packaged migration is applied.
+    const packaged = fs
+      .readdirSync(path.join(process.cwd(), 'prisma', 'migrations'), { withFileTypes: true })
+      .filter(entry => entry.isDirectory())
+      .map(entry => ({
+        migration_name: entry.name,
+        started_at: new Date(),
+        finished_at: new Date(),
+        rolled_back_at: null,
+      }));
+    m.queryRaw.mockImplementation((async (strings: TemplateStringsArray) => {
+      const sql = strings.join('?');
+      if (sql.includes('longTransactions')) {
+        return [
+          {
+            databaseName: 'opsknight',
+            sizeBytes: '1048576',
+            maxConnections: 100,
+            usedConnections: 5,
+            activeConnections: 1,
+            longTransactions: 0,
+          },
+        ];
+      }
+      return sql.includes('_prisma_migrations') ? packaged : [];
+    }) as never);
+    // No release lookup, no SLA samples, no services, no rollups: nothing is wrong yet.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new Error('offline');
+      })
+    );
+    vi.stubEnv('ENCRYPTION_KEY', 'a'.repeat(64));
+    vi.stubEnv('ENABLE_INTERNAL_CRON', 'false');
+    vi.stubEnv('NEXTAUTH_URL', 'https://ops.example.com');
+
+    const report = await collectAdminHealth({ force: true });
+    const warnings = report.checks.filter(
+      check => check.required !== false && !['healthy', 'informational'].includes(check.status)
+    );
+
+    expect(warnings.map(check => `${check.id}:${check.status}`)).toEqual([]);
+    expect(report.overall).toBe('healthy');
+    expect(report.checks.find(check => check.id === 'version')?.status).toBe('unknown');
+  });
+
+  it('keeps every card visible and drops coverage when PostgreSQL is down', async () => {
+    m.queryRaw.mockImplementation(async () => {
+      throw new Error('connection refused');
+    });
+
+    const report = await collectAdminHealth({ force: true });
+    const ids = report.checks.map(check => check.id);
+
+    expect(ids).toEqual(CHECK_ORDER);
+    expect(report.overall).toBe('unhealthy');
+    expect(report.checks.find(check => check.id === 'jobs')?.summary).toContain('Not checked');
+    expect(report.checks.find(check => check.id === 'jobs')?.blockedBy).toBe('database');
+    expect(report.knownSignalPercent).toBeLessThan(50);
+  });
+
+  it('lists checks in a fixed order even though they run concurrently', async () => {
+    const report = await collectAdminHealth({ force: true });
+    expect(report.checks.map(check => check.id)).toEqual(CHECK_ORDER);
+  });
+
+  it('counts an escalation as overdue only after the scheduler grace period', async () => {
+    await collectAdminHealth({ force: true });
+
+    const where = (
+      m.incidentCount.mock.calls[0] as unknown as [{ where: { nextEscalationAt: { lt: Date } } }]
+    )[0].where;
+    expect(Date.now() - where.nextEscalationAt.lt.getTime()).toBeGreaterThanOrEqual(
+      ESCALATION_OVERDUE_GRACE_MS - 1000
+    );
   });
 });

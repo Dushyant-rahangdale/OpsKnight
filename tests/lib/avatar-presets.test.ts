@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { bottts } from '@dicebear/collection';
+import { createAvatar } from '@dicebear/core';
 import { NextRequest } from 'next/server';
 import { describe, expect, it } from 'vitest';
 import { GET } from '@/app/api/avatar/route';
@@ -37,7 +39,8 @@ describe('avatar library', () => {
       const response = await GET(new NextRequest(`http://localhost${preset.url}`));
       expect(response.status, preset.url).toBe(200);
       expect(response.headers.get('content-type')).toContain('image/svg+xml');
-      expect(await response.text()).toContain('<svg');
+      expect(await response.text(), preset.url).toContain('data-dicebear-component');
+      expect(response.headers.get('cache-control')).toContain('immutable');
     }
   });
 
@@ -65,16 +68,29 @@ describe('isSameAvatar', () => {
 });
 
 describe('/api/avatar', () => {
-  it('does not fail on a literal percent sign in the seed', async () => {
+  it('preserves the SVG and immutable cache policy for legacy generated URLs', async () => {
     const response = await GET(
-      new NextRequest('http://localhost/api/avatar?style=initials&seed=100%25')
+      new NextRequest('http://localhost/api/avatar?style=bottts&seed=Ada&backgroundColor=6366f1')
+    );
+    expect(await response.text()).toBe(
+      createAvatar(bottts, { seed: 'Ada', backgroundColor: ['6366f1'], radius: 50 }).toString()
+    );
+    expect(response.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+  });
+
+  it('renders a numeric fallback after cleaning a literal percent sign', async () => {
+    const response = await GET(
+      new NextRequest('http://localhost/api/avatar?style=initials&seed=100%25&v=11')
     );
     expect(response.status).toBe(200);
+    expect(await response.text()).toContain('>10</text>');
   });
 
   it('keeps initials in other scripts instead of dropping them', async () => {
     const response = await GET(
-      new NextRequest(`http://localhost/api/avatar?style=initials&seed=${encodeURIComponent('दू')}`)
+      new NextRequest(
+        `http://localhost/api/avatar?style=initials&seed=${encodeURIComponent('दू')}&v=11`
+      )
     );
     expect(response.status).toBe(200);
     expect(await response.text()).toContain('द');

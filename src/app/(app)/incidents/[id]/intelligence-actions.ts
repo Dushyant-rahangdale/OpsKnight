@@ -7,7 +7,11 @@ import { getCurrentAuthorizationActor } from '@/lib/rbac';
 import { revokeFeedback, submitFeedback } from '@/lib/intelligence/feedback/service';
 import { decideRelationship, linkIncidents } from '@/lib/intelligence/correlation/commands';
 import { summarizeIncident } from '@/lib/intelligence/drafts/service';
-import { DRAFT_FAILURE_MESSAGES, type IncidentSummary } from '@/lib/intelligence/drafts/schemas';
+import {
+  DRAFT_FAILURE_MESSAGES,
+  RETRYABLE_DRAFT_FAILURES,
+  type IncidentSummary,
+} from '@/lib/intelligence/drafts/schemas';
 import { formatSummaryAsNote } from '@/lib/intelligence/incident-ux/summary-note';
 
 export type SimilarFeedbackState = {
@@ -124,7 +128,7 @@ export type IncidentSummaryState =
       promptVersion: number;
       degraded?: boolean;
     }
-  | { status: 'error'; message: string };
+  | { status: 'error'; message: string; /** A second try can fix it. */ retryable?: boolean };
 
 /** Generates a read-only summary for the person who asked. Nothing is stored. */
 export async function summarizeIncidentAction(incidentId: string): Promise<IncidentSummaryState> {
@@ -139,12 +143,16 @@ export async function summarizeIncidentAction(incidentId: string): Promise<Incid
           promptVersion: result.promptVersion,
           ...(result.degraded ? { degraded: true } : {}),
         }
-      : { status: 'error', message: DRAFT_FAILURE_MESSAGES[result.reason] };
+      : {
+          status: 'error',
+          message: DRAFT_FAILURE_MESSAGES[result.reason],
+          retryable: RETRYABLE_DRAFT_FAILURES.has(result.reason),
+        };
   } catch (error) {
     logger.warn('[Intelligence] Incident summary failed', {
       error: error instanceof Error ? error.name : 'error',
     });
-    return { status: 'error', message: DRAFT_FAILURE_MESSAGES.UNAVAILABLE };
+    return { status: 'error', message: DRAFT_FAILURE_MESSAGES.UNAVAILABLE, retryable: true };
   }
 }
 
@@ -188,5 +196,32 @@ export async function markIncidentRelated(
           ? error.userMessage
           : 'Unable to link incidents. Refresh and try again.',
     };
+  }
+}
+
+export type AutoInvestigationFeedbackState = { ok: boolean; message: string };
+
+/** A responder's verdict on the automatic investigation of this incident. */
+export async function rateAutoInvestigation(
+  incidentId: string,
+  _previous: AutoInvestigationFeedbackState,
+  form: FormData
+): Promise<AutoInvestigationFeedbackState> {
+  const verdict = form.get('verdict');
+  if (verdict !== 'HELPFUL' && verdict !== 'NOT_HELPFUL')
+    return { ok: false, message: 'Choose helpful or not helpful.' };
+  try {
+    const actor = await getCurrentAuthorizationActor();
+    const { recordAutoInvestigationFeedback } =
+      await import('@/lib/intelligence/auto-investigation/feedback');
+    await recordAutoInvestigationFeedback(actor, incidentId, verdict);
+    revalidatePath(`/incidents/${incidentId}`);
+    return { ok: true, message: 'Thanks, noted.' };
+  } catch (error) {
+    if (error instanceof AppError) return { ok: false, message: error.userMessage };
+    logger.error('[Squire] Auto-investigation feedback failed', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return { ok: false, message: 'Unable to save your feedback.' };
   }
 }

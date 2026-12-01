@@ -12,7 +12,8 @@ reader:
 verification:
   level: source
   verified_at: 2026-09-29
-  evidence: [src/app/(app)/settings/integrations/microsoft-teams/actions.ts, src/lib/microsoft-teams/]
+  evidence:
+    [src/app/(app)/settings/integrations/microsoft-teams/actions.ts, src/lib/microsoft-teams/]
 ---
 
 # Disconnect or reconnect Microsoft Teams
@@ -37,19 +38,13 @@ For credential rotation, keep application/tenant identity stable and create a ne
 4. Install/approve the current package in target teams.
 5. Revalidate destinations, test card, incident card/action, and selected war-room lifecycle.
 
-## What Disconnect deletes
+## What Disconnect does
 
-**Disconnect** on the Microsoft Teams page is permanent. It deletes the Azure AD app
-credentials and Teams settings, every bot installation (each team must install the bot
-again), every service-to-channel mapping (each service must be linked again) and the card
-ledger, so OpsKnight can no longer update or reply to cards it already posted. Services
-stop routing to Teams and in-flight war rooms are settled. None of it comes back when you
-connect again.
+**Disconnect** on the Microsoft Teams page can be undone for 7 days. It switches Teams off: services stop routing to Teams, the bot, installations and channel destinations are disabled, and queued deliveries and in-flight war-room steps are cancelled. The Azure AD app credentials, Teams settings, bot installations, service-to-channel mappings and the card ledger are kept.
 
-The confirmation dialog lists these counts and asks you to type `Microsoft Teams` before it
-deletes anything. One audit entry, `microsoftTeams.integration.disconnected`, records how
-many destinations, installations, card-ledger rows and configuration rows were removed. To
-rotate a secret without losing any of this, change the credentials instead of disconnecting.
+The confirmation dialog lists these counts and asks you to type `Microsoft Teams` first. Until the window ends, the page shows **Restore Teams**, which turns everything back on as it was and routes the same services to Teams again. Deliveries and war-room steps cancelled by the disconnect are not replayed. After 7 days, or when you choose **Remove now** (`DELETE /api/settings/microsoft-teams?permanent=1`), everything listed above is deleted for good: each team must install the bot again and each service must be linked to its channel again.
+
+Audit entries `microsoftTeams.integration.disconnected` and `microsoftTeams.integration.restored` record each step; the final removal records how many destinations, installations, card-ledger rows and configuration rows were removed. To rotate a secret, change the credentials instead of disconnecting.
 
 ## What OpsKnight does
 
@@ -75,4 +70,3 @@ Restore the prior credential only inside its approved rollback window and only i
 
 - [Send a test](./send-test)
 - [Troubleshoot Teams](./troubleshooting)
-

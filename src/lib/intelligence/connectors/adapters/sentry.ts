@@ -1,5 +1,12 @@
 import { summarizeIssues } from '../normalize';
-import { asArray, asRecord, bearerOrBasic, httpFor, type ConnectorAdapter } from './types';
+import {
+  asArray,
+  asRecord,
+  bearerOrBasic,
+  httpFor,
+  uniqueNames,
+  type ConnectorAdapter,
+} from './types';
 
 const slug = (value: string | null) => encodeURIComponent(value ?? '');
 
@@ -46,5 +53,37 @@ export const sentryAdapter: ConnectorAdapter = {
       };
     });
     return summarizeIssues(query.query ?? '', query.window, issues);
+  },
+
+  /** Projects of the organization (binding suggestions). */
+  async services(context) {
+    const body = await httpFor(context, bearerOrBasic(context.connection.credential)).getJson(
+      `/api/0/organizations/${slug(context.connection.org)}/projects/`
+    );
+    return uniqueNames(asArray(body).map(item => asRecord(item).slug));
+  },
+
+  /** Releases created in the window (newest first), with how many new issues each brought. */
+  async releases(context, query) {
+    const { org, project } = context.connection;
+    const body = await httpFor(context, bearerOrBasic(context.connection.credential)).getJson(
+      `/api/0/organizations/${slug(org)}/releases/`,
+      { query: { per_page: 20, ...(project ? { project } : {}) } }
+    );
+    const start = query.window.start.getTime();
+    const end = query.window.end.getTime();
+    const releases = asArray(body)
+      .map(asRecord)
+      .filter(release => {
+        const at = Date.parse(String(release.dateReleased ?? release.dateCreated ?? ''));
+        return Number.isFinite(at) && at >= start && at <= end;
+      })
+      .slice(0, 10)
+      .map(release => ({
+        version: String(release.shortVersion ?? release.version ?? '').slice(0, 80),
+        at: String(release.dateReleased ?? release.dateCreated ?? ''),
+        newIssues: Number(release.newGroups ?? 0),
+      }));
+    return { kind: 'releases', releases };
   },
 };

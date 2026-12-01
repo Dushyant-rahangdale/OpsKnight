@@ -208,7 +208,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                       </div>
                       <CreateIncidentModal />
                       <Suspense fallback={null}>
-                        <SquireMount shifts={statusBar.shifts} userName={userName} />
+                        <SquireMount
+                          shifts={statusBar.shifts}
+                          counts={statusBar.counts}
+                          health={statusBar.health}
+                          userName={userName}
+                        />
                       </Suspense>
                     </IncidentAlertProvider>
                   </RouteAwareRealtimeProvider>

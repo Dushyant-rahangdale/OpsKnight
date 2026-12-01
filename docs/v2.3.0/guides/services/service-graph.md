@@ -60,6 +60,16 @@ whole graph.
 Without a focus the graph shows every service you can access (up to 2,000). Above 300 cards it
 groups technical services into a box per team so the layout stays readable.
 
+### Opening on what is wrong
+
+When you open the graph with no focus, filters or saved view, and some services or business
+services are impacted (their status is anything but operational or unknown), the view fits those
+cards and the ones directly connected to them, and everything else is muted. A small chip,
+**Showing what is impacted · Show everything**, floats at the top centre; **Show everything**
+dims nothing and fits the whole graph again. Add `?scope=all` to the address to open on the whole
+graph, and the chip's button adds it for you. Applying a filter, focusing or picking a blast
+radius also takes over from this view. With nothing impacted the graph opens as before.
+
 **Collapse business services** folds each business service into one card: its member services
 are hidden and their dependency lines move onto it. A business service's side panel has
 **Collapse into one node** and **Show member services** for just that one. Selecting a hidden
@@ -67,8 +77,16 @@ member, for example from a side panel, unfolds it again.
 
 ## Find and filter
 
+The graph fills the whole page on a dotted grid, with no header or cards above it. A small bar at
+the top left holds the search box, **Filters** and **Impacted only**; the bar at the top right
+holds **Graph / List**, **Layout**, **Views**, **Export** and **Add dependency**. Zoom controls and the
+**Legend** sit at the bottom left, and the **Time travel**, **Changes** and **Single points of
+failure** buttons float under the top bar. Nothing else is on the page until you select a card.
+
 - **Search** matches service and team names.
-- **Team**, **Tier**, **Status** and **Origin** (declared or observed) narrow the services.
+- **Filters** opens **Team**, **Tier**, **Status** and **Origin** (declared or observed), **Hide
+  non-matches**, **Collapse business services** and **Clear filters**. A number on the button
+  says how many filters are on.
 - **Impacted only** keeps services whose status is not operational.
 - **Graph / List** switches to a table of the same services with status, open incidents and how
   many services each depends on and is used by. The list is the keyboard and screen-reader
@@ -76,13 +94,36 @@ member, for example from a side panel, unfolds it again.
 
 Filters stay in the address, so you can share a filtered view.
 
+### Layout
+
+**Layout** sets two things. **Direction** is **Left to right** (the default) or **Top to bottom**.
+**Group by** is **None**, **Team** or **Tier**: it packs the cards into one dashed box per team, or
+per business-service tier (cards without a tier go in a **No tier** box). With **None**, graphs of
+more than 300 cards are still grouped by team, as above. The choice is kept in the address
+(`dir=down`, `group=team` or `group=tier`) and in saved **Views**, and changing it starts the
+layout afresh, so dragged cards return to their places.
+
+### Keyboard shortcuts
+
+With nothing typed in and no dialog or menu open: **/** focuses search, **f** focuses the
+selected service (the same as **Focus**), **l** shows or hides the legend and **?** lists these
+shortcuts. The keyboard button next to **Legend** opens the same list.
+
+### Context menu
+
+Right-click a card for **Open service** (or **Open business service**), **Open incidents** (technical
+services only), **Focus here**, **Show blast radius** and, if you can change its dependencies, **Add dependency
+from here**. **Escape** closes it.
+
 ## The side panel
 
-Click a card (or a list row) to open its panel:
+Click a card (or a list row) to open its panel over the right edge of the graph. Click the empty
+canvas or **Close details** to put it away:
 
 - status and **why** (for a business service, each reason the engine found),
-- owner team, and for a technical service who is **on call now** for the first step of its
-  escalation policy,
+- owner team, and who is **on call now** for the first step of the escalation policy, for a
+  technical service and for a business service. It is looked up only for the card you select, and
+  shows names only where you may see the schedule,
 - up to three **open incidents** you can open,
 - **Highlight**: **Blast radius** (what depends on it) or **Root-cause path** (what it depends
   on), with a summary such as "4 affected · 3 at 1 hop, 1 at 2 hops". **Path from here** and
@@ -120,6 +161,18 @@ Every change is written to the audit log (`intelligence.dependency.declared`, `.
 Anyone can click a line to see its details; only people who can change it see **Edit** and
 **Remove…**.
 
+When the graph has cards but no dependencies, people who can change dependencies see a line near
+the top centre saying how to add the first one: drag from one service to another, or use **Add
+dependency**.
+
+## Live changes
+
+Statuses refresh every 30 seconds while the tab is open, and nothing moves. When a refresh changes
+a card's status it pulses once (not for people who prefer reduced motion), and a small notice at
+the bottom, "N services changed status", lists the cards with the old and new status. Close it, or
+it goes away after about ten seconds. Screen readers hear the same summary. Nothing is announced
+when the page first loads.
+
 ## Look back in time
 
 Open **Time travel** above the canvas and drag the slider, one day at a time over the last 90
@@ -131,8 +184,9 @@ past.
 
 ## Export
 
-**Export** downloads **JSON (loaded graph)** or **SVG (current layout)**. The SVG uses your current
-light or dark theme and the positions on screen.
+**Export** downloads **JSON (loaded graph)**, **SVG (current layout)** or **PNG (current layout)**.
+The SVG and PNG use your current light or dark theme and the positions on screen; the PNG is the
+SVG drawn in your browser at up to twice the size.
 
 ## Who sees what
 

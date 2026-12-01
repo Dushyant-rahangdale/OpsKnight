@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,10 +12,19 @@ vi.mock('next/link', () => ({
   ),
 }));
 
+import OpsKnightSquire, { type SquireProp } from '@/components/squire/OpsKnightSquire';
 import SquireBarCompanion from '@/components/squire/SquireBarCompanion';
+import { celebrateSquire } from '@/components/squire/squire-bus';
 import SquireComposer from '@/components/squire/SquireComposer';
 import SquireMessage from '@/components/squire/SquireMessage';
-import { buildNotes, nextNoteAt, type SquireNote } from '@/components/squire/squire-messages';
+import {
+  buildBulletins,
+  buildNotes,
+  buildQuickPrompts,
+  isPatrolMuted,
+  nextNoteAt,
+  type SquireNote,
+} from '@/components/squire/squire-messages';
 import { matchSlashCommands, type SlashCommand } from '@/components/squire/slash-commands';
 import {
   emptyHeadline,
@@ -292,6 +303,624 @@ describe('Squire on the status bar', () => {
     );
     expect(screen.getByRole('button', { name: 'Ask Pip, an answer is ready' })).toBeInTheDocument();
     expect(document.querySelector('.sqbar-dot')).not.toBeNull();
+  });
+
+  it('shows a ready count badge and alert state without dozing', async () => {
+    window.localStorage.setItem('opsknight.squire.delivered', JSON.stringify(['intro']));
+    render(
+      <SquireBarCompanion
+        name="Pip"
+        open={false}
+        onOpen={vi.fn()}
+        launcherState="alert"
+        animated={false}
+        readyCount={2}
+      />
+    );
+    const stage = document.querySelector('.sqbar-stage')!;
+    expect(stage.className).toContain('state-alert');
+    expect(stage.querySelector('svg')).toHaveAttribute('data-state', 'alert');
+    expect(screen.getByTestId('squire-bar-ready-badge')).toHaveTextContent('2');
+    expect(screen.getByRole('button', { name: 'Ask Pip, 2 answers ready' })).toBeInTheDocument();
+
+    // Even after 2+ quiet minutes, an active alert keeps him awake.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(125_000);
+    });
+    expect(stage.className).not.toContain('dozing');
+  });
+
+  it('opens a lightweight hover quick-actions strip with 1-click prompts and Escape dismissal', () => {
+    window.localStorage.setItem('opsknight.squire.delivered', JSON.stringify(['intro']));
+    const onOpen = vi.fn();
+    const onAsk = vi.fn();
+    render(
+      <SquireBarCompanion
+        name="Pip"
+        open={false}
+        onOpen={onOpen}
+        onAsk={onAsk}
+        launcherState="idle"
+        animated={false}
+        quickPrompts={['Similar incidents?', 'What could have caused this?', 'Which runbook fits?']}
+      />
+    );
+    const actor = screen.getByRole('button', { name: 'Ask Pip' });
+    fireEvent.pointerOver(actor);
+    const quick = screen.getByRole('region', { name: 'Quick actions for Pip' });
+    expect(quick).toBeInTheDocument();
+
+    // Clicking a prompt sends it directly and closes the quick menu.
+    fireEvent.click(screen.getByRole('button', { name: 'Similar incidents?' }));
+    expect(onAsk).toHaveBeenCalledWith('Similar incidents?');
+    expect(screen.queryByRole('region', { name: 'Quick actions for Pip' })).toBeNull();
+
+    // Hover again and dismiss with Escape, returning focus to the mascot button.
+    fireEvent.pointerOver(actor);
+    const firstPrompt = screen.getByRole('button', { name: 'What could have caused this?' });
+    firstPrompt.focus();
+    fireEvent.keyDown(firstPrompt, { key: 'Escape' });
+    expect(screen.queryByRole('region', { name: 'Quick actions for Pip' })).toBeNull();
+    expect(actor).toHaveFocus();
+  });
+
+  it('cycles varied expressions at post and delivers live patrol banners on interval', async () => {
+    window.localStorage.setItem('opsknight.squire.delivered', JSON.stringify(['intro']));
+    const onAsk = vi.fn();
+    const bulletins = buildBulletins({
+      counts: { assigned: 3, unacked: 2 },
+      health: {
+        awaitingAck: 5,
+        slaAtRisk: 1,
+        maintenance: null,
+        coverageGap: null,
+        warRooms: {
+          count: 2,
+          incidentId: 'inc_1',
+          title: 'Checkout API',
+          since: new Date(NOW).toISOString(),
+        },
+        statusPage: null,
+        runbooksRunning: 0,
+        ingestionDelayed: false,
+        asOf: NOW,
+      },
+      unassignedCritical: 4,
+    });
+    expect(bulletins.map(b => b.tag)).toEqual([
+      'SLA Risk',
+      'Needs Ack',
+      'Unassigned',
+      'War Rooms',
+      'Queue',
+    ]);
+
+    render(
+      <SquireBarCompanion
+        name="Pip"
+        open={false}
+        onOpen={vi.fn()}
+        onAsk={onAsk}
+        launcherState="alert"
+        animated
+        bulletins={bulletins}
+      />
+    );
+
+    const stage = () => document.querySelector('.sqbar-stage')!;
+    expect(stage().querySelector('svg')).toHaveAttribute('data-prop', 'shield');
+    // First completes a full lantern patrol round (walks out with lantern, watches, returns home).
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(22_500);
+    });
+    expect(stage().className).toContain('pose-watch');
+    expect(stage().querySelector('svg')).toHaveAttribute('data-prop', 'lantern');
+
+    // After returning home and resting for a calm gap, he plays a post expression (scout in alert).
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(28_000);
+    });
+    expect(stage().className).toContain('pose-scout');
+    expect(stage().querySelector('svg')).toHaveAttribute('data-prop', 'none');
+
+    // Banners stay calm and infrequent (after first 75s quiet patrol, then every 5 minutes).
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(28_000);
+    });
+    expect(document.querySelector('.sqbar-scroll.open')).not.toBeNull();
+    expect(document.querySelector('.sqbar-bubble')).toHaveTextContent('SLA Risk');
+    expect(document.querySelector('.sqbar-bubble')).toHaveTextContent(
+      '1 incident currently at SLA risk.'
+    );
+
+    // Clicking the banner action asks Squire directly and rolls the banner away.
+    fireEvent.click(screen.getByRole('button', { name: 'Check SLAs' }));
+    expect(onAsk).toHaveBeenCalledWith('Which incidents have SLA at risk?');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(document.querySelector('.sqbar-scroll.open')).toBeNull();
+  });
+
+  it('builds calm watchtower bulletins when everything is healthy', () => {
+    const calm = buildBulletins({
+      counts: { assigned: 0, unacked: 0 },
+      health: {
+        awaitingAck: 0,
+        slaAtRisk: 0,
+        maintenance: null,
+        coverageGap: null,
+        warRooms: null,
+        statusPage: null,
+        runbooksRunning: 0,
+        ingestionDelayed: false,
+        asOf: NOW,
+      },
+    });
+    expect(calm.map(b => b.tag)).toEqual(['Watchtower', 'On-Call']);
+  });
+
+  it('stays peacefully asleep during dozing without running calm banners or patrol walks', async () => {
+    window.localStorage.setItem('opsknight.squire.delivered', JSON.stringify(['intro']));
+    const calm = buildBulletins({ counts: { assigned: 0, unacked: 0 }, health: null });
+    render(
+      <SquireBarCompanion
+        name="Pip"
+        open={false}
+        onOpen={vi.fn()}
+        launcherState="idle"
+        animated
+        bulletins={calm}
+      />
+    );
+    const stage = () => document.querySelector('.sqbar-stage')!;
+    // Advance past 2 minutes of inactivity so he dozes off.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(125_000);
+    });
+    expect(stage().className).toContain('dozing');
+
+    // Advance further across patrol intervals: he stays peacefully asleep without waking for calm tips.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(35_000);
+    });
+    expect(stage().className).toContain('dozing');
+    expect(stage().className).toContain('pose-rest');
+    expect(document.querySelector('.sqbar-scroll.open')).toBeNull();
+  });
+
+  it('completes a lantern patrol round before cleaning his shield after a rest gap', async () => {
+    window.localStorage.setItem('opsknight.squire.delivered', JSON.stringify(['intro']));
+    const calm = buildBulletins({ counts: { assigned: 0, unacked: 0 }, health: null });
+    render(
+      <SquireBarCompanion
+        name="Pip"
+        open={false}
+        onOpen={vi.fn()}
+        launcherState="idle"
+        animated
+        bulletins={calm}
+      />
+    );
+    const stage = () => document.querySelector('.sqbar-stage')!;
+
+    // 1. Complete lantern patrol first (walks out with lantern, watches, walks home).
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(22_500);
+    });
+    expect(stage().className).toContain('pose-watch');
+    expect(stage().querySelector('svg')).toHaveAttribute('data-prop', 'lantern');
+
+    // 2. After returning to post and resting calmly, cleans his shield then pauses to admire its gleam.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(28_000);
+    });
+    expect(stage().className).toContain('pose-polish');
+    expect(stage().querySelector('svg')).toHaveAttribute('data-prop', 'shield');
+    expect(stage().querySelector('.oksq-polish-rig')).not.toBeNull();
+    expect(stage().querySelector('.oksq-feet')).not.toBeNull();
+    expect(stage().querySelector('.oksq-leg-l')).not.toBeNull();
+    expect(stage().querySelector('.oksq-leg-r')).not.toBeNull();
+    expect(stage().querySelector('.oksq-boot-l')).not.toBeNull();
+    expect(stage().querySelector('.oksq-boot-r')).not.toBeNull();
+    expect(stage().querySelector('.oksq-forearm-l')).not.toBeNull();
+    expect(stage().querySelector('.oksq-forearm-r')).not.toBeNull();
+    expect(stage().querySelector('.oksq-torso')).not.toBeNull();
+    expect(stage().querySelector('.oksq-belt')).not.toBeNull();
+    expect(stage().querySelector('.oksq-scarf')).not.toBeNull();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(stage().className).toContain('pose-admire');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000);
+    });
+    expect(stage().className).toContain('pose-rest');
+  });
+
+  it('includes ingestion delay, maintenance, direct links, and live quick-prompts', () => {
+    const health = {
+      awaitingAck: 2,
+      slaAtRisk: 1,
+      maintenance: {
+        count: 1,
+        serviceId: 'svc_pay',
+        serviceName: 'Payments',
+        endsAt: new Date(NOW + 30 * 60_000).toISOString(),
+      },
+      coverageGap: null,
+      warRooms: {
+        count: 1,
+        incidentId: 'inc_42',
+        title: 'Latency spike',
+        since: new Date(NOW).toISOString(),
+      },
+      statusPage: null,
+      runbooksRunning: 0,
+      ingestionDelayed: true,
+      asOf: NOW,
+    };
+    const bulletins = buildBulletins({ counts: { assigned: 1, unacked: 1 }, health });
+    expect(bulletins.map(b => b.tag)).toEqual([
+      'SLA Risk',
+      'Needs Ack',
+      'Ingestion',
+      'War Rooms',
+      'Queue',
+      'Maintenance',
+    ]);
+    const warRoom = bulletins.find(b => b.tag === 'War Rooms');
+    expect(warRoom?.action).toMatchObject({ ask: 'Catch me up', href: '/incidents/inc_42' });
+
+    expect(buildQuickPrompts({ counts: { assigned: 1, unacked: 1 }, health })).toEqual([
+      'Which incidents have SLA at risk?',
+      'Why is alert ingestion delayed?',
+      'My open incidents',
+    ]);
+    expect(buildQuickPrompts({ counts: null, health: null })).toEqual([
+      'What is on fire?',
+      'Who is on call?',
+      'Catch me up',
+    ]);
+  });
+
+  it('dismisses open banners with Escape and mutes/unmutes periodic patrol banners', async () => {
+    window.localStorage.setItem('opsknight.squire.delivered', JSON.stringify(['intro']));
+    const bulletins = buildBulletins({
+      counts: { assigned: 0, unacked: 0 },
+      health: {
+        awaitingAck: 0,
+        slaAtRisk: 1,
+        maintenance: null,
+        coverageGap: null,
+        warRooms: null,
+        statusPage: null,
+        runbooksRunning: 0,
+        ingestionDelayed: false,
+        asOf: NOW,
+      },
+    });
+    render(
+      <SquireBarCompanion
+        name="Pip"
+        open={false}
+        onOpen={vi.fn()}
+        launcherState="idle"
+        animated={false}
+        bulletins={bulletins}
+      />
+    );
+
+    // Wait for first patrol banner at 75s.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(75_500);
+    });
+    expect(document.querySelector('.sqbar-scroll.open')).not.toBeNull();
+    expect(screen.getByRole('link', { name: 'View' })).toHaveAttribute('href', '/?view=breaching');
+
+    // Escape dismisses open banner cleanly.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(document.querySelector('.sqbar-scroll.open')).toBeNull();
+
+    // Advance 5 minutes for the next banner, then mute patrol banners from its header.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5 * 60_000 + 5_000);
+    });
+    expect(document.querySelector('.sqbar-scroll.open')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Mute patrol banners' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(document.querySelector('.sqbar-scroll.open')).toBeNull();
+    expect(isPatrolMuted()).toBe(true);
+
+    // Next 5-minute patrol interval stays muted.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5 * 60_000 + 5_000);
+    });
+    expect(document.querySelector('.sqbar-scroll.open')).toBeNull();
+
+    // Hover and keyboard focus both expose quick actions & Escape closes cleanly.
+    const actor = screen.getByRole('button', { name: 'Ask Pip' });
+    fireEvent.pointerOver(actor);
+    fireEvent.click(screen.getByRole('button', { name: 'Unmute patrol banners' }));
+    expect(isPatrolMuted()).toBe(false);
+
+    fireEvent.pointerOut(actor);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(220);
+    });
+    expect(screen.queryByRole('region', { name: 'Quick actions for Pip' })).toBeNull();
+
+    fireEvent.focus(actor);
+    const region = screen.getByRole('region', { name: 'Quick actions for Pip' });
+    expect(region).toBeInTheDocument();
+    fireEvent.keyDown(region, { key: 'Escape' });
+    expect(screen.queryByRole('region', { name: 'Quick actions for Pip' })).toBeNull();
+    expect(document.activeElement).toBe(actor);
+  });
+
+  it('renders all incident-ops props and celebrates All Clear with the emerald pennant', async () => {
+    const propsAndSelectors: Array<[SquireProp, string]> = [
+      ['spyglass', '.oksq-spyglass'],
+      ['scroll', '.oksq-scroll'],
+      ['horn', '.oksq-horn'],
+      ['coffee', '.oksq-coffee'],
+      ['checklist', '.oksq-checklist'],
+      ['flag', '.oksq-flag'],
+      ['popper', '.oksq-popper'],
+    ];
+    for (const [prop, selector] of propsAndSelectors) {
+      const { container, unmount } = render(<OpsKnightSquire prop={prop} state="idle" animated />);
+      expect(container.querySelector('svg')).toHaveAttribute('data-prop', prop);
+      expect(container.querySelector(selector)).not.toBeNull();
+      if (prop === 'popper') {
+        expect(container.querySelector('.oksq-pop-ring')).not.toBeNull();
+        expect(container.querySelector('.oksq-pop-flash')).not.toBeNull();
+        expect(container.querySelectorAll('.oksq-confetti-piece')).toHaveLength(18);
+      }
+      unmount();
+    }
+
+    window.localStorage.setItem('opsknight.squire.delivered', JSON.stringify(['intro']));
+    const view = render(
+      <SquireBarCompanion name="Pip" open={false} onOpen={vi.fn()} launcherState="alert" animated />
+    );
+    view.rerender(
+      <SquireBarCompanion name="Pip" open={false} onOpen={vi.fn()} launcherState="idle" animated />
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    const stage = document.querySelector('.sqbar-stage')!;
+    expect(stage.className).toContain('pose-flag');
+    expect(stage.querySelector('svg')).toHaveAttribute('data-prop', 'flag');
+    expect(stage.querySelector('.oksq-flag')).not.toBeNull();
+
+    // Elements with SVG transform="rotate(... cx cy)" must keep view-box (0,0) origin so props stay in hand.
+    const mascotCss = readFileSync(
+      resolve(process.cwd(), 'src/components/squire/squire-mascot.css'),
+      'utf8'
+    );
+    expect(mascotCss).not.toMatch(/\.opsknight-squire\s*\*\s*\{[^}]*transform-/);
+    expect(mascotCss).toContain('.opsknight-squire :where(*:not([transform]))');
+    expect(mascotCss).toContain(".opsknight-squire[data-prop='flag'] .oksq-arm-r");
+    expect(mascotCss).toContain('.opsknight-squire .oksq-polish-rig');
+  });
+
+  it('walks out and blasts the party popper when an incident resolves, respects cooldown, and queues while chat is open', async () => {
+    window.localStorage.setItem('opsknight.squire.delivered', JSON.stringify(['intro']));
+    vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue({
+      left: 200,
+      right: 1200,
+      width: 1000,
+      top: 860,
+      bottom: 900,
+      height: 40,
+      x: 200,
+      y: 860,
+      toJSON: () => ({}),
+    });
+    const view = render(
+      <SquireBarCompanion name="Pip" open={false} onOpen={vi.fn()} launcherState="alert" animated />
+    );
+    const stage = () => document.querySelector('.sqbar-stage')!;
+    expect(stage().querySelector('svg')).toHaveAttribute('data-prop', 'shield');
+
+    act(() => {
+      celebrateSquire({ reason: 'resolved', incidentId: 'inc-party-1', count: 1 });
+    });
+    expect(stage().querySelector('svg')).toHaveAttribute('data-prop', 'popper');
+
+    // Advances past turn crouch (140 + 150ms) into brisk walk out.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    expect(stage().className).toContain('pose-walk');
+    expect(stage().querySelector('svg')).toHaveAttribute('data-prop', 'popper');
+
+    // Completes walk + settle (~1.97s total) and strikes pose-party with confetti burst.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_800);
+    });
+    expect(stage().className).toContain('pose-party');
+    expect(stage().className).toContain('state-success');
+    expect(stage().querySelectorAll('.oksq-confetti-piece')).toHaveLength(18);
+
+    // Finishes blast duration (3.2s) and return walk home (~1.97s).
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_500);
+    });
+    expect(stage().className).toContain('pose-rest');
+    expect(stage().querySelector('svg')).toHaveAttribute('data-prop', 'shield');
+
+    // Inside the 12s cooldown, another resolve is coalesced cleanly.
+    act(() => {
+      celebrateSquire({ reason: 'resolved', incidentId: 'inc-party-2', count: 1 });
+    });
+    expect(stage().className).toContain('pose-rest');
+
+    // After cooldown expires while chat drawer is open, resolving queues until the drawer closes.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(13_000);
+    });
+    view.rerender(
+      <SquireBarCompanion name="Pip" open onOpen={vi.fn()} launcherState="idle" animated />
+    );
+    act(() => {
+      celebrateSquire({ reason: 'resolved', incidentId: 'inc-party-3', count: 1 });
+    });
+    expect(stage().className).toContain('pose-idle');
+
+    view.rerender(
+      <SquireBarCompanion name="Pip" open={false} onOpen={vi.fn()} launcherState="idle" animated />
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    expect(stage().className).toContain('pose-walk');
+    expect(stage().querySelector('svg')).toHaveAttribute('data-prop', 'popper');
+  });
+
+  it('delivers one Daily Spark quote per account per day without a patrol-mute toggle', async () => {
+    window.localStorage.setItem('opsknight.squire.delivered', JSON.stringify(['intro']));
+    const dayNow = Date.UTC(2026, 10, 30, 9, 0);
+    const notesA = notesFor({ accountId: 'acct-1', timeZone: 'UTC', now: dayNow });
+    const first = render(
+      <SquireBarCompanion
+        name="Pip"
+        open={false}
+        onOpen={vi.fn()}
+        launcherState="idle"
+        animated={false}
+        notes={notesA}
+      />
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_600);
+    });
+    expect(document.querySelector('.sqbar-scroll.open')).not.toBeNull();
+    expect(document.querySelector('.sqbar-bubble')).toHaveTextContent('Daily Spark');
+    expect(screen.queryByRole('button', { name: 'Mute patrol banners' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Thanks' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(document.querySelector('.sqbar-scroll.open')).toBeNull();
+    first.unmount();
+
+    // Same account on the same day never re-shows the quote, while a second account still gets its quote.
+    const sameAccountRetry = render(
+      <SquireBarCompanion
+        name="Pip"
+        open={false}
+        onOpen={vi.fn()}
+        launcherState="idle"
+        animated={false}
+        notes={notesFor({ accountId: 'acct-1', timeZone: 'UTC', now: dayNow + 3_600_000 })}
+      />
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_000);
+    });
+    expect(document.querySelector('.sqbar-scroll.open')).toBeNull();
+    sameAccountRetry.unmount();
+
+    render(
+      <SquireBarCompanion
+        name="Pip"
+        open={false}
+        onOpen={vi.fn()}
+        launcherState="idle"
+        animated={false}
+        notes={notesFor({ accountId: 'acct-2', timeZone: 'UTC', now: dayNow })}
+      />
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_600);
+    });
+    expect(document.querySelector('.sqbar-scroll.open')).not.toBeNull();
+    expect(document.querySelector('.sqbar-bubble')).toHaveTextContent('Daily Spark');
+  });
+
+  it('flushes a queued hidden-tab celebration when the tab becomes visible again', async () => {
+    let hidden = true;
+    const originalHidden = Object.getOwnPropertyDescriptor(document, 'hidden');
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    try {
+      render(
+        <SquireBarCompanion
+          name="Pip"
+          open={false}
+          onOpen={vi.fn()}
+          launcherState="idle"
+          animated
+        />
+      );
+      const stage = () => document.querySelector('.sqbar-stage')!;
+
+      act(() => {
+        celebrateSquire({ reason: 'resolved', incidentId: 'inc-hidden-1', count: 1 });
+      });
+      expect(stage().className).not.toContain('pose-walk');
+      expect(stage().querySelector('svg')).not.toHaveAttribute('data-prop', 'popper');
+
+      hidden = false;
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(400);
+      });
+      expect(stage().className).toContain('pose-walk');
+      expect(stage().querySelector('svg')).toHaveAttribute('data-prop', 'popper');
+    } finally {
+      if (originalHidden) Object.defineProperty(document, 'hidden', originalHidden);
+      else delete (document as { hidden?: boolean }).hidden;
+    }
+  });
+
+  it('snaps Squire back to post if the tab hides mid-celebration', async () => {
+    let hidden = false;
+    const originalHidden = Object.getOwnPropertyDescriptor(document, 'hidden');
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    try {
+      render(
+        <SquireBarCompanion
+          name="Pip"
+          open={false}
+          onOpen={vi.fn()}
+          launcherState="idle"
+          animated
+        />
+      );
+      const stage = () => document.querySelector<HTMLElement>('.sqbar-stage')!;
+      const homeTransform = stage().style.transform;
+
+      act(() => {
+        celebrateSquire({ reason: 'resolved', incidentId: 'inc-hide-mid', count: 1 });
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_200);
+      });
+      expect(stage().className).toContain('pose-party');
+      expect(stage().style.transform).not.toBe(homeTransform);
+
+      hidden = true;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3_300);
+      });
+      expect(stage().className).toContain('pose-rest');
+      expect(stage().style.transform).toBe(homeTransform);
+    } finally {
+      if (originalHidden) Object.defineProperty(document, 'hidden', originalHidden);
+      else delete (document as { hidden?: boolean }).hidden;
+    }
   });
 });
 

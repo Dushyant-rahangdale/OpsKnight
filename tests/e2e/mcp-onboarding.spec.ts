@@ -66,7 +66,7 @@ test('add URL, automatically register, sign in and revoke without manual client 
   const allScopes = ceiling.getByRole('checkbox', { name: /^Select all scopes/ });
   await allScopes.check();
   await allScopes.uncheck();
-  await ceiling.getByRole('checkbox', { name: / incidents:read$/ }).check();
+  await ceiling.getByRole('checkbox', { name: 'View incidents', exact: true }).check();
   await expect(ceiling.getByRole('checkbox', { checked: true })).toHaveCount(1);
   await main.getByRole('button', { name: 'Save policy', exact: true }).click();
   await expect(page.getByText('MCP configuration saved', { exact: true })).toBeVisible();

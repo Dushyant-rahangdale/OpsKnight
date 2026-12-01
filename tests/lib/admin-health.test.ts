@@ -4,6 +4,8 @@ import {
   calculateOperationalScore,
   overallStatus,
   generate24HourHistory,
+  generateHealthHistory,
+  recordHealthSample,
   healthDurationLabel,
   CHECK_WEIGHTS,
   type AdminHealthCheck,
@@ -43,6 +45,10 @@ vi.mock('@/lib/prisma', () => ({
     backgroundJob: { findMany: vi.fn().mockResolvedValue([]) },
     inboundDelivery: { findMany: vi.fn().mockResolvedValue([]) },
     notificationDeliveryAttempt: { findMany: vi.fn().mockResolvedValue([]) },
+    systemHealthSample: {
+      create: vi.fn().mockResolvedValue({}),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
   },
 }));
 
@@ -354,7 +360,9 @@ describe('generate24HourHistory', () => {
     const sql = vi
       .mocked(prisma.$queryRaw)
       .mock.calls.map(call => (call[0] as unknown as TemplateStringsArray).join('?'));
-    expect(sql).toHaveLength(3);
+    // Three failure counts plus the recorded health samples, all grouped per hour in SQL.
+    expect(sql).toHaveLength(4);
+    expect(sql.some(text => text.includes('"SystemHealthSample"'))).toBe(true);
     const jobs = sql.find(text => text.includes('"BackgroundJob"'));
     expect(jobs).toContain('"failedAt"');
     expect(jobs).not.toContain('"createdAt"');
@@ -435,5 +443,131 @@ describe('generate24HourHistory', () => {
     expect(samples.every(s => s.status === 'healthy')).toBe(true);
     expect(samples.every(s => s.scorePercent === 100)).toBe(true);
     expect(prisma.incident.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('recorded health history', () => {
+  const now = new Date('2026-09-05T14:37:00.000Z');
+  const hour = (iso: string) => new Date(iso);
+
+  async function withRecordedHours(rows: unknown[]) {
+    const prisma = (await import('@/lib/prisma')).default;
+    vi.mocked(prisma.$queryRaw).mockImplementation(((strings: TemplateStringsArray) =>
+      Promise.resolve(strings.join('?').includes('"SystemHealthSample"') ? rows : [])) as never);
+    return prisma;
+  }
+
+  it('shows what the checks actually said, including an outage no failure count would show', async () => {
+    const prisma = await withRecordedHours([
+      {
+        hour: hour('2026-09-05T10:00:00.000Z'),
+        severity: 0,
+        minScore: 100,
+        samples: 12,
+        failing: [],
+      },
+      {
+        hour: hour('2026-09-05T11:00:00.000Z'),
+        severity: 3,
+        minScore: 61.5,
+        samples: 12,
+        failing: ['scheduler'],
+      },
+    ]);
+
+    const { history } = await generateHealthHistory(mockBaseChecks, 'healthy', now);
+    const at = (iso: string) => history.find(sample => sample.timestamp === iso);
+
+    expect(at('2026-09-05T11:00:00.000Z')).toMatchObject({
+      status: 'unhealthy',
+      scorePercent: 61.5,
+      issues: ['scheduler'],
+      reason: 'Not passing: Scheduler and workers',
+    });
+    expect(at('2026-09-05T10:00:00.000Z')?.status).toBe('healthy');
+    // Recording was running, then went silent: that hour is unknown, not green.
+    expect(at('2026-09-05T12:00:00.000Z')?.status).toBe('unknown');
+    // Hours before recording began are estimates from failure counts.
+    expect(at('2026-09-05T09:00:00.000Z')?.estimated).toBe(true);
+    vi.mocked(prisma.$queryRaw).mockReset();
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([] as never);
+  });
+
+  it('builds seven daily bars from recorded samples only', async () => {
+    const prisma = await withRecordedHours([
+      {
+        hour: hour('2026-09-03T08:00:00.000Z'),
+        severity: 2,
+        minScore: 90,
+        samples: 12,
+        failing: ['jobs'],
+      },
+    ]);
+
+    const { history7d } = await generateHealthHistory(mockBaseChecks, 'healthy', now);
+
+    expect(history7d).toHaveLength(7);
+    expect(history7d.filter(day => day.status === 'degraded')).toHaveLength(1);
+    expect(history7d.find(day => day.status === 'degraded')?.issues).toEqual(['jobs']);
+    expect(history7d[0].status).toBe('unknown');
+    expect(history7d[6].status).toBe('healthy');
+    vi.mocked(prisma.$queryRaw).mockReset();
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([] as never);
+  });
+
+  it('falls back to estimates when the samples table cannot be read', async () => {
+    const prisma = (await import('@/lib/prisma')).default;
+    vi.mocked(prisma.$queryRaw).mockImplementation(((strings: TemplateStringsArray) =>
+      strings.join('?').includes('"SystemHealthSample"')
+        ? Promise.reject(new Error('relation does not exist'))
+        : Promise.resolve([])) as never);
+
+    const history = await generate24HourHistory(mockBaseChecks, 'healthy', now);
+
+    expect(history).toHaveLength(24);
+    expect(history[0]).toMatchObject({ status: 'healthy', estimated: true });
+    vi.mocked(prisma.$queryRaw).mockReset();
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([] as never);
+  });
+
+  it('records only required checks that are not passing, and prunes old samples', async () => {
+    const prisma = (await import('@/lib/prisma')).default;
+    await recordHealthSample({
+      generatedAt: now.toISOString(),
+      overall: 'degraded',
+      scorePercent: 92,
+      checks: [
+        ...mockBaseChecks,
+        {
+          id: 'version',
+          label: 'Version',
+          category: 'platform',
+          status: 'unknown',
+          required: false,
+          summary: '',
+          details: [],
+        },
+      ],
+    });
+
+    const data = vi.mocked(prisma.systemHealthSample.create).mock.calls[0][0].data;
+    expect(data.overall).toBe('degraded');
+    expect(data.failingCheckIds).not.toContain('version');
+    expect(data.failingCheckIds).toEqual(
+      mockBaseChecks
+        .filter(check => check.status !== 'healthy' && check.status !== 'informational')
+        .map(check => check.id)
+    );
+    expect(prisma.systemHealthSample.deleteMany).toHaveBeenCalled();
+  });
+});
+
+describe('ingestion health', () => {
+  it('treats any dead letter as unhealthy and a long wait as degraded', async () => {
+    const { ingestionStatus, CHECK_WEIGHTS } = await import('@/lib/admin-health');
+    expect(ingestionStatus({ dead: 1, oldestWaitingSeconds: 0 })).toBe('unhealthy');
+    expect(ingestionStatus({ dead: 0, oldestWaitingSeconds: 301 })).toBe('degraded');
+    expect(ingestionStatus({ dead: 0, oldestWaitingSeconds: 30 })).toBe('healthy');
+    expect(CHECK_WEIGHTS.ingestion).toBeGreaterThan(0);
   });
 });

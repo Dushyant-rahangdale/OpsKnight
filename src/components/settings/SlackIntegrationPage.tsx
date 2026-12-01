@@ -56,6 +56,8 @@ interface SlackIntegration {
   workspaceId: string;
   workspaceName: string | null;
   enabled: boolean;
+  /** Set while a disconnect can still be undone. */
+  disconnectedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
   scopes: string[];
@@ -204,7 +206,7 @@ export default function SlackIntegrationPage({
 
   // Load channels when integration exists
   useEffect(() => {
-    if (integration) {
+    if (integration && !integration.disconnectedAt) {
       void requestChannels().then(applyChannelsResult);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -216,11 +218,45 @@ export default function SlackIntegrationPage({
       if (!response.ok) {
         throw new Error('Failed to disconnect Slack. Try again.');
       }
-      toast.success('Slack disconnected', { description: 'Integration has been removed.' });
+      toast.success('Slack disconnected', {
+        description: 'You can restore it, with its channels and service links, for 7 days.',
+      });
       router.refresh();
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       toast.error('Disconnect failed', { description: errorMessage });
+    }
+  };
+
+  const performRestore = async () => {
+    if (!integration) return;
+    try {
+      const response = await fetch('/api/slack/disconnect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ integrationId: integration.id }),
+      });
+      const result = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(result.error || 'Failed to restore Slack. Try again.');
+      toast.success('Slack restored', { description: 'Notifications and service links are back.' });
+      router.refresh();
+    } catch (error) {
+      toast.error('Restore failed', {
+        description: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+
+  const performRemoveNow = async () => {
+    try {
+      const response = await fetch('/api/slack/disconnect?permanent=1', { method: 'DELETE' });
+      if (!response.ok) throw new Error('Failed to remove Slack. Try again.');
+      toast.success('Slack removed');
+      router.refresh();
+    } catch (error) {
+      toast.error('Remove failed', {
+        description: error instanceof Error ? error.message : String(error),
+      });
     }
   };
 
@@ -235,7 +271,7 @@ export default function SlackIntegrationPage({
       isOpen: true,
       title: 'Disconnect Slack integration?',
       description:
-        'This will remove Slack notifications for all services. You can reconnect at any time.',
+        'Slack notifications stop for all services. Channels and service links are kept for 7 days, so you can restore them; after that the workspace is removed.',
       variant: 'destructive',
       action: performDisconnect,
     });
@@ -477,6 +513,35 @@ export default function SlackIntegrationPage({
     toast.success('URL copied to clipboard');
     setTimeout(() => setCopiedEndpoint(null), 2000);
   };
+
+  // A disconnect stays undoable for 7 days: offer Restore instead of the connected view.
+  if (integration?.disconnectedAt) {
+    const restoreUntil = new Date(new Date(integration.disconnectedAt).getTime() + 7 * 86_400_000);
+    return (
+      <div
+        role="status"
+        className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40"
+      >
+        <p className="text-sm font-medium text-amber-900 dark:text-amber-100">
+          {integration.workspaceName || 'Slack'} was disconnected. Notifications to it are off.
+        </p>
+        <p className="text-sm text-amber-800 dark:text-amber-200">
+          Restore it with its channels and service links until {restoreUntil.toLocaleString()}.
+          After that the workspace is removed and you connect Slack again.
+        </p>
+        {isAdmin && (
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => void performRestore()}>
+              Restore Slack
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => void performRemoveNow()}>
+              Remove now
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

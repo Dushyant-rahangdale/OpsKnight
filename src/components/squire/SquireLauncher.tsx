@@ -1,6 +1,6 @@
 'use client';
 
-import { parseSquireOpenDetail, subscribeSquireOpen } from './squire-bus';
+import { celebrateSquire, parseSquireOpenDetail, subscribeSquireOpen } from './squire-bus';
 export { openSquire } from './squire-bus';
 import { usePathname } from 'next/navigation';
 import { useOptionalRealtime } from '@/hooks/useRealtime';
@@ -54,7 +54,8 @@ import { SquireEvidenceChip } from './SquireSurfaceControls';
 import SquireHeader from './SquireHeader';
 import SquireEmptyState from './SquireEmptyState';
 import SquireComposer, { type SquireMention } from './SquireComposer';
-import { buildNotes, nextNoteAt } from './squire-messages';
+import { buildBulletins, buildNotes, buildQuickPrompts, nextNoteAt } from './squire-messages';
+import { localDayKey, nextLocalMidnightAt, pickDailyQuote } from './squire-quotes';
 import {
   emptyHeadline,
   emptyTip,
@@ -64,7 +65,13 @@ import {
   type Tone,
 } from './squire-voice';
 import { matchSlashCommands, type SlashCommand } from './slash-commands';
-import type { StatusBarShift } from '@/lib/status-bar';
+import {
+  STATUS_BAR_EVENT,
+  type MyIncidentCounts,
+  type StatusBarShift,
+  type StatusBarSnapshot,
+  type WorkspaceHealth,
+} from '@/lib/status-bar';
 import { toneClasses } from '@/components/patterns/status-tone';
 import { incidentRef } from '@/lib/intelligence/incident-ux/explain';
 import SquireBackgroundAnswers from './SquireBackgroundAnswers';
@@ -210,9 +217,13 @@ export default function SquireLauncher({
   history = null,
   fullscreen = false,
   canManageAi = false,
+  askText,
   pinBriefing = false,
   shifts = NO_SHIFTS,
+  counts = null,
+  health = null,
   userName = null,
+  userId = null,
 }: {
   name: string;
   launcher?: 'FLOATING' | 'SEARCH_ONLY';
@@ -224,16 +235,46 @@ export default function SquireLauncher({
   fullscreen?: boolean;
   /** The person may change AI settings; limit and disabled notices then link to them. */
   canManageAi?: boolean;
+  /** Who to ask when AI is off and the person cannot manage it. */
+  askText?: string;
   /** Pin the incident briefing above a conversation about an incident (loaded from the briefing API). */
   pinBriefing?: boolean;
   /** The person's upcoming on-call shifts (from the status bar), for heads-ups in Squire's speech bubble. */
   shifts?: StatusBarShift[];
+  /** Viewer's assigned / unacked incident counts for live patrol banners. */
+  counts?: MyIncidentCounts | null;
+  /** Workspace operational health signals for live patrol banners. */
+  health?: WorkspaceHealth | null;
   /** For a friendlier greeting; only the first name is used. */
   userName?: string | null;
+  /** Authenticated account identifier for per-account daily uplifting quotes. */
+  userId?: string | null;
 }) {
   const pathname = usePathname();
   const realtime = useOptionalRealtime();
   const { userTimeZone } = useTimezone();
+  const [liveSnapshot, setLiveSnapshot] = useState<{
+    counts: MyIncidentCounts;
+    health: WorkspaceHealth;
+    receivedAt: number;
+  } | null>(null);
+  useEffect(() => {
+    const onStatusBar = (event: Event) => {
+      const detail = (event as CustomEvent<StatusBarSnapshot>).detail;
+      if (!detail?.counts || !detail?.health) return;
+      setLiveSnapshot({
+        counts: detail.counts,
+        health: detail.health,
+        receivedAt: detail.health.asOf || Date.now(),
+      });
+    };
+    window.addEventListener(STATUS_BAR_EVENT, onStatusBar);
+    return () => window.removeEventListener(STATUS_BAR_EVENT, onStatusBar);
+  }, []);
+  const liveCounts =
+    liveSnapshot && liveSnapshot.receivedAt >= (health?.asOf ?? 0) ? liveSnapshot.counts : counts;
+  const liveHealth =
+    liveSnapshot && liveSnapshot.receivedAt >= (health?.asOf ?? 0) ? liveSnapshot.health : health;
   const side = useSyncExternalStore(subscribeSide, readSide, serverSide);
   const sendRef = useRef<(message: string, replayFrom?: number, retry?: boolean) => Promise<void>>(
     async () => undefined
@@ -322,6 +363,41 @@ export default function SquireLauncher({
           );
   // Playful when calm; plain words while a high-urgency incident needs attention.
   const tone: Tone = incidentAttention ? 'crisp' : 'calm';
+
+  // Celebrate when an active incident transitions to RESOLVED or resolved24h increments live.
+  const seenIncidentStatus = useRef(new Map<string, string>());
+  useEffect(() => {
+    const rows = realtime?.recentIncidents;
+    if (!rows?.length) return;
+    for (const row of rows) {
+      const id = typeof row.id === 'string' ? row.id : null;
+      const status = typeof row.status === 'string' ? row.status : null;
+      if (!id || !status) continue;
+      const previous = seenIncidentStatus.current.get(id);
+      seenIncidentStatus.current.set(id, status);
+      if (previous && previous !== 'RESOLVED' && status === 'RESOLVED') {
+        celebrateSquire({ reason: 'resolved', incidentId: id, count: 1 });
+      }
+    }
+    // Bound map size if long session streams many incidents.
+    if (seenIncidentStatus.current.size > 200) {
+      const recentIds = new Set(rows.map(row => (typeof row.id === 'string' ? row.id : '')));
+      for (const id of seenIncidentStatus.current.keys()) {
+        if (!recentIds.has(id)) seenIncidentStatus.current.delete(id);
+      }
+    }
+  }, [realtime?.recentIncidents]);
+
+  const prevResolved24h = useRef<number | null>(null);
+  useEffect(() => {
+    const resolved24h = realtime?.metrics?.resolved24h;
+    if (typeof resolved24h !== 'number') return;
+    const previous = prevResolved24h.current;
+    prevResolved24h.current = resolved24h;
+    if (previous !== null && resolved24h > previous) {
+      celebrateSquire({ reason: 'resolved', count: resolved24h - previous });
+    }
+  }, [realtime?.metrics?.resolved24h]);
   const presence = squirePresence({
     online,
     greeting: greeting && turns.length === 0,
@@ -392,15 +468,31 @@ export default function SquireLauncher({
     openRef.current = open;
   }, [open]);
   if (open && answerReady !== null) setAnswerReady(null);
-  // Re-evaluate on-call notes exactly when one becomes due, never by polling.
+  // Re-evaluate on-call and daily quote notes when a boundary or local midnight is reached, never by polling.
   const [clock, setClock] = useState(() => Date.now());
-  const noteDueAt = nextNoteAt(shifts, clock);
+  const shiftDueAt = nextNoteAt(shifts, clock);
+  const midnightDueAt = useMemo(
+    () => (userId ? nextLocalMidnightAt(clock, userTimeZone) : null),
+    [userId, clock, userTimeZone]
+  );
+  const noteDueAt =
+    shiftDueAt !== null && midnightDueAt !== null
+      ? Math.min(shiftDueAt, midnightDueAt)
+      : (shiftDueAt ?? midnightDueAt);
   useEffect(() => {
     if (noteDueAt === null) return;
     const delay = Math.min(Math.max(noteDueAt - Date.now(), 0) + 250, MAX_TIMEOUT_MS);
     const timer = window.setTimeout(() => setClock(Date.now()), delay);
     return () => window.clearTimeout(timer);
   }, [noteDueAt]);
+  useEffect(() => {
+    if (!userId) return;
+    const onVisible = () => {
+      if (!document.hidden) setClock(Date.now());
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [userId]);
   const openPanel = useCallback(() => setOpen(true), []);
   // Docked display, hand-off evidence and the ?squire=open deep link live in their own hook.
   const surfaces = useSquireSurfaces({
@@ -1168,8 +1260,29 @@ export default function SquireLauncher({
     else newChat();
   };
   const notes = useMemo(
-    () => buildNotes({ name, tone, shifts, now: clock, answerReady }),
-    [name, tone, shifts, clock, answerReady]
+    () =>
+      buildNotes({
+        name,
+        tone,
+        shifts,
+        now: clock,
+        answerReady,
+        accountId: userId,
+        timeZone: userTimeZone,
+      }),
+    [name, tone, shifts, clock, answerReady, userId, userTimeZone]
+  );
+  const dailyQuote = useMemo(
+    () => (userId ? pickDailyQuote(userId, localDayKey(clock, userTimeZone)) : null),
+    [userId, clock, userTimeZone]
+  );
+  const unassignedCritical = liveHealth?.unassignedCritical ?? 0;
+  const bulletins = useMemo(
+    () =>
+      liveCounts || liveHealth || unassignedCritical > 0
+        ? buildBulletins({ counts: liveCounts, health: liveHealth, unassignedCritical })
+        : [],
+    [liveCounts, liveHealth, unassignedCritical]
   );
 
   const onSubmit = (event: FormEvent) => {
@@ -1206,6 +1319,15 @@ export default function SquireLauncher({
   const showContext = !showHistory;
   const pageSuggestions =
     !scopeId && pageContext ? (PAGE_SUGGESTIONS[pageContext.kind] ?? null) : null;
+  const quickPrompts = useMemo(
+    () =>
+      scopeId
+        ? INCIDENT_SUGGESTIONS.slice(0, 3)
+        : pageSuggestions
+          ? pageSuggestions.items.slice(0, 3)
+          : buildQuickPrompts({ counts: liveCounts, health: liveHealth, unassignedCritical }),
+    [scopeId, pageSuggestions, liveCounts, liveHealth, unassignedCritical]
+  );
   const composerChips =
     (scopeId && !showHistory) || (showContext && surfaces.evidence) ? (
       <>
@@ -1256,10 +1378,13 @@ export default function SquireLauncher({
             setOpen(true);
             void send(question);
           }}
-          launcherState={busy || !online ? mascotState : 'idle'}
+          launcherState={busy || !online ? mascotState : incidentAttention ? 'alert' : 'idle'}
           animated={animated}
           notes={notes}
-          unread={answerReady !== null}
+          bulletins={bulletins}
+          unread={answerReady !== null || readyBackground.length > 0}
+          readyCount={readyBackground.length}
+          quickPrompts={quickPrompts}
           statusLabel={statusLabel}
         />
       )}
@@ -1384,6 +1509,7 @@ export default function SquireLauncher({
               rateLimit={rateLimit}
               reason={policyReason}
               canManageAi={canManageAi}
+              askText={askText}
               canRetry={canRetry}
               onRetry={retryLatest}
             />
@@ -1587,6 +1713,7 @@ export default function SquireLauncher({
                       userName?.trim().split(/\s+/)[0]
                     )}
                     tip={tone === 'calm' ? emptyTip(seed, shortcutLabel()) : null}
+                    dailyQuote={dailyQuote}
                     pageSuggestions={pageSuggestions}
                     description={
                       scopeId
