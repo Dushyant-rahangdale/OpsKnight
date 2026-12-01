@@ -802,7 +802,13 @@ export async function calculateSLAMetrics(filters: SLAMetricsFilter = {}): Promi
       where: {
         date: { gte: finalStart, lt: realtimeStart },
         granularity: 'daily',
-        ...(serviceIdForProbe ? { serviceId: serviceIdForProbe } : {}),
+        // Mirror queryRollupMetrics: an unscoped query reads the global (serviceId null) rows,
+        // so a service row alone must not send it down the hybrid path.
+        ...(serviceIdForProbe
+          ? { serviceId: serviceIdForProbe }
+          : teamIdForProbe
+            ? {}
+            : { serviceId: null }),
         ...(teamIdForProbe ? { teamId: teamIdForProbe } : {}),
       },
       select: { id: true },
