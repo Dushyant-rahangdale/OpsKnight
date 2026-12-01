@@ -37,12 +37,11 @@ export default async function LoginPage({
   defaultCallbackUrl?: string;
 }) {
   // Bootstrap check: If no users exist, redirect to setup
-  let userCount = 0;
+  // Unknown (null) when the count fails: a database outage must not look like a fresh install.
+  let userCount: number | null = null;
   try {
     userCount = await prisma.user.count();
   } catch (error) {
-    // If DB is not ready, we might want to let the login page load or show error
-    // But for now, let's just log it and proceed to login
     if (!isNextRedirectError(error)) {
       logger.error('Failed to check user count', { component: 'login-page', error });
     }
