@@ -137,6 +137,7 @@ describeIfRealDB('incident recurrence link and auto-reopen', { timeout: 60_000 }
       serviceId: service.id,
       integrationId: 'recurrence',
       integrationType: 'EVENTS_API',
+      event: payload,
       providerPayload: payload,
       receivedAt: new Date(first.resolvedAt!.getTime() - 60_000),
     });
