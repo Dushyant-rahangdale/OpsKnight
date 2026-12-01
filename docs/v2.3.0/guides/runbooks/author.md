@@ -341,7 +341,7 @@ failure but not after UNKNOWN, non-idempotent steps never auto-retry.
 
 ## Save, publish, and verify
 
-1. Save the draft and wait for **Changes saved**.
+1. Save the draft and wait for **Draft saved**.
 2. Select **Validate draft** — checks configuration without executing actions.
    The default step timeout is 600 seconds; the overall deadline defaults to
    3600 seconds. Agent claims use a renewable 300-second lease.
