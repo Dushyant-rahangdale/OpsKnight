@@ -258,7 +258,7 @@ describe('TQ-11: tools/list stays small', () => {
     // to, limit): about 0.35 KB. business_services_list gains the attribute=key=value filter:
     // about 0.4 KB. business_service_error_budget (id): about 0.2 KB. incident_reopen gains its
     // reason limit and the optional new owner (assigneeId or teamId): about 0.2 KB. incident_assign
-    // gains the optional expectedAssigneeId conflict check: about 0.1 KB. incident_escalate gains
+    // gains the optional expectedAssigneeId and expectedTeamId owner check: about 0.16 KB. incident_escalate gains
     // its optional target (next level, user, team, schedule or policy) and incident_escalation_preview
     // (targetType, targetId) is new: about 1 KB. incident_list gains the major=true filter: about
     // 0.05 KB. my_notification_rules and
@@ -270,7 +270,7 @@ describe('TQ-11: tools/list stays small', () => {
       (total, tool) => total + Buffer.byteLength(JSON.stringify(tool.inputSchema)),
       0
     );
-    expect(namedBytes).toBeLessThanOrEqual(27600);
+    expect(namedBytes).toBeLessThanOrEqual(27700);
     expect(bytes).toBeGreaterThan(namedBytes);
   });
 });

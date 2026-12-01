@@ -2337,7 +2337,7 @@
       "destructiveHint": false,
       "openWorldHint": true
     },
-    "routeSha256": "acc239a719b7f35c06b5bdc669b80a066dca320f22e8994d7794b69a257d3d13",
+    "routeSha256": "e5a69943935fab191596c6c600474acf8960a3112c3a7ce39ffd9c08b43d0755",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/integration/mcp-curated-incident-actions.test.ts",
     "contractSha256": "4ecf4d5b536cab828a4d2316518c88427151d275969e53e42294be3ddfa92bd1",
@@ -2353,10 +2353,10 @@
     "annotations": {
       "openWorldHint": true
     },
-    "routeSha256": "d4c36ac4528035f82f8b14896498ceb3c89d4ff40c6b5d659a91ed4c7fff9bf0",
+    "routeSha256": "4f42b9cab0db077445772148e448cb3508fda745a8c03038a1cd8fcc3c116b59",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "pending final-SHA parity certification",
-    "contractSha256": "79e9bead6c49f8ec52268330b237741fd24ead0660f0e617265917879d095fb4",
+    "contractSha256": "31421f7dbd2b1f1851a2bbd030e2047de08f5d6d77ce1c368e171d1d7c219ac8",
     "actions": ["incident.manage"]
   },
   "listIncidentNotes": {
@@ -2724,7 +2724,7 @@
     "risk": "R0",
     "reason": "Candidate in-process REST contract adapter; current role, scopes and resource authorization required.",
     "tool": "incident_escalation_preview",
-    "routeSha256": "58447606607abb3f2153557862660608d86eee096ba6c69bba4ef3406d6a3666",
+    "routeSha256": "5b50c66102d74e342ed1f05b81db7db73dcec921fa1d32dd97ce50123ea6f7a3",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/unit/api-v2-escalation-commands.test.ts",
     "contractSha256": "e5a2267dd1cf4ce422ad440f7d8a279d4ca41992e7e235e83ad4ca757109c672",
@@ -2737,7 +2737,7 @@
     "risk": "R0",
     "reason": "Candidate in-process REST contract adapter; current role, scopes and resource authorization required.",
     "tool": "incident_available_actions",
-    "routeSha256": "016783e31e89d065b2aeb9ac25c391b0c92a7b97ed57fa8c5746fd6deff634c1",
+    "routeSha256": "ef6ae637f5a69296306469c51b59e52601e82344c4343d44444f8ae26bf32ca9",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/integration/mcp-curated-round5.test.ts",
     "contractSha256": "72a32b2d07116c4b4290fe2745db419a4e2ae8d139b4f6837b94703adbb1be30",

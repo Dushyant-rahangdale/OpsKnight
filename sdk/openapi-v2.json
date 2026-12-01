@@ -15892,7 +15892,7 @@
       "post": {
         "tags": ["Incidents"],
         "summary": "Escalate an incident now: next level, page responders, or switch policy",
-        "description": "Same command as the Slack, Teams and web Escalate actions. With no body (or target NEXT_LEVEL) the pending step of the incident policy pages now; on an ACKNOWLEDGED incident the acknowledgement is withdrawn first. Target USER, TEAM or SCHEDULE pages those responders (the on-call person for a schedule) without changing the owner and adds them as followers. Target POLICY moves the incident onto another escalation policy and restarts at level 1. Resolved incidents report requested: false with the reason; message states the outcome in one sentence.\n\nRequires API scope `incidents:write` (Incidents manage).",
+        "description": "Same command as the Slack, Teams and web Escalate actions. With no body (or target NEXT_LEVEL) the pending step of the incident policy pages now; on an ACKNOWLEDGED incident the acknowledgement is withdrawn first. Target USER, TEAM or SCHEDULE pages those responders (the on-call person for a schedule) without changing the owner and adds them as followers. Target POLICY moves the incident onto another escalation policy and restarts at level 1; it needs escalation-policies:read and, on a private incident, everyone at level 1 must be able to open it. Resolved incidents report requested: false with the reason; message states the outcome in one sentence.\n\nRequires API scope `incidents:write` (Incidents manage).",
         "parameters": [
           {
             "name": "id",
@@ -16186,7 +16186,11 @@
                   },
                   "expectedAssigneeId": {
                     "type": ["string", "null"],
-                    "description": "Assign only if this is still the assignee (null = unassigned); otherwise 409."
+                    "description": "Assign only if the owner (this and expectedTeamId; null = none) is unchanged; otherwise 409."
+                  },
+                  "expectedTeamId": {
+                    "type": ["string", "null"],
+                    "description": "Team last seen as owner (null = none)."
                   }
                 }
               },
@@ -57461,7 +57465,7 @@
       "get": {
         "tags": ["Incidents"],
         "summary": "Preview who an escalation would page, without paging anyone",
-        "description": "Resolves the same target as POST /incidents/{id}/escalate (targetId is the user, team, schedule or policy id) and runs the same notification planner: recipients with their reachable channels, channels deferred by quiet hours, and unreachable people. Requires incident escalate permission. eligible is false with a reason when nobody would be paged.\n\nRequires API scope `incidents:write` (Incidents manage).",
+        "description": "Resolves the same target as POST /incidents/{id}/escalate (targetId is the user, team, schedule or policy id) and runs the same notification planner: recipients with their reachable channels, channels deferred by quiet hours, and unreachable people (with a reason when a private incident hides them). Requires incident escalate permission; targetType POLICY also needs escalation-policies:read. eligible is false with a reason when nobody would be paged.\n\nRequires API scope `incidents:write` (Incidents manage).",
         "parameters": [
           {
             "name": "id",

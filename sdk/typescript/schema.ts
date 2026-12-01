@@ -4871,6 +4871,7 @@ export interface OperationRequests {
       assigneeId?: string | null;
       teamId?: string | null;
       expectedAssigneeId?: string | null;
+      expectedTeamId?: string | null;
     } & Record<string, unknown>;
   };
   escalateIncident: {
