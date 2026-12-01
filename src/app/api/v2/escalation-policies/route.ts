@@ -72,6 +72,7 @@ export const GET = withV2Observability(async function GET(req: NextRequest) {
       id: p.id,
       name: p.name,
       description: p.description,
+      repeatCount: p.repeatCount,
       stepCount: p.steps.length,
       serviceCount: p._count.services,
       steps: p.steps,
@@ -154,6 +155,7 @@ export const POST = withV2Observability(async function POST(req: NextRequest) {
         data: {
           name: normalizedName,
           description: validated.description ?? null,
+          repeatCount: validated.repeatCount ?? 0,
         },
       });
 

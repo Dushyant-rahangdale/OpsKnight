@@ -213,6 +213,14 @@ function buildBaseSpec(): Record<string, unknown> {
               properties: { id: { type: 'string' }, name: { type: 'string' } },
             },
             escalationPolicyId: { type: 'string' },
+            ackTimeoutMinutes: {
+              type: 'integer',
+              nullable: true,
+              minimum: 1,
+              maximum: 1440,
+              description:
+                'Minutes an acknowledged incident may sit with no activity before it reverts to OPEN and escalation resumes. Null turns it off.',
+            },
             escalationPolicy: {
               type: 'object',
               properties: { id: { type: 'string' }, name: { type: 'string' } },
@@ -304,6 +312,7 @@ function buildBaseSpec(): Record<string, unknown> {
             },
             name: { type: 'string' },
             description: { type: 'string', nullable: true },
+            repeatCount: { type: 'integer', minimum: 0, maximum: 9 },
             stepCount: { type: 'integer' },
             serviceCount: { type: 'integer' },
             steps: { type: 'array', items: { type: 'object' } },
@@ -1034,6 +1043,14 @@ function buildBaseSpec(): Record<string, unknown> {
                     description: { type: 'string', nullable: true },
                     teamId: { type: 'string' },
                     escalationPolicyId: { type: 'string' },
+                    ackTimeoutMinutes: {
+                      type: 'integer',
+                      nullable: true,
+                      minimum: 1,
+                      maximum: 1440,
+                      description:
+                        'Minutes an acknowledged incident may sit with no activity before it reverts to OPEN and escalation resumes. Null turns it off.',
+                    },
                     status: {
                       type: 'string',
                       enum: [
@@ -1085,6 +1102,14 @@ function buildBaseSpec(): Record<string, unknown> {
                     description: { type: 'string', nullable: true },
                     teamId: { type: 'string' },
                     escalationPolicyId: { type: 'string' },
+                    ackTimeoutMinutes: {
+                      type: 'integer',
+                      nullable: true,
+                      minimum: 1,
+                      maximum: 1440,
+                      description:
+                        'Minutes an acknowledged incident may sit with no activity before it reverts to OPEN and escalation resumes. Null turns it off.',
+                    },
                     status: {
                       type: 'string',
                       enum: [
@@ -1867,6 +1892,13 @@ function buildBaseSpec(): Record<string, unknown> {
                   properties: {
                     name: { type: 'string' },
                     description: { type: 'string', nullable: true },
+                    repeatCount: {
+                      type: 'integer',
+                      minimum: 0,
+                      maximum: 9,
+                      description:
+                        'Times the policy restarts at level 1 after its last level while nobody acknowledged (0 = never).',
+                    },
                     steps: {
                       type: 'array',
                       items: {
@@ -1924,6 +1956,13 @@ function buildBaseSpec(): Record<string, unknown> {
                   properties: {
                     name: { type: 'string' },
                     description: { type: 'string', nullable: true },
+                    repeatCount: {
+                      type: 'integer',
+                      minimum: 0,
+                      maximum: 9,
+                      description:
+                        'Times the policy restarts at level 1 after its last level while nobody acknowledged (0 = never).',
+                    },
                     steps: { type: 'array', items: { type: 'object' } },
                   },
                 },

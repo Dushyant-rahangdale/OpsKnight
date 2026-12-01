@@ -94,6 +94,8 @@ export interface EscalationNotificationPlan {
    * resolution revokes it.
    */
   responderPage?: boolean;
+  /** In-app title override; pages default to the responder page title. */
+  inAppTitle?: string;
 }
 
 export function emptyEscalationNotificationPlan(
@@ -317,7 +319,7 @@ export async function materializeEscalationNotificationIntents(
       {
         userIds: plan.inAppUserIds,
         type: 'INCIDENT',
-        title: PAGE_NOTIFICATION_TITLE,
+        title: plan.inAppTitle ?? PAGE_NOTIFICATION_TITLE,
         message: plan.displayMessage,
         entityType: 'INCIDENT',
         entityId: plan.incidentId,

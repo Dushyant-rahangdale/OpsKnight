@@ -47,6 +47,8 @@ export type EscalationCommitResult =
       nextJobId: string | null;
       /** Responder pages durably persisted by this commit. */
       intentsCreated: number;
+      /** True when this commit ended the run and persisted the exhausted alert. */
+      exhaustedAlerted?: boolean;
     }
   | { committed: false };
 
@@ -298,6 +300,12 @@ export async function commitEscalationPlan(input: {
   notifications?: EscalationNotificationPlan;
   /** Analytics row for this step; rides the first timeline insert, no extra round trip. */
   attempt?: EscalationStepAttemptRecord;
+  /**
+   * Leads/admins to tell when this step ends the run (COMPLETED or FAILED) with the
+   * incident still OPEN. Materialized only then, once per generation (the commit is
+   * fenced on it and the delivery key carries it).
+   */
+  exhaustedAlert?: { notifications: EscalationNotificationPlan; timelineMessage: string };
 }): Promise<EscalationCommitResult> {
   return runReadCommittedTransaction<EscalationCommitResult>(async tx => {
     // Serialize workers and lifecycle mutations on this incident before any
@@ -361,6 +369,21 @@ export async function commitEscalationPlan(input: {
       Object.assign(updateData, assignmentUpdateData(input.plan.assignment));
     }
 
+    // A repeat restarts the policy at level 1 as a new generation, so level 1's
+    // step attempt, pages and job are new rows rather than replays of the last cycle.
+    const repeat = planned.repeat === true && gate !== 'STOPPED';
+    const jobGeneration = repeat ? input.generation + 1 : input.generation;
+    if (repeat) {
+      updateData.escalationGeneration = { increment: 1 };
+      updateData.escalationRepeat = { increment: 1 };
+    }
+    const exhausted =
+      gate === 'ACTIVE' &&
+      (nextState.status === 'COMPLETED' || nextState.status === 'FAILED') &&
+      input.exhaustedAlert
+        ? input.exhaustedAlert
+        : null;
+
     // A step whose outcome a lifecycle transition already overrode does not
     // narrate itself into the timeline; the structured log records that it ran.
     if (gate === 'ACTIVE') {
@@ -392,13 +415,20 @@ export async function commitEscalationPlan(input: {
         ? await materializeEscalationNotificationIntents(tx, input.notifications)
         : { created: 0 };
 
+    if (exhausted) {
+      await tx.incidentEvent.create({
+        data: { incidentId: input.incidentId, message: exhausted.timelineMessage },
+      });
+      await materializeEscalationNotificationIntents(tx, exhausted.notifications);
+    }
+
     await tx.incident.update({ where: { id: input.incidentId }, data: updateData });
 
     const nextJob =
       gate === 'ACTIVE' && input.plan.nextJob && nextState.status === 'ESCALATING'
         ? await createEscalationJob(tx, {
             incidentId: input.incidentId,
-            generation: input.generation,
+            generation: jobGeneration,
             stepIndex: input.plan.nextJob.stepIndex,
             scheduledAt: input.plan.nextJob.scheduledAt,
           })
@@ -415,6 +445,7 @@ export async function commitEscalationPlan(input: {
       appliedStatus: nextState.status,
       nextJobId: nextJob,
       intentsCreated: intents.created,
+      ...(exhausted ? { exhaustedAlerted: true } : {}),
     };
   });
 }
@@ -579,6 +610,7 @@ export async function restartEscalationAtFirstStep(
       currentEscalationStep: 0,
       escalationProcessingAt: null,
       escalationGeneration: { increment: 1 },
+      escalationRepeat: 0,
       ...(input.open ? { escalationStatus: 'ESCALATING', nextEscalationAt: input.dueAt } : {}),
     },
   });

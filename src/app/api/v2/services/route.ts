@@ -65,6 +65,7 @@ export const GET = withV2Observability(async function GET(req: NextRequest) {
         status: true,
         teamId: true,
         escalationPolicyId: true,
+        ackTimeoutMinutes: true,
         createdAt: true,
         updatedAt: true,
         team: { select: { id: true, name: true } },
@@ -87,6 +88,7 @@ export const GET = withV2Observability(async function GET(req: NextRequest) {
       teamId: s.teamId,
       team: s.team,
       escalationPolicyId: s.escalationPolicyId,
+      ackTimeoutMinutes: s.ackTimeoutMinutes,
       escalationPolicy: s.policy,
       openIncidentsCount: s._count.incidents,
       createdAt: s.createdAt,
@@ -153,6 +155,7 @@ export const POST = withV2Observability(async function POST(req: NextRequest) {
             description: validated.description ?? null,
             teamId: validated.teamId,
             escalationPolicyId: validated.escalationPolicyId,
+            ackTimeoutMinutes: validated.ackTimeoutMinutes,
             status: validated.status,
           },
           select: {
@@ -162,6 +165,7 @@ export const POST = withV2Observability(async function POST(req: NextRequest) {
             status: true,
             teamId: true,
             escalationPolicyId: true,
+            ackTimeoutMinutes: true,
             createdAt: true,
             updatedAt: true,
             team: { select: { id: true, name: true } },
@@ -179,6 +183,7 @@ export const POST = withV2Observability(async function POST(req: NextRequest) {
           name: created.name,
           teamId: created.teamId,
           escalationPolicyId: created.escalationPolicyId,
+          ackTimeoutMinutes: created.ackTimeoutMinutes,
         },
       })
     );
@@ -197,6 +202,7 @@ export const POST = withV2Observability(async function POST(req: NextRequest) {
       status: created.status,
       teamId: created.teamId,
       escalationPolicyId: created.escalationPolicyId,
+      ackTimeoutMinutes: created.ackTimeoutMinutes,
       createdAt: created.createdAt,
       updatedAt: created.updatedAt,
       team: created.team,

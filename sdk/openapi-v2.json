@@ -388,6 +388,12 @@
           "escalationPolicyId": {
             "type": "string"
           },
+          "ackTimeoutMinutes": {
+            "type": ["integer", "null"],
+            "minimum": 1,
+            "maximum": 1440,
+            "description": "Minutes an acknowledged incident may sit with no activity before it reverts to OPEN and escalation resumes. Null turns it off."
+          },
           "escalationPolicy": {
             "type": "object",
             "properties": {
@@ -552,6 +558,11 @@
           },
           "description": {
             "type": ["string", "null"]
+          },
+          "repeatCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9
           },
           "stepCount": {
             "type": "integer"
@@ -12914,6 +12925,10 @@
           "willUnacknowledge": {
             "type": "boolean"
           },
+          "repeatsRemaining": {
+            "type": ["integer", "null"],
+            "description": "Times the policy will still restart at level 1 after its last level; null for a direct page."
+          },
           "recipients": {
             "type": "array",
             "items": {
@@ -16036,6 +16051,12 @@
                   "escalationPolicyId": {
                     "type": "string"
                   },
+                  "ackTimeoutMinutes": {
+                    "type": ["integer", "null"],
+                    "minimum": 1,
+                    "maximum": 1440,
+                    "description": "Minutes an acknowledged incident may sit with no activity before it reverts to OPEN and escalation resumes. Null turns it off."
+                  },
                   "status": {
                     "type": "string",
                     "enum": [
@@ -16266,6 +16287,12 @@
                   },
                   "escalationPolicyId": {
                     "type": "string"
+                  },
+                  "ackTimeoutMinutes": {
+                    "type": ["integer", "null"],
+                    "minimum": 1,
+                    "maximum": 1440,
+                    "description": "Minutes an acknowledged incident may sit with no activity before it reverts to OPEN and escalation resumes. Null turns it off."
                   },
                   "status": {
                     "type": "string",
@@ -19927,6 +19954,12 @@
                   "description": {
                     "type": ["string", "null"]
                   },
+                  "repeatCount": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9,
+                    "description": "Times the policy restarts at level 1 after its last level while nobody acknowledged (0 = never)."
+                  },
                   "steps": {
                     "type": "array",
                     "items": {
@@ -20165,6 +20198,12 @@
                   },
                   "description": {
                     "type": ["string", "null"]
+                  },
+                  "repeatCount": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9,
+                    "description": "Times the policy restarts at level 1 after its last level while nobody acknowledged (0 = never)."
                   },
                   "steps": {
                     "type": "array",

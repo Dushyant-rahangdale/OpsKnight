@@ -805,3 +805,31 @@ export async function updateServiceDefaultVisibility(
   revalidatePath('/services');
   return { success: true, visibility };
 }
+
+/** Acknowledgement timeout: minutes an idle acknowledgement lasts before the incident reverts to OPEN. */
+export async function updateServiceAckTimeout(serviceId: string, minutes: number | null) {
+  const currentUser = await assertCanModifyService(serviceId);
+  const parsed = z.number().int().min(1).max(1440).nullable().safeParse(minutes);
+  if (!parsed.success) {
+    throw new Error(
+      'Acknowledgement timeout must be off or a whole number of minutes from 1 to 1440.'
+    );
+  }
+
+  await prisma.service.update({
+    where: { id: serviceId },
+    data: { ackTimeoutMinutes: parsed.data },
+  });
+
+  await logAudit({
+    action: 'service.updated',
+    entityType: 'SERVICE',
+    entityId: serviceId,
+    actorId: currentUser.id,
+    details: { ackTimeoutMinutes: parsed.data },
+  });
+
+  revalidatePath(`/services/${serviceId}`);
+  revalidatePath(`/services/${serviceId}/settings`);
+  return { success: true, ackTimeoutMinutes: parsed.data };
+}

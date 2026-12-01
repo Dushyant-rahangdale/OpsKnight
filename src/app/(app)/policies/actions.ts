@@ -44,6 +44,14 @@ function parseSubmittedConditions(formData: FormData): unknown[] {
   }
 }
 
+/** The policy repeat field: absent leaves it unchanged; anything outside 0..9 is refused. */
+function parsePolicyRepeatCount(raw: FormDataEntryValue | null): number | undefined {
+  if (raw === null || raw === '') return undefined;
+  const parsed = z.coerce.number().int().min(0).max(9).safeParse(raw);
+  if (!parsed.success) throw new Error('Repeat policy must be a whole number from 0 to 9.');
+  return parsed.data;
+}
+
 export async function createPolicyAction(
   _prevState: PolicyFormState,
   formData: FormData
@@ -225,6 +233,7 @@ export async function updatePolicy(policyId: string, formData: FormData) {
 
   const name = formData.get('name') as string;
   const description = formData.get('description') as string;
+  const repeatCount = parsePolicyRepeatCount(formData.get('repeatCount'));
 
   let normalizedName = name;
   try {
@@ -243,6 +252,7 @@ export async function updatePolicy(policyId: string, formData: FormData) {
       data: {
         name: normalizedName,
         description: description || undefined,
+        repeatCount,
       },
     });
     await assertResponderPolicySnapshotSafe(tx, policyId);
@@ -253,7 +263,7 @@ export async function updatePolicy(policyId: string, formData: FormData) {
     entityType: 'ESCALATION_POLICY',
     entityId: policyId,
     actorId: currentUser.id,
-    details: { name: normalizedName },
+    details: { name: normalizedName, ...(repeatCount !== undefined ? { repeatCount } : {}) },
   });
 
   revalidatePath('/policies');

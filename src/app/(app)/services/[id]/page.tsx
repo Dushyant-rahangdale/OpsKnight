@@ -68,6 +68,7 @@ import {
   listMaintenanceSchedules,
 } from '@/lib/service-maintenance/schedules';
 import ServiceSettingsFlashToast from '@/components/service/ServiceSettingsFlashToast';
+import ServiceAckTimeoutSettings from '@/components/service/ServiceAckTimeoutSettings';
 import { InlineNotice } from '@/components/ui/InlineNotice';
 
 // Icons
@@ -1002,8 +1003,9 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                                 className="font-mono text-[11px] bg-muted/40 h-7 text-ellipsis"
                               />
                               <p className="text-[10.5px] text-muted-foreground leading-tight">
-                                A header keeps the key out of proxy access logs and the sender&apos;s
-                                own history. <code>Authorization: Bearer</code> works too.
+                                A header keeps the key out of proxy access logs and the
+                                sender&apos;s own history. <code>Authorization: Bearer</code> works
+                                too.
                               </p>
                             </div>
                             <details className="group rounded-lg border border-border/70 bg-card overflow-hidden">
@@ -1263,6 +1265,13 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
             key={`visibility-${id}`}
             serviceId={id}
             defaultIncidentVisibility={service.defaultIncidentVisibility || 'PUBLIC'}
+            canManage={canManageService}
+          />
+
+          <ServiceAckTimeoutSettings
+            key={`ack-timeout-${id}`}
+            serviceId={id}
+            ackTimeoutMinutes={service.ackTimeoutMinutes}
             canManage={canManageService}
           />
 

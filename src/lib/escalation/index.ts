@@ -14,6 +14,7 @@ import {
   type EscalationTargetResolution,
 } from './target-resolution';
 import { planEscalationStep, type EscalationPlan } from './planner';
+import { planEscalationExhaustedAlert } from './exhausted-alert';
 import { escalationAttemptForStep } from './step-attempts';
 import { escalationDueAt, escalationPolicyExhausted } from './state';
 import {
@@ -320,6 +321,12 @@ export async function executeEscalation(
       now,
       applicable,
       earlierStepPaged,
+      repeat: {
+        completed: incident.escalationRepeat ?? 0,
+        total: policy?.repeatCount ?? 0,
+        // A restart waits at least as long as the policy's spacing before its last level.
+        restartDelayMinutes: Math.max(policySteps[0]?.delayMinutes ?? 0, stepDelayMinutes),
+      },
     });
 
     const targetName = resolution.outcome === 'INVALID_TARGET' ? 'Unknown' : resolution.targetName;
@@ -362,6 +369,25 @@ export async function executeEscalation(
       });
     }
 
+    const terminalStatus = plan.nextState.status;
+    const exhaustedAlert =
+      incident.status === 'OPEN' && (terminalStatus === 'COMPLETED' || terminalStatus === 'FAILED')
+        ? // Best effort: failing to plan the leads' alert must never hold back the step itself.
+          await planEscalationExhaustedAlert({
+            incident,
+            generation,
+            stepIndex: currentStepIndex,
+            status: terminalStatus,
+          }).catch(error => {
+            logger.warn('escalation.exhausted_alert.plan_failed', {
+              incidentId,
+              generation,
+              error,
+            });
+            return undefined;
+          })
+        : undefined;
+
     const commit = await commitEscalationPlan({
       incidentId,
       generation,
@@ -369,6 +395,7 @@ export async function executeEscalation(
       workerToken,
       plan,
       notifications: notificationPlan,
+      exhaustedAlert,
       attempt: escalationAttemptForStep({
         policyId: policy?.id ?? null,
         policyRevision: policy?.revision,
@@ -386,6 +413,9 @@ export async function executeEscalation(
     const notifications = notificationPlan
       ? await deliverEscalationNotificationIntents(notificationPlan)
       : [];
+    if (exhaustedAlert && commit.exhaustedAlerted) {
+      await deliverEscalationNotificationIntents(exhaustedAlert.notifications);
+    }
 
     logger.info('escalation.plan.committed', {
       incidentId,

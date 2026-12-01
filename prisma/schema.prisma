@@ -762,6 +762,8 @@ model Service {
   slaTier                         String?
   status                          ServiceStatus                   @default(OPERATIONAL)
   targetAckMinutes                Int                             @default(15)
+  /// Minutes an acknowledged incident may sit with no activity before it reverts to OPEN and escalation resumes. Null = off.
+  ackTimeoutMinutes               Int?
   targetResolveMinutes            Int                             @default(120)
   teamId                          String?
   escalationPolicyId              String?
@@ -828,6 +830,8 @@ model EscalationPolicy {
   id          String           @id @default(cuid())
   name        String           @unique
   description String?
+  /// Times the policy restarts at level 1 after its last level when nobody acknowledged (0..9; 0 = never).
+  repeatCount Int              @default(0)
   steps       EscalationRule[]
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
@@ -1530,6 +1534,8 @@ model Incident {
   escalationStatus                    String?
   escalationProcessingAt              DateTime?
   escalationGeneration                Int                             @default(0)
+  /// Policy repeats already started for the current escalation run (see EscalationPolicy.repeatCount).
+  escalationRepeat                    Int                             @default(0)
   acknowledgedAt                      DateTime?
   /// Who acknowledged and through which channel (IncidentLifecycleSource). Null for system acks and legacy rows.
   acknowledgedById                    String?

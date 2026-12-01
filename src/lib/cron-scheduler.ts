@@ -652,6 +652,15 @@ async function runOnce() {
 
     await assertLease(leaseEpoch);
 
+    // Acknowledgements left idle past their service's timeout go back to OPEN and resume escalation.
+    try {
+      const { processAckTimeouts } = await import('./incidents/ack-timeout');
+      const ackTimeouts = await processAckTimeouts(new Date());
+      if (ackTimeouts.reverted > 0) logger.info('[Cron] Acknowledgements timed out', ackTimeouts);
+    } catch (error) {
+      logger.warn('[Cron] Acknowledgement timeout sweep failed', { error });
+    }
+
     // Squire on-call heads-up: once per shift, within each person's lead time.
     try {
       const { sendSquireHeadsUps } = await import('./intelligence/squire/heads-up');
@@ -770,7 +779,8 @@ async function runOnce() {
               await import('./integrations/delivery-retention');
             const removed = await cleanupInboundDeliveries();
             // A full run means more is waiting: keep going on the next tick instead of in an hour.
-            if (removed < INBOUND_DELIVERY_RETENTION_PER_RUN) lastInboundDeliveryCleanup = Date.now();
+            if (removed < INBOUND_DELIVERY_RETENTION_PER_RUN)
+              lastInboundDeliveryCleanup = Date.now();
             return removed;
           })
         : null;

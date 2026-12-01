@@ -144,12 +144,16 @@ export const ServiceListQuerySchema = PaginationQuerySchema.extend({
   search: z.string().trim().max(100).optional(),
 });
 
+/** Minutes an acknowledged incident may sit idle before it reverts to OPEN; null turns it off. */
+export const AckTimeoutMinutesSchema = z.number().int().min(1).max(1440).nullable();
+
 export const ServiceCreateV2Schema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
   description: z.string().trim().max(1000).optional().nullable(),
   teamId: z.string().trim().min(1, 'Team ID is required'),
   escalationPolicyId: z.string().trim().min(1, 'Escalation policy ID is required'),
   status: z.enum(SERVICE_STATUS_VALUES).default('OPERATIONAL'),
+  ackTimeoutMinutes: AckTimeoutMinutesSchema.optional(),
 });
 
 export const ServiceUpdateV2Schema = z.object({
@@ -158,6 +162,7 @@ export const ServiceUpdateV2Schema = z.object({
   teamId: z.string().trim().min(1).optional(),
   escalationPolicyId: z.string().trim().min(1).optional(),
   status: z.enum(SERVICE_STATUS_VALUES).optional(),
+  ackTimeoutMinutes: AckTimeoutMinutesSchema.optional(),
 });
 
 export const TeamCreateV2Schema = z.object({
@@ -217,12 +222,15 @@ const EscalationStepsSchema = z
 export const EscalationPolicyCreateV2Schema = z.object({
   name: z.string().trim().min(2).max(100),
   description: z.string().trim().max(1000).optional().nullable(),
+  /** Times the policy restarts at level 1 after its last level while nobody acknowledged. */
+  repeatCount: z.number().int().min(0).max(9).optional(),
   steps: EscalationStepsSchema,
 });
 
 export const EscalationPolicyUpdateV2Schema = z.object({
   name: z.string().trim().min(2).max(100).optional(),
   description: z.string().trim().max(1000).optional().nullable(),
+  repeatCount: z.number().int().min(0).max(9).optional(),
   steps: EscalationStepsSchema.optional(),
 });
 

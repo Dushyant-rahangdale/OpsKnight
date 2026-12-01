@@ -1289,6 +1289,11 @@ const extraSchemas: Json = {
       stepLabel: { type: ['string', 'null'] },
       delayMinutes: { type: ['integer', 'null'] },
       willUnacknowledge: { type: 'boolean' },
+      repeatsRemaining: {
+        type: ['integer', 'null'],
+        description:
+          'Times the policy will still restart at level 1 after its last level; null for a direct page.',
+      },
       recipients: {
         type: 'array',
         items: {

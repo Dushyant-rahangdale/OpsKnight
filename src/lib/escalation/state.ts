@@ -49,9 +49,9 @@ export function escalationLifecycleGate(
 /**
  * The step that follows `stepIndex`, or `null` when the policy is exhausted.
  *
- * Policies do not repeat. A completed policy is COMPLETED; it must never be
- * rewound to step 0. Repeat behaviour, if it is ever wanted, belongs in
- * explicit persisted policy fields, not in an inferred cycle count.
+ * A policy never loops implicitly. Repeats come only from the persisted
+ * `EscalationPolicy.repeatCount`, counted in `Incident.escalationRepeat`
+ * (see `planRepeat` in planner.ts).
  */
 export function nextEscalationStepIndex(stepIndex: number, stepCount: number): number | null {
   const next = stepIndex + 1;

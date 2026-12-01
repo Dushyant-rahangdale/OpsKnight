@@ -144,4 +144,48 @@ describe('previewIncidentEscalation', () => {
       delayMinutes: 10,
     });
   });
+
+  it('shows the repeats a policy still has left', async () => {
+    h.incident.mockResolvedValueOnce({
+      id: 'inc-1',
+      status: 'OPEN',
+      serviceId: 'svc',
+      currentEscalationStep: 1,
+      escalationStatus: 'ESCALATING',
+      escalationGeneration: 2,
+      escalationRepeat: 1,
+    });
+    h.routing.mockResolvedValueOnce({
+      type: 'SELECTED_POLICY',
+      policy: { name: 'Payments', repeatCount: 3, steps: [step('u1'), step('u2')] },
+    });
+
+    const preview = await previewIncidentEscalation({ incidentId: 'inc-1', actorId: 'me' });
+    expect(preview).toMatchObject({
+      stepLabel: 'Level 2 of 2 (Payments), 2 repeats left',
+      repeatsRemaining: 2,
+    });
+  });
+
+  it('shows no repeats for a policy without them, and the full count for a switch', async () => {
+    const next = await previewIncidentEscalation({ incidentId: 'inc-1', actorId: 'me' });
+    expect(next.repeatsRemaining).toBe(0);
+
+    h.policy.mockResolvedValueOnce({
+      name: 'Database',
+      archivedAt: null,
+      repeatCount: 1,
+      steps: [{ ...step('u2'), delayMinutes: 0 }],
+      _count: { steps: 1 },
+    });
+    const switched = await previewIncidentEscalation({
+      incidentId: 'inc-1',
+      actorId: 'me',
+      target: { type: 'POLICY', policyId: 'pol-db' },
+    });
+    expect(switched).toMatchObject({
+      repeatsRemaining: 1,
+      stepLabel: 'Level 1 of 1 (Bo), 1 repeat left',
+    });
+  });
 });

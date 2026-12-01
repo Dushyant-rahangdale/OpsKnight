@@ -64,7 +64,12 @@ describe('Policy Step Actions', () => {
       }
     );
     vi.mocked(lockResponderPolicy).mockResolvedValue(undefined);
-    vi.mocked(assertResponderPolicySnapshotSafe).mockResolvedValue({ id: 'pol-1', name: 'Policy', steps: [] });
+    vi.mocked(assertResponderPolicySnapshotSafe).mockResolvedValue({
+      id: 'pol-1',
+      name: 'Policy',
+      repeatCount: 0,
+      steps: [],
+    });
     prismaMock.user.findFirst.mockResolvedValue({ name: 'Ada', role: 'RESPONDER' });
     prismaMock.team.count.mockResolvedValue(1);
     prismaMock.onCallSchedule.count.mockResolvedValue(1);
@@ -180,7 +185,8 @@ describe('Policy Step Actions', () => {
   });
 
   describe('in-flight escalations', () => {
-    const steps = (...ids: string[]) => ids.map((id, order) => ({ id, stepOrder: order, delayMinutes: 0 }));
+    const steps = (...ids: string[]) =>
+      ids.map((id, order) => ({ id, stepOrder: order, delayMinutes: 0 }));
     const movedCursors = () =>
       prismaMock.incident.updateMany.mock.calls.map(
         call => (call[0] as { data: { currentEscalationStep: number } }).data.currentEscalationStep
@@ -271,7 +277,9 @@ describe('Policy Step Actions', () => {
     });
 
     it('is for admins only and reads nothing for anyone else', async () => {
-      vi.mocked(assertAdmin).mockRejectedValueOnce(new Error('Unauthorized. Admin access required.'));
+      vi.mocked(assertAdmin).mockRejectedValueOnce(
+        new Error('Unauthorized. Admin access required.')
+      );
       await expect(countPolicyIncidentsMidEscalation('pol-1')).resolves.toEqual({
         error: 'Unauthorized. Admin access required.',
       });

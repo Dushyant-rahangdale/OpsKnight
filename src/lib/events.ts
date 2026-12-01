@@ -1170,6 +1170,7 @@ async function applyEvent(
                   id: snapshot.id,
                   name: snapshot.name,
                   description: null,
+                  repeatCount: snapshot.repeatCount,
                   archivedAt: null,
                   archivedBy: null,
                   revision: 0,

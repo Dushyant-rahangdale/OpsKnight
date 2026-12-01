@@ -25,6 +25,8 @@ export interface EscalationPreview {
   delayMinutes: number | null;
   /** NEXT_LEVEL on an acknowledged incident withdraws the acknowledgement. */
   willUnacknowledge: boolean;
+  /** Policy restarts still available after its last level (null for a page outside the policy). */
+  repeatsRemaining: number | null;
   recipients: Array<{
     userId: string;
     name: string;
@@ -45,6 +47,7 @@ type Resolved =
       stepLabel: string | null;
       delayMinutes: number | null;
       stepChannels?: readonly string[];
+      repeatsRemaining: number | null;
     };
 
 export async function previewIncidentEscalation(input: {
@@ -56,7 +59,7 @@ export async function previewIncidentEscalation(input: {
   await authorizeIncidentEscalation({ actorId: input.actorId, incidentId: input.incidentId });
   const incident = await prisma.incident.findUnique({
     where: { id: input.incidentId },
-    select: { ...pageNotificationIncidentSelect, escalationStatus: true },
+    select: { ...pageNotificationIncidentSelect, escalationStatus: true, escalationRepeat: true },
   });
   if (!incident) throw new AppError({ code: 'INCIDENT_NOT_FOUND' });
 
@@ -70,6 +73,7 @@ export async function previewIncidentEscalation(input: {
     stepLabel: null,
     delayMinutes: null,
     willUnacknowledge: false,
+    repeatsRemaining: null,
     recipients: [],
     unreachable: [],
   };
@@ -114,9 +118,14 @@ export async function previewIncidentEscalation(input: {
     stepLabel: resolved.stepLabel,
     delayMinutes: resolved.delayMinutes,
     willUnacknowledge,
+    repeatsRemaining: resolved.repeatsRemaining,
     recipients,
     unreachable: plan.unreachableUserIds.map(userId => ({ userId, name: nameOf(userId) })),
   };
+}
+
+function repeatSuffix(remaining: number): string {
+  return remaining > 0 ? `, ${remaining} repeat${remaining === 1 ? '' : 's'} left` : '';
 }
 
 async function resolvePreviewTarget(
@@ -126,6 +135,7 @@ async function resolvePreviewTarget(
     serviceId: string;
     currentEscalationStep: number | null;
     escalationStatus: string | null;
+    escalationRepeat: number;
   },
   target: ManualEscalationTarget,
   actorId: string
@@ -157,7 +167,11 @@ async function resolvePreviewTarget(
     });
     if (resolution.outcome === 'INVALID_TARGET')
       return { ok: false, reason: `The next level cannot page: ${resolution.reason}.` };
-    const stepLabel = `Level ${index + 1} of ${steps.length} (${routing.policy?.name ?? 'policy'})`;
+    const repeatsRemaining = Math.max(
+      (routing.policy?.repeatCount ?? 0) - (incident.escalationRepeat ?? 0),
+      0
+    );
+    const stepLabel = `Level ${index + 1} of ${steps.length} (${routing.policy?.name ?? 'policy'})${repeatSuffix(repeatsRemaining)}`;
     if (resolution.outcome === 'NO_ELIGIBLE_RESPONDERS')
       return { ok: false, reason: `Nobody is available for ${resolution.targetName} right now.` };
     return {
@@ -167,6 +181,7 @@ async function resolvePreviewTarget(
       stepLabel,
       delayMinutes: 0,
       stepChannels: step.notificationChannels.length > 0 ? step.notificationChannels : undefined,
+      repeatsRemaining,
     };
   }
 
@@ -176,6 +191,7 @@ async function resolvePreviewTarget(
       select: {
         name: true,
         archivedAt: true,
+        repeatCount: true,
         steps: {
           orderBy: { stepOrder: 'asc' },
           take: 1,
@@ -212,9 +228,11 @@ async function resolvePreviewTarget(
       targetName: policy.name,
       stepLabel: `Level 1 of ${policy._count.steps} (${
         resolution.outcome === 'INVALID_TARGET' ? 'unusable target' : resolution.targetName
-      })`,
+      })${repeatSuffix(policy.repeatCount)}`,
       delayMinutes: step.delayMinutes,
       stepChannels: step.notificationChannels.length > 0 ? step.notificationChannels : undefined,
+      // A switch starts a fresh run, so every repeat is available again.
+      repeatsRemaining: policy.repeatCount,
     };
   }
 
@@ -226,6 +244,7 @@ async function resolvePreviewTarget(
       targetName: page.targetName,
       stepLabel: null,
       delayMinutes: 0,
+      repeatsRemaining: null,
     };
   } catch (error) {
     if (error instanceof AppError) return { ok: false, reason: error.message };

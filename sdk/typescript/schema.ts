@@ -65,6 +65,7 @@ export type Service = {
   teamId: string;
   team?: { id?: string; name?: string } & Record<string, unknown>;
   escalationPolicyId: string;
+  ackTimeoutMinutes?: number | null;
   escalationPolicy?: { id?: string; name?: string } & Record<string, unknown>;
   openIncidentsCount?: number;
   createdAt: string;
@@ -106,6 +107,7 @@ export type EscalationPolicy = {
   revision?: number;
   name: string;
   description?: string | null;
+  repeatCount?: number;
   stepCount?: number;
   serviceCount?: number;
   steps?: Array<Record<string, unknown>>;
@@ -2736,6 +2738,7 @@ export type IncidentEscalationPreview = {
   stepLabel?: string | null;
   delayMinutes?: number | null;
   willUnacknowledge?: boolean;
+  repeatsRemaining?: number | null;
   recipients: Array<
     {
       userId: string;
@@ -4579,6 +4582,7 @@ export interface OperationRequests {
     body: {
       name?: string;
       description?: string | null;
+      repeatCount?: number;
       steps?: Array<Record<string, unknown>>;
     } & Record<string, unknown>;
   };
@@ -4588,6 +4592,7 @@ export interface OperationRequests {
     body: {
       name: string;
       description?: string | null;
+      repeatCount?: number;
       steps: Array<
         {
           delayMinutes: number;
@@ -5094,6 +5099,7 @@ export interface OperationRequests {
       description?: string | null;
       teamId?: string;
       escalationPolicyId?: string;
+      ackTimeoutMinutes?: number | null;
       status?: 'OPERATIONAL' | 'DEGRADED' | 'PARTIAL_OUTAGE' | 'MAJOR_OUTAGE' | 'MAINTENANCE';
     } & Record<string, unknown>;
   };
@@ -5114,6 +5120,7 @@ export interface OperationRequests {
       description?: string | null;
       teamId: string;
       escalationPolicyId: string;
+      ackTimeoutMinutes?: number | null;
       status?: 'OPERATIONAL' | 'DEGRADED' | 'PARTIAL_OUTAGE' | 'MAJOR_OUTAGE' | 'MAINTENANCE';
     } & Record<string, unknown>;
   };

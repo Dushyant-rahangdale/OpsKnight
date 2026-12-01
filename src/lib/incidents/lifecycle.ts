@@ -527,6 +527,8 @@ export function updateDataForCommand(
       data.snoozedUntil = null;
       data.snoozeReason = null;
       data.escalationGeneration = { increment: 1 };
+      // A reopened incident is a fresh escalation run, so its policy repeats start over.
+      data.escalationRepeat = 0;
       break;
     }
 
@@ -960,6 +962,7 @@ export async function repageOpenIncident(
       nextEscalationAt: now,
       escalationProcessingAt: null,
       escalationGeneration: { increment: 1 },
+      escalationRepeat: 0,
     },
   });
   if (updated.count === 0) return false;
