@@ -6,6 +6,11 @@ import { getStatusPagePublicUrl } from '@/lib/status-page-url';
 import { statusPageSlugMatches } from '@/lib/status-page-resolver';
 import { hashSubscriptionToken } from '@/lib/status-pages/subscription-tokens';
 import { invalidLinkRedirect } from '@/lib/status-pages/invalid-link';
+import {
+  resolveSubscriptionSelection,
+  syncSubscriptionSelection,
+  type SubscriptionPreferencesInput,
+} from '@/lib/status-pages/subscriptions';
 
 export const dynamic = 'force-dynamic';
 
@@ -68,64 +73,35 @@ export async function POST(req: NextRequest) {
   // If this was an ACTIVE subscriber's pending preference change, atomically install it.
   const prefs = subscription.preferences as Record<string, unknown> | null;
   const pendingPrefs = prefs?._pendingPreferences as
-    { selectedServiceIds?: string[] } | null | undefined;
-  const pendingServiceIds = prefs?._pendingServiceIds as string[] | null | undefined;
+    SubscriptionPreferencesInput | null | undefined;
   if (subscription.state === 'ACTIVE' && pendingPrefs !== undefined) {
-    const newPrefs = pendingPrefs as unknown as Record<string, unknown> | null;
-    const {
-      _pendingPreferences: _a,
-      _pendingServiceIds: _b,
-      ...rest
-    } = (prefs ?? {}) as Record<string, unknown>;
-    const cleanPrefs =
-      newPrefs !== undefined ? (newPrefs as unknown as Record<string, unknown>) : rest;
-    await prisma.$transaction(async tx => {
-      await tx.statusPageSubscription.update({
+    // Re-check the picks against what the page offers now: a service hidden since the request
+    // was made must not be installed. Null means every service.
+    const selection = await resolveSubscriptionSelection(
+      subscription.statusPage,
+      pendingPrefs ?? {}
+    );
+    if ('error' in selection) {
+      // Nothing that was picked is still offered: drop the change, keep the current picks.
+      const { _pendingPreferences: _a, _pendingServiceIds: _b, ...current } = prefs ?? {};
+      await prisma.statusPageSubscription.update({
         where: { id: subscription.id },
         data: {
-          // Prisma rejects a plain null for a Json? column; null means "all services".
-          preferences: cleanPrefs === null ? Prisma.DbNull : (cleanPrefs as Prisma.InputJsonValue),
+          preferences: current as Prisma.InputJsonValue,
           verificationToken: null,
           verificationTokenExpiresAt: null,
         },
       });
-      await tx.statusPageSubscriptionService.deleteMany({
-        where: { subscriptionId: subscription.id },
+      return invalidLinkRedirect(req, 'verify', token);
+    }
+    await prisma.$transaction(async tx => {
+      await tx.statusPageSubscription.update({
+        where: { id: subscription.id },
+        // The token stays until it expires, so a second click shows "already confirmed".
+        // Prisma rejects a plain null for a Json? column; null means "all services".
+        data: { preferences: selection.preferences ?? Prisma.DbNull },
       });
-      if (Array.isArray(pendingServiceIds) && pendingServiceIds.length > 0) {
-        await tx.statusPageSubscriptionService.createMany({
-          data: pendingServiceIds.map(serviceId => ({
-            subscriptionId: subscription.id,
-            serviceId,
-          })),
-          skipDuplicates: true,
-        });
-      } else if (
-        newPrefs !== null &&
-        typeof newPrefs === 'object' &&
-        Array.isArray((newPrefs as Record<string, unknown>).selectedServiceIds)
-      ) {
-        const ids = (newPrefs as { selectedServiceIds: string[] }).selectedServiceIds;
-        if (ids.length > 0) {
-          await tx.statusPageSubscriptionService.createMany({
-            data: ids.map(serviceId => ({ subscriptionId: subscription.id, serviceId })),
-            skipDuplicates: true,
-          });
-        }
-      }
-      await tx.statusPageSubscriptionBusinessService.deleteMany({
-        where: { subscriptionId: subscription.id },
-      });
-      const businessIds = (newPrefs as { selectedBusinessServiceIds?: unknown } | null)
-        ?.selectedBusinessServiceIds;
-      if (Array.isArray(businessIds) && businessIds.length > 0) {
-        await tx.statusPageSubscriptionBusinessService.createMany({
-          data: businessIds
-            .filter((id): id is string => typeof id === 'string')
-            .map(businessServiceId => ({ subscriptionId: subscription.id, businessServiceId })),
-          skipDuplicates: true,
-        });
-      }
+      await syncSubscriptionSelection(subscription.id, selection, tx);
     });
   } else {
     await prisma.statusPageSubscription.updateMany({
@@ -137,12 +113,8 @@ export async function POST(req: NextRequest) {
         // confirmable back to ACTIVE.
         state: { in: ['PENDING', 'ACTIVE'] },
       },
-      data: {
-        verified: true,
-        state: 'ACTIVE',
-        verificationToken: null,
-        verificationTokenExpiresAt: null,
-      },
+      // The token stays until it expires, so a second click shows "already confirmed".
+      data: { verified: true, state: 'ACTIVE' },
     });
   }
 

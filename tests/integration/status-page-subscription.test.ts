@@ -4,6 +4,8 @@ import type { User } from '@prisma/client';
 import { POST } from '@/app/api/status-page/subscribe/route';
 import { GET, DELETE } from '@/app/api/status-page/subscribers/route';
 import VerifyPage from '@/app/(public)/status/verify/[token]/page';
+import { POST as verifyPOST } from '@/app/api/status/subscriptions/verify/route';
+import { renderToStaticMarkup } from 'react-dom/server';
 import UnsubscribePage from '@/app/(public)/status/unsubscribe/[token]/page';
 import { notifyStatusPageSubscribers } from '@/lib/status-page-notifications';
 import { hashSubscriptionToken } from '@/lib/status-pages/subscription-tokens';
@@ -368,6 +370,63 @@ describeIfRealDB('Status Page Subscription Integration', () => {
       });
       expect(updatedSub?.verified).toBe(false);
       expect(updatedSub?.verificationToken).toBe(hashSubscriptionToken('valid-token'));
+    });
+  });
+
+  describe('Confirmation (POST /api/status/subscriptions/verify)', () => {
+    const confirm = (token: string) =>
+      verifyPOST(
+        new Request('http://localhost/api/status/subscriptions/verify', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ token }),
+        }) as NextRequest
+      );
+
+    it('shows "Already Verified" when the link is opened again after confirming', async () => {
+      const sp = await createTestStatusPage();
+      await createTestStatusPageSubscription(sp.id, 'again@example.com', {
+        verified: false,
+        state: 'PENDING',
+        verificationToken: hashSubscriptionToken('again-token'),
+        verificationTokenExpiresAt: new Date(Date.now() + 60_000),
+      });
+      expect((await confirm('again-token')).status).toBe(303);
+      const html = renderToStaticMarkup(
+        await VerifyPage({ params: Promise.resolve({ token: 'again-token' }) })
+      );
+      expect(html).toContain('Already Verified');
+    });
+
+    it('installs only the picked services that are still on the page', async () => {
+      const sp = await createTestStatusPage();
+      const [kept, hidden] = await Promise.all([
+        createTestService('Kept'),
+        createTestService('Hidden'),
+      ]);
+      await linkServiceToStatusPage(sp.id, kept.id);
+      await linkServiceToStatusPage(sp.id, hidden.id, { showOnPage: false });
+      const sub = await createTestStatusPageSubscription(sp.id, 'change@example.com', {
+        verified: true,
+        state: 'ACTIVE',
+        verificationToken: hashSubscriptionToken('change-token'),
+        verificationTokenExpiresAt: new Date(Date.now() + 60_000),
+        preferences: {
+          _pendingPreferences: { selectedServiceIds: [kept.id, hidden.id] },
+          _pendingServiceIds: [kept.id, hidden.id],
+        },
+      });
+
+      expect((await confirm('change-token')).status).toBe(303);
+
+      const picks = await testPrisma.statusPageSubscriptionService.findMany({
+        where: { subscriptionId: sub.id },
+      });
+      expect(picks.map(p => p.serviceId)).toEqual([kept.id]);
+      expect(
+        (await testPrisma.statusPageSubscription.findUniqueOrThrow({ where: { id: sub.id } }))
+          .preferences
+      ).toEqual({ selectedServiceIds: [kept.id] });
     });
   });
 
