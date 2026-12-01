@@ -95,9 +95,14 @@ export function canSeeAccess(actor: AuthorizationActor, access: ReportAccess): b
       const decision = authorize({ actor, action: AUTHORIZATION_ACTIONS.RUNBOOK_READ });
       return decision.allowed && decision.scope === 'global';
     }
-    case 'statusPages':
-      return authorize({ actor, action: AUTHORIZATION_ACTIONS.STATUS_PAGE_SUBSCRIBER_READ })
-        .allowed;
+    case 'statusPages': {
+      // Subscriber numbers are workspace-wide, so team-scoped readers don't get them.
+      const decision = authorize({
+        actor,
+        action: AUTHORIZATION_ACTIONS.STATUS_PAGE_SUBSCRIBER_READ,
+      });
+      return decision.allowed && decision.scope === 'global';
+    }
   }
 }
 
