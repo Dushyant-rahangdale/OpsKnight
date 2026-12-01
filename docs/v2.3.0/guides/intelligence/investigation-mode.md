@@ -98,7 +98,10 @@ Besides the existing tools, the assistant can read, always with your own permiss
 ## Automatic investigations
 
 Squire can start one investigation by itself when a high-urgency incident opens, so the diagnosis is
-waiting when responders arrive. It is **off by default** and set per service:
+waiting when responders arrive. For rules on any urgency, priority or severity, telemetry evidence, budgets
+and delivery under the alert, see [Let Squire investigate incidents automatically](auto-investigation.md);
+where such a policy is on, it takes over from this switch. The switch is **off by default** and set per
+service:
 
 1. Open the service's Squire settings (**Settings → Intelligence → Services →** the service **→ Squire**).
 2. Select **Investigate high-urgency incidents automatically**, then **Save**. The change is audited with

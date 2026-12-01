@@ -1,4 +1,92 @@
 {
+  "listAutoInvestigationPolicies": {
+    "method": "GET",
+    "path": "/settings/auto-investigation/policies",
+    "kind": "list",
+    "idempotency": null,
+    "requiredHeaders": [],
+    "bodyRequired": false
+  },
+  "saveAutoInvestigationPolicy": {
+    "method": "PUT",
+    "path": "/settings/auto-investigation/policies",
+    "kind": "item",
+    "idempotency": "natural",
+    "requiredHeaders": [],
+    "bodyRequired": true
+  },
+  "deleteAutoInvestigationPolicy": {
+    "method": "DELETE",
+    "path": "/settings/auto-investigation/policies",
+    "kind": "item",
+    "idempotency": "natural",
+    "requiredHeaders": [],
+    "bodyRequired": false
+  },
+  "listAutoInvestigationPolicyVersions": {
+    "method": "GET",
+    "path": "/settings/auto-investigation/policies/history",
+    "kind": "list",
+    "idempotency": null,
+    "requiredHeaders": [],
+    "bodyRequired": false
+  },
+  "rollbackAutoInvestigationPolicy": {
+    "method": "POST",
+    "path": "/settings/auto-investigation/policies/rollback",
+    "kind": "item",
+    "idempotency": "natural",
+    "requiredHeaders": [],
+    "bodyRequired": true
+  },
+  "simulateAutoInvestigationPolicy": {
+    "method": "POST",
+    "path": "/settings/auto-investigation/simulate",
+    "kind": "item",
+    "idempotency": "natural",
+    "requiredHeaders": [],
+    "bodyRequired": true
+  },
+  "listAutoInvestigationDecisions": {
+    "method": "GET",
+    "path": "/settings/auto-investigation/decisions",
+    "kind": "list",
+    "idempotency": null,
+    "requiredHeaders": [],
+    "bodyRequired": false
+  },
+  "getAutoInvestigationQuality": {
+    "method": "GET",
+    "path": "/settings/auto-investigation/quality",
+    "kind": "item",
+    "idempotency": null,
+    "requiredHeaders": [],
+    "bodyRequired": false
+  },
+  "listTelemetryBindings": {
+    "method": "GET",
+    "path": "/settings/auto-investigation/bindings",
+    "kind": "list",
+    "idempotency": null,
+    "requiredHeaders": [],
+    "bodyRequired": false
+  },
+  "saveTelemetryBinding": {
+    "method": "PUT",
+    "path": "/settings/auto-investigation/bindings",
+    "kind": "item",
+    "idempotency": "natural",
+    "requiredHeaders": [],
+    "bodyRequired": true
+  },
+  "deleteTelemetryBinding": {
+    "method": "DELETE",
+    "path": "/settings/auto-investigation/bindings",
+    "kind": "item",
+    "idempotency": "natural",
+    "requiredHeaders": [],
+    "bodyRequired": false
+  },
   "getChatOpsConfiguration": {
     "method": "GET",
     "path": "/settings/chatops",

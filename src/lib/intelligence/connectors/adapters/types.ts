@@ -192,7 +192,27 @@ export interface ConnectorAdapter {
   deployments?(context: AdapterContext, query: DeploymentQuery): Promise<ReadSummary>;
   /** Service KPIs and topology (base14 Scout APM). */
   apm?(context: AdapterContext, query: ApmQuery): Promise<ReadSummary>;
+  /** Service names this backend knows (binding suggestions). Bounded; never a model input. */
+  services?(context: AdapterContext): Promise<string[]>;
+  /** Releases or deploys the backend recorded in the window (Sentry). */
+  releases?(context: AdapterContext, query: { window: TimeWindow }): Promise<ReadSummary>;
+  /** One allowlisted read tool on a remote MCP server (the MCP bridge connector). */
+  mcp?(
+    context: AdapterContext,
+    query: { tool: string; arguments: Record<string, unknown> }
+  ): Promise<ReadSummary>;
 }
+
+/** At most this many service names from a discovery read. */
+export const MAX_DISCOVERED_SERVICES = 500;
+export const uniqueNames = (values: unknown[]): string[] =>
+  [
+    ...new Set(
+      values.filter((value): value is string => typeof value === 'string' && value.length > 0)
+    ),
+  ]
+    .map(value => value.slice(0, 128))
+    .slice(0, MAX_DISCOVERED_SERVICES);
 
 export function httpFor(
   context: AdapterContext,

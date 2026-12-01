@@ -1,0 +1,15 @@
+{
+  "datadogServices": { "data": [ { "attributes": { "schema": { "dd-service": "checkout" } } }, { "attributes": { "schema": { "dd-service": "payments" } } } ] },
+  "prometheusRange": { "status": "success", "data": { "resultType": "matrix", "result": [ { "metric": { "job": "checkout" }, "values": [ [1764583200, "1"], [1764583500, "1"], [1764583800, "1.2"], [1764584100, "9"], [1764584400, "10"] ] } ] } },
+  "sentryReleases": [
+    { "version": "checkout@42.0.0", "shortVersion": "42.0.0", "dateReleased": "2026-12-01T09:50:00Z", "newGroups": 3 },
+    { "version": "checkout@41.0.0", "shortVersion": "41.0.0", "dateReleased": "2026-11-20T09:50:00Z", "newGroups": 0 }
+  ],
+  "elasticApm": { "hits": { "hits": [
+    { "_source": { "@timestamp": "2026-12-01T09:58:00Z", "trace": { "id": "t1" }, "transaction": { "id": "x1", "name": "POST /pay", "duration": { "us": 3100000 } }, "service": { "name": "checkout" }, "event": { "outcome": "failure" } } },
+    { "_source": { "@timestamp": "2026-12-01T09:58:01Z", "trace": { "id": "t1" }, "span": { "id": "s1", "name": "payments.charge", "duration": { "us": 3000000 } }, "parent": { "id": "x1" }, "service": { "name": "checkout" }, "event": { "outcome": "failure" } } }
+  ] } },
+  "xrayTraceSummaries": { "TraceSummaries": [ { "Id": "1-abc", "Duration": 3.2, "HasFault": true, "EntryPoint": { "Name": "checkout" }, "Http": { "HttpURL": "https://shop/pay" } } ] },
+  "azureMetrics": { "value": [ { "name": { "value": "Http5xx" }, "timeseries": [ { "data": [ { "timeStamp": "2026-12-01T09:50:00Z", "average": 1 }, { "timeStamp": "2026-12-01T09:55:00Z", "average": 12 } ] } ] } ] },
+  "mcpToolCall": "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"p95 latency 3.1s (usual 0.4s)\"}]}}\n\n"
+}

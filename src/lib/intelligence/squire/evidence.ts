@@ -301,6 +301,7 @@ export class SquireEvidenceRegistry {
       case 'get_azure_pipeline_runs':
       case 'get_deployment_status':
       case 'get_apm_kpis':
+      case 'call_mcp_tool':
       case 'get_service_topology':
       case 'list_metrics':
       case 'label_values':
@@ -310,6 +311,14 @@ export class SquireEvidenceRegistry {
           snapshot: result,
         });
         if (name === 'get_change_diff') add('change', { id: object.changeId, title: object.title });
+        break;
+      // The evidence pack is about the incident, read through the connections each section names.
+      case 'get_telemetry_evidence':
+        add('incident', { id: row(input).id, snapshot: result });
+        rows(object.sections).forEach(data => {
+          if (typeof data.connectionId === 'string')
+            add('observability', { id: data.connectionId, name: data.connectionName });
+        });
         break;
       // Saved metric queries are read from the services they belong to.
       case 'list_metric_templates':

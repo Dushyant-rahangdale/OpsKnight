@@ -12,6 +12,27 @@ export interface ApiCapability {
 /** Product decisions are explicit. An unsupported capability never creates a fake operation. */
 const decisions: readonly ApiCapability[] = [
   {
+    id: 'squire-auto-investigation',
+    area: 'Intelligence',
+    title: 'Squire auto-investigation policies, telemetry bindings, decisions and simulation',
+    status: 'available',
+    explanation:
+      'Administrator-only. Policies and bindings are revision compare-and-set writes with full audit and version history; simulation is read-only; decisions and quality are reads. GitOps can export and re-import the same JSON the settings page edits.',
+    operationIds: [
+      'listAutoInvestigationPolicies',
+      'saveAutoInvestigationPolicy',
+      'deleteAutoInvestigationPolicy',
+      'listAutoInvestigationPolicyVersions',
+      'rollbackAutoInvestigationPolicy',
+      'simulateAutoInvestigationPolicy',
+      'listAutoInvestigationDecisions',
+      'getAutoInvestigationQuality',
+      'listTelemetryBindings',
+      'saveTelemetryBinding',
+      'deleteTelemetryBinding',
+    ],
+  },
+  {
     id: 'runbook-lifecycle',
     area: 'Runbooks',
     title: 'Metadata, archive, restoration, deletion checks and duplication',

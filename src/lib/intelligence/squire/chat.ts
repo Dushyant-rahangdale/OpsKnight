@@ -155,6 +155,7 @@ const TOOL_LABELS: Record<string, string> = {
   search_incidents: 'Searching incidents',
   get_incident: 'Reading the incident',
   get_intelligence: 'Checking similar incidents and likely causes',
+  get_telemetry_evidence: 'Reading the telemetry evidence',
   get_service: 'Reading the service',
   get_recent_changes: 'Checking recent changes',
   get_runbook: 'Reading the runbook',

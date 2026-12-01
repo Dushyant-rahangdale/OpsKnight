@@ -6,7 +6,7 @@ product_area: configuration
 audience: [developer, operator, administrator]
 verification:
   level: source
-  verified_at: 2026-10-27
+  verified_at: 2026-11-30
   evidence:
     - generated/docs-discovery/current.json
     - src/
@@ -96,6 +96,13 @@ to prevent copied values from silently drifting.
 - Source expression: `60_000`
 - Source: `src/app/api/incidents/route.ts`
 
+## `GLOBAL_RATE_LIMIT_MAX`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `400`
+- Source expression: `400`
+- Source: `src/app/api/logs/ingest/route.ts`
+
 ## `RATE_LIMIT_MAX`
 
 - Classification: `SECURITY_OR_PUBLIC_BOUND`
@@ -152,6 +159,20 @@ to prevent copied values from silently drifting.
 - Source expression: `maximum of 3 Slack channels can be linked to a service`
 - Source: `src/app/api/slack/destinations/route.ts`
 
+## `RATE_LIMIT_MAX`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `30`
+- Source expression: `30`
+- Source: `src/app/api/status-bar/route.ts`
+
+## `RATE_LIMIT_WINDOW_MS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `60000`
+- Source expression: `60_000`
+- Source: `src/app/api/status-bar/route.ts`
+
 ## `BOOTSTRAP_RATE_WINDOW_MS`
 
 - Classification: `SECURITY_OR_PUBLIC_BOUND`
@@ -186,6 +207,41 @@ to prevent copied values from silently drifting.
 - Value: `1`
 - Source expression: `1`
 - Source: `src/components/settings/AutomationSettings.tsx`
+
+## `MAX_NOTIFIED_APPROVERS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `25`
+- Source expression: `25`
+- Source: `src/lib/access/requests.ts`
+
+## `MAX_OPEN_REQUESTS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `5`
+- Source expression: `5`
+- Source: `src/lib/access/requests.ts`
+
+## `MAX_REQUESTS_PER_DAY`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `10`
+- Source expression: `10`
+- Source: `src/lib/access/requests.ts`
+
+## `PENDING_TTL_MS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `1209600000`
+- Source expression: `14 * 24 * 60 * 60 * 1000`
+- Source: `src/lib/access/requests.ts`
+
+## `MAX_TOKENS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `64`
+- Source expression: `64`
+- Source: `src/lib/alerts/text.ts`
 
 ## `MAX_TOKEN_LENGTH`
 
@@ -236,6 +292,13 @@ to prevent copied values from silently drifting.
 - Source expression: `60_000`
 - Source: `src/lib/api-v2/rate-limit.ts`
 
+## `UNAVAILABLE_RETRY_AFTER_SECONDS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `5`
+- Source expression: `5`
+- Source: `src/lib/api-v2/rate-limit.ts`
+
 ## `V2_MAX_BODY_BYTES`
 
 - Classification: `SECURITY_OR_PUBLIC_BOUND`
@@ -250,12 +313,40 @@ to prevent copied values from silently drifting.
 - Source expression: `32`
 - Source: `src/lib/api-v2/request-body.ts`
 
+## `AUDIT_LOG_MIN_RETENTION_DAYS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `365`
+- Source expression: `365`
+- Source: `src/lib/data-cleanup.ts`
+
 ## `MAX_STORED_ALERT_PAYLOAD_BYTES`
 
 - Classification: `SECURITY_OR_PUBLIC_BOUND`
 - Value: `65536`
 - Source expression: `64 * 1024`
 - Source: `src/lib/events.ts`
+
+## `MAX_PRESENCE_PAYLOAD_BYTES`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `1024`
+- Source expression: `1024`
+- Source: `src/lib/incidents/presence.ts`
+
+## `INBOUND_DELIVERY_RETENTION_BATCH`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `1000`
+- Source expression: `1000`
+- Source: `src/lib/integrations/delivery-retention.ts`
+
+## `INBOUND_DELIVERY_RETENTION_MAX_BATCHES`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `10`
+- Source expression: `10`
+- Source: `src/lib/integrations/delivery-retention.ts`
 
 ## `MAX_INTEGRATION_BODY_BYTES`
 
@@ -264,6 +355,62 @@ to prevent copied values from silently drifting.
 - Source expression: `1024 * 1024`
 - Source: `src/lib/integrations/request-security.ts`
 
+## `MAX_TOKENS_PER_CALL`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `2000000`
+- Source expression: `2_000_000`
+- Source: `src/lib/intelligence/ai/budget.ts`
+
+## `MIN_CACHEABLE_PREFIX_TOKENS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `1024`
+- Source expression: `1024`
+- Source: `src/lib/intelligence/ai/cache-estimate.ts`
+
+## `ALERT_FINGERPRINT_BATCH_MULTIPLIER`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `10`
+- Source expression: `10`
+- Source: `src/lib/intelligence/jobs/retention.ts`
+
+## `RETENTION_INTERVAL_MS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `900000`
+- Source expression: `15 * 60_000`
+- Source: `src/lib/intelligence/jobs/retention.ts`
+
+## `RETENTION_LEASE_MS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `600000`
+- Source expression: `10 * 60_000`
+- Source: `src/lib/intelligence/jobs/retention.ts`
+
+## `SUPERSEDED_FINDING_RETENTION_DAYS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `7`
+- Source expression: `7`
+- Source: `src/lib/intelligence/jobs/retention.ts`
+
+## `RETENTION_MIN_BATCH`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `10`
+- Source expression: `10`
+- Source: `src/lib/intelligence/jobs/runner.ts`
+
+## `MAX_BODY_BYTES`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `65536`
+- Source expression: `65_536`
+- Source: `src/lib/intelligence/squire/request.ts`
+
 ## `JIRA_REQUEST_TIMEOUT_MS`
 
 - Classification: `SECURITY_OR_PUBLIC_BOUND`
@@ -271,11 +418,74 @@ to prevent copied values from silently drifting.
 - Source expression: `8_000`
 - Source: `src/lib/jira.ts`
 
+## `BAD_TOKEN_PEERS_MAX`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `10000`
+- Source expression: `10000`
+- Source: `src/lib/mcp/auth/admission.ts`
+
+## `MCP_BAD_TOKEN_LIMIT`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `30`
+- Source expression: `30`
+- Source: `src/lib/mcp/auth/admission.ts`
+
+## `MCP_PAT_PER_USER_LIMIT`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `20`
+- Source expression: `20`
+- Source: `src/lib/mcp/auth/personal-tokens.ts`
+
+## `MCP_APPROVAL_RETENTION_MS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `7776000000`
+- Source expression: `90 * 86_400_000`
+- Source: `src/lib/mcp/auth/retention.ts`
+
+## `MCP_CALL_LOG_PURGE_BATCHES`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `20`
+- Source expression: `20`
+- Source: `src/lib/mcp/auth/retention.ts`
+
+## `MCP_CLEANUP_BATCH`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `500`
+- Source expression: `500`
+- Source: `src/lib/mcp/auth/retention.ts`
+
+## `UNUSED_REGISTRATION_TTL_MS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `2592000000`
+- Source expression: `30 * 86_400_000`
+- Source: `src/lib/mcp/auth/retention.ts`
+
+## `MCP_CALL_LOG_DEFAULT_RETENTION_DAYS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `30`
+- Source expression: `30`
+- Source: `src/lib/mcp/core/call-log.ts`
+
 ## `TOKEN_CACHE_MAX`
 
 - Classification: `SECURITY_OR_PUBLIC_BOUND`
 - Value: `50`
 - Source expression: `50`
+- Source: `src/lib/microsoft-teams/client.ts`
+
+## `TOKEN_REQUEST_TIMEOUT_MS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `8000`
+- Source expression: `8_000`
 - Source: `src/lib/microsoft-teams/client.ts`
 
 ## `ADAPTIVE_MAX_ENTRIES`
@@ -312,6 +522,13 @@ to prevent copied values from silently drifting.
 - Value: `86400000`
 - Source expression: `24 * 60 * 60 * 1000`
 - Source: `src/lib/offline-queue.ts`
+
+## `MAX_NOTIFIED_ADMINISTRATORS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `100`
+- Source expression: `100`
+- Source: `src/lib/oidc-linking-requests.ts`
 
 ## `COMPLETION_WINDOW_MS`
 
@@ -369,6 +586,48 @@ to prevent copied values from silently drifting.
 - Source expression: `256`
 - Source: `src/lib/passwords.ts`
 
+## `MAX_DEPTH`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `8`
+- Source expression: `8`
+- Source: `src/lib/payload-reader/formats.ts`
+
+## `MAX_HEURISTIC`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `20000`
+- Source expression: `20_000`
+- Source: `src/lib/payload-reader/formats.ts`
+
+## `MAX_INPUT`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `256000`
+- Source expression: `256_000`
+- Source: `src/lib/payload-reader/formats.ts`
+
+## `MAX_FIELDS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `400`
+- Source expression: `400`
+- Source: `src/lib/payload-reader/generic.ts`
+
+## `MAX_LEFTOVER`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `60`
+- Source expression: `60`
+- Source: `src/lib/payload-reader/generic.ts`
+
+## `MAX_VALUE`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `600`
+- Source expression: `600`
+- Source: `src/lib/payload-reader/generic.ts`
+
 ## `MAX_TRUSTED_PWA_DAYS`
 
 - Classification: `SECURITY_OR_PUBLIC_BOUND`
@@ -411,6 +670,13 @@ to prevent copied values from silently drifting.
 - Source expression: `9141008`
 - Source: `src/lib/retention/resource-lock.ts`
 
+## `AGENT_REQUESTS_PER_MINUTE`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `1200`
+- Source expression: `1200`
+- Source: `src/lib/runbooks/agent-api.ts`
+
 ## `MIB_ALLOWED_PER_ATTEMPT`
 
 - Classification: `PUBLIC_CONTRACT`
@@ -432,19 +698,47 @@ to prevent copied values from silently drifting.
 - Source expression: `5 * 60 * 1000`
 - Source: `src/lib/runbooks/agent-request-window.ts`
 
+## `AUTOMATIC_RULE_RATE_LIMIT`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `5`
+- Source expression: `5`
+- Source: `src/lib/runbooks/orchestrator.ts`
+
+## `AUTOMATIC_RULE_RATE_WINDOW_MS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `600000`
+- Source expression: `10 * 60_000`
+- Source: `src/lib/runbooks/orchestrator.ts`
+
 ## `MAX_POSSIBLE_TOKEN_LIFETIME_MS`
 
-- Classification: `OPERATOR_TUNABLE`
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
 - Value: `7776000000`
 - Source expression: `90 * 24 * 60 * 60 * 1000`
 - Source: `src/lib/session-registry.ts`
 
 ## `MAX_SESSION_RECORD_AGE_MS`
 
-- Classification: `OPERATOR_TUNABLE`
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
 - Value: `8640000000`
 - Source expression: `100 * 24 * 60 * 60 * 1000`
 - Source: `src/lib/session-registry.ts`
+
+## `SESSION_CLEANUP_BATCH`
+
+- Classification: `OPERATOR_TUNABLE`
+- Value: `1000`
+- Source expression: `1000`
+- Source: `src/lib/session-registry.ts`
+
+## `DEFAULT_RATE_LIMIT_MS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `30000`
+- Source expression: `30_000`
+- Source: `src/lib/slack/api.ts`
 
 ## `DEFAULT_RATE_LIMIT_MAX`
 
@@ -473,6 +767,34 @@ to prevent copied values from silently drifting.
 - Value: `5242880`
 - Source expression: `5 * 1024 * 1024`
 - Source: `src/lib/status-pages/snapshot.ts`
+
+## `MAX_CHANNEL_SUBSCRIBERS_PER_PAGE`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `1000`
+- Source expression: `1_000`
+- Source: `src/lib/status-pages/subscriber-channel-requests.ts`
+
+## `SMS_CODE_TTL_MS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `600000`
+- Source expression: `10 * 60_000`
+- Source: `src/lib/status-pages/subscriber-channel-requests.ts`
+
+## `TEST_TIMEOUT_MS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `5000`
+- Source expression: `5_000`
+- Source: `src/lib/status-pages/subscriber-channel-requests.ts`
+
+## `DEFAULT_RATE_LIMIT_RETRY_MS`
+
+- Classification: `SECURITY_OR_PUBLIC_BOUND`
+- Value: `30000`
+- Source expression: `30_000`
+- Source: `src/lib/war-room/providers/slack/client.ts`
 
 ## `STATUS_ROUTE_CACHE_MAX_ENTRIES`
 

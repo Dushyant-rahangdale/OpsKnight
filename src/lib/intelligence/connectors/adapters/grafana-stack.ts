@@ -14,6 +14,7 @@ import {
   bearerOrBasic,
   httpFor,
   seconds,
+  uniqueNames,
   type AdapterContext,
   type ConnectorAdapter,
   type LogsQuery,
@@ -213,6 +214,7 @@ export const prometheusAdapter: ConnectorAdapter = {
   series: (context, query) => promSeries(context, '', query),
   metricNames: (context, namePrefix) => metricNames(context, '', namePrefix),
   labelValues: (context, metric, label) => promLabelValues(context, '', label, metric),
+  services: context => promLabelValues(context, '', 'job', 'up'),
 };
 
 export const lokiAdapter: ConnectorAdapter = {
@@ -222,6 +224,14 @@ export const lokiAdapter: ConnectorAdapter = {
     );
   },
   logs: (context, query) => lokiRange(context, '', query),
+  async services(context) {
+    const body = asRecord(
+      await httpFor(context, bearerOrBasic(context.connection.credential)).getJson(
+        '/loki/api/v1/label/service_name/values'
+      )
+    );
+    return uniqueNames(asArray(body.data));
+  },
 };
 
 export const tempoAdapter: ConnectorAdapter = {
@@ -229,6 +239,14 @@ export const tempoAdapter: ConnectorAdapter = {
     await httpFor(context, bearerOrBasic(context.connection.credential)).getText('/api/echo');
   },
   traces: tempoTraces,
+  async services(context) {
+    const body = asRecord(
+      await httpFor(context, bearerOrBasic(context.connection.credential)).getJson(
+        '/api/v2/search/tag/resource.service.name/values'
+      )
+    );
+    return uniqueNames(asArray(body.tagValues).map(item => asRecord(item).value));
+  },
 };
 
 const proxy = (context: AdapterContext) =>
@@ -246,4 +264,5 @@ export const grafanaAdapter: ConnectorAdapter = {
   logs: (context, query) => lokiRange(context, proxy(context), query),
   metricNames: (context, namePrefix) => metricNames(context, proxy(context), namePrefix),
   labelValues: (context, metric, label) => promLabelValues(context, proxy(context), label, metric),
+  services: context => promLabelValues(context, proxy(context), 'job', 'up'),
 };

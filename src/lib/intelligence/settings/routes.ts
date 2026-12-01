@@ -88,6 +88,7 @@ export const INTELLIGENCE_SETTINGS_GROUPS = [
       { id: 'connections', label: 'Connections' },
       { id: 'knowledge-memory', label: 'Knowledge memory' },
       { id: 'proactive', label: 'Proactive help' },
+      { id: 'auto-investigation', label: 'Auto-investigation' },
     ],
   },
   {
