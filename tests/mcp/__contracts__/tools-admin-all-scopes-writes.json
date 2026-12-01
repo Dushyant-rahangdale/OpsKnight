@@ -453,6 +453,66 @@
     "descriptionSha256": "c668bb9675e3b613d1178f2c05818a074f48ce0797afdc9ef93628b471f637ae"
   },
   {
+    "name": "my_incident_subscriptions",
+    "title": "My incident subscriptions",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchemaSha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+    "descriptionSha256": "956f710bd790a468ee4ed651b156daa9f62e2ac0099d7944df98ce2ae32ba7fb"
+  },
+  {
+    "name": "my_incident_subscriptions_update",
+    "title": "Update my incident subscriptions",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchemaSha256": "227e0b705a4ab82a9f6fbdcd23ae0b6573b7eecbf3f18e7d33d028edbe6c8827",
+    "descriptionSha256": "1b28b7a7b784c4f30c3c4ee46496bdcb3ebc03d0bf2f75e4d44b4ec9e396906c"
+  },
+  {
+    "name": "my_notification_rules",
+    "title": "My notification rules",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchemaSha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+    "descriptionSha256": "08f8a57f4660db5c95207822a895566c73b6a16f94cc70ee442ee43fb0e23437"
+  },
+  {
+    "name": "my_notification_rules_update",
+    "title": "Update my notification rules",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchemaSha256": "cea08f5893b1f72eebec015348771710c0bde86a283da61384640f589fdfc1a3",
+    "descriptionSha256": "bfb4947fac7a6cafb66ecd62fca91f2c1176b6b04a18ab7112e23b9051860ef2"
+  },
+  {
+    "name": "my_notifications",
+    "title": "My notifications",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchemaSha256": "f896df355c51cb232b8435b83cc0209eeb57188be8818970864fbb28d06cac8a",
+    "descriptionSha256": "975e5836cd281f55546308e6cc8cff79d47c6c1b8e1187f2389d1c2e07264846"
+  },
+  {
     "name": "oncall_catch_up",
     "title": "Catch up on incidents",
     "annotations": {
@@ -735,7 +795,7 @@
       "idempotentHint": true,
       "openWorldHint": false
     },
-    "inputSchemaSha256": "9dd5af3251d09fc034812590b2fa3ce4b40344e3e640e52d251f9a0fc3d53dd9",
+    "inputSchemaSha256": "66abc23172cd42a472fee0360164a89e8de7a78161a66ef6d3322006ece6187d",
     "descriptionSha256": "aa34ce123b0a98b24380074156124d9778145e8b44cd0caf44130618b5673b85"
   },
   {

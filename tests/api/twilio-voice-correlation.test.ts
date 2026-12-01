@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   endpointCreate: vi.fn(),
   endpointUpdateMany: vi.fn(),
   executeLifecycle: vi.fn(),
+  mayAct: vi.fn(),
+  audit: vi.fn(),
   transaction: vi.fn(),
 }));
 
@@ -78,6 +80,8 @@ vi.mock('@/lib/app-url', () => ({
 vi.mock('@/lib/incidents/lifecycle', () => ({
   executeIncidentLifecycleCommand: mocks.executeLifecycle,
 }));
+vi.mock('@/lib/access/user-incident-access', () => ({ userMayActOnIncident: mocks.mayAct }));
+vi.mock('@/lib/audit', () => ({ emitAuditEvent: mocks.audit }));
 
 import { POST as statusPOST } from '@/app/api/webhooks/notifications/twilio/voice/status/route';
 import { POST as gatherPOST } from '@/app/api/webhooks/notifications/twilio/voice/gather/route';
@@ -120,6 +124,13 @@ function signedGatherRequest(token: string, body: string) {
 
 describe('Twilio voice callback correlation & races', () => {
   beforeEach(() => {
+    mocks.mayAct.mockResolvedValue(true);
+    mocks.audit.mockResolvedValue(undefined);
+    mocks.executeLifecycle.mockResolvedValue({
+      changed: true,
+      previousStatus: 'OPEN',
+      status: 'ACKNOWLEDGED',
+    });
     vi.clearAllMocks();
     process.env.VOICE_CALLBACK_SIGNING_SECRET = 'test-voice-signing-secret-at-least-32-characters';
     mocks.transaction.mockImplementation(async cb => cb(tx));

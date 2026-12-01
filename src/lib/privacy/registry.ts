@@ -168,8 +168,14 @@ export const personalDataRegistry = [
   },
   {
     domain: 'on-call-scheduling',
-    models: ['OnCallLayerUser', 'OnCallOverride', 'OnCallShift', 'OnCallCoverageDay'],
-    fields: ['userId', 'replacesUserId', 'start', 'end'],
+    models: [
+      'OnCallLayerUser',
+      'OnCallOverride',
+      'OnCallShift',
+      'OnCallCoverageDay',
+      'OnCallCoverRequest',
+    ],
+    fields: ['userId', 'replacesUserId', 'requesterId', 'targetUserId', 'note', 'start', 'end'],
     purpose: ['On-call planning', 'routing', 'coverage history'],
     classifications: ['INTERNAL', 'PERSONAL'],
     locations: ['DATABASE'],
@@ -188,6 +194,7 @@ export const personalDataRegistry = [
       'NotificationDeliveryAttempt',
       'InAppNotification',
       'UserDevice',
+      'UserNotificationRule',
     ],
     fields: [
       'userId',

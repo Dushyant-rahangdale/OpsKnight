@@ -76,7 +76,7 @@ incidents per tick; an incident that changes while the sweep is deciding is
 left alone. The resolve time is the sweep time, which counts toward the
 resolution SLA (see [Incident SLA](../../concepts/incident-sla.md)).
 
-API v2 `PATCH /api/v2/services/{id}` and the MCP `updateService` tool accept
+API v2 `POST /api/v2/services`, `PATCH /api/v2/services/{id}` and the MCP `createService`/`updateService` tools accept
 `autoResolveAfterMinutes` (30 to 10080, or `null` to turn it off), and
 `GET /api/v2/services/{id}` returns it.
 
@@ -105,7 +105,7 @@ This is separate from the workspace-wide Slack **Nudge when there is no update**
 thread reply (see [Slack incident notifications](../../integrations/communication/slack/incident-notifications.md#reminders-in-the-thread)),
 which applies to every incident and counts any human activity.
 
-API v2 `PATCH /api/v2/services/{id}` and the MCP `updateService` tool accept
+API v2 `POST /api/v2/services`, `PATCH /api/v2/services/{id}` and the MCP `createService`/`updateService` tools accept
 `updateReminderMinutes` (10 to 1440, or `null` to turn it off).
 
 ## Recurring alerts: link or reopen
@@ -137,7 +137,7 @@ Neither applies when:
 A manual report with the same dedup key still reopens an incident resolved in
 the last 30 minutes, whatever this setting says.
 
-API v2 `PATCH /api/v2/services/{id}` and the MCP `updateService` tool accept
+API v2 `POST /api/v2/services`, `PATCH /api/v2/services/{id}` and the MCP `createService`/`updateService` tools accept
 `autoReopenWindowMinutes` (1 to 1440, or `null` to turn it off).
 
 ## How service ownership works

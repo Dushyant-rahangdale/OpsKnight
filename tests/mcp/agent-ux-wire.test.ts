@@ -261,13 +261,16 @@ describe('TQ-11: tools/list stays small', () => {
     // gains the optional expectedAssigneeId conflict check: about 0.1 KB. incident_escalate gains
     // its optional target (next level, user, team, schedule or policy) and incident_escalation_preview
     // (targetType, targetId) is new: about 1 KB. incident_list gains the major=true filter: about
-    // 0.05 KB.
+    // 0.05 KB. my_notification_rules and
+    // my_notification_rules_update (two bounded {channel, delayMinutes} lists): about 1.1 KB.
+    // my_incident_subscriptions(_update) and my_notifications (bounded subscription lists, log
+    // filters and pagination): about 1.95 KB.
     const named = tools.filter(tool => MCP_CATALOG.some(operation => operation.tool === tool.name));
     const namedBytes = named.reduce(
       (total, tool) => total + Buffer.byteLength(JSON.stringify(tool.inputSchema)),
       0
     );
-    expect(namedBytes).toBeLessThanOrEqual(24550);
+    expect(namedBytes).toBeLessThanOrEqual(27600);
     expect(bytes).toBeGreaterThan(namedBytes);
   });
 });

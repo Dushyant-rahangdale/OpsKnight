@@ -161,6 +161,9 @@ export const ServiceCreateV2Schema = z.object({
   escalationPolicyId: z.string().trim().min(1, 'Escalation policy ID is required'),
   status: z.enum(SERVICE_STATUS_VALUES).default('OPERATIONAL'),
   ackTimeoutMinutes: AckTimeoutMinutesSchema.optional(),
+  autoResolveAfterMinutes: autoResolveAfterMinutesSchema.optional(),
+  updateReminderMinutes: updateReminderMinutesSchema.optional(),
+  autoReopenWindowMinutes: autoReopenWindowMinutesSchema.optional(),
 });
 
 export const ServiceUpdateV2Schema = z.object({

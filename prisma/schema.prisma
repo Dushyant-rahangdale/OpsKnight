@@ -559,6 +559,8 @@ model User {
   quietHoursStartMinutes       Int        @default(1080)
   quietHoursEndMinutes         Int        @default(480)
   quietHoursWeekendAllDay      Boolean    @default(true)
+  /// Number-set hash of the "OpsKnight Alerts" contact card this person last downloaded.
+  alertsContactHash            String?
   /// Opt-in: related low-urgency pages within a short window arrive as one bundled notification.
   bundleLowUrgencyPages        Boolean    @default(false)
   department                   String?
@@ -581,6 +583,8 @@ model User {
   postmortemContributions     PostmortemContributor[]
   notifications               Notification[]
   notificationEndpoints       UserNotificationEndpoint[]
+  notificationRules           UserNotificationRule[]
+  incidentSubscriptions       UserIncidentSubscription[]
   inAppNotifications          InAppNotification[]
   devices                     UserDevice[]
   incidentWatchers            IncidentWatcher[]
@@ -593,6 +597,9 @@ model User {
   auditLogs                   AuditLog[]
   overrides                   OnCallOverride[]             @relation("OverrideUser")
   overrideReplacements        OnCallOverride[]             @relation("OverrideReplacesUser")
+  coverRequestsMade           OnCallCoverRequest[]         @relation("CoverRequestRequester")
+  coverRequestsReceived       OnCallCoverRequest[]         @relation("CoverRequestTarget")
+  coverRequestsAccepted       OnCallCoverRequest[]         @relation("CoverRequestAcceptedBy")
   layerAssignments            OnCallLayerUser[]
   runbooksCreated             Runbook[]                    @relation("RunbookCreatedBy")
   runbookVersionsCreated      RunbookVersion[]             @relation("RunbookVersionCreatedBy")
@@ -820,6 +827,7 @@ model Service {
   catalogAliases                  CatalogServiceAlias[]
   maintenanceWindows             MaintenanceWindowService[]
   maintenanceSchedules            MaintenanceScheduleService[]
+  incidentSubscriptions           UserIncidentSubscription[]
 
   @@index([teamId])
   @@index([escalationPolicyId])
@@ -2074,6 +2082,7 @@ model OnCallSchedule {
   timeZone        String           @default("UTC")
   layers          OnCallLayer[]
   overrides       OnCallOverride[]
+  coverRequests   OnCallCoverRequest[]
   shifts          OnCallShift[]
   coverageDays    OnCallCoverageDay[]
   createdAt       DateTime         @default(now())
@@ -2139,10 +2148,47 @@ model OnCallOverride {
   schedule       OnCallSchedule @relation(fields: [scheduleId], references: [id])
   user           User           @relation("OverrideUser", fields: [userId], references: [id])
   replacesUser   User?          @relation("OverrideReplacesUser", fields: [replacesUserId], references: [id])
+  coverRequest   OnCallCoverRequest?
 
   @@unique([scheduleId, userId, start, end])
   @@index([scheduleId, start, end])
   @@index([userId, start, end])
+}
+
+enum OnCallCoverRequestStatus {
+  REQUESTED
+  ACCEPTED
+  DECLINED
+  CANCELLED
+  EXPIRED
+}
+
+/// A responder asking a teammate (or anyone on the schedule when targetUserId is null) to cover
+/// [start, end). Accepting creates the OnCallOverride through the canonical override command.
+model OnCallCoverRequest {
+  id           String                   @id @default(cuid())
+  scheduleId   String
+  requesterId  String
+  targetUserId String?
+  start        DateTime
+  end          DateTime
+  note         String?
+  status       OnCallCoverRequestStatus @default(REQUESTED)
+  acceptedById String?
+  overrideId   String?                  @unique
+  respondedAt  DateTime?
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @updatedAt
+  schedule     OnCallSchedule           @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  requester    User                     @relation("CoverRequestRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  targetUser   User?                    @relation("CoverRequestTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+  acceptedBy   User?                    @relation("CoverRequestAcceptedBy", fields: [acceptedById], references: [id], onDelete: SetNull)
+  override     OnCallOverride?          @relation(fields: [overrideId], references: [id], onDelete: SetNull)
+
+  @@index([scheduleId, status, start])
+  @@index([requesterId, status])
+  @@index([targetUserId, status])
+  @@index([status, start])
 }
 
 model OnCallShift {
@@ -2267,6 +2313,41 @@ model UserNotificationEndpoint {
 
   @@unique([userId, channel])
   @@index([status, channel])
+}
+
+/// Personal paging rule: when this user is paged at this urgency, notify on `channel`
+/// `delayMinutes` after the page. MEDIUM incidents use the HIGH list. No rows = legacy fan-out.
+model UserNotificationRule {
+  id           String              @id @default(cuid())
+  userId       String
+  urgency      IncidentUrgency
+  channel      NotificationChannel
+  delayMinutes Int
+  sortOrder    Int
+  createdAt    DateTime            @default(now())
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, urgency, sortOrder])
+}
+
+/// Non-paging "notify me when" subscription. SERVICE: incidents on `serviceId` (optionally only
+/// some urgencies). INVOLVED: one per user; picks the channels for lifecycle updates on incidents the
+/// user is assigned to, was paged for or watches (no row = every enabled channel, as before).
+/// In-app is always sent; `channels` adds EMAIL, PUSH or SLACK (never voice or SMS).
+model UserIncidentSubscription {
+  id        String                @id @default(cuid())
+  userId    String
+  scope     String
+  serviceId String?
+  urgencies IncidentUrgency[]     @default([])
+  events    String[]
+  channels  NotificationChannel[] @default([])
+  createdAt DateTime              @default(now())
+  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  service   Service?              @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([serviceId, scope])
 }
 
 model NotificationContent {

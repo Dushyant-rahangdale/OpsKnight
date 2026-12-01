@@ -47,6 +47,8 @@ const PUBLIC_PATH_PREFIXES = [
   '/api/health',
   // RFC 8058 one-click unsubscribe: mail providers POST without cookies (token-authenticated).
   '/api/insights/digest/unsubscribe',
+  // Contact card for a phone that is not signed in: the route requires a session or a signed link.
+  '/api/alerts-contact',
   '/api/events',
   '/api/logs/ingest',
   '/api/status',

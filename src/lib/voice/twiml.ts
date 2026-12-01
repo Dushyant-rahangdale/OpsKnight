@@ -23,3 +23,8 @@ export function buildVoiceTwiml(input: {
 export function voiceCallbackTwiml(message: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?><Response><Say>${xmlEscape(message)}</Say><Hangup/></Response>`;
 }
+
+/** Messaging webhook reply: one SMS back to the sender. */
+export function smsReplyTwiml(message: string): string {
+  return `<?xml version="1.0" encoding="UTF-8"?><Response><Message>${xmlEscape(message.slice(0, 300))}</Message></Response>`;
+}

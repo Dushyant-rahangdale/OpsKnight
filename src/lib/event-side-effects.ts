@@ -116,6 +116,13 @@ async function runTriggerEscalationAndNotifications(incidentId: string): Promise
     const { sendIncidentNotifications } = await import('./user-notifications');
     requireDelivery(await sendIncidentNotifications(incidentId, 'triggered'), 'user notification');
   }
+  // Best effort: service subscribers must never fail or replay the page itself.
+  try {
+    const { notifyIncidentSubscribers } = await import('./notifications/subscriptions');
+    await notifyIncidentSubscribers({ incidentId, event: 'TRIGGERED' });
+  } catch (error) {
+    logger.error('event.outbox.subscribers_failed', { incidentId, error });
+  }
   logger.info('event.outbox.notifications_planned', {
     incidentId,
     route,

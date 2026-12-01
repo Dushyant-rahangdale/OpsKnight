@@ -1094,6 +1094,30 @@ function buildBaseSpec(): Record<string, unknown> {
                       ],
                       default: 'OPERATIONAL',
                     },
+                    autoResolveAfterMinutes: {
+                      type: 'integer',
+                      nullable: true,
+                      minimum: 30,
+                      maximum: 10080,
+                      description:
+                        'Minutes with no activity before an OPEN/ACKNOWLEDGED incident is auto-resolved; null turns it off.',
+                    },
+                    updateReminderMinutes: {
+                      type: 'integer',
+                      nullable: true,
+                      minimum: 10,
+                      maximum: 1440,
+                      description:
+                        'Minutes without a status-page post or note before the commander of a P1/P2 incident is reminded; null turns it off.',
+                    },
+                    autoReopenWindowMinutes: {
+                      type: 'integer',
+                      nullable: true,
+                      minimum: 1,
+                      maximum: 1440,
+                      description:
+                        'Minutes after a resolve during which the same alert reopens the incident instead of opening a new one; null turns it off.',
+                    },
                   },
                 },
               },

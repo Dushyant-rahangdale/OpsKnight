@@ -73,6 +73,11 @@ export async function GET(req: NextRequest) {
         listWhere.status = status as NotificationStatus;
       }
     }
+    const incidentId = searchParams.get('incidentId')?.trim();
+    if (incidentId && incidentId.length <= 64) {
+      baseWhere.incidentId = incidentId;
+      listWhere.incidentId = incidentId;
+    }
     if (query) {
       const searchFilter = [
         { message: { contains: query, mode: 'insensitive' as const } },

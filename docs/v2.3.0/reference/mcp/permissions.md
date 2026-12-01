@@ -77,6 +77,8 @@ Operation columns count catalog operations that need the permission: plain reads
 | `integrations:read` | View integrations | Services | View | ✓ | ✓ | ✓ | ✓ | ✓ | 1 | 3 | 0 | 1 |
 | `integrations:test` | Send test messages through integrations | Services | Change | ✓ |  |  |  |  | 0 | 2 | 0 | 0 |
 | `integrations:write` | Change integrations (higher-risk changes wait for approval) | Services | Change | ✓ |  |  |  |  | 0 | 0 | 0 | 1 |
+| `notification-preferences:read` | View notification preferences | Other | View | ✓ | ✓ | ✓ | ✓ | ✓ | 3 | 0 | 0 | 0 |
+| `notification-preferences:write` | Change notification preferences (higher-risk changes wait for approval) | Other | Change | ✓ | ✓ | ✓ | ✓ | ✓ | 0 | 0 | 2 | 0 |
 | `notifications:read` | View notifications | Schedules and escalation | View | ✓ | ✓ | ✓ |  |  | 2 | 4 | 0 | 0 |
 | `notifications:write` | Change notifications (higher-risk changes wait for approval) | Schedules and escalation | Change | ✓ | ✓ |  |  |  | 0 | 0 | 0 | 1 |
 | `postmortems:read` | View postmortems | Incidents | View | ✓ | ✓ | ✓ | ✓ |  | 7 | 0 | 0 | 2 |
@@ -148,8 +150,8 @@ Every REST v2 operation by area: how many an assistant can use directly (curated
 | settings | 12 | 5 | 5 | 2 |
 | status-pages | 34 | 15 | 12 | 7 |
 | teams | 14 | 7 | 7 | 0 |
-| users | 13 | 4 | 0 | 9 |
-| **All** | 398 | 183 | 131 | 84 |
+| users | 18 | 9 | 0 | 9 |
+| **All** | 403 | 188 | 131 | 84 |
 
 <details>
 <summary>Operations by area</summary>
@@ -681,15 +683,20 @@ Every REST v2 operation by area: how many an assistant can use directly (curated
 | `administerUser` | not available: restricted to native administration (exclusion review pending) |
 | `createUserInvitation` | not available: restricted to native administration (exclusion review pending) |
 | `getMyCatchUp` | `oncall_catch_up` |
+| `getMyIncidentSubscriptions` | `my_incident_subscriptions` |
 | `getMyNotificationPreferences` | not available: restricted to native administration (exclusion review pending) |
+| `getMyNotificationRules` | `my_notification_rules` |
 | `getUser` | `read_operation` |
 | `getUserAdministration` | not available: restricted to native administration (exclusion review pending) |
 | `getUserDependencies` | not available: restricted to native administration (exclusion review pending) |
 | `getUserInvitation` | not available: restricted to native administration (exclusion review pending) |
 | `getUserInvitationPolicy` | not available: restricted to native administration (exclusion review pending) |
+| `listMyNotifications` | `my_notifications` |
 | `listMyOnCallShifts` | `oncall_my_shifts` |
 | `listUsers` | `read_operation` |
 | `renewUserInvitation` | not available: restricted to native administration (exclusion review pending) |
+| `updateMyIncidentSubscriptions` | `my_incident_subscriptions_update` |
 | `updateMyNotificationPreferences` | not available: restricted to native administration (exclusion review pending) |
+| `updateMyNotificationRules` | `my_notification_rules_update` |
 
 </details>

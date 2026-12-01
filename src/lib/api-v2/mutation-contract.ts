@@ -220,6 +220,20 @@ export const V2_MUTATION_CONTRACT: Record<string, MutationContract> = {
     rationale:
       'Updates only the credential owner’s preferences. Provider availability is checked before the transaction; User revision, safe attributed audit and receipt commit together.',
   },
+  'PUT /api/v2/users/me/notification-rules': {
+    idempotency: 'required',
+    concurrency: 'etag',
+    preconditionRequired: true,
+    rationale:
+      'Replaces only the credential owner’s rules. Reachable channels are read before the transaction; rules, User revision, audit and receipt commit together.',
+  },
+  'PUT /api/v2/users/me/incident-subscriptions': {
+    idempotency: 'required',
+    concurrency: 'etag',
+    preconditionRequired: true,
+    rationale:
+      'Replaces only the credential owner’s subscriptions; every service must be readable by the caller. Rows, User revision, audit and receipt commit together.',
+  },
   'POST /api/v2/users/invitations': {
     idempotency: 'required',
     concurrency: 'none',

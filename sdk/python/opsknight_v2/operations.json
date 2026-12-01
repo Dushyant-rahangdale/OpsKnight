@@ -143,6 +143,46 @@
     "requiredHeaders": ["Idempotency-Key", "If-Match"],
     "bodyRequired": true
   },
+  "getMyNotificationRules": {
+    "method": "GET",
+    "path": "/users/me/notification-rules",
+    "kind": "item",
+    "idempotency": null,
+    "requiredHeaders": [],
+    "bodyRequired": false
+  },
+  "updateMyNotificationRules": {
+    "method": "PUT",
+    "path": "/users/me/notification-rules",
+    "kind": "item",
+    "idempotency": "required",
+    "requiredHeaders": ["Idempotency-Key", "If-Match"],
+    "bodyRequired": true
+  },
+  "getMyIncidentSubscriptions": {
+    "method": "GET",
+    "path": "/users/me/incident-subscriptions",
+    "kind": "item",
+    "idempotency": null,
+    "requiredHeaders": [],
+    "bodyRequired": false
+  },
+  "updateMyIncidentSubscriptions": {
+    "method": "PUT",
+    "path": "/users/me/incident-subscriptions",
+    "kind": "item",
+    "idempotency": "required",
+    "requiredHeaders": ["Idempotency-Key", "If-Match"],
+    "bodyRequired": true
+  },
+  "listMyNotifications": {
+    "method": "GET",
+    "path": "/users/me/notifications",
+    "kind": "list",
+    "idempotency": null,
+    "requiredHeaders": [],
+    "bodyRequired": false
+  },
   "listTeamActivity": {
     "method": "GET",
     "path": "/teams/{id}/activity",

@@ -13,6 +13,8 @@ export const USER_REFERENCE_POLICY = {
   onCallCoverageDays: { deactivate: 'KEEP', delete: 'CASCADE' },
   notifications: { deactivate: 'KEEP', delete: 'SET_NULL' },
   notificationEndpoints: { deactivate: 'SUPPRESS', delete: 'CASCADE' },
+  // Inactive users are never paged, so their rules are inert until reactivation.
+  notificationRules: { deactivate: 'KEEP', delete: 'CASCADE' },
   inAppNotifications: { deactivate: 'SUPPRESS', delete: 'CASCADE' },
   devices: { deactivate: 'REVOKE', delete: 'CASCADE' },
   incidentWatchers: { deactivate: 'SUPPRESS', delete: 'CASCADE' },
@@ -26,6 +28,10 @@ export const USER_REFERENCE_POLICY = {
   auditLogs: { deactivate: 'KEEP', delete: 'SET_NULL' },
   overrides: { deactivate: 'REPORT', delete: 'BLOCK' },
   overrideReplacements: { deactivate: 'REPORT', delete: 'BLOCK' },
+  // Pending cover requests fail closed on an inactive person (accept needs both active).
+  coverRequestsMade: { deactivate: 'KEEP', delete: 'CASCADE' },
+  coverRequestsReceived: { deactivate: 'KEEP', delete: 'CASCADE' },
+  coverRequestsAccepted: { deactivate: 'KEEP', delete: 'SET_NULL' },
   layerAssignments: { deactivate: 'REPORT', delete: 'BLOCK' },
   policyChecks: { deactivate: 'KEEP', delete: 'SET_NULL' },
   runbooksCreated: { deactivate: 'KEEP', delete: 'SET_NULL' },

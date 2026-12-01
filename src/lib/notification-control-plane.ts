@@ -133,6 +133,9 @@ export type CentralNotificationPayload =
       durableMessage: string;
       providerKey?: string;
       emailRoute?: string[];
+      /** Set on a delayed personal-rule step (see notifications/rules.ts). */
+      ruleDelayMinutes?: number;
+      assigneeAtPage?: string | null;
     }
   | {
       kind: 'EMAIL';
@@ -1787,6 +1790,23 @@ export function triggeredPageRevocation(
   return null;
 }
 
+/**
+ * A delayed personal-rule step stops once someone else owns the incident and ownership changed
+ * since the page (re-escalation is already fenced by the generation). Teammates paged alongside
+ * the unchanged owner keep their steps.
+ */
+export function ruleStepReassignedAway(
+  payload: { userId: string; ruleDelayMinutes?: number; assigneeAtPage?: string | null },
+  currentAssigneeId: string | null
+): boolean {
+  return Boolean(
+    payload.ruleDelayMinutes &&
+    currentAssigneeId &&
+    currentAssigneeId !== payload.userId &&
+    currentAssigneeId !== (payload.assigneeAtPage ?? null)
+  );
+}
+
 async function incidentPayloadSuperseded(
   payload: CentralNotificationPayload
 ): Promise<string | null> {
@@ -1810,13 +1830,24 @@ async function incidentPayloadSuperseded(
       resolvedAt: true,
       currentEscalationStep: true,
       escalationGeneration: true,
+      assigneeId: true,
     },
   });
   if (!incident) return 'Incident no longer exists';
   const expectedAt = new Date(incidentPayload.eventAt).getTime();
   if (!Number.isFinite(expectedAt)) return 'Incident notification has an invalid event instant';
-  if (incidentPayload.eventType === 'triggered')
-    return triggeredPageRevocation(incidentPayload, incident);
+  if (incidentPayload.eventType === 'triggered') {
+    const revoked = triggeredPageRevocation(incidentPayload, incident);
+    if (revoked) return revoked;
+    // A hand-made responder page is deliberately not tied to the owner, so reassignment keeps it.
+    if (
+      !incidentPayload.responderPage &&
+      ruleStepReassignedAway(incidentPayload, incident.assigneeId)
+    ) {
+      return 'Incident was reassigned away from this responder';
+    }
+    return null;
+  }
   if (incidentPayload.eventType === 'acknowledged') {
     return incident.status === 'RESOLVED' || incident.acknowledgedAt?.getTime() !== expectedAt
       ? 'Acknowledgement generation was superseded'
@@ -2233,6 +2264,30 @@ async function finishAttempt(input: {
   }
 }
 
+/** A page that can never arrive pulls the recipient's next personal-rule step forward. */
+async function failoverToNextNotificationRule(candidate: {
+  id: string;
+  userId: string | null;
+  incidentId: string | null;
+  templateKey: string | null;
+  category: string | null;
+}) {
+  if (candidate.category !== 'INCIDENT' || !candidate.userId) return;
+  try {
+    const { advanceNextNotificationRule } = await import('./notifications/rules');
+    await advanceNextNotificationRule(prisma, {
+      incidentId: candidate.incidentId,
+      userId: candidate.userId,
+      templateKey: candidate.templateKey,
+    });
+  } catch (error) {
+    logger.warn('notification.rule_failover_failed', {
+      notificationId: candidate.id,
+      error: safeError(error),
+    });
+  }
+}
+
 async function recordFanoutTerminal(
   fanoutId: string | null,
   outcome: 'completed' | 'failed' | 'skipped'
@@ -2288,6 +2343,7 @@ async function deliverCentralNotificationOwned(
       sourceId: true,
       recipientId: true,
       userId: true,
+      incidentId: true,
       templateKey: true,
       claimToken: true,
       fanoutId: true,
@@ -3240,6 +3296,7 @@ async function deliverCentralNotificationOwned(
         },
       });
       await recordFanoutTerminal(candidate.fanoutId, 'failed');
+      await failoverToNextNotificationRule(candidate);
       return { success: false, claimed: true, error: errorMessage };
     }
 
@@ -3274,6 +3331,7 @@ async function deliverCentralNotificationOwned(
     });
     if (failedUpdate.count > 0 && exhausted) {
       await recordFanoutTerminal(candidate.fanoutId, 'failed');
+      await failoverToNextNotificationRule(candidate);
     }
     return { success: false, claimed: true, error: errorMessage };
   }

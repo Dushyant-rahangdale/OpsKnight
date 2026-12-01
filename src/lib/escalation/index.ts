@@ -366,6 +366,10 @@ export async function executeEscalation(
         }`,
         generation,
         stepIndex: currentStepIndex,
+        // Mirrors commitEscalationPlan: the step only assigns an incident nobody owns yet.
+        assigneeAtPage:
+          incident.assigneeId ??
+          (!incident.teamId && plan.assignment?.type === 'USER' ? plan.assignment.userId : null),
       });
     }
 

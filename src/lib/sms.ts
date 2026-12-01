@@ -19,12 +19,16 @@ import { getSMSConfig } from './notification-providers';
 import { getBaseUrl } from './env-validation';
 import { logger } from './logger';
 import { decodeNotificationEnvelope } from './notification-payload';
+import { smsReplyCode } from './notifications/action-token';
+import { buildIncidentSms } from './notifications/sms-template';
 
 export type SMSOptions = {
   to: string; // Phone number in E.164 format (e.g., +1234567890)
   message: string;
   notificationId?: string;
   providerKey?: 'twilio' | 'aws-sns';
+  /** Sent instead of `message` through Twilio, which delivers replies to the messaging webhook. */
+  twilioMessage?: string;
 };
 
 type TwilioClient = {
@@ -146,7 +150,7 @@ export async function sendSMS(options: SMSOptions): Promise<{
         });
 
         const result = await client.messages.create({
-          body: options.message,
+          body: options.twilioMessage ?? options.message,
           from: smsConfig.fromNumber,
           to: toNumber,
           ...(options.notificationId
@@ -389,70 +393,21 @@ export async function sendIncidentSMS(
     const baseUrl = getBaseUrl();
     const incidentUrl = `${baseUrl}/incidents/${incidentId}`;
 
-    // Emojis and labels based on event type and urgency
-    const eventEmoji =
-      notificationIncident.urgency === 'HIGH'
-        ? eventType === 'triggered'
-          ? '🚨'
-          : eventType === 'acknowledged'
-            ? '⚠️'
-            : '✅'
-        : notificationIncident.urgency === 'MEDIUM'
-          ? eventType === 'triggered'
-            ? '⚠️'
-            : eventType === 'acknowledged'
-              ? 'ℹ️'
-              : '✅'
-          : eventType === 'triggered'
-            ? 'ℹ️'
-            : eventType === 'acknowledged'
-              ? 'ℹ️'
-              : '✅';
-
-    const _statusLabel =
-      eventType === 'resolved'
-        ? 'RESOLVED'
-        : eventType === 'acknowledged'
-          ? 'ACK'
-          : notificationIncident.urgency === 'HIGH'
-            ? 'CRITICAL'
-            : notificationIncident.urgency === 'MEDIUM'
-              ? 'ELEVATED'
-              : 'INCIDENT';
-
-    // Build professional OpsKnight branded message (optimized for SMS)
-    const titleMaxLength = 35;
-    const serviceMaxLength = 15;
-
-    const title =
-      notificationIncident.title.length > titleMaxLength
-        ? notificationIncident.title.substring(0, titleMaxLength - 1) + '…'
-        : notificationIncident.title;
-
-    const service =
-      notificationIncident.service.name.length > serviceMaxLength
-        ? notificationIncident.service.name.substring(0, serviceMaxLength - 1) + '…'
-        : notificationIncident.service.name;
-
-    // Professional OpsKnight SMS format with clean structure:
-    // Line 1: [OpsKnight] STATUS
-    // Line 2: Incident Title
-    // Line 3: Service Name
-    // Line 4: Link
-    const message =
-      eventType === 'resolved'
-        ? `[OpsKnight] ${eventEmoji} Resolved: ${title}\n✓ ${service}\n${incidentUrl}`
-        : eventType === 'acknowledged'
-          ? `[OpsKnight] ${eventEmoji} Acknowledged: ${title}\n⚡ ${service}\n${incidentUrl}`
-          : eventType === 'updated'
-            ? `[OpsKnight] ${eventEmoji} Updated: ${title}\nℹ ${service}\n${incidentUrl}`
-            : `[OpsKnight] ${eventEmoji} ${
-                notificationIncident.urgency === 'HIGH'
-                  ? 'CRITICAL'
-                  : notificationIncident.urgency === 'MEDIUM'
-                    ? 'Elevated'
-                    : 'Incident'
-              }: ${title}\n⚠ ${service}\n${incidentUrl}`;
+    const parts = {
+      event: eventType,
+      urgency: notificationIncident.urgency,
+      title: notificationIncident.title,
+      service: notificationIncident.service.name,
+      url: incidentUrl,
+    };
+    const message = buildIncidentSms(parts);
+    let replyCode: string | undefined;
+    try {
+      replyCode = eventType === 'triggered' && notificationId ? smsReplyCode(notificationId) : undefined;
+    } catch (error) {
+      // No signing secret: send the page without a reply line rather than not at all.
+      logger.warn('sms.reply_code_unavailable', { error });
+    }
 
     // Format phone number to E.164 format if needed
     let phoneNumber = user.phoneNumber.trim();
@@ -469,6 +424,8 @@ export async function sendIncidentSMS(
       to: phoneNumber,
       message,
       notificationId,
+      // Only Twilio delivers replies to OpsKnight, so only its pages carry the reply line.
+      ...(replyCode ? { twilioMessage: buildIncidentSms({ ...parts, replyCode }) } : {}),
       providerKey,
     });
   } catch (error: unknown) {

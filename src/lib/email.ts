@@ -9,6 +9,7 @@ import { IncidentEmail, incidentPresentation } from '@/emails/templates/incident
 import { ShiftReminderEmail } from '@/emails/templates/shift-reminder';
 import { ShiftHandoffEmail } from '@/emails/templates/shift-handoff';
 import type { EmailConfig } from './notification-providers';
+import { createNotificationActionToken } from './notifications/action-token';
 import {
   decodeNotificationEnvelope,
   pageContextLines,
@@ -620,7 +621,8 @@ export async function renderIncidentEmail(
   incident: IncidentEmailData,
   timeZone: string = 'UTC',
   eventType: 'triggered' | 'acknowledged' | 'resolved' | 'updated' = 'triggered',
-  eventMessage?: string
+  eventMessage?: string,
+  actions?: Array<{ label: string; href: string }>
 ) {
   const presentation = incidentPresentation(eventType, incident.urgency, eventMessage);
   const baseUrl = getBaseUrl();
@@ -674,6 +676,7 @@ export async function renderIncidentEmail(
       details,
       incidentUrl,
       settingsUrl: baseUrl ? `${baseUrl}/settings/notifications` : undefined,
+      actions,
     })
   );
 }
@@ -740,19 +743,32 @@ export async function sendIncidentEmail(
     const incidentUrl = `${getBaseUrl()}/incidents/${incidentId}`;
     const leads = pageContextLines(parsePageContext(snapshot?.context), getBaseUrl());
     const userTimeZone = getUserTimeZone(user ?? undefined);
-    const html = await generateIncidentEmailHTML(
-      { ...eventIncident, incidentUrl, leads },
-      userTimeZone,
-      eventType,
-      envelope?.displayMessage
-    );
+    // Pages carry signed, single-use acknowledge/resolve links that open a confirmation page.
+    const actions =
+      eventType === 'triggered' && notificationId
+        ? (['ACKNOWLEDGE', 'RESOLVE'] as const).map(action => ({
+            label: action === 'ACKNOWLEDGE' ? 'Acknowledge' : 'Resolve',
+            href: `${getBaseUrl()}/api/notifications/action?token=${encodeURIComponent(
+              createNotificationActionToken({ notificationId, userId, action })
+            )}`,
+          }))
+        : [];
+    const html = (
+      await renderIncidentEmail(
+        { ...eventIncident, incidentUrl, leads },
+        userTimeZone,
+        eventType,
+        envelope?.displayMessage,
+        actions
+      )
+    ).html;
     const displayMessage = envelope?.displayMessage;
     return sendEmail(
       {
         to: user.email,
         subject: `[${subjectTag}] ${eventIncident.title}`,
         html,
-        text: `${eventIncident.title}\n\nService: ${eventIncident.service.name}\nStatus: ${eventIncident.status}\nUrgency: ${eventIncident.urgency}${displayMessage ? `\n\n${displayMessage}` : ''}${leads.map(lead => `\n${lead.label}: ${lead.value}`).join('')}\n\nView: ${incidentUrl}`,
+        text: `${eventIncident.title}\n\nService: ${eventIncident.service.name}\nStatus: ${eventIncident.status}\nUrgency: ${eventIncident.urgency}${displayMessage ? `\n\n${displayMessage}` : ''}${leads.map(lead => `\n${lead.label}: ${lead.value}`).join('')}\n\nView: ${incidentUrl}${actions.map(action => `\n${action.label}: ${action.href}`).join('')}`,
         idempotencyKey: notificationId,
       },
       providedConfig

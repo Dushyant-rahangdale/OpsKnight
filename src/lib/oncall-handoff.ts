@@ -9,6 +9,7 @@ import { sendHandoffSummaries } from './intelligence/handoff/dispatch';
 import { runSerializableTransaction } from './db-utils';
 import { assignIncidentDomainCommand } from './incidents/assignment';
 import { isAppError } from './errors';
+import { warnIfIncomingResponderUnreachable } from './oncall-readiness';
 
 export interface ShiftHandoffResult {
   remindersSent: number;
@@ -132,6 +133,16 @@ export async function processUpcomingShiftReminders(
             entityId: shift.scheduleId,
           });
           remindersSent++;
+          // Readiness rides on the reminder (at most every 45 min); warnings dedupe per shift start.
+          try {
+            await warnIfIncomingResponderUnreachable(shift);
+          } catch (error) {
+            logger.warn('[OnCall Handoff] Readiness check failed', {
+              error,
+              userId: shift.userId,
+              scheduleId: shift.scheduleId,
+            });
+          }
         }
       }
     }

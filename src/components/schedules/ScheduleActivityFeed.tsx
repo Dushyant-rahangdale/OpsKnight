@@ -2,6 +2,7 @@
 
 import { EmptyState } from '@/components/patterns';
 import {
+  ArrowLeftRight,
   ArrowUpDown,
   CalendarPlus,
   History,
@@ -69,6 +70,14 @@ function getDetailText(
           : details?.userName;
   return typeof value === 'string' ? value : undefined;
 }
+
+const COVER_TITLES = new Map([
+  ['schedule.cover.requested', 'Cover requested'],
+  ['schedule.cover.accepted', 'Cover accepted'],
+  ['schedule.cover.declined', 'Cover declined'],
+  ['schedule.cover.cancelled', 'Cover request cancelled'],
+  ['schedule.cover.expired', 'Cover request expired'],
+]);
 
 function getActionMeta(action: string, rawDetails?: unknown): ActionMeta {
   const details = isScheduleAuditDetails(rawDetails) ? rawDetails : undefined;
@@ -169,6 +178,17 @@ function getActionMeta(action: string, rawDetails?: unknown): ActionMeta {
         icon: ShieldAlert,
         iconColor: 'text-slate-600 dark:text-zinc-400',
         iconBg: 'bg-slate-500/10 border-slate-500/20',
+      };
+    case 'schedule.cover.requested':
+    case 'schedule.cover.accepted':
+    case 'schedule.cover.declined':
+    case 'schedule.cover.cancelled':
+    case 'schedule.cover.expired':
+      return {
+        title: COVER_TITLES.get(action) ?? 'Cover request',
+        icon: ArrowLeftRight,
+        iconColor: 'text-violet-600 dark:text-violet-400',
+        iconBg: 'bg-violet-500/10 border-violet-500/20',
       };
     default: {
       const formatted = action

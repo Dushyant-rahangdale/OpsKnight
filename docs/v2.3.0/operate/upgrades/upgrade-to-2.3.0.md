@@ -60,6 +60,44 @@ general [upgrade runbook](./upgrade), and keep the [rollback runbook](./rollback
   `PGBOUNCER_IMAGE`, `OPSKNIGHT_PGBOUNCER_IMAGE`, or `pgbouncer.image` must update their override
   to a verified patched image too. Recreate or roll out the pooler containers; restarting the
   application alone does not update PgBouncer. Allow clients to reconnect during the rollout.
+- **Shift cover requests.** Responders can ask a teammate, or everyone on a schedule, to cover
+  part of their shift; accepting creates a normal override. The migration
+  `20261211100000_oncall_cover_requests` only adds the `OnCallCoverRequest` table and its enum.
+  See [Add an on-call override](../../guides/on-call/overrides.md#ask-a-teammate-to-cover-cover-requests).
+- **OpsKnight Alerts contact card.** **Settings → Profile → Notifications** offers a contact card
+  with your Twilio voice, SMS and WhatsApp sender numbers so pages get through Do Not Disturb.
+  The migration `20261211110000_oncall_alerts_contact_hash` adds one nullable `User` column.
+  `/api/alerts-contact` is reachable without a session only with a 10-minute signed link. See
+  [Configure responder notification preferences](../../guides/notifications/user-preferences.md#make-sure-pages-wake-you-up).
+- **Personal notification rules.** Responders can order their paging channels per urgency, for
+  example push at once, SMS after 2 minutes and a call after 5. Later steps stop when the incident
+  is acknowledged, resolved, snoozed, re-escalated or reassigned, and a permanently failed step
+  sends the next one at once. Nothing changes for anyone who has not set rules. The migration
+  `20261212100000_user_notification_rules` only adds the `UserNotificationRule` table. New API
+  operations: `GET`/`PUT /api/v2/users/me/notification-rules`. See
+  [Configure responder notification preferences](../../guides/notifications/user-preferences.md#set-your-notification-rules).
+- **Incident subscriptions.** Responders can follow services ("tell me when a high-urgency
+  incident on Payments is triggered or resolved") and pick the channels for updates on incidents
+  they are involved in. Subscriptions are in-app plus optional email, push or Slack DM; they never
+  page. Nothing changes for anyone who has not set them. The migration
+  `20261213100000_user_incident_subscriptions` only adds the `UserIncidentSubscription` table. New
+  API operations: `GET`/`PUT /api/v2/users/me/incident-subscriptions` and
+  `GET /api/v2/users/me/notifications` (your own notification log). See
+  [Subscribe to incident events](../../guides/notifications/user-preferences.md#subscribe-to-incident-events).
+- **Acknowledge from SMS and email; new SMS layout.** Incident SMS now use only the basic GSM
+  character set and fit one 160-character message (two only for very long links), as
+  `OpsKnight CRITICAL: <title>`, service, link. Twilio pages add
+  `Reply 4 to ack, 6 to resolve (code 1234)` above the link, and page emails carry one-time Acknowledge and
+  Resolve links (one-hour expiry, confirmation page). To accept SMS replies, set the Twilio number's
+  **A message comes in** webhook to `/api/webhooks/notifications/twilio/sms`. Voice acknowledgement
+  now also checks that the callee may still act on the incident and writes an
+  `incident.acknowledged` audit entry. See
+  [Acknowledge from anywhere](../../guides/notifications/user-preferences.md#acknowledge-from-anywhere).
+- **On-call readiness.** Before a shift starts, a responder with no working phone call, SMS or
+  push channel is told so, and so are the owners of the teams paging that schedule. Team owners
+  also get one in-app notice per uncovered day in the next week on schedules an escalation policy
+  pages. No migration. See
+  [Verify on-call handoffs](../../guides/on-call/handoffs.md#readiness-checks).
 
 ## Behaviour changes to prepare for
 
