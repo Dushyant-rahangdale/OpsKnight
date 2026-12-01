@@ -2,6 +2,7 @@ import { assertAdmin } from '@/lib/rbac';
 import { logAudit } from '@/lib/audit';
 import { jsonError, jsonOk } from '@/lib/api-response';
 import { makeDefaultStatusPage, StatusPageAdminError } from '@/lib/status-pages/admin';
+import { mapDatabaseError } from '@/lib/api-v2/database-errors';
 
 export async function POST(_request: Request, context: { params: Promise<{ pageId: string }> }) {
   try {
@@ -22,6 +23,6 @@ export async function POST(_request: Request, context: { params: Promise<{ pageI
     return jsonOk({ page }, 200);
   } catch (error) {
     if (error instanceof StatusPageAdminError) return jsonError(error.message, 404);
-    return jsonError('Failed to change the default status page.', 500);
+    return jsonError(mapDatabaseError(error));
   }
 }
