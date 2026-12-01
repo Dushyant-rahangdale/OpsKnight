@@ -37,6 +37,7 @@ import {
 } from '@/lib/intelligence/settings/routes';
 import ConnectionsSection from '../_sections/ConnectionsSection';
 import KnowledgeMemorySection from '../_sections/KnowledgeMemorySection';
+import AutoInvestigationSection from '../_sections/AutoInvestigationSection';
 import { requirePageAccess } from '@/lib/access/server';
 import { ViewOnlyNotice } from '@/components/settings/form-kit';
 
@@ -363,6 +364,8 @@ export default async function IntelligenceAssistantPage({
           </Button>
         </div>
       </SettingsSection>
+
+      <AutoInvestigationSection canManage={canManage} />
     </div>
   );
 }

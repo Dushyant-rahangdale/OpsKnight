@@ -14,6 +14,7 @@ import {
   suggestNextSteps,
   type ProactiveRefs,
 } from './proactive-content';
+import { getAutoInvestigationForActor } from '../auto-investigation/view';
 import type { InvestigationDigest } from './proactive-digest';
 import {
   verificationContentSchema,
@@ -92,6 +93,8 @@ export interface ProactiveNotesView {
   investigation?: InvestigationView | null;
   /** Absent in views built before fix checks existed. */
   verification?: VerificationView | null;
+  /** Auto-investigation evidence pack and recent decisions; absent in partial views. */
+  autoInvestigation?: Awaited<ReturnType<typeof getAutoInvestigationForActor>>;
 }
 
 async function ids<T extends { id: string }>(load: () => Promise<T[]>): Promise<Set<string>> {
@@ -133,7 +136,13 @@ export async function getProactiveNotesForActor(
     where: { incidentId, ...(options.kinds ? { kind: { in: options.kinds } } : {}) },
     select: { kind: true, mode: true, content: true, createdAt: true, updatedAt: true },
   });
-  if (notes.length === 0) return null;
+  // The evidence pack and decisions are their own read (connections are re-checked for this viewer).
+  const autoInvestigation = options.kinds
+    ? null
+    : await getAutoInvestigationForActor(actor, incidentId, { incidentReadable: true }).catch(
+        () => null
+      );
+  if (notes.length === 0 && !autoInvestigation) return null;
 
   const parsed = {
     briefing: notes.find(note => note.kind === 'BRIEFING'),
@@ -331,7 +340,14 @@ export async function getProactiveNotesForActor(
     };
   }
 
-  if (!briefingView && !nudgeView && !draftView && !investigationView && !verificationView)
+  if (
+    !briefingView &&
+    !nudgeView &&
+    !draftView &&
+    !investigationView &&
+    !verificationView &&
+    !autoInvestigation
+  )
     return null;
   return {
     briefing: briefingView,
@@ -339,5 +355,6 @@ export async function getProactiveNotesForActor(
     postmortemDraft: draftView,
     investigation: investigationView,
     verification: verificationView,
+    autoInvestigation,
   };
 }

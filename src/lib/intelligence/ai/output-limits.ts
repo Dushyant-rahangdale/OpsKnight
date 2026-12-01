@@ -14,6 +14,8 @@ export const AI_OUTPUT_TOKENS = {
   'squire.classify': 64,
   'squire.plan': 600,
   'squire.diagnose': 1_200,
+  // The one-call auto-investigation summary: a headline, up to four hypotheses and next checks.
+  'squire.auto-summary': 900,
   // One plain-language sentence or two for each insight of one scope, in a single call.
   'insights.phrasing': 900,
   // Two sentences under an analytics card.

@@ -49,6 +49,8 @@ import { sweepBackgroundTurns } from '../conversations/background';
 import { evaluateMetricTemplate } from '../metric-anomaly/evaluate';
 import { scheduleMetricEvaluationsIfDue } from '../metric-anomaly/service';
 import { evaluateSloPolicy } from '@/lib/slo/burn-alerts/evaluate';
+import { AUTO_INVESTIGATION_BUDGET_MS, runAutoInvestigation } from '../auto-investigation/run';
+import { autoInvestigationPriority, shouldEvaluateIncident } from '../auto-investigation/scan';
 import { scheduleSloEvaluationsIfDue } from '@/lib/slo/burn-alerts/service';
 import { SLO_ALERT_BOUNDS } from '@/lib/slo/burn-alerts/contract';
 import {
@@ -121,7 +123,7 @@ export const DEFAULT_HANDLERS: WorkHandlers = {
     await withDbBudget(settings, async tx => {
       const incident = await tx.incident.findUnique({
         where: { id: item.subjectKey },
-        select: { serviceId: true },
+        select: { serviceId: true, createdAt: true, urgency: true, priority: true },
       });
       if (!incident) return;
       const policy = await resolveEffectivePolicy(incident.serviceId);
@@ -141,7 +143,7 @@ export const DEFAULT_HANDLERS: WorkHandlers = {
       if (outcome !== 'indexed' || !active) return;
       // Correlation and response analysis are chained only when the policy uses them, so installs
       // without rules pay no extra write per incident.
-      const next: Array<{ kind: WorkKind; subjectKey: string }> = [
+      const next: Array<{ kind: WorkKind; subjectKey: string; priority?: number }> = [
         { kind: WORK_KINDS.ANALYZE_INCIDENT, subjectKey: item.subjectKey },
       ];
       if (policy.policyId && policy.definition.correlation.rules.some(rule => rule.enabled)) {
@@ -149,6 +151,14 @@ export const DEFAULT_HANDLERS: WorkHandlers = {
       }
       if (policy.definition.response.enabled) {
         next.push({ kind: WORK_KINDS.ANALYZE_RESPONSE, subjectKey: item.subjectKey });
+      }
+      // Squire auto-investigation starts here, event-driven, once a policy is configured (see scan.ts).
+      if (await shouldEvaluateIncident(incident.createdAt)) {
+        next.push({
+          kind: WORK_KINDS.AUTO_INVESTIGATION,
+          subjectKey: item.subjectKey,
+          priority: autoInvestigationPriority(incident.urgency, incident.priority),
+        });
       }
       await enqueueWorkItems(next, tx);
     });
@@ -240,6 +250,10 @@ export const DEFAULT_HANDLERS: WorkHandlers = {
   [WORK_KINDS.NOISE_SWEEP]: async (item, { settings, signal }) => {
     await runNoiseSweep(item, settings, signal);
   },
+  // Squire auto-investigation (policy, evidence, AI tiers, delivery): one incident per item.
+  [WORK_KINDS.AUTO_INVESTIGATION]: async (item, { settings, signal }) => {
+    await runAutoInvestigation(item, settings, signal);
+  },
 };
 
 const SEMANTIC_SUBJECT = 'pending';
@@ -256,6 +270,10 @@ const KIND_MIN_BUDGET_MS: Partial<Record<WorkKind, number>> = {
   [WORK_KINDS.SQUIRE_PROACTIVE]: 120_000,
   [WORK_KINDS.EVALUATE_METRIC_TEMPLATE]: METRIC_EVALUATION_BUDGET_MS,
   [WORK_KINDS.EVALUATE_SLO_POLICY]: SLO_ALERT_BOUNDS.evaluationBudgetMs,
+  // Evidence reads, then an optional summary and a bounded investigation (which concludes in time).
+  [WORK_KINDS.AUTO_INVESTIGATION]: AUTO_INVESTIGATION_BUDGET_MS,
+  // One catalog read per enabled connection, each bounded by its own timeout.
+  [WORK_KINDS.DISCOVER_TELEMETRY]: 300_000,
 };
 
 export function workBudgetMs(

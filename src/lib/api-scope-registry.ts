@@ -124,6 +124,20 @@ export const API_SCOPE_REGISTRY: Record<ApiScope, ApiScopeDefinition> = {
     'Change safe Runbook settings with revision checks and explicit retention confirmation.',
     { issuableBy: ADMINS, write: true }
   ),
+  [S.AUTO_INVESTIGATION_READ]: def(
+    S.AUTO_INVESTIGATION_READ,
+    'Auto-investigation read',
+    'Intelligence',
+    'Read Squire auto-investigation policies, their history, telemetry bindings, decisions and simulations.',
+    { issuableBy: ADMINS, write: false }
+  ),
+  [S.AUTO_INVESTIGATION_WRITE]: def(
+    S.AUTO_INVESTIGATION_WRITE,
+    'Auto-investigation change',
+    'Intelligence',
+    'Change auto-investigation policies and telemetry bindings with revision checks; every change is audited.',
+    { issuableBy: ADMINS, write: true }
+  ),
 
   [S.RUNBOOK_AGENTS_READ]: def(
     S.RUNBOOK_AGENTS_READ,
@@ -469,26 +483,40 @@ export const API_SCOPE_REGISTRY: Record<ApiScope, ApiScopeDefinition> = {
     { issuableBy: ['ADMIN', 'AUDITOR'] }
   ),
   [S.AUDIT_EXPORT]: def(
-    S.AUDIT_EXPORT, 'Audit evidence export', 'Governance',
+    S.AUDIT_EXPORT,
+    'Audit evidence export',
+    'Governance',
     'Request and download bounded, redacted audit evidence with integrity verification.',
     { issuableBy: ['ADMIN', 'AUDITOR'], write: true }
   ),
   [S.CUSTOM_FIELDS_READ]: def(
-    S.CUSTOM_FIELDS_READ, 'Custom-field definitions', 'Administration',
+    S.CUSTOM_FIELDS_READ,
+    'Custom-field definitions',
+    'Administration',
     'Read administrator-managed incident custom-field definitions and usage counts.',
     { issuableBy: ADMINS }
   ),
   [S.CUSTOM_FIELDS_WRITE]: def(
-    S.CUSTOM_FIELDS_WRITE, 'Custom-field administration', 'Administration',
+    S.CUSTOM_FIELDS_WRITE,
+    'Custom-field administration',
+    'Administration',
     'Create, edit, and safely delete incident custom-field definitions.',
     { issuableBy: ADMINS, write: true }
   ),
-  [S.CHATOPS_READ]: def(S.CHATOPS_READ, 'ChatOps configuration', 'Administration',
+  [S.CHATOPS_READ]: def(
+    S.CHATOPS_READ,
+    'ChatOps configuration',
+    'Administration',
     'Read global incident collaboration triggers, room naming and provider policy.',
-    { issuableBy: ADMINS }),
-  [S.CHATOPS_WRITE]: def(S.CHATOPS_WRITE, 'ChatOps administration', 'Administration',
+    { issuableBy: ADMINS }
+  ),
+  [S.CHATOPS_WRITE]: def(
+    S.CHATOPS_WRITE,
+    'ChatOps administration',
+    'Administration',
     'Change global incident collaboration policy with a revision fence.',
-    { issuableBy: ADMINS, write: true }),
+    { issuableBy: ADMINS, write: true }
+  ),
   [S.REPORTS_READ]: def(
     S.REPORTS_READ,
     'Reports read',

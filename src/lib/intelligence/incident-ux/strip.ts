@@ -279,7 +279,8 @@ export function insightsSections(insights: IncidentInsights): InsightsSectionId[
           proactive.nudge ||
           proactive.postmortemDraft ||
           proactive.investigation ||
-          proactive.verification)
+          proactive.verification ||
+          proactive.autoInvestigation)
       ),
     ],
     ['triage', Boolean(insights.triage?.suggestions.length)],

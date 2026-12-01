@@ -327,7 +327,11 @@ export async function recordAiUsage(
           WHERE day = ${day} AND "userId" = ${person}`);
     }
     if (held)
-      await tx.aiTokenReservation.update({ where: { id: held.id }, data: { settledAt: now } });
+      await tx.aiTokenReservation.update({
+        where: { id: held.id },
+        // A settled hold records what the call actually cost (open holds keep the estimate they reserved).
+        data: { settledAt: now, ...(costMicros !== null ? { costMicros } : {}) },
+      });
   }, BUDGET_TRANSACTION);
 }
 

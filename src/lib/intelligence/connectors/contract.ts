@@ -21,6 +21,9 @@ export const OBSERVABILITY_KINDS = [
   'AZURE_DEVOPS',
   'ARGOCD',
   'BASE14_SCOUT',
+  'NEW_RELIC',
+  'AZURE_MONITOR',
+  'MCP',
 ] as const;
 export type ObservabilityKind = (typeof OBSERVABILITY_KINDS)[number];
 
@@ -38,6 +41,7 @@ export const CONNECTOR_CAPABILITIES = [
   'azurePipelines',
   'deployments',
   'apm',
+  'mcp',
 ] as const;
 export type ConnectorCapability = (typeof CONNECTOR_CAPABILITIES)[number];
 
@@ -50,8 +54,8 @@ export const KIND_CAPABILITIES: Readonly<
   // Grafana is reached through its data-source proxy: a Prometheus or Loki data source.
   GRAFANA: ['metrics', 'logs', 'catalog'],
   DATADOG: ['metrics', 'logs', 'traces'],
-  ELASTIC: ['logs'],
-  CLOUDWATCH: ['metrics', 'logs'],
+  ELASTIC: ['logs', 'traces'],
+  CLOUDWATCH: ['metrics', 'logs', 'traces'],
   SENTRY: ['errors'],
   GITHUB: ['diff'],
   GITLAB: ['diff'],
@@ -61,6 +65,12 @@ export const KIND_CAPABILITIES: Readonly<
   AZURE_DEVOPS: ['diff', 'repository', 'azurePipelines'],
   ARGOCD: ['deployments'],
   BASE14_SCOUT: ['metrics', 'logs', 'traces', 'apm'],
+  // NRQL over NerdGraph: TIMESERIES metrics and Log events.
+  NEW_RELIC: ['metrics', 'logs'],
+  // KQL over Log Analytics: App Insights tables, AzureMetrics and logs.
+  AZURE_MONITOR: ['metrics', 'logs'],
+  // Allowlisted read tools on a remote MCP server (the bridge for vendors without a native adapter).
+  MCP: ['mcp'],
 };
 
 const CAPABILITY_LABELS: Readonly<Record<ConnectorCapability, string>> = {
@@ -76,6 +86,7 @@ const CAPABILITY_LABELS: Readonly<Record<ConnectorCapability, string>> = {
   azurePipelines: 'Azure pipeline runs and failed-job logs',
   deployments: 'application sync, health and deploy history',
   apm: 'service KPIs and topology',
+  mcp: 'allowlisted read tools on an MCP server',
 };
 
 /** "metrics, logs" — what a kind of connection can answer, for the settings page. */
@@ -101,6 +112,9 @@ export const KIND_LABELS: Readonly<Record<ObservabilityKind, string>> = {
   AZURE_DEVOPS: 'Azure DevOps (Repos and Pipelines)',
   ARGOCD: 'Argo CD',
   BASE14_SCOUT: 'base14 Scout',
+  NEW_RELIC: 'New Relic (NerdGraph)',
+  AZURE_MONITOR: 'Azure Monitor (Log Analytics)',
+  MCP: 'MCP server (read-only tools)',
 };
 
 /** The public endpoint used when an administrator leaves the base URL blank. */
@@ -113,6 +127,9 @@ export const KIND_DEFAULT_BASE_URL: Readonly<Partial<Record<ObservabilityKind, s
   GITLAB_CI: 'https://gitlab.com',
   // The discovery service; the organization's Scout API URL is looked up from it.
   BASE14_SCOUT: 'https://api.base14.io',
+  // US region; EU accounts use https://api.eu.newrelic.com.
+  NEW_RELIC: 'https://api.newrelic.com',
+  AZURE_MONITOR: 'https://api.loganalytics.io',
 };
 
 export const CONNECTOR_BOUNDS = {
@@ -209,8 +226,52 @@ export const observabilityConnectionInputSchema = z
       });
     }
     if (
+      value.kind === 'MCP' &&
+      !(value.project ?? '').split(',').some(name => /^[A-Za-z0-9_.-]{1,64}$/.test(name.trim()))
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['project'],
+        message: 'List the read-only tool names Squire may call, separated by commas',
+      });
+    }
+    if (value.kind === 'NEW_RELIC' && !/^\d{1,12}$/.test(value.org ?? '')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['org'],
+        message: 'The numeric New Relic account id is required',
+      });
+    }
+    const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (value.kind === 'AZURE_MONITOR' && !guid.test(value.org ?? '')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['org'],
+        message: 'The Entra ID tenant id is required',
+      });
+    }
+    if (value.kind === 'AZURE_MONITOR' && !guid.test(value.project ?? '')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['project'],
+        message: 'The Log Analytics workspace id is required',
+      });
+    }
+    if (
+      (value.kind === 'NEW_RELIC' || value.kind === 'AZURE_MONITOR') &&
+      value.allowPrivateNetwork
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['allowPrivateNetwork'],
+        message: 'This service is reached at its public endpoint',
+      });
+    }
+    if (
       Boolean(value.secret) !== Boolean(value.secondary) &&
-      (value.kind === 'CLOUDWATCH' || value.kind === 'BASE14_SCOUT')
+      (value.kind === 'CLOUDWATCH' ||
+        value.kind === 'BASE14_SCOUT' ||
+        value.kind === 'AZURE_MONITOR')
     ) {
       ctx.addIssue({
         code: 'custom',

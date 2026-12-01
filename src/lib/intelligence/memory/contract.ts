@@ -75,6 +75,8 @@ export const PROACTIVE_KINDS = [
   'POSTMORTEM_DRAFT',
   'INVESTIGATION',
   'VERIFICATION',
+  // The auto-investigation telemetry evidence pack (auto-investigation/evidence.ts).
+  'EVIDENCE',
 ] as const;
 export type ProactiveKind = (typeof PROACTIVE_KINDS)[number];
 

@@ -12,6 +12,12 @@ import { PROACTIVE_SCAN_SUBJECT, runProactiveJob, scanProactiveWork } from './pr
 import { isVerificationSubject, runVerificationJob } from './proactive-verification';
 import { squireKnowledgeEnabled } from './settings';
 import { KNOWLEDGE_SUBJECT, syncKnowledgePass } from './sync';
+import { scanAutoInvestigations } from '../auto-investigation/scan';
+import { autoInvestigationConfigured } from '../auto-investigation/policy';
+import { discoverBindings } from '../auto-investigation/bindings';
+
+/** Binding suggestions are refreshed this often while auto-investigation is configured. */
+export const TELEMETRY_DISCOVERY_INTERVAL_MS = 24 * 3_600_000;
 
 type Handler = (
   item: ClaimedWorkItem,
@@ -32,6 +38,12 @@ export const SQUIRE_MEMORY_HANDLERS: Partial<Record<WorkKind, Handler>> = {
   },
   [WORK_KINDS.SQUIRE_PROACTIVE_SCAN]: async (_item, { settings }) => {
     await scanProactiveWork(settings);
+    // Auto-investigation's safety net: missed starts, raised urgency or priority, re-assessments.
+    await scanAutoInvestigations(settings);
+  },
+  // Telemetry binding suggestions (alerts and vendor catalogs); suggestions are never applied on their own.
+  [WORK_KINDS.DISCOVER_TELEMETRY]: async () => {
+    if (await autoInvestigationConfigured()) await discoverBindings();
   },
   [WORK_KINDS.SQUIRE_PROACTIVE]: async (item, { settings, signal }) => {
     // Fix checks are scheduled by a person's confirmed resolve or runbook, not by a service opt-in.
@@ -41,12 +53,13 @@ export const SQUIRE_MEMORY_HANDLERS: Partial<Record<WorkKind, Handler>> = {
   },
 };
 
-const schedule = { knowledgeAt: 0, scanAt: 0 };
+const schedule = { knowledgeAt: 0, scanAt: 0, discoveryAt: 0 };
 
 /** Tests only: forget when work was last scheduled. */
 export function resetSquireMemorySchedule(): void {
   schedule.knowledgeAt = 0;
   schedule.scanAt = 0;
+  schedule.discoveryAt = 0;
 }
 
 /**
@@ -82,8 +95,16 @@ export async function scheduleSquireMemoryWork(
       },
       select: { serviceId: true },
     });
-    if (anyOptedIn)
+    if (anyOptedIn || (await autoInvestigationConfigured()))
       due.push({ kind: WORK_KINDS.SQUIRE_PROACTIVE_SCAN, subjectKey: PROACTIVE_SCAN_SUBJECT });
+  }
+  if (
+    handlers[WORK_KINDS.DISCOVER_TELEMETRY] &&
+    now - schedule.discoveryAt >= TELEMETRY_DISCOVERY_INTERVAL_MS
+  ) {
+    schedule.discoveryAt = now;
+    if (await autoInvestigationConfigured())
+      due.push({ kind: WORK_KINDS.DISCOVER_TELEMETRY, subjectKey: 'all' });
   }
   if (due.length) await enqueueWorkItems(due);
 }

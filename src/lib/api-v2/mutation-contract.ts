@@ -792,6 +792,24 @@ export const V2_MUTATION_CONTRACT: Record<string, MutationContract> = {
   'POST /api/v2/business-services/import': supported(
     'dryRun only reads; an apply writes every row, member set and audit with the replay record, or nothing.'
   ),
+  'PUT /api/v2/settings/auto-investigation/policies': natural(
+    'Compare-and-set on expectedRevision in the request: a repeat answers 412 PRECONDITION_FAILED instead of applying twice; every change is audited.'
+  ),
+  'DELETE /api/v2/settings/auto-investigation/policies': natural(
+    'Compare-and-set on expectedRevision in the request: a repeat answers 412 PRECONDITION_FAILED instead of applying twice; every change is audited.'
+  ),
+  'POST /api/v2/settings/auto-investigation/policies/rollback': natural(
+    'Compare-and-set on expectedRevision in the request: a repeat answers 412 PRECONDITION_FAILED instead of applying twice; every change is audited.'
+  ),
+  'POST /api/v2/settings/auto-investigation/simulate': natural(
+    'Read-only: replays recent incidents through a candidate policy and saves nothing.'
+  ),
+  'PUT /api/v2/settings/auto-investigation/bindings': natural(
+    'Compare-and-set on expectedRevision in the request: a repeat answers 412 PRECONDITION_FAILED instead of applying twice; every change is audited.'
+  ),
+  'DELETE /api/v2/settings/auto-investigation/bindings': natural(
+    'Compare-and-set on expectedRevision in the request: a repeat answers 412 PRECONDITION_FAILED instead of applying twice; every change is audited.'
+  ),
   'PUT /api/v2/settings/service-reviews': supported(
     'The settings write and its audit commit with the replay record, so a retry returns the first result.'
   ),
