@@ -146,7 +146,7 @@ export async function performDataCleanup(
 ): Promise<CleanupResult> {
   const startTime = Date.now();
   const { default: prisma } = await import('./prisma');
-  const basePolicy = await getRetentionPolicy();
+  const basePolicy = await getRetentionPolicy({ fresh: !dryRun });
   const policy: RetentionPolicy = policyOverride
     ? { ...basePolicy, ...policyOverride }
     : basePolicy;

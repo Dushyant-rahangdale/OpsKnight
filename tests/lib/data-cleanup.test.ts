@@ -271,6 +271,13 @@ describe('USER legal holds and the audit trail', () => {
     expect(mockPrisma.$queryRaw).toHaveBeenCalled();
   });
 
+  it('reads the retention policy fresh, bypassing the per-process cache, before deleting', async () => {
+    const { getRetentionPolicy } = await import('@/lib/retention-policy');
+    arrange([], [], []);
+    await performDataCleanup(false);
+    expect(getRetentionPolicy).toHaveBeenLastCalledWith({ fresh: true });
+  });
+
   it('refuses to delete when the cleanup lease cannot be read', async () => {
     arrange([{ id: 'a', actorId: 'u-1', entityType: 'USER', entityId: 'u-1' }], [], []);
     mockPrisma.$queryRaw.mockRejectedValueOnce(new Error('connection reset'));
