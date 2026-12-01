@@ -18,6 +18,7 @@ import {
   hasStatusPageAccess,
   isRequestToAppHost,
 } from '@/lib/status-pages/status-auth';
+import { statusRequestHost } from '@/lib/request-host';
 
 const PUBLIC_READ_ONLY_JIRA_CAPABILITY = deriveJiraCapability({
   workspaceState: 'NOT_CONFIGURED',
@@ -44,15 +45,7 @@ export async function renderPublicPostmortem(incidentId: string, slug?: string) 
     const statusCookie = cookieStore.get(STATUS_SESSION_COOKIE_NAME)?.value;
     const headerStore = await headers();
     if (!(await isStatusPageIpAllowed(statusPage.id, headerStore))) notFound();
-    const host =
-      headerStore
-        .get('x-forwarded-host')
-        ?.split(',')
-        .map(s => s.trim())
-        .filter(Boolean)
-        .at(-1) ||
-      headerStore.get('host') ||
-      '';
+    const host = statusRequestHost(headerStore);
     const appUrl = await getAppUrl();
     const isAppHost = isRequestToAppHost(host, appUrl);
 

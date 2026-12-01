@@ -27,6 +27,7 @@ import {
   hasStatusPageAccess,
   isRequestToAppHost,
 } from '@/lib/status-pages/status-auth';
+import { statusRequestHost } from '@/lib/request-host';
 
 /** Verification mails per address per page, and per page overall. Windows are fixed, so they advance. */
 const VERIFICATION_MAILS_PER_ADDRESS = 5;
@@ -147,7 +148,7 @@ export async function subscribeStatusPageRequest(req: NextRequest) {
     if (statusPage.requireAuth) {
       const cookieHeader = req.headers.get('cookie');
       const statusToken = extractStatusSessionToken(cookieHeader);
-      const host = req.headers.get('x-forwarded-host') || req.headers.get('host');
+      const host = statusRequestHost(req.headers);
       const appUrl = await getAppUrl();
       const isAppHost = isRequestToAppHost(host, appUrl);
 

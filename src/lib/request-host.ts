@@ -83,6 +83,24 @@ export function getForwardedRequestHost(req: Request): string {
 }
 
 /**
+ * The host a status-page request was addressed to: the right-most X-Forwarded-Host value,
+ * else Host. One parser for the page, its APIs and subscribe, so a multi-value header cannot
+ * make them disagree about whether the request reached the app host.
+ */
+export function statusRequestHost(headers: Headers): string {
+  return (
+    headers
+      .get('x-forwarded-host')
+      ?.split(',')
+      .map(value => value.trim())
+      .filter(Boolean)
+      .at(-1) ||
+    headers.get('host') ||
+    ''
+  );
+}
+
+/**
  * True only for hostnames that are normally used on a private application
  * network between a reverse proxy and OpsKnight.
  *

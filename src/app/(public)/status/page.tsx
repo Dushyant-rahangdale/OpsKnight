@@ -18,6 +18,7 @@ import {
   isRequestToAppHost,
 } from '@/lib/status-pages/status-auth';
 import { isStatusPageIpAllowed } from '@/lib/status-pages/ip-allow-gate';
+import { statusRequestHost } from '@/lib/request-host';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -32,15 +33,7 @@ async function checkStatusPageAuthorization(
   const statusCookie = cookieStore.get(STATUS_SESSION_COOKIE_NAME)?.value;
   const headerStore = await headers();
   if (!(await isStatusPageIpAllowed(statusPage.id, headerStore))) return false;
-  const host =
-    headerStore
-      .get('x-forwarded-host')
-      ?.split(',')
-      .map(s => s.trim())
-      .filter(Boolean)
-      .at(-1) ||
-    headerStore.get('host') ||
-    '';
+  const host = statusRequestHost(headerStore);
   const appUrl = await getAppUrl();
   const isAppHost = isRequestToAppHost(host, appUrl);
 
@@ -173,15 +166,7 @@ export async function renderPublicStatusPage(slug?: string) {
     const isAuthorized = await checkStatusPageAuthorization(statusPage, slug);
     if (!isAuthorized) {
       const headerStore = await headers();
-      const host =
-        headerStore
-          .get('x-forwarded-host')
-          ?.split(',')
-          .map(s => s.trim())
-          .filter(Boolean)
-          .at(-1) ||
-        headerStore.get('host') ||
-        '';
+      const host = statusRequestHost(headerStore);
       const appUrl = await getAppUrl();
       const isAppHost = isRequestToAppHost(host, appUrl);
       if (isAppHost) {
