@@ -2687,7 +2687,10 @@ export async function calculateSLAMetrics(filters: SLAMetricsFilter = {}): Promi
     serviceSlaTable,
 
     // V2 Additions
-    recurringTitles: recurringTitleCounts.map(t => ({ title: t.title, count: t._count._all })),
+    // Sorted by count, so dropping one-off titles keeps every title that actually recurred.
+    recurringTitles: recurringTitleCounts
+      .filter(t => t._count._all > 1)
+      .map(t => ({ title: t.title, count: t._count._all })),
     eventsPerIncident: totalRecent > 0 ? eventsCount / totalRecent : 0,
     heatmapData,
     heatmapAvailable,

@@ -631,6 +631,29 @@ describe('calculateSLAMetrics trend series', () => {
     ]);
   });
 
+  it('lists only titles that occurred more than once as recurring', async () => {
+    setupBaseMocks({
+      activeIncidents: [],
+      recentIncidents: [],
+      previousIncidents: [],
+      heatmapIncidents: [],
+      escalationEvents: [],
+    });
+    prismaMock.incident.groupBy!.mockReset();
+    prismaMock.incident.groupBy!.mockImplementation(async (args: { by: string[] }) =>
+      args.by[0] === 'title'
+        ? [
+            { title: 'Disk full', _count: { _all: 3 } },
+            { title: 'One-off', _count: { _all: 1 } },
+          ]
+        : []
+    );
+
+    const metrics = await calculateSLAMetrics({ windowDays: 7, userTimeZone: 'UTC' });
+
+    expect(metrics.recurringTitles).toEqual([{ title: 'Disk full', count: 3 }]);
+  });
+
   it('builds daily trend series for multi-day windows with new fields', async () => {
     setupBaseMocks({
       activeIncidents: [],
