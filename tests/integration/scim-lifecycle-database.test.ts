@@ -282,6 +282,20 @@ suite('SCIM PostgreSQL lifecycle certification', () => {
       ReturnType<typeof getControlActor>
     >);
     expect(await revokeScimCredentialAction(`${prefix}-key-0`)).toBeUndefined();
+    // A second revoke keeps the original time and writes no second event.
+    const firstRevocation = await prisma.scimCredential.findUniqueOrThrow({
+      where: { id: `${prefix}-key-0` },
+    });
+    expect(await revokeScimCredentialAction(`${prefix}-key-0`)).toBeUndefined();
+    expect(
+      (await prisma.scimCredential.findUniqueOrThrow({ where: { id: `${prefix}-key-0` } }))
+        .revokedAt
+    ).toEqual(firstRevocation.revokedAt);
+    expect(
+      await prisma.scimEvent.count({
+        where: { action: 'credential.revoked', resourceId: `${prefix}-key-0` },
+      })
+    ).toBe(1);
     expect(
       await scimCredentialPageAction({ connectorId, page: 1, status: 'active' })
     ).toMatchObject({ total: 0, rows: [] });
@@ -970,6 +984,13 @@ suite('SCIM PostgreSQL lifecycle certification', () => {
       ReturnType<typeof getControlActor>
     >);
     expect(await restoreScimIdentityAction({ id: created.id })).toBeUndefined();
+    // Restoring an identity that is already live records nothing more.
+    expect(await restoreScimIdentityAction({ id: created.id })).toBeUndefined();
+    expect(
+      await prisma.scimEvent.count({
+        where: { action: 'user.restoration.approved', resourceId: created.id },
+      })
+    ).toBe(1);
     expect((await call('users', 'PUT', { userName: created.userName }, created.id)).status).toBe(
       200
     );

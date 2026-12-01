@@ -264,10 +264,10 @@ export async function revokeCredential(id: string) {
   if (actor.kind !== 'admin') throw new Error('Administrator sign-in required.');
   await runSerializableTransaction(async tx => {
     await lockControlActor(tx, actor);
-    const credential = await tx.scimCredential.update({
-      where: { id },
-      data: { revokedAt: new Date() },
-    });
+    // Revoking twice must not move the original revocation time or add a second event.
+    const credential = await tx.scimCredential.findUniqueOrThrow({ where: { id } });
+    if (credential.revokedAt) return;
+    await tx.scimCredential.update({ where: { id }, data: { revokedAt: new Date() } });
     await tx.scimEvent.create({
       data: {
         connectorId: credential.connectorId,

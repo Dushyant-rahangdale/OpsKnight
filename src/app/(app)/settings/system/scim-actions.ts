@@ -482,10 +482,10 @@ export async function restoreScimIdentityAction(input: unknown) {
     if (actor.kind !== 'admin') throw new Error('Administrator sign-in required.');
     await runSerializableTransaction(async tx => {
       await lockControlActor(tx, actor);
-      const identity = await tx.scimIdentity.update({
-        where: { userId: id },
-        data: { deletedAt: null },
-      });
+      // Restoring a live identity is a no-op: no approval event for something that was never removed.
+      const identity = await tx.scimIdentity.findUniqueOrThrow({ where: { userId: id } });
+      if (!identity.deletedAt) return;
+      await tx.scimIdentity.update({ where: { userId: id }, data: { deletedAt: null } });
       await tx.scimEvent.create({
         data: {
           connectorId: identity.connectorId,
