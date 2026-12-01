@@ -289,3 +289,11 @@ describe('SCIM protocol helpers', () => {
     expect(groupSchema?.attributes.some(a => a.name === 'members' && a.multiValued)).toBe(true);
   });
 });
+
+describe('SCIM group validation', () => {
+  it('accepts a group name up to 256 characters, as Entra allows', async () => {
+    const { groupSchema } = await import('@/lib/scim/protocol/validation');
+    expect(groupSchema.safeParse({ displayName: 'g'.repeat(256) }).success).toBe(true);
+    expect(groupSchema.safeParse({ displayName: 'g'.repeat(257) }).success).toBe(false);
+  });
+});
