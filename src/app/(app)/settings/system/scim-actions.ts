@@ -328,7 +328,8 @@ async function preview(
       )
     : [];
   const approved = new Set(adoptMemberIds);
-  if (adoptMemberIds.some(id => !candidates.some(member => member.id === id)))
+  const candidateIds = new Set(candidates.map(member => member.id));
+  if (adoptMemberIds.some(id => !candidateIds.has(id)))
     throw new Error(
       'Membership or operational impact changed. Select only eligible legacy members.'
     );
