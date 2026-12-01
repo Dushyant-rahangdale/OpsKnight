@@ -844,7 +844,7 @@ export default async function BusinessServiceOverviewPage({
             >
               <Link href={`/services/graph?focus=bs:${item.id}`}>
                 <Network className="h-4 w-4" aria-hidden />
-                Show on graph
+                <span className="max-sm:sr-only">Show on graph</span>
               </Link>
             </Button>
             <SlaReportMenu
@@ -874,7 +874,7 @@ export default async function BusinessServiceOverviewPage({
         <HealthUnavailable message="Live status could not be loaded. Members, dependencies, status pages and followers below are current; refresh in a moment to try again." />
       )}
 
-      <div className="flex justify-end">
+      <div className="-mb-2 flex justify-end sm:-mb-3">
         <AutoRefresh seconds={60} renderedAt={renderedAt} />
       </div>
       <DetailTabs

@@ -12,7 +12,9 @@ export default function CopyLinkButton({ path, className }: { path: string; clas
       type="button"
       size="sm"
       variant="outline"
-      className={cn('gap-1.5', className)}
+      aria-label="Copy link"
+      title="Copy link"
+      className={cn('px-2.5', className)}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(new URL(path, window.location.origin).toString());
@@ -23,7 +25,6 @@ export default function CopyLinkButton({ path, className }: { path: string; clas
       }}
     >
       <Link2 className="h-4 w-4" aria-hidden />
-      Copy link
     </Button>
   );
 }

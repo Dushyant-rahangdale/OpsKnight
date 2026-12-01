@@ -287,6 +287,13 @@ describe('ListFilterBar', () => {
     expect(push).toHaveBeenCalledWith('/changes?window=24h');
   });
 
+  it('compact drops the title and Apply button but keeps the form and live navigation', () => {
+    render(<ListFilterBar basePath="/changes" label="Filter changes" fields={fields} compact />);
+    expect(screen.getByRole('search', { name: 'Filter changes' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull();
+    expect(screen.queryByText('Filter changes')).toBeNull();
+  });
+
   it('offers Clear filters only when a filter is active', () => {
     const { rerender } = render(
       <ListFilterBar basePath="/alerts" label="f" fields={fields} defaults={{ window: '24h' }} />
