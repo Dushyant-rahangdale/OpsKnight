@@ -600,7 +600,13 @@ export async function revokeMcpAccess(form: FormData) {
       // Personal tokens are turned off in the access policy, not by revoking their internal client.
       requireMcp(input.id !== MCP_PAT_CLIENT_ID, 'MCP_CLIENT_NOT_FOUND', 404);
       const now = new Date();
-      await tx.mcpClient.update({ where: { id: input.id }, data: { revokedAt: now } });
+      // A stale row (the client was already evicted) has nothing left to revoke: refresh the list
+      // instead of failing the action with P2025.
+      const revoked = await tx.mcpClient.updateMany({
+        where: { id: input.id },
+        data: { revokedAt: now },
+      });
+      if (revoked.count === 0) return;
       // "Revoke client and all its grants": make the grants themselves revoked, not only blocked.
       await tx.mcpGrant.updateMany({
         where: { clientId: input.id, revokedAt: null },
