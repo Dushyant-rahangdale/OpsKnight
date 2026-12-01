@@ -65,3 +65,32 @@ describe('validateCustomFieldValue EMAIL', () => {
     expect(Date.now() - started).toBeLessThan(200);
   });
 });
+
+describe('validateCustomFieldValue strict parsing', () => {
+  it('treats a whitespace-only value as empty, so it cannot satisfy a required field', () => {
+    for (const type of ['TEXT', 'NUMBER'] as const) {
+      expect(validateCustomFieldValue({ ...field(type), required: true }, '   ').valid).toBe(false);
+      expect(validateCustomFieldValue(field(type), '   ')).toEqual({ valid: true, normalizedValue: null });
+    }
+  });
+
+  it('accepts plain decimals only for NUMBER', () => {
+    expect(validateCustomFieldValue(field('NUMBER'), ' 12.5 ').normalizedValue).toBe('12.5');
+    expect(validateCustomFieldValue(field('NUMBER'), '-3e2').normalizedValue).toBe('-300');
+    for (const value of ['0x1F', '0b101', '0o17', '1_000', 'Infinity']) {
+      expect(validateCustomFieldValue(field('NUMBER'), value).valid).toBe(false);
+    }
+  });
+
+  it('accepts ISO 8601 dates only, and refuses a day that does not exist', () => {
+    expect(validateCustomFieldValue(field('DATE'), '2026-11-18').normalizedValue).toBe(
+      '2026-11-18T00:00:00.000Z'
+    );
+    expect(validateCustomFieldValue(field('DATE'), '2026-11-18T10:00:00Z').normalizedValue).toBe(
+      '2026-11-18T10:00:00.000Z'
+    );
+    for (const value of ['1', 'Nov 18 2026', '2026-02-30', '18/11/2026']) {
+      expect(validateCustomFieldValue(field('DATE'), value).valid).toBe(false);
+    }
+  });
+});

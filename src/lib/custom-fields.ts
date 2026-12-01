@@ -15,18 +15,32 @@ function isPlausibleEmail(value: string): boolean {
   return dot > at + 1 && dot < value.length - 1;
 }
 
+/** Plain decimal text: digits, sign, point and exponent only (Number() alone also takes 0x1F, 0b1, Infinity). */
+function isDecimalText(value: string): boolean {
+  return !/[^0-9eE+\-.]/.test(value);
+}
+
+/** ISO 8601 date or date-time text; returns the yyyy-mm-dd part and whether a time follows. */
+function isoDateParts(value: string): { day: string; hasTime: boolean } | null {
+  const day = value.slice(0, 10);
+  const rest = value.slice(10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  if (rest === '') return { day, hasTime: false };
+  return rest[0] === 'T' && /^[0-9:.+\-Z]+$/.test(rest.slice(1)) ? { day, hasTime: true } : null;
+}
+
 export function validateCustomFieldValue(
   field: Pick<CustomField, 'name' | 'type' | 'required' | 'options'>,
   value: string | number | boolean | null | undefined
 ): { valid: boolean; error?: string; normalizedValue: string | null } {
-  if (value === null || value === undefined || value === '') {
+  // Whitespace-only counts as empty, so it cannot satisfy a required field.
+  const val = value === null || value === undefined ? '' : String(value).trim();
+  if (val === '') {
     if (field.required) {
       return { valid: false, error: `${field.name} is required.`, normalizedValue: null };
     }
     return { valid: true, normalizedValue: null };
   }
-
-  const val = String(value).trim();
 
   // The value column is btree-indexed, which cannot hold an entry of about 2.7 KB: refuse a long
   // value here with a clear message instead of failing the insert with a 500.
@@ -40,7 +54,8 @@ export function validateCustomFieldValue(
 
   switch (field.type) {
     case 'NUMBER': {
-      const num = Number(val);
+      // Plain decimal only: Number() would also accept hex (0x1F), binary and octal literals.
+      const num = isDecimalText(val) ? Number(val) : NaN;
       if (isNaN(num) || !isFinite(num)) {
         return {
           valid: false,
@@ -62,8 +77,12 @@ export function validateCustomFieldValue(
       return { valid: true, normalizedValue: lower };
     }
     case 'DATE': {
-      const parsed = Date.parse(val);
-      if (isNaN(parsed)) {
+      // ISO 8601 only; Date.parse also takes '1' or 'Nov 18' (server-local) and rolls 2026-02-30 over.
+      const parts = isoDateParts(val);
+      const parsed = parts ? Date.parse(val) : NaN;
+      const dateOnlyRolledOver =
+        !isNaN(parsed) && !parts?.hasTime && new Date(parsed).toISOString().slice(0, 10) !== parts?.day;
+      if (isNaN(parsed) || dateOnlyRolledOver) {
         return {
           valid: false,
           error: `${field.name} must be a valid date.`,
