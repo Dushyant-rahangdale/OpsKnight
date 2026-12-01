@@ -105,12 +105,20 @@ export async function createMaintenanceWindowAction(
 export async function updateMaintenanceWindowAction(
   pathServiceId: string,
   windowId: string,
-  input: MaintenanceWindowPatchInput
+  input: MaintenanceWindowPatchInput,
+  expectedRevision?: number
 ): Promise<MaintenanceActionResult> {
   return run(pathServiceId, 'update', async () => {
     const next = Array.isArray(input?.serviceIds) ? input.serviceIds : [];
     const actorId = await assertCanModifyAll([...(await existingServiceIds(windowId)), ...next]);
-    await updateMaintenanceWindow(windowId, input, { id: actorId, source: 'UI' });
+    // The revision was read with the services authorised above; a change since (another
+    // editor, a service added) fails the write instead of being overwritten.
+    await updateMaintenanceWindow(
+      windowId,
+      input,
+      { id: actorId, source: 'UI' },
+      { ...(Number.isSafeInteger(expectedRevision) ? { expectedRevision } : {}) }
+    );
   });
 }
 

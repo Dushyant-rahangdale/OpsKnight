@@ -1589,6 +1589,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
   });
   const maintenanceWindows: MaintenanceWindowView[] = maintenanceRows.map(w => ({
     id: w.id,
+    revision: w.revision,
     title: w.title,
     description: w.description,
     phase: maintenanceWindowPhase(w, now),
