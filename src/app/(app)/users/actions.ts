@@ -47,7 +47,8 @@ import {
   notificationPreferencesInput,
   prepareNotificationProviderAvailability,
 } from '@/lib/notifications/preferences';
-import { AppError, isAppError } from '@/lib/errors';
+import { AppError, actionErrorMessage, isAppError } from '@/lib/errors';
+import { isPrismaErrorCode } from '@/lib/prisma-errors';
 
 export async function assertUserIsNotSoleOwner(userId: string) {
   const ownedMemberships = await prisma.teamMember.findMany({
@@ -970,6 +971,9 @@ export async function updateUserProfile(
     revalidatePath(`/users/${userId}`);
     return { success: true };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Failed to update user profile.' };
+    // A concurrent edit can claim the email between the check above and this write.
+    if (isPrismaErrorCode(error, 'P2002'))
+      return { error: 'A user with this email address already exists.' };
+    return { error: actionErrorMessage(error, 'Failed to update user profile.') };
   }
 }
