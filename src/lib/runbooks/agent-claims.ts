@@ -36,6 +36,7 @@ import {
   RunbookAgentLeaseTokenMismatchError,
   RunbookAgentNotFoundError,
   RunbookPreExecutionFenceError,
+  RunbookAgentRequestError,
 } from './errors';
 
 const PROXY_DIAGNOSTIC_COOLDOWN_MS = 60_000;
@@ -1226,9 +1227,9 @@ export async function storeAgentArtifact(agentId: string, raw: AgentArtifactInpu
   const input = agentArtifactSchema.parse(raw);
   let content = Buffer.from(input.contentBase64, 'base64');
   if (content.length === 0 || content.length > 10 * 1024 * 1024) {
-    throw new Error('Compressed artifact must be between 1 byte and 10 MiB.');
+    throw new RunbookAgentRequestError('Compressed artifact must be between 1 byte and 10 MiB.');
   }
-  if (sha256(content) !== input.sha256) throw new Error('Artifact checksum does not match.');
+  if (sha256(content) !== input.sha256) throw new RunbookAgentRequestError('Artifact checksum does not match.');
   const sanitized = await sanitizeCompressedArtifact(content);
   content = sanitized.content;
   input.sha256 = sha256(content);
@@ -1310,12 +1311,12 @@ export async function storeAgentArtifact(agentId: string, raw: AgentArtifactInpu
       _sum: { sizeBytes: true },
     });
     if ((attemptArtifacts._count.id ?? 0) >= MAX_ARTIFACTS_PER_ATTEMPT) {
-      throw new Error(
+      throw new RunbookAgentRequestError(
         `Artifact quota exceeded: maximum of ${MAX_ARTIFACTS_PER_ATTEMPT} artifacts allowed per attempt.`
       );
     }
     if ((attemptArtifacts._sum.sizeBytes ?? 0) + content.length > MAX_BYTES_PER_ATTEMPT) {
-      throw new Error('Artifact quota exceeded: maximum of 10 MiB allowed per attempt.');
+      throw new RunbookAgentRequestError('Artifact quota exceeded: maximum of 10 MiB allowed per attempt.');
     }
 
     const executionArtifacts = await tx.runbookArtifact.aggregate({
@@ -1329,7 +1330,7 @@ export async function storeAgentArtifact(agentId: string, raw: AgentArtifactInpu
       _sum: { sizeBytes: true },
     });
     if ((executionArtifacts._sum.sizeBytes ?? 0) + content.length > MAX_BYTES_PER_EXECUTION) {
-      throw new Error('Artifact quota exceeded: maximum of 25 MiB allowed per execution.');
+      throw new RunbookAgentRequestError('Artifact quota exceeded: maximum of 25 MiB allowed per execution.');
     }
 
     return tx.runbookArtifact.create({

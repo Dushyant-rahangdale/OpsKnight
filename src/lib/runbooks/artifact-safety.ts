@@ -1,4 +1,5 @@
 import { promisify } from 'node:util';
+import { RunbookAgentRequestError } from './errors';
 import { gunzip, gzip } from 'node:zlib';
 import { MAX_DECODED_OUTPUT_BYTES, boundOutput } from '../../../agent/src/output-limits';
 import { sanitizeOutputText } from '../../../agent/src/output-safety';
@@ -11,13 +12,13 @@ export async function sanitizeCompressedArtifact(content: Uint8Array) {
   try {
     decoded = await unpack(content, { maxOutputLength: MAX_DECODED_OUTPUT_BYTES });
   } catch {
-    throw new Error('Artifact must be valid gzip with at most 10 MiB of decoded text.');
+    throw new RunbookAgentRequestError('Artifact must be valid gzip with at most 10 MiB of decoded text.');
   }
   let text: string;
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(decoded);
   } catch {
-    throw new Error('Artifact must contain valid UTF-8 text.');
+    throw new RunbookAgentRequestError('Artifact must contain valid UTF-8 text.');
   }
   const sanitized = sanitizeOutputText(text);
   const retained = boundOutput(sanitized, MAX_RETAINED_BYTES);

@@ -134,6 +134,25 @@ describe('Runbook Agent request authentication', () => {
     expect(mocks.findUnique).not.toHaveBeenCalled();
   });
 
+  it('answers unknown, revoked and unenrolled agent IDs identically before the signature check', async () => {
+    const outcomes = [];
+    for (const row of [
+      null,
+      { id: 'agent-1', status: 'REVOKED', publicKey: keys.publicKey },
+      { id: 'agent-1', status: 'ENROLLING', publicKey: null },
+    ]) {
+      mocks.findUnique.mockResolvedValueOnce(row);
+      outcomes.push(
+        await authenticateAgentRequest(signedRequest('{}'), '{}').catch(
+          (error: Error) => `${error.name}: ${error.message}`
+        )
+      );
+    }
+    expect(new Set(outcomes)).toEqual(
+      new Set(['RunbookAgentAuthenticationError: Agent authentication failed.'])
+    );
+  });
+
   it('fails closed on nonce replay and revoked identities', async () => {
     mocks.nonceCreate.mockRejectedValueOnce({ code: 'P2002' });
     await expect(authenticateAgentRequest(signedRequest('{}'), '{}')).rejects.toThrow(
