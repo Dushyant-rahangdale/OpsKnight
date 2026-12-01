@@ -26,7 +26,6 @@ const base = {
   slackChannel: null,
   slackWebhookConfigured: false,
   slackIntegration,
-  webhookIntegrations: [],
   serviceNotifyOnTriggered: true,
   serviceNotifyOnAck: true,
   serviceNotifyOnResolved: true,
@@ -42,9 +41,7 @@ describe('ServiceNotificationSettings', () => {
   });
 
   it('shows a configured Slack webhook as configured and never puts the URL in the form', () => {
-    const { container } = render(
-      <ServiceNotificationSettings {...base} slackWebhookConfigured />
-    );
+    const { container } = render(<ServiceNotificationSettings {...base} slackWebhookConfigured />);
 
     const field = container.querySelector<HTMLInputElement>('input[name="slackWebhookUrl"]');
     expect(field).not.toBeNull();
@@ -61,7 +58,10 @@ describe('ServiceNotificationSettings', () => {
 
   it('warns about stored channels that never send and leaves them out of the saved list', () => {
     const { container } = render(
-      <ServiceNotificationSettings {...base} serviceNotificationChannels={['SLACK', 'EMAIL', 'SMS']} />
+      <ServiceNotificationSettings
+        {...base}
+        serviceNotificationChannels={['SLACK', 'EMAIL', 'SMS']}
+      />
     );
 
     expect(screen.getByText('Some stored channels are never sent')).toBeInTheDocument();

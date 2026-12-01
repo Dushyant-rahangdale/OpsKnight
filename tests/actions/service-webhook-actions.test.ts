@@ -56,7 +56,7 @@ describe('createWebhookIntegration', () => {
         'svc-1',
         form({ name: 'Internal', type: 'GENERIC', url: 'http://tools.example.com/hook' })
       )
-    ).rejects.toThrow("REDIRECT:/services/svc-1/webhooks/new?error=invalid-url");
+    ).rejects.toThrow('REDIRECT:/services/svc-1/webhooks/new?error=invalid-url');
     expect(tx.webhookIntegration.create).not.toHaveBeenCalled();
   });
 
@@ -68,7 +68,7 @@ describe('createWebhookIntegration', () => {
         'svc-1',
         form({ name: 'Internal', type: 'GENERIC', url: 'http://tools.example.com/hook' })
       )
-    ).rejects.toThrow('REDIRECT:/services/svc-1?tab=notifications&saved=1');
+    ).rejects.toThrow('REDIRECT:/services/svc-1?tab=settings&section=webhooks&saved=1');
     expect(tx.webhookIntegration.create).toHaveBeenCalled();
   });
 
@@ -80,7 +80,7 @@ describe('createWebhookIntegration', () => {
         'svc-1',
         form({ name: 'Discord', type: 'DISCORD', url: 'https://discord.com/api/webhooks/1/x' })
       )
-    ).rejects.toThrow('REDIRECT:/services/svc-1?tab=notifications&saved=1');
+    ).rejects.toThrow('REDIRECT:/services/svc-1?tab=settings&section=webhooks&saved=1');
 
     expect(tx.webhookIntegration.create).toHaveBeenCalled();
     expect(tx.service.update).toHaveBeenCalledWith({

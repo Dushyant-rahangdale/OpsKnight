@@ -91,7 +91,7 @@ export async function createWebhookIntegration(serviceId: string, formData: Form
 
   revalidatePath(`/services/${serviceId}`);
   revalidatePath(`/services/${serviceId}/notifications`);
-  redirect(`/services/${serviceId}?tab=notifications&saved=1`);
+  redirect(`/services/${serviceId}?tab=settings&section=webhooks&saved=1`);
 }
 
 export async function updateWebhookIntegration(
@@ -180,7 +180,7 @@ export async function updateWebhookIntegration(
 
   revalidatePath(`/services/${ownedServiceId}`);
   revalidatePath(`/services/${ownedServiceId}/notifications`);
-  redirect(`/services/${ownedServiceId}?tab=notifications&saved=1`);
+  redirect(`/services/${ownedServiceId}?tab=settings&section=webhooks&saved=1`);
 }
 
 export async function deleteWebhookIntegration(integrationId: string, _serviceId: string) {

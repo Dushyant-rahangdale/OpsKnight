@@ -37,7 +37,6 @@ import {
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { SlackLogo, MicrosoftTeamsLogo } from '@/components/common/BrandLogos';
-import AddWebhookDialog from '@/components/service/AddWebhookDialog';
 import { updateServiceNotificationSettings } from '@/app/(app)/services/actions';
 import { InlineNotice } from '@/components/ui/InlineNotice';
 import {
@@ -59,18 +58,10 @@ type ServiceNotificationSettingsProps = {
     workspaceId: string;
     enabled: boolean;
   } | null;
-  webhookIntegrations: Array<{
-    id: string;
-    name: string;
-    type: string;
-    url: string;
-    enabled: boolean;
-  }>;
   serviceNotifyOnTriggered: boolean;
   serviceNotifyOnAck: boolean;
   serviceNotifyOnResolved: boolean;
   serviceNotifyOnSlaBreach: boolean;
-  children?: React.ReactNode;
 };
 
 export default function ServiceNotificationSettings({
@@ -80,12 +71,10 @@ export default function ServiceNotificationSettings({
   slackChannel,
   slackWebhookConfigured,
   slackIntegration,
-  webhookIntegrations,
   serviceNotifyOnTriggered,
   serviceNotifyOnAck,
   serviceNotifyOnResolved,
   serviceNotifyOnSlaBreach,
-  children,
 }: ServiceNotificationSettingsProps) {
   const saveNotificationSettings = updateServiceNotificationSettings.bind(null, serviceId);
   // Link and unlink write immediately and bump the service revision; each follow-up read reports the
@@ -537,9 +526,10 @@ export default function ServiceNotificationSettings({
 
       {ignoredStoredChannels.length > 0 && (
         <InlineNotice tone="warning" title="Some stored channels are never sent">
-          This service still lists {ignoredStoredChannels.join(', ')}. Service-level channels support
-          Slack, Teams and webhooks only, so these send nothing. Saving this form removes them; use
-          escalation policies or user notification preferences for email, SMS, push and WhatsApp.
+          This service still lists {ignoredStoredChannels.join(', ')}. Service-level channels
+          support Slack, Teams and webhooks only, so these send nothing. Saving this form removes
+          them; use escalation policies or user notification preferences for email, SMS, push and
+          WhatsApp.
         </InlineNotice>
       )}
 
@@ -553,7 +543,9 @@ export default function ServiceNotificationSettings({
           const removesSlack =
             serviceNotificationChannels.includes('SLACK') &&
             !channels.includes('SLACK') &&
-            Boolean(slackWebhookConfigured || slackChannel || existingSlackDests.some(d => d.enabled));
+            Boolean(
+              slackWebhookConfigured || slackChannel || existingSlackDests.some(d => d.enabled)
+            );
           if (removesSlack && !slackRemovalConfirmed.current) {
             e.preventDefault();
             setConfirmSlackRemoval(true);
@@ -584,9 +576,7 @@ export default function ServiceNotificationSettings({
           style={{ opacity: 0, height: 1, position: 'absolute' }}
           tabIndex={-1}
           required={
-            channels.includes('SLACK') &&
-            existingSlackDests.length === 0 &&
-            !slackWebhookConfigured
+            channels.includes('SLACK') && existingSlackDests.length === 0 && !slackWebhookConfigured
           }
           value={
             channels.includes('SLACK')
@@ -608,7 +598,7 @@ export default function ServiceNotificationSettings({
                 <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary shrink-0 border border-primary/20">
                   <BellRing className="h-3.5 w-3.5" />
                 </div>
-                <span>1. Incident Event Triggers</span>
+                <span>Incident event triggers</span>
               </CardTitle>
               <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border/60">
                 {
@@ -771,10 +761,7 @@ export default function ServiceNotificationSettings({
                 <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary shrink-0 border border-primary/20">
                   <MessageSquare className="h-3.5 w-3.5" />
                 </div>
-                <div>
-                  <span className="text-muted-foreground font-mono mr-1 text-[11px]">2.</span>
-                  <span>Team Chat Channels</span>
-                </div>
+                <span>Team chat channels</span>
               </CardTitle>
               <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border/60">
                 {channels.length} channel type{channels.length === 1 ? '' : 's'} enabled
@@ -1526,7 +1513,7 @@ export default function ServiceNotificationSettings({
 
             <div className="pt-2 flex justify-end border-t border-border/60">
               <Button type="submit" size="sm" className="text-xs h-8">
-                Save Notification Channels & Triggers
+                Save notifications
               </Button>
             </div>
           </CardContent>
@@ -1548,84 +1535,6 @@ export default function ServiceNotificationSettings({
           slackRemovalConfirmed.current = false;
         }}
       />
-
-      {/* CARD 3 (Children, e.g. ChatOpsWarRoomSettings) */}
-      {children}
-
-      {/* CARD 4: Outbound Webhook Integrations */}
-      <Card className="rounded-xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/60 backdrop-blur-xs shadow-2xs">
-        <CardHeader className="py-2.5 px-3.5 border-b border-border/60 bg-muted/20 dark:bg-muted/10">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div>
-              <CardTitle className="text-xs font-bold flex items-center gap-2">
-                <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary shrink-0 border border-primary/20">
-                  <Webhook className="h-3.5 w-3.5" />
-                </div>
-                <div>
-                  <span className="text-muted-foreground font-mono mr-1 text-[11px]">4.</span>
-                  <span>Outbound Webhook Integrations</span>
-                </div>
-              </CardTitle>
-              <CardDescription className="text-[11px] text-muted-foreground mt-0.5">
-                Deliver real-time incident JSON payloads to custom HTTP endpoints, automation
-                workflows, or internal systems.
-              </CardDescription>
-            </div>
-            <AddWebhookDialog serviceId={serviceId} />
-          </div>
-        </CardHeader>
-        <CardContent className="p-3 sm:p-3.5">
-          {webhookIntegrations.length === 0 ? (
-            <div className="text-xs text-muted-foreground italic text-center py-4 border border-dashed border-border/80 rounded-lg bg-muted/10">
-              No webhook integrations configured for this service yet.
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {webhookIntegrations.map(webhook => (
-                <div
-                  key={webhook.id}
-                  className={cn(
-                    'flex flex-col sm:flex-row sm:items-center justify-between p-2.5 px-3 rounded-lg border gap-2 transition-colors',
-                    webhook.enabled
-                      ? 'bg-card border-border/80 hover:bg-muted/20'
-                      : 'bg-muted/20 border-border/50 opacity-75'
-                  )}
-                >
-                  <div className="min-w-0">
-                    <div className="font-semibold text-xs text-foreground flex items-center gap-2">
-                      <span>{webhook.name}</span>
-                      <span className="text-[9px] font-mono font-medium text-muted-foreground px-1.5 py-0.2 bg-muted rounded border border-border/60">
-                        {webhook.type}
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-muted-foreground font-mono mt-0.5 truncate max-w-xl">
-                      {webhook.url}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2.5 shrink-0">
-                    <span
-                      className={cn(
-                        'text-[10px] font-semibold px-2 py-0.5 rounded-full border',
-                        webhook.enabled
-                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
-                          : 'bg-muted text-muted-foreground border-border'
-                      )}
-                    >
-                      {webhook.enabled ? 'Enabled' : 'Disabled'}
-                    </span>
-                    <Link
-                      href={`/services/${serviceId}/webhooks/${webhook.id}/edit`}
-                      className="text-xs font-semibold text-primary hover:underline"
-                    >
-                      Edit
-                    </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
     </div>
   );
 }

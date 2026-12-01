@@ -103,7 +103,16 @@ match operator expectations.
 
 ## Configure general settings
 
-Open the service and select **Settings**. Configure:
+Open the service and select the **Settings** tab. The menu on the left groups
+every service setting into sections: **General** and **Access & visibility**,
+**Escalation & on-call** and **SLA & response policy**, **Notifications** and
+**War room & ChatOps**, **Ingest integrations**, **Outbound webhooks** and
+**Jira**, then **Danger zone**. A dot marks a section that needs attention, such
+as a service with no escalation policy or no alert source; the Settings tab
+shows how many. People who can view the service but not manage it see General,
+escalation and integrations read-only and a note on the other sections.
+
+In **General**, configure:
 
 - canonical name and description;
 - owning team;
@@ -144,7 +153,7 @@ rewrite existing incident visibility.
 
 ## Attach and test escalation
 
-The **Escalation Policy** tab shows the attached policy and ordered steps. An
+**Settings → Escalation & on-call** shows the attached policy and ordered steps. An
 unattached service can still receive incidents, but it has no automated policy
 route from this service configuration.
 
@@ -162,9 +171,9 @@ Do not infer successful paging from the policy preview alone.
 
 ## Configure inbound integrations
 
-Open **Integrations** and add the provider used by the monitoring source. Each
-integration belongs to one service and gets a random routing key. CloudWatch
-also requires the exact SNS topic ARN during creation.
+Open **Settings → Ingest integrations** and add the provider used by the
+monitoring source. Each integration belongs to one service and gets a random
+routing key. CloudWatch also requires the exact SNS topic ARN during creation.
 
 The integration card exposes the endpoint required for its type, enable/disable
 state, and—only to authorized service managers—connection credentials. Follow
@@ -205,8 +214,8 @@ succeeds.
 
 ## Configure service notifications
 
-Service notifications are separate from escalation paging. In **Notifications**
-select the configured destinations/channels and choose lifecycle events:
+Service notifications are separate from escalation paging. In **Settings →
+Notifications** select the configured destinations/channels and choose lifecycle events:
 
 - incident triggered;
 - incident acknowledged;
@@ -231,7 +240,7 @@ policies or user notification preferences for email, SMS, push and WhatsApp: the
 UI, the v2 API (`PATCH /api/v2/services/{id}/notification-settings`) and MCP
 refuse to save those four channels, because a service notification never sends
 them. A service that still lists one from before is read as stored, sends nothing
-to it (the dispatcher logs one warning), shows a notice on the Notifications tab,
+to it (the dispatcher logs one warning), shows a notice in **Settings → Notifications**,
 and drops the value the next time the form is saved. Over the API, remove a
 legacy value from the list before sending it back.
 
@@ -264,7 +273,7 @@ and ChatOps unless duplicate communication is intentional.
 
 ## Configure ChatOps and war rooms
 
-Service ChatOps policy can inherit the workspace policy, use Slack, Microsoft
+In **Settings → War room & ChatOps**, the service ChatOps policy can inherit the workspace policy, use Slack, Microsoft
 Teams, both providers, or disable war rooms for this service. It can also
 control automatic room creation.
 
@@ -288,7 +297,7 @@ for permissions and troubleshooting.
 
 ## Configure Jira mapping
 
-When Jira is connected, the service mapping defines:
+When Jira is connected, **Settings → Jira** defines the service mapping:
 
 - project key;
 - incident issue type;

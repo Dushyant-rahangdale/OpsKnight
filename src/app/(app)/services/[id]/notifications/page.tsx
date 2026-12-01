@@ -12,7 +12,8 @@ export default async function ServiceNotificationsRedirectPage({
   const { id } = await params;
   const resolvedSearchParams = await searchParams;
   const queryString = new URLSearchParams();
-  queryString.set('tab', 'notifications');
+  queryString.set('tab', 'settings');
+  queryString.set('section', 'notifications');
   if (resolvedSearchParams?.saved) queryString.set('saved', resolvedSearchParams.saved);
   if (resolvedSearchParams?.error) queryString.set('error', resolvedSearchParams.error);
 

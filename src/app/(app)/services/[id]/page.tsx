@@ -13,7 +13,16 @@ type ClassificationPolicyWithRules = Prisma.IncidentClassificationPolicyGetPaylo
   include: { rules: true };
 }>;
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
+import {
+  LEGACY_TAB_SECTIONS,
+  parseServiceSettingsSection,
+  serviceSettingsHref,
+  type ServiceSettingsSection,
+} from '@/components/service/settings/sections';
+import { ServiceSettingsNav } from '@/components/service/settings/ServiceSettingsNav';
+import { SettingsSection } from '@/components/settings/layout/SettingsSection';
+import ServiceOutboundWebhooks from '@/components/service/ServiceOutboundWebhooks';
 import {
   assertCanModifyService,
   assertCanViewService,
@@ -27,10 +36,7 @@ import { parsePageParam, calculatePaginationBounds } from '@/lib/pagination-pars
 import { logger } from '@/lib/logger';
 import { resolveIntegrationKeysForDisplay } from '@/lib/integrations/display-key';
 import { getAppUrl } from '@/lib/app-url';
-import {
-  isDispatchableServiceChannel,
-  SERVICE_CHANNEL_UNSUPPORTED_MESSAGE,
-} from '@/lib/service-notification-settings';
+import { SERVICE_CHANNEL_UNSUPPORTED_MESSAGE } from '@/lib/service-notification-settings';
 import {
   getWebhookUrl,
   INTEGRATION_KEY_HEADER,
@@ -38,13 +44,7 @@ import {
 } from '@/lib/integrations/ingest-url';
 
 // UI Components
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from '@/components/ui/shadcn/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/shadcn/card';
 import { Button } from '@/components/ui/shadcn/button';
 import { Badge } from '@/components/ui/shadcn/badge';
 import DetailHeroBanner from '@/components/ui/DetailHeroBanner';
@@ -78,22 +78,19 @@ import {
   XCircle,
   Globe,
   ShieldCheck,
-  ShieldAlert,
   Flame,
   Zap,
   Users,
   Activity,
   Clock,
-  Settings,
   ExternalLink,
-  Plus,
   Server,
   Key,
   Terminal,
   Webhook,
-  Bell,
   ChevronDown,
   Wrench,
+  Plug,
 } from 'lucide-react';
 
 // Custom Components
@@ -144,6 +141,7 @@ type ServiceDetailPageProps = {
   searchParams?: Promise<{
     page?: string;
     tab?: string;
+    section?: string;
     error?: string;
     saved?: string;
     rulesAfter?: string;
@@ -166,7 +164,21 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
   const rulesAfter = resolvedSearchParams?.rulesAfter?.slice(0, 512);
   const catalogQuery = (resolvedSearchParams?.ruleCatalog ?? '').slice(0, 100);
   const targetQuery = (resolvedSearchParams?.ruleTargets ?? '').slice(0, 100);
+  // Escalation, Integrations and Notifications were tabs; their links and action redirects now open the
+  // matching settings section, keeping ?saved / ?error so the toast and notices still show.
+  const legacySection = LEGACY_TAB_SECTIONS[resolvedSearchParams?.tab ?? ''];
+  if (legacySection) {
+    const next = new URLSearchParams();
+    for (const [key, value] of Object.entries(resolvedSearchParams ?? {})) {
+      if (typeof value === 'string' && key !== 'tab' && key !== 'section') next.set(key, value);
+    }
+    redirect(`${serviceSettingsHref(id, legacySection)}${next.size ? `&${next}` : ''}`);
+  }
   const activeTab = resolvedSearchParams?.tab || 'incidents';
+  const settingsSection = parseServiceSettingsSection(resolvedSearchParams?.section);
+  // Settings data loads only for the section on screen.
+  const showsSection = (...sections: ServiceSettingsSection[]) =>
+    activeTab === 'settings' && sections.includes(settingsSection);
   const errorCode = resolvedSearchParams?.error;
   const isSaved = resolvedSearchParams?.saved === '1';
 
@@ -200,11 +212,12 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
   const slaWindowDays = 30;
   const now = new Date();
   const thirtyDaysAgo = new Date(now.getTime() - slaWindowDays * 24 * 60 * 60 * 1000);
-  const integrationPolicyScopeKeys = canManageResponsePolicy
-    ? await prisma.integration
-        .findMany({ where: { serviceId: id }, select: { id: true } })
-        .then(rows => rows.map(row => `integration:${row.id}`))
-    : [];
+  const integrationPolicyScopeKeys =
+    canManageResponsePolicy && showsSection('integrations')
+      ? await prisma.integration
+          .findMany({ where: { serviceId: id }, select: { id: true } })
+          .then(rows => rows.map(row => `integration:${row.id}`))
+      : [];
 
   const totalIncidentCount = await prisma.incident.count({
     where: { AND: [incidentAccess, { serviceId: id }] },
@@ -295,56 +308,66 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
       includeActiveIncidents: true,
     }),
     calculateActorMultiServiceUptime(actor, [id], thirtyDaysAgo, now),
-    canManageService ? prisma.team.findMany({ orderBy: { name: 'asc' } }) : Promise.resolve([]),
-    canManageService
+    canManageService && showsSection('general')
+      ? prisma.team.findMany({ orderBy: { name: 'asc' } })
+      : Promise.resolve([]),
+    canManageService && showsSection('general')
       ? prisma.escalationPolicy.findMany({
           where: { archivedAt: null },
           select: { id: true, name: true, description: true },
           orderBy: { name: 'asc' },
         })
       : Promise.resolve([]),
-    canManageService
+    canManageService && showsSection('notifications', 'war-room')
       ? prisma.slackIntegration.findFirst({
           where: { enabled: true, services: { none: {} } },
           select: { id: true, workspaceName: true, workspaceId: true, enabled: true },
           orderBy: { updatedAt: 'desc' },
         })
       : Promise.resolve(null),
-    canManageService
+    showsSection('jira')
       ? prisma.jiraConfig.findUnique({
           where: { id: 'default' },
           select: { enabled: true },
         })
       : Promise.resolve(null),
-    canManageService
+    canManageService && showsSection('war-room')
       ? prisma.chatOpsConfig.findUnique({
           where: { id: 'default' },
           select: { enabled: true },
         })
       : Promise.resolve(null),
-    canManageService ? getGlobalWarRoomPolicy() : Promise.resolve(null),
-    canManageService ? getServiceWarRoomPolicy(id) : Promise.resolve(null),
-    canManageService
+    canManageService && showsSection('war-room') ? getGlobalWarRoomPolicy() : Promise.resolve(null),
+    canManageService && showsSection('war-room')
+      ? getServiceWarRoomPolicy(id)
+      : Promise.resolve(null),
+    canManageService && showsSection('war-room')
       ? prisma.microsoftTeamsDestination.findFirst({
           where: { serviceId: id, enabled: true, warRoomEnabled: true },
           select: { id: true, teamName: true, channelName: true },
         })
       : Promise.resolve(null),
-    prisma.incidentSlaPolicy.findFirst({
-      where: { scopeKey: `service:${id}`, sealedAt: { not: null } },
-      orderBy: { version: 'desc' },
-      include: { rules: true },
-    }),
-    prisma.incidentSlaPolicy.findFirst({
-      where: { scopeKey: 'workspace', sealedAt: { not: null } },
-      orderBy: { version: 'desc' },
-      include: { rules: true },
-    }),
-    prisma.incidentClassificationPolicy.findFirst({
-      where: { scopeKey: `service:${id}`, sealedAt: { not: null } },
-      orderBy: { version: 'desc' },
-      include: { rules: true },
-    }),
+    showsSection('response')
+      ? prisma.incidentSlaPolicy.findFirst({
+          where: { scopeKey: `service:${id}`, sealedAt: { not: null } },
+          orderBy: { version: 'desc' },
+          include: { rules: true },
+        })
+      : Promise.resolve(null),
+    showsSection('response')
+      ? prisma.incidentSlaPolicy.findFirst({
+          where: { scopeKey: 'workspace', sealedAt: { not: null } },
+          orderBy: { version: 'desc' },
+          include: { rules: true },
+        })
+      : Promise.resolve(null),
+    showsSection('response')
+      ? prisma.incidentClassificationPolicy.findFirst({
+          where: { scopeKey: `service:${id}`, sealedAt: { not: null } },
+          orderBy: { version: 'desc' },
+          include: { rules: true },
+        })
+      : Promise.resolve(null),
     canManageResponsePolicy && integrationPolicyScopeKeys.length > 0
       ? prisma.incidentClassificationPolicy.findMany({
           where: { scopeKey: { in: integrationPolicyScopeKeys }, sealedAt: { not: null } },
@@ -353,7 +376,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
           include: { rules: true },
         })
       : Promise.resolve([] as ClassificationPolicyWithRules[]),
-    canManageResponsePolicy
+    canManageResponsePolicy && showsSection('response')
       ? prisma.responseSupportHoursPolicy.findFirst({
           where: { scopeKey: `service:${id}`, sealedAt: { not: null } },
           orderBy: { version: 'desc' },
@@ -433,7 +456,8 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
   // Only people who can edit the service see (and need) the directory; the picker searches the rest.
   const autoAddSelect = { id: true, name: true, email: true } as const;
   // Previously saved machine identities (or deactivated users) are neither shown nor kept selected.
-  const autoAddSelected = canManageService
+  const loadAutoAdd = canManageService && showsSection('war-room');
+  const autoAddSelected = loadAutoAdd
     ? await prisma.user.findMany({
         where: {
           id: { in: service.warRoomAutoAddUserIds ?? [] },
@@ -443,7 +467,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
         select: autoAddSelect,
       })
     : [];
-  const autoAddPeople = canManageService
+  const autoAddPeople = loadAutoAdd
     ? [
         ...autoAddSelected,
         ...(await prisma.user.findMany({
@@ -681,108 +705,105 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
     </div>
   );
 
-  // --- TAB 2: ESCALATION POLICY CONTENT ---
+  // --- SETTINGS: ESCALATION & ON-CALL ---
   const escalationContent = (
-    <div className="space-y-5">
-      {service.policy ? (
-        <Card className="border-border shadow-2xs">
-          <CardHeader className="border-b bg-muted/20 pb-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <CardTitle className="text-base font-bold flex items-center gap-2">
-                  <ShieldAlert className="h-4 w-4 text-primary" />
-                  <span>{service.policy.name}</span>
-                </CardTitle>
-                <CardDescription className="text-xs mt-1">
-                  {service.policy.description ||
-                    'Alert notifications page through configured steps sequentially.'}
-                </CardDescription>
-              </div>
-              <Button asChild variant="outline" size="sm" className="text-xs gap-1.5 h-8">
-                <Link href={`/policies/${service.policy.id}`}>
-                  <span>View Full Policy</span>
-                  <ExternalLink className="h-3 w-3" />
-                </Link>
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="p-5 space-y-4">
-            <div className="space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Escalation Step Order ({service.policy.steps?.length || 0} Steps)
-              </h4>
-              <div className="divide-y divide-border rounded-xl border border-border overflow-hidden">
-                {service.policy.steps?.map((step, idx: number) => (
-                  <div
-                    key={step.id}
-                    className="p-3.5 flex items-center justify-between gap-4 text-xs hover:bg-muted/20 transition-colors"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-primary font-bold text-[11px]">
-                        {idx + 1}
-                      </span>
-                      <div>
-                        <p className="font-semibold text-foreground">
-                          {step.targetUser?.name ||
-                            step.targetTeam?.name ||
-                            step.targetSchedule?.name ||
-                            'Unassigned Step Target'}
-                        </p>
-                        <p className="text-[11px] text-muted-foreground">
-                          Target:{' '}
-                          {step.targetUser
-                            ? 'User'
-                            : step.targetTeam
-                              ? 'Team'
-                              : step.targetSchedule
-                                ? 'On-Call Schedule'
-                                : 'None'}
-                        </p>
-                      </div>
-                    </div>
-                    <Badge variant="outline" className="text-[10px] font-mono">
-                      <Clock className="h-3 w-3 mr-1" />+{step.delayMinutes}m Delay
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      ) : (
-        <EmptyState
-          icon={<ShieldAlert className="h-8 w-8 text-amber-500" />}
-          title="No escalation policy attached"
-          description="Attach an escalation policy so incoming alerts automatically notify on-call responders in step order."
-          action={
-            <Button asChild size="sm" className="text-xs">
-              <Link href="?tab=settings">Configure Policy in Settings</Link>
+    <SettingsSection
+      title="Escalation & on-call"
+      description="Who is paged when this service has an incident, and in what order."
+      action={
+        <>
+          {service.policy && (
+            <Button asChild variant="outline" size="sm" className="gap-1.5">
+              <Link href={`/policies/${service.policy.id}`}>
+                Open policy
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
             </Button>
-          }
-        />
+          )}
+          {canManageService && (
+            <Button asChild size="sm" variant={service.policy ? 'ghost' : 'default'}>
+              <Link href={serviceSettingsHref(id, 'general')} scroll={false}>
+                {service.policy ? 'Change policy' : 'Attach a policy'}
+              </Link>
+            </Button>
+          )}
+        </>
+      }
+      contentClassName="py-4"
+    >
+      {service.policy ? (
+        <div className="space-y-3">
+          <div>
+            <p className="text-sm font-medium text-foreground">{service.policy.name}</p>
+            {service.policy.description && (
+              <p className="text-sm text-muted-foreground">{service.policy.description}</p>
+            )}
+          </div>
+          <ol
+            aria-label="Escalation steps"
+            className="divide-y divide-border rounded-md border border-border"
+          >
+            {service.policy.steps?.map((step, idx: number) => (
+              <li key={step.id} className="flex items-center justify-between gap-4 px-3 py-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                    {idx + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {step.targetUser?.name ||
+                        step.targetTeam?.name ||
+                        step.targetSchedule?.name ||
+                        'No target'}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {step.targetUser
+                        ? 'Person'
+                        : step.targetTeam
+                          ? 'Team'
+                          : step.targetSchedule
+                            ? 'On-call schedule'
+                            : 'Nobody is paged at this step'}
+                    </p>
+                  </div>
+                </div>
+                <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                  {step.delayMinutes === 0 ? 'No delay' : `${step.delayMinutes} min delay`}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : (
+        <InlineNotice tone="warning" title="No escalation policy">
+          Incidents on {service.name} page nobody. Attach a policy so alerts reach on-call
+          responders in step order.
+        </InlineNotice>
       )}
-    </div>
+    </SettingsSection>
   );
 
   // Keys are stored encrypted; senders need the plaintext. Only managers ever see them.
-  const integrationDisplayKeys = canManageService
-    ? await resolveIntegrationKeysForDisplay(service.integrations ?? [])
-    : new Map<string, string | null>();
+  const integrationDisplayKeys =
+    canManageService && showsSection('integrations')
+      ? await resolveIntegrationKeysForDisplay(service.integrations ?? [])
+      : new Map<string, string | null>();
 
-  // --- TAB 3: INTEGRATIONS & WEBHOOKS CONTENT ---
+  // --- SETTINGS: INGEST INTEGRATIONS ---
   const integrationsContent = (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <div>
-          <h3 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-2">
-            <Zap className="h-4 w-4 text-primary" />
-            Configured Ingest Integrations ({service.integrations?.length || 0})
-          </h3>
-          <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5">
-            Connect your monitoring tools, APM providers, and alert sources to trigger incidents
-            automatically.
-          </p>
-        </div>
+      <div className="space-y-1">
+        <h2 className="text-base font-semibold tracking-tight text-foreground">
+          Ingest integrations
+          <span className="ml-2 text-sm font-normal text-muted-foreground">
+            {service.integrations?.length || 0}
+          </span>
+        </h2>
+        <p className="max-w-3xl text-sm text-muted-foreground">
+          Monitoring tools, APM providers and other alert sources that open incidents on this
+          service.
+        </p>
       </div>
 
       {service.integrations && service.integrations.length > 0 ? (
@@ -1002,8 +1023,9 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                                 className="font-mono text-[11px] bg-muted/40 h-7 text-ellipsis"
                               />
                               <p className="text-[10.5px] text-muted-foreground leading-tight">
-                                A header keeps the key out of proxy access logs and the sender&apos;s
-                                own history. <code>Authorization: Bearer</code> works too.
+                                A header keeps the key out of proxy access logs and the
+                                sender&apos;s own history. <code>Authorization: Bearer</code> works
+                                too.
                               </p>
                             </div>
                             <details className="group rounded-lg border border-border/70 bg-card overflow-hidden">
@@ -1048,7 +1070,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                     ) : null}
                   </div>
                   {canManageResponsePolicy && (
-                    <details className="border-t border-border/70 pt-2 text-xs">
+                    <details className="group border-t border-border/70 pt-2 text-xs">
                       <summary className="cursor-pointer text-[11px] font-semibold text-muted-foreground hover:text-foreground flex items-center justify-between select-none">
                         <span>Classification overrides</span>
                         <ChevronDown className="h-3 w-3 text-muted-foreground transition-transform group-open:rotate-180" />
@@ -1105,37 +1127,29 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
         />
       )}
 
-      {/* Add New Integration Grid */}
       {canManageService && (
-        <Card className="border-border shadow-2xs">
-          <CardHeader className="px-3.5 py-2.5 border-b bg-muted/20">
-            <CardTitle className="text-xs sm:text-sm font-bold flex items-center gap-2">
-              <Plus className="h-4 w-4 text-primary" />
-              Add Monitoring Integration
-            </CardTitle>
-            <CardDescription className="text-[11px]">
-              Choose a provider to generate a unique webhook endpoint for this service.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-3 sm:p-4">
-            <AddIntegrationGrid serviceId={id} />
-          </CardContent>
-        </Card>
+        <SettingsSection
+          title="Add an alert source"
+          description="Pick a provider to get a webhook endpoint and key for this service."
+          contentClassName="py-4"
+        >
+          <AddIntegrationGrid serviceId={id} />
+        </SettingsSection>
       )}
     </div>
   );
 
-  // Count of configured notification channels / webhooks
-  const activeNotificationDestinationsCount =
-    ((service.serviceNotificationChannels as string[] | undefined)?.filter(
-      isDispatchableServiceChannel
-    ).length || 0) +
-    (service.webhookIntegrations?.filter((w: WebhookIntegration) => w.enabled)?.length || 0);
+  // Sections only service managers may open; others see why instead of a blank form.
+  const managersOnly = (title: string, what: string) => (
+    <SettingsSection title={title} contentClassName="py-4">
+      <InlineNotice tone="info" title="Managed by the service owners">
+        Only people who can manage {service.name} can view or change {what}.
+      </InlineNotice>
+    </SettingsSection>
+  );
 
-  // --- TAB 4: NOTIFICATIONS CONTENT ---
-  const notificationsContent = (
-    <div className="space-y-3.5">
-      {isSaved && <ServiceSettingsFlashToast serviceId={id} />}
+  const notificationErrors = (
+    <>
       {errorCode === 'stale-settings' && (
         <InlineNotice tone="warning" title="Notification settings changed">
           Someone else changed these settings; reload. The form below now shows the current settings
@@ -1158,54 +1172,134 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
           Use an incoming-webhook URL from Slack (https://hooks.slack.com/...). Nothing was saved.
         </InlineNotice>
       )}
+    </>
+  );
 
-      {canManageService ? (
-        <ServiceNotificationSettings
-          // A new revision (after a save, or a refused stale save) remounts the form with fresh values.
-          key={`${id}:${service.revision}`}
-          serviceId={id}
-          revision={service.revision}
-          serviceNotificationChannels={service.serviceNotificationChannels || []}
-          slackChannel={service.slackChannel || null}
-          slackWebhookConfigured={Boolean(service.slackWebhookUrl?.trim())}
-          slackIntegration={globalSlackIntegration}
-          webhookIntegrations={(service.webhookIntegrations || []).map((w: WebhookIntegration) => ({
-            id: w.id,
-            name: w.name,
-            type: w.type,
-            url: w.url || '',
-            enabled: w.enabled,
-          }))}
-          serviceNotifyOnTriggered={service.serviceNotifyOnTriggered ?? true}
-          serviceNotifyOnAck={service.serviceNotifyOnAck ?? true}
-          serviceNotifyOnResolved={service.serviceNotifyOnResolved ?? true}
-          serviceNotifyOnSlaBreach={service.serviceNotifyOnSlaBreach ?? false}
-        >
-          <ChatOpsWarRoomSettings
+  const renderSettingsSection = (section: ServiceSettingsSection) => {
+    switch (section) {
+      case 'general':
+        return canManageService ? (
+          <>
+            {errorCode === 'duplicate-service' && (
+              <InlineNotice tone="error" title="Duplicate service">
+                A service with this name already exists. Please choose a unique name.
+              </InlineNotice>
+            )}
+            <ServiceGeneralSettings
+              key={`general-${id}`}
+              service={{
+                id: service.id,
+                name: service.name,
+                description: service.description,
+                region: service.region,
+                slaTier: service.slaTier,
+                teamId: service.teamId,
+                escalationPolicyId: service.escalationPolicyId,
+              }}
+              teams={teams}
+              policies={policies}
+              canManageService={canManageService}
+              action={boundUpdateService}
+            />
+          </>
+        ) : (
+          <SettingsSection title="General" contentClassName="py-2">
+            <dl className="divide-y divide-border text-sm">
+              {[
+                ['Name', service.name],
+                ['Team', service.team?.name ?? 'No team'],
+                ['Description', service.description || 'No description'],
+                ['SLA tier', service.slaTier ?? 'Not set'],
+                ['Region', service.region ?? 'Not set'],
+                ['Escalation policy', service.policy?.name ?? 'None'],
+              ].map(([label, value]) => (
+                <div key={label} className="grid gap-1 py-3 sm:grid-cols-[180px_1fr]">
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="text-foreground">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </SettingsSection>
+        );
+      case 'access':
+        return canManageService ? (
+          <ServiceVisibilitySettings
+            key={`visibility-${id}`}
             serviceId={id}
-            autoCreateWarRoom={
-              serviceWarRoomPolicy?.autoCreate ??
-              (service.autoCreateWarRoom || service.microsoftTeamsWarRoomAutoCreate) ??
-              false
-            }
-            warRoomVideoBridge={service.warRoomVideoBridge || null}
-            warRoomCustomBridgeUrl={service.warRoomCustomBridgeUrl || null}
-            chatOpsEnabled={Boolean(chatOpsConfig?.enabled)}
+            defaultIncidentVisibility={service.defaultIncidentVisibility || 'PUBLIC'}
             canManage={canManageService}
-            globalDefaultProviders={globalWarRoomPolicy?.defaultProviders}
-            servicePolicy={serviceWarRoomPolicy || undefined}
-            slackDestination={{
-              configured: Boolean(service.slackChannel || globalSlackIntegration?.enabled),
-              channelOrWorkspace:
-                service.slackChannel || globalSlackIntegration?.workspaceName || null,
-            }}
-            teamsDestination={{
-              configured: Boolean(teamsDestination),
-              teamOrChannelName:
-                teamsDestination?.channelName || teamsDestination?.teamName || null,
-            }}
           />
-          {canManageService && (
+        ) : (
+          managersOnly('Access & visibility', 'the default incident visibility')
+        );
+      case 'escalation':
+        return escalationContent;
+      case 'response':
+        return canManageResponsePolicy ? (
+          <ServiceResponsePolicyHub
+            serviceId={id}
+            incidentSlaPolicy={incidentSlaPolicy}
+            workspaceIncidentSlaPolicy={workspaceIncidentSlaPolicy}
+            incidentClassificationPolicy={incidentClassificationPolicy}
+            responseSupportHoursPolicy={responseSupportHoursPolicy}
+            canManage={canManageService}
+            canManageSla={hasCapability(actor.role, CAPABILITIES.ADMIN_MANAGE)}
+          />
+        ) : (
+          managersOnly(
+            'SLA & response policy',
+            'SLA targets, alert classification and support hours'
+          )
+        );
+      case 'notifications':
+        return canManageService ? (
+          <>
+            {notificationErrors}
+            <ServiceNotificationSettings
+              // A new revision (after a save, or a refused stale save) remounts the form with fresh values.
+              key={`${id}:${service.revision}`}
+              serviceId={id}
+              revision={service.revision}
+              serviceNotificationChannels={service.serviceNotificationChannels || []}
+              slackChannel={service.slackChannel || null}
+              slackWebhookConfigured={Boolean(service.slackWebhookUrl?.trim())}
+              slackIntegration={globalSlackIntegration}
+              serviceNotifyOnTriggered={service.serviceNotifyOnTriggered ?? true}
+              serviceNotifyOnAck={service.serviceNotifyOnAck ?? true}
+              serviceNotifyOnResolved={service.serviceNotifyOnResolved ?? true}
+              serviceNotifyOnSlaBreach={service.serviceNotifyOnSlaBreach ?? false}
+            />
+          </>
+        ) : (
+          managersOnly('Notifications', 'notification triggers and chat channels')
+        );
+      case 'war-room':
+        return canManageService ? (
+          <>
+            <ChatOpsWarRoomSettings
+              serviceId={id}
+              autoCreateWarRoom={
+                serviceWarRoomPolicy?.autoCreate ??
+                (service.autoCreateWarRoom || service.microsoftTeamsWarRoomAutoCreate) ??
+                false
+              }
+              warRoomVideoBridge={service.warRoomVideoBridge || null}
+              warRoomCustomBridgeUrl={service.warRoomCustomBridgeUrl || null}
+              chatOpsEnabled={Boolean(chatOpsConfig?.enabled)}
+              canManage={canManageService}
+              globalDefaultProviders={globalWarRoomPolicy?.defaultProviders}
+              servicePolicy={serviceWarRoomPolicy || undefined}
+              slackDestination={{
+                configured: Boolean(service.slackChannel || globalSlackIntegration?.enabled),
+                channelOrWorkspace:
+                  service.slackChannel || globalSlackIntegration?.workspaceName || null,
+              }}
+              teamsDestination={{
+                configured: Boolean(teamsDestination),
+                teamOrChannelName:
+                  teamsDestination?.channelName || teamsDestination?.teamName || null,
+              }}
+            />
             <WarRoomAutoAddCard
               serviceId={id}
               teamName={service.team?.name ?? null}
@@ -1214,133 +1308,117 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
               people={autoAddPeople}
               canManage={canManageService}
             />
-          )}
-        </ServiceNotificationSettings>
-      ) : (
-        <EmptyState
-          icon={<Bell className="h-8 w-8 text-muted-foreground" />}
-          title="Notification settings are restricted"
-          description="Only service managers can view or change notification channels and war room settings."
-        />
-      )}
-    </div>
-  );
-
-  // --- TAB 5: SERVICE SETTINGS CONTENT ---
-  const settingsContent = (
-    <div className="space-y-3.5 sm:space-y-4">
-      {(isSaved || errorCode === 'duplicate-service') && (
-        <ServiceSettingsFlashToast serviceId={id} />
-      )}
-      {errorCode === 'duplicate-service' && (
-        <InlineNotice tone="error" title="Duplicate service">
-          A service with this name already exists. Please choose a unique name.
-        </InlineNotice>
-      )}
-
-      {canManageService ? (
-        <>
-          {/* Card 1: Core Service Metadata Form */}
-          <ServiceGeneralSettings
-            key={`general-${id}`}
-            service={{
-              id: service.id,
-              name: service.name,
-              description: service.description,
-              region: service.region,
-              slaTier: service.slaTier,
-              teamId: service.teamId,
-              escalationPolicyId: service.escalationPolicyId,
-            }}
-            teams={teams}
-            policies={policies}
-            canManageService={canManageService}
-            action={boundUpdateService}
-          />
-
-          {/* Card 2: Default Incident Visibility Settings */}
-          <ServiceVisibilitySettings
-            key={`visibility-${id}`}
+          </>
+        ) : (
+          managersOnly('War room & ChatOps', 'war room and ChatOps settings')
+        );
+      case 'integrations':
+        return integrationsContent;
+      case 'webhooks':
+        return (
+          <ServiceOutboundWebhooks
             serviceId={id}
-            defaultIncidentVisibility={service.defaultIncidentVisibility || 'PUBLIC'}
             canManage={canManageService}
+            webhooks={(service.webhookIntegrations || []).map((w: WebhookIntegration) => ({
+              id: w.id,
+              name: w.name,
+              type: w.type,
+              url: w.url || '',
+              enabled: w.enabled,
+            }))}
           />
-
-          {/* Card 3: Response Policies & SLAs */}
-          {canManageResponsePolicy && (
-            <ServiceResponsePolicyHub
-              serviceId={id}
-              incidentSlaPolicy={incidentSlaPolicy}
-              workspaceIncidentSlaPolicy={workspaceIncidentSlaPolicy}
-              incidentClassificationPolicy={incidentClassificationPolicy}
-              responseSupportHoursPolicy={responseSupportHoursPolicy}
-              canManage={canManageService}
-              canManageSla={hasCapability(actor.role, CAPABILITIES.ADMIN_MANAGE)}
-            />
-          )}
-
-          {/* Card 4: Jira Integration Mapping */}
+        );
+      case 'jira':
+        if (!canManageService) return managersOnly('Jira', 'the Jira mapping');
+        return jiraConfig?.enabled ? (
           <JiraServiceMappingSettings
             serviceId={id}
             mapping={service.jiraServiceMapping}
-            jiraEnabled={Boolean(jiraConfig?.enabled)}
+            jiraEnabled
             canManage={canManageService}
           />
+        ) : (
+          <SettingsSection
+            title="Jira"
+            description="Open Jira issues for this service's incidents and action items."
+            contentClassName="py-4"
+          >
+            <EmptyState
+              icon={<Plug className="h-8 w-8 text-muted-foreground" />}
+              title="Jira isn't connected"
+              description="An administrator connects Jira once for the workspace; then each service picks its project and issue types here."
+              action={
+                <Button asChild size="sm" variant="outline">
+                  <Link href="/settings/integrations/jira">Open Jira settings</Link>
+                </Button>
+              }
+            />
+          </SettingsSection>
+        );
+      case 'danger':
+        return canDeleteService ? (
+          <SettingsSection
+            title="Delete service"
+            tone="danger"
+            description={
+              <>
+                Permanently remove <strong>{service.name}</strong> with its integrations, webhooks,
+                routing and configuration. This cannot be undone.
+              </>
+            }
+            action={
+              <DeleteConfirmDialog
+                title={`Delete Service ${service.name}`}
+                description={
+                  <span>
+                    Are you sure you want to delete <strong>{service.name}</strong>? All associated
+                    webhooks and configuration will be permanently removed.
+                  </span>
+                }
+                requireMatchText={service.name}
+                onConfirm={boundDeleteService}
+                trigger={
+                  <Button variant="destructive" size="sm">
+                    Delete service
+                  </Button>
+                }
+              />
+            }
+          >
+            <p className="py-4 text-sm text-muted-foreground">
+              You will be asked to type the service name to confirm.
+            </p>
+          </SettingsSection>
+        ) : (
+          managersOnly('Danger zone', 'deleting this service')
+        );
+    }
+  };
 
-          {/* Card 5: Danger Zone: Delete Service */}
-          {canDeleteService && (
-            <Card className="rounded-xl border border-destructive/30 bg-destructive/5 shadow-2xs">
-              <div className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-start gap-2.5">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-md bg-destructive/10 text-destructive shrink-0 border border-destructive/20 mt-0.5">
-                    <AlertTriangle className="h-3.5 w-3.5" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-bold text-destructive">Danger Zone</span>
-                      <span className="text-[10px] text-muted-foreground font-medium">
-                        · Permanent Deletion
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
-                      Permanently remove <strong>{service.name}</strong>, along with its webhooks,
-                      routing policies, and configuration.
-                    </p>
-                  </div>
-                </div>
-                <DeleteConfirmDialog
-                  title={`Delete Service ${service.name}`}
-                  description={
-                    <span>
-                      Are you sure you want to delete <strong>{service.name}</strong>? All
-                      associated webhooks and configuration will be permanently removed.
-                    </span>
-                  }
-                  requireMatchText={service.name}
-                  onConfirm={boundDeleteService}
-                  trigger={
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      className="h-8 text-xs font-semibold px-3.5 shrink-0"
-                    >
-                      Delete Service
-                    </Button>
-                  }
-                />
-              </div>
-            </Card>
-          )}
-        </>
-      ) : (
-        <EmptyState
-          icon={<Settings className="h-8 w-8 text-muted-foreground" />}
-          title="Service settings are restricted"
-          description="Only service managers can view or change integration and notification settings."
-        />
-      )}
-    </div>
-  );
+  // Gaps worth flagging on the Settings tab and in its menu.
+  const settingsAttention: Partial<Record<ServiceSettingsSection, string>> = {
+    ...(!service.escalationPolicyId && { escalation: 'No escalation policy attached' }),
+    ...(!service.integrations?.length && { integrations: 'No alert sources connected' }),
+  };
+  const settingsAttentionCount = Object.keys(settingsAttention).length;
+
+  const settingsContent =
+    activeTab === 'settings' ? (
+      <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <aside>
+          <ServiceSettingsNav
+            serviceId={id}
+            active={settingsSection}
+            hidden={canDeleteService ? [] : ['danger']}
+            attention={settingsAttention}
+          />
+        </aside>
+        <div className="min-w-0 space-y-4">
+          {isSaved && <ServiceSettingsFlashToast serviceId={id} />}
+          {renderSettingsSection(settingsSection)}
+        </div>
+      </div>
+    ) : null;
 
   const [maintenanceRows, maintenanceServices, maintenanceScheduleRows] = await Promise.all([
     listServiceMaintenanceOverview(id, now),
@@ -1549,7 +1627,6 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
           ) : undefined
         }
         activeIncidentCount={activeIncidentsCount ?? 0}
-        integrationCount={service.integrations?.length || 0}
         runbooksCount={
           !loadRunbookView || runbooksLoadErrors.includes('bindings')
             ? undefined
@@ -1557,7 +1634,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
               ? serviceAutomationRulesResult.value.total
               : undefined
         }
-        notificationsCount={activeNotificationDestinationsCount}
+        settingsBadge={settingsAttentionCount > 0 ? settingsAttentionCount : undefined}
         maintenanceActive={Boolean(activeMaintenance)}
         maintenanceContent={
           <ServiceMaintenancePanel
@@ -1575,7 +1652,6 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
             <AutomationShell serviceId={service.id} />
           ) : undefined
         }
-        escalationContent={escalationContent}
         runbooksContent={
           !canReadRunbooks ? (
             <p className="p-4 text-sm text-muted-foreground">
@@ -1637,8 +1713,6 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
             </>
           )
         }
-        integrationsContent={integrationsContent}
-        notificationsContent={notificationsContent}
         settingsContent={settingsContent}
       />
     </main>

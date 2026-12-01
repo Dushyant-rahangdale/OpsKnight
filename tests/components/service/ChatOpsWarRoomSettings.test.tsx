@@ -26,7 +26,7 @@ describe('ChatOpsWarRoomSettings', () => {
       />
     );
 
-    expect(screen.getByText('ChatOps & War Room Settings')).toBeInTheDocument();
+    expect(screen.getByText('ChatOps & war room')).toBeInTheDocument();
     expect(screen.getByText('ChatOps Enabled')).toBeInTheDocument();
 
     const checkbox = screen.getByRole('checkbox', {

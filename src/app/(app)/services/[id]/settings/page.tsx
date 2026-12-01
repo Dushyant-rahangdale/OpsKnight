@@ -6,13 +6,14 @@ export default async function ServiceSettingsRedirectPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams?: Promise<{ saved?: string; error?: string }>;
+  searchParams?: Promise<{ saved?: string; error?: string; section?: string }>;
 }) {
   await requirePageAccess('/services/[id]/settings');
   const { id } = await params;
   const resolvedSearchParams = await searchParams;
   const queryString = new URLSearchParams();
   queryString.set('tab', 'settings');
+  if (resolvedSearchParams?.section) queryString.set('section', resolvedSearchParams.section);
   if (resolvedSearchParams?.saved) queryString.set('saved', resolvedSearchParams.saved);
   if (resolvedSearchParams?.error) queryString.set('error', resolvedSearchParams.error);
 

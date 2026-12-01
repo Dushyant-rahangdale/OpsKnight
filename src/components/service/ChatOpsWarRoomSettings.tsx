@@ -153,10 +153,7 @@ export default function ChatOpsWarRoomSettings({
               <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary shrink-0 border border-primary/20">
                 <MessageCircle className="h-3.5 w-3.5" />
               </div>
-              <div>
-                <span className="text-muted-foreground font-mono mr-1 text-[11px]">3.</span>
-                <span>ChatOps & War Room Settings</span>
-              </div>
+              <span>ChatOps & war room</span>
             </CardTitle>
             <CardDescription className="text-[11px] text-muted-foreground mt-0.5">
               Configure incident collaboration channels across Slack and Microsoft Teams, and video

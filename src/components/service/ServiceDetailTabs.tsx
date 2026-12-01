@@ -2,55 +2,42 @@
 
 import React, { type ReactNode } from 'react';
 import DetailTabs, { DetailTabContent } from '@/components/ui/DetailTabs';
-import { Flame, ShieldAlert, Zap, Bell, Settings, Sparkles, Workflow, Wrench } from 'lucide-react';
+import { BookOpen, Flame, Settings, Sparkles, Workflow, Wrench } from 'lucide-react';
 
 export type ServiceDetailTab =
-  | 'automation'
-  | 'incidents'
-  | 'escalation'
-  | 'runbooks'
-  | 'integrations'
-  | 'notifications'
-  | 'intelligence'
-  | 'maintenance'
-  | 'settings';
+  'automation' | 'incidents' | 'runbooks' | 'intelligence' | 'maintenance' | 'settings';
 
 export type ServiceDetailTabsProps = {
   defaultTab?: string;
   activeIncidentCount: number;
-  integrationCount: number;
   runbooksCount?: number;
-  notificationsCount?: number | string;
   incidentsContent: ReactNode;
   automationContent?: ReactNode;
-  escalationContent: ReactNode;
   runbooksContent: ReactNode;
-  integrationsContent: ReactNode;
-  notificationsContent: ReactNode;
   maintenanceContent: ReactNode;
   maintenanceActive?: boolean;
+  /** Escalation, response policy, notifications, integrations and the rest live here, one section at a time. */
   settingsContent: ReactNode;
+  /** Shown on the Settings tab, e.g. how many setup steps are still open. */
+  settingsBadge?: number | string;
   /** Offers the Intelligence tab. The page passes its content only while the tab is selected. */
   showIntelligenceTab?: boolean;
   intelligenceContent?: ReactNode;
   actions?: ReactNode;
 };
 
+/** Operate the service from the tabs; everything that configures it sits behind Settings. */
 export default function ServiceDetailTabs({
   defaultTab = 'incidents',
   activeIncidentCount,
-  integrationCount,
   runbooksCount,
-  notificationsCount,
   incidentsContent,
   automationContent,
-  escalationContent,
   runbooksContent,
-  integrationsContent,
-  notificationsContent,
   maintenanceContent,
   maintenanceActive,
   settingsContent,
+  settingsBadge,
   showIntelligenceTab = false,
   intelligenceContent,
   actions,
@@ -62,32 +49,15 @@ export default function ServiceDetailTabs({
       icon: <Flame className="h-4 w-4" />,
       count: activeIncidentCount > 0 ? `${activeIncidentCount} Active` : '0',
     },
-    ...(automationContent
-      ? [{ id: 'automation', label: 'Automation · Beta', icon: <Workflow className="h-4 w-4" /> }]
-      : []),
-    {
-      id: 'escalation',
-      label: 'Escalation Policy',
-      icon: <ShieldAlert className="h-4 w-4" />,
-    },
     {
       id: 'runbooks',
       label: 'Runbooks',
-      icon: <Workflow className="h-4 w-4" />,
+      icon: <BookOpen className="h-4 w-4" />,
       count: runbooksCount,
     },
-    {
-      id: 'integrations',
-      label: 'Integrations & Webhooks',
-      icon: <Zap className="h-4 w-4" />,
-      count: integrationCount,
-    },
-    {
-      id: 'notifications',
-      label: 'Notifications',
-      icon: <Bell className="h-4 w-4" />,
-      count: notificationsCount,
-    },
+    ...(automationContent
+      ? [{ id: 'automation', label: 'Automation · Beta', icon: <Workflow className="h-4 w-4" /> }]
+      : []),
     ...(showIntelligenceTab
       ? [{ id: 'intelligence', label: 'Intelligence', icon: <Sparkles className="h-4 w-4" /> }]
       : []),
@@ -99,8 +69,9 @@ export default function ServiceDetailTabs({
     },
     {
       id: 'settings',
-      label: 'Service Settings',
+      label: 'Settings',
       icon: <Settings className="h-4 w-4" />,
+      count: settingsBadge,
     },
   ];
 
@@ -120,17 +91,8 @@ export default function ServiceDetailTabs({
       <DetailTabContent value="automation" className="mt-0 space-y-6">
         {automationContent}
       </DetailTabContent>
-      <DetailTabContent value="escalation" className="mt-0 space-y-6">
-        {escalationContent}
-      </DetailTabContent>
       <DetailTabContent value="runbooks" className="mt-0 space-y-6">
         {runbooksContent}
-      </DetailTabContent>
-      <DetailTabContent value="integrations" className="mt-0 space-y-6">
-        {integrationsContent}
-      </DetailTabContent>
-      <DetailTabContent value="notifications" className="mt-0 space-y-6">
-        {notificationsContent}
       </DetailTabContent>
       {showIntelligenceTab && (
         <DetailTabContent value="intelligence" className="mt-0 space-y-6">
