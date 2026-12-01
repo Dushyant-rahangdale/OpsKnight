@@ -47,6 +47,15 @@ describe('user management security contract', () => {
     expect(page).toContain('const totalIncidents = user._count.assignedIncidents;');
   });
 
+  it('only sends whitelisted sort fields and orders to Prisma on the users list', () => {
+    const page = readFileSync('src/app/(app)/users/page.tsx', 'utf8');
+
+    expect(page).toContain("awaitedSearchParams?.sortOrder === 'asc' ? 'asc' : 'desc'");
+    expect(page).toContain("['name', 'email', 'status', 'role']");
+    expect(page).toContain('orderBy: { [sortField]: sortOrder }');
+    expect(page).not.toContain('sortOrder as ');
+  });
+
   it('requires mobile user routes to use the current authorization guard', () => {
     const list = readFileSync('src/app/(mobile)/m/users/page.tsx', 'utf8');
     const detail = readFileSync('src/app/(mobile)/m/users/[id]/page.tsx', 'utf8');
