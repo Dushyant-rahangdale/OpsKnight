@@ -197,7 +197,9 @@ export async function verifyEmergencyLogin(
   challengeId: string,
   browserToken: string,
   response: AuthenticationResponseJSON,
-  ip: string
+  ip: string,
+  /** The current emergency session cookie; required to complete a reauthentication. */
+  sessionToken?: string
 ) {
   const origin = await recoveryOrigin();
   const token = secret();
@@ -313,10 +315,15 @@ export async function verifyEmergencyLogin(
         let expiresAt = new Date(Date.now() + 3600000);
         if (flow.kind === 'REAUTH') {
           const previous = await tx.emergencySession.findUnique({ where: { id: flow.sessionId! } });
+          // The same checks as password reauthentication: the cookie presented now must be the
+          // session's current one, and the credentials must not have changed since sign-in.
           if (
             !previous ||
             previous.revokedAt ||
             previous.emergencyAccountId !== account.id ||
+            !sessionToken ||
+            previous.tokenHash !== digest(sessionToken) ||
+            previous.credentialVersion !== account.credentialVersion ||
             previous.expiresAt.getTime() <= Date.now() ||
             Date.now() - previous.lastActivityAt.getTime() >= 900000
           )

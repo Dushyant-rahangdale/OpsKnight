@@ -362,11 +362,22 @@ suite('independent emergency authentication with signed WebAuthn responses and P
       authenticatedAt: oldSession!.authenticatedAt.getTime(),
       sessionTokenHash: digest(login.token),
     };
+    // A reauthentication must present the session's current cookie, as the password path does.
+    await expect(
+      verifyEmergencyLogin(
+        reauth.challengeId,
+        reauth.browserToken,
+        assertion(reauth.options.challenge, 3),
+        '127.0.0.1',
+        'not-the-session-cookie'
+      )
+    ).rejects.toThrow('sign-in failed');
     const renewed = await verifyEmergencyLogin(
       reauth.challengeId,
       reauth.browserToken,
       assertion(reauth.options.challenge, 3),
-      '127.0.0.1'
+      '127.0.0.1',
+      login.token
     );
     expect(renewed.expiresAt).toEqual(login.expiresAt);
     expect(await getEmergencySession(login.token)).toBeNull();

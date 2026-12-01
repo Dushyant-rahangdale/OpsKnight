@@ -103,7 +103,8 @@ export async function POST(request: NextRequest) {
               input.challengeId,
               request.cookies.get(CEREMONY_COOKIE)?.value ?? '',
               input.response,
-              ip
+              ip,
+              token
             )
           : input.action === 'legacy'
             ? await legacyEmergencyLogin(input.email, input.password, ip)
