@@ -31,9 +31,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return new NextResponse(uint8Array, {
       headers: {
         'Content-Type': safeMimeType,
-        // Aggressive caching: 1 year, immutable (browser won't revalidate)
+        // Browser-only (private): the route needs a session, so shared caches must not keep it.
         // Cache invalidation is done by changing the URL query param (?t=timestamp)
-        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Cache-Control': 'private, max-age=31536000, immutable',
         'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy': "default-src 'none'",
       },
