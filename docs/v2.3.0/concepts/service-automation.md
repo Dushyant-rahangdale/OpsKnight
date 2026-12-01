@@ -19,8 +19,8 @@ verification:
 # Service automation
 
 Service automation turns incoming alert data into consistent incident context,
-priority, tags, and responder routing. Configure it in a service's **Automation**
-workspace. Use it to normalize provider-specific environment labels, raise the
+priority, tags, and responder routing. Configure it in a service's **Runbooks &
+automation → Automation rules** view. Use it to normalize provider-specific environment labels, raise the
 priority of production alerts, or select a different escalation policy for a
 particular customer or account.
 

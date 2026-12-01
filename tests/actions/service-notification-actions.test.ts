@@ -115,7 +115,7 @@ describe('updateServiceNotificationSettings', () => {
     await updateServiceNotificationSettings('svc-1', formData);
 
     expect(mocks.redirect).toHaveBeenCalledWith(
-      '/services/svc-1?tab=notifications&error=invalid-slack-webhook'
+      '/services/svc-1?tab=settings&section=notifications&error=invalid-slack-webhook'
     );
     expect(mocks.serviceUpdate).not.toHaveBeenCalled();
   });
@@ -127,7 +127,7 @@ describe('updateServiceNotificationSettings', () => {
     await updateServiceNotificationSettings('svc-1', formData);
 
     expect(mocks.redirect).toHaveBeenCalledWith(
-      '/services/svc-1?tab=notifications&error=unsupported-channel'
+      '/services/svc-1?tab=settings&section=notifications&error=unsupported-channel'
     );
     expect(mocks.serviceUpdate).not.toHaveBeenCalled();
   });
@@ -188,7 +188,7 @@ describe('updateServiceNotificationSettings', () => {
       await updateServiceNotificationSettings('svc-1', slackForm({ slackWebhookUrl: webhook }));
 
       expect(mocks.redirect).toHaveBeenCalledWith(
-        '/services/svc-1?tab=notifications&error=slack-webhook-encryption'
+        '/services/svc-1?tab=settings&section=notifications&error=slack-webhook-encryption'
       );
       expect(mocks.serviceUpdate).not.toHaveBeenCalled();
     });
@@ -209,7 +209,9 @@ describe('updateServiceNotificationSettings', () => {
         expect.objectContaining({ where: { id: 'svc-1', revision: 7 } })
       );
       expect(mocks.serviceUpdate).not.toHaveBeenCalled();
-      expect(mocks.redirect).toHaveBeenCalledWith('/services/svc-1?tab=notifications&saved=1');
+      expect(mocks.redirect).toHaveBeenCalledWith(
+        '/services/svc-1?tab=settings&section=notifications&saved=1'
+      );
       expect(mocks.logAudit).toHaveBeenCalledTimes(1);
     });
 
@@ -220,7 +222,7 @@ describe('updateServiceNotificationSettings', () => {
 
       expect(mocks.redirect).toHaveBeenCalledTimes(1);
       expect(mocks.redirect).toHaveBeenCalledWith(
-        '/services/svc-1?tab=notifications&error=stale-settings'
+        '/services/svc-1?tab=settings&section=notifications&error=stale-settings'
       );
       expect(mocks.slackDestinationUpdateMany).not.toHaveBeenCalled();
       expect(mocks.logAudit).not.toHaveBeenCalled();

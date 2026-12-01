@@ -8,5 +8,5 @@ export default async function ServiceIntegrationsRedirectPage({
 }) {
   await requirePageAccess('/services/[id]/integrations');
   const { id } = await params;
-  redirect(`/services/${id}?tab=integrations`);
+  redirect(`/services/${id}?tab=settings&section=integrations`);
 }

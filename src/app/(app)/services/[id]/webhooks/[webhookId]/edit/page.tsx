@@ -61,14 +61,14 @@ export default async function EditWebhookPage({
         </Link>
         <span className="opacity-40">/</span>
         <Link
-          href={`/services/${id}?tab=notifications`}
+          href={`/services/${id}?tab=settings&section=webhooks`}
           className="hover:text-foreground transition-colors"
         >
           {service.name}
         </Link>
         <span className="opacity-40">/</span>
         <Link
-          href={`/services/${id}?tab=notifications`}
+          href={`/services/${id}?tab=settings&section=webhooks`}
           className="hover:text-foreground transition-colors"
         >
           Notifications
@@ -112,8 +112,8 @@ export default async function EditWebhookPage({
             <AlertCircle className="h-4 w-4" />
             <AlertTitle>Error</AlertTitle>
             <AlertDescription>
-              The webhook URL must use HTTPS (unless an admin allows http in System Settings) and must not point to a private or
-              internal network address.
+              The webhook URL must use HTTPS (unless an admin allows http in System Settings) and
+              must not point to a private or internal network address.
             </AlertDescription>
           </Alert>
         )}
@@ -226,11 +226,11 @@ export default async function EditWebhookPage({
             <CardFooter className="flex justify-between border-t p-6 bg-muted/20">
               <DeleteWebhookButton
                 deleteAction={deleteWebhookWithIds}
-                redirectTo={`/services/${id}?tab=notifications`}
+                redirectTo={`/services/${id}?tab=settings&section=webhooks`}
               />
               <div className="flex gap-2">
                 <Button variant="ghost" asChild>
-                  <Link href={`/services/${id}?tab=notifications`}>Cancel</Link>
+                  <Link href={`/services/${id}?tab=settings&section=webhooks`}>Cancel</Link>
                 </Button>
                 <Button type="submit">
                   <Save className="mr-2 h-4 w-4" /> Save Changes

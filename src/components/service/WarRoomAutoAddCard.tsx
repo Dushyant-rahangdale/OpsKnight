@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useId, useState, useTransition } from 'react';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { Button } from '@/components/ui/shadcn/button';
@@ -10,6 +10,8 @@ import {
   updateServiceWarRoomAutoAdd,
 } from '@/app/(app)/services/actions';
 import { notify } from '@/lib/toast';
+import { SettingsSection } from '@/components/settings/layout/SettingsSection';
+import { InlineNotice } from '@/components/ui/InlineNotice';
 
 type Person = { id: string; name: string | null; email: string };
 
@@ -32,6 +34,8 @@ export default function WarRoomAutoAddCard({
   people,
   canManage,
 }: WarRoomAutoAddCardProps) {
+  const searchId = useId();
+  const noTeamHintId = useId();
   const [pending, startTransition] = useTransition();
   const [state, setState] = useState<{ error?: string | null } | undefined>();
   const [team, setTeam] = useState(initialTeam);
@@ -91,74 +95,103 @@ export default function WarRoomAutoAddCard({
           }
         });
       }}
-      className="space-y-3 rounded-lg border bg-card p-4"
     >
       <input type="hidden" name="serviceId" value={serviceId} />
       {[...chosen].map(id => (
         <input key={id} type="hidden" name="userIds" value={id} />
       ))}
-      <div>
-        <h3 className="text-sm font-semibold">Always add to the war room</h3>
-        <p className="text-xs text-muted-foreground">
-          These people join every new war room for this service, on top of the assignee, role
-          holders and on-call. They need an account whose email matches their Slack or Teams
-          account.
-        </p>
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor="warRoomAutoAddTeam" className="text-xs">
-          {teamName ? `Team: ${teamName}` : 'Team'}
-        </Label>
-        <NativeSelect
-          id="warRoomAutoAddTeam"
-          name="warRoomAutoAddTeam"
-          value={team}
-          disabled={!canManage || !teamName}
-          onChange={e => setTeam(e.target.value as typeof team)}
-        >
-          <option value="NONE">Nobody from the team</option>
-          <option value="MANAGERS">Team owners and admins</option>
-          <option value="ALL">Everyone on the team</option>
-        </NativeSelect>
-        {!teamName && (
-          <p className="text-2xs text-muted-foreground">
-            This service has no team; you can still add people below.
-          </p>
-        )}
-      </div>
-      <div className="space-y-1.5">
-        <Label className="text-xs">Other people (up to 25, anyone, not only the team)</Label>
-        <Input
-          aria-label="Search people"
-          placeholder="Search by name or email"
-          value={filter}
-          onChange={e => setFilter(e.target.value)}
-          disabled={!canManage}
-        />
-        <div className="max-h-44 space-y-1 overflow-auto rounded border p-2">
-          {shown.map(p => (
-            <label key={p.id} className="flex items-center gap-2 text-xs">
-              <input
-                type="checkbox"
-                checked={chosen.has(p.id)}
-                onChange={() => toggle(p.id)}
-                disabled={!canManage}
-              />
-              <span className="truncate">
-                {p.name || p.email} <span className="text-muted-foreground">{p.email}</span>
-              </span>
-            </label>
-          ))}
-          {shown.length === 0 && <p className="text-xs text-muted-foreground">No match.</p>}
+      <SettingsSection
+        title="Always add to the war room"
+        description="These people join every new war room for this service, on top of the assignee, role holders and on-call. Their account email must match their Slack or Teams account."
+        contentClassName="space-y-4 py-4"
+        footer={
+          canManage ? (
+            <div className="flex justify-end">
+              <Button
+                type="submit"
+                className="w-full sm:w-auto"
+                disabled={pending || chosen.size > 25}
+              >
+                {pending ? 'Saving…' : 'Save'}
+              </Button>
+            </div>
+          ) : undefined
+        }
+      >
+        <div className="space-y-1.5">
+          <Label htmlFor="warRoomAutoAddTeam">{teamName ? `Team: ${teamName}` : 'Team'}</Label>
+          <NativeSelect
+            id="warRoomAutoAddTeam"
+            name="warRoomAutoAddTeam"
+            value={team}
+            disabled={!canManage || !teamName}
+            aria-describedby={teamName ? undefined : noTeamHintId}
+            onChange={e => setTeam(e.target.value as typeof team)}
+          >
+            <option value="NONE">Nobody from the team</option>
+            <option value="MANAGERS">Team owners and admins</option>
+            <option value="ALL">Everyone on the team</option>
+          </NativeSelect>
+          {!teamName && (
+            <p id={noTeamHintId} className="text-xs text-muted-foreground">
+              This service has no team; you can still add people below.
+            </p>
+          )}
         </div>
-        <p className="text-2xs text-muted-foreground">{chosen.size} selected</p>
-      </div>
-      {state?.error && <p className="text-xs text-destructive">{state.error}</p>}
-      {canManage && (
-        <Button type="submit" size="sm" disabled={pending || chosen.size > 25}>
-          {pending ? 'Saving…' : 'Save'}
-        </Button>
-      )}
+        <div className="space-y-1.5">
+          <Label htmlFor={searchId}>Other people</Label>
+          <p id={`${searchId}-hint`} className="text-xs text-muted-foreground">
+            Up to 25 people from anywhere in the workspace, not only the team.
+          </p>
+          <Input
+            id={searchId}
+            type="search"
+            aria-describedby={`${searchId}-hint`}
+            placeholder="Search by name or email"
+            value={filter}
+            onChange={e => setFilter(e.target.value)}
+            disabled={!canManage}
+          />
+          <fieldset className="max-h-60 overflow-auto rounded-md border border-border">
+            <legend className="sr-only">People to add</legend>
+            <ul className="divide-y divide-border">
+              {shown.map(p => (
+                <li key={p.id}>
+                  <label className="flex min-h-10 cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-muted/40">
+                    <input
+                      type="checkbox"
+                      checked={chosen.has(p.id)}
+                      onChange={() => toggle(p.id)}
+                      disabled={!canManage}
+                      className="h-4 w-4 shrink-0 accent-primary"
+                    />
+                    <span className="min-w-0">
+                      <span className="block truncate text-foreground">{p.name || p.email}</span>
+                      {p.name && (
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {p.email}
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            {shown.length === 0 && (
+              <p className="px-3 py-3 text-sm text-muted-foreground">No match.</p>
+            )}
+          </fieldset>
+          <p
+            role="status"
+            className={
+              chosen.size > 25 ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'
+            }
+          >
+            {chosen.size} selected{chosen.size > 25 ? ' (the most is 25)' : ''}
+          </p>
+        </div>
+        {state?.error && <InlineNotice tone="error">{state.error}</InlineNotice>}
+      </SettingsSection>
     </form>
   );
 }

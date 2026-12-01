@@ -1,21 +1,15 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/shadcn/card';
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { Badge } from '@/components/ui/shadcn/badge';
+import { SettingsSection } from '@/components/settings/layout/SettingsSection';
 import { notify } from '@/lib/toast';
 import { saveIncidentSlaPolicyAction } from '@/app/(app)/settings/incident-sla/actions';
 import { getIncidentPriorityDefinition } from '@/lib/incidents/priority';
-import { Clock, Loader2, Sparkles, Building2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 type Rule = {
@@ -40,32 +34,12 @@ type EditableRule = { priority: Priority; enabled: boolean; ack: string; resolve
 const minutes = (ms: number | null | undefined) =>
   ms == null ? '' : String(Math.round(ms / 60000));
 
-const PRIORITY_STYLES: Record<Priority, { badge: string; dot: string; title: string }> = {
-  P1: {
-    badge: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20',
-    dot: 'bg-rose-500',
-    title: 'Critical Outage',
-  },
-  P2: {
-    badge: 'bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20',
-    dot: 'bg-orange-500',
-    title: 'Major Degradation',
-  },
-  P3: {
-    badge: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
-    dot: 'bg-amber-500',
-    title: 'Moderate Impact',
-  },
-  P4: {
-    badge: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
-    dot: 'bg-blue-500',
-    title: 'Low Impact',
-  },
-  P5: {
-    badge: 'bg-slate-500/10 text-slate-600 dark:text-zinc-400 border-slate-500/20',
-    dot: 'bg-slate-500',
-    title: 'Informational',
-  },
+const PRIORITY_BADGE: Record<Priority, 'danger' | 'warning' | 'info' | 'secondary'> = {
+  P1: 'danger',
+  P2: 'warning',
+  P3: 'warning',
+  P4: 'info',
+  P5: 'secondary',
 };
 
 const ACK_PRESETS = [
@@ -172,366 +146,262 @@ export default function IncidentSlaPolicySettings({
     });
   };
 
+  const presetClass = (active: boolean) =>
+    cn(
+      'inline-flex min-h-10 items-center rounded-md border px-2.5 text-xs transition-colors sm:min-h-8',
+      'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60',
+      active
+        ? 'border-primary bg-primary text-primary-foreground'
+        : 'border-border bg-muted/40 text-foreground hover:bg-muted'
+    );
+
+  const baseField = (
+    field: 'ack' | 'resolve',
+    label: string,
+    value: string,
+    setValue: (next: string) => void,
+    presets: typeof ACK_PRESETS,
+    placeholder: string
+  ) => (
+    <div className="space-y-2">
+      <Label htmlFor={`${scopeKey}-${field}`}>{label}</Label>
+      <div className="relative">
+        <Input
+          id={`${scopeKey}-${field}`}
+          type="number"
+          min="1"
+          inputMode="numeric"
+          value={value}
+          disabled={!canManage || pending}
+          onChange={e => setValue(e.target.value)}
+          placeholder={placeholder}
+          className="pr-14 font-mono"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground"
+        >
+          min
+        </span>
+      </div>
+      <div role="group" aria-label={`${label} presets`} className="flex flex-wrap gap-1.5">
+        {presets.map(p => (
+          <button
+            key={p.value}
+            type="button"
+            disabled={!canManage || pending}
+            aria-pressed={value === p.value}
+            onClick={() => setValue(p.value)}
+            className={presetClass(value === p.value)}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
   const content = (
     <div className="space-y-6">
-      {/* Service Inheritance & Effective Summary */}
       {isService && (
-        <div className="rounded-xl border border-border/80 bg-linear-to-r from-card via-card to-muted/20 p-4 shadow-2xs space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20">
-                <Building2 className="h-4 w-4" />
-              </div>
-              <div>
-                <label className="flex items-center gap-2 text-xs font-semibold text-foreground cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={inherit}
-                    disabled={!canManage || pending}
-                    onChange={e => setInherit(e.target.checked)}
-                    className="h-4 w-4 rounded border-border text-primary focus:ring-primary/20"
-                  />
-                  <span>Inherit workspace defaults</span>
-                </label>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
-                  Base targets automatically track workspace defaults; optional priority overrides
-                  remain available.
-                </p>
-              </div>
+        <div className="space-y-4">
+          <div className="flex items-start gap-3">
+            <input
+              id={`${scopeKey}-inherit`}
+              type="checkbox"
+              checked={inherit}
+              disabled={!canManage || pending}
+              onChange={e => setInherit(e.target.checked)}
+              aria-describedby={`${scopeKey}-inherit-description`}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-border text-primary focus-visible:ring-2 focus-visible:ring-ring"
+            />
+            <div className="space-y-1">
+              <label
+                htmlFor={`${scopeKey}-inherit`}
+                className="cursor-pointer text-sm font-medium text-foreground"
+              >
+                Inherit workspace defaults
+              </label>
+              <p id={`${scopeKey}-inherit-description`} className="text-xs text-muted-foreground">
+                Base targets follow the workspace. You can still override single priorities below.
+              </p>
             </div>
-
-            <Badge
-              variant="outline"
-              className={cn(
-                'text-[10px] font-semibold w-fit px-2.5 py-0.5 inline-flex items-center gap-1.5 shrink-0',
-                inherit
-                  ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20'
-                  : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
-              )}
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-current" />
-              {inherit ? 'Inherited Mode' : 'Custom Service Policy'}
-            </Badge>
           </div>
 
-          {/* Effective SLA Summary Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-border/40">
-            <div className="p-2.5 rounded-lg bg-background/60 border border-border/50">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block">
-                Effective source
-              </span>
-              <span className="text-xs font-bold text-foreground mt-0.5 block">
+          <dl className="grid grid-cols-1 gap-3 rounded-md border border-border bg-muted/30 p-3 sm:grid-cols-3">
+            <div className="min-w-0">
+              <dt className="text-xs text-muted-foreground">Effective source</dt>
+              <dd className="mt-0.5 truncate text-sm font-medium text-foreground">
                 {effectiveBase
                   ? `${effectiveSource} · v${effectiveBase.version}`
                   : 'Not configured'}
-              </span>
+              </dd>
             </div>
-
-            <div className="p-2.5 rounded-lg bg-background/60 border border-border/50">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block">
-                Effective acknowledgement
-              </span>
-              <span className="text-xs font-bold text-foreground mt-0.5 block">
+            <div className="min-w-0">
+              <dt className="text-xs text-muted-foreground">Acknowledge within</dt>
+              <dd className="mt-0.5 text-sm font-medium text-foreground">
                 {effectiveBase?.baseAckTargetMs == null
                   ? 'Unavailable'
                   : `${minutes(effectiveBase.baseAckTargetMs)} minutes`}
-              </span>
+              </dd>
             </div>
-
-            <div className="p-2.5 rounded-lg bg-background/60 border border-border/50">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block">
-                Effective resolution
-              </span>
-              <span className="text-xs font-bold text-foreground mt-0.5 block">
+            <div className="min-w-0">
+              <dt className="text-xs text-muted-foreground">Resolve within</dt>
+              <dd className="mt-0.5 text-sm font-medium text-foreground">
                 {effectiveBase?.baseResolveTargetMs == null
                   ? 'Unavailable'
                   : `${minutes(effectiveBase.baseResolveTargetMs)} minutes`}
-              </span>
+              </dd>
             </div>
-          </div>
+          </dl>
         </div>
       )}
 
-      {/* Base SLA Targets (when not inheriting or at workspace level) */}
       {!inherit && (
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5 text-primary" />
-              Base SLA Targets
-            </span>
-            <span className="text-[10px] text-muted-foreground">
-              Default response times when no priority override matches
-            </span>
+          <div className="space-y-1">
+            <h3 className="text-sm font-medium text-foreground">Base targets</h3>
+            <p className="text-xs text-muted-foreground">Used when no priority override matches.</p>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Acknowledgement Card */}
-            <div className="p-4 rounded-xl border border-border/80 bg-card shadow-2xs space-y-2.5">
-              <div className="flex items-center justify-between">
-                <Label
-                  htmlFor={`${scopeKey}-ack`}
-                  className="text-xs font-semibold text-foreground"
-                >
-                  Base Acknowledgement SLA
-                </Label>
-                <span className="text-[10px] font-mono text-muted-foreground">
-                  {ack ? `${ack} mins` : 'Unset'}
-                </span>
-              </div>
-              <div className="relative">
-                <Input
-                  id={`${scopeKey}-ack`}
-                  type="number"
-                  min="1"
-                  value={ack}
-                  disabled={!canManage || pending}
-                  onChange={e => setAck(e.target.value)}
-                  placeholder="e.g. 15"
-                  className="text-xs h-9 font-mono pr-12"
-                />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-mono">
-                  mins
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 pt-1">
-                <span className="text-[10px] text-muted-foreground font-medium mr-1">Presets:</span>
-                {ACK_PRESETS.map(p => (
-                  <button
-                    key={p.value}
-                    type="button"
-                    disabled={!canManage || pending}
-                    onClick={() => setAck(p.value)}
-                    className={cn(
-                      'text-[10px] px-2 py-0.5 rounded-md border transition-all cursor-pointer',
-                      ack === p.value
-                        ? 'bg-primary text-primary-foreground border-primary'
-                        : 'bg-muted/40 hover:bg-muted border-border/70 text-foreground'
-                    )}
-                  >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Resolution Card */}
-            <div className="p-4 rounded-xl border border-border/80 bg-card shadow-2xs space-y-2.5">
-              <div className="flex items-center justify-between">
-                <Label
-                  htmlFor={`${scopeKey}-resolve`}
-                  className="text-xs font-semibold text-foreground"
-                >
-                  Base Resolution SLA
-                </Label>
-                <span className="text-[10px] font-mono text-muted-foreground">
-                  {resolve ? `${resolve} mins` : 'Unset'}
-                </span>
-              </div>
-              <div className="relative">
-                <Input
-                  id={`${scopeKey}-resolve`}
-                  type="number"
-                  min="1"
-                  value={resolve}
-                  disabled={!canManage || pending}
-                  onChange={e => setResolve(e.target.value)}
-                  placeholder="e.g. 120"
-                  className="text-xs h-9 font-mono pr-12"
-                />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-mono">
-                  mins
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 pt-1">
-                <span className="text-[10px] text-muted-foreground font-medium mr-1">Presets:</span>
-                {RESOLVE_PRESETS.map(p => (
-                  <button
-                    key={p.value}
-                    type="button"
-                    disabled={!canManage || pending}
-                    onClick={() => setResolve(p.value)}
-                    className={cn(
-                      'text-[10px] px-2 py-0.5 rounded-md border transition-all cursor-pointer',
-                      resolve === p.value
-                        ? 'bg-primary text-primary-foreground border-primary'
-                        : 'bg-muted/40 hover:bg-muted border-border/70 text-foreground'
-                    )}
-                  >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {baseField('ack', 'Acknowledge within', ack, setAck, ACK_PRESETS, 'e.g. 15')}
+            {baseField(
+              'resolve',
+              'Resolve within',
+              resolve,
+              setResolve,
+              RESOLVE_PRESETS,
+              'e.g. 120'
+            )}
           </div>
         </div>
       )}
 
-      {/* Priority Overrides Matrix */}
       {(isService || scopeKey === 'workspace') && (
         <div className="space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-            <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              Priority-Specific Overrides
-            </span>
-            <span className="text-[10px] text-muted-foreground">
-              Unchecked priorities automatically inherit the base targets above
-            </span>
+          <div className="space-y-1">
+            <h3 className="text-sm font-medium text-foreground">Priority overrides</h3>
+            <p className="text-xs text-muted-foreground">
+              Unchecked priorities use the base targets.
+            </p>
           </div>
 
-          <div className="rounded-xl border border-border/80 overflow-hidden shadow-2xs bg-card">
-            {/* Table Header */}
-            <div className="grid grid-cols-[1.2fr_1fr_1fr] sm:grid-cols-[1.5fr_1fr_1fr] gap-2 p-3 bg-muted/25 border-b border-border/60 text-[11px] font-semibold text-muted-foreground">
-              <span>Priority Level</span>
-              <span>Ack Target (Mins)</span>
-              <span>Resolve Target (Mins)</span>
+          <div className="overflow-hidden rounded-md border border-border">
+            <div
+              aria-hidden="true"
+              className="hidden grid-cols-[1.5fr_1fr_1fr] gap-3 border-b border-border bg-muted/30 px-3 py-2 text-xs font-medium text-muted-foreground sm:grid"
+            >
+              <span>Priority</span>
+              <span>Acknowledge (min)</span>
+              <span>Resolve (min)</span>
             </div>
 
-            {/* Table Rows */}
-            <div className="divide-y divide-border/40">
+            <ul className="divide-y divide-border">
               {rules.map(rule => {
-                const style = PRIORITY_STYLES[rule.priority];
                 const priorityDef = getIncidentPriorityDefinition(rule.priority);
                 return (
-                  <div
+                  <li
                     key={rule.priority}
-                    className={cn(
-                      'grid grid-cols-[1.2fr_1fr_1fr] sm:grid-cols-[1.5fr_1fr_1fr] gap-2 items-center p-3 transition-colors',
-                      rule.enabled ? 'bg-background/80' : 'bg-muted/10 opacity-75'
-                    )}
+                    className="grid grid-cols-2 items-center gap-3 p-3 sm:grid-cols-[1.5fr_1fr_1fr]"
                   >
-                    {/* Priority & Toggle */}
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="col-span-2 flex min-w-0 items-center gap-2.5 sm:col-span-1">
                       <input
                         type="checkbox"
                         id={`rule-enable-${rule.priority}`}
                         checked={rule.enabled}
                         disabled={!canManage || pending}
                         onChange={e => updateRule(rule.priority, 'enabled', e.target.checked)}
-                        className="h-4 w-4 rounded border-border text-primary focus:ring-primary/20 cursor-pointer"
+                        className="h-4 w-4 shrink-0 cursor-pointer rounded border-border text-primary focus-visible:ring-2 focus-visible:ring-ring"
                       />
                       <label
                         htmlFor={`rule-enable-${rule.priority}`}
-                        className="flex items-center gap-2 cursor-pointer select-none min-w-0"
+                        className="flex min-w-0 cursor-pointer select-none items-center gap-2"
                       >
                         <Badge
-                          variant="outline"
-                          className={cn(
-                            'text-[10px] font-mono font-bold px-1.5 py-0 shrink-0',
-                            style.badge
-                          )}
+                          variant={PRIORITY_BADGE[rule.priority]}
+                          size="xs"
+                          className="shrink-0 font-mono"
                         >
                           {rule.priority}
                         </Badge>
-                        <div className="min-w-0 hidden xs:block">
-                          <span className="text-xs font-semibold text-foreground block truncate">
-                            {priorityDef.label}
-                          </span>
-                        </div>
+                        <span className="truncate text-sm text-foreground">
+                          {priorityDef.label}
+                        </span>
                       </label>
                     </div>
 
-                    {/* Ack Target Input */}
-                    <div className="relative">
-                      <Input
-                        type="number"
-                        min="1"
-                        value={rule.ack}
-                        disabled={!canManage || pending || !rule.enabled}
-                        onChange={e => updateRule(rule.priority, 'ack', e.target.value)}
-                        placeholder={ack || '15'}
-                        aria-label={`${rule.priority} Ack minutes`}
-                        className={cn(
-                          'text-xs h-8 font-mono pr-8',
-                          !rule.enabled && 'bg-muted/40 text-muted-foreground'
-                        )}
-                      />
-                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] text-muted-foreground font-mono">
-                        m
-                      </span>
-                    </div>
+                    <Input
+                      type="number"
+                      min="1"
+                      inputMode="numeric"
+                      value={rule.ack}
+                      disabled={!canManage || pending || !rule.enabled}
+                      onChange={e => updateRule(rule.priority, 'ack', e.target.value)}
+                      placeholder={ack || '15'}
+                      aria-label={`${rule.priority} Ack minutes`}
+                      className="font-mono"
+                    />
 
-                    {/* Resolve Target Input */}
-                    <div className="relative">
-                      <Input
-                        type="number"
-                        min="1"
-                        value={rule.resolve}
-                        disabled={!canManage || pending || !rule.enabled}
-                        onChange={e => updateRule(rule.priority, 'resolve', e.target.value)}
-                        placeholder={resolve || '120'}
-                        aria-label={`${rule.priority} Resolve minutes`}
-                        className={cn(
-                          'text-xs h-8 font-mono pr-8',
-                          !rule.enabled && 'bg-muted/40 text-muted-foreground'
-                        )}
-                      />
-                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] text-muted-foreground font-mono">
-                        m
-                      </span>
-                    </div>
-                  </div>
+                    <Input
+                      type="number"
+                      min="1"
+                      inputMode="numeric"
+                      value={rule.resolve}
+                      disabled={!canManage || pending || !rule.enabled}
+                      onChange={e => updateRule(rule.priority, 'resolve', e.target.value)}
+                      placeholder={resolve || '120'}
+                      aria-label={`${rule.priority} Resolve minutes`}
+                      className="font-mono"
+                    />
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           </div>
-        </div>
-      )}
-
-      {/* Action Footer */}
-      {canManage && (
-        <div className="flex items-center justify-between pt-3 border-t border-border/50">
-          <p className="text-[11px] text-muted-foreground">
-            SLA deadlines apply to newly created incidents only.
-          </p>
-          <Button
-            type="button"
-            size="sm"
-            disabled={pending}
-            onClick={submit}
-            className="h-8 px-4 text-xs font-semibold shadow-2xs"
-          >
-            {pending ? (
-              <>
-                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                Saving…
-              </>
-            ) : (
-              'Save SLA policy'
-            )}
-          </Button>
         </div>
       )}
     </div>
   );
 
+  const footer = canManage ? (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="text-xs text-muted-foreground">SLA targets apply to new incidents only.</p>
+      <Button type="button" disabled={pending} onClick={submit}>
+        {pending && <Loader2 aria-hidden="true" className="mr-1.5 h-4 w-4 animate-spin" />}
+        {pending ? 'Saving…' : 'Save SLA policy'}
+      </Button>
+    </div>
+  ) : undefined;
+
   if (embedded) {
-    return content;
+    return (
+      <div className="space-y-6">
+        {content}
+        {footer && <div className="border-t border-border pt-4">{footer}</div>}
+      </div>
+    );
   }
 
   return (
-    <Card className="rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/60 backdrop-blur-xs shadow-2xs">
-      <CardHeader className="border-b border-border/60 bg-muted/20 pb-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0 border border-primary/20 shadow-2xs">
-              <Clock className="h-4 w-4" />
-            </div>
-            <div>
-              <CardTitle className="text-sm font-bold">Incident Response SLA</CardTitle>
-              <CardDescription className="mt-0.5 text-xs">
-                Base acknowledgement and resolution targets, with optional priority overrides.
-                Applies to future incidents only.
-              </CardDescription>
-            </div>
-          </div>
-          <Badge variant="outline" className="text-[10px] font-mono">
+    <SettingsSection
+      title="Incident response SLA"
+      description="Acknowledgement and resolution targets, with optional overrides per priority."
+      action={
+        <>
+          {isService && (
+            <Badge variant={inherit ? 'secondary' : 'info'} size="sm">
+              {inherit ? 'Workspace SLA' : 'Custom SLA'}
+            </Badge>
+          )}
+          <Badge variant="outline" size="sm" className="font-mono">
             v{version}
           </Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="p-5">{content}</CardContent>
-    </Card>
+        </>
+      }
+      contentClassName="py-4 md:py-5"
+      footer={footer}
+    >
+      {content}
+    </SettingsSection>
   );
 }

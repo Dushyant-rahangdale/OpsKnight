@@ -2,28 +2,22 @@
 
 import { useActionState, useEffect, useMemo, useState } from 'react';
 import { useFormStatus } from 'react-dom';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/shadcn/card';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { Badge } from '@/components/ui/shadcn/badge';
-import { Alert, AlertDescription } from '@/components/ui/shadcn/alert';
-import { Loader2, MessageCircle, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
 import { SlackLogo, MicrosoftTeamsLogo } from '@/components/common/BrandLogos';
 import { updateServiceChatOpsSettings } from '@/app/(app)/services/actions';
 import { notify } from '@/lib/toast';
 import type { WarRoomProviderSet, ServiceWarRoomPolicy } from '@/lib/incident-collaboration/types';
 import { NativeSelect } from '@/components/automation/authoring/primitives';
+import { SettingsSection } from '@/components/settings/layout/SettingsSection';
+import { InlineNotice } from '@/components/ui/InlineNotice';
+import ChoiceCards from '@/components/ui/ChoiceCards';
 
 const VIDEO_BRIDGE_OPTIONS = [
-  { value: 'INHERIT', label: 'Inherit Global' },
-  { value: 'MICROSOFT_TEAMS', label: 'Microsoft Teams Meeting' },
+  { value: 'INHERIT', label: 'Use workspace default' },
+  { value: 'MICROSOFT_TEAMS', label: 'Microsoft Teams meeting' },
   { value: 'JITSI', label: 'Jitsi Meet' },
   { value: 'ZOOM', label: 'Zoom' },
   { value: 'GOOGLE_MEET', label: 'Google Meet' },
@@ -52,9 +46,13 @@ export type ChatOpsWarRoomSettingsProps = {
 function SubmitButton({ disabled }: { disabled: boolean }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" size="sm" className="h-8 text-xs px-3" disabled={disabled || pending}>
-      {pending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-      {pending ? 'Saving ChatOps settings...' : 'Save ChatOps settings'}
+    <Button
+      type="submit"
+      className="w-full sm:w-auto"
+      loading={pending}
+      disabled={disabled || pending}
+    >
+      Save ChatOps settings
     </Button>
   );
 }
@@ -120,22 +118,22 @@ export default function ChatOpsWarRoomSettings({
     {
       value: 'INHERIT',
       label: `Use global default (${globalDefaultSummary})`,
-      description: 'Follow workspace default.',
+      description: 'Follow the workspace default.',
     },
     {
       value: 'SLACK',
       label: 'Slack',
-      description: 'Dedicated Slack channels.',
+      description: 'Open a Slack channel.',
     },
     {
       value: 'MICROSOFT_TEAMS',
       label: 'Microsoft Teams',
-      description: 'Dedicated Teams channels.',
+      description: 'Open a Teams channel.',
     },
     {
       value: 'BOTH',
       label: 'Both',
-      description: 'Simultaneous Slack & Teams.',
+      description: 'Open a Slack and a Teams channel.',
     },
     {
       value: 'DISABLED',
@@ -144,230 +142,146 @@ export default function ChatOpsWarRoomSettings({
     },
   ];
 
+  const destinations = [
+    {
+      key: 'slack',
+      name: 'Slack',
+      logo: <SlackLogo className="h-4 w-4 shrink-0" />,
+      configured: Boolean(slackDestination?.configured),
+      detail: slackDestination?.configured
+        ? slackDestination.channelOrWorkspace || 'Workspace bot connected'
+        : 'No channel set up',
+    },
+    {
+      key: 'teams',
+      name: 'Microsoft Teams',
+      logo: <MicrosoftTeamsLogo className="h-4 w-4 shrink-0" />,
+      configured: Boolean(teamsDestination?.configured),
+      detail: teamsDestination?.configured
+        ? teamsDestination.teamOrChannelName || 'Channel linked'
+        : 'No channel linked',
+    },
+  ];
+
   return (
-    <Card className="rounded-xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/60 backdrop-blur-xs shadow-2xs">
-      <CardHeader className="py-2.5 px-3.5 border-b border-border/60 bg-muted/20 dark:bg-muted/10">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div>
-            <CardTitle className="text-xs font-bold flex items-center gap-2">
-              <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary shrink-0 border border-primary/20">
-                <MessageCircle className="h-3.5 w-3.5" />
-              </div>
-              <div>
-                <span className="text-muted-foreground font-mono mr-1 text-[11px]">3.</span>
-                <span>ChatOps & War Room Settings</span>
-              </div>
-            </CardTitle>
-            <CardDescription className="text-[11px] text-muted-foreground mt-0.5">
-              Configure incident collaboration channels across Slack and Microsoft Teams, and video
-              war rooms for incidents.
-            </CardDescription>
-          </div>
-          <Badge
-            variant={chatOpsEnabled ? 'default' : 'secondary'}
-            className="text-[10px] font-semibold self-start sm:self-auto shrink-0"
-          >
-            {chatOpsEnabled ? 'ChatOps Enabled' : 'ChatOps not configured'}
+    <form action={formAction}>
+      <input type="hidden" name="serviceId" value={serviceId} />
+      <input type="hidden" name="warRoomsEnabled" value={warRoomsEnabled ? 'true' : 'false'} />
+      <SettingsSection
+        title="ChatOps & war room"
+        description="Open a dedicated chat channel and video bridge for this service's incidents."
+        action={
+          <Badge variant={chatOpsEnabled ? 'success' : 'secondary'} size="xs">
+            {chatOpsEnabled ? 'ChatOps enabled' : 'ChatOps not configured'}
           </Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="p-3 sm:p-3.5">
-        <form action={formAction} className="space-y-3">
-          <input type="hidden" name="serviceId" value={serviceId} />
-          <input type="hidden" name="warRoomsEnabled" value={warRoomsEnabled ? 'true' : 'false'} />
-
-          {state?.error && (
-            <Alert variant="destructive" className="py-2 text-xs">
-              <XCircle className="h-3.5 w-3.5" />
-              <AlertDescription className="text-xs">{state.error}</AlertDescription>
-            </Alert>
-          )}
-
-          {/* Provider Destination Routing Status */}
-          <div className="space-y-1.5">
-            <Label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
-              Provider Routing Status
-            </Label>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {/* Slack */}
-              <div className="min-w-0 flex items-center justify-between p-2 px-2.5 rounded-lg border bg-muted/15 text-xs gap-2">
-                <div className="flex items-center gap-2 min-w-0 flex-1">
-                  <div className="p-1 rounded-md bg-muted border border-border/80 shrink-0">
-                    <SlackLogo className="h-3.5 w-3.5" />
-                  </div>
-                  <div className="min-w-0 flex-1 flex items-center gap-1">
-                    <span className="font-semibold text-foreground text-xs shrink-0">Slack:</span>
-                    <span className="text-[11px] text-muted-foreground truncate block">
-                      {slackDestination?.configured
-                        ? slackDestination.channelOrWorkspace || 'Workspace Bot Active'
-                        : 'No routing configured'}
-                    </span>
-                  </div>
-                </div>
-                <Badge
-                  variant="outline"
-                  className={`text-[9px] shrink-0 font-medium px-1.5 py-0.2 ${
-                    slackDestination?.configured
-                      ? 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10'
-                      : 'border-border text-muted-foreground'
-                  }`}
-                >
-                  {slackDestination?.configured ? 'Destination Ready' : 'Not Routed'}
-                </Badge>
-              </div>
-
-              {/* Teams */}
-              <div className="min-w-0 flex items-center justify-between p-2 px-2.5 rounded-lg border bg-muted/15 text-xs gap-2">
-                <div className="flex items-center gap-2 min-w-0 flex-1">
-                  <div className="p-1 rounded-md bg-muted border border-border/80 shrink-0">
-                    <MicrosoftTeamsLogo className="h-3.5 w-3.5" />
-                  </div>
-                  <div className="min-w-0 flex-1 flex items-center gap-1">
-                    <span className="font-semibold text-foreground text-xs shrink-0">Teams:</span>
-                    <span className="text-[11px] text-muted-foreground truncate block">
-                      {teamsDestination?.configured
-                        ? teamsDestination.teamOrChannelName || 'War Room Destination Active'
-                        : 'No destination routed'}
-                    </span>
-                  </div>
-                </div>
-                <Badge
-                  variant="outline"
-                  className={`text-[9px] shrink-0 font-medium px-1.5 py-0.2 ${
-                    teamsDestination?.configured
-                      ? 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10'
-                      : 'border-border text-muted-foreground'
-                  }`}
-                >
-                  {teamsDestination?.configured ? 'Destination Ready' : 'Not Routed'}
-                </Badge>
-              </div>
-            </div>
-          </div>
-
-          {/* War Room Provider Selection */}
-          <div className="space-y-1.5 pt-1.5 border-t border-border/60">
-            <Label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
-              War Room Provider
-            </Label>
-            <div className="grid gap-2 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
-              {PROVIDER_OPTIONS.map(opt => {
-                const isSelected = providerMode === opt.value;
-                return (
-                  <label
-                    key={opt.value}
-                    className={`min-w-0 flex flex-col justify-between p-2 px-2.5 rounded-lg border cursor-pointer transition-all text-xs select-none ${
-                      isSelected
-                        ? 'border-primary/50 bg-primary/5 ring-1 ring-primary/20 shadow-2xs'
-                        : 'border-border/80 bg-card hover:bg-muted/30 text-muted-foreground'
-                    } ${!canManage ? 'opacity-60 cursor-not-allowed' : ''}`}
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center justify-between gap-1 min-w-0">
-                        <span className="font-bold text-xs text-foreground truncate">
-                          {opt.label}
-                        </span>
-                        <input
-                          type="radio"
-                          name="providerMode"
-                          value={opt.value}
-                          checked={isSelected}
-                          onChange={() => {
-                            if (!canManage) return;
-                            setProviderMode(opt.value);
-                            if (opt.value === 'DISABLED') {
-                              setWarRoomsEnabled(false);
-                            } else {
-                              setWarRoomsEnabled(true);
-                            }
-                          }}
-                          disabled={!canManage}
-                          className="h-3 w-3 accent-primary shrink-0"
-                        />
-                      </div>
-                      <p className="text-[10px] text-muted-foreground leading-tight mt-0.5 line-clamp-2">
-                        {opt.description}
-                      </p>
-                    </div>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="space-y-2.5 pt-1.5 border-t border-border/60">
-            <label className="flex items-center gap-2.5 rounded-lg border p-2 px-3 text-xs cursor-pointer select-none bg-card hover:bg-muted/20">
-              <input
-                type="checkbox"
-                name="autoCreateWarRoom"
-                defaultChecked={servicePolicy?.autoCreate ?? autoCreateWarRoom}
-                disabled={!canManage || providerMode === 'DISABLED'}
-                className="h-3.5 w-3.5 rounded border-ink-300 text-primary focus:ring-primary disabled:opacity-50 shrink-0"
-              />
-              <div className="min-w-0 flex-1">
-                <span className="font-semibold text-foreground text-xs">Auto-create War Room</span>
-                <span className="text-[11px] text-muted-foreground ml-2 hidden sm:inline">
-                  — Automatically spin up dedicated channels and video bridge when an incident
-                  occurs.
-                </span>
-                <p className="text-[10px] text-muted-foreground sm:hidden mt-0.5">
-                  Spin up dedicated channels and video bridge on incidents.
-                </p>
-              </div>
-            </label>
-
-            <div className="grid gap-2 sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label
-                  htmlFor="warRoomVideoBridge"
-                  className="text-[11px] font-semibold text-foreground"
-                >
-                  Override Video Bridge
-                </Label>
-                <NativeSelect
-                  id="warRoomVideoBridge"
-                  name="warRoomVideoBridge"
-                  defaultValue={warRoomVideoBridge ?? 'INHERIT'}
-                  disabled={!canManage}
-                  className="h-8 text-xs"
-                >
-                  {VIDEO_BRIDGE_OPTIONS.map(option => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </div>
-              <div className="space-y-1">
-                <Label
-                  htmlFor="warRoomCustomBridgeUrl"
-                  className="text-[11px] font-semibold text-foreground"
-                >
-                  Custom Bridge URL
-                </Label>
-                <Input
-                  id="warRoomCustomBridgeUrl"
-                  name="warRoomCustomBridgeUrl"
-                  defaultValue={warRoomCustomBridgeUrl ?? ''}
-                  placeholder="https://meet.company.com/{incidentId}"
-                  disabled={!canManage}
-                  className="h-8 text-xs font-mono"
-                />
-                <p className="text-[10px] text-muted-foreground">
-                  Use <code className="text-[10px] px-1 bg-muted rounded">{'{incidentId}'}</code> as
-                  placeholder.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {canManage && (
-            <div className="flex justify-end pt-1 border-t border-border/60">
+        }
+        contentClassName="space-y-6 py-4"
+        footer={
+          canManage ? (
+            <div className="flex justify-end">
               <SubmitButton disabled={!canManage} />
             </div>
-          )}
-        </form>
-      </CardContent>
-    </Card>
+          ) : undefined
+        }
+      >
+        {state?.error && <InlineNotice tone="error">{state.error}</InlineNotice>}
+
+        <div className="space-y-2">
+          <h3 className="text-sm font-medium text-foreground">Chat destinations</h3>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {destinations.map(dest => (
+              <li
+                key={dest.key}
+                className="flex min-w-0 items-center gap-3 rounded-md border border-border px-3 py-3"
+              >
+                {dest.logo}
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-foreground">{dest.name}</p>
+                  <p className="truncate text-xs text-muted-foreground" title={dest.detail}>
+                    {dest.detail}
+                  </p>
+                </div>
+                <Badge variant={dest.configured ? 'success' : 'outline'} size="xs">
+                  {dest.configured ? 'Ready' : 'Not set up'}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <ChoiceCards
+          name="providerMode"
+          legend="War room provider"
+          columns={3}
+          value={providerMode}
+          disabled={!canManage}
+          onChange={value => {
+            if (!canManage) return;
+            setProviderMode(value);
+            setWarRoomsEnabled(value !== 'DISABLED');
+          }}
+          choices={PROVIDER_OPTIONS.map(opt => ({
+            value: opt.value,
+            title: opt.label,
+            body: opt.description,
+          }))}
+        />
+
+        <div className="space-y-4">
+          <label className="flex min-h-10 cursor-pointer items-start gap-3 rounded-md border border-border p-3 has-[input:disabled]:cursor-not-allowed has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring">
+            <input
+              type="checkbox"
+              name="autoCreateWarRoom"
+              defaultChecked={servicePolicy?.autoCreate ?? autoCreateWarRoom}
+              disabled={!canManage || providerMode === 'DISABLED'}
+              aria-describedby="autoCreateWarRoom-hint"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-primary disabled:opacity-50"
+            />
+            <span className="min-w-0">
+              <span className="block text-sm font-medium text-foreground">
+                Auto-create war room
+              </span>
+              <span id="autoCreateWarRoom-hint" className="block text-xs text-muted-foreground">
+                Open a channel and video bridge as soon as an incident starts.
+              </span>
+            </span>
+          </label>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="min-w-0 space-y-1.5">
+              <Label htmlFor="warRoomVideoBridge">Override video bridge</Label>
+              <NativeSelect
+                id="warRoomVideoBridge"
+                name="warRoomVideoBridge"
+                defaultValue={warRoomVideoBridge ?? 'INHERIT'}
+                disabled={!canManage}
+              >
+                {VIDEO_BRIDGE_OPTIONS.map(option => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="min-w-0 space-y-1.5">
+              <Label htmlFor="warRoomCustomBridgeUrl">Custom bridge URL</Label>
+              <Input
+                id="warRoomCustomBridgeUrl"
+                name="warRoomCustomBridgeUrl"
+                defaultValue={warRoomCustomBridgeUrl ?? ''}
+                placeholder="https://meet.company.com/{incidentId}"
+                disabled={!canManage}
+                aria-describedby="warRoomCustomBridgeUrl-hint"
+                className="font-mono"
+              />
+              <p id="warRoomCustomBridgeUrl-hint" className="text-xs text-muted-foreground">
+                Use <code className="rounded bg-muted px-1">{'{incidentId}'}</code> to insert the
+                incident ID.
+              </p>
+            </div>
+          </div>
+        </div>
+      </SettingsSection>
+    </form>
   );
 }

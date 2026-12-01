@@ -560,15 +560,19 @@ describe('service Intelligence panels', () => {
 describe('ServiceDetailTabs', () => {
   const base = {
     activeIncidentCount: 0,
-    integrationCount: 0,
+    overviewContent: <p>overview</p>,
     incidentsContent: <p>incidents</p>,
-    escalationContent: <p>escalation</p>,
     runbooksContent: <p>runbooks</p>,
-    integrationsContent: <p>integrations</p>,
-    notificationsContent: <p>notifications</p>,
     maintenanceContent: <p>maintenance</p>,
     settingsContent: <p>settings</p>,
   };
+
+  it('opens on Overview, with runbooks and automation sharing one tab', () => {
+    render(<ServiceDetailTabs {...base} />);
+    expect(screen.getByRole('tab', { name: /Overview/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('overview')).toBeInTheDocument();
+    expect(screen.getAllByRole('tab', { name: /automation/i })).toHaveLength(1);
+  });
 
   it('offers the Intelligence tab only when asked to', () => {
     const { rerender } = render(<ServiceDetailTabs {...base} />);

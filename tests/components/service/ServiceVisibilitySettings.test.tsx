@@ -29,10 +29,12 @@ describe('ServiceVisibilitySettings', () => {
       />
     );
 
-    expect(screen.getByText('Default Incident Visibility')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Default incident visibility' })
+    ).toBeInTheDocument();
     expect(screen.getByText('Default: Public')).toBeInTheDocument();
-    expect(screen.getByText('Customer-Facing Outage')).toBeInTheDocument();
-    expect(screen.getByText('Internal System Only')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /^public/i })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /^private/i })).not.toBeChecked();
 
     const saveButton = screen.getByRole('button', { name: /save visibility/i });
     expect(saveButton).toBeDisabled();
@@ -64,7 +66,7 @@ describe('ServiceVisibilitySettings', () => {
       />
     );
 
-    const privateCard = screen.getByText('Internal System Only').closest('button')!;
+    const privateCard = screen.getByRole('radio', { name: /^private/i });
     fireEvent.click(privateCard);
 
     const saveButton = screen.getByRole('button', { name: /save visibility/i });
@@ -87,8 +89,8 @@ describe('ServiceVisibilitySettings', () => {
       />
     );
 
-    const publicCard = screen.getByText('Customer-Facing Outage').closest('button')!;
-    const privateCard = screen.getByText('Internal System Only').closest('button')!;
+    const publicCard = screen.getByRole('radio', { name: /^public/i });
+    const privateCard = screen.getByRole('radio', { name: /^private/i });
 
     expect(publicCard).toBeDisabled();
     expect(privateCard).toBeDisabled();

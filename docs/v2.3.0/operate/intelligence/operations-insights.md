@@ -106,7 +106,8 @@ never feeds the night-time insight.
 
 ## Service automation
 
-Automation insights appear in the service's **Automation** tab under **Configuration health**, with rule
+Automation insights appear in the service's **Runbooks & automation → Automation rules** view under
+**Configuration health**, with rule
 names filled in for people who may view automation. Elsewhere (the **Needs attention** inbox) they show
 counts only.
 

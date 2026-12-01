@@ -1,17 +1,6 @@
 'use client';
 
-import { useState, type ComponentProps } from 'react';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/shadcn/card';
-import { Badge } from '@/components/ui/shadcn/badge';
-import { ShieldCheck, Clock, Sliders, Calendar } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import DetailTabs from '@/components/ui/DetailTabs';
+import type { ComponentProps } from 'react';
 import IncidentSlaPolicySettings from '@/components/incident-sla/IncidentSlaPolicySettings';
 import IncidentClassificationSettings from '@/components/incident-sla/IncidentClassificationSettings';
 import ServiceSupportHoursSettings from '@/components/service/ServiceSupportHoursSettings';
@@ -65,151 +54,68 @@ export default function ServiceResponsePolicyHub({
   canManage,
   canManageSla,
 }: ServiceResponsePolicyHubProps) {
-  const [activeTab, setActiveTab] = useState<'sla' | 'classification' | 'hours'>('sla');
-
-  const isInheritingSla = incidentSlaPolicy?.inheritWorkspace ?? true;
-  const coverageMode = responseSupportHoursPolicy?.mode ?? 'INHERIT';
-
+  // Stacked rather than tabbed so switching never unmounts a form with unsaved edits.
   return (
-    <Card className="rounded-xl border border-border/80 bg-card/90 shadow-2xs">
-      <CardHeader className="px-3.5 py-2.5 border-b border-border/60 bg-muted/20">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary shrink-0 border border-primary/20">
-              <ShieldCheck className="h-3.5 w-3.5" />
-            </div>
-            <div>
-              <CardTitle className="text-xs sm:text-sm font-bold flex items-center gap-1.5">
-                <span>Response Policies & SLAs</span>
-              </CardTitle>
-              <CardDescription className="text-[11px] leading-tight">
-                Target SLA response times, priority classifications, and operational coverage for
-                this service.
-              </CardDescription>
-            </div>
-          </div>
+    <div className="space-y-4">
+      <IncidentSlaPolicySettings
+        scopeKey={`service:${serviceId}`}
+        policy={incidentSlaPolicy}
+        workspacePolicy={workspaceIncidentSlaPolicy}
+        canManage={canManageSla}
+      />
 
-          {/* Status Badges */}
-          <div className="flex items-center gap-1.5 flex-wrap shrink-0">
-            <Badge
-              variant="outline"
-              className={cn(
-                'text-[10px] font-semibold px-2 py-0.5 inline-flex items-center gap-1',
-                isInheritingSla
-                  ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20'
-                  : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
-              )}
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-current" />
-              {isInheritingSla ? 'Workspace SLA' : 'Custom SLA'}
-            </Badge>
+      <IncidentClassificationSettings
+        scopeKey={`service:${serviceId}`}
+        policy={
+          incidentClassificationPolicy
+            ? {
+                version: incidentClassificationPolicy.version,
+                derivePriorityFromUrgency: incidentClassificationPolicy.derivePriorityFromUrgency,
+                priorityFallbackMode: incidentClassificationPolicy.priorityFallbackMode as
+                  'INHERIT' | 'ENABLED' | 'DISABLED' | undefined,
+                rules: incidentClassificationPolicy.rules.map(rule => ({
+                  matchValue: rule.matchValue as 'critical' | 'error' | 'warning' | 'info',
+                  priorityMode: rule.priorityMode as
+                    'INHERIT' | 'FALLBACK' | 'SET' | 'CLEAR' | undefined,
+                  priority: rule.priority as 'P1' | 'P2' | 'P3' | 'P4' | 'P5' | null,
+                  urgencyMode: rule.urgencyMode as 'INHERIT' | 'SET' | 'DEFAULT' | undefined,
+                  urgency: rule.urgency as 'HIGH' | 'MEDIUM' | 'LOW' | null,
+                })),
+              }
+            : null
+        }
+      />
 
-            <Badge
-              variant="outline"
-              className={cn(
-                'text-[10px] font-semibold px-2 py-0.5 inline-flex items-center gap-1',
-                coverageMode === 'ALWAYS'
-                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
-                  : coverageMode === 'SCHEDULED'
-                    ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
-                    : 'bg-muted text-muted-foreground border-border'
-              )}
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-current" />
-              {coverageMode === 'ALWAYS'
-                ? '24×7 Coverage'
-                : coverageMode === 'SCHEDULED'
-                  ? 'Scheduled Hours'
-                  : 'Workspace Hours'}
-            </Badge>
-          </div>
-        </div>
-
-        <DetailTabs
-          label="Response policy sections"
-          layout="auto"
-          syncWithUrl={false}
-          activeTab={activeTab}
-          onTabChange={next => setActiveTab(next as typeof activeTab)}
-          className="mt-2 border-t border-border/40 pt-2"
-          tabs={[
-            { id: 'sla', label: 'SLA Targets & Deadlines', icon: <Clock /> },
-            { id: 'classification', label: 'Alert Classification', icon: <Sliders /> },
-            { id: 'hours', label: 'Support Hours & Coverage', icon: <Calendar /> },
-          ]}
-        />
-      </CardHeader>
-
-      <CardContent className="p-3.5 sm:p-4">
-        {activeTab === 'sla' && (
-          <IncidentSlaPolicySettings
-            scopeKey={`service:${serviceId}`}
-            policy={incidentSlaPolicy}
-            workspacePolicy={workspaceIncidentSlaPolicy}
-            canManage={canManageSla}
-            embedded={true}
-          />
-        )}
-
-        {activeTab === 'classification' && (
-          <IncidentClassificationSettings
-            scopeKey={`service:${serviceId}`}
-            policy={
-              incidentClassificationPolicy
-                ? {
-                    version: incidentClassificationPolicy.version,
-                    derivePriorityFromUrgency:
-                      incidentClassificationPolicy.derivePriorityFromUrgency,
-                    priorityFallbackMode: incidentClassificationPolicy.priorityFallbackMode as
-                      'INHERIT' | 'ENABLED' | 'DISABLED' | undefined,
-                    rules: incidentClassificationPolicy.rules.map(rule => ({
-                      matchValue: rule.matchValue as 'critical' | 'error' | 'warning' | 'info',
-                      priorityMode: rule.priorityMode as
-                        'INHERIT' | 'FALLBACK' | 'SET' | 'CLEAR' | undefined,
-                      priority: rule.priority as 'P1' | 'P2' | 'P3' | 'P4' | 'P5' | null,
-                      urgencyMode: rule.urgencyMode as 'INHERIT' | 'SET' | 'DEFAULT' | undefined,
-                      urgency: rule.urgency as 'HIGH' | 'MEDIUM' | 'LOW' | null,
-                    })),
-                  }
-                : null
-            }
-            embedded={true}
-          />
-        )}
-
-        {activeTab === 'hours' && (
-          <ServiceSupportHoursSettings
-            serviceId={serviceId}
-            policy={
-              responseSupportHoursPolicy
-                ? {
-                    version: responseSupportHoursPolicy.version ?? 0,
-                    timezone: responseSupportHoursPolicy.timezone ?? 'UTC',
-                    mode:
-                      (responseSupportHoursPolicy.mode as 'INHERIT' | 'ALWAYS' | 'SCHEDULED') ??
-                      'INHERIT',
-                    windows: responseSupportHoursPolicy.windows ?? [],
-                    exceptions: responseSupportHoursPolicy.exceptions
-                      ? responseSupportHoursPolicy.exceptions.map(
-                          (exc: SupportHoursExceptionInput) => ({
-                            localDate:
-                              typeof exc.localDate === 'string'
-                                ? exc.localDate
-                                : exc.localDate.toISOString().slice(0, 10),
-                            available: exc.available,
-                            startMinute: exc.startMinute ?? 0,
-                            endMinute: exc.endMinute ?? 1440,
-                            label: exc.label ?? null,
-                          })
-                        )
-                      : [],
-                  }
-                : null
-            }
-            canManage={canManage}
-          />
-        )}
-      </CardContent>
-    </Card>
+      <ServiceSupportHoursSettings
+        serviceId={serviceId}
+        policy={
+          responseSupportHoursPolicy
+            ? {
+                version: responseSupportHoursPolicy.version ?? 0,
+                timezone: responseSupportHoursPolicy.timezone ?? 'UTC',
+                mode:
+                  (responseSupportHoursPolicy.mode as 'INHERIT' | 'ALWAYS' | 'SCHEDULED') ??
+                  'INHERIT',
+                windows: responseSupportHoursPolicy.windows ?? [],
+                exceptions: responseSupportHoursPolicy.exceptions
+                  ? responseSupportHoursPolicy.exceptions.map(
+                      (exc: SupportHoursExceptionInput) => ({
+                        localDate:
+                          typeof exc.localDate === 'string'
+                            ? exc.localDate
+                            : exc.localDate.toISOString().slice(0, 10),
+                        available: exc.available,
+                        startMinute: exc.startMinute ?? 0,
+                        endMinute: exc.endMinute ?? 1440,
+                        label: exc.label ?? null,
+                      })
+                    )
+                  : [],
+              }
+            : null
+        }
+        canManage={canManage}
+      />
+    </div>
   );
 }

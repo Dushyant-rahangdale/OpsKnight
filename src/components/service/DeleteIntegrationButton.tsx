@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/shadcn/alert-dialog';
 import { Trash2 } from 'lucide-react';
 import { notify } from '@/lib/toast';
+import { InlineNotice } from '@/components/ui/InlineNotice';
 
 type DeleteIntegrationButtonProps = {
   action: (formData: FormData) => Promise<{ error?: string } | void>;
@@ -54,38 +55,35 @@ export default function DeleteIntegrationButton({
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-ink-400 hover:text-destructive hover:bg-destructive/10"
+            aria-label={`Delete ${integrationName}`}
+            className="h-10 w-10 text-muted-foreground hover:bg-destructive/10 hover:text-destructive sm:h-8 sm:w-8"
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
           </Button>
         ) : (
           <Button
             variant="ghost"
             size="sm"
-            className="text-destructive hover:text-destructive hover:bg-destructive/10"
+            aria-label={`Delete ${integrationName}`}
+            className="min-h-10 text-destructive hover:bg-destructive/10 hover:text-destructive sm:min-h-0"
           >
-            <Trash2 className="h-4 w-4 mr-2" />
+            <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
             Delete
           </Button>
         )}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete Integration</AlertDialogTitle>
-          <AlertDialogDescription className="space-y-3">
-            <div>
-              Are you sure you want to delete the integration{' '}
-              <span className="font-semibold text-foreground">&quot;{integrationName}&quot;</span>?
-            </div>
-            <div className="bg-amber-50 border-l-4 border-amber-500 p-3 text-amber-800 text-xs rounded-r dark:bg-amber-500/10 dark:text-amber-300">
-              <span className="font-bold block mb-1">⚠️ Manual Action Required</span>
-              Deleting this integration <strong>only removes it from OpsKnight</strong>. You must
-              manually delete the webhook from your external provider (e.g. GitHub, Datadog) to stop
-              them from sending events.
-            </div>
-            <div className="text-xs text-muted-foreground">This action cannot be undone.</div>
+          <AlertDialogTitle>Delete integration</AlertDialogTitle>
+          <AlertDialogDescription>
+            Delete <span className="font-medium text-foreground">{integrationName}</span>? This
+            can&apos;t be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
+        <InlineNotice tone="warning" title="Remove the webhook at the provider too">
+          This only removes the integration from OpsKnight. Delete the webhook in the sending tool
+          (for example GitHub or Datadog) to stop it sending events.
+        </InlineNotice>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
@@ -96,7 +94,7 @@ export default function DeleteIntegrationButton({
             disabled={pending}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
-            Yes, Delete Integration
+            {pending ? 'Deleting…' : 'Delete integration'}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

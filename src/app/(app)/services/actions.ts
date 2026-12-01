@@ -30,8 +30,8 @@ import type {
 } from '@/lib/incident-collaboration/types';
 
 const JIRA_AUTO_CREATE_URGENCIES = new Set(['HIGH', 'MEDIUM', 'LOW']);
-function serviceSettingsRedirect(serviceId: string, tab = 'settings') {
-  return `/services/${serviceId}?tab=${tab}&saved=1`;
+function serviceSettingsRedirect(serviceId: string, section = 'general') {
+  return `/services/${serviceId}?tab=settings&section=${section}&saved=1`;
 }
 
 // Expected failures are returned, not thrown: production sanitises thrown server-action messages.
@@ -201,7 +201,7 @@ export async function updateService(serviceId: string, formData: FormData) {
     redirect(serviceSettingsRedirect(serviceId));
   } catch (error) {
     if (error instanceof UniqueNameConflictError) {
-      redirect(`/services/${serviceId}?tab=settings&error=duplicate-service`);
+      redirect(`/services/${serviceId}?tab=settings&section=general&error=duplicate-service`);
     }
 
     throw error;
@@ -236,7 +236,9 @@ export async function updateServiceNotificationSettings(serviceId: string, formD
     });
     const storedChannels = new Set<string>(stored?.serviceNotificationChannels ?? []);
     if (unsupported.some(channel => !storedChannels.has(channel))) {
-      return redirect(`/services/${serviceId}?tab=notifications&error=unsupported-channel`);
+      return redirect(
+        `/services/${serviceId}?tab=settings&section=notifications&error=unsupported-channel`
+      );
     }
     channels = channels.filter(channel => isDispatchableServiceChannel(channel));
   }
@@ -255,14 +257,18 @@ export async function updateServiceNotificationSettings(serviceId: string, formD
       : typedSlackWebhookUrl || undefined
     : null;
   if (slackWebhookUrl && !isSlackWebhookUrl(slackWebhookUrl)) {
-    return redirect(`/services/${serviceId}?tab=notifications&error=invalid-slack-webhook`);
+    return redirect(
+      `/services/${serviceId}?tab=settings&section=notifications&error=invalid-slack-webhook`
+    );
   }
   let storedSlackWebhookUrl: string | null | undefined = slackWebhookUrl;
   if (slackWebhookUrl) {
     try {
       storedSlackWebhookUrl = await storeSlackWebhookUrl(slackWebhookUrl);
     } catch {
-      return redirect(`/services/${serviceId}?tab=notifications&error=slack-webhook-encryption`);
+      return redirect(
+        `/services/${serviceId}?tab=settings&section=notifications&error=slack-webhook-encryption`
+      );
     }
   }
 
@@ -285,7 +291,9 @@ export async function updateServiceNotificationSettings(serviceId: string, formD
       data,
     });
     if (saved.count !== 1) {
-      return redirect(`/services/${serviceId}?tab=notifications&error=stale-settings`);
+      return redirect(
+        `/services/${serviceId}?tab=settings&section=notifications&error=stale-settings`
+      );
     }
   } else {
     await prisma.service.update({ where: { id: serviceId }, data });

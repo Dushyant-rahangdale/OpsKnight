@@ -1,34 +1,17 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/shadcn/card';
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
-import { Label } from '@/components/ui/shadcn/label';
 import { Textarea } from '@/components/ui/shadcn/textarea';
 import { Badge } from '@/components/ui/shadcn/badge';
-import {
-  Settings,
-  Shield,
-  Users,
-  Globe,
-  Loader2,
-  Check,
-  Sparkles,
-  Zap,
-  Activity,
-  Layers,
-  HelpCircle,
-} from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import EscalationPolicyCombobox from '@/components/service/EscalationPolicyCombobox';
 import { NativeSelect } from '@/components/automation/authoring/primitives';
+import { SettingsSection } from '@/components/settings/layout/SettingsSection';
+import { SettingsRow } from '@/components/settings/layout/SettingsRow';
+import ChoiceCards from '@/components/ui/ChoiceCards';
 
 interface TeamOption {
   id: string;
@@ -57,74 +40,32 @@ interface ServiceGeneralSettingsProps {
   action: (formData: FormData) => void | Promise<void>;
 }
 
-interface SlaTierDef {
-  id: string;
-  name: string;
-  subtitle: string;
-  uptime: string;
-  ackTarget: string;
-  colorClass: string;
-  badgeClass: string;
-  icon: React.ComponentType<{ className?: string }>;
-}
-
-const SLA_TIERS: SlaTierDef[] = [
-  {
-    id: 'Platinum',
-    name: 'Platinum',
-    subtitle: 'Mission Critical',
-    uptime: '99.99%',
-    ackTarget: '15m Ack SLA',
-    colorClass:
-      'border-violet-500/40 bg-violet-500/5 text-violet-700 dark:text-violet-300 ring-1 ring-violet-500/30',
-    badgeClass: 'bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-500/20',
-    icon: Sparkles,
-  },
-  {
-    id: 'Gold',
-    name: 'Gold',
-    subtitle: 'Business Critical',
-    uptime: '99.9%',
-    ackTarget: '30m Ack SLA',
-    colorClass:
-      'border-amber-500/40 bg-amber-500/5 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/30',
-    badgeClass: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
-    icon: Zap,
-  },
-  {
-    id: 'Silver',
-    name: 'Silver',
-    subtitle: 'Standard Production',
-    uptime: '99.5%',
-    ackTarget: '1h Ack SLA',
-    colorClass:
-      'border-blue-500/40 bg-blue-500/5 text-blue-700 dark:text-blue-300 ring-1 ring-blue-500/30',
-    badgeClass: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
-    icon: Activity,
-  },
-  {
-    id: 'Bronze',
-    name: 'Bronze',
-    subtitle: 'Non-Critical',
-    uptime: '99.0%',
-    ackTarget: '4h Ack SLA',
-    colorClass:
-      'border-slate-500/40 bg-slate-500/5 text-slate-700 dark:text-zinc-300 ring-1 ring-slate-500/30',
-    badgeClass: 'bg-slate-500/10 text-slate-600 dark:text-zinc-400 border-slate-500/20',
-    icon: Layers,
-  },
+const SLA_TIERS = [
+  { id: 'Platinum', subtitle: 'Mission critical', uptime: '99.99%', ackTarget: '15m Ack SLA' },
+  { id: 'Gold', subtitle: 'Business critical', uptime: '99.9%', ackTarget: '30m Ack SLA' },
+  { id: 'Silver', subtitle: 'Standard production', uptime: '99.5%', ackTarget: '1h Ack SLA' },
+  { id: 'Bronze', subtitle: 'Non-critical', uptime: '99.0%', ackTarget: '4h Ack SLA' },
   {
     id: 'Internal',
-    name: 'Internal',
-    subtitle: 'Internal Tools',
-    uptime: 'Best Effort',
-    ackTarget: 'Standard Queue',
-    colorClass:
-      'border-emerald-500/40 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500/30',
-    badgeClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
-    icon: HelpCircle,
+    subtitle: 'Internal tools',
+    uptime: 'Best effort',
+    ackTarget: 'Standard queue',
   },
 ];
+
+const TIER_CHOICES = SLA_TIERS.map(tier => ({
+  value: tier.id,
+  title: tier.id,
+  body: (
+    <>
+      {tier.subtitle}
+      <span className="mt-1 flex flex-wrap gap-x-2 text-xs">
+        <span className="font-mono text-foreground">{tier.uptime}</span>
+        <span>{tier.ackTarget}</span>
+      </span>
+    </>
+  ),
+}));
 
 const REGION_SUGGESTIONS = ['us-east-1', 'us-west-2', 'eu-west-1', 'ap-southeast-1', 'global'];
 
@@ -151,8 +92,6 @@ export default function ServiceGeneralSettings({
     escalationPolicyId !== (service.escalationPolicyId || '') ||
     region !== (service.region || '');
 
-  const activeTierDef = SLA_TIERS.find(t => t.id === selectedTier);
-
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     // The form has no action attribute, so without this the browser does a native GET submit.
     e.preventDefault();
@@ -163,297 +102,166 @@ export default function ServiceGeneralSettings({
     });
   };
 
+  const disabled = !canManageService || isPending;
+
   return (
-    <Card className="rounded-xl border border-border/80 bg-card/90 shadow-2xs">
-      <CardHeader className="px-3.5 py-2.5 border-b border-border/60 bg-muted/20">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary shrink-0 border border-primary/20">
-              <Settings className="h-3.5 w-3.5" />
-            </div>
-            <div>
-              <CardTitle className="text-xs sm:text-sm font-bold flex items-center gap-1.5">
-                <span>General Configuration</span>
-              </CardTitle>
-              <CardDescription className="text-[11px] leading-tight">
-                Service identity, SLA tier classification, escalation routing, and team ownership.
-              </CardDescription>
-            </div>
-          </div>
-          <Badge
-            variant="outline"
-            className={cn(
-              'text-[10px] font-semibold w-fit px-2 py-0.5 inline-flex items-center gap-1 shrink-0',
-              activeTierDef
-                ? activeTierDef.badgeClass
-                : 'text-muted-foreground border-border bg-muted/40'
-            )}
-          >
-            {activeTierDef ? (
-              <>
-                <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                {activeTierDef.name} Tier
-              </>
-            ) : (
-              'No SLA Tier Set'
-            )}
+    <form onSubmit={handleSubmit}>
+      <SettingsSection
+        title="General"
+        description="Name, ownership, tier and default routing for this service."
+        action={
+          <Badge variant={selectedTier ? 'outline' : 'secondary'} size="sm">
+            {selectedTier ? `${selectedTier} tier` : 'No tier set'}
           </Badge>
-        </div>
-      </CardHeader>
-
-      <CardContent className="p-3.5 sm:p-4">
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Hidden input for SLA tier */}
-          <input type="hidden" name="slaTier" value={selectedTier} />
-
-          {/* Service Identity Section */}
-          <div className="space-y-3">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label
-                  htmlFor="name"
-                  className="text-xs font-semibold text-foreground flex items-center justify-between"
-                >
-                  <span>
-                    Service Name <span className="text-destructive">*</span>
-                  </span>
-                  <span className="text-[10px] text-muted-foreground font-normal">
-                    Canonical identifier
-                  </span>
-                </Label>
-                <Input
-                  id="name"
-                  name="name"
-                  value={name}
-                  onChange={e => setName(e.target.value)}
-                  required
-                  disabled={!canManageService || isPending}
-                  placeholder="e.g. auth-service, payment-gateway"
-                  className="text-xs h-8 bg-background"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label
-                  htmlFor="teamId"
-                  className="text-xs font-semibold text-foreground flex items-center justify-between"
-                >
-                  <span className="inline-flex items-center gap-1.5">
-                    <Users className="h-3 w-3 text-muted-foreground" />
-                    Owning Team
-                  </span>
-                  <span className="text-[10px] text-muted-foreground font-normal">
-                    {teams.length} available
-                  </span>
-                </Label>
-                <NativeSelect
-                  id="teamId"
-                  name="teamId"
-                  value={teamId}
-                  onChange={e => setTeamId(e.target.value)}
-                  disabled={!canManageService || isPending}
-                  className="text-xs h-8"
-                >
-                  <option value="">No Owning Team (Unassigned)</option>
-                  {teams.map(t => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <Label
-                htmlFor="description"
-                className="text-xs font-semibold text-foreground flex items-center justify-between"
-              >
-                <span>Description</span>
-                <span className="text-[10px] text-muted-foreground font-normal">
-                  Service responsibilities and architecture context
-                </span>
-              </Label>
-              <Textarea
-                id="description"
-                name="description"
-                value={description}
-                onChange={e => setDescription(e.target.value)}
-                rows={2}
-                disabled={!canManageService || isPending}
-                placeholder="What critical components and flows does this service own?"
-                className="text-xs bg-background resize-y py-1.5 min-h-[46px]"
-              />
-            </div>
-          </div>
-
-          {/* Interactive SLA Tier Grid */}
-          <div className="space-y-1.5 pt-1 border-t border-border/40">
-            <div className="flex items-center justify-between">
-              <div>
-                <Label className="text-xs font-semibold text-foreground">
-                  Service SLA Tier Classification
-                </Label>
-                <p className="text-[10px] text-muted-foreground">
-                  Categorizes response expectations, baseline availability targets, and priority
-                  escalation urgency.
-                </p>
-              </div>
-              {selectedTier && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedTier('')}
-                  disabled={!canManageService || isPending}
-                  className="text-[10px] text-muted-foreground hover:text-foreground transition-colors underline cursor-pointer"
-                >
-                  Clear Tier
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-0.5">
-              {SLA_TIERS.map(tier => {
-                const isSelected = selectedTier === tier.id;
-                const IconComponent = tier.icon;
-                return (
-                  <button
-                    key={tier.id}
-                    type="button"
-                    disabled={!canManageService || isPending}
-                    onClick={() => setSelectedTier(isSelected ? '' : tier.id)}
-                    className={cn(
-                      'flex flex-col justify-between p-2 rounded-lg border text-left transition-all cursor-pointer relative',
-                      'disabled:cursor-not-allowed disabled:opacity-60',
-                      isSelected
-                        ? tier.colorClass
-                        : 'border-border/80 bg-card hover:bg-muted/40 hover:border-border text-foreground shadow-2xs'
-                    )}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-[11px] font-bold flex items-center gap-1 truncate">
-                          <IconComponent className="h-3 w-3 shrink-0" />
-                          {tier.name}
-                        </span>
-                        {isSelected && (
-                          <div className="h-3.5 w-3.5 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0">
-                            <Check className="h-2 w-2" />
-                          </div>
-                        )}
-                      </div>
-                      <p className="text-[9px] text-muted-foreground font-medium truncate mt-0.5">
-                        {tier.subtitle}
-                      </p>
-                    </div>
-
-                    <div className="mt-1.5 pt-1 border-t border-border/30 flex items-center justify-between text-[10px] font-mono">
-                      <span className="font-semibold text-[10px]">{tier.uptime}</span>
-                      <span className="text-muted-foreground text-[9px] truncate">
-                        {tier.ackTarget}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Operational Routing & Region */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1 border-t border-border/40">
-            <div className="space-y-1">
-              <Label
-                htmlFor="escalationPolicyId"
-                className="text-xs font-semibold text-foreground flex items-center justify-between"
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <Shield className="h-3 w-3 text-muted-foreground" />
-                  Default Escalation Policy
-                </span>
-                <span className="text-[10px] text-muted-foreground font-normal">
-                  {policies.length} configured
-                </span>
-              </Label>
-              <EscalationPolicyCombobox
-                policies={policies}
-                value={escalationPolicyId}
-                onChange={setEscalationPolicyId}
-                disabled={!canManageService || isPending}
-              />
-              <p className="text-[10px] text-muted-foreground">
-                Determines the responder paging on-call rotation triggered by alerts for this
-                service.
-              </p>
-            </div>
-
-            <div className="space-y-1">
-              <Label
-                htmlFor="region"
-                className="text-xs font-semibold text-foreground flex items-center justify-between"
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <Globe className="h-3 w-3 text-muted-foreground" />
-                  Primary Region / Deployment Zone
-                </span>
-                <span className="text-[10px] text-muted-foreground font-normal">
-                  Cloud or datacenter
-                </span>
-              </Label>
-              <Input
-                id="region"
-                name="region"
-                value={region}
-                onChange={e => setRegion(e.target.value)}
-                disabled={!canManageService || isPending}
-                placeholder="e.g. us-east-1, eu-central-1, global"
-                className="text-xs h-8 bg-background font-mono"
-              />
-              <div className="flex items-center gap-1 flex-wrap pt-0.5">
-                <span className="text-[9px] text-muted-foreground">Quick set:</span>
-                {REGION_SUGGESTIONS.map(reg => (
-                  <button
-                    key={reg}
-                    type="button"
-                    disabled={!canManageService || isPending}
-                    onClick={() => setRegion(reg)}
-                    className={cn(
-                      'text-[9px] px-1.5 py-0.5 rounded border transition-colors font-mono cursor-pointer',
-                      region === reg
-                        ? 'bg-primary/10 border-primary/30 text-primary font-semibold'
-                        : 'bg-muted/40 border-border/60 text-muted-foreground hover:text-foreground'
-                    )}
-                  >
-                    {reg}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Form Actions */}
-          {canManageService && (
-            <div className="pt-2 flex items-center justify-between gap-3 border-t border-border/50">
-              <div className="text-[11px] text-muted-foreground">
-                {isDirty ? (
-                  <span className="text-amber-600 dark:text-amber-400 font-medium">
-                    You have unsaved changes.
-                  </span>
-                ) : (
-                  <span>All settings are currently synced.</span>
+        }
+        footer={
+          canManageService ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p
+                role="status"
+                className={cn(
+                  'text-xs',
+                  isDirty ? 'font-medium text-foreground' : 'text-muted-foreground'
                 )}
-              </div>
-              <Button
-                type="submit"
-                size="sm"
-                disabled={!isDirty || isPending}
-                className="h-8 text-xs font-semibold px-3.5"
               >
-                {isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-                Save Changes
+                {isDirty ? 'You have unsaved changes.' : 'All changes saved.'}
+              </p>
+              <Button type="submit" disabled={!isDirty || isPending}>
+                {isPending && (
+                  <Loader2 aria-hidden="true" className="mr-1.5 h-4 w-4 animate-spin" />
+                )}
+                Save changes
               </Button>
             </div>
-          )}
-        </form>
-      </CardContent>
-    </Card>
+          ) : undefined
+        }
+      >
+        <SettingsRow label="Service name" htmlFor="name" required>
+          <Input
+            id="name"
+            name="name"
+            value={name}
+            onChange={e => setName(e.target.value)}
+            required
+            disabled={disabled}
+            placeholder="e.g. auth-service"
+          />
+        </SettingsRow>
+
+        <SettingsRow
+          label="Description"
+          htmlFor="description"
+          description="What this service does and what it owns."
+        >
+          <Textarea
+            id="description"
+            name="description"
+            value={description}
+            onChange={e => setDescription(e.target.value)}
+            rows={3}
+            disabled={disabled}
+            aria-describedby="description-description"
+            placeholder="What critical components and flows does this service own?"
+            className="resize-y"
+          />
+        </SettingsRow>
+
+        <SettingsRow label="Owning team" htmlFor="teamId">
+          <NativeSelect
+            id="teamId"
+            name="teamId"
+            value={teamId}
+            onChange={e => setTeamId(e.target.value)}
+            disabled={disabled}
+          >
+            <option value="">No team</option>
+            {teams.map(t => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </NativeSelect>
+        </SettingsRow>
+
+        <div className="space-y-2 border-b border-border py-4 md:py-5">
+          <ChoiceCards
+            name="slaTier"
+            legend="Service tier"
+            choices={TIER_CHOICES}
+            value={selectedTier}
+            onChange={setSelectedTier}
+            disabled={disabled}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">
+              Sets response expectations and availability targets for this service.
+            </p>
+            {selectedTier && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setSelectedTier('')}
+                disabled={disabled}
+              >
+                Clear tier
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <SettingsRow
+          label="Default escalation policy"
+          htmlFor="escalationPolicyId"
+          description="Who gets paged when alerts for this service trigger."
+        >
+          <EscalationPolicyCombobox
+            policies={policies}
+            value={escalationPolicyId}
+            onChange={setEscalationPolicyId}
+            disabled={disabled}
+          />
+        </SettingsRow>
+
+        <SettingsRow
+          label="Primary region"
+          htmlFor="region"
+          description="Cloud region or data centre the service runs in."
+        >
+          <div className="w-full space-y-2">
+            <Input
+              id="region"
+              name="region"
+              value={region}
+              onChange={e => setRegion(e.target.value)}
+              disabled={disabled}
+              aria-describedby="region-description"
+              placeholder="e.g. us-east-1"
+              className="font-mono"
+            />
+            <div role="group" aria-label="Suggested regions" className="flex flex-wrap gap-1.5">
+              {REGION_SUGGESTIONS.map(reg => (
+                <button
+                  key={reg}
+                  type="button"
+                  disabled={disabled}
+                  aria-pressed={region === reg}
+                  onClick={() => setRegion(reg)}
+                  className={cn(
+                    'inline-flex min-h-10 items-center rounded-md border px-2.5 font-mono text-xs transition-colors sm:min-h-8',
+                    'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60',
+                    region === reg
+                      ? 'border-primary/40 bg-primary/10 text-primary'
+                      : 'border-border bg-muted/40 text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {reg}
+                </button>
+              ))}
+            </div>
+          </div>
+        </SettingsRow>
+      </SettingsSection>
+    </form>
   );
 }
