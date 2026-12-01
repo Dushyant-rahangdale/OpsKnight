@@ -55,7 +55,8 @@ function formatFieldValue(value: string | null, type: string): string {
   if (type === 'BOOLEAN') return value === 'true' ? 'Yes' : 'No';
   if (type === 'DATE') {
     try {
-      return new Date(value).toLocaleDateString();
+      // Stored at UTC midnight; formatting in the viewer's zone would show the day before in the Americas.
+      return new Date(value).toLocaleDateString(undefined, { timeZone: 'UTC' });
     } catch {
       return value;
     }
@@ -114,7 +115,7 @@ export default function IncidentCustomFieldsCard({
 
       if (!response.ok) {
         const data = await response.json();
-        throw new Error(data.message || 'Failed to update custom field');
+        throw new Error(data.error || data.message || 'Failed to update custom field');
       }
 
       setFormValues(prev => {
