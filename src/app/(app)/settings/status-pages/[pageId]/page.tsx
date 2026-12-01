@@ -70,10 +70,13 @@ export default async function StatusPageWorkspacePage({
           },
         },
         announcements: { orderBy: { startDate: 'desc' }, take: 20 },
-        apiTokens: { orderBy: { createdAt: 'desc' }, take: 50 },
+        // The token hash never leaves the server: this payload is sent to a client component.
+        apiTokens: { omit: { tokenHash: true }, orderBy: { createdAt: 'desc' }, take: 50 },
         _count: {
           select: {
             subscriptions: { where: { verified: true, unsubscribedAt: null } },
+            announcements: true,
+            apiTokens: { where: { revokedAt: null } },
           },
         },
       },
@@ -184,15 +187,15 @@ export default async function StatusPageWorkspacePage({
           },
           {
             label: 'Announcements',
-            value: `${statusPage.announcements.length}`,
+            value: `${statusPage._count.announcements}`,
             icon: <Megaphone className="h-3.5 w-3.5" />,
-            subtext: 'Published notices',
+            subtext: 'All notices',
           },
           {
             label: 'API Tokens',
-            value: `${statusPage.apiTokens.length}`,
+            value: `${statusPage._count.apiTokens}`,
             icon: <Key className="h-3.5 w-3.5" />,
-            subtext: 'Configured credentials',
+            subtext: 'Active credentials',
           },
         ]}
       />
