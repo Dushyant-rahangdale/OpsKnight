@@ -37,6 +37,20 @@ describe('SidebarSearch trigger', () => {
   });
 });
 
+describe('SidebarSearch with another dialog open', () => {
+  it('does not open the palette over an open modal', () => {
+    render(
+      <>
+        <div role="dialog" aria-label="Edit rule" />
+        <SidebarSearch />
+      </>
+    );
+    fireEvent.keyDown(document, { key: 'k', metaKey: true });
+    const trigger = screen.getByRole('button', { name: /search or jump to/i });
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  });
+});
+
 describe('CommandPalette', () => {
   beforeEach(() => {
     vi.clearAllMocks();
