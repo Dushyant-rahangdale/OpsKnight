@@ -455,7 +455,9 @@ async function loadExactCounts(
   slice: { key: string; where: Prisma.IncidentWhereInput }
 ): Promise<{ data: ExactCounts; version: string }> {
   const result = await getCachedOrFetch(
-    `live-exact:${scope.key}:${slice.key}:w${Math.floor(Date.now() / LIVE_SET_WINDOW_MS)}`,
+    // One key per slice, fresh for the live-set window: a time-bucketed key left ~30 dead entries
+    // per slice in the shared cache for the full TTL.
+    `live-exact:${scope.key}:${slice.key}`,
     async () => {
       const base: Prisma.IncidentWhereInput = { AND: [scope.where, activeWhere, slice.where] };
       const count = (extra: Prisma.IncidentWhereInput) =>
@@ -469,7 +471,7 @@ async function loadExactCounts(
       ]);
       return { active, triggered, critical, unassigned, unassignedCritical };
     },
-    LIVE_SET_TTL_MS
+    LIVE_SET_WINDOW_MS
   );
   return { data: result.data, version: result.hash };
 }
