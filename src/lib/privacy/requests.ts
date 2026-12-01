@@ -116,6 +116,18 @@ export async function createPrivacyRequest(input: unknown, actor: PrivacyRequest
         fields: [{ field: 'subjectId', message: 'No user exists with this ID.' }],
       });
     }
+  } else {
+    const subscriber = await prisma.statusPageSubscription.findUnique({
+      where: { id: parsed.subjectId },
+      select: { id: true },
+    });
+    if (!subscriber) {
+      throw new AppError({
+        code: 'VALIDATION_FAILED',
+        userMessage: 'The specified status-page subscriber could not be found.',
+        fields: [{ field: 'subjectId', message: 'No status-page subscriber exists with this ID.' }],
+      });
+    }
   }
 
   return prisma.$transaction(async tx => {
@@ -336,6 +348,13 @@ export async function assignPrivacyRequest(input: unknown, actor: PrivacyRequest
     const current = await tx.privacyRequest.findUnique({ where: { id: parsed.requestId } });
     if (!current) {
       throw new AppError({ code: 'PRIVACY_REQUEST_NOT_FOUND' });
+    }
+    if (current.status === 'COMPLETED' || current.status === 'REJECTED') {
+      throw new AppError({
+        code: 'PRIVACY_REQUEST_INVALID_TRANSITION',
+        userMessage: 'A completed or rejected privacy request cannot be reassigned.',
+        details: { status: current.status },
+      });
     }
 
     const updated = await tx.privacyRequest.update({

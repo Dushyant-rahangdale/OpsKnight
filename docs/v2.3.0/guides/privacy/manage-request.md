@@ -27,7 +27,7 @@ Open **Settings → Privacy Requests**. The board supports search, status/type f
 
 1. Select **New Request**.
 2. Choose **User** or **Status page subscriber** as the subject type.
-3. For a user, search for and select the active account. For a subscriber, enter the exact status-subscriber CUID obtained through the approved status-page administration process. The subject cannot be changed after creation.
+3. For a user, search for and select the active account. For a subscriber, enter the exact status-subscriber CUID obtained through the approved status-page administration process. OpsKnight refuses an ID that matches no status-page subscriber. The subject cannot be changed after creation.
 4. Choose `ACCESS`, `PORTABILITY`, `RECTIFICATION`, `ERASURE`, `RESTRICTION`, or `OBJECTION`. The form marks manual-only combinations as **not yet automated**.
 5. Add notes that explain scope without copying unnecessary sensitive data.
 6. Create the request; it starts as `RECEIVED` with verification pending.
@@ -38,7 +38,7 @@ Open **Settings → Privacy Requests**. The board supports search, status/type f
 
 ## What OpsKnight does
 
-Every lifecycle change is validated by the privacy state machine and audited. Entering `PROCESSING` requires `verifiedAt`. A request leaving identity verification for review records verification; moving to blocked/rejected does not falsely stamp verification. Terminal states are `COMPLETED` and `REJECTED`. For `STATUS_SUBSCRIBER`, OpsKnight tracks this lifecycle but does not generate an automated export or execute automated erasure; the operator must document the manual result before completion.
+Every lifecycle change is validated by the privacy state machine and audited. Entering `PROCESSING` requires `verifiedAt`. A request leaving identity verification for review records verification; moving to blocked/rejected does not falsely stamp verification. Terminal states are `COMPLETED` and `REJECTED`; a request in either state can no longer be reassigned. For `STATUS_SUBSCRIBER`, OpsKnight tracks this lifecycle but does not generate an automated export or execute automated erasure; the operator must document the manual result before completion.
 
 ## Verify the request
 

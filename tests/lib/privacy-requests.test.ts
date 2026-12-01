@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => {
     },
     privacyErasureExecution: { findUnique: vi.fn() },
     privacyExportArtifact: { count: vi.fn() },
+    statusPageSubscription: { findUnique: vi.fn() },
     $transaction: vi.fn(async (callback: (tx: unknown) => unknown) => callback(mockPrisma)),
   };
 
@@ -132,6 +133,17 @@ describe('privacy request lifecycle', () => {
       await expect(
         createPrivacyRequest({ subjectId: 'user-1', requestType: 'BOGUS' }, ACTOR)
       ).rejects.toThrow();
+      expect(mocks.privacyRequestCreate).not.toHaveBeenCalled();
+    });
+
+    it('rejects a STATUS_SUBSCRIBER subject that does not exist', async () => {
+      mocks.mockPrisma.statusPageSubscription.findUnique.mockResolvedValueOnce(null);
+      await expect(
+        createPrivacyRequest(
+          { subjectType: 'STATUS_SUBSCRIBER', subjectId: 'csub000000001', requestType: 'ERASURE' },
+          ACTOR
+        )
+      ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
       expect(mocks.privacyRequestCreate).not.toHaveBeenCalled();
     });
 
@@ -430,6 +442,16 @@ describe('privacy request lifecycle', () => {
           data: expect.objectContaining({ action: 'privacy.request.assigned' }),
         })
       );
+    });
+
+    it('refuses to reassign a completed or rejected request', async () => {
+      for (const status of ['COMPLETED', 'REJECTED']) {
+        mocks.privacyRequestFindUnique.mockResolvedValue(baseRequest({ status }));
+        await expect(
+          assignPrivacyRequest({ requestId: 'creq00000001', assignedToId: 'cadmin0000002' }, ACTOR)
+        ).rejects.toMatchObject({ code: 'PRIVACY_REQUEST_INVALID_TRANSITION' });
+      }
+      expect(mocks.privacyRequestUpdate).not.toHaveBeenCalled();
     });
 
     it('throws PRIVACY_REQUEST_NOT_FOUND when assigning an unknown request', async () => {
