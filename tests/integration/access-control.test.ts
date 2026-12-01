@@ -6,7 +6,11 @@ import { createTestUser, resetDatabase, testPrisma as db } from '../helpers/test
 import { resolveUserActor } from '@/lib/authorization-actors';
 import { AUTHORIZATION_ACTIONS, authorize } from '@/lib/authorization-policy';
 import { CAPABILITIES } from '@/lib/authorization';
-import { createAccessRequest, decideAccessRequest } from '@/lib/access/requests';
+import {
+  createAccessRequest,
+  decideAccessRequest,
+  listDecidableAccessRequests,
+} from '@/lib/access/requests';
 import {
   activateBreakGlass,
   processEndedAccessGrants,
@@ -142,6 +146,13 @@ describe('time-bound team access through a request', () => {
       reason: 'Taking over ownership of infra',
       durationMinutes: null,
     });
+    // Only the owner, who can decide it, sees the ownership request in their inbox.
+    expect(
+      (await listDecidableAccessRequests(approver(teamAdmin.id, false))).map(r => r.id)
+    ).toEqual([]);
+    expect((await listDecidableAccessRequests(approver(owner.id, false))).map(r => r.id)).toEqual([
+      request.id,
+    ]);
     await expect(
       decideAccessRequest(approver(member.id, false), request.id, { approve: true })
     ).rejects.toMatchObject({
