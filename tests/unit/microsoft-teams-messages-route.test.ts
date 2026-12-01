@@ -57,6 +57,7 @@ vi.mock('@/lib/microsoft-teams/client', () => ({ replyToMicrosoftTeamsActivity: 
 
 import { NextRequest } from 'next/server';
 import { POST } from '@/app/api/microsoft-teams/messages/route';
+import { assertMicrosoftTeamsActivityAuth } from '@/lib/microsoft-teams/auth';
 
 const post = (activity: unknown) =>
   POST(
@@ -215,5 +216,33 @@ describe('Teams messages route: conversational bot', () => {
     expect(res.status).toBe(200);
     const odd = await post({ type: 'message', channelData: { tenant: { id: 'tenant-a' } } });
     expect(odd.status).toBe(200);
+  });
+
+  it('rejects an oversized activity sent without a Content-Length header', async () => {
+    const big = JSON.stringify({ type: 'message', text: 'x'.repeat(70 * 1024) });
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(big));
+        controller.close();
+      },
+    });
+    const res = await POST(
+      new NextRequest('http://localhost/api/microsoft-teams/messages', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer t' },
+        body: stream,
+        duplex: 'half',
+      } as RequestInit & { duplex: 'half' })
+    );
+    expect(res.status).toBe(413);
+  });
+
+  it('answers 503 with Retry-After when the Bot Framework keys cannot be loaded', async () => {
+    vi.mocked(assertMicrosoftTeamsActivityAuth).mockRejectedValueOnce(
+      new Error('Bot Framework JWKS fetch failed: 503')
+    );
+    const res = await post(message());
+    expect(res.status).toBe(503);
+    expect(res.headers.get('retry-after')).toBe('30');
   });
 });
