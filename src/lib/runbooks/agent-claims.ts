@@ -868,8 +868,9 @@ export async function submitAgentResult(agentId: string, raw: AgentJobResultInpu
         executionStep: { include: { execution: true } },
       },
     });
+    // The agent exists; it is the attempt that is not (or no longer) this agent's: a fence, not 404.
     if (!attempt || attempt.claimedAgentId !== agentId)
-      throw new RunbookAgentNotFoundError(agentId);
+      throw new RunbookPreExecutionFenceError(input.attemptId, 'attempt is not claimed by this agent');
     // Older Agents may report a started write as FAILED even though its effect is unknown.
     if (
       input.status === 'FAILED' &&

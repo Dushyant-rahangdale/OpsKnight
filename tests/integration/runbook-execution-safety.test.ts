@@ -1246,6 +1246,39 @@ describeIfRealDB('runbook execution safety (real PostgreSQL)', () => {
     ).resolves.toHaveProperty('defaultAgentId', target.agent.id);
   });
 
+  it('answers a result for an attempt this Agent did not claim as a fence failure, not a missing Agent', async () => {
+    const target = await createAgentTarget({
+      steps: [
+        {
+          key: 'status',
+          name: 'Status',
+          type: 'SYSTEMD',
+          riskClass: 'READ_ONLY',
+          config: { action: 'status', unit: 'api.service' },
+        },
+      ],
+    });
+    const execution = await startRunbookExecution({
+      runbookId: target.runbook.id,
+      bindingId: target.binding.id,
+      serviceId: target.service.id,
+    });
+    await advanceExecution(execution.id);
+    const attempt = await testPrisma.runbookStepAttempt.findFirstOrThrow({
+      where: { executionStep: { executionId: execution.id } },
+    });
+    await expect(
+      submitAgentResult(target.agent.id, {
+        attemptId: attempt.id,
+        leaseToken: 'x'.repeat(43),
+        producedAt: new Date().toISOString(),
+        status: 'SUCCEEDED',
+        exitCode: 0,
+        outputPreview: 'ok',
+      })
+    ).rejects.toMatchObject({ name: 'RunbookPreExecutionFenceError' });
+  });
+
   it('stops counting an expired enrollment as awaiting handshake', async () => {
     const { getRunbookFleetSummary } = await import('@/lib/runbooks/presentation/summaries');
     await testPrisma.runbookAgent.createMany({
