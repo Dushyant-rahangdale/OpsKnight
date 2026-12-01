@@ -43,14 +43,19 @@ export async function POST(request: NextRequest) {
     if (!parsed) return reply(HELP);
 
     const target = await findSmsReplyTarget(from, parsed.code);
-    if (!target)
+    if (target.kind === 'AMBIGUOUS')
+      return reply(
+        `OpsKnight: more than one page could match. Reply ${parsed.action === 'ACKNOWLEDGE' ? '4' : '6'} followed by the 4-digit code from the page, or use the app.`
+      );
+    if (target.kind === 'NONE')
       return reply(
         parsed.code
-          ? 'OpsKnight: no recent page matches that code.'
+          ? 'OpsKnight: no recent page to this number matches that code.'
           : 'OpsKnight: no recent page to act on.'
       );
     const result = await applyNotificationAction({
-      ...target,
+      notificationId: target.notificationId,
+      userId: target.userId,
       action: parsed.action,
       via: 'SMS',
       replayKey: messageSid,

@@ -8,6 +8,7 @@ import {
 } from '@/lib/notifications/subscriptions';
 import { applyNotificationAction, findSmsReplyTarget } from '@/lib/notifications/remote-actions';
 import { smsReplyCode } from '@/lib/notifications/action-token';
+import { notificationEndpointAddressHash } from '@/lib/user-notification-endpoints';
 
 const describeIfRealDB =
   process.env.VITEST_USE_REAL_DB === '1' || process.env.CI ? describe : describe.skip;
@@ -104,10 +105,21 @@ describeIfRealDB('incident subscriptions (database)', () => {
     await db.user.update({ where: { id: responder.id }, data: { phoneNumber: '+15550100' } });
     const incident = await incidentOn(service.id);
     const page = await db.notification.create({
-      data: { incidentId: incident.id, userId: responder.id, channel: 'SMS', eventType: 'triggered' },
+      data: {
+        incidentId: incident.id,
+        userId: responder.id,
+        channel: 'SMS',
+        eventType: 'triggered',
+        recipientHash: notificationEndpointAddressHash('SMS', '+15550100'),
+      },
     });
-    const target = await findSmsReplyTarget('+15550100', smsReplyCode(page.id));
-    expect(target).toEqual({ notificationId: page.id, userId: responder.id });
+    const found = await findSmsReplyTarget('+15550100', smsReplyCode(page.id));
+    expect(found).toEqual({ kind: 'TARGET', notificationId: page.id, userId: responder.id });
+    const target = { notificationId: page.id, userId: responder.id };
+    // The same code from another number never resolves to this page.
+    const other = await createTestUser({ role: 'RESPONDER' });
+    await db.user.update({ where: { id: other.id }, data: { phoneNumber: '+15550199' } });
+    expect(await findSmsReplyTarget('+15550199', smsReplyCode(page.id))).toEqual({ kind: 'NONE' });
 
     const first = await applyNotificationAction({
       ...target!,
@@ -123,6 +135,12 @@ describeIfRealDB('incident subscriptions (database)', () => {
       replayKey: 'SM-1',
     });
     expect(replay.outcome).toBe('ALREADY');
+    // A second active user on the same number makes every reply ambiguous.
+    const twin = await createTestUser({ role: 'RESPONDER' });
+    await db.user.update({ where: { id: twin.id }, data: { phoneNumber: '+15550100' } });
+    expect(await findSmsReplyTarget('+15550100', smsReplyCode(page.id))).toEqual({
+      kind: 'AMBIGUOUS',
+    });
     expect((await db.incident.findUniqueOrThrow({ where: { id: incident.id } })).status).toBe(
       'ACKNOWLEDGED'
     );

@@ -15,6 +15,7 @@ import { runSerializableTransaction } from '@/lib/db-utils';
 import { AUTHORIZATION_ACTIONS } from '@/lib/authorization-policy';
 import { userMayActOnIncident } from '@/lib/access/user-incident-access';
 import { smsReplyCode } from '@/lib/notifications/action-token';
+import { notificationEndpointAddressHash } from '@/lib/user-notification-endpoints';
 import {
   applyIncidentLifecycleCommand,
   type IncidentLifecycleSource,
@@ -159,29 +160,55 @@ export function parseSmsReply(body: string): { action: RemoteAction; code?: stri
 export const SMS_REPLY_WINDOW_MS = 24 * 60 * 60_000;
 const SMS_REPLY_CANDIDATES = 20;
 
+export type SmsReplyTarget =
+  | { kind: 'TARGET'; notificationId: string; userId: string }
+  | { kind: 'AMBIGUOUS' }
+  | { kind: 'NONE' };
+
 /**
- * The SMS page a reply refers to: the newest page sent to that phone number in the last day, or
- * the one whose reply code matches. The phone number is the sender identity Twilio vouches for.
+ * The SMS page a reply refers to. Never guesses who is replying:
+ * - the sender number must belong to exactly one active user (a shared number is ambiguous);
+ * - only pages sent to that exact number (recipient hash) in the last day count;
+ * - with a code, the code must match one of those pages;
+ * - without a code, there must be at most one incident still waiting on the reply.
  */
 export async function findSmsReplyTarget(
   from: string,
   code: string | undefined,
   now = new Date()
-): Promise<{ notificationId: string; userId: string } | null> {
+): Promise<SmsReplyTarget> {
+  const owners = await prisma.user.findMany({
+    where: { phoneNumber: from, status: 'ACTIVE' },
+    select: { id: true },
+    take: 2,
+  });
+  if (owners.length === 0) return { kind: 'NONE' };
+  if (owners.length > 1) return { kind: 'AMBIGUOUS' };
+  const userId = owners[0].id;
   const rows = await prisma.notification.findMany({
     where: {
+      userId,
       channel: 'SMS',
       eventType: 'triggered',
       incidentId: { not: null },
+      recipientHash: notificationEndpointAddressHash('SMS', from),
       createdAt: { gte: new Date(now.getTime() - SMS_REPLY_WINDOW_MS) },
-      user: { phoneNumber: from, status: 'ACTIVE' },
     },
     orderBy: { createdAt: 'desc' },
     take: SMS_REPLY_CANDIDATES,
-    select: { id: true, userId: true },
+    select: { id: true, incidentId: true, incident: { select: { status: true } } },
   });
-  const match = code ? rows.find(row => smsReplyCode(row.id) === code) : rows[0];
-  return match?.userId ? { notificationId: match.id, userId: match.userId } : null;
+  if (code) {
+    const matches = rows.filter(row => smsReplyCode(row.id) === code);
+    if (matches.length > 1) return { kind: 'AMBIGUOUS' };
+    return matches[0] ? { kind: 'TARGET', notificationId: matches[0].id, userId } : { kind: 'NONE' };
+  }
+  const waiting = rows.filter(
+    row => row.incident?.status === 'OPEN' || row.incident?.status === 'ACKNOWLEDGED'
+  );
+  if (new Set(waiting.map(row => row.incidentId)).size > 1) return { kind: 'AMBIGUOUS' };
+  const pick = waiting[0] ?? rows[0];
+  return pick ? { kind: 'TARGET', notificationId: pick.id, userId } : { kind: 'NONE' };
 }
 
 export function remoteActionMessage(action: RemoteAction, result: RemoteActionResult): string {
