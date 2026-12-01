@@ -218,7 +218,10 @@ export function classificationTrigger(
   const abandoned =
     previous.outcome === 'RUNNING' &&
     now.getTime() - previous.createdAt.getTime() > options.abandonedAfterMs;
-  if ((previous.outcome === 'FAILED' || abandoned) && MATCHABLE.has(previous.trigger))
+  if (
+    (previous.outcome === 'FAILED' || previous.outcome === 'ABANDONED' || abandoned) &&
+    MATCHABLE.has(previous.trigger)
+  )
     return previous.trigger as Trigger;
   if (reopened) return 'REOPENED';
   const before = URGENCY_RANK[previous.urgency as keyof typeof URGENCY_RANK] ?? 0;

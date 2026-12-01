@@ -26,8 +26,9 @@ import {
   parseDefinition,
   usesModel,
   type Depth,
+  type RuleAction,
 } from './contract';
-import { classificationTrigger, selectRule } from './evaluate';
+import { classificationTrigger, selectRule, type PolicyLink } from './evaluate';
 import { buildFacts, loadIncidentForFacts } from './facts';
 import { getPolicy, policyChain } from './policy';
 import {
@@ -54,6 +55,8 @@ export type AutoInvestigationOutcome = 'ran' | 'shadow' | 'waiting' | 'deduped' 
 
 /** The lane's job budget for this kind; the investigation concludes this long before it ends. */
 export const AUTO_INVESTIGATION_BUDGET_MS = 180_000;
+/** A RUNNING decision older than this outlived any run: its process died. */
+const ABANDONED_AFTER_MS = 2 * AUTO_INVESTIGATION_BUDGET_MS;
 const INVESTIGATION_DEADLINE_MS = 150_000;
 /** An escalating summary below this top confidence hands over to the full investigation. */
 const ESCALATE_BELOW = 0.5;
@@ -214,12 +217,116 @@ async function correlatedRun(incidentId: string, windowMinutes: number, now: Dat
       incidentId: { in: [...related] },
       mode: 'ON',
       ranDepth: { in: ['SUMMARY', 'INVESTIGATE', 'ESCALATING'] },
-      outcome: { in: ['RUNNING', 'DONE'] },
       createdAt: { gte: new Date(now.getTime() - windowMinutes * 60_000) },
+      // A RUNNING row older than a run can last died with its process: never link to it.
+      OR: [
+        { outcome: 'DONE' },
+        { outcome: 'RUNNING', createdAt: { gte: new Date(now.getTime() - ABANDONED_AFTER_MS) } },
+      ],
     },
     orderBy: { createdAt: 'desc' },
     select: { incidentId: true },
   });
+}
+
+/** The ON policy and enabled rule an earlier auto run came from, if the chain still has them and nothing turned it OFF. */
+function currentRule(
+  chain: readonly PolicyLink[],
+  auto: { scopeKey: string | null; ruleId: string | null }
+): { policy: PolicyLink; rule: PolicyLink['definition']['rules'][number] } | null {
+  for (const policy of chain) {
+    if (policy.mode === 'OFF') return null;
+    if (policy.scopeKey !== auto.scopeKey) continue;
+    const rule = policy.definition.rules.find(row => row.id === auto.ruleId && row.enabled);
+    return policy.mode === 'ON' && rule ? { policy, rule } : null;
+  }
+  return null;
+}
+
+/**
+ * Admission for a model-backed run: AI switches, the rule's money budget, every scoped money cap in the chain and
+ * the workspace storm cap can only lower the depth (or skip, when the rule says so on exhaustion).
+ */
+async function admit(input: {
+  policy: { scopeKey: string };
+  ruleId: string;
+  action: Pick<RuleAction, 'depth' | 'budget'>;
+  chain: readonly PolicyLink[];
+  estimate: number;
+  now: Date;
+  stormCap: { windowMinutes: number; maxRuns: number };
+}): Promise<{ depth: Depth; downgrade: string | null } | 'BUDGET_SKIPPED'> {
+  const { policy, ruleId, action, chain, estimate, now, stormCap } = input;
+  // Admission: AI switches, the rule's money budget and the workspace storm cap can only lower the depth.
+  let depth: Depth = action.depth;
+  let downgrade: string | null = null;
+  if (usesModel(depth)) {
+    const ai = await getAiSettings().catch(() => null);
+    const aiReady = Boolean(ai?.enabled && ai.squireEnabled);
+    const investigateReady = aiReady && Boolean(ai?.squireInvestigationEnabled);
+    if (!aiReady) {
+      depth = 'EVIDENCE';
+      downgrade = 'AI_OFF';
+    } else if ((depth === 'INVESTIGATE' || depth === 'ESCALATING') && !investigateReady) {
+      depth = 'SUMMARY';
+      downgrade = 'INVESTIGATION_OFF';
+    }
+  }
+  if (usesModel(depth)) {
+    const [day, month] = await Promise.all([
+      action.budget.dailyUsd !== undefined
+        ? spentByRule(policy.scopeKey, ruleId, startOfUtcDay(now))
+        : Promise.resolve(0),
+      action.budget.monthlyUsd !== undefined
+        ? spentByRule(policy.scopeKey, ruleId, startOfUtcMonth(now))
+        : Promise.resolve(0),
+    ]);
+    const over =
+      (action.budget.dailyUsd !== undefined && day + estimate > usd(action.budget.dailyUsd)) ||
+      (action.budget.monthlyUsd !== undefined && month + estimate > usd(action.budget.monthlyUsd));
+    if (over) {
+      if (action.budget.onExhaustion === 'SKIP') {
+        return 'BUDGET_SKIPPED';
+      }
+      depth = 'EVIDENCE';
+      downgrade = 'BUDGET';
+    }
+  }
+  // Service, team and workspace money caps: every policy in the chain with a budget must have room.
+  for (const scoped of chain) {
+    const cap = scoped.definition.budget;
+    if (!usesModel(depth) || !cap || (cap.dailyUsd === undefined && cap.monthlyUsd === undefined))
+      continue;
+    const [day, month] = await Promise.all([
+      cap.dailyUsd !== undefined ? spentByScope(scoped.scopeKey, startOfUtcDay(now)) : 0,
+      cap.monthlyUsd !== undefined ? spentByScope(scoped.scopeKey, startOfUtcMonth(now)) : 0,
+    ]);
+    if (
+      (cap.dailyUsd !== undefined && day + estimate > usd(cap.dailyUsd)) ||
+      (cap.monthlyUsd !== undefined && month + estimate > usd(cap.monthlyUsd))
+    ) {
+      if (action.budget.onExhaustion === 'SKIP') {
+        return 'BUDGET_SKIPPED';
+      }
+      depth = 'EVIDENCE';
+      downgrade = `BUDGET_${scoped.scopeKey.split(':')[0]}`;
+    }
+  }
+  if (usesModel(depth)) {
+    const cap = stormCap;
+    const recent = await prisma.autoInvestigationDecision.count({
+      where: {
+        mode: 'ON',
+        ranDepth: { in: ['SUMMARY', 'INVESTIGATE', 'ESCALATING'] },
+        createdAt: { gte: new Date(now.getTime() - cap.windowMinutes * 60_000) },
+      },
+    });
+    if (recent >= cap.maxRuns) {
+      depth = 'EVIDENCE';
+      downgrade = 'STORM_CAP';
+    }
+  }
+  return { depth, downgrade };
 }
 
 export async function runAutoInvestigation(
@@ -260,19 +367,37 @@ export async function runAutoInvestigation(
   });
   if (!loaded) return 'skipped';
   const { incident, now, chain, previous, note } = loaded;
-  if ((await resolveEffectivePolicy(incident.serviceId)).effectiveMode === 'OFF') return 'off';
+  // Close runs whose process died (deploy, OOM, reclaim) so they stop blocking dedup and counting as in flight.
+  await prisma.autoInvestigationDecision.updateMany({
+    where: {
+      incidentId,
+      outcome: 'RUNNING',
+      createdAt: { lt: new Date(now.getTime() - ABANDONED_AFTER_MS) },
+    },
+    data: { outcome: 'ABANDONED', completedAt: now },
+  });
   const open = incident.status === 'OPEN' || incident.status === 'ACKNOWLEDGED';
   const existing = note ? investigationContentSchema.safeParse(note.content) : null;
   const auto = existing?.success ? existing.data.auto : undefined;
 
   const extraction = parseDefinition(loaded.workspace?.definition ?? {}).extraction;
   const trigger = classificationTrigger(incident, previous, loaded.reopened, now, {
-    abandonedAfterMs: 2 * AUTO_INVESTIGATION_BUDGET_MS,
+    abandonedAfterMs: ABANDONED_AFTER_MS,
   });
+  const intelligenceOff =
+    (await resolveEffectivePolicy(incident.serviceId)).effectiveMode === 'OFF';
   if (trigger === null) {
+    if (intelligenceOff) return 'off';
     // Nothing about the incident changed: only a live re-assessment of an earlier auto run can be due.
     if (!auto || !existing?.success || !note || !open) return 'skipped';
+    // The note holds a frozen copy of the rule: re-check that the policy is still ON and the rule still exists.
+    const governing = currentRule(chain, auto);
+    if (!governing) return 'skipped';
     return reassess({
+      chain,
+      policy: governing.policy,
+      action: governing.rule.action,
+      stormCap: parseDefinition(loaded.workspace?.definition ?? {}).stormCap,
       incidentId,
       incident,
       previous: existing.data,
@@ -335,6 +460,11 @@ export async function runAutoInvestigation(
       select: { id: true },
     });
 
+  // Recorded, so the scan does not re-enqueue the incident every minute while intelligence is off.
+  if (intelligenceOff) {
+    await record({ mode: 'OFF', depth: 'NONE', outcome: 'INTELLIGENCE_OFF' });
+    return 'off';
+  }
   if (trigger === 'CHANGED') {
     await record({ mode: 'OFF', depth: 'NONE', outcome: 'BASELINE' });
     return 'skipped';
@@ -377,79 +507,21 @@ export async function runAutoInvestigation(
     return 'skipped';
   }
 
-  // Admission: AI switches, the rule's money budget and the workspace storm cap can only lower the depth.
-  let depth: Depth = action.depth;
-  let downgrade: string | null = null;
-  if (usesModel(depth)) {
-    const ai = await getAiSettings().catch(() => null);
-    const aiReady = Boolean(ai?.enabled && ai.squireEnabled);
-    const investigateReady = aiReady && Boolean(ai?.squireInvestigationEnabled);
-    if (!aiReady) {
-      depth = 'EVIDENCE';
-      downgrade = 'AI_OFF';
-    } else if ((depth === 'INVESTIGATE' || depth === 'ESCALATING') && !investigateReady) {
-      depth = 'SUMMARY';
-      downgrade = 'INVESTIGATION_OFF';
-    }
+  const admitted = await admit({
+    policy,
+    ruleId: rule.id,
+    action,
+    chain,
+    estimate,
+    now,
+    stormCap: parseDefinition(loaded.workspace?.definition ?? {}).stormCap,
+  });
+  if (admitted === 'BUDGET_SKIPPED') {
+    await record({ ...base, mode: 'ON', depth: action.depth, outcome: 'BUDGET_SKIPPED' });
+    metric('ON', action.depth, 'BUDGET_SKIPPED');
+    return 'skipped';
   }
-  if (usesModel(depth)) {
-    const [day, month] = await Promise.all([
-      action.budget.dailyUsd !== undefined
-        ? spentByRule(policy.scopeKey, rule.id, startOfUtcDay(now))
-        : Promise.resolve(0),
-      action.budget.monthlyUsd !== undefined
-        ? spentByRule(policy.scopeKey, rule.id, startOfUtcMonth(now))
-        : Promise.resolve(0),
-    ]);
-    const over =
-      (action.budget.dailyUsd !== undefined && day + estimate > usd(action.budget.dailyUsd)) ||
-      (action.budget.monthlyUsd !== undefined && month + estimate > usd(action.budget.monthlyUsd));
-    if (over) {
-      if (action.budget.onExhaustion === 'SKIP') {
-        await record({ ...base, mode: 'ON', depth: action.depth, outcome: 'BUDGET_SKIPPED' });
-        metric('ON', action.depth, 'BUDGET_SKIPPED');
-        return 'skipped';
-      }
-      depth = 'EVIDENCE';
-      downgrade = 'BUDGET';
-    }
-  }
-  // Service, team and workspace money caps: every policy in the chain with a budget must have room.
-  for (const scoped of chain) {
-    const cap = scoped.definition.budget;
-    if (!usesModel(depth) || !cap || (cap.dailyUsd === undefined && cap.monthlyUsd === undefined))
-      continue;
-    const [day, month] = await Promise.all([
-      cap.dailyUsd !== undefined ? spentByScope(scoped.scopeKey, startOfUtcDay(now)) : 0,
-      cap.monthlyUsd !== undefined ? spentByScope(scoped.scopeKey, startOfUtcMonth(now)) : 0,
-    ]);
-    if (
-      (cap.dailyUsd !== undefined && day + estimate > usd(cap.dailyUsd)) ||
-      (cap.monthlyUsd !== undefined && month + estimate > usd(cap.monthlyUsd))
-    ) {
-      if (action.budget.onExhaustion === 'SKIP') {
-        await record({ ...base, mode: 'ON', depth: action.depth, outcome: 'BUDGET_SKIPPED' });
-        metric('ON', action.depth, 'BUDGET_SKIPPED');
-        return 'skipped';
-      }
-      depth = 'EVIDENCE';
-      downgrade = `BUDGET_${scoped.scopeKey.split(':')[0]}`;
-    }
-  }
-  if (usesModel(depth)) {
-    const cap = parseDefinition(loaded.workspace?.definition ?? {}).stormCap;
-    const recent = await prisma.autoInvestigationDecision.count({
-      where: {
-        mode: 'ON',
-        ranDepth: { in: ['SUMMARY', 'INVESTIGATE', 'ESCALATING'] },
-        createdAt: { gte: new Date(now.getTime() - cap.windowMinutes * 60_000) },
-      },
-    });
-    if (recent >= cap.maxRuns) {
-      depth = 'EVIDENCE';
-      downgrade = 'STORM_CAP';
-    }
-  }
+  const { depth, downgrade } = admitted;
   if (usesModel(depth)) {
     const linked = await correlatedRun(incidentId, action.dedupWindowMinutes, now);
     if (linked) {
@@ -745,9 +817,13 @@ async function reassess(input: {
   deadline: number;
   deps: RunDependencies;
   resolution: Parameters<typeof collectEvidence>[0]['resolution'];
+  chain: readonly PolicyLink[];
+  policy: PolicyLink;
+  action: RuleAction;
+  stormCap: { windowMinutes: number; maxRuns: number };
 }): Promise<AutoInvestigationOutcome> {
-  const { incidentId, incident, previous, auto, note, now, budget, signal } = input;
-  const { action } = auto;
+  const { incidentId, incident, previous, note, now, budget, signal, action } = input;
+  const auto = { ...input.auto, action };
   if (action.reassess.mode === 'OFF') return 'skipped';
   const interval = action.reassess.mode === 'INTERVAL';
   if (now.getTime() - note.updatedAt.getTime() < action.reassess.debounceMinutes * 60_000)
@@ -780,8 +856,21 @@ async function reassess(input: {
   );
   // INTERVAL re-runs on its schedule; ON_SIGNAL only after something new.
   if (!interval && !hasNewSignals(signals)) return keep();
-  const ai = await getAiSettings().catch(() => null);
-  if (!ai?.enabled || !ai.squireEnabled) return keep();
+  // The rule no longer asks for a model run (depth lowered to EVIDENCE or NONE): nothing to re-assess.
+  if (!usesModel(action.depth)) return keep();
+  const ran = { depth: auto.depth, budget: action.budget };
+  const estimate = Math.round(estimatedTokens(ran) * (await microsPerToken()));
+  // Same money controls as a first run; a re-assessment that would be downgraded is not worth running.
+  const admitted = await admit({
+    policy: input.policy,
+    ruleId: auto.ruleId ?? '',
+    action: ran,
+    chain: input.chain,
+    estimate,
+    now,
+    stormCap: input.stormCap,
+  });
+  if (admitted === 'BUDGET_SKIPPED' || admitted.depth !== auto.depth) return keep();
   const before = await prisma.squireProactiveNote.findUnique({
     where: { incidentId_kind: { incidentId, kind: EVIDENCE_NOTE_KIND } },
     select: { content: true },
@@ -807,9 +896,7 @@ async function reassess(input: {
       facts: { signals: signalLines(signals) } as Prisma.InputJsonValue,
       serviceId: incident.serviceId,
       teamId: incident.teamId,
-      estimatedCostMicros: Math.round(
-        estimatedTokens({ depth: auto.depth, budget: action.budget }) * (await microsPerToken())
-      ),
+      estimatedCostMicros: estimate,
       outcome: 'RUNNING',
     },
     select: { id: true },
@@ -850,7 +937,8 @@ async function reassess(input: {
   ) {
     await prisma.autoInvestigationDecision.update({
       where: { id: decision.id },
-      data: { outcome: 'NOT_MATERIAL', costMicros: 0, completedAt: new Date() },
+      // No model call: it neither spends nor counts toward the storm cap.
+      data: { outcome: 'NOT_MATERIAL', ranDepth: null, costMicros: 0, completedAt: new Date() },
     });
     return keep();
   }

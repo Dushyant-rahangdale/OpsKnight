@@ -22,6 +22,8 @@ export type RecipeCapability = (typeof RECIPE_CAPABILITIES)[number];
 
 /** Service, environment and entity names: no quotes, braces, spaces or backslashes can reach a query. */
 export const SELECTOR_NAME = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
+/** Hosts, ARNs and resource ids; `..` never, so an alert-supplied id cannot walk up a vendor's URL path. */
+export const ENTITY_NAME = /^(?!.*\.\.)[A-Za-z0-9._:/=-]{1,512}$/;
 const MATCHER = /\s*[A-Za-z_][A-Za-z0-9_]{0,63}\s?(?:=~|!~|!=|=)\s?"[^"\\{}]{0,128}"\s*/y;
 
 /**
@@ -381,7 +383,7 @@ export function renderRecipe(
   const env = vars.env && SELECTOR_NAME.test(vars.env) ? vars.env : null;
   const trimmed = vars.matchers?.trim() ?? '';
   const matchers = trimmed && isLabelMatchers(trimmed) ? trimmed : null;
-  const entity = vars.entity && /^[A-Za-z0-9._:/=-]{1,512}$/.test(vars.entity) ? vars.entity : null;
+  const entity = vars.entity && ENTITY_NAME.test(vars.entity) ? vars.entity : null;
   const derived: Record<string, string | null> = {
     service,
     env,

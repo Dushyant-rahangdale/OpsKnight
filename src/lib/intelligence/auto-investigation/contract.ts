@@ -296,7 +296,8 @@ export const ruleActionSchema = z
          */
         minDeltaPct: z.number().min(0).max(10_000).default(0),
         // At most the 12 attempts an investigation note records (PROACTIVE_LIMITS.reassessPerIncidentDaily).
-        maxPerDay: z.number().int().min(0).max(12).default(12),
+        // At least 1: turning updates off is mode OFF (a 0 cap would be re-queued and skipped forever).
+        maxPerDay: z.number().int().min(1).max(12).default(12),
       })
       .strict()
       .default({ mode: 'ON_SIGNAL', debounceMinutes: 10, minDeltaPct: 0, maxPerDay: 12 }),

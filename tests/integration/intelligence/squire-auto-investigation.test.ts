@@ -559,6 +559,51 @@ describe('squire auto-investigation', () => {
     expect(await scanProactiveWork(budget)).toBe(0);
   });
 
+  it('hands an incident no ON rule matched back to the old per-service switch', async () => {
+    const { audit, admin, service, high } = await setup({ ai: true });
+    await updateSquireServicePolicy(
+      service.id,
+      {
+        briefingEnabled: false,
+        nudgeAfterMinutes: null,
+        postmortemDraftEnabled: false,
+        investigationEnabled: true,
+        expectedRevision: 0,
+      },
+      admin.id
+    );
+    await policy(audit, 'ON', [rule('low', { urgency: { in: ['LOW'] } }, { depth: 'EVIDENCE' })]);
+    // Until the auto lane has decided, the switch waits so the incident is never investigated twice.
+    expect(await scanProactiveWork(budget)).toBe(0);
+    expect(await run(high.id)).toBe('skipped');
+    expect(await scanProactiveWork(budget)).toBe(1);
+  });
+
+  it('stops live re-assessments once the policy is off or the rule’s budget is spent', async () => {
+    const { audit, high } = await setup({ ai: true });
+    const live = {
+      depth: 'SUMMARY',
+      delivery: { targets: [] },
+      reassess: { mode: 'INTERVAL', debounceMinutes: 10 },
+    };
+    await policy(audit, 'ON', [rule('all', {}, live)]);
+    scriptSummary();
+    expect(await run(high.id)).toBe('ran');
+    const age = () =>
+      db.squireProactiveNote.update({
+        where: { incidentId_kind: { incidentId: high.id, kind: 'INVESTIGATION' } },
+        data: { updatedAt: new Date(Date.now() - 60 * MIN) },
+      });
+    await age();
+    await policy(audit, 'SHADOW', [rule('all', {}, live)], 1);
+    expect(await run(high.id, 2)).toBe('skipped');
+    await policy(audit, 'ON', [rule('all', {}, { ...live, budget: { dailyUsd: 0 } })], 2);
+    await age();
+    expect(await run(high.id, 3)).toBe('skipped');
+    expect(model.requests).toHaveLength(1);
+    expect(await db.autoInvestigationDecision.count({ where: { incidentId: high.id } })).toBe(1);
+  });
+
   it('simulates a candidate policy over recent incidents with an estimate', async () => {
     const { high } = await setup();
     const result = await simulatePolicy({

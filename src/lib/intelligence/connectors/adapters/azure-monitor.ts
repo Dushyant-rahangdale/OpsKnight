@@ -155,7 +155,7 @@ function armRoot(context: AdapterContext): string {
 }
 
 const RESOURCE_ID =
-  /^\/subscriptions\/[0-9a-f-]{36}\/resourceGroups\/[A-Za-z0-9._()-]{1,90}\/providers\/[A-Za-z0-9.]{1,100}\/[A-Za-z0-9._/-]{1,300}$/i;
+  /^(?!.*\.\.)\/subscriptions\/[0-9a-f-]{36}\/resourceGroups\/[A-Za-z0-9._()-]{1,90}\/providers\/[A-Za-z0-9.]{1,100}\/[A-Za-z0-9._/-]{1,300}$/i;
 const METRIC_NAME = /^[A-Za-z0-9 ._/-]{1,60}$/;
 const isMetricNames = (value: string) => {
   const names = value.split(',');

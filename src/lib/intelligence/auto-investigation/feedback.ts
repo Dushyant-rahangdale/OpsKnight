@@ -4,6 +4,7 @@ import type { AuthorizationActor } from '@/lib/authorization-policy';
 import { CAPABILITIES, hasCapability } from '@/lib/authorization';
 import { incidentReadWhere } from '@/lib/authorization-filters';
 import { AppError } from '@/lib/errors';
+import { checkRateLimit } from '@/lib/rate-limit';
 import { EVIDENCE_NOTE_KIND } from './view';
 
 /** How far one verdict moves the confidence of each binding the evidence came through. */
@@ -40,6 +41,9 @@ export async function recordAutoInvestigationFeedback(
   // A changed mind replaces the earlier verdict instead of counting twice.
   if (decision.feedback === verdict) return;
   const steps = new Map<string, number>(Object.entries(FEEDBACK_STEP));
+  // The verdict always counts; only 30 votes an hour per person move binding confidence, so no one can drag it.
+  if (!(await checkRateLimit(`auto-investigation:feedback:${actor.id}`, 30, 3_600_000)).allowed)
+    return;
   const step =
     (steps.get(verdict) ?? 0) - (decision.feedback ? (steps.get(decision.feedback) ?? 0) : 0);
   const note = await prisma.squireProactiveNote.findUnique({

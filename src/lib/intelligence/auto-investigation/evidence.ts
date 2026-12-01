@@ -19,8 +19,10 @@ import {
 } from './contract';
 import {
   DEFAULT_RECIPES,
+  ENTITY_NAME,
   recipeListSchema,
   renderRecipe,
+  SELECTOR_NAME,
   selectorSchema,
   SOURCE_CONNECTION_KINDS,
   type Recipe,
@@ -438,11 +440,14 @@ async function runRecipe(
   });
   if (broken.has(connection.connection.id))
     return skipped('CONNECTION_FAILING', 'ERROR', 'skipped after an earlier read failed');
+  // Alert-supplied names reach vendor queries: anything a selector could not hold is treated as missing.
+  const named = (value: string | null | undefined, pattern: RegExp) =>
+    value && pattern.test(value) ? value : null;
   const vars = {
-    service: binding.selector.service ?? request.resolution.service,
-    env: binding.selector.env ?? request.resolution.env,
+    service: named(binding.selector.service ?? request.resolution.service, SELECTOR_NAME),
+    env: named(binding.selector.env ?? request.resolution.env, SELECTOR_NAME),
     matchers: binding.selector.matchers ?? null,
-    entity: binding.selector.entity ?? request.resolution.entity,
+    entity: named(binding.selector.entity ?? request.resolution.entity, ENTITY_NAME),
   };
   let query = '';
   if (recipe.query) {
@@ -1042,10 +1047,13 @@ export function rankSections(sections: EvidenceSection[]): EvidenceSection[] {
 }
 
 /** The pack as model input: numbers and masked templates only, one block per section. */
+/** Log or tool text cannot open a section of its own: line-leading heading marks are dropped. */
+const unheaded = (text: string) => text.replace(/^[ \t]*#+/gm, '');
+
 export function evidenceBrief(pack: EvidencePack): string {
   const lines = pack.sections.map(
     section =>
-      `## ${section.label} [${section.status}]${section.reason ? ` (${section.reason})` : ''}\n${section.summary}`
+      `## ${section.label} [${section.status}]${section.reason ? ` (${section.reason})` : ''}\n${unheaded(section.summary)}`
   );
   const gaps = pack.missing.map(gap => `- ${gap.reason}: ${gap.detail}`);
   return [
