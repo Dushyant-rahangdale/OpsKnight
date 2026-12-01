@@ -242,7 +242,7 @@ export default function IncidentResponseTimeline({
                   <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                     <span
                       className={cn(
-                        'inline-flex items-center rounded px-1.5 py-0.2 text-[9.5px] font-bold uppercase tracking-wider',
+                        'inline-flex items-center rounded px-1.5 text-[9.5px] font-bold uppercase tracking-wider',
                         toneChipClass(responseLaneTone(entry.lane))
                       )}
                     >
