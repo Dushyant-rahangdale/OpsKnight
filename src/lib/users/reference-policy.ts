@@ -15,6 +15,8 @@ export const USER_REFERENCE_POLICY = {
   notificationEndpoints: { deactivate: 'SUPPRESS', delete: 'CASCADE' },
   // Inactive users are never paged, so their rules are inert until reactivation.
   notificationRules: { deactivate: 'KEEP', delete: 'CASCADE' },
+  // Only a hash of the numbers already added to the phone contact card; harmless while inactive.
+  alertsContact: { deactivate: 'KEEP', delete: 'CASCADE' },
   // Subscriptions only send to active users, so they are inert while the user is inactive.
   incidentSubscriptions: { deactivate: 'KEEP', delete: 'CASCADE' },
   inAppNotifications: { deactivate: 'SUPPRESS', delete: 'CASCADE' },

@@ -195,6 +195,7 @@ export const personalDataRegistry = [
       'InAppNotification',
       'UserDevice',
       'UserNotificationRule',
+      'UserAlertsContact',
     ],
     fields: [
       'userId',
