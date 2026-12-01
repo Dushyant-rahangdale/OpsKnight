@@ -14,6 +14,7 @@ import {
 } from '@/lib/rbac';
 import { incidentReadWhere, serviceReadWhere, teamReadWhere } from '@/lib/authorization-filters';
 import { assertServiceNameAvailable, UniqueNameConflictError } from '@/lib/unique-names';
+import { isPrismaErrorCode } from '@/lib/prisma-errors';
 import ServicesListTable from '@/components/service/ServicesListTable';
 import ServicesFilters from '@/components/service/ServicesFilters';
 import CreateServiceForm from '@/components/service/CreateServiceForm';
@@ -69,7 +70,7 @@ async function createService(formData: FormData) {
 
     const service = await runSerializableTransaction(async tx => {
       if (escalationPolicyId) await assertPolicyActive(tx, escalationPolicyId);
-      return tx.service.create({
+      const created = await tx.service.create({
         data: {
           name: normalizedName,
           description,
@@ -79,14 +80,17 @@ async function createService(formData: FormData) {
           escalationPolicyId: escalationPolicyId || undefined,
         },
       });
-    });
-
-    await logAudit({
-      action: 'service.created',
-      entityType: 'SERVICE',
-      entityId: service.id,
-      actorId: currentUser.id,
-      details: { name: normalizedName, teamId: teamId || null },
+      await logAudit(
+        {
+          action: 'service.created',
+          entityType: 'SERVICE',
+          entityId: created.id,
+          actorId: currentUser.id,
+          details: { name: normalizedName, teamId: teamId || null },
+        },
+        tx
+      );
+      return created;
     });
     await seedShadowServicePolicy(service.id, { actorId: currentUser.id, source: 'UI' });
 
@@ -94,7 +98,8 @@ async function createService(formData: FormData) {
     revalidatePath('/audit');
     redirect('/services');
   } catch (error) {
-    if (error instanceof UniqueNameConflictError) {
+    // P2002: a concurrent create took the name after the pre-check.
+    if (error instanceof UniqueNameConflictError || isPrismaErrorCode(error, 'P2002')) {
       redirect('/services?error=duplicate-service');
     }
 
