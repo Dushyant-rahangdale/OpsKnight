@@ -129,11 +129,15 @@ export default function EmergencyLogin({ legacyAvailable }: { legacyAvailable: b
             onSubmit={event => {
               event.preventDefault();
               void perform(async () => {
-                await authenticationRequest(
-                  { action: 'legacy', email, password },
-                  '/api/auth/emergency'
-                );
-                setPassword('');
+                // Cleared on failure too, as the main form does: no password left on a shared screen.
+                try {
+                  await authenticationRequest(
+                    { action: 'legacy', email, password },
+                    '/api/auth/emergency'
+                  );
+                } finally {
+                  setPassword('');
+                }
               });
             }}
           >
