@@ -289,6 +289,40 @@ describe('organization role requests', () => {
     });
   });
 
+  it('lets only one of two concurrent revokes record who ended the grant', async () => {
+    const user = await createTestUser({ role: 'USER' });
+    const [first, second] = [
+      await createTestUser({ role: 'ADMIN' }),
+      await createTestUser({ role: 'ADMIN' }),
+    ];
+    const grant = await db.accessGrant.create({
+      data: {
+        userId: user.id,
+        source: 'ADMIN',
+        role: 'RESPONDER',
+        reason: 'On-call cover',
+        expiresAt: new Date(Date.now() + 3600_000),
+      },
+    });
+    const results = await Promise.allSettled(
+      [first, second].map(admin =>
+        revokeAccessGrant({
+          grantId: grant.id,
+          actorId: admin.id,
+          reason: `by ${admin.id}`,
+          isAdmin: true,
+        })
+      )
+    );
+
+    expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+    const ended = await db.accessGrant.findUniqueOrThrow({ where: { id: grant.id } });
+    expect(ended.revokeReason).toBe(`by ${ended.revokedById}`);
+    expect(
+      await db.auditLog.count({ where: { action: 'access.grant.revoked', entityId: grant.id } })
+    ).toBe(1);
+  });
+
   it('refuses role requests for identity-provider managed roles', async () => {
     const user = await createTestUser({ roleSource: 'OIDC' });
     await expect(

@@ -167,10 +167,16 @@ export async function revokeAccessGrant(input: {
     });
   }
   await prisma.$transaction(async tx => {
-    await tx.accessGrant.update({
-      where: { id: grant.id },
+    // Conditional, so a concurrent revoke keeps the first revoker and reason.
+    const claimed = await tx.accessGrant.updateMany({
+      where: { id: grant.id, revokedAt: null },
       data: { revokedAt: new Date(), revokedById: input.actorId, revokeReason: input.reason },
     });
+    if (claimed.count !== 1)
+      throw new AppError({
+        code: 'RESOURCE_NOT_FOUND',
+        userMessage: 'That access is no longer active.',
+      });
     await logAudit(
       {
         action: 'access.grant.revoked',
