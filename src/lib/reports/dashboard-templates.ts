@@ -396,3 +396,12 @@ export function templateAccess(template: DashboardTemplate): ReportAccess[] {
     ),
   ];
 }
+
+/** Time windows the dashboard selector offers, in days. */
+export const DASHBOARD_WINDOW_DAYS = [1, 3, 7, 14, 30, 60, 90] as const;
+
+/** The `window` query param as one of the offered windows; anything else falls back to 7 days. */
+export function parseDashboardWindow(value: string | undefined): number {
+  const days = Number(value);
+  return (DASHBOARD_WINDOW_DAYS as readonly number[]).includes(days) ? days : 7;
+}
