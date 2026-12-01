@@ -315,7 +315,7 @@ describe('switchIncidentEscalationPolicy', () => {
     expect(result.execution.outcome).toBe('PAUSED');
   });
 
-  it('refuses to switch a private incident to a policy whose level 1 cannot see it', async () => {
+  it('refuses to switch a private incident to a policy any of whose levels cannot see it', async () => {
     h.tx.incident.findUnique.mockResolvedValue({
       status: 'OPEN',
       serviceId: 'svc',
@@ -334,21 +334,38 @@ describe('switchIncidentEscalationPolicy', () => {
           targetScheduleId: null,
           notifyOnlyTeamLead: false,
         },
+        {
+          id: 's2',
+          delayMinutes: 10,
+          targetType: 'USER',
+          targetUserId: 'u4',
+          targetTeamId: null,
+          targetScheduleId: null,
+          notifyOnlyTeamLead: false,
+        },
       ],
     });
-    h.resolveTarget.mockResolvedValue({
-      outcome: 'RESOLVED',
-      userIds: ['u2', 'u3'],
-      targetName: 'Database',
-    });
+    h.resolveTarget.mockImplementation(async ({ targetId }: { targetId: string }) =>
+      targetId === 'u4'
+        ? { outcome: 'RESOLVED', userIds: ['u4'], targetName: 'Dee' }
+        : { outcome: 'RESOLVED', userIds: ['u2', 'u3'], targetName: 'Database' }
+    );
     h.readers = new Set(['u2']);
     await expect(switchIncidentEscalationPolicy(input)).rejects.toMatchObject({
       code: 'VALIDATION_FAILED',
-      message: expect.stringMatching(/One person at level 1 .* cannot see this private incident/),
+      message: expect.stringMatching(
+        /2 people paged by that policy cannot see this private incident/
+      ),
     });
     expect(h.tx.incidentAutomationDecision.upsert).not.toHaveBeenCalled();
 
+    // Level 1 can all see it, but level 2 cannot: still refused.
     h.readers = new Set(['u2', 'u3']);
+    await expect(switchIncidentEscalationPolicy(input)).rejects.toMatchObject({
+      message: expect.stringMatching(/One person paged by that policy/),
+    });
+
+    h.readers = new Set(['u2', 'u3', 'u4']);
     await expect(switchIncidentEscalationPolicy(input)).resolves.toMatchObject({ noop: false });
   });
 

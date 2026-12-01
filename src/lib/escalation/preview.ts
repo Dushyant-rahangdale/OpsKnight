@@ -17,7 +17,8 @@ import {
   privateIncidentNonReaders,
   resolveResponderPageTarget,
 } from './responder-page';
-import { levelOneNonReaders, privatePolicySwitchMessage } from './policy-switch';
+import { policyNonReaders, privatePolicySwitchMessage } from './policy-switch';
+import { MAX_ESCALATION_STEPS } from './automation-snapshot';
 import { NEXT_LEVEL, type ManualEscalationTarget } from './manual-target';
 
 export interface EscalationPreview {
@@ -258,7 +259,8 @@ async function resolvePreviewTarget(
         repeatCount: true,
         steps: {
           orderBy: { stepOrder: 'asc' },
-          take: 1,
+          // Every level: a private incident checks them all; level 1 is shown.
+          take: MAX_ESCALATION_STEPS,
           select: {
             delayMinutes: true,
             targetType: true,
@@ -286,7 +288,7 @@ async function resolvePreviewTarget(
       targetId,
       notifyOnlyTeamLead: step.notifyOnlyTeamLead,
     });
-    const blocked = await levelOneNonReaders(incident.id, incident.visibility, step);
+    const blocked = await policyNonReaders(incident.id, incident.visibility, policy.steps);
     return {
       ok: true,
       blockedCount: blocked.length,

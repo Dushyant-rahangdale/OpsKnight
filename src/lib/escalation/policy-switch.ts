@@ -26,27 +26,32 @@ type PolicyStepTarget = {
   notifyOnlyTeamLead: boolean;
 };
 
-/** People level 1 of a policy would page who cannot open this private incident (none for a public one). */
-export async function levelOneNonReaders(
+/**
+ * People any level of a policy would page who cannot open this private incident (none for a public
+ * one). Every level counts: the run, and each repeat, walks them all.
+ */
+export async function policyNonReaders(
   incidentId: string,
   visibility: string,
-  step: PolicyStepTarget
+  steps: readonly PolicyStepTarget[]
 ): Promise<string[]> {
   if (visibility !== 'PRIVATE') return [];
-  const targetId = step.targetUserId ?? step.targetTeamId ?? step.targetScheduleId;
-  if (!targetId) return [];
-  const resolution = await resolveEscalationTargetDetailed({
-    targetType: step.targetType,
-    targetId,
-    notifyOnlyTeamLead: step.notifyOnlyTeamLead,
-  });
-  return resolution.outcome === 'RESOLVED'
-    ? privateIncidentNonReaders(incidentId, visibility, resolution.userIds)
-    : [];
+  const userIds = new Set<string>();
+  for (const step of steps) {
+    const targetId = step.targetUserId ?? step.targetTeamId ?? step.targetScheduleId;
+    if (!targetId) continue;
+    const resolution = await resolveEscalationTargetDetailed({
+      targetType: step.targetType,
+      targetId,
+      notifyOnlyTeamLead: step.notifyOnlyTeamLead,
+    });
+    if (resolution.outcome === 'RESOLVED') for (const id of resolution.userIds) userIds.add(id);
+  }
+  return privateIncidentNonReaders(incidentId, visibility, [...userIds]);
 }
 
 export const privatePolicySwitchMessage = (count: number) =>
-  `${count === 1 ? 'One person' : `${count} people`} at level 1 of that policy cannot see this private incident. Give them access or choose another policy.`;
+  `${count === 1 ? 'One person' : `${count} people`} paged by that policy cannot see this private incident. Give them access or choose another policy.`;
 
 export async function switchIncidentEscalationPolicy(input: {
   incidentId: string;
@@ -107,7 +112,7 @@ export async function switchIncidentEscalationPolicy(input: {
       };
 
     // A switch must not push a private incident to people who cannot open it.
-    const blocked = await levelOneNonReaders(input.incidentId, incident.visibility, firstStep);
+    const blocked = await policyNonReaders(input.incidentId, incident.visibility, snapshot.steps);
     if (blocked.length > 0)
       throw new AppError({
         code: 'VALIDATION_FAILED',

@@ -10,8 +10,7 @@
 import type { EscalationTargetType } from '@prisma/client';
 
 export type EscalationAssignment =
-  | { type: 'USER'; userId: string }
-  | { type: 'TEAM'; teamId: string };
+  { type: 'USER'; userId: string } | { type: 'TEAM'; teamId: string };
 
 export interface EscalationAssignmentInput {
   incidentId: string;

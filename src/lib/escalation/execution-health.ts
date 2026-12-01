@@ -49,7 +49,10 @@ function jobPriority(job: EscalationJobRow): number {
   return 2;
 }
 
-function outcomeFor(job: EscalationJobRow | undefined, timelineEvidence: boolean): EscalationStepOutcome {
+function outcomeFor(
+  job: EscalationJobRow | undefined,
+  timelineEvidence: boolean
+): EscalationStepOutcome {
   if (!job) return 'COMPLETED';
   if (job.status === 'COMPLETED') return 'COMPLETED';
   if (job.status === 'FAILED') return timelineEvidence ? 'UNCERTAIN' : 'FAILED';
