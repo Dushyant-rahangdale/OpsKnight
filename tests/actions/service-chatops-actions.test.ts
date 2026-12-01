@@ -18,15 +18,21 @@ vi.mock('@/lib/incident-collaboration/policy', () => ({
   setServiceWarRoomPolicy: mocks.setServiceWarRoomPolicy,
 }));
 
-vi.mock('@/lib/prisma', () => ({
-  __esModule: true,
-  default: {
-    service: {
-      update: mocks.serviceUpdate,
+// Writes that must commit with their audit run on this transaction client.
+const serviceTx = vi.hoisted(() => ({ tag: 'service-tx' }) as Record<string, unknown>);
+vi.mock('@/lib/prisma', () => {
+  serviceTx.service = { update: mocks.serviceUpdate };
+  return {
+    __esModule: true,
+    default: {
+      service: {
+        update: mocks.serviceUpdate,
+      },
+      user: { findMany: mocks.userFindMany },
+      $transaction: async (work: (tx: unknown) => unknown) => work(serviceTx),
     },
-    user: { findMany: mocks.userFindMany },
-  },
-}));
+  };
+});
 
 vi.mock('@/lib/audit', () => ({
   logAudit: mocks.logAudit,
@@ -213,7 +219,8 @@ describe('updateServiceChatOpsSettings', () => {
         autoCreate: true,
       },
       'user-1',
-      undefined
+      // Inside the settings transaction, as in production.
+      serviceTx
     );
   });
 });
@@ -315,7 +322,8 @@ describe('updateServiceIncidentHygiene', () => {
         action: 'service.updated',
         entityId: 'svc-1',
         details: { autoResolveAfterMinutes: minutes },
-      })
+      }),
+      serviceTx
     );
   });
 
@@ -383,6 +391,10 @@ describe('updateServiceAckTimeout', () => {
       where: { id: 'svc-1' },
       data: { ackTimeoutMinutes: 30 },
     });
+    expect(mocks.logAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ details: { ackTimeoutMinutes: 30 } }),
+      serviceTx
+    );
   });
 
   // Server-action throws are redacted in production, so the message has to come back as data.

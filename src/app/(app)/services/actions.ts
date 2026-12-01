@@ -826,17 +826,22 @@ export async function updateServiceAckTimeout(
     };
   }
 
-  await prisma.service.update({
-    where: { id: serviceId },
-    data: { ackTimeoutMinutes: parsed.data },
-  });
-
-  await logAudit({
-    action: 'service.updated',
-    entityType: 'SERVICE',
-    entityId: serviceId,
-    actorId: currentUser.id,
-    details: { ackTimeoutMinutes: parsed.data },
+  // The setting and its audit row commit together.
+  await prisma.$transaction(async tx => {
+    await tx.service.update({
+      where: { id: serviceId },
+      data: { ackTimeoutMinutes: parsed.data },
+    });
+    await logAudit(
+      {
+        action: 'service.updated',
+        entityType: 'SERVICE',
+        entityId: serviceId,
+        actorId: currentUser.id,
+        details: { ackTimeoutMinutes: parsed.data },
+      },
+      tx
+    );
   });
 
   revalidatePath(`/services/${serviceId}`);
@@ -860,13 +865,19 @@ export async function updateServiceIncidentHygiene(
     return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid settings.' };
   }
 
-  await prisma.service.update({ where: { id: serviceId }, data: parsed.data });
-  await logAudit({
-    action: 'service.updated',
-    entityType: 'SERVICE',
-    entityId: serviceId,
-    actorId: currentUser.id,
-    details: parsed.data,
+  // The settings and their audit row commit together.
+  await prisma.$transaction(async tx => {
+    await tx.service.update({ where: { id: serviceId }, data: parsed.data });
+    await logAudit(
+      {
+        action: 'service.updated',
+        entityType: 'SERVICE',
+        entityId: serviceId,
+        actorId: currentUser.id,
+        details: parsed.data,
+      },
+      tx
+    );
   });
 
   revalidatePath(`/services/${serviceId}`);
