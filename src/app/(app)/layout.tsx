@@ -18,7 +18,8 @@ import AppErrorBoundary from './error-boundary';
 import SkipLinks from '@/components/SkipLinks';
 import LegalSourceNotice from '@/components/LegalSourceNotice';
 import { TimezoneProvider } from '@/contexts/TimezoneContext';
-import { SidebarProvider } from '@/contexts/SidebarContext';
+import { SIDEBAR_COLLAPSED_COOKIE, SidebarProvider } from '@/contexts/SidebarContext';
+import { cookies } from 'next/headers';
 import { UserAvatarProvider } from '@/contexts/UserAvatarContext';
 import { logger } from '@/lib/logger';
 import SessionTimeoutWarning from '@/components/auth/SessionTimeoutWarning';
@@ -134,6 +135,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       return [null, await statusBarPromise] as const;
     }
   );
+  const sidebarCookie = (await cookies()).get(SIDEBAR_COLLAPSED_COOKIE)?.value;
   const canCreate = access
     ? access.capabilities.includes(CAPABILITIES.OPERATIONS_MANAGE)
     : isAppRole(userRole) && hasCapability(userRole, CAPABILITIES.OPERATIONS_MANAGE);
@@ -150,7 +152,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               currentUserGender={userGender}
               currentUserName={userName}
             >
-              <SidebarProvider>
+              <SidebarProvider
+                initialCollapsed={sidebarCookie === undefined ? undefined : sidebarCookie === '1'}
+              >
                 <IncidentCreationModalProvider>
                   <RouteAwareRealtimeProvider>
                     <IncidentAlertProvider>

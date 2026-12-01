@@ -102,6 +102,19 @@ describe('Sidebar', () => {
     });
   });
 
+  it('renders collapsed from the server cookie on the first render and keeps the cookie current', () => {
+    render(
+      <SessionProvider session={null}>
+        <SidebarProvider initialCollapsed={true}>
+          <Sidebar userName="Alex Doe" userEmail="alex@example.com" userRole="ADMIN" />
+        </SidebarProvider>
+      </SessionProvider>
+    );
+
+    expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
+    expect(document.cookie).toContain('sidebarCollapsed=1');
+  });
+
   it('toggles collapse state and persists it', async () => {
     const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
 
