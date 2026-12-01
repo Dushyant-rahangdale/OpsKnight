@@ -181,7 +181,40 @@ describe('Microsoft Teams invoke adapter', () => {
       activity: reopenActivity,
       verifiedTenantId: 'tenant-1',
     });
-    expect(JSON.stringify(late)).toContain('already open: it was reopened already');
+    // A no-op still answers with the refreshed card so a stale card catches up.
+    expect(late).toMatchObject({
+      statusCode: 200,
+      type: 'application/vnd.microsoft.card.adaptive',
+    });
+  });
+
+  it.each(['INCIDENT_TRANSITION_CONFLICT', 'INCIDENT_INVALID_TRANSITION'] as const)(
+    'answers %s with the refreshed card instead of an error',
+    async code => {
+      const { AppError } = await import('@/lib/errors');
+      executeChatOpsCommand.mockRejectedValueOnce(new AppError({ code }));
+      const { handleMicrosoftTeamsAdaptiveCardAction } =
+        await import('@/lib/microsoft-teams/invoke');
+      const response = await handleMicrosoftTeamsAdaptiveCardAction({
+        activity: activity(),
+        verifiedTenantId: 'tenant-1',
+      });
+      expect(response).toMatchObject({
+        statusCode: 200,
+        type: 'application/vnd.microsoft.card.adaptive',
+      });
+    }
+  );
+
+  it('still reports other command errors as errors', async () => {
+    const { AppError } = await import('@/lib/errors');
+    executeChatOpsCommand.mockRejectedValueOnce(new AppError({ code: 'INCIDENT_NOT_FOUND' }));
+    const { handleMicrosoftTeamsAdaptiveCardAction } = await import('@/lib/microsoft-teams/invoke');
+    const response = await handleMicrosoftTeamsAdaptiveCardAction({
+      activity: activity(),
+      verifiedTenantId: 'tenant-1',
+    });
+    expect(response).toMatchObject({ statusCode: 404 });
   });
 
   it('replies to Escalate with the real outcome and leaves the audit to the escalation command', async () => {
