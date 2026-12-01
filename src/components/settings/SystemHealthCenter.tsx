@@ -8,13 +8,12 @@ import {
   useCallback,
   useRef,
   useSyncExternalStore,
+  type ReactNode,
 } from 'react';
 import Link from 'next/link';
 import { SettingsPageHeader } from '@/components/settings/layout/SettingsPageHeader';
 import { pageHeaderBadgeClass } from '@/components/patterns/PageHeader';
 import { toneClasses } from '@/components/patterns/status-tone';
-import DetailTabs from '@/components/ui/DetailTabs';
-import EmptyState from '@/components/ui/EmptyState';
 import { Button } from '@/components/ui/shadcn/button';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { Switch } from '@/components/ui/shadcn/switch';
@@ -60,7 +59,6 @@ import {
   CircleHelp,
   ExternalLink,
   Radio,
-  SlidersHorizontal,
   ChevronRight,
   Terminal,
   Copy,
@@ -72,6 +70,8 @@ import {
 
 type Props = {
   initialReport: AdminHealthReport;
+  /** Ingestion queue controls, shown with the Event ingestion check. */
+  ingestionDetails?: ReactNode;
 };
 
 const STATUS_CONFIG: Record<
@@ -171,12 +171,10 @@ function useIsClient(): boolean {
   );
 }
 
-export default function SystemHealthCenter({ initialReport }: Props) {
+export default function SystemHealthCenter({ initialReport, ingestionDetails }: Props) {
   const isClient = useIsClient();
   const [report, setReport] = useState<AdminHealthReport>(initialReport);
   const [isPending, startTransition] = useTransition();
-  const [activeTab, setActiveTab] = useState<string>('all');
-  const [onlyAttention, setOnlyAttention] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [countdown, setCountdown] = useState<number>(30);
   const [retestingId, setRetestingId] = useState<string | null>(null);
@@ -268,92 +266,15 @@ export default function SystemHealthCenter({ initialReport }: Props) {
     return () => clearInterval(interval);
   }, [autoRefresh, handleRefresh]);
 
-  // Aggregate counts
-  const healthyCount = useMemo(
-    () => report.checks.filter(c => c.status === 'healthy').length,
-    [report.checks]
-  );
-  const degradedCount = useMemo(
-    () => report.checks.filter(c => c.status === 'degraded').length,
-    [report.checks]
-  );
-  const unhealthyCount = useMemo(
-    () => report.checks.filter(c => c.status === 'unhealthy').length,
-    [report.checks]
-  );
-  const unknownCount = useMemo(
-    () => report.checks.filter(c => c.status === 'unknown').length,
-    [report.checks]
-  );
-  const attentionCount = degradedCount + unhealthyCount + unknownCount;
-
-  // Category counts
-  const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: report.checks.length };
-    for (const check of report.checks) {
-      counts[check.category] = (counts[check.category] || 0) + 1;
-    }
-    return counts;
-  }, [report.checks]);
-
-  // Filtered check list
-  const filteredChecks = useMemo(() => {
-    return report.checks.filter(check => {
-      if (activeTab !== 'all' && check.category !== activeTab) {
-        return false;
-      }
-      if (
-        onlyAttention &&
-        check.status !== 'degraded' &&
-        check.status !== 'unhealthy' &&
-        check.status !== 'unknown'
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [report.checks, activeTab, onlyAttention]);
+  // What an operator must act on: failing checks, and required evidence that is missing.
+  const attention = useMemo(() => attentionChecks(report.checks), [report.checks]);
+  const actionable = attention.filter(check => !check.blockedBy);
+  const notChecked = attention.length - actionable.length;
+  const passingCount = report.checks.filter(
+    check => check.status === 'healthy' || check.status === 'informational'
+  ).length;
 
   const overallConfig = STATUS_CONFIG[report.overall];
-
-  const tabItems = [
-    {
-      id: 'all',
-      label: 'All Signals',
-      icon: <Layers className="h-3.5 w-3.5" />,
-      count: categoryCounts.all,
-    },
-    {
-      id: 'database',
-      label: 'Database',
-      icon: <Database className="h-3.5 w-3.5" />,
-      count: categoryCounts.database,
-    },
-    {
-      id: 'workers',
-      label: 'Workers',
-      icon: <Cpu className="h-3.5 w-3.5" />,
-      count: categoryCounts.workers,
-    },
-    {
-      id: 'alerting',
-      label: 'Alerting',
-      icon: <Bell className="h-3.5 w-3.5" />,
-      count: categoryCounts.alerting,
-    },
-    {
-      id: 'security',
-      label: 'Security',
-      icon: <Shield className="h-3.5 w-3.5" />,
-      count: categoryCounts.security,
-    },
-    {
-      id: 'platform',
-      label: 'Platform',
-      icon: <Activity className="h-3.5 w-3.5" />,
-      count: categoryCounts.platform,
-    },
-  ];
 
   return (
     <div className="space-y-6">
@@ -373,24 +294,10 @@ export default function SystemHealthCenter({ initialReport }: Props) {
             >
               {overallConfig.label}
             </span>
-            <span className={pageHeaderBadgeClass}>
-              {report.overall === 'healthy'
-                ? 'All core systems operational'
-                : report.overall === 'degraded'
-                  ? 'Operational with warnings'
-                  : report.overall === 'unhealthy'
-                    ? 'Needs attention now'
-                    : 'Not enough evidence yet'}
-            </span>
           </>
         }
         description={
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-primary-foreground/80">
-            <span>
-              Real-time operational diagnostic signals across PostgreSQL, queues, schedulers, and
-              integrations.
-            </span>
-            <span className="opacity-40">•</span>
             <span suppressHydrationWarning>
               Last verified at{' '}
               {isClient
@@ -409,22 +316,24 @@ export default function SystemHealthCenter({ initialReport }: Props) {
             subtext: `${report.knownSignalPercent ?? 100}% evidence coverage`,
           },
           {
-            label: 'Healthy',
-            value: healthyCount,
+            label: 'Needs Attention',
+            value: actionable.length,
+            icon:
+              actionable.length > 0 ? (
+                <AlertTriangle className="h-4 w-4 text-amber-300" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4 text-emerald-300" />
+              ),
+            subtext:
+              [actionable[0]?.label, notChecked > 0 && `${notChecked} not checked`]
+                .filter(Boolean)
+                .join(' · ') || 'Nothing to act on',
+          },
+          {
+            label: 'Passing',
+            value: `${passingCount} of ${report.checks.length}`,
             icon: <CheckCircle2 className="h-4 w-4 text-emerald-300" />,
-            subtext: 'Passing normally',
-          },
-          {
-            label: 'Degraded',
-            value: degradedCount,
-            icon: <AlertTriangle className="h-4 w-4 text-amber-300" />,
-            subtext: 'Sub-optimal latency/retries',
-          },
-          {
-            label: 'Action / Unknown',
-            value: `${unhealthyCount} / ${unknownCount}`,
-            icon: <XCircle className="h-4 w-4 text-rose-300" />,
-            subtext: 'Failures / missing evidence',
+            subtext: 'Healthy or informational checks',
           },
         ]}
         primaryAction={
@@ -478,8 +387,6 @@ export default function SystemHealthCenter({ initialReport }: Props) {
         checks={report.checks}
       />
 
-      <OperationalBrief checks={report.checks} />
-
       {refreshError && (
         <div
           role="alert"
@@ -498,100 +405,39 @@ export default function SystemHealthCenter({ initialReport }: Props) {
         </div>
       )}
 
-      {/* Centralized DetailTabs Navigation Header */}
-      <DetailTabs
-        tabs={tabItems}
-        defaultTab="all"
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        syncWithUrl={false}
-        layout="auto"
-        actions={
-          <div className="flex items-center gap-2">
-            {/* Needs Attention Filter */}
-            <button
-              type="button"
-              aria-pressed={onlyAttention}
-              onClick={() => setOnlyAttention(prev => !prev)}
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors border shrink-0',
-                onlyAttention
-                  ? toneClasses('elevated').soft
-                  : 'bg-card border-border text-muted-foreground hover:bg-muted/40 hover:text-foreground'
-              )}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              Needs Attention Only
-              {attentionCount > 0 && (
-                <span
-                  className={cn(
-                    'ml-1 rounded-full border px-1.5 text-2xs font-semibold tabular-nums',
-                    toneClasses('elevated').soft
-                  )}
-                >
-                  {attentionCount}
-                </span>
-              )}
-            </button>
-          </div>
-        }
-      >
-        {/* Tab Content & Check Signal Cards Grid */}
-        {filteredChecks.length === 0 ? (
-          <EmptyState
-            icon={<CheckCircle2 className={cn('h-6 w-6', toneClasses('ok').text)} />}
-            title="No Signals Need Attention"
-            description="No degraded, unhealthy, or unreported signals match this filter."
-            action={
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setActiveTab('all');
-                  setOnlyAttention(false);
-                }}
-                className="text-xs h-8"
-              >
-                Show All Signals
-              </Button>
-            }
-            variant="dashed"
-            size="md"
-          />
-        ) : (
-          <div className="space-y-4">
-            {/* Domain Group Header if a single category is selected */}
-            {activeTab !== 'all' && CATEGORY_META[activeTab as HealthCategory] && (
-              <div className="flex items-center justify-between pb-1 border-b border-border">
-                <div className="space-y-0.5">
-                  <h2 className="text-sm font-semibold text-foreground">
-                    {CATEGORY_META[activeTab as HealthCategory].label}
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    {CATEGORY_META[activeTab as HealthCategory].description}
-                  </p>
-                </div>
-                <Badge variant="outline" className="text-xs font-semibold">
-                  {filteredChecks.length} Signals
-                </Badge>
-              </div>
-            )}
-
-            {/* Diagnostic Signal Cards Grid */}
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {filteredChecks.map(check => (
-                <HealthCheckCard
-                  key={check.id}
-                  check={check}
-                  isRetesting={retestingId === check.id}
-                  onRetest={() => handleRetestCheck(check.id)}
-                  onInspect={() => setInspectingCheck(check)}
-                />
-              ))}
-            </div>
+      <AttentionSection
+        checks={report.checks}
+        attention={attention}
+        renderCard={check => (
+          <div key={check.id} className="min-w-0 space-y-3">
+            <HealthCheckCard
+              check={check}
+              isRetesting={retestingId === check.id}
+              onRetest={() => handleRetestCheck(check.id)}
+              onInspect={() => setInspectingCheck(check)}
+            />
+            {check.id === 'ingestion' && ingestionDetails}
           </div>
         )}
-      </DetailTabs>
+      />
+
+      <ChecksTable
+        checks={report.checks}
+        renderDetails={check => (
+          <div className="space-y-3">
+            <HealthCheckCard
+              check={check}
+              isRetesting={retestingId === check.id}
+              onRetest={() => handleRetestCheck(check.id)}
+              onInspect={() => setInspectingCheck(check)}
+            />
+            {/* Only one place mounts the controls: here, unless an attention card already does. */}
+            {check.id === 'ingestion' &&
+              (check.blockedBy || !attention.includes(check)) &&
+              ingestionDetails}
+          </div>
+        )}
+      />
 
       {/* Technical Diagnostics Inspector Modal */}
       {inspectingCheck && (
@@ -604,77 +450,178 @@ export default function SystemHealthCenter({ initialReport }: Props) {
   );
 }
 
-function OperationalBrief({ checks }: { checks: AdminHealthCheck[] }) {
-  const attention = useMemo(() => {
-    const rank: Record<HealthLevel, number> = {
-      unhealthy: 0,
-      degraded: 1,
-      unknown: 2,
-      informational: 3,
-      healthy: 4,
-    };
-    return checks
-      .filter(
-        check =>
-          check.status !== 'healthy' && check.status !== 'informational' && check.required !== false
-      )
-      .sort((left, right) => rank[left.status] - rank[right.status])
-      .slice(0, 5);
-  }, [checks]);
+const ATTENTION_RANK: Record<HealthLevel, number> = {
+  unhealthy: 0,
+  degraded: 1,
+  unknown: 2,
+  informational: 3,
+  healthy: 4,
+};
 
+/** Failing checks, and required evidence that could not be read, worst first. */
+export function attentionChecks(checks: AdminHealthCheck[]): AdminHealthCheck[] {
+  return checks
+    .filter(
+      check =>
+        check.status === 'unhealthy' ||
+        check.status === 'degraded' ||
+        (check.status === 'unknown' && check.required !== false)
+    )
+    .sort((left, right) => ATTENTION_RANK[left.status] - ATTENTION_RANK[right.status]);
+}
+
+function AttentionSection({
+  checks,
+  attention,
+  renderCard,
+}: {
+  checks: AdminHealthCheck[];
+  attention: AdminHealthCheck[];
+  renderCard: (check: AdminHealthCheck) => ReactNode;
+}) {
   if (attention.length === 0) return null;
+  // Checks skipped because a dependency failed are one line under that dependency, not N cards.
+  const blocked = attention.filter(check => check.blockedBy);
+  const shown = attention.filter(check => !check.blockedBy);
+  const blockerLabel = (id: string) => checks.find(check => check.id === id)?.label ?? id;
+  const blockers = [...new Set(blocked.map(check => check.blockedBy as string))];
 
   return (
-    <Card className="border-border">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-sm">
-          <AlertTriangle className={cn('h-4 w-4', toneClasses('elevated').text)} />
-          Operational priorities
-        </CardTitle>
-        <CardDescription>
-          Highest-impact failures, warnings, and evidence gaps from this diagnostic run.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        {attention.map(check => {
-          const config = STATUS_CONFIG[check.status];
-          const StatusIcon = config.icon;
+    <section aria-labelledby="health-attention-heading" className="space-y-3">
+      <h2
+        id="health-attention-heading"
+        className="flex items-center gap-2 text-sm font-semibold text-foreground"
+      >
+        <AlertTriangle className={cn('h-4 w-4', toneClasses('elevated').text)} />
+        Needs attention
+        <span className="text-xs font-normal text-muted-foreground">
+          {shown.length} check{shown.length === 1 ? '' : 's'}
+          {blocked.length > 0 && ` · ${blocked.length} not checked`}
+        </span>
+      </h2>
+      <div className="grid gap-4 md:grid-cols-2">{shown.map(renderCard)}</div>
+      {blockers.map(blocker => {
+        const skipped = blocked.filter(check => check.blockedBy === blocker);
+        return (
+          <p
+            key={blocker}
+            className="rounded-lg border border-dashed border-border bg-muted/20 p-3 text-xs text-muted-foreground"
+          >
+            <span className="font-semibold text-foreground">
+              {skipped.length} checks not run until {blockerLabel(blocker)} recovers:
+            </span>{' '}
+            {skipped.map(check => check.label).join(', ')}.
+          </p>
+        );
+      })}
+    </section>
+  );
+}
+
+/** Key figure for a compact row, so a healthy check reads at a glance without opening it. */
+function rowMetric(check: AdminHealthCheck): string | null {
+  const t = check.telemetry;
+  if (t?.latencyMs !== undefined) return `${t.latencyMs} ms`;
+  if (t?.poolUtilization) return `${t.poolUtilization.percent}% pool`;
+  if (t?.slaMetrics?.p95Ms !== undefined && t.slaMetrics.p95Ms !== null)
+    return `p95 ${Math.round(t.slaMetrics.p95Ms)} ms`;
+  if (t?.queueDistribution) return `${t.queueDistribution.pending} pending`;
+  return null;
+}
+
+function ChecksTable({
+  checks,
+  renderDetails,
+}: {
+  checks: AdminHealthCheck[];
+  renderDetails: (check: AdminHealthCheck) => ReactNode;
+}) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const passing = checks.filter(
+    check => check.status === 'healthy' || check.status === 'informational'
+  ).length;
+
+  return (
+    <section aria-labelledby="health-all-heading" className="space-y-3">
+      <h2
+        id="health-all-heading"
+        className="flex items-center gap-2 text-sm font-semibold text-foreground"
+      >
+        <Layers className="h-4 w-4 text-muted-foreground" />
+        All checks
+        <span className="text-xs font-normal text-muted-foreground">
+          {passing} of {checks.length} passing
+        </span>
+      </h2>
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
+        {(
+          Object.entries(CATEGORY_META) as [
+            HealthCategory,
+            (typeof CATEGORY_META)[HealthCategory],
+          ][]
+        ).map(([category, meta]) => {
+          const rows = checks.filter(check => check.category === category);
+          if (rows.length === 0) return null;
+          const CategoryIcon = meta.icon;
           return (
-            <div
-              key={check.id}
-              className="flex flex-col gap-2 rounded-lg border border-border bg-muted/15 p-3 sm:flex-row sm:items-start sm:justify-between"
-            >
-              <div className="flex min-w-0 items-start gap-2.5">
-                <StatusIcon className={cn('mt-0.5 h-4 w-4 shrink-0', config.iconText)} />
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-foreground">{check.label}</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                    {check.summary}
-                  </p>
-                  {check.impact && (
-                    <p className="mt-1 text-2xs leading-relaxed text-muted-foreground">
-                      <span className="font-semibold text-foreground">Impact:</span> {check.impact}
-                    </p>
-                  )}
-                </div>
+            <div key={category} className="border-b border-border last:border-b-0">
+              <div className="flex items-center gap-2 bg-muted/30 px-4 py-2 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <CategoryIcon className="h-3.5 w-3.5" />
+                {meta.label}
               </div>
-              {check.action && (
-                <Button variant="outline" size="sm" asChild className="h-7 shrink-0 text-2xs">
-                  <Link
-                    href={check.action.href}
-                    target={check.action.href.startsWith('http') ? '_blank' : undefined}
-                    rel={check.action.href.startsWith('http') ? 'noopener noreferrer' : undefined}
-                  >
-                    {check.action.label}
-                    <ChevronRight className="ml-1 h-3 w-3" />
-                  </Link>
-                </Button>
-              )}
+              <ul>
+                {rows.map(check => {
+                  const config = STATUS_CONFIG[check.status];
+                  const StatusIcon = config.icon;
+                  const open = openId === check.id;
+                  const metric = rowMetric(check);
+                  return (
+                    <li key={check.id} className="border-t border-border first:border-t-0">
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        onClick={() => setOpenId(open ? null : check.id)}
+                        className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      >
+                        <StatusIcon className={cn('h-4 w-4 shrink-0', config.iconText)} />
+                        <span className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground sm:w-56 sm:flex-none sm:shrink-0">
+                          {check.label}
+                        </span>
+                        <span className="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground md:block">
+                          {check.summary}
+                        </span>
+                        {metric && (
+                          <span className="hidden shrink-0 font-mono text-2xs tabular-nums text-muted-foreground sm:inline">
+                            {metric}
+                          </span>
+                        )}
+                        <span
+                          className={cn(
+                            'shrink-0 rounded-full border px-2 py-0.5 text-2xs font-semibold',
+                            config.badgeClass
+                          )}
+                        >
+                          {check.blockedBy ? 'Not checked' : config.label}
+                        </span>
+                        <ChevronRight
+                          className={cn(
+                            'h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform',
+                            open && 'rotate-90'
+                          )}
+                        />
+                      </button>
+                      {open && (
+                        <div className="bg-muted/10 px-4 pb-4 pt-1">{renderDetails(check)}</div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           );
         })}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }
 
@@ -796,16 +743,14 @@ function HealthHistoryRibbon({
               ))}
             </div>
           )}
-        </div>
-        <div className="hidden sm:flex items-center gap-2.5 text-2xs text-muted-foreground font-mono">
-          <span className="flex items-center gap-1">
+          <span className="hidden sm:flex items-center gap-1">
             <span className={cn('h-1.5 w-1.5 rounded-full', toneClasses('ok').solid)} /> Normal
           </span>
-          <span className="flex items-center gap-1">
+          <span className="hidden sm:flex items-center gap-1">
             <span className={cn('h-1.5 w-1.5 rounded-full', toneClasses('elevated').solid)} />{' '}
             Degraded
           </span>
-          <span className="flex items-center gap-1">
+          <span className="hidden sm:flex items-center gap-1">
             <span className={cn('h-1.5 w-1.5 rounded-full', toneClasses('critical').solid)} />{' '}
             Action Required
           </span>
@@ -916,7 +861,7 @@ function HealthHistoryRibbon({
           aria-live="polite"
           className="mt-2 rounded-md border border-border bg-background/60 p-2 text-2xs"
         >
-          <p className="font-semibold text-foreground">
+          <p className="text-2xs font-semibold text-foreground">
             {periodLabel(selected)} · {statusMap[selected.status] || 'Unknown'}
             {selected.status !== 'unknown' && ` (${selected.scorePercent}%)`}
             {selected.estimated && (
@@ -925,9 +870,11 @@ function HealthHistoryRibbon({
               </span>
             )}
           </p>
-          {selected.reason && <p className="pt-0.5 text-muted-foreground">{selected.reason}</p>}
+          {selected.reason && (
+            <p className="pt-0.5 text-2xs text-muted-foreground">{selected.reason}</p>
+          )}
           {selected.issues && selected.issues.length > 0 && (
-            <ul className="mt-1 list-disc pl-4 text-muted-foreground">
+            <ul className="mt-1 list-disc pl-4 text-2xs text-muted-foreground">
               {selected.issues.map(id => (
                 <li key={id}>{checkLabel(id)}</li>
               ))}

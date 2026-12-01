@@ -14,8 +14,7 @@ export default async function AdminHealthCenterPage() {
 
   return (
     <div className="space-y-6 pb-12">
-      <SystemHealthCenter initialReport={report} />
-      <IngestionHealthPanel />
+      <SystemHealthCenter initialReport={report} ingestionDetails={<IngestionHealthPanel />} />
     </div>
   );
 }
