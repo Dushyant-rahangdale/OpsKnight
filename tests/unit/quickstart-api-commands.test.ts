@@ -19,6 +19,16 @@ vi.mock('@/lib/api-auth', () => ({
   }),
 }));
 
+vi.mock('@/lib/api-v2/rate-limit', () => ({
+  isFailedAuthAdmissionBlocked: vi.fn().mockResolvedValue(false),
+  recordFailedAuthAttempt: vi.fn().mockResolvedValue(undefined),
+}));
+
+import {
+  isFailedAuthAdmissionBlocked,
+  recordFailedAuthAttempt,
+} from '@/lib/api-v2/rate-limit';
+
 describe('Quickstart Sample API Route (/api/sample)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -113,5 +123,26 @@ describe('Quickstart Sample API Route (/api/sample)', () => {
     const json = await res.json();
     expect(json.status).toBe('unauthenticated');
     expect(json.authenticated).toBe(false);
+  });
+
+  it('sends no wildcard CORS header and spends the failed-auth budget on a bad key', async () => {
+    const res = await getSample(
+      new NextRequest('http://localhost:3000/api/sample', {
+        headers: { Authorization: 'Bearer ok_live_wrong_key', 'x-forwarded-for': '203.0.113.9' },
+      })
+    );
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBeNull();
+    expect(recordFailedAuthAttempt).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers 429 without checking the key once the address is over its failed-auth budget', async () => {
+    vi.mocked(isFailedAuthAdmissionBlocked).mockResolvedValueOnce(true);
+    const res = await getSample(
+      new NextRequest('http://localhost:3000/api/sample', {
+        headers: { Authorization: 'Bearer ok_live_test_key' },
+      })
+    );
+    expect(res.status).toBe(429);
+    expect(res.headers.get('Retry-After')).toBe('60');
   });
 });
