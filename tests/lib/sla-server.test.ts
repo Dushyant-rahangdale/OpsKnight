@@ -709,6 +709,8 @@ describe('calculateSLAMetrics retention metadata', () => {
     expect(metrics.retentionDays).toBe(1);
     expect(metrics.requestedStart.toISOString().startsWith('2025-12-26')).toBe(true);
     expect(metrics.effectiveStart.toISOString().startsWith('2026-01-01')).toBe(true);
+    // The day before the clipped window is past retention, so there is nothing fair to compare.
+    expect(metrics.previousPeriod.available).toBe(false);
   });
 });
 

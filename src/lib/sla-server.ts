@@ -1291,7 +1291,13 @@ export async function calculateSLAMetrics(filters: SLAMetricsFilter = {}): Promi
   }));
 
   // Process previous period aggregates
-  const previousPeriodAvailable = previousPeriodAggregates !== null;
+  // A previous period reaching past incident retention has lost rows, so its comparison would
+  // inflate "volume up X%": report it as unavailable instead.
+  const retentionCutoff = new Date(
+    now.getTime() - retentionPolicy.incidentRetentionDays * 24 * 60 * 60 * 1000
+  );
+  const previousPeriodAvailable =
+    previousPeriodAggregates !== null && previousStart >= retentionCutoff;
   const prevAgg = previousPeriodAggregates?.[0];
   const previousIncidentsCount = Number(prevAgg?.total_count ?? 0);
   const prevHighUrgCount = Number(prevAgg?.high_urgency_count ?? 0);
