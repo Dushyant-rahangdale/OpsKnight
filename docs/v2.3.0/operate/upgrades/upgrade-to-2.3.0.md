@@ -91,6 +91,12 @@ general [upgrade runbook](./upgrade), and keep the [rollback runbook](./rollback
   now also checks that the callee may still act on the incident and writes an
   `incident.acknowledged` audit entry. See
   [Acknowledge from anywhere](../../guides/notifications/user-preferences.md#acknowledge-from-anywhere).
+- **On-call readiness.** Before a shift starts, a responder with no working phone call, SMS or
+  push channel is told so, and so are the owners of the teams paging that schedule. Team owners
+  also get one in-app notice per uncovered day in the next week on schedules an escalation policy
+  pages. No migration. See
+  [Verify on-call handoffs](../../guides/on-call/handoffs.md#readiness-checks).
+
 ## Behaviour changes to prepare for
 
 ### Database TLS now verifies certificates

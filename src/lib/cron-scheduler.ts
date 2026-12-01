@@ -676,6 +676,15 @@ async function runOnce() {
 
     await assertLease(leaseEpoch);
 
+    // On-call coverage gaps in the next week: at most hourly, each gap day announced once.
+    try {
+      const { warnCoverageGaps } = await import('./oncall-readiness');
+      const gaps = await warnCoverageGaps(new Date());
+      if (gaps > 0) logger.info('[Cron] On-call coverage gaps announced', { gaps });
+    } catch (error) {
+      logger.warn('[Cron] On-call coverage gap check failed', { error });
+    }
+
     // Squire on-call heads-up: once per shift, within each person's lead time.
     try {
       const { sendSquireHeadsUps } = await import('./intelligence/squire/heads-up');

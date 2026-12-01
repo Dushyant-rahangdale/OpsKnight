@@ -13,6 +13,7 @@ verification:
   verified_at: 2026-09-29
   evidence:
     - src/lib/schedules/
+    - src/lib/oncall-readiness.ts
     - src/app/(app)/schedules/[id]/page.tsx
 ---
 
@@ -42,6 +43,19 @@ Within 60 minutes before a shift starts, the incoming responder (when not alread
 The **on call until** time shown on mobile, in the dashboard on-call widget and in reminder emails is the real handoff: where the rotation or the next override takes over, even when that is days away (a weekly rotation with five days left shows the end of those five days). OpsKnight looks up to a year ahead to find it.
 
 Taking a responder out of a layer, or deactivating a user who is in one, moves later handoffs to other people because the layer picks responders by position. The console previews that for the next 4 weeks before it asks you to confirm; see [Build a schedule](./build-schedule).
+
+### Readiness checks
+
+- **Can the incoming responder be paged?** With the reminder, OpsKnight checks that the incoming
+  responder has at least one working phone call, SMS or push channel (enabled, configured by the
+  administrator and not blocked as invalid, bounced or opted out). If none works, the responder
+  gets **You cannot be paged** and the owners of the teams whose services page the schedule get
+  **Incoming on-call cannot be paged**, once per shift. Email and Slack do not count: they do not
+  wake anyone up.
+- **Coverage gaps.** About once an hour OpsKnight checks schedules that an escalation policy pages
+  for days in the next week on which nobody is on call for part of the day. The same team owners get
+  **On-call coverage gap** once per schedule and day. Add an override or extend a layer to close it.
+  The schedule's **Load & fairness** insight keeps showing gaps for the next 14 days.
 
 ## Verify it worked
 
