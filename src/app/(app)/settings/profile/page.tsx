@@ -27,6 +27,9 @@ import { requirePageAccess } from '@/lib/access/server';
 import AlertsContactCard from '@/components/settings/AlertsContactCard';
 import NotificationRulesForm from '@/components/settings/NotificationRulesForm';
 import { readNotificationRules } from '@/lib/notifications/rules';
+import IncidentSubscriptionsForm from '@/components/settings/IncidentSubscriptionsForm';
+import { readIncidentSubscriptions } from '@/lib/notifications/subscriptions';
+import { serviceReadWhere } from '@/lib/authorization-filters';
 import { getAppUrl } from '@/lib/app-url';
 import {
   alertsContactHash,
@@ -183,6 +186,20 @@ export default async function ProfileSettingsPage({ searchParams }: ProfileSetti
 
   // Centralized SLA Metrics Calculation for Current User (Last 30 Days)
   const actor = user?.id ? await getCurrentAuthorizationActor() : null;
+  const incidentSubscriptions = user?.id ? await readIncidentSubscriptions(user.id) : null;
+  let followableServices: Array<{ id: string; name: string }> = [];
+  try {
+    followableServices = actor
+      ? await prisma.service.findMany({
+          where: serviceReadWhere(actor),
+          orderBy: { name: 'asc' },
+          select: { id: true, name: true },
+          take: 500,
+        })
+      : [];
+  } catch {
+    // No service read access: the editor still shows existing subscriptions.
+  }
   const slaMetrics =
     user?.id && actor
       ? await calculateActorSLAMetrics(actor, {
@@ -302,6 +319,12 @@ export default async function ProfileSettingsPage({ searchParams }: ProfileSetti
               slackDm={slackDm}
             />
             {notificationRules && <NotificationRulesForm view={notificationRules} />}
+            {incidentSubscriptions && (
+              <IncidentSubscriptionsForm
+                view={incidentSubscriptions}
+                services={followableServices}
+              />
+            )}
             {alertsContact && (
               <AlertsContactCard {...alertsContact} downloadUrl="/api/alerts-contact" />
             )}

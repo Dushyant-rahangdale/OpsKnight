@@ -2345,6 +2345,18 @@
     "AUDITOR": "allow:global",
     "USER": "allow:resource"
   },
+  "GET /users/me/incident-subscriptions [notification-preferences:read]": {
+    "ADMIN": "allow:global",
+    "RESPONDER": "allow:global",
+    "AUDITOR": "allow:global",
+    "USER": "allow:global"
+  },
+  "PUT /users/me/incident-subscriptions [notification-preferences:write]": {
+    "ADMIN": "allow:global",
+    "RESPONDER": "allow:global",
+    "AUDITOR": "allow:global",
+    "USER": "allow:global"
+  },
   "GET /users/me/notification-preferences [notification-preferences:read]": {
     "ADMIN": "allow:global",
     "RESPONDER": "allow:global",
@@ -2364,6 +2376,12 @@
     "USER": "allow:global"
   },
   "PUT /users/me/notification-rules [notification-preferences:write]": {
+    "ADMIN": "allow:global",
+    "RESPONDER": "allow:global",
+    "AUDITOR": "allow:global",
+    "USER": "allow:global"
+  },
+  "GET /users/me/notifications [notification-preferences:read]": {
     "ADMIN": "allow:global",
     "RESPONDER": "allow:global",
     "AUDITOR": "allow:global",

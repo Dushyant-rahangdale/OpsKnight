@@ -222,8 +222,47 @@
     "routeSha256": "7bc8add5ce77c42fe496c6665442d39aa1a48ef00b2c25c0edaf3093b2f2954e",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/unit/api-v2-notification-rules.test.ts",
-    "contractSha256": "9ec36a2455e2cc629e5d1bfdd35feaa8fd5a89c1be5849c5fb615a9d42454211",
+    "contractSha256": "c64f50f22b41cee499005a5c3a576fdd53c94c93dc135cdc2cf9164ae4133022",
     "actions": ["notification.preferences.manage"]
+  },
+  "getMyIncidentSubscriptions": {
+    "status": "CURATED",
+    "risk": "R0",
+    "reason": "Self-service read of the caller's own non-paging event subscriptions (services, events, channel kinds; no contact addresses) through the existing REST route authorization.",
+    "tool": "my_incident_subscriptions",
+    "title": "My incident subscriptions",
+    "agentDescription": "The caller's non-paging 'notify me when' settings: services they follow (events TRIGGERED, ACKNOWLEDGED, RESOLVED, REOPENED, optional urgencies) and which channels (EMAIL, PUSH, SLACK; in-app always) carry lifecycle updates on incidents they are involved in. Use for 'what am I subscribed to'.",
+    "routeSha256": "11cf07d06ed26da882e5050bda44c010f962acb1bfa6e9c13680227901c349e7",
+    "resourceFilter": "existing REST route authorization and scoped projection",
+    "evidence": "tests/unit/api-v2-incident-subscriptions.test.ts",
+    "contractSha256": "09f31cff3f0ba334faaea378be1a939eb8b43ad8a9defb11e1946f35d1451381",
+    "actions": ["notification.preferences.read"]
+  },
+  "updateMyIncidentSubscriptions": {
+    "status": "CURATED",
+    "risk": "R1",
+    "reason": "Self-service write of the caller's own non-paging subscriptions; If-Match revision and idempotency required, only services the caller can read, never voice or SMS.",
+    "tool": "my_incident_subscriptions_update",
+    "title": "Update my incident subscriptions",
+    "agentDescription": "Replace the caller's event subscriptions. Send involved ({events, channels} or null) and services ([{serviceId, urgencies?, events, channels?}], at most 20). Channels are EMAIL, PUSH, SLACK; in-app is always sent; nothing here pages. Read my_incident_subscriptions first for the revision. Use for 'email me when any high-urgency incident on Payments is triggered or resolved'.",
+    "routeSha256": "11cf07d06ed26da882e5050bda44c010f962acb1bfa6e9c13680227901c349e7",
+    "resourceFilter": "existing REST route authorization and scoped projection",
+    "evidence": "tests/unit/api-v2-incident-subscriptions.test.ts",
+    "contractSha256": "ae832ece6c27c41ad029d70df37a6bc8b2cd8ba5c9cdca38dbce9b715ab1b36a",
+    "actions": ["notification.preferences.manage"]
+  },
+  "listMyNotifications": {
+    "status": "CURATED",
+    "risk": "R0",
+    "reason": "Self-service read of the caller's own notification log (channel, status, incident, latest attempt outcome); no message bodies or contact addresses.",
+    "tool": "my_notifications",
+    "title": "My notifications",
+    "agentDescription": "What OpsKnight sent the caller, newest first: channel, status, the incident and the latest provider attempt with its error code. Filter by channel, status or incidentId. Use for 'did I get paged for incident X', 'why didn't my SMS arrive'.",
+    "routeSha256": "a39e6634784d6876d655dde4e0ffe46e0cb90d2e929ca852e9700100c78d84d3",
+    "resourceFilter": "existing REST route authorization and scoped projection",
+    "evidence": "tests/unit/api-v2-incident-subscriptions.test.ts",
+    "contractSha256": "eec598b90631f5998b6d5d28dde17e2dfc3ccefe16259484281c174d8570e177",
+    "actions": ["notification.preferences.read"]
   },
   "listTeamActivity": {
     "status": "SENSITIVE_READ",

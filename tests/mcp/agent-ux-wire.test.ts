@@ -260,12 +260,14 @@ describe('TQ-11: tools/list stays small', () => {
     // reason limit and the optional new owner (assigneeId or teamId): about 0.2 KB. incident_assign
     // gains the optional expectedAssigneeId conflict check: about 0.1 KB. my_notification_rules and
     // my_notification_rules_update (two bounded {channel, delayMinutes} lists): about 1.1 KB.
+    // my_incident_subscriptions(_update) and my_notifications (bounded subscription lists, log
+    // filters and pagination): about 1.95 KB.
     const named = tools.filter(tool => MCP_CATALOG.some(operation => operation.tool === tool.name));
     const namedBytes = named.reduce(
       (total, tool) => total + Buffer.byteLength(JSON.stringify(tool.inputSchema)),
       0
     );
-    expect(namedBytes).toBeLessThanOrEqual(24500);
+    expect(namedBytes).toBeLessThanOrEqual(26500);
     expect(bytes).toBeGreaterThan(namedBytes);
   });
 });

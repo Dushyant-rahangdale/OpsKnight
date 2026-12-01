@@ -614,6 +614,36 @@ export async function sendIncidentNotifications(
       externalRecipients = [...new Set(engaged)].filter(userId => !excludeUserIds.includes(userId));
     }
 
+    const subscriptionEvent =
+      intent === 'INCIDENT_REOPENED'
+        ? 'REOPENED'
+        : intent === 'INCIDENT_UPDATED' && eventType === 'acknowledged'
+          ? 'ACKNOWLEDGED'
+          : intent === 'INCIDENT_UPDATED' && eventType === 'resolved'
+            ? 'RESOLVED'
+            : null;
+    let involvedChoices = new Map<string, NotificationChannel[]>();
+    if (subscriptionEvent) {
+      const subscriptions = await import('./notifications/subscriptions');
+      // Best effort: subscriptions must never fail or delay the engaged responders' notifications.
+      try {
+        involvedChoices = await subscriptions.loadInvolvedChannelChoices(
+          externalRecipients,
+          subscriptionEvent
+        );
+        await subscriptions.notifyIncidentSubscribers({
+          incidentId,
+          event: subscriptionEvent,
+          excludeUserIds: [
+            ...new Set([...excludeUserIds, ...uniqueInAppRecipients, ...externalRecipients]),
+          ],
+          eventAt: options.eventAt,
+        });
+      } catch (error) {
+        logger.error('user_notifications.subscriptions_failed', { incidentId, error });
+      }
+    }
+
     if (externalRecipients.length === 0) {
       return { success: true, outcome: 'SKIPPED', disposition: 'SKIPPED' };
     }
@@ -627,6 +657,7 @@ export async function sendIncidentNotifications(
         voiceNotificationsEnabled: true,
         pushNotificationsEnabled: true,
         whatsappNotificationsEnabled: true,
+        slackNotificationsEnabled: true,
         phoneNumber: true,
         email: true,
         timeZone: true,
@@ -638,8 +669,10 @@ export async function sendIncidentNotifications(
     });
 
     const userMap = new Map(users.map(user => [user.id, user]));
-    // Lifecycle recipients never opt into Slack DMs here (the select above omits that flag).
-    const availability = await loadChannelAvailability(false);
+    // Slack DMs on lifecycle updates only for people who chose them for this event (INVOLVED row).
+    const availability = await loadChannelAvailability(
+      [...involvedChoices.values()].some(channels => channels.includes('SLACK'))
+    );
 
     const deliverToRecipient = async (userId: string) => {
       const user = userMap.get(userId);
@@ -651,7 +684,11 @@ export async function sendIncidentNotifications(
       // and persistent endpoint health through the same policy used by direct
       // and escalation pages. Lifecycle fan-out must not bypass invalid,
       // bounced, or opted-out endpoints.
-      const channels = await getUserNotificationChannels(userId, user, availability);
+      const reachable = await getUserNotificationChannels(userId, user, availability);
+      const chosen = involvedChoices.get(userId);
+      const channels = chosen
+        ? reachable.filter(channel => chosen.includes(channel))
+        : reachable.filter(channel => channel !== 'SLACK');
       if (channels.length === 0) {
         return { userId, success: true, outcome: 'SKIPPED' as const, channelsUsed: [] };
       }

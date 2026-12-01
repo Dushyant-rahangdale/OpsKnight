@@ -47,6 +47,8 @@ export const USER_ADMINISTRATION_OPERATIONS: Array<{
   description?: string;
   status?: number;
   body?: Schema;
+  paginated?: boolean;
+  query?: Record<string, Schema>;
 }> = [
   {
     method: 'get',
@@ -178,6 +180,27 @@ const notificationRuleList = {
   }),
 };
 
+const subscriptionEvents = {
+  type: 'array',
+  maxItems: 4,
+  items: { type: 'string', enum: ['TRIGGERED', 'ACKNOWLEDGED', 'RESOLVED', 'REOPENED'] },
+};
+const subscriptionChannels = {
+  type: 'array',
+  maxItems: 3,
+  items: { type: 'string', enum: ['EMAIL', 'PUSH', 'SLACK'] },
+};
+const subscriptionUrgencies = {
+  type: 'array',
+  maxItems: 3,
+  items: { type: 'string', enum: ['HIGH', 'MEDIUM', 'LOW'] },
+};
+const involvedSubscription = {
+  ...object({ events: subscriptionEvents, channels: subscriptionChannels }),
+  type: ['object', 'null'],
+};
+const nullableDate = { type: ['string', 'null'], format: 'date-time' };
+
 export const USER_NOTIFICATION_PREFERENCE_SCHEMAS = {
   UserNotificationPreferences: object({
     id: { type: 'string' },
@@ -198,6 +221,48 @@ export const USER_NOTIFICATION_PREFERENCE_SCHEMAS = {
     availableChannels: { type: 'array', items: notificationRuleChannel },
     recommended: object({ high: notificationRuleList, low: notificationRuleList }),
     highUrgencyPhoneGap: { type: 'boolean' },
+  }),
+  UserIncidentSubscriptions: object({
+    userId: { type: 'string' },
+    revision: { type: 'integer', minimum: 1 },
+    involved: involvedSubscription,
+    services: {
+      type: 'array',
+      maxItems: 20,
+      items: object({
+        serviceId: { type: 'string' },
+        serviceName: { type: 'string' },
+        urgencies: subscriptionUrgencies,
+        events: subscriptionEvents,
+        channels: subscriptionChannels,
+      }),
+    },
+  }),
+  MyNotification: object({
+    id: { type: 'string' },
+    channel: { type: 'string' },
+    status: { type: 'string' },
+    eventType: { type: 'string' },
+    createdAt: { type: 'string', format: 'date-time' },
+    sentAt: nullableDate,
+    deliveredAt: nullableDate,
+    failedAt: nullableDate,
+    errorMsg: { type: ['string', 'null'] },
+    ackedAt: nullableDate,
+    ackedVia: { type: ['string', 'null'] },
+    incident: {
+      ...object({ id: { type: 'string' }, title: { type: 'string' }, status: { type: 'string' } }),
+      type: ['object', 'null'],
+    },
+    lastAttempt: {
+      ...object({
+        outcome: { type: 'string' },
+        provider: { type: ['string', 'null'] },
+        errorCode: { type: ['string', 'null'] },
+        finishedAt: nullableDate,
+      }),
+      type: ['object', 'null'],
+    },
   }),
 };
 
@@ -242,5 +307,51 @@ export const USER_NOTIFICATION_PREFERENCE_OPERATIONS: typeof USER_ADMINISTRATION
     description:
       'Self-service only. Requires notification-preferences:write, a concrete User If-Match and Idempotency-Key. At most 10 steps per urgency, delays 0-60 minutes, no duplicate channel+delay, and every channel must currently be enabled, configured and healthy for the caller. Pending steps stop when the incident is acknowledged, resolved, snoozed, suppressed, re-escalated or reassigned away.',
     body: object({ high: notificationRuleList, low: notificationRuleList }),
+  },
+  {
+    method: 'get',
+    path: '/users/me/incident-subscriptions',
+    summary: 'Read the credential owner’s incident event subscriptions',
+    description:
+      'Non-paging "notify me when" settings. `services` lists services the caller follows (events TRIGGERED, ACKNOWLEDGED, RESOLVED, REOPENED, optionally only some urgencies). `involved` picks the channels for lifecycle updates on incidents the caller is assigned to, was paged for or watches; null keeps every enabled channel. In-app is always sent; channels add EMAIL, PUSH or SLACK, never voice or SMS.',
+  },
+  {
+    method: 'put',
+    path: '/users/me/incident-subscriptions',
+    summary: 'Replace the credential owner’s incident event subscriptions',
+    description:
+      'Self-service only. Requires notification-preferences:write, a concrete User If-Match and Idempotency-Key. At most 20 services, each once and readable by the caller. Subscriber copies respect quiet hours whatever the urgency and are capped at 100 subscribers per incident event.',
+    body: object({
+      involved: involvedSubscription,
+      services: {
+        type: 'array',
+        maxItems: 20,
+        items: {
+          ...object({
+            serviceId: { type: 'string', maxLength: 64 },
+            urgencies: subscriptionUrgencies,
+            events: { ...subscriptionEvents, minItems: 1 },
+            channels: subscriptionChannels,
+          }),
+          required: ['serviceId', 'events'],
+        },
+      },
+    }),
+  },
+  {
+    method: 'get',
+    path: '/users/me/notifications',
+    summary: 'List the credential owner’s notification log',
+    description:
+      'What OpsKnight sent the caller, newest first: channel, status, the incident and the latest provider attempt (outcome and error code). Only the caller’s own rows; no contact addresses or message bodies.',
+    paginated: true,
+    query: {
+      channel: {
+        type: 'string',
+        enum: ['EMAIL', 'SMS', 'PUSH', 'SLACK', 'WEBHOOK', 'WHATSAPP', 'VOICE', 'MICROSOFT_TEAMS'],
+      },
+      status: { type: 'string', enum: ['PENDING', 'SENT', 'DELIVERED', 'FAILED', 'SKIPPED', 'UNKNOWN'] },
+      incidentId: { type: 'string', maxLength: 64 },
+    },
   },
 ];

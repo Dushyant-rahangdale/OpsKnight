@@ -194,6 +194,18 @@ export const MCP_HANDLERS = new Map<string, () => Promise<Handler>>([
     async () => (await import('@/app/api/v2/users/me/notification-rules/route')).PUT,
   ],
   [
+    'getMyIncidentSubscriptions',
+    async () => (await import('@/app/api/v2/users/me/incident-subscriptions/route')).GET,
+  ],
+  [
+    'updateMyIncidentSubscriptions',
+    async () => (await import('@/app/api/v2/users/me/incident-subscriptions/route')).PUT,
+  ],
+  [
+    'listMyNotifications',
+    async () => (await import('@/app/api/v2/users/me/notifications/route')).GET,
+  ],
+  [
     'getBusinessServiceImpactTimeline',
     async () => (await import('@/app/api/v2/business-services/[id]/impact-timeline/route')).GET,
   ],

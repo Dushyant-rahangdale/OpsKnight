@@ -465,6 +465,41 @@ export type UserNotificationRules = {
   };
   highUrgencyPhoneGap: boolean;
 };
+export type UserIncidentSubscriptions = {
+  userId: string;
+  revision: number;
+  involved: {
+    events: Array<'TRIGGERED' | 'ACKNOWLEDGED' | 'RESOLVED' | 'REOPENED'>;
+    channels: Array<'EMAIL' | 'PUSH' | 'SLACK'>;
+  } | null;
+  services: Array<{
+    serviceId: string;
+    serviceName: string;
+    urgencies: Array<'HIGH' | 'MEDIUM' | 'LOW'>;
+    events: Array<'TRIGGERED' | 'ACKNOWLEDGED' | 'RESOLVED' | 'REOPENED'>;
+    channels: Array<'EMAIL' | 'PUSH' | 'SLACK'>;
+  }>;
+};
+export type MyNotification = {
+  id: string;
+  channel: string;
+  status: string;
+  eventType: string;
+  createdAt: string;
+  sentAt: string | null;
+  deliveredAt: string | null;
+  failedAt: string | null;
+  errorMsg: string | null;
+  ackedAt: string | null;
+  ackedVia: string | null;
+  incident: { id: string; title: string; status: string } | null;
+  lastAttempt: {
+    outcome: string;
+    provider: string | null;
+    errorCode: string | null;
+    finishedAt: string | null;
+  } | null;
+};
 export type NotificationProvider = {
   id: string;
   provider: 'twilio' | 'aws-sns' | 'resend' | 'sendgrid' | 'smtp' | 'ses' | 'web-push';
@@ -3234,6 +3269,31 @@ export interface OperationRequests {
       }>;
     };
   };
+  getMyIncidentSubscriptions: Record<string, never>;
+  updateMyIncidentSubscriptions: {
+    body: {
+      involved: {
+        events: Array<'TRIGGERED' | 'ACKNOWLEDGED' | 'RESOLVED' | 'REOPENED'>;
+        channels: Array<'EMAIL' | 'PUSH' | 'SLACK'>;
+      } | null;
+      services: Array<{
+        serviceId: string;
+        urgencies?: Array<'HIGH' | 'MEDIUM' | 'LOW'>;
+        events: Array<'TRIGGERED' | 'ACKNOWLEDGED' | 'RESOLVED' | 'REOPENED'>;
+        channels?: Array<'EMAIL' | 'PUSH' | 'SLACK'>;
+      }>;
+    };
+  };
+  listMyNotifications: {
+    query?: {
+      limit?: number;
+      cursor?: string;
+      channel?:
+        'EMAIL' | 'SMS' | 'PUSH' | 'SLACK' | 'WEBHOOK' | 'WHATSAPP' | 'VOICE' | 'MICROSOFT_TEAMS';
+      status?: 'PENDING' | 'SENT' | 'DELIVERED' | 'FAILED' | 'SKIPPED' | 'UNKNOWN';
+      incidentId?: string;
+    };
+  };
   listTeamActivity: { params: { id: string }; query?: { limit?: number; cursor?: string } };
   listTeamServices: { params: { id: string }; query?: { limit?: number; cursor?: string } };
   assignTeamService: {
@@ -5250,6 +5310,22 @@ export interface OperationResponses {
     requestId: string;
     timestamp: string;
   } & Record<string, unknown>;
+  getMyIncidentSubscriptions: {
+    data: UserIncidentSubscriptions;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
+  updateMyIncidentSubscriptions: {
+    data: UserIncidentSubscriptions;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
+  listMyNotifications: {
+    data: Array<MyNotification>;
+    pagination?: Pagination;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
   listTeamActivity: {
     data: Array<TeamActivity>;
     pagination?: Pagination;
@@ -7113,6 +7189,30 @@ export const OPERATIONS = {
     idempotency: null,
     requiredHeaders: [],
     bodyRequired: true,
+  },
+  getMyIncidentSubscriptions: {
+    method: 'GET',
+    path: '/users/me/incident-subscriptions',
+    kind: 'item',
+    idempotency: null,
+    requiredHeaders: [],
+    bodyRequired: false,
+  },
+  updateMyIncidentSubscriptions: {
+    method: 'PUT',
+    path: '/users/me/incident-subscriptions',
+    kind: 'item',
+    idempotency: null,
+    requiredHeaders: [],
+    bodyRequired: true,
+  },
+  listMyNotifications: {
+    method: 'GET',
+    path: '/users/me/notifications',
+    kind: 'list',
+    idempotency: null,
+    requiredHeaders: [],
+    bodyRequired: false,
   },
   listTeamActivity: {
     method: 'GET',

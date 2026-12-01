@@ -63,7 +63,11 @@ describe('REST v2 authorization matrix', () => {
 
   it('never lets a USER-role credential mutate organization resources', () => {
     for (const op of operations.filter(
-      o => o.method !== 'get' && !o.path.startsWith('/users/me/notification-preferences')
+      o =>
+        o.method !== 'get' &&
+        // Self-service: the route writes only the credential owner's own settings.
+        !o.path.startsWith('/users/me/notification-')
+        && o.path !== '/users/me/incident-subscriptions'
     )) {
       const decision = authorize({
         actor: actor('USER', [op.scope, API_SCOPES.ADMIN_MANAGE]),

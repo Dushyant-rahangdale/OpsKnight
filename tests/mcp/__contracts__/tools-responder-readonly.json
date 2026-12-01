@@ -298,6 +298,18 @@
     "descriptionSha256": "ead72a2d55ef24e910eda1f8e592f12830e2670e2891ec2c415dfae947121765"
   },
   {
+    "name": "my_incident_subscriptions",
+    "title": "My incident subscriptions",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchemaSha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+    "descriptionSha256": "956f710bd790a468ee4ed651b156daa9f62e2ac0099d7944df98ce2ae32ba7fb"
+  },
+  {
     "name": "my_notification_rules",
     "title": "My notification rules",
     "annotations": {
@@ -308,6 +320,18 @@
     },
     "inputSchemaSha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
     "descriptionSha256": "08f8a57f4660db5c95207822a895566c73b6a16f94cc70ee442ee43fb0e23437"
+  },
+  {
+    "name": "my_notifications",
+    "title": "My notifications",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchemaSha256": "f896df355c51cb232b8435b83cc0209eeb57188be8818970864fbb28d06cac8a",
+    "descriptionSha256": "975e5836cd281f55546308e6cc8cff79d47c6c1b8e1187f2389d1c2e07264846"
   },
   {
     "name": "oncall_catch_up",
@@ -520,7 +544,7 @@
       "idempotentHint": true,
       "openWorldHint": false
     },
-    "inputSchemaSha256": "77d2cfdb5e35d9375ef6073dfdc3ed4d3e6fe4f14b5c365bdbadbeff5fa98694",
+    "inputSchemaSha256": "9eeffb5deaa633b2bc0df66c842dcab0d2160c32a6bc965d57998b9c5c9bab02",
     "descriptionSha256": "aa34ce123b0a98b24380074156124d9778145e8b44cd0caf44130618b5673b85"
   },
   {

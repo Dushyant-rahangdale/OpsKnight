@@ -2128,6 +2128,179 @@
           "highUrgencyPhoneGap"
         ]
       },
+      "UserIncidentSubscriptions": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "involved": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "properties": {
+              "events": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "string",
+                  "enum": ["TRIGGERED", "ACKNOWLEDGED", "RESOLVED", "REOPENED"]
+                }
+              },
+              "channels": {
+                "type": "array",
+                "maxItems": 3,
+                "items": {
+                  "type": "string",
+                  "enum": ["EMAIL", "PUSH", "SLACK"]
+                }
+              }
+            },
+            "required": ["events", "channels"]
+          },
+          "services": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "serviceId": {
+                  "type": "string"
+                },
+                "serviceName": {
+                  "type": "string"
+                },
+                "urgencies": {
+                  "type": "array",
+                  "maxItems": 3,
+                  "items": {
+                    "type": "string",
+                    "enum": ["HIGH", "MEDIUM", "LOW"]
+                  }
+                },
+                "events": {
+                  "type": "array",
+                  "maxItems": 4,
+                  "items": {
+                    "type": "string",
+                    "enum": ["TRIGGERED", "ACKNOWLEDGED", "RESOLVED", "REOPENED"]
+                  }
+                },
+                "channels": {
+                  "type": "array",
+                  "maxItems": 3,
+                  "items": {
+                    "type": "string",
+                    "enum": ["EMAIL", "PUSH", "SLACK"]
+                  }
+                }
+              },
+              "required": ["serviceId", "serviceName", "urgencies", "events", "channels"]
+            }
+          }
+        },
+        "required": ["userId", "revision", "involved", "services"]
+      },
+      "MyNotification": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sentAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "deliveredAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "failedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "errorMsg": {
+            "type": ["string", "null"]
+          },
+          "ackedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "ackedVia": {
+            "type": ["string", "null"]
+          },
+          "incident": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "required": ["id", "title", "status"]
+          },
+          "lastAttempt": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "properties": {
+              "outcome": {
+                "type": "string"
+              },
+              "provider": {
+                "type": ["string", "null"]
+              },
+              "errorCode": {
+                "type": ["string", "null"]
+              },
+              "finishedAt": {
+                "type": ["string", "null"],
+                "format": "date-time"
+              }
+            },
+            "required": ["outcome", "provider", "errorCode", "finishedAt"]
+          }
+        },
+        "required": [
+          "id",
+          "channel",
+          "status",
+          "eventType",
+          "createdAt",
+          "sentAt",
+          "deliveredAt",
+          "failedAt",
+          "errorMsg",
+          "ackedAt",
+          "ackedVia",
+          "incident",
+          "lastAttempt"
+        ]
+      },
       "NotificationProvider": {
         "type": "object",
         "additionalProperties": false,
@@ -31730,6 +31903,371 @@
         },
         "operationId": "updateMyNotificationRules",
         "x-required-scope": "notification-preferences:write"
+      }
+    },
+    "/users/me/incident-subscriptions": {
+      "get": {
+        "tags": ["Incidents"],
+        "summary": "Read the credential owner’s incident event subscriptions",
+        "description": "Non-paging \"notify me when\" settings. `services` lists services the caller follows (events TRIGGERED, ACKNOWLEDGED, RESOLVED, REOPENED, optionally only some urgencies). `involved` picks the channels for lifecycle updates on incidents the caller is assigned to, was paged for or watches; null keeps every enabled channel. In-app is always sent; channels add EMAIL, PUSH or SLACK, never voice or SMS.\n\nRequires API scope `notification-preferences:read` (Notification preferences read).",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Operation completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/UserIncidentSubscriptions"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": ["data", "requestId", "timestamp"]
+                }
+              }
+            },
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Unix time at which the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/ProblemError"
+          }
+        },
+        "operationId": "getMyIncidentSubscriptions",
+        "x-required-scope": "notification-preferences:read"
+      },
+      "put": {
+        "tags": ["Incidents"],
+        "summary": "Replace the credential owner’s incident event subscriptions",
+        "description": "Self-service only. Requires notification-preferences:write, a concrete User If-Match and Idempotency-Key. At most 20 services, each once and readable by the caller. Subscriber copies respect quiet hours whatever the urgency and are capped at 100 subscribers per incident event.\n\nRequires API scope `notification-preferences:write` (Notification preferences update).",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "involved": {
+                    "type": ["object", "null"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "events": {
+                        "type": "array",
+                        "maxItems": 4,
+                        "items": {
+                          "type": "string",
+                          "enum": ["TRIGGERED", "ACKNOWLEDGED", "RESOLVED", "REOPENED"]
+                        }
+                      },
+                      "channels": {
+                        "type": "array",
+                        "maxItems": 3,
+                        "items": {
+                          "type": "string",
+                          "enum": ["EMAIL", "PUSH", "SLACK"]
+                        }
+                      }
+                    },
+                    "required": ["events", "channels"]
+                  },
+                  "services": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "serviceId": {
+                          "type": "string",
+                          "maxLength": 64
+                        },
+                        "urgencies": {
+                          "type": "array",
+                          "maxItems": 3,
+                          "items": {
+                            "type": "string",
+                            "enum": ["HIGH", "MEDIUM", "LOW"]
+                          }
+                        },
+                        "events": {
+                          "type": "array",
+                          "maxItems": 4,
+                          "items": {
+                            "type": "string",
+                            "enum": ["TRIGGERED", "ACKNOWLEDGED", "RESOLVED", "REOPENED"]
+                          },
+                          "minItems": 1
+                        },
+                        "channels": {
+                          "type": "array",
+                          "maxItems": 3,
+                          "items": {
+                            "type": "string",
+                            "enum": ["EMAIL", "PUSH", "SLACK"]
+                          }
+                        }
+                      },
+                      "required": ["serviceId", "events"]
+                    }
+                  }
+                },
+                "required": ["involved", "services"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/UserIncidentSubscriptions"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": ["data", "requestId", "timestamp"]
+                }
+              }
+            },
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Unix time at which the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/ProblemError"
+          }
+        },
+        "operationId": "updateMyIncidentSubscriptions",
+        "x-required-scope": "notification-preferences:write"
+      }
+    },
+    "/users/me/notifications": {
+      "get": {
+        "tags": ["Incidents"],
+        "summary": "List the credential owner’s notification log",
+        "description": "What OpsKnight sent the caller, newest first: channel, status, the incident and the latest provider attempt (outcome and error code). Only the caller’s own rows; no contact addresses or message bodies.\n\nRequires API scope `notification-preferences:read` (Notification preferences read).",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "EMAIL",
+                "SMS",
+                "PUSH",
+                "SLACK",
+                "WEBHOOK",
+                "WHATSAPP",
+                "VOICE",
+                "MICROSOFT_TEAMS"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["PENDING", "SENT", "DELIVERED", "FAILED", "SKIPPED", "UNKNOWN"]
+            }
+          },
+          {
+            "name": "incidentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MyNotification"
+                      }
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": ["data", "requestId", "timestamp"]
+                }
+              }
+            },
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Unix time at which the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/ProblemError"
+          }
+        },
+        "operationId": "listMyNotifications",
+        "x-required-scope": "notification-preferences:read"
       }
     },
     "/notification-providers": {

@@ -584,6 +584,7 @@ model User {
   notifications               Notification[]
   notificationEndpoints       UserNotificationEndpoint[]
   notificationRules           UserNotificationRule[]
+  incidentSubscriptions       UserIncidentSubscription[]
   inAppNotifications          InAppNotification[]
   devices                     UserDevice[]
   incidentWatchers            IncidentWatcher[]
@@ -818,6 +819,7 @@ model Service {
   catalogAliases                  CatalogServiceAlias[]
   maintenanceWindows             MaintenanceWindowService[]
   maintenanceSchedules            MaintenanceScheduleService[]
+  incidentSubscriptions           UserIncidentSubscription[]
 
   @@index([teamId])
   @@index([escalationPolicyId])
@@ -2308,6 +2310,26 @@ model UserNotificationRule {
   user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, urgency, sortOrder])
+}
+
+/// Non-paging "notify me when" subscription. SERVICE: incidents on `serviceId` (optionally only
+/// some urgencies). INVOLVED: one per user; picks the channels for lifecycle updates on incidents the
+/// user is assigned to, was paged for or watches (no row = every enabled channel, as before).
+/// In-app is always sent; `channels` adds EMAIL, PUSH or SLACK (never voice or SMS).
+model UserIncidentSubscription {
+  id        String                @id @default(cuid())
+  userId    String
+  scope     String
+  serviceId String?
+  urgencies IncidentUrgency[]     @default([])
+  events    String[]
+  channels  NotificationChannel[] @default([])
+  createdAt DateTime              @default(now())
+  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  service   Service?              @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([serviceId, scope])
 }
 
 model NotificationContent {

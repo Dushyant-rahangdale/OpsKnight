@@ -159,6 +159,30 @@
     "requiredHeaders": [],
     "bodyRequired": true
   },
+  "getMyIncidentSubscriptions": {
+    "method": "GET",
+    "path": "/users/me/incident-subscriptions",
+    "kind": "item",
+    "idempotency": null,
+    "requiredHeaders": [],
+    "bodyRequired": false
+  },
+  "updateMyIncidentSubscriptions": {
+    "method": "PUT",
+    "path": "/users/me/incident-subscriptions",
+    "kind": "item",
+    "idempotency": null,
+    "requiredHeaders": [],
+    "bodyRequired": true
+  },
+  "listMyNotifications": {
+    "method": "GET",
+    "path": "/users/me/notifications",
+    "kind": "list",
+    "idempotency": null,
+    "requiredHeaders": [],
+    "bodyRequired": false
+  },
   "listTeamActivity": {
     "method": "GET",
     "path": "/teams/{id}/activity",
