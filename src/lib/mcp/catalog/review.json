@@ -4017,7 +4017,7 @@
     "evidence": "tests/mcp/business-services-tools.test.ts",
     "actions": ["service.read"],
     "resourceFilter": "existing REST route authorization and scoped projection",
-    "routeSha256": "1c601a575bf5062a0083c171517cf0d47c3c612c1f76720040a81ac58caa2e44",
+    "routeSha256": "51ed45c70c25d782213fd758e142ca90fb8b2b4ebeb1f77a2655d6c704d62b78",
     "contractSha256": "49204f224ffb06926badfb0303eee430aa2bbb012a464329c5b8a6878fc6dc48"
   },
   "getBusinessService": {
@@ -4030,7 +4030,7 @@
     "evidence": "tests/mcp/business-services-tools.test.ts",
     "actions": ["service.read"],
     "resourceFilter": "existing REST route authorization and scoped projection",
-    "routeSha256": "a420daf65090cbe486c3f5e679fb92f398590265e61c8fca145887bb9e2c9711",
+    "routeSha256": "c29462489330f64d15c9a3515b8233cbe5df243387d4abdd8472470cf8aea14f",
     "contractSha256": "2ae60b7b4864b3940bab4110802ea328f5e463f00a926d5a5f48f2988ac72321"
   },
   "getStatusPageBusinessServices": {
@@ -4052,7 +4052,7 @@
     "evidence": "tests/mcp/business-services-tools.test.ts",
     "actions": ["service.create"],
     "resourceFilter": "existing REST route authorization and scoped projection",
-    "routeSha256": "1c601a575bf5062a0083c171517cf0d47c3c612c1f76720040a81ac58caa2e44",
+    "routeSha256": "51ed45c70c25d782213fd758e142ca90fb8b2b4ebeb1f77a2655d6c704d62b78",
     "contractSha256": "aed5f13e997241c9e92d6777fd91ff0f943321cfdcfa423723d0d404de00624f"
   },
   "updateBusinessService": {
@@ -4063,7 +4063,7 @@
     "evidence": "tests/mcp/business-services-tools.test.ts",
     "actions": ["service.create"],
     "resourceFilter": "existing REST route authorization and scoped projection",
-    "routeSha256": "a420daf65090cbe486c3f5e679fb92f398590265e61c8fca145887bb9e2c9711",
+    "routeSha256": "c29462489330f64d15c9a3515b8233cbe5df243387d4abdd8472470cf8aea14f",
     "contractSha256": "1ca123c513f124fb859046a764740d582c97a2bed221fdb96055316ba632ccc1"
   },
   "deleteBusinessService": {
@@ -4074,7 +4074,7 @@
     "evidence": "pending final-SHA parity certification",
     "actions": ["service.delete"],
     "resourceFilter": "existing REST route authorization and scoped projection",
-    "routeSha256": "a420daf65090cbe486c3f5e679fb92f398590265e61c8fca145887bb9e2c9711",
+    "routeSha256": "c29462489330f64d15c9a3515b8233cbe5df243387d4abdd8472470cf8aea14f",
     "contractSha256": "521132ecea66e6bc2cadad5795265d1a43dbbe9efefe9b0124de6a598bf9f541"
   },
   "setStatusPageBusinessServices": {
@@ -4266,7 +4266,7 @@
     "risk": "R2",
     "reason": "Creates a business service with template defaults, which sets who owns it and how it is paged; prepared, reviewed by a person, then committed through the existing REST command.",
     "tool": null,
-    "routeSha256": "c5f98f5ef7b14399469d7a02b759945e0da47f6223deaa84b4d61c07eb1d93c3",
+    "routeSha256": "06ae01fdc6984e5a67d20caa9a8c4af42d774c6799d840daa029efd76a39494d",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "pending final-SHA parity certification",
     "contractSha256": "d011afd72f12839e206fcc1e3b328508a26f255df96ffe8cf3c5856143f6a990",
