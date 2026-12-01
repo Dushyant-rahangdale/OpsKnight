@@ -209,9 +209,10 @@ jobs:
           generate-prisma: 'true'
       - name: Install verified Kind tooling
         run: |
-          curl --fail --silent --show-error --location https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64 -o /tmp/rbe-kind
-          curl --fail --silent --show-error --location https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64.sha256sum -o /tmp/rbe-kind.sha256sum
-          expected=$(awk '{print $1}' /tmp/rbe-kind.sha256sum)
+          # Avoid reusing an expired signed release-asset redirect across runs.
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64?run=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" -o /tmp/rbe-kind
+          expected=517ab7fc89ddeed5fa65abf71530d90648d9638ef0c4cde22c2c11f8097b8889
           printf '%s  %s\n' "$expected" /tmp/rbe-kind | sha256sum --check -
           sudo install -m 0755 /tmp/rbe-kind /usr/local/bin/kind
       - name: Exercise real target mutations through the Agent executor
@@ -301,9 +302,10 @@ jobs:
         run: |
           command -v helm
           command -v kubectl
-          curl --fail --silent --show-error --location https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64 -o /tmp/rbe-kind
-          curl --fail --silent --show-error --location https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64.sha256sum -o /tmp/rbe-kind.sha256sum
-          expected=$(awk '{print $1}' /tmp/rbe-kind.sha256sum)
+          # Avoid reusing an expired signed release-asset redirect across runs.
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64?run=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" -o /tmp/rbe-kind
+          expected=517ab7fc89ddeed5fa65abf71530d90648d9638ef0c4cde22c2c11f8097b8889
           printf '%s  %s\n' "$expected" /tmp/rbe-kind | sha256sum --check -
           sudo install -m 0755 /tmp/rbe-kind /usr/local/bin/kind
           docker swarm init --advertise-addr 127.0.0.1
