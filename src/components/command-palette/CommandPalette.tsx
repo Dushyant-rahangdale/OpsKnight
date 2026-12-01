@@ -62,6 +62,8 @@ import {
   questionFromPaletteQuery,
 } from '@/components/squire/palette-question';
 import { useCreateIncidentModal } from '@/contexts/IncidentCreationModalContext';
+import { useAccess } from '@/components/access/AccessProvider';
+import { CAPABILITIES } from '@/lib/authorization';
 import { useThemePreference } from '@/hooks/use-theme-preference';
 import { GLOBAL_NAVIGATION_SHORTCUTS } from '@/lib/keyboard-shortcuts';
 import type { ThemeChoice } from '@/lib/theme-preference';
@@ -436,9 +438,17 @@ export default function CommandPalette({
   const rootRef = useRef<HTMLDivElement>(null);
   const { results, loading, failed, limited, retry } = useEntitySearch(open ? query : '');
 
+  // Same rule as Quick Create: only people who can open incidents are offered "Create incident".
+  // Without an access snapshot the server still refuses, so the action stays listed.
+  const { snapshot: access, capabilities } = useAccess();
+  const canCreateIncident = !access || capabilities.has(CAPABILITIES.OPERATIONS_MANAGE);
   const commands = useMemo<Entry[]>(
-    () => [...ACTIONS, ...(theme.locked ? [] : THEME_ACTIONS), ...NAVIGATE],
-    [theme.locked]
+    () => [
+      ...ACTIONS.filter(entry => canCreateIncident || entry.id !== 'create-incident'),
+      ...(theme.locked ? [] : THEME_ACTIONS),
+      ...NAVIGATE,
+    ],
+    [theme.locked, canCreateIncident]
   );
   const hasQuery = query.trim().length > 0;
   const ranked = useMemo(() => rankCommands(commands, query), [commands, query]);
