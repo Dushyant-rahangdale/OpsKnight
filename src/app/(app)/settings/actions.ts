@@ -845,6 +845,7 @@ export async function createServiceAccountAction(
       teamIds: teamIds.length > 0 ? teamIds : undefined,
       actorId: user.id,
       consoleSession: user.baseRole === 'ADMIN',
+      auditSource: 'UI',
     });
 
     revalidatePath('/settings/api-keys');
@@ -903,6 +904,7 @@ export async function issueServiceAccountTokenAction(
       neverExpires,
       actorId: user.id,
       consoleSession: user.baseRole === 'ADMIN',
+      auditSource: 'UI',
     });
 
     revalidatePath('/settings/api-keys');
@@ -922,7 +924,7 @@ export async function revokeServiceAccountTokenAction(formData: FormData) {
     throw new Error('Only administrators can revoke service account tokens.');
   }
 
-  await revokeServiceAccountToken(serviceAccountId, tokenId, user.id);
+  await revokeServiceAccountToken(serviceAccountId, tokenId, user.id, { auditSource: 'UI' });
   revalidatePath('/settings/api-keys');
 }
 
@@ -935,6 +937,6 @@ export async function deleteServiceAccountAction(formData: FormData) {
     throw new Error('Only administrators can delete service accounts.');
   }
 
-  await deleteServiceAccount(serviceAccountId, user.id);
+  await deleteServiceAccount(serviceAccountId, user.id, { auditSource: 'UI' });
   revalidatePath('/settings/api-keys');
 }

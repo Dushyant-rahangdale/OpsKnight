@@ -11,15 +11,20 @@ export async function logV2Audit(params: {
   apiKeyId?: string | null;
   details?: Record<string, unknown>;
   requestId?: string;
+  /** 'UI' when a console action calls the shared command: no API-gateway marker then. */
+  source?: 'API' | 'UI';
   tx?: Prisma.TransactionClient;
 }): Promise<void> {
-  const auditDetails: Record<string, unknown> = {
-    ...(params.details ?? {}),
-    apiGateway: 'api_v2',
-    // Not named `apiKeyId`: the audit writer redacts any key matching /key/, which would
-    // replace the very identifier that attributes the change to a credential.
-    apiClientId: params.apiKeyId ?? null,
-  };
+  const viaConsole = params.source === 'UI';
+  const auditDetails: Record<string, unknown> = viaConsole
+    ? { ...(params.details ?? {}) }
+    : {
+        ...(params.details ?? {}),
+        apiGateway: 'api_v2',
+        // Not named `apiKeyId`: the audit writer redacts any key matching /key/, which would
+        // replace the very identifier that attributes the change to a credential.
+        apiClientId: params.apiKeyId ?? null,
+      };
 
   try {
     await logAudit(
@@ -28,7 +33,7 @@ export async function logV2Audit(params: {
         entityType: params.entityType,
         entityId: params.entityId,
         actorId: params.actorId,
-        source: 'API',
+        source: viaConsole ? 'UI' : 'API',
         requestId: params.requestId,
         details: auditDetails as Prisma.InputJsonValue,
       },
