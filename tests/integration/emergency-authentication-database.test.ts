@@ -1014,6 +1014,10 @@ suite('independent emergency authentication with signed WebAuthn responses and P
     'stops terminal %s email delivery and explicitly retries with a fresh key',
     async status => {
       await prisma.authenticationAlert.deleteMany();
+      // Audit rows outlive the test; count only the retry this test makes.
+      const retriesBefore = await prisma.auditLog.count({
+        where: { action: 'auth.alert.delivery.retry' },
+      });
       const notification = await prisma.notification.create({
         data: {
           channel: 'EMAIL',
@@ -1067,7 +1071,7 @@ suite('independent emergency authentication with signed WebAuthn responses and P
         expect(retry.failedAt).toBeNull();
         expect(
           await prisma.auditLog.count({ where: { action: 'auth.alert.delivery.retry' } })
-        ).toBe(status === 'FAILED' ? 1 : 2);
+        ).toBe(retriesBefore + 1);
         // Simulated provider acknowledgment; old terminal transport row is never revived.
         const delivered = await prisma.notification.create({
           data: { channel: 'EMAIL', category: 'SECURITY', userId: actor.id, status: 'DELIVERED' },
@@ -1745,6 +1749,7 @@ suite('independent emergency authentication with signed WebAuthn responses and P
     }
   });
   it('cleans only old terminal delivery metadata while preserving pending work and security evidence', async () => {
+    const auditsBefore = await prisma.auditLog.count({ where: { action: 'auth.test.retention' } });
     const event = await prisma.$transaction(tx =>
       securityEvent(tx, 'auth.test.retention', actor.id)
     );
@@ -1777,7 +1782,9 @@ suite('independent emergency authentication with signed WebAuthn responses and P
       expect(
         await prisma.emergencyAccessEvent.findUnique({ where: { id: event.id } })
       ).not.toBeNull();
-      expect(await prisma.auditLog.count({ where: { action: 'auth.test.retention' } })).toBe(1);
+      expect(await prisma.auditLog.count({ where: { action: 'auth.test.retention' } })).toBe(
+        auditsBefore + 1
+      );
       expect(
         await prisma.inAppNotification.count({ where: { entityId: event.id } })
       ).toBeGreaterThan(0);
