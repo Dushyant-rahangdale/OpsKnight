@@ -93,13 +93,21 @@ export async function recordAgentHeartbeat(input: {
   activeAttemptCount?: number;
   lastError?: string | null;
 }) {
+  // A spooled result is often just in transit: degrade only when the spool is still not empty on
+  // a second consecutive heartbeat, so tiles do not flap on every upload.
+  const previous =
+    (input.spoolDepth ?? 0) > 0
+      ? await prisma.runbookAgent.findUnique({
+          where: { id: input.agentId },
+          select: { spoolDepth: true },
+        })
+      : null;
+  const spoolStuck = (input.spoolDepth ?? 0) > 0 && (previous?.spoolDepth ?? 0) > 0;
   const result = await prisma.runbookAgent.updateMany({
     where: { id: input.agentId, status: { not: 'REVOKED' } },
     data: {
       status:
-        input.lastError || (input.spoolDepth ?? 0) > 0 || (input.deadLetterDepth ?? 0) > 0
-          ? 'DEGRADED'
-          : 'ONLINE',
+        input.lastError || spoolStuck || (input.deadLetterDepth ?? 0) > 0 ? 'DEGRADED' : 'ONLINE',
       lastHeartbeatAt: new Date(),
       hostname: input.hostname,
       version: input.version,

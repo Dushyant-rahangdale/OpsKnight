@@ -73,14 +73,14 @@ The health page surfaces these specific issue categories:
 
 Each Agent reports:
 
-| Metric               | Description                           | Threshold                                |
-| -------------------- | ------------------------------------- | ---------------------------------------- |
-| `lastHeartbeatAt`    | Time of last heartbeat                | >90s → OFFLINE                           |
-| `spoolDepth`         | Pending result uploads queued locally | High values indicate connectivity issues |
-| `deadLetterDepth`    | Permanently failed/poisoned jobs      | Non-zero requires investigation          |
-| `activeAttemptCount` | Currently claimed steps               |                                          |
-| `lastError`          | Last reported runtime error           | Non-empty requires investigation         |
-| `policyHash`         | Hash of last policy push              | Changes after policy file update         |
+| Metric               | Description                           | Threshold                                                                 |
+| -------------------- | ------------------------------------- | ------------------------------------------------------------------------- |
+| `lastHeartbeatAt`    | Time of last heartbeat                | >90s → OFFLINE                                                            |
+| `spoolDepth`         | Pending result uploads queued locally | Non-zero on two heartbeats in a row → DEGRADED (one in transit is normal) |
+| `deadLetterDepth`    | Permanently failed/poisoned jobs      | Non-zero requires investigation                                           |
+| `activeAttemptCount` | Currently claimed steps               |                                                                           |
+| `lastError`          | Last reported runtime error           | Non-empty requires investigation                                          |
+| `policyHash`         | Hash of last policy push              | Changes after policy file update                                          |
 
 ## Circuit breaker
 

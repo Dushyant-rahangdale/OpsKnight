@@ -1246,6 +1246,20 @@ describeIfRealDB('runbook execution safety (real PostgreSQL)', () => {
     ).resolves.toHaveProperty('defaultAgentId', target.agent.id);
   });
 
+  it('degrades an Agent only when its result spool stays non-empty across heartbeats', async () => {
+    const agent = await testPrisma.runbookAgent.create({ data: { name: 'Spool', status: 'ONLINE' } });
+    const beat = (spoolDepth: number) =>
+      recordAgentHeartbeat({ agentId: agent.id, version: '2.0.0', platform: 'linux', spoolDepth });
+    const status = async () =>
+      (await testPrisma.runbookAgent.findUniqueOrThrow({ where: { id: agent.id } })).status;
+    await beat(1);
+    expect(await status()).toBe('ONLINE');
+    await beat(2);
+    expect(await status()).toBe('DEGRADED');
+    await beat(0);
+    expect(await status()).toBe('ONLINE');
+  });
+
   it('keeps quarantined Agents degraded and rejects invalid enrollment keys before consuming tokens', async () => {
     const agent = await testPrisma.runbookAgent.create({
       data: { name: 'Quarantine', status: 'ONLINE' },
