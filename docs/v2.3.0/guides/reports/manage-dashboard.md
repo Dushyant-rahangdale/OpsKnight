@@ -39,6 +39,8 @@ reads **No changes** or **Unsaved changes · filters are saved with the dashboar
 A metric can be added more than once, for example with different periods. A dashboard holds up
 to 40 widgets.
 
+API clients can refuse to overwrite a newer save by sending the dashboard's `updatedAt` as an `If-Match` header on `PUT /api/dashboards/{id}`; a stale value answers 409.
+
 ## Configure a widget
 
 In edit mode, open a widget's **⋯** menu and select **Edit widget**. Depending on the metric you

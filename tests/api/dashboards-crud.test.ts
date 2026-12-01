@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { GET as getDashboards, POST as createDashboard } from '@/app/api/dashboards/route';
 import {
   GET as getDashboardById,
@@ -404,6 +405,25 @@ describe('Dashboards API CRUD Contract', () => {
       const req = new NextRequest('http://localhost/api/dashboards/d-1', { method: 'PUT', body: '{oops' });
       const res = await updateDashboard(req, { params: Promise.resolve({ id: 'd-1' }) });
       expect(res.status).toBe(400);
+    });
+
+    it('saves only against the version named in If-Match, and answers 412 when it is stale', async () => {
+      mocks.prisma.dashboard.findUnique.mockResolvedValue({ id: 'd-1', userId: mockUser.id, visibility: 'PRIVATE' });
+      mocks.prisma.dashboard.update.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('No record found', { code: 'P2025', clientVersion: 'test' })
+      );
+      const version = '2026-11-01T10:00:00.000Z';
+      const req = new NextRequest('http://localhost/api/dashboards/d-1', {
+        method: 'PUT',
+        headers: { 'If-Match': `"${version}"` },
+        body: JSON.stringify({ name: 'Mine' }),
+      });
+
+      const res = await updateDashboard(req, { params: Promise.resolve({ id: 'd-1' }) });
+      expect(res.status).toBe(412);
+      expect(mocks.prisma.dashboard.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'd-1', updatedAt: new Date(version) } })
+      );
     });
 
     it('rejects PUT from non-owner with 403', async () => {
