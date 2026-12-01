@@ -15,11 +15,13 @@ import { useRouter } from 'next/navigation';
 import { useRealtime, useRealtimePublisher, type RealtimeIncident } from '@/hooks/useRealtime';
 import {
   DEFAULT_LIVE_QUERY,
+  LIVE_ALERT_LIMIT,
   LIVE_MAX_PINS,
   LIVE_URL_PARAMS,
   coerceLiveQuery,
   countLiveFeedChanges,
   diffLiveIncidents,
+  isActiveStatus,
   isCriticalIncident,
   canPageQuery,
   liveCursorFor,
@@ -92,10 +94,24 @@ function useRealtimeBridge(snapshot: LiveSnapshot | null) {
     // bridge then rather than announcing an empty critical set.
     if (!Array.isArray(snapshot.alerts)) return;
     const present = new Set(snapshot.alerts.map(item => item.id));
-    const departed = [...known.current.values()]
-      .filter(item => !present.has(item.id))
+    // A full alerts list may have pushed an older critical out while it is still active. Then only
+    // an incident the snapshot shows as closed is announced; the rest stay known until clear.
+    const full = snapshot.alerts.length >= LIVE_ALERT_LIMIT;
+    const missing = [...known.current.values()].filter(item => !present.has(item.id));
+    const confirmedGone = (item: LiveIncident) => {
+      if (!full) return true;
+      const seen = snapshot.incidents.find(row => row.id === item.id);
+      return Boolean(seen && !isActiveStatus(seen.status));
+    };
+    const departed = missing
+      .filter(confirmedGone)
       .map(item => ({ ...item, status: 'RESOLVED' }));
-    known.current = new Map(snapshot.alerts.map(item => [item.id, item]));
+    known.current = new Map(
+      [...snapshot.alerts, ...missing.filter(item => !confirmedGone(item))].map(item => [
+        item.id,
+        item,
+      ])
+    );
     publish({
       recentIncidents: [...snapshot.alerts, ...departed] as unknown as RealtimeIncident[],
       activeIncidentCount: snapshot.summary.visibleActive ?? null,

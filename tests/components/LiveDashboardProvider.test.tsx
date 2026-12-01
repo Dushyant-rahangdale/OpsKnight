@@ -402,6 +402,35 @@ describe('LiveDashboardProvider', () => {
     expect(publisher.publish.mock.calls.at(-1)![0]).toBeNull();
   });
 
+  it('does not announce a critical as resolved when a full alerts list merely pushed it out', async () => {
+    publisher.publish.mockClear();
+    const ids = (from: number) => Array.from({ length: 20 }, (_, i) => `c${from + i}`);
+    const withAlerts = (alertIds: string[]) => ({
+      ...snapshot(['a']),
+      alerts: snapshot(alertIds).incidents,
+    });
+    const view = render(
+      <LiveDashboardProvider initialSnapshot={withAlerts(ids(1))} currentUserId="me">
+        <Probe />
+      </LiveDashboardProvider>
+    );
+
+    // A 21st critical arrives: c20 drops off the capped list but is still open.
+    fetchMock.mockImplementation(() => respond(withAlerts(['c0', ...ids(1).slice(0, 19)])));
+    realtime.value = { ...realtime.value, changeCount: 1, changeGeneration: '5' };
+    view.rerender(
+      <LiveDashboardProvider initialSnapshot={withAlerts(ids(1))} currentUserId="me">
+        <Probe />
+      </LiveDashboardProvider>
+    );
+    await flush(400);
+    const next = publisher.publish.mock.calls.at(-1)![0];
+    expect(
+      next.recentIncidents.filter((item: { status: string }) => item.status === 'RESOLVED')
+    ).toEqual([]);
+    view.unmount();
+  });
+
   describe('consistency and recovery', () => {
     const signal = (view: ReturnType<typeof mount>, count: number, generation: string) => {
       realtime.value = { ...realtime.value, changeCount: count, changeGeneration: generation };
