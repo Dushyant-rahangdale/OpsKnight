@@ -158,12 +158,20 @@ export async function processUpcomingShiftReminders(
 /**
  * Detects completed shift rotations, re-assigns unacknowledged incidents, and logs timeline handoff events
  */
-export async function processShiftRotations(now: Date = new Date()): Promise<ShiftHandoffResult> {
+export async function processShiftRotations(
+  now: Date = new Date(),
+  /** A continuation replays one recorded rotation (same instant, so the same shifts) and skips its digests. */
+  continuation?: { scheduleId: string }
+): Promise<ShiftHandoffResult> {
   const result: ShiftHandoffResult = {
     remindersSent: 0,
     rotationsProcessed: 0,
     incidentsReassigned: 0,
   };
+  if (!continuation)
+    await continueUnfinishedHandoffs(result).catch(error =>
+      logger.error('[OnCall Handoff] Could not continue an unfinished handoff', { error })
+    );
 
   try {
     const pastTime = new Date(now.getTime() - 5 * 60 * 1000); // 5m lookback
@@ -174,6 +182,7 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
     const currentBySchedule = shiftsBySchedule(currentShifts);
 
     for (const [scheduleId, scheduleCurrentShifts] of currentBySchedule) {
+      if (continuation && continuation.scheduleId !== scheduleId) continue;
       const schedulePastShifts = pastBySchedule.get(scheduleId) ?? [];
       const pastUserIds = new Set(schedulePastShifts.map(shift => shift.userId));
       const currentUserIds = new Set(scheduleCurrentShifts.map(shift => shift.userId));
@@ -211,17 +220,18 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
         const serviceIds = policies.flatMap(p => p.services.map(s => s.id));
         // Optional Intelligence handoff summary (open and recently resolved incidents, overdue follow-ups)
         // for everyone coming on; independent of whether anything was reassigned.
-        await sendHandoffSummaries({
-          scheduleId,
-          scheduleName: incomingShift.schedule.name,
-          serviceIds,
-          recipients: incomingShifts.map(shift => ({
-            userId: shift.userId,
-            email: shift.user.email ?? null,
-            shiftStart: shift.start,
-          })),
-          now,
-        });
+        if (!continuation)
+          await sendHandoffSummaries({
+            scheduleId,
+            scheduleName: incomingShift.schedule.name,
+            serviceIds,
+            recipients: incomingShifts.map(shift => ({
+              userId: shift.userId,
+              email: shift.user.email ?? null,
+              shiftStart: shift.start,
+            })),
+            now,
+          });
         if (serviceIds.length > 0) {
           // Only unacknowledged incidents owned by responders who left this schedule move: an
           // ACKNOWLEDGED incident has someone actively working it and must not be taken from them.
@@ -333,6 +343,8 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
                 scheduleId,
                 handled: incidentsToReassign.length,
               });
+              // Durable, so a restart or a slow tick past the rotation lookback still finishes it.
+              await recordUnfinishedHandoff(scheduleId, now);
               break;
             }
             batch = await findBatch(batch.at(-1));
@@ -437,6 +449,53 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
   }
 
   return result;
+}
+
+const UNFINISHED_HANDOFF_PREFIX = 'oncall-handoff-continuation:';
+const unfinishedHandoffId = (scheduleId: string, at: Date) =>
+  `${UNFINISHED_HANDOFF_PREFIX}${scheduleId}:${at.getTime()}`;
+
+/**
+ * A rotation that ran out of time is recorded as an inert receipt row (COMPLETED, so no worker
+ * runs it); every later tick replays it at its own instant until its incidents are drained.
+ */
+async function recordUnfinishedHandoff(scheduleId: string, at: Date): Promise<void> {
+  const id = unfinishedHandoffId(scheduleId, at);
+  await prisma.backgroundJob.upsert({
+    where: { id },
+    update: {},
+    create: {
+      id,
+      type: 'SCHEDULED_TASK',
+      status: 'COMPLETED',
+      scheduledAt: at,
+      completedAt: at,
+      maxAttempts: 1,
+      payload: { task: 'ONCALL_HANDOFF_CONTINUATION', scheduleId, at: at.toISOString() },
+    },
+  });
+}
+
+async function clearUnfinishedHandoff(scheduleId: string, at: Date): Promise<void> {
+  await prisma.backgroundJob.deleteMany({ where: { id: unfinishedHandoffId(scheduleId, at) } });
+}
+
+async function continueUnfinishedHandoffs(result: ShiftHandoffResult): Promise<void> {
+  const pending = await prisma.backgroundJob.findMany({
+    where: { id: { startsWith: UNFINISHED_HANDOFF_PREFIX } },
+    select: { payload: true },
+    orderBy: { scheduledAt: 'asc' },
+    take: 5,
+  });
+  for (const row of pending) {
+    const payload = row.payload as { scheduleId?: unknown; at?: unknown } | null;
+    if (typeof payload?.scheduleId !== 'string' || typeof payload.at !== 'string') continue;
+    const at = new Date(payload.at);
+    // Cleared first; a replay that runs out of time again records it again.
+    await clearUnfinishedHandoff(payload.scheduleId, at);
+    const replay = await processShiftRotations(at, { scheduleId: payload.scheduleId });
+    result.incidentsReassigned += replay.incidentsReassigned;
+  }
 }
 
 type HandoffShift = Awaited<ReturnType<typeof getActiveOnCallShifts>>[number];

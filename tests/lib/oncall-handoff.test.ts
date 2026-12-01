@@ -20,6 +20,11 @@ vi.mock('@/lib/prisma', () => {
       findFirst: vi.fn(),
       createMany: vi.fn(),
     },
+    backgroundJob: {
+      findMany: vi.fn().mockResolvedValue([]),
+      upsert: vi.fn(),
+      deleteMany: vi.fn(),
+    },
   };
   client.$transaction = vi.fn(async (work: (tx: unknown) => unknown) => work(client));
   return { default: client };
@@ -249,6 +254,67 @@ describe('oncall-handoff', () => {
           { createdAt: row(199).createdAt, id: { gt: 'inc-199' } },
         ],
       });
+    });
+
+    it('records a rotation that runs out of time and finishes it on a later tick at its own instant', async () => {
+      const { default: prisma } = await import('@/lib/prisma');
+      const { getActiveOnCallShifts } = await import('@/lib/oncall-shifts');
+      const rotationAt = new Date('2026-08-26T06:31:00Z');
+      vi.mocked(getActiveOnCallShifts).mockImplementation(async (time: Date = new Date()) => [
+        {
+          id: 'shift',
+          scheduleId: 'sched-1',
+          userId: time < rotationAt ? 'user-a' : 'user-b',
+          schedule: { id: 'sched-1', name: 'Devops Schedule' },
+          user: { id: time < rotationAt ? 'user-a' : 'user-b', name: 'User' },
+          start: rotationAt,
+          end: rotationAt,
+        } as unknown as DynamicOnCallShift,
+      ]);
+      vi.mocked(prisma.escalationPolicy.findMany).mockResolvedValue([
+        { id: 'ep-1', services: [{ id: 'svc-1' }] },
+      ] as unknown as Awaited<ReturnType<typeof prisma.escalationPolicy.findMany>>);
+      const full = Array.from({ length: 200 }, (_, i) => ({
+        id: `inc-${i}`,
+        title: 'Open',
+        status: 'OPEN',
+        assigneeId: 'user-a',
+        createdAt: rotationAt,
+      }));
+      vi.mocked(prisma.incident.findMany).mockResolvedValueOnce(
+        full as unknown as Awaited<ReturnType<typeof prisma.incident.findMany>>
+      );
+      // The first batch exhausts the 20 s budget.
+      const clock = vi.spyOn(Date, 'now');
+      clock.mockReturnValueOnce(0).mockReturnValue(30_000);
+
+      await processShiftRotations(rotationAt);
+      clock.mockRestore();
+
+      const id = `oncall-handoff-continuation:sched-1:${rotationAt.getTime()}`;
+      expect(prisma.backgroundJob.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id },
+          create: expect.objectContaining({ status: 'COMPLETED' }),
+        })
+      );
+
+      // Much later (past the lookback): the recorded rotation is replayed at its own instant.
+      vi.mocked(prisma.backgroundJob.findMany).mockResolvedValueOnce([
+        { payload: { scheduleId: 'sched-1', at: rotationAt.toISOString() } },
+      ] as never);
+      vi.mocked(prisma.incident.findMany)
+        .mockResolvedValueOnce([{ ...full[0], id: 'inc-left' }] as unknown as Awaited<
+          ReturnType<typeof prisma.incident.findMany>
+        >)
+        .mockResolvedValue([]);
+      const later = await processShiftRotations(new Date(rotationAt.getTime() + 3_600_000));
+      expect(prisma.backgroundJob.deleteMany).toHaveBeenCalledWith({ where: { id } });
+      expect(handoff.assignIncidentDomainCommand).toHaveBeenCalledWith(
+        expect.objectContaining({ incidentId: 'inc-left', assigneeId: 'user-b' }),
+        expect.anything()
+      );
+      expect(later.incidentsReassigned).toBe(1);
     });
 
     it('does NOT create duplicate reassignment or timeline events if incident is already assigned to incoming responder', async () => {
