@@ -492,9 +492,18 @@ async function applyEvent(
         let releaseSupportHoursDeferral = false;
         if (urgencyRaised) {
           const previousUrgency = existingIncident.urgency;
+          // The raised urgency came from this event's classification: record where it came from.
           await tx.incident.update({
             where: { id: existingIncident.id },
-            data: { urgency: effectiveUrgency },
+            data: {
+              urgency: effectiveUrgency,
+              classificationUrgencySource: incomingClassification.urgencySource,
+              classificationUrgencyPolicyId: incomingClassification.urgencyProvenance.policyId,
+              classificationUrgencyPolicyVersion:
+                incomingClassification.urgencyProvenance.policyVersion,
+              classificationUrgencyRule: incomingClassification.urgencyProvenance.rule,
+              classificationUrgencyScope: incomingClassification.urgencyProvenance.scope,
+            },
           });
           existingIncident.urgency = effectiveUrgency;
           releaseSupportHoursDeferral = (

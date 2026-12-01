@@ -55,7 +55,8 @@ describeIfRealDB('event deduplication semantics', { timeout: 30000 }, () => {
     });
     await testPrisma.incident.update({
       where: { id: deferredIncident.id },
-      data: { nextEscalationAt: deferredUntil },
+      // A stale provenance marker: the raise must replace it with the incoming event's.
+      data: { nextEscalationAt: deferredUntil, classificationUrgencyRule: 'stale-rule' },
     });
     await testPrisma.backgroundJob.updateMany({
       where: {
@@ -79,6 +80,8 @@ describeIfRealDB('event deduplication semantics', { timeout: 30000 }, () => {
       where: { serviceId: service.id, dedupKey: `event-dedup:${dedupKey}` },
     });
     expect(incident?.urgency).toBe('HIGH');
+    expect(incident?.classificationUrgencyRule).not.toBe('stale-rule');
+    expect(incident?.classificationUrgencySource).toBeTruthy();
     expect(incident?.nextEscalationAt?.getTime()).toBeLessThan(deferredUntil.getTime());
     const releasedJobs = await testPrisma.backgroundJob.findMany({
       where: {
