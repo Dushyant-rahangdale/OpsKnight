@@ -1559,7 +1559,8 @@ export const ENTERPRISE_SCHEMAS: Record<string, Schema> = {
     title: { type: ['string', 'null'] },
     position: {
       type: 'object',
-      description: 'Grid cell on a 12-column grid of 80px rows: { x, y, w (1-12), h (1-12) }.',
+      description:
+        'Grid cell on a 12-column grid of 80px rows: { x, y, w (1-12), h (1-12) }. A widget sent with a pre-catalog metricKey is treated as a position on the old 4-column grid and scaled.',
     },
     config: { type: 'object' },
     createdAt: date,

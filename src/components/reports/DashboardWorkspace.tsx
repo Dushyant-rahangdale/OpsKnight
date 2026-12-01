@@ -20,12 +20,12 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import { refreshAnalytics } from '@/app/(app)/insights/actions';
 import {
   createDashboardAction,
   deleteDashboardAction,
   dismissMigrationNoticeAction,
   duplicateDashboardAction,
+  refreshDashboardAction,
   saveDashboardAction,
   setDefaultDashboardAction,
 } from '@/app/(app)/reports/dashboards/actions';
@@ -73,6 +73,8 @@ export type WorkspaceDashboard = {
   refreshSeconds: number;
   showMigrationNotice: boolean;
   widgets: DashboardWidgetView[];
+  /** The filters saved with the dashboard (canonical query string). */
+  savedFilters: string;
 };
 
 const REFRESH_OPTIONS = [
@@ -166,8 +168,13 @@ export default function DashboardWorkspace({
     setRevision(dashboard.revision);
   }
 
+  // Filters and auto-refresh are saved with the dashboard, so changing them is a change too.
   const dirty =
-    editing && (name !== dashboard.name || JSON.stringify(widgets) !== JSON.stringify(saved));
+    editing &&
+    (name !== dashboard.name ||
+      JSON.stringify(widgets) !== JSON.stringify(saved) ||
+      filters !== dashboard.savedFilters ||
+      refreshSeconds !== dashboard.refreshSeconds);
 
   const requests = useMemo(
     () =>
@@ -181,9 +188,12 @@ export default function DashboardWorkspace({
   const { states, refresh } = useWidgetData(filters, requests);
 
   const refreshAll = useCallback(async () => {
-    await refreshAnalytics(filters).catch(() => undefined);
+    await refreshDashboardAction(
+      filters,
+      widgets.flatMap(widget => (widget.config.filters ? [widget.config.filters] : []))
+    ).catch(() => undefined);
     await refresh();
-  }, [filters, refresh]);
+  }, [filters, refresh, widgets]);
 
   // Auto-refresh (not while editing: numbers jumping under the cursor is distracting).
   useEffect(() => {
@@ -671,7 +681,8 @@ export default function DashboardWorkspace({
       {confirmDialog}
       {header}
 
-      {notice && dashboard.id && (
+      {/* Hidden while editing: dismissing it updates the dashboard row and would move the revision. */}
+      {notice && dashboard.id && !editing && (
         <InlineNotice tone="info">
           <span className="flex flex-wrap items-center justify-between gap-2">
             <span>
@@ -769,6 +780,7 @@ export default function DashboardWorkspace({
         users={filterOptions.users}
         priorities={filterOptions.priorities}
         businessServices={filterOptions.businessServices}
+        keepRange
       />
 
       {widgets.length === 0 ? (

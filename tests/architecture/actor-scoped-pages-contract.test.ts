@@ -50,7 +50,10 @@ describe('actor-scoped page read contract', () => {
     for (const page of [pages.analytics, pages.analyticsExport]) {
       expect(page).toContain('createAnalyticsContext(actor');
     }
-    expect(pages.analyticsModule).toContain('buildAnalyticsScope(actor, params)');
+    // The business-service filter expands to member services the actor may read first.
+    expect(pages.analyticsModule).toContain(
+      'buildAnalyticsScope(actor, await expandBusinessServices(actor, params))'
+    );
     expect(pages.analyticsScope).toContain('actorMetricReadScope(actor)');
 
     // The responder dashboard deliberately consumes the centralized bounded

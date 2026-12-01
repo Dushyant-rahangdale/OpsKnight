@@ -1,6 +1,8 @@
 import 'server-only';
 
+import { CAPABILITIES } from '@/lib/authorization';
 import {
+  actorHasCapability,
   authorize,
   AUTHORIZATION_ACTIONS,
   type AuthorizationActor,
@@ -87,9 +89,12 @@ export function canSeeAccess(actor: AuthorizationActor, access: ReportAccess): b
     case 'reader':
       return true;
     case 'admin':
-      return actor.role === 'ADMIN';
-    case 'runbooks':
-      return authorize({ actor, action: AUTHORIZATION_ACTIONS.RUNBOOK_READ }).allowed;
+      return actorHasCapability(actor, CAPABILITIES.ADMIN_MANAGE);
+    case 'runbooks': {
+      // Runbook numbers are workspace-wide, so team-scoped runbook readers don't get them.
+      const decision = authorize({ actor, action: AUTHORIZATION_ACTIONS.RUNBOOK_READ });
+      return decision.allowed && decision.scope === 'global';
+    }
     case 'statusPages':
       return authorize({ actor, action: AUTHORIZATION_ACTIONS.STATUS_PAGE_SUBSCRIBER_READ })
         .allowed;
@@ -534,7 +539,7 @@ const PICKERS: Record<string, Picker<SourceName>> = {
       ],
       rows: report.rows.slice(0, config.limit ?? 15).map(row => ({
         id: row.id,
-        href: `/business-services/${row.id}`,
+        href: `/services/business/${row.id}`,
         cells: {
           name: row.name,
           tier: row.criticality ?? '—',
@@ -606,7 +611,7 @@ const PICKERS: Record<string, Picker<SourceName>> = {
     ],
     rows: value.riskiest.slice(0, config.limit ?? 10).map(row => ({
       id: row.id,
-      href: row.url ?? undefined,
+      href: `/changes/${encodeURIComponent(row.id)}`,
       cells: {
         summary: row.summary,
         service: row.serviceName ?? '—',

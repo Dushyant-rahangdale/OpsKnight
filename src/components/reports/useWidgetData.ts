@@ -37,12 +37,16 @@ const BATCH = 40;
 /**
  * Widget values for the dashboard on screen. Widgets are fetched in one request per change;
  * moving, resizing or retitling a widget never refetches, and a refresh keeps the old numbers
- * visible until the new ones arrive.
+ * visible until the new ones arrive. Each widget remembers the newest request made for it, and a
+ * response is applied only if it answers that request, so a slow older response (other filters,
+ * an earlier refresh) can never overwrite newer numbers.
  */
 export function useWidgetData(filters: string, widgets: readonly Request[]) {
   const [states, setStates] = useState<Record<string, WidgetState>>({});
   const cache = useRef(new Map<string, WidgetResult>());
-  const generation = useRef(0);
+  /** Widget id → token of the newest request for it. */
+  const latest = useRef(new Map<string, string>());
+  const sequence = useRef(0);
 
   const load = useCallback(
     async (requests: readonly Request[], force: boolean) => {
@@ -50,18 +54,22 @@ export function useWidgetData(filters: string, widgets: readonly Request[]) {
       const missing = force
         ? requests
         : requests.filter(widget => !cache.current.has(keyOf.get(widget.id)!));
+      const token = `${++sequence.current}`;
+      for (const widget of requests) {
+        // A cached answer is current for this widget; anything in flight for it is now stale.
+        latest.current.set(widget.id, missing.includes(widget) ? token : `cached:${token}`);
+      }
 
       setStates(current => {
         // Start from the current map: a partial refresh must not drop the other widgets.
         const next: Record<string, WidgetState> = { ...current };
         for (const widget of requests) {
           const cached = cache.current.get(keyOf.get(widget.id)!);
-          const loading = missing.some(item => item.id === widget.id);
           const previous =
             current[widget.id]?.status === 'ready'
               ? (current[widget.id] as { result: WidgetResult }).result
               : cached;
-          next[widget.id] = loading
+          next[widget.id] = missing.includes(widget)
             ? { status: 'loading', previous }
             : cached
               ? { status: 'ready', result: cached }
@@ -71,7 +79,7 @@ export function useWidgetData(filters: string, widgets: readonly Request[]) {
       });
       if (!missing.length) return;
 
-      const id = ++generation.current;
+      const isCurrent = (id: string) => latest.current.get(id) === token;
       for (let index = 0; index < missing.length; index += BATCH) {
         const batch = missing.slice(index, index + BATCH);
         try {
@@ -81,11 +89,7 @@ export function useWidgetData(filters: string, widgets: readonly Request[]) {
             cache: 'no-store',
             body: JSON.stringify({
               filters,
-              widgets: batch.map(({ id: widgetId, metricKey, config }) => ({
-                id: widgetId,
-                metricKey,
-                config,
-              })),
+              widgets: batch.map(({ id, metricKey, config }) => ({ id, metricKey, config })),
             }),
           });
           const body = await response.json().catch(() => null);
@@ -97,7 +101,7 @@ export function useWidgetData(filters: string, widgets: readonly Request[]) {
             );
           }
           const results = body.data.results as Record<string, WidgetResult>;
-          if (id !== generation.current && !force) continue;
+          // Cache every good answer under its own key, even if it is no longer on screen.
           for (const widget of batch) {
             const result = results[widget.id];
             if (result?.ok) cache.current.set(keyOf.get(widget.id)!, result);
@@ -105,6 +109,7 @@ export function useWidgetData(filters: string, widgets: readonly Request[]) {
           setStates(current => {
             const next = { ...current };
             for (const widget of batch) {
+              if (!isCurrent(widget.id)) continue;
               const result = results[widget.id];
               next[widget.id] = result
                 ? { status: 'ready', result }
@@ -121,7 +126,9 @@ export function useWidgetData(filters: string, widgets: readonly Request[]) {
                 : 'Something went wrong.';
           setStates(current => {
             const next = { ...current };
-            for (const widget of batch) next[widget.id] = { status: 'error', message };
+            for (const widget of batch) {
+              if (isCurrent(widget.id)) next[widget.id] = { status: 'error', message };
+            }
             return next;
           });
         }
@@ -131,20 +138,20 @@ export function useWidgetData(filters: string, widgets: readonly Request[]) {
   );
 
   const signature = widgets.map(widget => `${widget.id}:${dataKey(filters, widget)}`).join('|');
-  const latest = useRef(widgets);
+  const current = useRef(widgets);
   // Declared before the fetch effect, so that effect always sees the current widgets.
   useEffect(() => {
-    latest.current = widgets;
+    current.current = widgets;
   });
 
   useEffect(() => {
-    const timer = setTimeout(() => void load(latest.current, false), 120);
+    const timer = setTimeout(() => void load(current.current, false), 120);
     return () => clearTimeout(timer);
   }, [signature, load]);
 
   const refresh = useCallback(
     (ids?: readonly string[]) =>
-      load(ids ? latest.current.filter(widget => ids.includes(widget.id)) : latest.current, true),
+      load(ids ? current.current.filter(widget => ids.includes(widget.id)) : current.current, true),
     [load]
   );
 

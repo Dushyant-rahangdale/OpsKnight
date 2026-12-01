@@ -209,11 +209,17 @@ export default function AnalyticsFilters({
   priorities,
   actions,
   businessServices = [],
+  keepRange = false,
 }: {
   teams: Option[];
   services: Option[];
   /** Readable business services; the filter is hidden when there are none. */
   businessServices?: Option[];
+  /**
+   * Always write the period, even the default: a dashboard opens its own saved filters when the
+   * URL has none, so an explicit default choice must not look like "no filters".
+   */
+  keepRange?: boolean;
   users: Option[];
   priorities: string[];
   actions?: ReactNode;
@@ -225,7 +231,9 @@ export default function AnalyticsFilters({
   const params = useMemo(() => parseAnalyticsParams(searchParams), [searchParams]);
 
   const navigate = (next: AnalyticsParams) => {
-    const query = toAnalyticsSearchParams(next).toString();
+    const params = toAnalyticsSearchParams(next);
+    if (keepRange && !params.has('range') && !params.has('from')) params.set('range', next.range);
+    const query = params.toString();
     if (query === searchParams.toString()) return;
     startTransition(() =>
       router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })

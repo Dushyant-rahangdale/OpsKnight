@@ -44,7 +44,7 @@ export async function loadWorkspaceContext(actor: AuthorizationActor, teamFilter
     prisma.dashboard.findMany({
       where: { AND: [{ isTemplate: false }, dashboardReadWhere(actor)] },
       select: { id: true, name: true },
-      orderBy: [{ isDefault: 'desc' }, { updatedAt: 'desc' }],
+      orderBy: { updatedAt: 'desc' },
       take: 50,
     }),
     readableBusinessServices(actor),

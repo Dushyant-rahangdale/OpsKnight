@@ -442,7 +442,7 @@ export const CATALOG: CatalogEntry[] = [
     shape: 'number',
     access: 'reader',
     size: NUMBER,
-    href: '/intelligence/noise',
+    href: '/settings/intelligence/noise-controls',
     windowNote: UP_TO_90,
   },
   {
@@ -693,7 +693,7 @@ export const CATALOG: CatalogEntry[] = [
     shape: 'number',
     access: 'statusPages',
     size: NUMBER,
-    href: '/status-pages',
+    href: '/settings/status-pages',
   },
   {
     id: 'statusNewSubscribers',

@@ -142,5 +142,7 @@ export async function invalidateAnalyticsCache(
   actor: AuthorizationActor,
   params: AnalyticsParams
 ): Promise<number> {
-  return invalidateCached(filterCacheKey(buildAnalyticsScope(actor, params), params));
+  // Same expansion as createAnalyticsContext, so the fragment matches the cached keys.
+  const scope = buildAnalyticsScope(actor, await expandBusinessServices(actor, params));
+  return invalidateCached(filterCacheKey(scope, params));
 }

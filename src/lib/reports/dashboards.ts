@@ -121,7 +121,7 @@ function widgetRows(widgets: readonly WidgetInput[]) {
 export async function listDashboards(actor: AuthorizationActor): Promise<DashboardSummary[]> {
   const rows = await prisma.dashboard.findMany({
     where: { AND: [{ isTemplate: false }, dashboardReadWhere(actor)] },
-    orderBy: [{ isDefault: 'desc' }, { updatedAt: 'desc' }],
+    orderBy: { updatedAt: 'desc' },
     take: LIST_LIMIT,
     select: {
       id: true,
@@ -135,19 +135,24 @@ export async function listDashboards(actor: AuthorizationActor): Promise<Dashboa
       widgets: { select: { metricKey: true }, take: 60 },
     },
   });
-  return rows.map(row => ({
-    id: row.id,
-    name: row.name,
-    description: row.description,
-    visibility: row.visibility,
-    // Default is a personal choice: someone else's default is not yours.
-    isDefault: row.isDefault && row.userId === actor.id,
-    widgetCount: row.widgets.length,
-    metricKeys: row.widgets.map(widget => widget.metricKey),
-    updatedAt: row.updatedAt,
-    owner: { id: row.user.id, name: row.user.name },
-    mine: row.userId === actor.id,
-  }));
+  // Only your own default goes first; someone else's default flag means nothing to you.
+  const ownDefault = (row: (typeof rows)[number]) =>
+    row.isDefault && row.userId === actor.id ? 0 : 1;
+  return [...rows]
+    .sort((a, b) => ownDefault(a) - ownDefault(b))
+    .map(row => ({
+      id: row.id,
+      name: row.name,
+      description: row.description,
+      visibility: row.visibility,
+      // Default is a personal choice: someone else's default is not yours.
+      isDefault: row.isDefault && row.userId === actor.id,
+      widgetCount: row.widgets.length,
+      metricKeys: row.widgets.map(widget => widget.metricKey),
+      updatedAt: row.updatedAt,
+      owner: { id: row.user.id, name: row.user.name },
+      mine: row.userId === actor.id,
+    }));
 }
 
 export async function getDashboard(
@@ -181,14 +186,6 @@ export async function getDashboard(
     widgets: widgets.sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x),
     updatedAt: row.updatedAt,
   };
-}
-
-export async function getDefaultDashboardId(actor: AuthorizationActor): Promise<string | null> {
-  const row = await prisma.dashboard.findFirst({
-    where: { userId: actor.id, isDefault: true, isTemplate: false },
-    select: { id: true },
-  });
-  return row?.id ?? null;
 }
 
 export async function createDashboard(
@@ -262,7 +259,18 @@ export async function saveDashboard(
         action: 'Reload to see their changes, or save again to overwrite them.',
       });
     }
-    await tx.dashboardWidget.deleteMany({ where: { dashboardId: id } });
+    // Replace only the widgets the editor could have loaded (the first MAX_WIDGETS that map to a
+    // metric, as getDashboard returns). Rows past the limit or with an unknown metric stay put.
+    const stored = await tx.dashboardWidget.findMany({
+      where: { dashboardId: id },
+      orderBy: { createdAt: 'asc' },
+      take: MAX_WIDGETS,
+      select: { id: true, metricKey: true, title: true, position: true, config: true },
+    });
+    const editable = stored
+      .filter(widget => normalizeWidget(widget) !== null)
+      .map(widget => widget.id);
+    if (editable.length) await tx.dashboardWidget.deleteMany({ where: { id: { in: editable } } });
     if (fields.widgets.length) {
       await tx.dashboardWidget.createMany({
         data: widgetRows(fields.widgets).map(row => ({ ...row, dashboardId: id })),
@@ -333,7 +341,7 @@ export async function deleteDashboard(actor: AuthorizationActor, id: string) {
   });
 }
 
-/** Marks one of your own dashboards as the one /reports/dashboards opens first. */
+/** Marks one of your own dashboards as your default: it is listed first in Dashboards. */
 export async function setDefaultDashboard(actor: AuthorizationActor, id: string | null) {
   if (id) {
     const dashboard = await prisma.dashboard.findFirst({

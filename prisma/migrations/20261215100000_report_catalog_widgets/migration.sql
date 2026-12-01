@@ -4,9 +4,14 @@
 -- so the viewer shows a one-time "metric definitions updated" note. Idempotent: dashboards
 -- already at metricsVersion 2 are skipped.
 
-CREATE TEMP TABLE "_report_legacy_dashboards" ON COMMIT DROP AS
+-- Legacy JSON may hold non-integer or non-numeric values; read numbers defensively.
+CREATE FUNCTION pg_temp.report_int(value jsonb, fallback integer) RETURNS integer AS $$
+  SELECT CASE WHEN jsonb_typeof(value) = 'number' THEN ROUND(value::text::numeric)::integer ELSE fallback END
+$$ LANGUAGE sql IMMUTABLE;
+
+CREATE TEMP TABLE "_report_legacy_dashboards" AS
 SELECT "id" FROM "Dashboard"
-WHERE COALESCE(("config"->>'metricsVersion')::int, 1) < 2;
+WHERE pg_temp.report_int("config"->'metricsVersion', 1) < 2;
 
 UPDATE "DashboardWidget" w
 SET
@@ -57,7 +62,7 @@ SET
       WHEN w."metricKey" = 'trendSeries' AND w."config"->>'chartType' = 'mttaVsMttr' THEN jsonb_build_object('viz', 'line')
       ELSE '{}'::jsonb END
     || CASE
-      WHEN jsonb_typeof(w."config"->'targetSla') = 'number' THEN jsonb_build_object('target', w."config"->'targetSla')
+      WHEN jsonb_typeof(w."config"->'targetSla') = 'number' THEN jsonb_build_object('target', ROUND((w."config"->>'targetSla')::numeric, 2))
       ELSE '{}'::jsonb END
     || CASE
       WHEN w."metricKey" = 'insights'
@@ -67,16 +72,16 @@ SET
   -- 4 columns of 120px rows → 12 columns of 80px rows; tables and charts at least half width.
   "position" = jsonb_build_object(
     'x', LEAST(
-      GREATEST(COALESCE((w."position"->>'x')::int, 0), 0) * 3,
+      GREATEST(pg_temp.report_int(w."position"->'x', 0), 0) * 3,
       12 - LEAST(12, GREATEST(
-        COALESCE((w."position"->>'w')::int, 1) * 3,
+        pg_temp.report_int(w."position"->'w', 1) * 3,
         CASE WHEN w."widgetType" IN ('metric', 'gauge') THEN 3 ELSE 6 END))),
-    'y', GREATEST(COALESCE((w."position"->>'y')::int, 0), 0) * 2,
+    'y', GREATEST(pg_temp.report_int(w."position"->'y', 0), 0) * 2,
     'w', LEAST(12, GREATEST(
-      COALESCE((w."position"->>'w')::int, 1) * 3,
+      pg_temp.report_int(w."position"->'w', 1) * 3,
       CASE WHEN w."widgetType" IN ('metric', 'gauge') THEN 3 ELSE 6 END)),
     'h', LEAST(12, GREATEST(
-      ROUND(COALESCE((w."position"->>'h')::numeric, 1) * 1.5)::int,
+      ROUND(pg_temp.report_int(w."position"->'h', 1) * 1.5)::int,
       CASE WHEN w."widgetType" IN ('metric', 'gauge') THEN 2 ELSE 3 END))
   )
 WHERE w."dashboardId" IN (SELECT "id" FROM "_report_legacy_dashboards");
@@ -88,11 +93,14 @@ SET
     || CASE
       WHEN jsonb_typeof(d."config"->'timeRange') = 'number'
         THEN jsonb_build_object('filters', 'range=' || CASE
-          WHEN (d."config"->>'timeRange')::int <= 1 THEN '24h'
-          WHEN (d."config"->>'timeRange')::int <= 7 THEN '7d'
-          WHEN (d."config"->>'timeRange')::int <= 30 THEN '30d'
+          WHEN pg_temp.report_int(d."config"->'timeRange', 30) <= 1 THEN '24h'
+          WHEN pg_temp.report_int(d."config"->'timeRange', 30) <= 7 THEN '7d'
+          WHEN pg_temp.report_int(d."config"->'timeRange', 30) <= 30 THEN '30d'
           ELSE '90d' END)
       ELSE '{}'::jsonb END,
   "layout" = jsonb_build_object('columns', 12, 'rowHeight', 80),
   "revision" = d."revision" + 1
 WHERE d."id" IN (SELECT "id" FROM "_report_legacy_dashboards");
+
+DROP TABLE "_report_legacy_dashboards";
+DROP FUNCTION pg_temp.report_int(jsonb, integer);

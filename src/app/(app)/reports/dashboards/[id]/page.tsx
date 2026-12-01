@@ -54,6 +54,7 @@ export default async function DashboardPage({
         canEdit: dashboard.canEdit,
         refreshSeconds: dashboard.refreshSeconds,
         showMigrationNotice: dashboard.showMigrationNotice,
+        savedFilters: dashboard.filters,
         widgets: dashboard.widgets,
       }}
       filters={filters}

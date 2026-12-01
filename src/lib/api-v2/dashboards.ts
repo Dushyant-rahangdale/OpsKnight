@@ -166,6 +166,21 @@ export function assertDashboardTeam(
   return null;
 }
 
+/**
+ * A widget sent with a pre-catalog metric key comes from a client written for the old 4-column
+ * grid of 120px rows; place it on the 12-column grid of 80px rows (as the migration did). Widgets
+ * sent with catalog keys are already on the 12-column grid, so a read-modify-write never rescales.
+ */
+function legacyGridPosition(position: { x: number; y: number; w: number; h: number }) {
+  const w = Math.min(12, Math.max(1, position.w) * 3);
+  return {
+    x: Math.min(12 - w, Math.max(0, position.x) * 3),
+    y: Math.max(0, position.y) * 2,
+    w,
+    h: Math.min(12, Math.max(2, Math.round(position.h * 1.5))),
+  };
+}
+
 /** Stores a widget under its catalog id; a pre-catalog key keeps its closest visualisation. */
 export function dashboardWidgetCreate(widget: z.infer<typeof DashboardWidgetV2Schema>) {
   const resolved = resolveMetricKey(widget.metricKey, widget.config)!;
@@ -178,7 +193,9 @@ export function dashboardWidgetCreate(widget: z.infer<typeof DashboardWidgetV2Sc
     metricKey: resolved.entry.id,
     widgetDefinitionId: null,
     title: widget.title ?? null,
-    position: widget.position as Prisma.InputJsonValue,
+    position: (widget.metricKey === resolved.entry.id
+      ? widget.position
+      : legacyGridPosition(widget.position)) as Prisma.InputJsonValue,
     config: config as Prisma.InputJsonValue,
   };
 }
@@ -186,10 +203,17 @@ export function dashboardWidgetCreate(widget: z.infer<typeof DashboardWidgetV2Sc
 /** Dashboard config written by the v2 API, merged over what is stored. */
 export function dashboardConfigFromV2(
   stored: unknown,
-  input?: { filters?: string; refreshSeconds?: number; timeRange?: number; refreshInterval?: number }
+  input?: {
+    filters?: string;
+    refreshSeconds?: number;
+    timeRange?: number;
+    refreshInterval?: number;
+  }
 ): Prisma.InputJsonValue {
   const base =
-    stored && typeof stored === 'object' && !Array.isArray(stored) ? { ...(stored as Record<string, unknown>) } : {};
+    stored && typeof stored === 'object' && !Array.isArray(stored)
+      ? { ...(stored as Record<string, unknown>) }
+      : {};
   delete base.timeRange;
   delete base.refreshInterval;
   const range = input?.timeRange
@@ -204,7 +228,11 @@ export function dashboardConfigFromV2(
   return {
     ...base,
     metricsVersion: METRICS_VERSION,
-    ...(input?.filters !== undefined ? { filters: input.filters } : range ? { filters: `range=${range}` } : {}),
+    ...(input?.filters !== undefined
+      ? { filters: input.filters }
+      : range
+        ? { filters: `range=${range}` }
+        : {}),
     ...(input?.refreshSeconds !== undefined
       ? { refreshSeconds: input.refreshSeconds }
       : input?.refreshInterval !== undefined

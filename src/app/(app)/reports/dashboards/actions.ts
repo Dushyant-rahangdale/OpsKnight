@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { AppError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
-import { getCurrentAuthorizationActor } from '@/lib/rbac';
+import { CAPABILITIES } from '@/lib/authorization';
+import { assertCapability, getCurrentAuthorizationActor } from '@/lib/rbac';
 import { getTemplate } from '@/lib/reports/dashboard-templates';
 import {
   createDashboard,
@@ -24,6 +25,8 @@ const id = z.string().min(1).max(64);
 
 async function run<T extends object>(label: string, work: () => Promise<T>): Promise<Result<T>> {
   try {
+    // Every action needs report read; changing actions also check report manage in lib/reports.
+    await assertCapability(CAPABILITIES.REPORT_READ);
     const value = await work();
     revalidatePath('/reports/dashboards');
     return { ok: true, ...value };
@@ -52,9 +55,11 @@ export async function createDashboardAction(input: {
 }): Promise<Result<{ id: string }>> {
   return run('create', async () => {
     const actor = await getCurrentAuthorizationActor();
-    const template = input.templateId ? getTemplate(input.templateId) : undefined;
+    const templateId = z.string().max(64).nullish().parse(input.templateId);
+    const name = z.string().max(200).parse(input.name);
+    const template = templateId ? getTemplate(templateId) : undefined;
     return createDashboard(actor, {
-      name: input.name,
+      name,
       description: input.fields?.description ?? template?.description ?? null,
       filters: input.fields?.filters ?? template?.filters,
       refreshSeconds: input.fields?.refreshSeconds,
@@ -71,7 +76,12 @@ export async function saveDashboardAction(
 ): Promise<Result<{ revision: number }>> {
   return run('save', async () => {
     const actor = await getCurrentAuthorizationActor();
-    const result = await saveDashboard(actor, id.parse(dashboardId), fields, expectedRevision);
+    const result = await saveDashboard(
+      actor,
+      id.parse(dashboardId),
+      fields,
+      z.number().int().min(0).nullable().parse(expectedRevision)
+    );
     revalidatePath(`/reports/dashboards/${dashboardId}`);
     return result;
   });
@@ -260,5 +270,38 @@ export async function draftDashboardAction(text: string): Promise<
       .max(DASHBOARD_PROMPT_MAX)
       .parse(text);
     return { draft: await draftDashboard(actor, prompt) };
+  });
+}
+
+// ---------------------------------------------------------------- refresh
+
+/**
+ * Drops cached numbers for a dashboard: its filters, each widget's own filter override, and the
+ * workspace-wide sources (AI feedback and usage, status pages, MCP) that are not keyed by viewer.
+ */
+export async function refreshDashboardAction(
+  dashboardFilters: string,
+  widgetFilters: string[]
+): Promise<Result> {
+  return run('refresh', async () => {
+    const { invalidateAnalyticsCache, parseAnalyticsParams } = await import('@/lib/analytics');
+    const { invalidateCached } = await import('@/lib/analytics/cache');
+    const { mergeFilterQuery } = await import('@/lib/reports/dashboard-model');
+    const actor = await getCurrentAuthorizationActor();
+    const filters = z.string().max(2000).parse(dashboardFilters);
+    const overrides = z.array(z.string().max(2000)).max(40).parse(widgetFilters);
+    const queries = new Set([filters, ...overrides.map(query => mergeFilterQuery(filters, query))]);
+    for (const query of queries) {
+      await invalidateAnalyticsCache(actor, parseAnalyticsParams(new URLSearchParams(query)));
+    }
+    for (const prefix of [
+      'report:feedback',
+      'report:aiUsage',
+      'report:statusPages',
+      'report:mcp',
+    ]) {
+      await invalidateCached(prefix);
+    }
+    return {};
   });
 }

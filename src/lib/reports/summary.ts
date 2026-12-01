@@ -154,7 +154,8 @@ export function summaryText(summary: DashboardSummary): string {
 function csvCell(value: unknown): string {
   const text = value === null || value === undefined ? '' : String(value);
   // Neutralise spreadsheet formulas (CSV injection) and quote when needed.
-  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  const numeric = /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(text);
+  const safe = !numeric && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 

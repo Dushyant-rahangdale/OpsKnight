@@ -67,6 +67,7 @@ export default async function TemplatePage({
         canEdit: false,
         refreshSeconds: 0,
         showMigrationNotice: false,
+        savedFilters: canonicalFilters(template.filters),
         widgets,
       }}
       filters={filters}

@@ -4,7 +4,12 @@ import { createHash, randomBytes } from 'node:crypto';
 import { logAudit } from '@/lib/audit';
 import { resolveUserActor } from '@/lib/authorization-actors';
 import { CAPABILITIES } from '@/lib/authorization';
-import { actorHasCapability, type AuthorizationActor } from '@/lib/authorization-policy';
+import {
+  actorHasCapability,
+  authorize,
+  AUTHORIZATION_ACTIONS,
+  type AuthorizationActor,
+} from '@/lib/authorization-policy';
 import { AppError } from '@/lib/errors';
 import prisma from '@/lib/prisma';
 import { getCatalogEntry } from './catalog';
@@ -219,7 +224,12 @@ export async function resolveSharedDashboard(token: string) {
   });
   if (!link || link.revokedAt || (link.expiresAt && link.expiresAt <= new Date())) return null;
   const creator: AuthorizationActor | null = await resolveUserActor(link.createdById);
-  if (!creator || creator.status !== 'ACTIVE') return null;
+  if (
+    !creator ||
+    creator.status !== 'ACTIVE' ||
+    !authorize({ actor: creator, action: AUTHORIZATION_ACTIONS.REPORT_READ }).allowed
+  )
+    return null;
   const dashboard = await getDashboard(creator, link.dashboardId);
   if (!dashboard || dashboard.owner.id !== creator.id) return null;
   const widgets = dashboard.widgets.filter(
