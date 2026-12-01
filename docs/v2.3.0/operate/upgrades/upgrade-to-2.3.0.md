@@ -84,8 +84,10 @@ general [upgrade runbook](./upgrade), and keep the [rollback runbook](./rollback
   API operations: `GET`/`PUT /api/v2/users/me/incident-subscriptions` and
   `GET /api/v2/users/me/notifications` (your own notification log). See
   [Subscribe to incident events](../../guides/notifications/user-preferences.md#subscribe-to-incident-events).
-- **Acknowledge from SMS and email.** SMS pages sent through Twilio now end with
-  `Reply 4 <code> to ack, 6 <code> to resolve`, and page emails carry one-time Acknowledge and
+- **Acknowledge from SMS and email; new SMS layout.** Incident SMS now use only the basic GSM
+  character set and fit one 160-character message (two only for very long links), as
+  `OpsKnight CRITICAL: <title>`, service, link. Twilio pages add
+  `Reply 4 to ack, 6 to resolve (code 1234)` above the link, and page emails carry one-time Acknowledge and
   Resolve links (one-hour expiry, confirmation page). To accept SMS replies, set the Twilio number's
   **A message comes in** webhook to `/api/webhooks/notifications/twilio/sms`. Voice acknowledgement
   now also checks that the callee may still act on the incident and writes an

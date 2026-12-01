@@ -71,10 +71,13 @@ export function verifyNotificationActionToken(
 }
 
 /**
- * Four-digit code printed in an SMS page so a reply can name it among several recent pages. Not a
- * secret: the sender's phone number (vouched for by the Twilio signature) is the identity.
+ * Four-digit code printed in an SMS page so a reply can name it among several recent pages. Keyed
+ * from the server secret so it cannot be computed from a notification id; the sender's number
+ * (vouched for by the Twilio signature) stays the identity.
  */
 export function smsReplyCode(notificationId: string): string {
-  const digest = createHmac('sha256', 'opsknight-sms-reply').update(notificationId).digest();
+  const digest = createHmac('sha256', `sms-reply.${signingSecret()}`)
+    .update(notificationId)
+    .digest();
   return String(digest.readUInt32BE(0) % 10_000).padStart(4, '0');
 }

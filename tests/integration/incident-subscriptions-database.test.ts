@@ -10,6 +10,8 @@ import { applyNotificationAction, findSmsReplyTarget } from '@/lib/notifications
 import { smsReplyCode } from '@/lib/notifications/action-token';
 import { notificationEndpointAddressHash } from '@/lib/user-notification-endpoints';
 
+process.env.NOTIFICATION_ACTION_SIGNING_SECRET ??= 'integration-reply-code-secret'.padEnd(40, 'x');
+
 const describeIfRealDB =
   process.env.VITEST_USE_REAL_DB === '1' || process.env.CI ? describe : describe.skip;
 

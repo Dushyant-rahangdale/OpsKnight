@@ -143,17 +143,38 @@ timeline and audit log, and ignores a repeated reply or click.
 | Where | How | Can resolve |
 | --- | --- | --- |
 | Push notification | **Acknowledge** button on the notification | No |
-| SMS (Twilio) | Reply `4` to acknowledge or `6` to resolve, optionally with the 4-digit code printed in the page (`4 1234`) | Yes |
+| SMS (Twilio) | Reply `4` to acknowledge or `6` to resolve, with the 4-digit code from the page when several are open (`4 0421`) | Yes |
 | Phone call | Press `1` during the call | No |
 | Email | **Acknowledge** or **Resolve** link under the main button | Yes |
 
-- **SMS:** without a code, the reply acts on the newest page sent to your
-  number in the last 24 hours. Add the code when several pages are open. Your
-  phone number on your profile must match the number you reply from. The
-  administrator must point the Twilio number's **A message comes in** webhook
-  to `https://<your-host>/api/webhooks/notifications/twilio/sms` (HTTP POST);
-  OpsKnight rejects requests without a valid Twilio signature. Pages sent
-  through Amazon SNS have no reply instructions.
+- **SMS:** a page through Twilio looks like this:
+
+  ```text
+  OpsKnight CRITICAL: Checkout API 5xx above 20%
+  Payments
+  Reply 4 to ack, 6 to resolve (code 0421)
+  https://ops.example.com/incidents/cmabc123def456ghi789jkl0
+  ```
+
+  The first word after OpsKnight is `CRITICAL` (high urgency), `ELEVATED`
+  (medium) or `INCIDENT` (low). Acknowledged, resolved and updated messages use
+  the same layout with `ACKNOWLEDGED`, `RESOLVED` or `UPDATED` and no reply line.
+  Pages sent through Amazon SNS never have a reply line. Every message uses only
+  the basic GSM character set (emoji and curly quotes are replaced or removed)
+  so it fits one 160-character SMS: the service name is cut to 24 characters
+  (then 12, then left out) and the title is shortened with `...` to fit. Only
+  when the link leaves no room even then does a page use two parts (306
+  characters). The full link is always kept.
+
+  Reply `4` or `6` on its own when that page is the only open incident, or add
+  the code (`4 0421`) otherwise. OpsKnight does nothing, and asks for the code,
+  when your number belongs to more than one active user, when more than one open
+  incident paged that number in the last 24 hours, or when the code does not
+  match a page sent to that number in that time. The reply must come from the
+  number the page was sent to. The administrator must point the Twilio number's
+  **A message comes in** webhook to
+  `https://<your-host>/api/webhooks/notifications/twilio/sms` (HTTP POST);
+  OpsKnight rejects requests without a valid Twilio signature.
 - **Email:** the link opens a confirmation page and only the button on that page
   changes the incident, so mail scanners that open links do nothing. Each link
   works once and expires after one hour.
