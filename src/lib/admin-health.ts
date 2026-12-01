@@ -809,12 +809,18 @@ async function collectAdminHealthUncached(): Promise<AdminHealthReport> {
         FROM "_prisma_migrations"
         ORDER BY started_at DESC
       `;
-          const failed = rows.filter(row => !row.finished_at && !row.rolled_back_at);
+          const unfinished = rows.filter(row => !row.finished_at && !row.rolled_back_at);
+          // An unfinished record from the last 30 minutes is most likely a deploy still migrating.
+          const inProgress = unfinished.filter(
+            row => new Date(row.started_at).getTime() > now.getTime() - 30 * MINUTE
+          );
+          const failed = unfinished.filter(row => !inProgress.includes(row));
           const applied = new Set(
             rows.filter(row => row.finished_at).map(row => row.migration_name)
           );
           const migrationRoot = path.join(process.cwd(), 'prisma', 'migrations');
-          const packaged = fs.existsSync(migrationRoot)
+          const packagedKnown = fs.existsSync(migrationRoot);
+          const packaged = packagedKnown
             ? fs
                 .readdirSync(migrationRoot, { withFileTypes: true })
                 .filter(entry => entry.isDirectory())
@@ -826,13 +832,24 @@ async function collectAdminHealthUncached(): Promise<AdminHealthReport> {
             id: 'migrations',
             label: 'Database migrations',
             category: 'database',
-            status: failed.length > 0 ? 'unhealthy' : pending.length > 0 ? 'degraded' : 'healthy',
+            status:
+              failed.length > 0
+                ? 'unhealthy'
+                : inProgress.length > 0 || pending.length > 0
+                  ? 'degraded'
+                  : packagedKnown
+                    ? 'healthy'
+                    : 'unknown',
             summary:
               failed.length > 0
                 ? `${failed.length} failed migration record(s).`
-                : pending.length > 0
-                  ? `${pending.length} packaged migration(s) are not applied.`
-                  : 'Packaged migrations match the database history.',
+                : inProgress.length > 0
+                  ? `${inProgress.length} migration(s) are being applied.`
+                  : pending.length > 0
+                    ? `${pending.length} packaged migration(s) are not applied.`
+                    : packagedKnown
+                      ? 'Packaged migrations match the database history.'
+                      : 'No packaged migrations were found to compare with the database history.',
             details: [
               `Applied records: ${applied.size}`,
               `Last applied: ${lastApplied ? ageLabel(lastApplied) : 'none recorded'}`,

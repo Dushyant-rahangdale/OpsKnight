@@ -101,7 +101,10 @@ the periods that were read.
   sessions, including idle-in-transaction ones, and transactions run by
   `pg_dump` or `pg_basebackup` (matched by `application_name`) are ignored, so a
   backup does not turn the card red.
-- **Migrations** compares committed and recorded migration state. Follow the
+- **Migrations** compares committed and recorded migration state. A migration
+  started in the last 30 minutes and not yet finished shows as being applied
+  (degraded); an older unfinished one shows as failed. If the image has no
+  `prisma/migrations` folder to compare, the check is unknown. Follow the
   database-migration runbook before changing `_prisma_migrations`.
 - **Scheduler** reads the singleton scheduler state and heartbeat. A current
   heartbeat proves only that its owner updated state, not that every job ran.
