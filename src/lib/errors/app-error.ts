@@ -121,3 +121,14 @@ export function toPublicAppError(error: unknown): PublicAppError {
     fields: appError.fields,
   };
 }
+
+/**
+ * Message a server action may show for a caught error. Public AppErrors and plain `Error`s that
+ * the action code threw on purpose keep their text; anything else (Prisma, TypeError, a library's
+ * error subclass) gets the fallback, so database or internal details never reach the browser.
+ */
+export function actionErrorMessage(error: unknown, fallback: string): string {
+  if (isAppError(error)) return error.exposure === 'public' ? error.userMessage : fallback;
+  if (error instanceof Error && error.constructor === Error && error.message) return error.message;
+  return fallback;
+}

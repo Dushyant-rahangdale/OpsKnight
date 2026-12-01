@@ -15,6 +15,7 @@ import { adminOnlyScopes, disallowedScopesForRole } from '@/lib/api-scope-regist
 import { validatePasswordStrength } from '@/lib/passwords';
 import { getPushConfig } from '@/lib/notification-providers';
 import { logger } from '@/lib/logger';
+import { actionErrorMessage } from '@/lib/errors';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { getDefaultAvatar } from '@/lib/avatar';
 import { logAudit } from '@/lib/audit';
@@ -343,10 +344,10 @@ export async function updateNotificationPreferences(
       error,
     });
     return {
-      error:
-        error instanceof Error
-          ? error.message
-          : 'Unable to update notification preferences. Please try again.',
+      error: actionErrorMessage(
+        error,
+        'Unable to update notification preferences. Please try again.'
+      ),
     };
   }
 }
@@ -581,7 +582,7 @@ export async function sendTestNotification(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Failed to send test notification.',
+      error: actionErrorMessage(error, 'Failed to send test notification.'),
     };
   }
 }
@@ -686,7 +687,7 @@ export async function updatePassword(
     revalidatePath('/settings/security');
     return { success: true };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Unable to update password.' };
+    return { error: actionErrorMessage(error, 'Unable to update password.') };
   }
 }
 
@@ -753,7 +754,7 @@ export async function createApiKey(
     revalidatePath('/settings/api-keys');
     return { success: true, token };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Unable to create API key.' };
+    return { error: actionErrorMessage(error, 'Unable to create API key.') };
   }
 }
 
@@ -844,7 +845,7 @@ export async function createServiceAccountAction(
     revalidatePath('/settings/api-keys');
     return { success: true, token: null };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Unable to create service account.' };
+    return { error: actionErrorMessage(error, 'Unable to create service account.') };
   }
 }
 
@@ -902,7 +903,7 @@ export async function issueServiceAccountTokenAction(
     revalidatePath('/settings/api-keys');
     return { success: true, token: result.token };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Unable to issue token.' };
+    return { error: actionErrorMessage(error, 'Unable to issue token.') };
   }
 }
 
