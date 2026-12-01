@@ -101,7 +101,7 @@ export const V2_MUTATION_CONTRACT: Record<string, MutationContract> = {
     idempotency: 'required',
     concurrency: 'none',
     rationale:
-      'Bounded immutable query, per-credential and global admission, durable queue job, owner and audit commit with the replay receipt.',
+      'Bounded immutable query, per-user and global admission, durable queue job, owner and audit commit with the replay receipt.',
   },
   'POST /api/v2/reports/exports/[id]/cancel': {
     idempotency: 'required',
