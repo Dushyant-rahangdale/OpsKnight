@@ -14,7 +14,7 @@ import {
   SelectValue,
 } from '@/components/ui/shadcn/select';
 import { useTimezone } from '@/contexts/TimezoneContext';
-import { formatDateTime } from '@/lib/timezone';
+import { formatDateForInput, formatDateTime, parseDateTimeInTimeZone } from '@/lib/timezone';
 import { cn } from '@/lib/utils';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { TIMELINE_EVENT_TYPE_CONFIG } from './shared';
@@ -33,20 +33,6 @@ interface PostmortemTimelineBuilderProps {
   onChange: (events: TimelineEvent[]) => void;
 }
 
-const toLocalInputValue = (isoStr: string) => {
-  if (!isoStr) return '';
-  const d = new Date(isoStr);
-  if (isNaN(d.getTime())) return '';
-  const offset = d.getTimezoneOffset() * 60000;
-  return new Date(d.getTime() - offset).toISOString().slice(0, 16);
-};
-
-const fromLocalInputValue = (localStr: string) => {
-  if (!localStr) return new Date().toISOString();
-  const d = new Date(localStr);
-  return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
-};
-
 const sortEvents = (items: TimelineEvent[]) => {
   return [...items].sort((a, b) => {
     const diff = new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime();
@@ -60,6 +46,10 @@ export default function PostmortemTimelineBuilder({
   onChange,
 }: PostmortemTimelineBuilderProps) {
   const { userTimeZone } = useTimezone();
+  // Times are entered and shown in the user's preferred zone, not the browser's.
+  const toLocalInputValue = (iso: string) => formatDateForInput(iso, userTimeZone);
+  const fromLocalInputValue = (value: string) =>
+    parseDateTimeInTimeZone(value, userTimeZone)?.toISOString() ?? null;
   const [editingId, setEditingId] = useState<string | null>(null);
   const [newEvent, setNewEvent] = useState<Partial<TimelineEvent>>({
     type: 'DETECTION',
@@ -67,11 +57,13 @@ export default function PostmortemTimelineBuilder({
   });
 
   const addEvent = () => {
-    if (!newEvent.title || !newEvent.timestamp) return;
+    const timestamp = newEvent.timestamp ? fromLocalInputValue(newEvent.timestamp) : null;
+    // An unparseable time is not saved as "now".
+    if (!newEvent.title || !timestamp) return;
 
     const event: TimelineEvent = {
       id: `event-${Date.now()}`,
-      timestamp: fromLocalInputValue(newEvent.timestamp),
+      timestamp,
       type: newEvent.type || 'DETECTION',
       title: newEvent.title,
       description: newEvent.description || '',
@@ -246,11 +238,10 @@ export default function PostmortemTimelineBuilder({
                         <Input
                           type="datetime-local"
                           value={toLocalInputValue(event.timestamp)}
-                          onChange={e =>
-                            updateEvent(event.id, {
-                              timestamp: fromLocalInputValue(e.target.value),
-                            })
-                          }
+                          onChange={e => {
+                            const timestamp = fromLocalInputValue(e.target.value);
+                            if (timestamp) updateEvent(event.id, { timestamp });
+                          }}
                         />
                       </div>
                       <div className="space-y-1.5">
