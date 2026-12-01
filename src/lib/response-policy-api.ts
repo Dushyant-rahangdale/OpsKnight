@@ -1,14 +1,14 @@
 import type { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { jsonError, jsonOk } from '@/lib/api-response';
-import { authorizeResponsePolicyApi } from '@/lib/response-policy-api-auth';
+import { authorizeResponsePolicyApi, responsePolicyAuthError } from '@/lib/response-policy-api-auth';
 import { saveClassificationPolicy } from '@/lib/incidents/classification-policy';
 import { getClassificationPolicyHistory } from '@/lib/incidents/response-policy';
 import { responsePolicyError } from '@/lib/response-policy-http';
 
 export async function readScopedPolicy(request: NextRequest, scopeKey: string) {
   const auth = await authorizeResponsePolicyApi(request, 'read');
-  if (!auth.ok) return jsonError(auth.message, auth.status);
+  if (!auth.ok) return responsePolicyAuthError(auth);
   if (scopeKey.startsWith('service:')) {
     const exists = await prisma.service.findUnique({
       where: { id: scopeKey.slice(8) },
@@ -31,7 +31,7 @@ export async function readScopedPolicy(request: NextRequest, scopeKey: string) {
 
 export async function writeScopedPolicy(request: NextRequest, scopeKey: string) {
   const auth = await authorizeResponsePolicyApi(request, 'write');
-  if (!auth.ok) return jsonError(auth.message, auth.status);
+  if (!auth.ok) return responsePolicyAuthError(auth);
   const version = request.headers.get('if-match')?.replaceAll('"', '');
   if (!version || !/^\d+$/.test(version)) return jsonError('If-Match version is required', 428);
   try {
