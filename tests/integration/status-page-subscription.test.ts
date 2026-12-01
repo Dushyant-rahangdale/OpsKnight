@@ -224,6 +224,56 @@ describeIfRealDB('Status Page Subscription Integration', () => {
       ).toBe(0);
     });
 
+    it('starts the soft-bounce count over after a later delivery, not after a delayed earlier one', async () => {
+      const sp = await createTestStatusPage();
+      const lastBounceAt = new Date('2026-09-09T09:00:00.000Z');
+      const sub = await createTestStatusPageSubscription(sp.id, 'bouncy@example.com', {
+        bounceCount: 2,
+        lastBounceAt,
+      });
+      const notification = await createCentralNotificationIntent({
+        category: 'STATUS_PAGE',
+        channel: 'EMAIL',
+        recipientType: 'SUBSCRIBER',
+        recipientId: sub.id,
+        recipientAddress: 'bouncy@example.com',
+        templateKey: 'status-page-update',
+        sourceType: 'STATUS_PAGE',
+        sourceId: sp.id,
+        eventKey: 'bounce-reset',
+        displayMessage: 'Status page update',
+        payload: {
+          kind: 'EMAIL',
+          to: 'bouncy@example.com',
+          subject: 'Status page update',
+          html: '<p>Status page update</p>',
+        },
+      });
+      await testPrisma.notification.update({
+        where: { id: notification.id },
+        data: {
+          providerMessageId: 'provider-message-bounce-reset',
+          deliveryProvider: 'test-provider',
+        },
+      });
+      const deliver = (providerEventId: string, occurredAt: Date) =>
+        ingestNotificationProviderFeedback({
+          provider: 'test-provider',
+          providerEventId,
+          providerMessageId: 'provider-message-bounce-reset',
+          type: 'DELIVERED',
+          occurredAt,
+        });
+      const bounceCount = async () =>
+        (await testPrisma.statusPageSubscription.findUniqueOrThrow({ where: { id: sub.id } }))
+          .bounceCount;
+
+      await deliver('delayed-delivery', new Date('2026-09-09T08:00:00.000Z'));
+      expect(await bounceCount()).toBe(2);
+      await deliver('later-delivery', new Date('2026-09-09T10:00:00.000Z'));
+      expect(await bounceCount()).toBe(0);
+    });
+
     it('keeps an active subscriber active without queueing verification', async () => {
       const sp = await createTestStatusPage();
       const sub = await createTestStatusPageSubscription(sp.id, 'active@example.com', {
