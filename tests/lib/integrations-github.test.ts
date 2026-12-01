@@ -49,6 +49,14 @@ describe('GitHub & GitLab Integration Event Transformation (Industry Standard)',
       const event = transformGitHubToEvent(timedOutPayload);
       expect(event.event_action).toBe('trigger');
       expect(event.payload.severity).toBe('critical');
+      expect(event.payload.summary).toBe('Workflow timed out: Deploy Staging');
+
+      const cancelled = transformGitHubToEvent({
+        ...timedOutPayload,
+        workflow_run: { ...timedOutPayload.workflow_run!, conclusion: 'cancelled' },
+      });
+      expect(cancelled.event_action).toBe('trigger');
+      expect(cancelled.payload.summary).toBe('Workflow cancelled: Deploy Staging');
     });
 
     it('auto-resolves an incident on workflow success', () => {
