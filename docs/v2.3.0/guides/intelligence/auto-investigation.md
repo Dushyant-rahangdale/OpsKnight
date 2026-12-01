@@ -63,9 +63,12 @@ earlier:
 | Kubernetes                     | Workloads in the rollout's namespace that are not ready or stalled      |
 | MCP                            | Only tools you allow-listed on the connection                           |
 
-Code is matched through the deploys and changes recorded for the service: a change's commit or pull
+Code is matched through the deploys and changes recorded for the service itself (workspace-wide changes are
+listed but never read as code): a change's commit or pull
 request link, or its repository and commit (GitHub deployment webhooks). Patch text is never stored in the
-evidence. Every tool appears in the evidence with how its read went (read, no data, not matched, failing,
+evidence. Set **Org** on a GitHub, GitLab, GitHub Actions or GitLab CI connection (for example `acme`, or
+several separated by commas) to limit it to that organisation's repositories: a change that points elsewhere
+is not read. Every tool appears in the evidence with how its read went (read, no data, not matched, failing,
 rate limited, not allowed), so a missing source is never silent.
 
 When **Full investigation** cannot run (the incident has no owning team, or the investigation fails), the
@@ -284,7 +287,9 @@ data class.
 
 With **Post the brief in Slack or Teams** selected, the brief is a card in the incident's war room and under
 the alert notification: the likely causes with their confidence (or "Inconclusive"), the key metric changes,
-every tool checked with how its read went, and **Open incident** and **See evidence** buttons. It is edited in
+every tool checked with how its read went, **Open incident** and **See evidence** buttons, and **Helpful** /
+**Not helpful** buttons. A rating is recorded as the person who clicked (their Slack account must be linked to
+an OpsKnight user who can open the incident) and only they see the reply. It is edited in
 place when Squire re-assesses the incident, and each change of view is a reply in the thread. Explanations,
 next checks and log text stay in OpsKnight, where each reader's access is checked.
 
@@ -330,9 +335,11 @@ Writes use the same revision compare-and-set and audit as the settings page.
 ## The old per-service switch
 
 **Investigate high-urgency incidents automatically** is no longer offered on a service's Squire page; the
-workspace setting above replaces it. A service that already had it on keeps it until the workspace setting
-is on: then the setting's rules decide, and where no rule matched the incident the old switch still
-investigates it. An incident is never investigated twice.
+workspace setting above replaces it, and the page says how many services still use it. A service that had
+it on keeps it until the workspace setting covers it: saving the setting **On** for **Every new incident**
+turns the old switch off on every service (audited as
+`intelligence.auto_investigation.legacy_switch.retired`). With a narrower setting, the setting's rules decide
+and the old switch still investigates incidents no rule matched. An incident is never investigated twice.
 
 ## New connections
 
