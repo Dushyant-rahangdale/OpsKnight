@@ -1562,6 +1562,37 @@ describeIfRealDB('runbook execution safety (real PostgreSQL)', () => {
     expect(secureClaim?.secretInputKeys).toEqual(['unit']);
   });
 
+  it('hands a claimed attempt back when its envelope cannot be signed', async () => {
+    const target = await createAgentTarget({
+      steps: [
+        {
+          key: 'status',
+          name: 'Status',
+          type: 'SYSTEMD',
+          riskClass: 'READ_ONLY',
+          config: { action: 'status', unit: 'api.service' },
+        },
+      ],
+    });
+    const execution = await startRunbookExecution({
+      runbookId: target.runbook.id,
+      bindingId: target.binding.id,
+      serviceId: target.service.id,
+    });
+    await advanceExecution(execution.id);
+    await signExecutionEnvelope({ warm: true }); // creates the signing key row
+    await testPrisma.runbookExecutionSigningKey.updateMany({
+      data: { privateKeyEncrypted: 'not-a-ciphertext' },
+    });
+
+    await expect(claimAgentAttempt(target.agent.id)).rejects.toThrow();
+    const attempt = await testPrisma.runbookStepAttempt.findFirstOrThrow({
+      where: { executionStep: { executionId: execution.id } },
+      select: { status: true, claimedAgentId: true, leaseToken: true },
+    });
+    expect(attempt).toEqual({ status: 'PENDING', claimedAgentId: null, leaseToken: null });
+  });
+
   it('keeps revoked-authority terminalizations when the claim then reports the HTTPS block', async () => {
     const target = await createAgentTarget(
       {

@@ -600,7 +600,24 @@ export async function claimAgentAttempt(
           'HTTPS required for secret-backed steps. If behind a trusted TLS-terminating reverse proxy that sanitizes forwarding headers, configure TRUST_PROXY_HEADERS=true on the control plane.'
         );
       }
-      return claimedAttempt ? await signExecutionEnvelope(claimedAttempt) : null;
+      if (!claimedAttempt) return null;
+      try {
+        return await signExecutionEnvelope(claimedAttempt);
+      } catch (signingError) {
+        // The claim already committed: hand the attempt back now rather than leaving it
+        // CLAIMED (and the step stalled) until the reconciler's lease expiry reset.
+        await prisma.runbookStepAttempt
+          .updateMany({
+            where: {
+              id: claimedAttempt.attemptId,
+              status: 'CLAIMED',
+              leaseToken: sha256(claimedAttempt.leaseToken),
+            },
+            data: { status: 'PENDING', claimedAgentId: null, leaseToken: null, leaseExpiresAt: null },
+          })
+          .catch(() => undefined);
+        throw signingError;
+      }
     } catch (error) {
       if ((error as { code?: string })?.code === 'P2034' && transactionAttempt < 2) continue;
       throw error;
