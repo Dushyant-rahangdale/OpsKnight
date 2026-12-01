@@ -589,16 +589,16 @@ export default function ScheduleTimeline({
                                 gender={block.userGender}
                                 name={block.userName}
                                 size="sm"
-                                className="ring-2 ring-white/40 shadow-xs"
-                                fallbackClassName="bg-white/30 text-white"
+                                className="ring-2 ring-background/40 shadow-xs"
+                                fallbackClassName="bg-background/30 text-background"
                               />
                               {widthPercent > 8 && (
                                 <div className="min-w-0 flex-1">
-                                  <div className="text-xs font-semibold text-white truncate">
+                                  <div className="text-xs font-semibold text-background truncate">
                                     {block.userName}
                                   </div>
                                   {widthPercent > 15 && (
-                                    <div className="text-[10px] text-white/80 flex items-center gap-1 truncate">
+                                    <div className="text-[10px] text-background/80 flex items-center gap-1 truncate">
                                       <Clock className="h-2.5 w-2.5" />
                                       {formatDateTime(block.start, timeZone, {
                                         format: 'time',
