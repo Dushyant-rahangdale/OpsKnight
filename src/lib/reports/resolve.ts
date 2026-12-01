@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { CAPABILITIES } from '@/lib/authorization';
+import prisma from '@/lib/prisma';
 import {
   actorHasCapability,
   authorize,
@@ -29,7 +30,11 @@ import { getBusinessImpactReport } from '@/lib/business-services/impact-report';
 import { getNoiseControlKpis } from '@/lib/intelligence/noise-controls/kpis';
 import { getOverviewChange } from '@/lib/intelligence/overview/change';
 import { getOverviewNoise } from '@/lib/intelligence/overview/noise';
-import { resolveOverviewScope, type OverviewScope } from '@/lib/intelligence/overview/scope';
+import {
+  OVERVIEW_MAX_SERVICES,
+  resolveOverviewScope,
+  type OverviewScope,
+} from '@/lib/intelligence/overview/scope';
 import { getOverviewSpeed } from '@/lib/intelligence/overview/speed';
 import type { OverviewWindow } from '@/lib/intelligence/overview/window';
 import { getFeedbackSummary } from '@/lib/intelligence/assistant/feedback';
@@ -80,7 +85,68 @@ export async function createReportContext(
     actor,
     analytics,
     timeZone: timeZone ?? null,
-    overviewScope: () => (scope ??= resolveOverviewScope(actor)),
+    overviewScope: () => (scope ??= filteredOverviewScope(actor, analytics)),
+  };
+}
+
+type CostRow = { estimatedCostCents: number | null; currency?: string | null };
+/** Currencies of the rows that have a cost figure. */
+const costCurrencies = (rows: readonly CostRow[]) => [
+  ...new Set(rows.flatMap(row => (row.estimatedCostCents === null ? [] : [row.currency || 'USD']))),
+];
+const mixed = (rows: readonly CostRow[]) => costCurrencies(rows).length > 1;
+/** Mixed-currency tables show each amount formatted in its own currency. */
+function moneyText(cents: number | null, currency?: string | null): string | null {
+  if (cents === null) return null;
+  const code = currency || 'USD';
+  try {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: code,
+      maximumFractionDigits: 0,
+    }).format(cents / 100);
+  } catch {
+    return `${Math.round(cents / 100)} ${code}`;
+  }
+}
+
+const hasFilters = (params: AnalyticsParams) =>
+  Boolean(
+    params.teams.length ||
+      params.services.length ||
+      params.businessServices.length ||
+      params.priorities.length ||
+      params.urgency?.length ||
+      params.status?.length ||
+      params.assignee
+  );
+
+/**
+ * The Intelligence loaders take an actor-wide scope. With dashboard filters, narrow it to the
+ * analytics scope (authorization + filters) so change, noise and speed widgets follow the filters.
+ */
+async function filteredOverviewScope(
+  actor: AuthorizationActor,
+  analytics: AnalyticsContext
+): Promise<OverviewScope> {
+  const base = await resolveOverviewScope(actor);
+  if (!hasFilters(analytics.params)) return base;
+  const rows = await prisma.service.findMany({
+    where: analytics.scope.serviceWhere,
+    orderBy: { id: 'asc' },
+    take: OVERVIEW_MAX_SERVICES + 1,
+    select: { id: true },
+  });
+  return {
+    actorId: actor.id,
+    global: false,
+    serviceIds: rows.slice(0, OVERVIEW_MAX_SERVICES).map(row => row.id),
+    servicesTruncated: rows.length > OVERVIEW_MAX_SERVICES,
+    incidentSql: alias => {
+      // The analytics fragment is written over alias `i`, as every overview loader uses.
+      if (alias !== 'i') throw new Error(`Unsupported incident alias: ${alias}`);
+      return analytics.scope.incidentSql;
+    },
   };
 }
 
@@ -261,6 +327,7 @@ function def<S extends SourceName>(source: S, pick: Picker<S>['pick'], extra?: P
 
 type KpiKey = keyof AnalyticsSectionData<'kpis'>['current'];
 const kpi = (key: KpiKey) =>
+  // eslint-disable-next-line security/detect-object-injection -- key is a typed KPI field
   def('kpis', value => number(value.current[key], { previous: value.previous[key] }));
 
 const breakdown = (source: 'breakdownTeam' | 'breakdownPriority' | 'breakdownUrgency') =>
@@ -515,11 +582,14 @@ const PICKERS: Record<string, Picker<SourceName>> = {
       const costs = report.rows.flatMap(row =>
         row.estimatedCostCents === null ? [] : [row.estimatedCostCents]
       );
+      // Amounts in different currencies can't be added up; the scorecard lists each one.
+      if (costCurrencies(report.rows).length > 1)
+        return number(null, { caption: 'Several currencies: see the business-service scorecard' });
       return number(costs.length ? sum(costs) : null, {
         caption: costs.length ? undefined : 'No revenue figures you can see',
       });
     },
-    report => ({ currency: report.rows.find(row => row.currency)?.currency || 'USD' })
+    report => ({ currency: costCurrencies(report.rows)[0] ?? 'USD' })
   ),
   bizImpactRanking: def('business', (report, _ctx, config): BreakdownData => ({
     kind: 'breakdown',
@@ -540,7 +610,7 @@ const PICKERS: Record<string, Picker<SourceName>> = {
         { key: 'incidents', label: 'Incidents', unit: 'count' },
         { key: 'mtta', label: 'MTTA', unit: 'duration' },
         { key: 'mttr', label: 'MTTR', unit: 'duration' },
-        { key: 'cost', label: 'Est. cost', unit: 'currency' },
+        { key: 'cost', label: 'Est. cost', unit: mixed(report.rows) ? 'text' : 'currency' },
       ],
       rows: report.rows.slice(0, config.limit ?? 15).map(row => ({
         id: row.id,
@@ -553,12 +623,12 @@ const PICKERS: Record<string, Picker<SourceName>> = {
           incidents: row.stats.incidentCount,
           mtta: row.stats.mttaMinutes === null ? null : row.stats.mttaMinutes * 60_000,
           mttr: row.stats.mttrMinutes === null ? null : row.stats.mttrMinutes * 60_000,
-          cost: row.estimatedCostCents,
+          cost: mixed(report.rows) ? moneyText(row.estimatedCostCents, row.currency) : row.estimatedCostCents,
         },
       })),
       truncated: report.truncated || report.rows.length > (config.limit ?? 15),
     }),
-    report => ({ currency: report.rows.find(row => row.currency)?.currency || 'USD' })
+    report => ({ currency: costCurrencies(report.rows)[0] ?? 'USD' })
   ),
 
   // Noise

@@ -435,6 +435,7 @@ export default function DashboardWorkspace({
 
   // ?present=1 (TV playlists, wallboard bookmarks) opens straight into presentation layout.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads browser-only state after mount (hydration-safe)
     if (new URLSearchParams(window.location.search).get('present') === '1') setPresenting(true);
   }, []);
 
@@ -885,6 +886,7 @@ export default function DashboardWorkspace({
 function PresentationClock() {
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads browser-only state after mount (hydration-safe)
     setNow(new Date());
     const timer = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(timer);
@@ -908,6 +910,7 @@ function PresentationRotation({
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
     const value = Number(new URLSearchParams(window.location.search).get('rotate'));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads browser-only state after mount (hydration-safe)
     setSeconds(Number.isFinite(value) && value >= 15 ? Math.min(3600, value) : 0);
   }, []);
   useEffect(() => {

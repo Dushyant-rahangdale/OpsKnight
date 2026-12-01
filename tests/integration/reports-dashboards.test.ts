@@ -2,9 +2,14 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const enqueued = vi.hoisted(() => [] as Array<Record<string, unknown>>);
+const failures = vi.hoisted(() => ({ next: 0 }));
 vi.mock('@/lib/notification-control-plane', async importOriginal => ({
   ...(await importOriginal<object>()),
   enqueueCentralNotification: vi.fn(async (input: Record<string, unknown>) => {
+    if (failures.next > 0) {
+      failures.next -= 1;
+      throw new Error('queue unavailable');
+    }
     enqueued.push(input);
     return { id: `n${enqueued.length}` };
   }),
@@ -97,6 +102,7 @@ describeIfRealDB('report dashboards (database)', { timeout: 90_000 }, () => {
       'kpis'
     );
     const value = (id: string) => {
+      // eslint-disable-next-line security/detect-object-injection -- test widget ids
       const result = results[id];
       return result.ok && result.data.kind === 'number' ? result.data.value : undefined;
     };
@@ -241,6 +247,39 @@ describeIfRealDB('report dashboards (database)', { timeout: 90_000 }, () => {
     const row = await testPrisma.reportSchedule.findUniqueOrThrow({ where: { id: schedule.id } });
     expect(row.nextRunAt.getTime()).toBeGreaterThan(Date.now());
     expect(row.lastStatus).toBe('SENT');
+  });
+
+  it('retries a failed run for the same slot, without a new delivery key', async () => {
+    const owner = await createTestUser({ role: 'ADMIN', email: `retry-${Date.now()}@example.com` });
+    const actor = actorOf(owner);
+    const { id } = await createDashboard(actor, {
+      name: 'Retry',
+      widgets: [
+        { metricKey: 'incidents', title: null, position: { x: 0, y: 0, w: 3, h: 2 }, config: {} },
+      ],
+    });
+    const schedule = await upsertSchedule(actor, id, null, {
+      cadence: 'DAILY',
+      hour: 8,
+      timeZone: 'UTC',
+      recipientUserIds: [owner.id],
+    });
+    const slot = new Date(Date.now() - MIN);
+    await testPrisma.reportSchedule.update({ where: { id: schedule.id }, data: { nextRunAt: slot } });
+
+    failures.next = 1;
+    const now = new Date();
+    expect(await runDueSchedules(now)).toMatchObject({ failed: 1 });
+    const failed = await testPrisma.reportSchedule.findUniqueOrThrow({ where: { id: schedule.id } });
+    expect(failed).toMatchObject({ lastStatus: 'FAILED', failedAttempts: 1, pendingRunAt: slot });
+    expect(failed.nextRunAt.getTime()).toBe(now.getTime() + 10 * MIN);
+
+    expect(await runDueSchedules(new Date(now.getTime() + 11 * MIN))).toMatchObject({ sent: 1 });
+    expect(enqueued.at(-1)?.eventKey).toBe(
+      `report-schedule:${schedule.id}:${slot.toISOString()}:${owner.id}`
+    );
+    const done = await testPrisma.reportSchedule.findUniqueOrThrow({ where: { id: schedule.id } });
+    expect(done).toMatchObject({ lastStatus: 'SENT', failedAttempts: 0, pendingRunAt: null });
   });
 
   it('migrates pre-catalog dashboards onto catalog keys and the 12-column grid', async () => {

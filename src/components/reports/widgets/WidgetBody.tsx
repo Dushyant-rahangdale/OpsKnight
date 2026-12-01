@@ -365,8 +365,10 @@ function heatmapTable(data: { counts: number[][] }): TableData {
       })),
     ],
     rows: data.counts.map((hours, day) => ({
+      // eslint-disable-next-line security/detect-object-injection -- numeric weekday index
       id: days[day] ?? String(day),
       cells: Object.fromEntries([
+        // eslint-disable-next-line security/detect-object-injection -- numeric weekday index
         ['day', days[day] ?? String(day)],
         ...hours.map((c, h) => [`h${h}`, c]),
       ]),

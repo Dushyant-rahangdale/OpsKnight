@@ -312,6 +312,7 @@ export function Donut({
   const top = items.slice(0, 4);
   const rest = items.slice(4);
   const slices = [
+    // eslint-disable-next-line security/detect-object-injection -- numeric index into a fixed palette
     ...top.map((item, index) => ({ label: item.label, value: item.value, color: DONUT[index] })),
     ...(rest.length
       ? [{ label: 'Other', value: rest.reduce((s, i) => s + i.value, 0), color: PREVIOUS }]

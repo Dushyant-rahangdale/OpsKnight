@@ -20,6 +20,8 @@ CREATE TABLE "ReportSchedule" (
     "lastRunAt" TIMESTAMP(3),
     "lastStatus" TEXT,
     "lastError" TEXT,
+    "pendingRunAt" TIMESTAMP(3),
+    "failedAttempts" INTEGER NOT NULL DEFAULT 0,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 

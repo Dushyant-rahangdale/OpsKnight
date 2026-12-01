@@ -23,6 +23,7 @@ export default function SharedDashboardView({
   const router = useRouter();
   const [now, setNow] = useState<string>('');
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads browser-only state after mount (hydration-safe)
     setNow(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
     const timer = setInterval(() => router.refresh(), 5 * 60_000);
     return () => clearInterval(timer);

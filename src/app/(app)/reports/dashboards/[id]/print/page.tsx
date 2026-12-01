@@ -57,6 +57,7 @@ export default async function PrintDashboardPage({
   return (
     <PrintView
       name={dashboard.name}
+      // eslint-disable-next-line security/detect-object-injection -- range is a parsed preset key
       subtitle={`${RANGE_WORDS[range] ?? 'Selected period'} · ${timeZone} · printed ${new Date().toLocaleString('en-US', { timeZone })}`}
       widgets={dashboard.widgets}
       results={results}

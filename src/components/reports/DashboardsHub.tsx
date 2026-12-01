@@ -35,7 +35,6 @@ import { Input } from '@/components/ui/shadcn/input';
 import { FAMILIES, getCatalogEntry } from '@/lib/reports/catalog';
 import type { GridPosition } from '@/lib/reports/dashboard-model';
 import { notify } from '@/lib/toast';
-import { cn } from '@/lib/utils';
 import AiDashboardBuilder from './AiDashboardBuilder';
 import LayoutThumbnail from './LayoutThumbnail';
 import { useConfirm } from './useConfirm';

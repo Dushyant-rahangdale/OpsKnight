@@ -308,6 +308,7 @@ export default function WidgetDrawer({
                         onClick={() => update({ viz: viz as ReportViz })}
                         className={segmentClass((draft.config.viz ?? defaultViz(entry)) === viz)}
                       >
+                        {/* eslint-disable-next-line security/detect-object-injection -- viz comes from the catalog list */}
                         {VIZ_LABELS[viz]}
                       </button>
                     ))}
@@ -347,6 +348,7 @@ export default function WidgetDrawer({
                       <option value="">Same as dashboard</option>
                       {ANALYTICS_RANGES.map(range => (
                         <option key={range} value={range}>
+                          {/* eslint-disable-next-line security/detect-object-injection -- range comes from ANALYTICS_RANGES */}
                           {RANGE_LABELS[range] ?? range}
                         </option>
                       ))}

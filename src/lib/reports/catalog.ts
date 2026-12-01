@@ -109,6 +109,7 @@ const fromAnalytics = (
   family: ReportFamily,
   extra: Partial<CatalogEntry> = {}
 ): CatalogEntry => ({
+  // eslint-disable-next-line security/detect-object-injection -- id is a typed METRICS key
   ...METRICS[id],
   id,
   family,

@@ -277,6 +277,9 @@ export async function upsertSchedule(
     ...chat,
     enabled: input.enabled,
     nextRunAt: nextRunAt(input, new Date()),
+    // An edit starts a fresh slot; any retry of an older failed run is dropped.
+    pendingRunAt: null,
+    failedAttempts: 0,
   };
   const row = existing
     ? await prisma.reportSchedule.update({ where: { id: existing.id }, data, select: { id: true } })
@@ -478,6 +481,9 @@ async function deliverOne(
  * forward with a compare-and-set, so two replicas never send the same run; the notification
  * event key is per schedule, run and recipient, so a retry never double-sends.
  */
+const MAX_RETRIES = 3;
+const RETRY_BASE_MS = 10 * 60_000;
+
 export async function runDueSchedules(now = new Date(), limit = DUE_BATCH) {
   const result = { ran: 0, sent: 0, skipped: 0, failed: 0 };
   const due = await prisma.reportSchedule.findMany({
@@ -491,7 +497,8 @@ export async function runDueSchedules(now = new Date(), limit = DUE_BATCH) {
       data: { nextRunAt: nextRunAt(schedule, now) },
     });
     if (claimed.count === 0) continue;
-    const runKey = schedule.nextRunAt.toISOString();
+    // A retry keeps the failed slot's key, so recipients already sent are not sent again.
+    const runKey = (schedule.pendingRunAt ?? schedule.nextRunAt).toISOString();
     try {
       const { sent, skipped } = await deliverOne(schedule, runKey);
       result.ran += 1;
@@ -503,6 +510,8 @@ export async function runDueSchedules(now = new Date(), limit = DUE_BATCH) {
           lastRunAt: now,
           lastStatus: sent > 0 ? 'SENT' : 'SKIPPED',
           lastError: sent > 0 ? null : 'Nobody on this schedule can currently open the dashboard.',
+          pendingRunAt: null,
+          failedAttempts: 0,
         },
       });
     } catch (error) {
@@ -512,10 +521,22 @@ export async function runDueSchedules(now = new Date(), limit = DUE_BATCH) {
         scheduleId: schedule.id,
         error: message,
       });
+      // Retry the same slot a few times with backoff, then give up until the next cadence slot.
+      const attempts = schedule.failedAttempts + 1;
+      const retry = attempts <= MAX_RETRIES;
       await prisma.reportSchedule
         .update({
           where: { id: schedule.id },
-          data: { lastRunAt: now, lastStatus: 'FAILED', lastError: message.slice(0, 500) },
+          data: {
+            lastRunAt: now,
+            lastStatus: 'FAILED',
+            lastError: message.slice(0, 500),
+            failedAttempts: retry ? attempts : 0,
+            pendingRunAt: retry ? (schedule.pendingRunAt ?? schedule.nextRunAt) : null,
+            ...(retry
+              ? { nextRunAt: new Date(now.getTime() + RETRY_BASE_MS * 2 ** (attempts - 1)) }
+              : {}),
+          },
         })
         .catch(() => undefined);
     }

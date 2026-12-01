@@ -154,6 +154,7 @@ export function summaryText(summary: DashboardSummary): string {
 function csvCell(value: unknown): string {
   const text = value === null || value === undefined ? '' : String(value);
   // Neutralise spreadsheet formulas (CSV injection) and quote when needed.
+  // eslint-disable-next-line security/detect-unsafe-regex -- anchored, no nested quantifiers; linear time
   const numeric = /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(text);
   const safe = !numeric && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
@@ -187,6 +188,7 @@ export function dashboardCsv(
       ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach((day, index) =>
         lines.push([
           day,
+          // eslint-disable-next-line security/detect-object-injection -- numeric weekday index
           ...(result.data.kind === 'heatmap' ? (result.data.counts[index] ?? []) : []).map(String),
         ])
       );

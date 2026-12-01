@@ -3,11 +3,14 @@ import prisma from '@/lib/prisma';
 import { getServerSession } from 'next-auth';
 import { getAuthOptions } from '@/lib/auth';
 import { logger } from '@/lib/logger';
-import { Prisma } from '@prisma/client';
 import { z } from 'zod/v3';
 import { logAudit } from '@/lib/audit';
 import { guardLegacyDashboardApi } from '@/lib/dashboard/legacy-api-guard';
-import { DashboardWidgetV2Schema, dashboardConfigFromV2, dashboardWidgetCreate } from '@/lib/api-v2/dashboards';
+import {
+  DashboardWidgetV2Schema,
+  dashboardConfigFromV2,
+  dashboardWidgetCreate,
+} from '@/lib/api-v2/dashboards';
 
 const CreateDashboardSchema = z.object({
   name: z.string().min(1, 'Name is required').max(200).trim(),
@@ -17,10 +20,7 @@ const CreateDashboardSchema = z.object({
   sourceTemplate: z.string().max(100).nullish(),
   templateId: z.string().nullish(), // backward compat
   // Same rules as API v2: catalog metric keys (old keys still map) on the 12-column grid.
-  widgets: z
-    .array(DashboardWidgetV2Schema)
-    .max(40, 'Maximum 40 widgets per dashboard')
-    .default([]),
+  widgets: z.array(DashboardWidgetV2Schema).max(40, 'Maximum 40 widgets per dashboard').default([]),
 });
 
 export const dynamic = 'force-dynamic';
@@ -174,7 +174,8 @@ export async function POST(request: NextRequest) {
           metricKey: w.metricKey,
           title: w.title,
           position: w.position,
-          config: w.config && typeof w.config === 'object' && !Array.isArray(w.config) ? w.config : {},
+          config:
+            w.config && typeof w.config === 'object' && !Array.isArray(w.config) ? w.config : {},
         });
         return parsed.success ? [parsed.data] : [];
       });

@@ -29,7 +29,7 @@ describe('IncidentQuickLinksCard', () => {
     expect(screen.getByText('Current service default: Critical Escalation')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Service analytics/ })).toHaveAttribute(
       'href',
-      '/insights?service=srv-1'
+      '/reports?service=srv-1'
     );
     expect(screen.getByText('Core Infra')).toBeInTheDocument();
   });

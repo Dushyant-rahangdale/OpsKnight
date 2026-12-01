@@ -10935,9 +10935,106 @@
               }
             },
             "required": ["min", "max", "default"]
+          },
+          "dashboardMetrics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "better": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                },
+                "shape": {
+                  "type": "string"
+                },
+                "visualizations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 16
+                },
+                "defaultSize": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "w": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "h": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": ["w", "h"]
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "unit",
+                "family",
+                "shape",
+                "visualizations",
+                "defaultSize"
+              ]
+            },
+            "maxItems": 200
+          },
+          "families": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "label", "description"]
+            },
+            "maxItems": 32
+          },
+          "grid": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "columns": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rowHeightPx": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": ["columns", "rowHeightPx"]
           }
         },
-        "required": ["metrics", "dimensions", "windowDays"]
+        "required": ["metrics", "dimensions", "windowDays", "dashboardMetrics", "families", "grid"]
       },
       "ReportQueryResult": {
         "type": "object",
@@ -11080,7 +11177,7 @@
           },
           "position": {
             "type": "object",
-            "description": "Grid cell on a 12-column grid of 80px rows: { x, y, w (1-12), h (1-12) }."
+            "description": "Grid cell on a 12-column grid of 80px rows: { x, y, w (1-12), h (1-12) }. A widget sent with a pre-catalog metricKey is treated as a position on the old 4-column grid and scaled."
           },
           "config": {
             "type": "object"

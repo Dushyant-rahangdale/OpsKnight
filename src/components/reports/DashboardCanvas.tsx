@@ -161,7 +161,6 @@ export default function DashboardCanvas({
     };
     if (!Object.prototype.hasOwnProperty.call(step, event.key)) return;
     event.preventDefault();
-    // eslint-disable-next-line security/detect-object-injection -- own-property checked above
     const [dx, dy] = step[event.key];
     const p = widget.position;
     const next = place(

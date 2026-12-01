@@ -1497,8 +1497,34 @@ export const ENTERPRISE_SCHEMAS: Record<string, Schema> = {
         'max',
         'default',
       ]),
+      dashboardMetrics: array(
+        object(
+          {
+            key: string(),
+            label: string(),
+            description: string(),
+            unit: string(),
+            better: string(),
+            family: string(),
+            shape: string(),
+            visualizations: array(string(), 16),
+            defaultSize: object({ w: integer, h: integer }, ['w', 'h']),
+          },
+          ['key', 'label', 'unit', 'family', 'shape', 'visualizations', 'defaultSize']
+        ),
+        200
+      ),
+      families: array(
+        object({ id: string(), label: string(), description: string() }, [
+          'id',
+          'label',
+          'description',
+        ]),
+        32
+      ),
+      grid: object({ columns: integer, rowHeightPx: integer }, ['columns', 'rowHeightPx']),
     },
-    ['metrics', 'dimensions', 'windowDays']
+    ['metrics', 'dimensions', 'windowDays', 'dashboardMetrics', 'families', 'grid']
   ),
   ReportQueryResult: object(
     {
@@ -1614,7 +1640,10 @@ export const ENTERPRISE_SCHEMAS: Record<string, Schema> = {
       windowDays: { type: 'integer', minimum: 1, maximum: 90 },
       serviceId: { type: ['string', 'null'] },
       generatedAt: date,
-      filters: { type: 'string', description: 'Analytics filter query the widgets were resolved with.' },
+      filters: {
+        type: 'string',
+        description: 'Analytics filter query the widgets were resolved with.',
+      },
       widgets: {
         type: 'object',
         description:
