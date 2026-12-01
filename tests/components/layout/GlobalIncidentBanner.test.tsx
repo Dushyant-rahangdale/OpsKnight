@@ -139,6 +139,29 @@ describe('GlobalIncidentBanner', () => {
     expect(mockContextValue.nextIncident).toHaveBeenCalledTimes(1);
   });
 
+  it('announces itself and pauses auto-dismiss while keyboard focus is inside', () => {
+    mockContextValue.isBannerVisible = true;
+    mockContextValue.totalCount = 1;
+    mockContextValue.currentIncident = {
+      id: 'inc-p1-123',
+      title: 'Payment Gateway Down',
+      status: 'OPEN',
+      priority: 'P1',
+      urgency: 'HIGH',
+      createdAt: new Date().toISOString(),
+      service: { id: 'svc-payments', name: 'Payments API' },
+    };
+
+    render(<GlobalIncidentBanner />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Critical incident: Payment Gateway Down');
+    const dismissBtn = screen.getByRole('button', { name: /dismiss banner/i });
+    fireEvent.focus(dismissBtn);
+    expect(mockContextValue.pauseAutoDismiss).toHaveBeenCalled();
+    fireEvent.blur(dismissBtn);
+    expect(mockContextValue.resumeAutoDismiss).toHaveBeenCalled();
+  });
+
   it('calls dismissBanner when clicking the dismiss X button', () => {
     mockContextValue.isBannerVisible = true;
     mockContextValue.totalCount = 1;

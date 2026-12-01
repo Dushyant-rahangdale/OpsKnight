@@ -74,6 +74,13 @@ export default function GlobalIncidentBanner() {
         setIsHovered(false);
         resumeAutoDismiss?.();
       }}
+      // Keyboard users pause the auto-dismiss the same way hover does (WCAG 2.2.1).
+      onFocus={() => pauseAutoDismiss?.()}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          resumeAutoDismiss?.();
+        }
+      }}
       className={cn(
         'relative z-30 w-full transition-all duration-200 border-b shadow-md text-xs sm:text-sm',
         isCritical
@@ -81,6 +88,10 @@ export default function GlobalIncidentBanner() {
           : 'bg-amber-600 dark:bg-amber-950/95 text-white dark:text-amber-50 border-amber-700 dark:border-amber-800/90 shadow-amber-900/20 dark:shadow-amber-950/20'
       )}
     >
+      {/* Announced once on appearance; the visible banner stays a labelled landmark. */}
+      <span role="alert" className="sr-only">
+        {`${isCritical ? 'Critical' : 'Active'} incident: ${currentIncident.title}`}
+      </span>
       {/* Subtle top accent highlight stripe */}
       <div
         className={cn(
