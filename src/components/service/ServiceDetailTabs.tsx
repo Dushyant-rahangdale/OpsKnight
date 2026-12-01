@@ -2,17 +2,19 @@
 
 import React, { type ReactNode } from 'react';
 import DetailTabs, { DetailTabContent } from '@/components/ui/DetailTabs';
-import { BookOpen, Flame, Settings, Sparkles, Workflow, Wrench } from 'lucide-react';
+import { BookOpen, Flame, LayoutDashboard, Settings, Sparkles, Wrench } from 'lucide-react';
 
 export type ServiceDetailTab =
-  'automation' | 'incidents' | 'runbooks' | 'intelligence' | 'maintenance' | 'settings';
+  'overview' | 'incidents' | 'runbooks' | 'intelligence' | 'maintenance' | 'settings';
 
 export type ServiceDetailTabsProps = {
   defaultTab?: string;
   activeIncidentCount: number;
   runbooksCount?: number;
+  /** Rendered only while Overview is the tab being viewed. */
+  overviewContent: ReactNode;
   incidentsContent: ReactNode;
-  automationContent?: ReactNode;
+  /** Runbooks and automation rules, with the page's own switch between them. */
   runbooksContent: ReactNode;
   maintenanceContent: ReactNode;
   maintenanceActive?: boolean;
@@ -28,11 +30,11 @@ export type ServiceDetailTabsProps = {
 
 /** Operate the service from the tabs; everything that configures it sits behind Settings. */
 export default function ServiceDetailTabs({
-  defaultTab = 'incidents',
+  defaultTab = 'overview',
   activeIncidentCount,
   runbooksCount,
+  overviewContent,
   incidentsContent,
-  automationContent,
   runbooksContent,
   maintenanceContent,
   maintenanceActive,
@@ -43,21 +45,19 @@ export default function ServiceDetailTabs({
   actions,
 }: ServiceDetailTabsProps) {
   const tabItems = [
+    { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
     {
       id: 'incidents',
       label: 'Incidents',
       icon: <Flame className="h-4 w-4" />,
-      count: activeIncidentCount > 0 ? `${activeIncidentCount} Active` : '0',
+      count: activeIncidentCount > 0 ? `${activeIncidentCount} active` : undefined,
     },
     {
       id: 'runbooks',
-      label: 'Runbooks',
+      label: 'Runbooks & automation',
       icon: <BookOpen className="h-4 w-4" />,
       count: runbooksCount,
     },
-    ...(automationContent
-      ? [{ id: 'automation', label: 'Automation · Beta', icon: <Workflow className="h-4 w-4" /> }]
-      : []),
     ...(showIntelligenceTab
       ? [{ id: 'intelligence', label: 'Intelligence', icon: <Sparkles className="h-4 w-4" /> }]
       : []),
@@ -85,11 +85,11 @@ export default function ServiceDetailTabs({
       actions={actions}
       className="space-y-6"
     >
+      <DetailTabContent value="overview" className="mt-0">
+        {overviewContent}
+      </DetailTabContent>
       <DetailTabContent value="incidents" className="mt-0 space-y-6">
         {incidentsContent}
-      </DetailTabContent>
-      <DetailTabContent value="automation" className="mt-0 space-y-6">
-        {automationContent}
       </DetailTabContent>
       <DetailTabContent value="runbooks" className="mt-0 space-y-6">
         {runbooksContent}

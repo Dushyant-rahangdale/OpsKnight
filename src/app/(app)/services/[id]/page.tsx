@@ -91,12 +91,15 @@ import {
   ChevronDown,
   Wrench,
   Plug,
+  Settings,
 } from 'lucide-react';
 
 // Custom Components
 import IncidentList from '@/components/service/IncidentList';
 import Pagination from '@/components/service/Pagination';
 import CreateIncidentButton from '@/components/incident/CreateIncidentButton';
+import { ServiceOverview } from '@/components/service/ServiceOverview';
+import { cn } from '@/lib/utils';
 import AddIntegrationGrid from '@/components/service/AddIntegrationGrid';
 import CopyButton from '@/components/service/CopyButton';
 import IntegrationStatusToggle from '@/components/service/IntegrationStatusToggle';
@@ -174,7 +177,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
     }
     redirect(`${serviceSettingsHref(id, legacySection)}${next.size ? `&${next}` : ''}`);
   }
-  const activeTab = resolvedSearchParams?.tab || 'incidents';
+  const activeTab = resolvedSearchParams?.tab || 'overview';
   const settingsSection = parseServiceSettingsSection(resolvedSearchParams?.section);
   // Settings data loads only for the section on screen.
   const showsSection = (...sections: ServiceSettingsSection[]) =>
@@ -272,7 +275,14 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
         skip: pagination.skip,
         take: pagination.take,
       },
-      _count: { select: { integrations: true } },
+      _count: {
+        select: {
+          integrations: true,
+          slackDestinations: true,
+          microsoftTeamsDestinations: true,
+          webhookIntegrations: true,
+        },
+      },
     },
   });
 
@@ -646,17 +656,139 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
     return deleteService(service.id);
   };
 
-  // --- TAB 1: INCIDENTS CONTENT ---
+  const runbookRuleCount =
+    !loadRunbookView || runbooksLoadErrors.includes('bindings')
+      ? undefined
+      : serviceAutomationRulesResult.status === 'fulfilled'
+        ? serviceAutomationRulesResult.value.total
+        : undefined;
+
+  // --- OVERVIEW: loads its own short lists only while it is the tab being viewed ---
+  const [overviewIncidents, hasSupportHours] =
+    activeTab === 'overview'
+      ? await Promise.all([
+          prisma.incident.findMany({
+            where: {
+              AND: [incidentAccess, { serviceId: id, status: { in: ['OPEN', 'ACKNOWLEDGED'] } }],
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 5,
+            select: { id: true, title: true, status: true, urgency: true, createdAt: true },
+          }),
+          prisma.responseSupportHoursPolicy
+            .count({ where: { scopeKey: `service:${id}`, sealedAt: { not: null } } })
+            .then(count => count > 0)
+            .catch(() => false),
+        ])
+      : [[], false];
+  const hasNotificationChannel = Boolean(
+    service.slackChannel ||
+    service.slackWebhookUrl ||
+    service.webhookUrl ||
+    service._count.slackDestinations ||
+    service._count.microsoftTeamsDestinations ||
+    service._count.webhookIntegrations
+  );
+  const overviewContent =
+    activeTab === 'overview' ? (
+      <ServiceOverview
+        serviceName={service.name}
+        canManage={canManageService}
+        setup={[
+          {
+            id: 'escalation',
+            label: 'Escalation policy attached',
+            description: 'Decides who is paged, and in what order, when an incident opens.',
+            done: Boolean(service.escalationPolicyId),
+            href: serviceSettingsHref(id, 'escalation'),
+          },
+          {
+            id: 'integrations',
+            label: 'Alert source connected',
+            description: 'Send alerts from monitoring tools so incidents open on their own.',
+            done: service._count.integrations > 0,
+            href: serviceSettingsHref(id, 'integrations'),
+          },
+          {
+            id: 'notifications',
+            label: 'Team channel connected',
+            description: 'Post incident updates to Slack, Microsoft Teams or a webhook.',
+            done: hasNotificationChannel,
+            href: serviceSettingsHref(id, 'notifications'),
+          },
+          {
+            id: 'support-hours',
+            label: 'Support hours defined',
+            description: 'Set when this service is supported. Until then, workspace hours apply.',
+            done: hasSupportHours,
+            href: serviceSettingsHref(id, 'response'),
+          },
+          {
+            id: 'runbooks',
+            label: 'Runbook attached',
+            description: 'Give responders a tested first step for the incidents this service has.',
+            done: (runbookRuleCount ?? 0) > 0,
+            href: `/services/${id}?tab=runbooks`,
+          },
+        ]}
+        incidents={overviewIncidents.map(incident => ({
+          id: incident.id,
+          title: incident.title,
+          status: incident.status,
+          urgency: incident.urgency,
+          openedLabel: formatDateTime(incident.createdAt, userTimeZone, { format: 'relative' }),
+        }))}
+        activeIncidentCount={activeIncidentsCount ?? overviewIncidents.length}
+        incidentsHref={`/services/${id}?tab=incidents`}
+        escalationHref={serviceSettingsHref(id, 'escalation')}
+        policy={
+          service.policy
+            ? {
+                href: `/policies/${service.policy.id}`,
+                name: service.policy.name,
+                steps: (service.policy.steps ?? []).slice(0, 4).map(step => ({
+                  id: step.id,
+                  target:
+                    step.targetUser?.name ||
+                    step.targetTeam?.name ||
+                    step.targetSchedule?.name ||
+                    'No target',
+                  kind: step.targetUser
+                    ? 'person'
+                    : step.targetTeam
+                      ? 'team'
+                      : step.targetSchedule
+                        ? 'on-call schedule'
+                        : 'nobody paged',
+                  delayMinutes: step.delayMinutes,
+                })),
+              }
+            : null
+        }
+        about={[
+          ...(service.team ? [{ label: 'Team', value: service.team.name }] : []),
+          ...(service.slaTier ? [{ label: 'Tier', value: service.slaTier }] : []),
+          ...(service.region ? [{ label: 'Region', value: service.region }] : []),
+          { label: 'Ack target', value: `${service.targetAckMinutes} min` },
+          { label: 'Resolve target', value: `${service.targetResolveMinutes} min` },
+          {
+            label: 'Created',
+            value: formatDateTime(service.createdAt, userTimeZone, { format: 'date' }),
+          },
+        ]}
+      />
+    ) : null;
+
+  // --- TAB: INCIDENTS ---
   const incidentsContent = (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-            <Flame className="h-4 w-4 text-primary" />
-            Service Incidents ({service.incidents.length})
-          </h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Real-time and historical incident record for {service.name}.
+          <h2 className="text-base font-semibold text-foreground">
+            Incidents <span className="font-normal text-muted-foreground">({totalIncidents})</span>
+          </h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Every incident on {service.name}, newest first.
           </p>
         </div>
         <CreateIncidentButton serviceId={id} className="gap-2" />
@@ -696,7 +828,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
         </div>
       ) : (
         <EmptyState
-          icon={<ShieldCheck className="h-8 w-8 text-emerald-500" />}
+          icon={<ShieldCheck className="h-8 w-8 text-status-ok" />}
           title="All systems operational"
           description="There are currently no incidents affecting this service."
           action={<CreateIncidentButton serviceId={id} />}
@@ -1486,6 +1618,44 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
     recurring: w.scheduleId !== null,
   }));
   const activeMaintenance = maintenanceWindows.find(w => w.phase === 'ACTIVE');
+  const canReadAutomation = hasCapability(actor.role, CAPABILITIES.AUTOMATION_READ);
+  // Runbooks and automation rules answer the same question (what runs on an incident), so they share a tab.
+  const runbooksViewSwitch = canReadAutomation ? (
+    <nav aria-label="Runbooks and automation">
+      <ul className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 sm:inline-grid">
+        {(
+          [
+            ['runbooks', 'Runbooks'],
+            ['automation', 'Automation rules'],
+          ] as const
+        ).map(([view, label]) => {
+          const current = (activeTab === 'automation' ? 'automation' : 'runbooks') === view;
+          return (
+            <li key={view}>
+              <Link
+                href={`/services/${id}?tab=${view}`}
+                scroll={false}
+                aria-current={current ? 'page' : undefined}
+                className={cn(
+                  'flex min-h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9',
+                  current
+                    ? 'bg-card text-foreground shadow-xs ring-1 ring-border'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                {label}
+                {view === 'automation' && (
+                  <Badge variant="secondary" size="xs">
+                    Beta
+                  </Badge>
+                )}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  ) : null;
 
   return (
     <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
@@ -1496,8 +1666,38 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
           href: '/services',
           current: service.name,
         }}
-        tag="Service Reliability"
+        tag="Service"
         title={service.name}
+        actions={
+          <>
+            <CreateIncidentButton serviceId={id} size="sm" className="h-9 gap-1.5">
+              <Flame className="h-4 w-4" aria-hidden="true" />
+              Create incident
+            </CreateIncidentButton>
+            {canManageService && (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-9 w-9 gap-1.5 px-0 sm:w-auto sm:px-3"
+              >
+                <Link href={`/services/${id}?tab=maintenance`} scroll={false}>
+                  <Wrench className="h-4 w-4" aria-hidden="true" />
+                  <span className="sr-only sm:not-sr-only">Schedule maintenance</span>
+                </Link>
+              </Button>
+            )}
+            <Button asChild variant="outline" size="icon" className="h-9 w-9">
+              <Link
+                href={serviceSettingsHref(id, 'general')}
+                scroll={false}
+                aria-label="Service settings"
+              >
+                <Settings className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </Button>
+          </>
+        }
         icon={
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15 text-primary-foreground ring-1 ring-inset ring-primary-foreground/20">
             <Server className="h-6 w-6" aria-hidden="true" />
@@ -1516,7 +1716,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                       : 'secondary'
               }
               size="xs"
-              className="uppercase font-bold text-[10px] gap-1"
+              className="gap-1 font-semibold uppercase"
             >
               {dynamicStatus === 'OPERATIONAL' && <CheckCircle2 className="h-3 w-3" />}
               {dynamicStatus === 'DEGRADED' && <AlertTriangle className="h-3 w-3" />}
@@ -1526,40 +1726,28 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
             </Badge>
 
             {activeMaintenance && (
-              <Badge variant="info" size="xs" className="uppercase font-bold text-[10px] gap-1">
+              <Badge variant="info" size="xs" className="gap-1 font-semibold">
                 <Wrench className="h-3 w-3" aria-hidden="true" />
                 In maintenance until {activeMaintenance.endsLabel}
               </Badge>
             )}
 
             {service.team && (
-              <Badge
-                variant="outline"
-                size="xs"
-                className="bg-zinc-800/80 text-slate-300 border-zinc-700/80 text-[10px]"
-              >
-                <Users className="h-3 w-3 mr-1 text-ink-400" />
+              <Badge variant="outline" size="xs" className="gap-1">
+                <Users className="h-3 w-3" aria-hidden="true" />
                 {service.team.name}
               </Badge>
             )}
 
             {service.slaTier && (
-              <Badge
-                variant="outline"
-                size="xs"
-                className="bg-zinc-800/80 text-slate-300 border-zinc-700/80 text-[10px]"
-              >
+              <Badge variant="outline" size="xs" className="gap-1">
                 {service.slaTier}
               </Badge>
             )}
 
             {service.region && (
-              <Badge
-                variant="outline"
-                size="xs"
-                className="bg-zinc-800/80 text-slate-300 border-zinc-700/80 text-[10px]"
-              >
-                <Globe className="h-3 w-3 mr-1 text-ink-400" />
+              <Badge variant="outline" size="xs" className="gap-1">
+                <Globe className="h-3 w-3" aria-hidden="true" />
                 {service.region}
               </Badge>
             )}
@@ -1567,12 +1755,8 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
         }
         subtitle={
           <div className="space-y-1">
-            <p className="text-xs text-slate-300 leading-relaxed max-w-3xl">
-              {service.description || 'No description provided for this service.'}
-            </p>
-            <p className="text-[11px] text-ink-400">
-              30-day reliability metrics • Active incident count excludes snoozed alerts
-            </p>
+            <p>{service.description || 'No description yet.'}</p>
+            <p className="text-xs">Reliability figures cover the last 30 days.</p>
           </div>
         }
         stats={[
@@ -1616,7 +1800,11 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
       {/* Tabbed Workspace */}
       <ServiceDetailTabs
         defaultTab={
-          activeTab === 'intelligence' && !intelligenceAccess?.visible ? 'incidents' : activeTab
+          activeTab === 'intelligence' && !intelligenceAccess?.visible
+            ? 'overview'
+            : activeTab === 'automation'
+              ? 'runbooks'
+              : activeTab
         }
         showIntelligenceTab={Boolean(intelligenceAccess?.visible)}
         intelligenceContent={
@@ -1627,13 +1815,8 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
           ) : undefined
         }
         activeIncidentCount={activeIncidentsCount ?? 0}
-        runbooksCount={
-          !loadRunbookView || runbooksLoadErrors.includes('bindings')
-            ? undefined
-            : serviceAutomationRulesResult.status === 'fulfilled'
-              ? serviceAutomationRulesResult.value.total
-              : undefined
-        }
+        runbooksCount={runbookRuleCount}
+        overviewContent={overviewContent}
         settingsBadge={settingsAttentionCount > 0 ? settingsAttentionCount : undefined}
         maintenanceActive={Boolean(activeMaintenance)}
         maintenanceContent={
@@ -1647,18 +1830,19 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
           />
         }
         incidentsContent={incidentsContent}
-        automationContent={
-          hasCapability(actor.role, CAPABILITIES.AUTOMATION_READ) ? (
-            <AutomationShell serviceId={service.id} />
-          ) : undefined
-        }
         runbooksContent={
-          !canReadRunbooks ? (
+          canReadAutomation && activeTab === 'automation' ? (
+            <>
+              {runbooksViewSwitch}
+              <AutomationShell serviceId={service.id} />
+            </>
+          ) : !canReadRunbooks ? (
             <p className="p-4 text-sm text-muted-foreground">
               Runbook access requires additional permission.
             </p>
           ) : (
             <>
+              {runbooksViewSwitch}
               <Suspense fallback={null}>
                 <MissingRunbookSuggestions
                   serviceId={service.id}

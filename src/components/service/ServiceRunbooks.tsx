@@ -314,12 +314,9 @@ export default function ServiceRunbooks({
             <Workflow className="h-4 w-4" aria-hidden />
           </div>
           <div className="min-w-0">
-            <h2 className="text-sm sm:text-base font-bold tracking-tight text-foreground">
-              Service Automations
-            </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground leading-relaxed max-w-2xl">
-              Attach version-controlled runbooks to automatically recover from incidents or provide
-              guided remediation for on-call responders.
+            <h2 className="text-base font-semibold tracking-tight text-foreground">Runbooks</h2>
+            <p className="mt-0.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+              Runbooks that run, or are suggested to responders, when this service has an incident.
             </p>
           </div>
         </div>
