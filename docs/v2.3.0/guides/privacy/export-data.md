@@ -31,7 +31,7 @@ Open **Settings → Privacy Requests**, select the request, and open its export 
 
 ## What OpsKnight does
 
-The artifact is encrypted at rest, tied to one request, expires server-side, and records downloads. Eligible user access and portability requests use the same automation gate. Manual request types and every status-page subscriber request cannot invoke it.
+The artifact is encrypted at rest, tied to one request, expires server-side, and records downloads. A request keeps only one downloadable export: generating a new one expires the earlier artifact and discards its encrypted file. Eligible user access and portability requests use the same automation gate. Manual request types and every status-page subscriber request cannot invoke it.
 
 The artifact is one compressed ZIP file with a manifest, a README and a JSON file per category (profile, identities, memberships, incidents, incident notes, schedules, notifications and audit events). The export is built one category at a time on the server. Notifications and audit events stop at 20,000 records each; the manifest and the file itself then say the export is partial and give the true total. The compressed ZIP may be at most 200 MB: a larger export fails with a size error, the artifact is recorded as failed, and nothing is stored for download.
 
