@@ -4093,7 +4093,7 @@
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/integration/incident-major.test.ts",
     "actions": ["incident.manage"],
-    "routeSha256": "a09e07b81cd57fdd72556b4f064f4e74f45b616a0fd67d51ceb3b2ca8bedf60b",
+    "routeSha256": "51a43da40afbaeb17f9104203185cbde09ed53e719c0df195c68837368fbc6cd",
     "contractSha256": "5affc26562f259ae5dfe8756ed55c7f172b297f0b51a8e07ca1a292e924d822b"
   },
   "standDownMajorIncident": {
@@ -4104,7 +4104,7 @@
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/integration/incident-major.test.ts",
     "actions": ["incident.manage"],
-    "routeSha256": "a09e07b81cd57fdd72556b4f064f4e74f45b616a0fd67d51ceb3b2ca8bedf60b",
+    "routeSha256": "51a43da40afbaeb17f9104203185cbde09ed53e719c0df195c68837368fbc6cd",
     "contractSha256": "bdf434c361183b4f4c950cd110a1aeb0bcc7009e9fca42a886eacff6c831b695"
   },
   "listBusinessServices": {
