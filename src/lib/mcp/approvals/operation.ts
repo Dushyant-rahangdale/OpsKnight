@@ -8,6 +8,7 @@ import { encrypt, decrypt } from '@/lib/encryption';
 import { executeIdempotentOperation } from '@/lib/idempotency';
 import { authorize } from '@/lib/authorization-policy';
 import { authorizationActorFromUser } from '@/lib/authorization-actors';
+import { effectiveAccessSelect } from '@/lib/access/effective';
 import { enforceV2RateLimit } from '@/lib/api-v2/rate-limit';
 import { logAudit } from '@/lib/audit';
 import { MCP_CATALOG, MCP_OPERATION_MAP, isMcpApprovalGated, isMcpExecutable } from '../catalog';
@@ -414,6 +415,8 @@ async function assertOperationReviewer(
       status: true,
       tokenVersion: true,
       teamMemberships: { select: { teamId: true } },
+      // Custom roles and JIT grants count for a reviewer, as they do everywhere else.
+      ...effectiveAccessSelect(),
     },
   });
   requireMcp(
@@ -426,7 +429,12 @@ async function assertOperationReviewer(
   // An administrator may approve their own request; the decision itself demands an explicit
   // confirmation. Anyone else needs a second person.
   const selfReview = actor.id === approval.actorId;
-  requireMcp(!selfReview || actor.role === 'ADMIN', 'MCP_DISTINCT_REVIEWER_REQUIRED', 403);
+  // Self-approval stays with assigned administrators; a temporary ADMIN grant does not unlock it.
+  requireMcp(
+    !selfReview || (actor.role === 'ADMIN' && user.role === 'ADMIN'),
+    'MCP_DISTINCT_REVIEWER_REQUIRED',
+    403
+  );
   // A request made with a personal access token always needs a second person: the token is a
   // long-lived secret that could be used by someone other than its owner.
   if (selfReview) {

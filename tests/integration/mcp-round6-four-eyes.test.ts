@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { randomBytes } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { resetDatabase, testPrisma as db } from '../helpers/test-db';
+import { createTestUser, resetDatabase, testPrisma as db } from '../helpers/test-db';
 import {
   commitApprovedMcpOperation,
   decideMcpOperationReview,
@@ -100,6 +100,25 @@ describe('strict four-eyes ("Require a different reviewer")', () => {
     expect(
       await db.mcpOperationApproval.findUniqueOrThrow({ where: { id: prepared.approvalId } })
     ).toMatchObject({ selfApproved: false });
+  });
+
+  it("counts a reviewer's temporary access grant, not only their base role", async () => {
+    const f = await fixture();
+    const prepared = await prepareMcpOperation(f.ctx(), await f.leadArgs());
+    const jit = await createTestUser({ role: 'USER' });
+    await db.accessGrant.create({
+      data: {
+        userId: jit.id,
+        source: 'ADMIN',
+        role: 'ADMIN',
+        reason: 'Covering the review queue',
+        expiresAt: new Date(Date.now() + 3600_000),
+      },
+    });
+    await f.review(prepared, 'approve', jit);
+    await expect(
+      commitApprovedMcpOperation(f.ctx(), { approvalId: prepared.approvalId })
+    ).resolves.toMatchObject({ status: 'COMMITTED' });
   });
 
   it('applies to a request that was already waiting, and lifting it applies to the next decision', async () => {
