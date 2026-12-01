@@ -110,7 +110,7 @@ export default async function RunbookDetailPage({
     Math.max(1, Math.ceil(runbookMeta._count.bindings / 20))
   );
 
-  const [permissions, user, runbook, serviceCount, topServiceGroups, navigation] =
+  const [permissions, user, runbook, serviceCount, topServiceGroups, navigation, activeTriggerCount] =
     await Promise.all([
       permissionsPromise,
       userPromise,
@@ -169,6 +169,7 @@ export default async function RunbookDetailPage({
         take: 5,
       }),
       getRunbookNavigationSummary(),
+      prisma.serviceAutomationRule.count({ where: { runbookId: id, enabled: true } }),
     ]);
   if (!runbook) notFound();
   const authorizationActor = await actorPromise;
@@ -231,9 +232,18 @@ export default async function RunbookDetailPage({
       })
     : null;
   const source = selectedVersion ?? runbook.draftVersion ?? runbook.publishedVersion;
+  // Without a published version, clone the newest version, not the first one on this history page.
   const nextDraftSource = runbook.draftVersion
     ? null
-    : (runbook.publishedVersion ?? runbook.versions[0] ?? null);
+    : (runbook.publishedVersion ??
+      (versionPage === 1
+        ? runbook.versions[0]
+        : await prisma.runbookVersion.findFirst({
+            where: { runbookId: id },
+            orderBy: { version: 'desc' },
+            select: { id: true },
+          })) ??
+      null);
   const exportHref = `/api/runbooks/${id}/export`;
   const draftExportHref =
     runbook.draftVersion && runbook.publishedVersion
@@ -706,7 +716,7 @@ export default async function RunbookDetailPage({
           {
             label: 'Bound Services',
             value: serviceCount,
-            subtext: `${topServiceGroups.length} active service triggers`,
+            subtext: `${activeTriggerCount} active service ${activeTriggerCount === 1 ? 'trigger' : 'triggers'}`,
             icon: <Server className="h-4 w-4" />,
           },
           {
