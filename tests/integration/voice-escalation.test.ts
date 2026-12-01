@@ -71,6 +71,12 @@ vi.mock('@/lib/app-url', () => ({
 vi.mock('@/lib/incidents/lifecycle', () => ({
   applyIncidentLifecycleCommand: (_tx: unknown, input: unknown) => mocks.executeLifecycle(input),
 }));
+// The per-incident access check (#1130) has its own tests; this flow test drives a permitted responder.
+vi.mock('@/lib/access/user-incident-access', () => ({
+  userMayActOnIncident: vi.fn().mockResolvedValue(true),
+}));
+// The voice audit row is written inside the acknowledgement transaction, which this test fakes.
+vi.mock('@/lib/audit', () => ({ emitAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('@/lib/db-utils', () => ({
   runSerializableTransaction: (fn: (tx: unknown) => unknown) => fn({ tag: 'voice-ack-tx' }),
 }));
