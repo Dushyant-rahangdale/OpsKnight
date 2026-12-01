@@ -22,6 +22,12 @@ export interface AssignIncidentInput {
   expectedAssigneeId?: string | null;
   /** False inside a reopen: REOPEN has just restarted escalation for the new owner itself. */
   rearmEscalation?: boolean;
+  /**
+   * False for system moves that send their own summary (the shift handoff digest): the timeline,
+   * escalation re-arm and war-room membership still happen, but no unassigned notice, assignee
+   * notification or war-room message goes out per incident.
+   */
+  notify?: boolean;
 }
 
 export interface AssignIncidentResult {
@@ -51,6 +57,7 @@ export async function assignIncidentDomainCommand(
   const runner = async (tx: Prisma.TransactionClient): Promise<AssignIncidentResult> => {
     const { incidentId } = input;
     const actorId = input.actor.id ?? null;
+    const notify = input.notify !== false;
     const by = input.actor.name?.trim() ? ` by ${input.actor.name.trim()}` : '';
     // A team assignment clears the user, and the other way round.
     const teamId = input.teamId?.trim() || null;
@@ -213,7 +220,7 @@ export async function assignIncidentDomainCommand(
     }
 
     // The person who was taken off it hears about it in the app; never paged, never the actor.
-    if (incident.assigneeId && incident.assigneeId !== actorId) {
+    if (notify && incident.assigneeId && incident.assigneeId !== actorId) {
       await createInAppNotifications(
         {
           userIds: [incident.assigneeId],
@@ -230,33 +237,39 @@ export async function assignIncidentDomainCommand(
       );
     }
 
+    const announce = (message: string) =>
+      notify ? [{ effect: 'WAR_ROOM_MESSAGE' as const, message }] : [];
     if (teamId) {
-      await enqueueIncidentUpdateSideEffects(
-        tx,
-        incidentId,
-        ['INCIDENT_ASSIGNED_TO_TEAM_NOTIFICATION'],
-        { actorId }
-      );
+      if (notify) {
+        await enqueueIncidentUpdateSideEffects(
+          tx,
+          incidentId,
+          ['INCIDENT_ASSIGNED_TO_TEAM_NOTIFICATION'],
+          { actorId }
+        );
+      }
       await enqueueWarRoomSideEffects(tx, incidentId, [
-        { effect: 'WAR_ROOM_MESSAGE', message: `👥 *Incident assigned to team: ${teamName}*` },
+        ...announce(`👥 *Incident assigned to team: ${teamName}*`),
         { effect: 'WAR_ROOM_INVITE_TEAM', teamId },
         { effect: 'WAR_ROOM_TOPIC' },
       ]);
     } else if (assigneeId) {
-      await enqueueIncidentUpdateSideEffects(
-        tx,
-        incidentId,
-        ['INCIDENT_ASSIGNED_TO_USER_NOTIFICATION'],
-        { actorId }
-      );
+      if (notify) {
+        await enqueueIncidentUpdateSideEffects(
+          tx,
+          incidentId,
+          ['INCIDENT_ASSIGNED_TO_USER_NOTIFICATION'],
+          { actorId }
+        );
+      }
       await enqueueWarRoomSideEffects(tx, incidentId, [
-        { effect: 'WAR_ROOM_MESSAGE', message: `👤 *Incident reassigned to ${assigneeName}*` },
+        ...announce(`👤 *Incident reassigned to ${assigneeName}*`),
         { effect: 'WAR_ROOM_INVITE_USER', userId: assigneeId },
         { effect: 'WAR_ROOM_TOPIC' },
       ]);
     } else {
       await enqueueWarRoomSideEffects(tx, incidentId, [
-        { effect: 'WAR_ROOM_MESSAGE', message: '👤 *Incident unassigned*' },
+        ...announce('👤 *Incident unassigned*'),
         { effect: 'WAR_ROOM_TOPIC' },
       ]);
     }

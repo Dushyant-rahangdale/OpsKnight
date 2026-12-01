@@ -85,6 +85,15 @@ describe('on-call handoff reassignment', () => {
     });
     expect(audits).toHaveLength(1);
     expect(audits[0].entityId).toBe(triggered.id);
+
+    // The digest is the only notice: no per-incident unassigned/assigned ping or war-room post.
+    const { createInAppNotifications } = await import('@/lib/in-app-notifications');
+    expect(
+      vi.mocked(createInAppNotifications).mock.calls.map(([input]) => input.title)
+    ).not.toContain('Incident Unassigned');
+    const jobs = JSON.stringify(await db.backgroundJob.findMany({ select: { payload: true } }));
+    expect(jobs).not.toContain('INCIDENT_ASSIGNED_TO_USER_NOTIFICATION');
+    expect(jobs).not.toContain('Incident reassigned to');
   });
 
   it('leaves the incident with its owner, and no event, when the audit write fails', async () => {

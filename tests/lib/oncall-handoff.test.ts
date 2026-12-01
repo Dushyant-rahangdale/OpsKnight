@@ -185,6 +185,7 @@ describe('oncall-handoff', () => {
           assigneeId: 'user-b',
           expectedAssigneeId: 'user-a',
           actor: { name: 'Shift rotation ("Devops Schedule")' },
+          notify: false,
         },
         expect.anything()
       );

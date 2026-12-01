@@ -264,6 +264,8 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
                     assigneeId: incoming.userId,
                     expectedAssigneeId: outgoingUserId,
                     actor: { name: `Shift rotation ("${incoming.schedule.name}")` },
+                    // The handoff digest below tells both people; no per-incident pings.
+                    notify: false,
                   },
                   tx
                 );

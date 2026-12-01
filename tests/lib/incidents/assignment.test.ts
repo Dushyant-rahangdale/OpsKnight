@@ -337,4 +337,32 @@ describe('assignIncidentDomainCommand', () => {
     );
     expect(mocks.createInAppNotifications).toHaveBeenCalledTimes(1);
   });
+
+  it('notify: false still moves, re-arms and logs, but sends no per-incident notice or message', async () => {
+    const tx = makeTx(incidentRow({ escalationStatus: 'ESCALATING', currentEscalationStep: 0 }));
+    const result = await assignIncidentDomainCommand(
+      {
+        incidentId: 'inc-1',
+        assigneeId: 'user-b',
+        actor: { name: 'Shift rotation' },
+        notify: false,
+      },
+      tx as never
+    );
+    expect(result.changed).toBe(true);
+    expect(tx.incident.update.mock.calls[0][0].data).toMatchObject({
+      assigneeId: 'user-b',
+      escalationGeneration: { increment: 1 },
+    });
+    expect(tx.incidentEvent.create.mock.calls[0][0].data.message).toBe(
+      'Reassigned from Alice to Bob by Shift rotation'
+    );
+    expect(mocks.resumeEscalationExecution).toHaveBeenCalled();
+    expect(mocks.createInAppNotifications).not.toHaveBeenCalled();
+    expect(mocks.enqueueIncidentUpdateSideEffects).not.toHaveBeenCalled();
+    expect(mocks.enqueueWarRoomSideEffects).toHaveBeenCalledWith(tx, 'inc-1', [
+      { effect: 'WAR_ROOM_INVITE_USER', userId: 'user-b' },
+      { effect: 'WAR_ROOM_TOPIC' },
+    ]);
+  });
 });
