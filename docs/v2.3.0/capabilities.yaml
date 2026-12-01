@@ -135,11 +135,18 @@ capabilities:
         tests/lib/notifications/rules.test.ts,
         tests/integration/notification-rules-database.test.ts,
         tests/unit/api-v2-notification-rules.test.ts,
+        tests/lib/notifications/subscriptions.test.ts,
+        tests/lib/notifications/remote-actions.test.ts,
+        tests/api/notification-remote-action-routes.test.ts,
+        tests/integration/incident-subscriptions-database.test.ts,
+        tests/unit/api-v2-incident-subscriptions.test.ts,
       ]
     sources:
       [
         src/lib/user-notifications.ts,
         src/lib/notifications/rules.ts,
+        src/lib/notifications/subscriptions.ts,
+        src/lib/notifications/remote-actions.ts,
         src/lib/notification-providers.ts,
         src/lib/notification-control-plane.ts,
         src/lib/notification-delivery.ts,

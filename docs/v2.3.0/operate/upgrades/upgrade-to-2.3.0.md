@@ -76,7 +76,21 @@ general [upgrade runbook](./upgrade), and keep the [rollback runbook](./rollback
   `20261212100000_user_notification_rules` only adds the `UserNotificationRule` table. New API
   operations: `GET`/`PUT /api/v2/users/me/notification-rules`. See
   [Configure responder notification preferences](../../guides/notifications/user-preferences.md#set-your-notification-rules).
-
+- **Incident subscriptions.** Responders can follow services ("tell me when a high-urgency
+  incident on Payments is triggered or resolved") and pick the channels for updates on incidents
+  they are involved in. Subscriptions are in-app plus optional email, push or Slack DM; they never
+  page. Nothing changes for anyone who has not set them. The migration
+  `20261213100000_user_incident_subscriptions` only adds the `UserIncidentSubscription` table. New
+  API operations: `GET`/`PUT /api/v2/users/me/incident-subscriptions` and
+  `GET /api/v2/users/me/notifications` (your own notification log). See
+  [Subscribe to incident events](../../guides/notifications/user-preferences.md#subscribe-to-incident-events).
+- **Acknowledge from SMS and email.** SMS pages sent through Twilio now end with
+  `Reply 4 <code> to ack, 6 <code> to resolve`, and page emails carry one-time Acknowledge and
+  Resolve links (one-hour expiry, confirmation page). To accept SMS replies, set the Twilio number's
+  **A message comes in** webhook to `/api/webhooks/notifications/twilio/sms`. Voice acknowledgement
+  now also checks that the callee may still act on the incident and writes an
+  `incident.acknowledged` audit entry. See
+  [Acknowledge from anywhere](../../guides/notifications/user-preferences.md#acknowledge-from-anywhere).
 ## Behaviour changes to prepare for
 
 ### Database TLS now verifies certificates

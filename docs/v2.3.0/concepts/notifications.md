@@ -43,6 +43,19 @@ escalation is re-run or the incident is reassigned away, and a step that can
 never arrive sends the next one at once. See
 [Set your notification rules](../guides/notifications/user-preferences.md#set-your-notification-rules).
 
+## Event subscriptions and remote acknowledgement
+
+Paging is only one kind of notification. Event subscriptions add non-paging
+notices: following a service's incidents, or choosing the channels for updates
+on incidents a responder is involved in. They are in-app plus optional email,
+push or Slack DM, respect quiet hours, re-check incident visibility at send time
+and are capped per event. A page can be answered from where it arrived (push
+button, SMS reply, call key press, email link); each path runs the same
+lifecycle command as the incident page with a status fence, per-incident
+authorization, a single audit entry and replay protection. See
+[Subscribe to incident events](../guides/notifications/user-preferences.md#subscribe-to-incident-events)
+and [Acknowledge from anywhere](../guides/notifications/user-preferences.md#acknowledge-from-anywhere).
+
 ## Bundled and rolled-up pages
 
 Each user can turn on **Bundle low-urgency pages** (off by default) from the

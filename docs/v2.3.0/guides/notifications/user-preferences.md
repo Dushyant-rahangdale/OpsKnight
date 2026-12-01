@@ -19,6 +19,10 @@ verification:
       src/lib/notifications/alerts-contact.ts,
       src/lib/notifications/rules.ts,
       src/lib/escalation/notification-intents.ts,
+      src/lib/notifications/subscriptions.ts,
+      src/lib/notifications/remote-actions.ts,
+      src/app/api/webhooks/notifications/twilio/sms/route.ts,
+      src/app/api/notifications/action/route.ts,
     ]
 ---
 
@@ -90,6 +94,80 @@ API clients and the MCP server can read and replace your own rules with
 `notification-preferences:write` scope, an `If-Match` revision and an
 `Idempotency-Key`. Each change is recorded in the audit log as
 `user.notification_rules.updated`.
+
+## Subscribe to incident events
+
+Subscriptions keep you informed without paging you. They never call or text
+you and never take part in escalation. You always get an in-app notification;
+you can add **Email**, **Push** or **Slack DM** copies. Quiet hours hold back the
+push copy whatever the incident urgency (email and Slack DMs are not held,
+the same rule as for low-urgency pages).
+
+On the **Notifications** tab, find **Incident subscriptions**:
+
+- **Incidents I am involved in** covers incidents assigned to you, that paged
+  you or that you watch. Tick **Choose channels myself**, pick the events
+  (**Acknowledged**, **Resolved**, **Reopened**) and the extra channels. An event
+  you leave unticked arrives in the app only. With the box unticked, nothing
+  changes: these updates use every enabled channel, as in earlier releases.
+- **Services I follow** tells you about incidents on a service you are not
+  paged for. Select **Follow a service**, then pick the events (**Triggered**,
+  **Acknowledged**, **Resolved**, **Reopened**) and, optionally, urgencies (none
+  ticked means every urgency). You can follow up to 20 services, and only
+  services you can see.
+
+Select **Save subscriptions**. Each change is audited as
+`user.incident_subscriptions.updated`.
+
+What to expect:
+
+- People already paged for a new incident do not get a second "triggered"
+  notice, and people who already got a lifecycle update are not notified twice.
+- A subscriber who can no longer see the incident is skipped.
+- At most 100 subscribers are notified per incident event; a busier service
+  logs `subscriptions.fanout_capped`.
+
+API clients and MCP use `GET` and `PUT /api/v2/users/me/incident-subscriptions`
+(MCP tools `my_incident_subscriptions` and `my_incident_subscriptions_update`).
+Updates need the `notification-preferences:write` scope, `If-Match` and an
+`Idempotency-Key`.
+
+## Acknowledge from anywhere
+
+You can acknowledge, and in most cases resolve, a page without opening
+OpsKnight. Every route runs the same acknowledgement or resolution as the
+incident page, checks that you may still act on that incident, refuses a stale
+action when the incident has already moved, records the action once in the
+timeline and audit log, and ignores a repeated reply or click.
+
+| Where | How | Can resolve |
+| --- | --- | --- |
+| Push notification | **Acknowledge** button on the notification | No |
+| SMS (Twilio) | Reply `4` to acknowledge or `6` to resolve, optionally with the 4-digit code printed in the page (`4 1234`) | Yes |
+| Phone call | Press `1` during the call | No |
+| Email | **Acknowledge** or **Resolve** link under the main button | Yes |
+
+- **SMS:** without a code, the reply acts on the newest page sent to your
+  number in the last 24 hours. Add the code when several pages are open. Your
+  phone number on your profile must match the number you reply from. The
+  administrator must point the Twilio number's **A message comes in** webhook
+  to `https://<your-host>/api/webhooks/notifications/twilio/sms` (HTTP POST);
+  OpsKnight rejects requests without a valid Twilio signature. Pages sent
+  through Amazon SNS have no reply instructions.
+- **Email:** the link opens a confirmation page and only the button on that page
+  changes the incident, so mail scanners that open links do nothing. Each link
+  works once and expires after one hour.
+- Resolving from SMS or email is refused when the service requires custom
+  fields on resolution; the reply tells you to resolve it in OpsKnight.
+
+## See what was sent to you
+
+**Settings → Notifications → History** lists every notification sent to you:
+channel, delivered or failed, the error and the incident. Add
+`?incidentId=<id>` to the address to see one incident. API clients and MCP read
+the same log, newest first and paged, with
+`GET /api/v2/users/me/notifications` (MCP tool `my_notifications`); it includes
+the latest provider attempt and error code but not message bodies or addresses.
 
 ## Make sure pages wake you up
 
