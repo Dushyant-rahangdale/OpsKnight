@@ -166,7 +166,7 @@ export function transformGitHubToEvent(payload: GitHubEvent): {
         event_action: 'trigger',
         dedup_key: workflowDedupKey,
         payload: {
-          summary: `Workflow failed: ${workflow.name}`,
+          summary: `Workflow ${workflow.conclusion === 'failure' ? 'failed' : workflow.conclusion === 'timed_out' ? 'timed out' : 'cancelled'}: ${workflow.name}`,
           source: `GitHub${payload.repository ? ` - ${payload.repository.full_name}` : ''}`,
           severity: 'critical',
           custom_details: {

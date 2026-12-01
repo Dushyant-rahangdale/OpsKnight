@@ -121,7 +121,7 @@ export default function SquireEmptyState({
       )}
       {dailyQuote && (
         <figure className="rounded-xl border border-status-ok/25 bg-status-ok/5 px-3 py-2.5">
-          <div className="mb-1 flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-status-ok">
+          <div className="mb-1 flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-status-ok-deep dark:text-status-ok-soft">
             <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span>Today&apos;s spark</span>
           </div>

@@ -149,7 +149,7 @@ async function main() {
   await node('prisma-generate', 'node_modules/prisma/build/index.js', ['generate']);
   await node('migrate', 'node_modules/prisma/build/index.js', ['migrate', 'deploy']);
   if (!browserOnly) {
-    await node('typecheck', 'node_modules/typescript/bin/tsc', ['--noEmit']);
+    await node('typecheck', 'node_modules/@typescript/native/bin/tsc', ['--noEmit']);
     await node('mcp-unit', 'node_modules/vitest/vitest.mjs', [
       'run',
       '--no-file-parallelism',

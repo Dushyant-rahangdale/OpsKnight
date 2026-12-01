@@ -613,7 +613,7 @@ export async function buildStatusPageSnapshot(
             statusOverride: activeStatusOverride(mapping, now),
             showMembers: mapping.showMembers,
             description: page.showServiceDescriptions
-              ? mapping.businessService.statusPageSummary || mapping.businessService.description
+              ? mapping.businessService.statusPageSummary
               : null,
             memberServiceIds: mapping.businessService.members
               .map(member => member.serviceId)

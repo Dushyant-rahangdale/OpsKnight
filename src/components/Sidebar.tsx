@@ -836,6 +836,7 @@ export default function Sidebar({
               </Link>
               <Link
                 href="/auth/signout"
+                prefetch={false}
                 className="flex items-center justify-center h-7 rounded-md hover:bg-rose-500/20 text-ink-400 hover:text-rose-400 transition-colors"
                 title="Sign Out"
                 aria-label="Sign Out"
@@ -872,6 +873,7 @@ export default function Sidebar({
                 <TooltipTrigger asChild>
                   <Link
                     href="/auth/signout"
+                    prefetch={false}
                     className="flex items-center justify-center h-8 w-8 rounded-md hover:bg-rose-500/20 text-ink-400 hover:text-rose-400 transition-colors"
                     aria-label="Sign Out"
                   >

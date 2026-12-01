@@ -1,7 +1,12 @@
 import { z } from 'zod/v3';
 import { defineV2Route } from '@/lib/api-v2/endpoint';
 import { AUTHORIZATION_ACTIONS } from '@/lib/authorization-policy';
-import { businessServiceDto, BusinessServiceInputSchema } from '@/lib/business-services/commands';
+import {
+  businessServiceDto,
+  BusinessServiceInputSchema,
+  serviceIdsOf,
+} from '@/lib/business-services/commands';
+import { readableServiceIds } from '@/lib/business-services/stats';
 import { createBusinessServiceFromTemplate } from '@/lib/business-services/templates';
 
 /** Creates a business service from the template's defaults; the body can override any field. */
@@ -18,6 +23,15 @@ export const POST = defineV2Route({
       { actor, source: 'API' },
       tx
     );
-    return { status: 201, data: businessServiceDto(created, undefined, undefined, true) };
+    return {
+      status: 201,
+      data: businessServiceDto(
+        created,
+        undefined,
+        undefined,
+        true,
+        await readableServiceIds(actor, serviceIdsOf([created], []))
+      ),
+    };
   },
 });

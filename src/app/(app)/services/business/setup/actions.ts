@@ -6,6 +6,7 @@ import { AppError } from '@/lib/errors';
 import { getCurrentAuthorizationActor } from '@/lib/rbac';
 import { serviceReadWhere } from '@/lib/authorization-filters';
 import prisma from '@/lib/prisma';
+import { assertCanManageBusinessServices } from '@/lib/business-services/commands';
 import {
   createBusinessServiceFromSetup,
   loadMemberSuggestions,
@@ -30,6 +31,7 @@ export async function suggestMembersAction(
   const ids = z.array(z.string().min(1).max(100)).max(200).safeParse(selectedIds);
   if (!ids.success || !ids.data.length) return [];
   const actor = await getCurrentAuthorizationActor();
+  assertCanManageBusinessServices(actor);
   const visible = await prisma.service.findMany({
     where: serviceReadWhere(actor),
     select: { id: true, name: true },

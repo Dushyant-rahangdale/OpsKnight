@@ -49,6 +49,7 @@ export default function ListFilterBar({
   search,
   defaults = {},
   preserve = {},
+  compact = false,
 }: {
   basePath: string;
   label: string;
@@ -61,6 +62,11 @@ export default function ListFilterBar({
   defaults?: Readonly<Record<string, string>>;
   /** URL params that are not filters but must survive a filter change, e.g. the sort. */
   preserve?: Readonly<Record<string, string>>;
+  /**
+   * One row with no title, description or Apply button: a change navigates at once and Enter in the
+   * search box submits, so the form still works without JavaScript for the search.
+   */
+  compact?: boolean;
 }) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
@@ -114,8 +120,8 @@ export default function ListFilterBar({
         />
       )}
       <FilterBar
-        title={label}
-        description={description}
+        title={compact ? undefined : label}
+        description={compact ? undefined : description}
         chips={
           chips && (
             <>
@@ -191,14 +197,16 @@ export default function ListFilterBar({
                 </Link>
               </Button>
             )}
-            <Button
-              type="submit"
-              variant="outline"
-              size="sm"
-              className={cn('h-11 sm:h-9', pending && 'opacity-70')}
-            >
-              Apply
-            </Button>
+            {!compact && (
+              <Button
+                type="submit"
+                variant="outline"
+                size="sm"
+                className={cn('h-11 sm:h-9', pending && 'opacity-70')}
+              >
+                Apply
+              </Button>
+            )}
           </>
         }
       />

@@ -96,7 +96,7 @@ ARG SKIP_BUILD_TYPECHECK=false
 ARG BUILD_TYPECHECK_MAX_OLD_SPACE_SIZE=10240
 RUN if [ "$SKIP_BUILD_TYPECHECK" != "true" ]; then \
       NODE_OPTIONS="--max-old-space-size=${BUILD_TYPECHECK_MAX_OLD_SPACE_SIZE}" \
-        node node_modules/typescript/lib/tsc.js --noEmit --incremental false; \
+        ./node_modules/.bin/tsc6 --noEmit --incremental false; \
     fi
 ENV SKIP_BUILD_TYPECHECK=true
 RUN npm run build
