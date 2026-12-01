@@ -7,6 +7,7 @@ import { notify } from '@/lib/toast';
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/action-items',
 }));
 
 vi.mock('@/contexts/TimezoneContext', () => ({
@@ -79,6 +80,13 @@ describe('ActionItemsBoard directory', () => {
     expect(within(row).getByLabelText('Overdue')).toBeInTheDocument();
     // Managers change status inline.
     expect(within(row).getByLabelText('Status of Overdue task')).toBeInTheDocument();
+  });
+
+  it('says the CSV export covers only this page when there are more pages', () => {
+    renderBoard({
+      pagination: { currentPage: 1, totalPages: 3, totalItems: 250, itemsPerPage: 100 },
+    });
+    expect(screen.getByRole('button', { name: /export this page/i })).toBeInTheDocument();
   });
 
   it('read-only viewers see a status badge instead of the inline select', () => {

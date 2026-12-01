@@ -1017,7 +1017,10 @@ export default function ActionItemsBoard({
               className="h-9 gap-1.5 text-xs shadow-xs hover:bg-ink-100"
             >
               <Download className="h-3.5 w-3.5 text-muted-foreground" />
-              <span>Export CSV</span>
+              {/* The export holds the loaded page only; say so when there are more pages. */}
+              <span>
+                {pagination && pagination.totalPages > 1 ? 'Export this page (CSV)' : 'Export CSV'}
+              </span>
             </Button>
           </div>
         }
