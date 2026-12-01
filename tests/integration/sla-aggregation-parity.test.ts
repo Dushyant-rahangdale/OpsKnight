@@ -61,6 +61,35 @@ describeIfRealDB('SLA aggregation threshold parity', { timeout: 60_000 }, () => 
     expect(Math.max(...buckets.map(point => point.count))).toBeLessThanOrEqual(perDay * 2);
   });
 
+  it('keeps incidents from the oldest partial day of the window in the trend', async () => {
+    const service = await testPrisma.service.create({
+      data: { name: `Trend edge ${crypto.randomUUID()}` },
+    });
+    const dayMs = 24 * 60 * 60_000;
+    const now = Date.now();
+    const start = new Date(now - 7 * dayMs);
+    await testPrisma.incident.create({
+      data: {
+        title: 'First hours of the window',
+        serviceId: service.id,
+        status: 'RESOLVED',
+        priority: 'P3',
+        createdAt: new Date(start.getTime() + 30 * 60_000),
+        resolvedAt: new Date(start.getTime() + 40 * 60_000),
+      },
+    });
+
+    const metrics = await calculateSLAMetrics({
+      serviceId: service.id,
+      startDate: start,
+      endDate: new Date(now),
+      userTimeZone: 'UTC',
+    });
+
+    expect(metrics.totalIncidents).toBe(1);
+    expect((metrics.trendSeries ?? []).reduce((sum, point) => sum + point.count, 0)).toBe(1);
+  });
+
   it('buckets escalation and SLA compliance from the whole window, not the sampled rows', async () => {
     const service = await testPrisma.service.create({
       data: { name: `Trend rates ${crypto.randomUUID()}` },

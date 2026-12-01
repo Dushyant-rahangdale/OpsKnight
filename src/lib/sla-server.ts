@@ -1780,17 +1780,21 @@ export async function calculateSLAMetrics(filters: SLAMetricsFilter = {}): Promi
 
   // Charts: Daily Trends - FIX: Use userTimeZone for bucketing
   const useHourlyTrend = actualWindowDays === 1;
-  const trendLength = useHourlyTrend ? 24 : actualWindowDays;
 
   const trendPoints = new Map<string, Date>();
-  for (let cursor = finalStart.getTime(); cursor <= finalEnd.getTime(); cursor += 60 * 60 * 1000) {
-    const point = new Date(cursor);
+  const addTrendPoint = (point: Date) => {
     const key = useHourlyTrend
       ? toHourKeyInTimeZone(point, userTimeZone)
       : toDateKeyInTimeZone(point, userTimeZone);
     if (!trendPoints.has(key)) trendPoints.set(key, point);
+  };
+  // The window is [start, end): hourly steps from start, plus the bucket holding its last instant.
+  for (let cursor = finalStart.getTime(); cursor < finalEnd.getTime(); cursor += 60 * 60 * 1000) {
+    addTrendPoint(new Date(cursor));
   }
-  const trendSeries = [...trendPoints.entries()].slice(-trendLength).map(([key, point]) => {
+  if (finalEnd > finalStart) addTrendPoint(new Date(finalEnd.getTime() - 1));
+  // Every bucket the window touches, so the oldest partial day or hour is charted, not dropped.
+  const trendSeries = [...trendPoints.entries()].map(([key, point]) => {
     return {
       date: point,
       key,
@@ -2981,7 +2985,10 @@ export async function calculateMultiServiceAvailability(
   startDate: Date,
   endDate: Date = new Date(),
   options: UptimeOptions = {},
-  db?: Pick<import('@prisma/client').PrismaClient, 'incident' | 'service' | 'maintenanceWindowService'>
+  db?: Pick<
+    import('@prisma/client').PrismaClient,
+    'incident' | 'service' | 'maintenanceWindowService'
+  >
 ): Promise<Record<string, UptimeResult>> {
   const { default: prisma } = await import('./prisma');
   const reader = db ?? prisma;
@@ -3078,7 +3085,10 @@ export async function calculateMultiServiceUptime(
   startDate: Date,
   endDate: Date = new Date(),
   options: UptimeOptions = {},
-  db?: Pick<import('@prisma/client').PrismaClient, 'incident' | 'service' | 'maintenanceWindowService'>
+  db?: Pick<
+    import('@prisma/client').PrismaClient,
+    'incident' | 'service' | 'maintenanceWindowService'
+  >
 ): Promise<Record<string, number>> {
   const availability = await calculateMultiServiceAvailability(
     serviceIds,
