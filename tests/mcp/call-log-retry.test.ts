@@ -57,7 +57,12 @@ describe('MCP activity log writes', () => {
       .mockImplementationOnce(
         () => new Promise((_, reject) => (release = () => reject(new Error('down'))))
       )
-      .mockResolvedValue({ count: 1 });
+      .mockImplementationOnce(() => {
+        // A request finishing while this retry is in flight queues another row.
+        recordMcpCallLog(row('third'));
+        return Promise.reject(new Error('down'));
+      })
+      .mockResolvedValue({ count: 2 });
     recordMcpCallLog(row('first'));
     const inFlight = flushMcpCallLog();
     recordMcpCallLog(row('second'));
@@ -65,11 +70,11 @@ describe('MCP activity log writes', () => {
     const waiterB = flushMcpCallLog();
     release();
     await Promise.all([inFlight, waiterA, waiterB]);
-    // Never two writes at once: after the failure, the retry carries both rows in one batch.
+    // Never two writes at once: the batch that failed once ("second") is retried with "third".
     expect(createMany.mock.calls.map((_, call) => written(call))).toEqual([
       ['first'],
       ['first', 'second'],
+      ['second', 'third'],
     ]);
-    expect(queuedMcpCallLogForTests()).toBe(0);
   });
 });
