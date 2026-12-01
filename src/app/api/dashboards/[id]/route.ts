@@ -137,7 +137,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       );
     }
 
-    const body = await request.json();
+    const body: unknown = await request.json().catch(() => undefined);
     const parseResult = UpdateDashboardSchema.safeParse(body);
     if (!parseResult.success) {
       return NextResponse.json(

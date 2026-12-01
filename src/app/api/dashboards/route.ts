@@ -132,7 +132,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    const body = await request.json();
+    const body: unknown = await request.json().catch(() => undefined);
     const parseResult = CreateDashboardSchema.safeParse(body);
     if (!parseResult.success) {
       return NextResponse.json(

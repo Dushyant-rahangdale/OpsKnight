@@ -193,6 +193,11 @@ describe('Dashboards API CRUD Contract', () => {
       expect(body.error).toContain('Invalid dashboard configuration');
     });
 
+    it('answers 400, not 500, to a malformed JSON body', async () => {
+      const req = new NextRequest('http://localhost/api/dashboards', { method: 'POST', body: '{oops' });
+      expect((await createDashboard(req)).status).toBe(400);
+    });
+
     it('creates a dashboard with widgets and sourceTemplate provenance', async () => {
       mocks.prisma.dashboard.create.mockResolvedValue({
         id: 'new-dash',
@@ -392,6 +397,13 @@ describe('Dashboards API CRUD Contract', () => {
       const res = await updateDashboard(req, { params: Promise.resolve({ id: 'd-1' }) });
       expect(res.status).toBe(400);
       expect(mocks.prisma.dashboard.update).not.toHaveBeenCalled();
+    });
+
+    it('answers 400, not 500, to a malformed JSON body', async () => {
+      mocks.prisma.dashboard.findUnique.mockResolvedValue({ id: 'd-1', userId: 'user-1', visibility: 'PRIVATE' });
+      const req = new NextRequest('http://localhost/api/dashboards/d-1', { method: 'PUT', body: '{oops' });
+      const res = await updateDashboard(req, { params: Promise.resolve({ id: 'd-1' }) });
+      expect(res.status).toBe(400);
     });
 
     it('rejects PUT from non-owner with 403', async () => {
