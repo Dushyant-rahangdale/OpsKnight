@@ -559,7 +559,11 @@ test.describe.serial('intelligence responder workflows', () => {
     page,
   }) => {
     await page.goto('/shortcuts');
-    await expect(page.getByText('Open or close insights on an incident')).toBeVisible();
+    await expect(
+      page
+        .locator('#main-content')
+        .getByText('Open or close insights on an incident', { exact: true })
+    ).toBeVisible();
   });
 
   test('the assistant answers about one insight in basic mode', async ({ page }) => {
@@ -702,14 +706,18 @@ test.describe.serial('intelligence responder workflows', () => {
     expect(JSON.parse(sent[0])).toMatchObject({ message: 'what is on fire?', incidentId });
 
     await page.goto('/shortcuts');
-    await expect(page.getByText('Open or close Squire')).toBeVisible();
+    await expect(
+      page.locator('#main-content').getByText('Open or close Squire', { exact: true })
+    ).toBeVisible();
   });
 
   test('the assistant dialog is modal: Tab stays inside, the shortcut restores focus, and AI-off is explained', async ({
     page,
   }) => {
     await page.goto('/shortcuts');
-    await expect(page.getByText('Open or close Squire')).toBeVisible();
+    await expect(
+      page.locator('#main-content').getByText('Open or close Squire', { exact: true })
+    ).toBeVisible();
     await assistantReady(page);
     const origin = page.getByRole('searchbox', { name: 'Filter shortcuts' });
     await origin.focus();
@@ -724,7 +732,7 @@ test.describe.serial('intelligence responder workflows', () => {
     await expect(notice).toHaveAttribute('data-state', 'disabled');
     await expect(notice.getByRole('link', { name: 'Turn on AI' })).toHaveAttribute(
       'href',
-      '/settings/intelligence/ai'
+      '/settings/intelligence/setup'
     );
 
     // However far Tab and Shift+Tab go, focus never leaves the dialog.

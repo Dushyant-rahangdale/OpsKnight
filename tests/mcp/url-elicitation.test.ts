@@ -160,7 +160,11 @@ describe('D6: URL elicitation for a self-approving administrator', () => {
   it('refuses tampered, foreign and expired state with -32602', async () => {
     receipt();
     const state = (await prepare()).result.requestState as string;
-    const tampered = await prepare({ extra: { requestState: `${state.slice(0, -2)}xx` } });
+    const signatureStart = state.lastIndexOf('.') + 1;
+    const replacement = state.charAt(signatureStart) === 'A' ? 'B' : 'A';
+    const invalidState =
+      state.slice(0, signatureStart) + replacement + state.slice(signatureStart + 1);
+    const tampered = await prepare({ extra: { requestState: invalidState } });
     expect(tampered.error.code).toBe(-32602);
     const foreignGrant = await prepare({ grantId: 'grant_2', extra: { requestState: state } });
     expect(foreignGrant.error.code).toBe(-32602);
