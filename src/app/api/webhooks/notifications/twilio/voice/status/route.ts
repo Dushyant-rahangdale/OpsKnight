@@ -171,7 +171,7 @@ async function processStatusCallback(
           await tx.incidentEvent.create({
             data: {
               incidentId: notification.incidentId,
-              type: 'STATUS_CHANGE',
+              // A delivery note, not an incident status change (it also fires for voicemail pickups).
               message: `Voice call connected to ${notification.user?.name || 'responder'}`,
             },
           });
