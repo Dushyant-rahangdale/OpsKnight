@@ -299,6 +299,10 @@ export async function GET(req: NextRequest) {
                         { teamMemberships: { some: { teamId: { in: teamIds } } } },
                       ],
                     },
+                // Disabled and invited accounts are only for those who administer users.
+                hasCapability(currentUser.role, CAPABILITIES.ADMIN_MANAGE)
+                  ? {}
+                  : { status: 'ACTIVE' },
                 everyWord(word => [{ name: has(word) }, { email: has(word) }]),
               ],
             },
@@ -309,6 +313,7 @@ export async function GET(req: NextRequest) {
               name: true,
               email: true,
               role: true,
+              status: true,
               avatarUrl: true,
             },
           })
@@ -521,7 +526,9 @@ export async function GET(req: NextRequest) {
         type: 'user' as const,
         id: u.id,
         title: u.name || u.email,
-        subtitle: u.email || `${u.role || 'User'}`,
+        subtitle: `${u.email || u.role || 'User'}${
+          u.status === 'ACTIVE' ? '' : ` · ${u.status === 'DISABLED' ? 'Disabled' : 'Invited'}`
+        }`,
         href: `/users?highlight=${u.id}`,
         priority: 6,
         avatarUrl: u.avatarUrl,
