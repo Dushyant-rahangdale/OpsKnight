@@ -277,9 +277,9 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
       _count: {
         select: {
           integrations: true,
-          slackDestinations: true,
-          microsoftTeamsDestinations: true,
-          webhookIntegrations: true,
+          slackDestinations: { where: { enabled: true } },
+          microsoftTeamsDestinations: { where: { enabled: true } },
+          webhookIntegrations: { where: { enabled: true } },
         },
       },
     },
@@ -1392,6 +1392,8 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
       case 'integrations':
         return integrationsContent;
       case 'webhooks':
+        // Webhook URLs embed secrets (Slack/Discord tokens), so only managers see them.
+        if (!canManageService) return managersOnly('Outbound webhooks', 'outbound webhooks');
         return (
           <ServiceOutboundWebhooks
             serviceId={id}
