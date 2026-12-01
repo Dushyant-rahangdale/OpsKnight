@@ -62,7 +62,9 @@ describeIfRealDB('recurring maintenance schedules', { timeout: 120000 }, () => {
 
   it('creates the next two occurrences at once; the scheduler fills 14 days idempotently', async () => {
     const service = await createTestService('Sched Idempotent');
+    // Midday UTC, so the 03:00-05:00 window is never in progress (that case holds the remainder instead).
     const now = new Date();
+    now.setUTCHours(12, 0, 0, 0);
     const schedule = await createMaintenanceSchedule(
       {
         title: 'Weekly patching',
