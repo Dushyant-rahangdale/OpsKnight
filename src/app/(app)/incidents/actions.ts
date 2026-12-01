@@ -230,8 +230,8 @@ export async function reassignIncident(
   incidentId: string,
   assigneeId: string,
   teamId?: string,
-  /** The assignee the caller last saw (null = unassigned); omit to skip the conflict check. */
-  expectedAssigneeId?: string | null
+  /** The owner the caller last saw (nulls = unassigned); omit to skip the conflict check. */
+  expectedOwner?: { assigneeId: string | null; teamId: string | null }
 ) {
   const actor = await assertCanReassignIncident(incidentId);
 
@@ -239,7 +239,9 @@ export async function reassignIncident(
     incidentId,
     assigneeId,
     teamId,
-    ...(expectedAssigneeId !== undefined ? { expectedAssigneeId } : {}),
+    ...(expectedOwner
+      ? { expectedAssigneeId: expectedOwner.assigneeId, expectedTeamId: expectedOwner.teamId }
+      : {}),
     actor: { id: actor.id, name: actor.name ?? undefined },
   });
   if (result.changed)
@@ -264,10 +266,10 @@ export async function reassignIncidentFromPicker(
   incidentId: string,
   assigneeId: string,
   teamId: string,
-  expectedAssigneeId: string | null
+  expectedOwner: { assigneeId: string | null; teamId: string | null }
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
-    await reassignIncident(incidentId, assigneeId, teamId, expectedAssigneeId);
+    await reassignIncident(incidentId, assigneeId, teamId, expectedOwner);
     return { ok: true };
   } catch (error) {
     return { ok: false, error: toPublicAppError(error).message };

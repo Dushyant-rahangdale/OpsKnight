@@ -230,6 +230,41 @@ describe('assignIncidentDomainCommand', () => {
     expect(result.changed).toBe(true);
   });
 
+  it('conflicts when the team changed although the assignee still matches (both unassigned)', async () => {
+    // The picker opened while nobody owned the incident; another operator then gave it to a team.
+    const teamOwned = makeTx(
+      incidentRow({ assigneeId: null, assignee: null, teamId: 'team-x', team: { name: 'X' } })
+    );
+    await expect(
+      assignIncidentDomainCommand(
+        {
+          incidentId: 'inc-1',
+          assigneeId: 'user-b',
+          expectedAssigneeId: null,
+          expectedTeamId: null,
+          actor,
+        },
+        teamOwned as never
+      )
+    ).rejects.toMatchObject({ code: 'INCIDENT_STATE_CONFLICT' });
+    expect(teamOwned.incident.update).not.toHaveBeenCalled();
+
+    const seenTeam = makeTx(
+      incidentRow({ assigneeId: null, assignee: null, teamId: 'team-x', team: { name: 'X' } })
+    );
+    const result = await assignIncidentDomainCommand(
+      {
+        incidentId: 'inc-1',
+        assigneeId: 'user-b',
+        expectedAssigneeId: null,
+        expectedTeamId: 'team-x',
+        actor,
+      },
+      seenTeam as never
+    );
+    expect(result.changed).toBe(true);
+  });
+
   it('re-arms an ESCALATING open incident: new generation, same step, at least that step delay', async () => {
     const before = Date.now();
     const tx = makeTx(

@@ -962,7 +962,13 @@ function buildBaseSpec(): Record<string, unknown> {
                       type: 'string',
                       nullable: true,
                       description:
-                        'Assign only if this is still the assignee (null = unassigned); otherwise 409.',
+                        'Compare-and-set on the owner: with this or expectedTeamId, assign only if the assignee and team still match (null or absent = none); otherwise 409.',
+                    },
+                    expectedTeamId: {
+                      type: 'string',
+                      nullable: true,
+                      description:
+                        'The team the caller last saw owning the incident (null or absent = none); see expectedAssigneeId.',
                     },
                   },
                 },

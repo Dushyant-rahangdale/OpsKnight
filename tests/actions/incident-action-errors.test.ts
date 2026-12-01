@@ -180,7 +180,10 @@ describe('incident server-action typed errors', () => {
   });
 
   it('returns the conflict message to the picker instead of throwing', async () => {
-    const result = await reassignIncidentFromPicker('inc-1', '', 'team-1', 'user-1');
+    const result = await reassignIncidentFromPicker('inc-1', '', 'team-1', {
+      assigneeId: 'user-1',
+      teamId: null,
+    });
     expect(result).toMatchObject({ ok: false });
     expect((result as { error: string }).error).toBeTruthy();
     expect((result as { error: string }).error).not.toMatch(/unexpected|internal/i);
@@ -188,7 +191,9 @@ describe('incident server-action typed errors', () => {
   });
 
   it('refuses to overwrite an owner change the page did not see', async () => {
-    await expect(reassignIncident('inc-1', '', 'team-1', 'user-1')).rejects.toMatchObject({
+    await expect(
+      reassignIncident('inc-1', '', 'team-1', { assigneeId: 'user-1', teamId: null })
+    ).rejects.toMatchObject({
       code: 'INCIDENT_STATE_CONFLICT',
     });
     expect(mocks.incidentUpdate).not.toHaveBeenCalled();

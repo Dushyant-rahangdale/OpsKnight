@@ -80,6 +80,9 @@ export const POST = withV2Observability(async function POST(
             ...(validated.expectedAssigneeId !== undefined
               ? { expectedAssigneeId: validated.expectedAssigneeId }
               : {}),
+            ...(validated.expectedTeamId !== undefined
+              ? { expectedTeamId: validated.expectedTeamId }
+              : {}),
             actor: { id: actor.id, name: apiKey.name },
           },
           tx

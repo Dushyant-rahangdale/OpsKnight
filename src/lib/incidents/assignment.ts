@@ -16,10 +16,12 @@ export interface AssignIncidentInput {
   /** `id` is absent for system actors such as the shift-rotation handoff. */
   actor: { id?: string | null; name?: string };
   /**
-   * Compare-and-set on the current owner: when given (null = unassigned), a different current
-   * assignee fails with INCIDENT_STATE_CONFLICT instead of overwriting someone else's change.
+   * Compare-and-set on the whole current owner: when either is given (null/absent = none), a different
+   * current assignee or team fails with INCIDENT_STATE_CONFLICT instead of overwriting someone else's
+   * change. Both are compared, so a picker opened while unassigned still conflicts after a team change.
    */
   expectedAssigneeId?: string | null;
+  expectedTeamId?: string | null;
   /** False inside a reopen: REOPEN has just restarted escalation for the new owner itself. */
   rearmEscalation?: boolean;
   /**
@@ -93,16 +95,19 @@ export async function assignIncidentDomainCommand(
     };
 
     if (
-      input.expectedAssigneeId !== undefined &&
-      (input.expectedAssigneeId?.trim() || null) !== incident.assigneeId
+      (input.expectedAssigneeId !== undefined || input.expectedTeamId !== undefined) &&
+      ((input.expectedAssigneeId?.trim() || null) !== incident.assigneeId ||
+        (input.expectedTeamId?.trim() || null) !== incident.teamId)
     ) {
       throw new AppError({
         code: 'INCIDENT_STATE_CONFLICT',
-        userMessage: 'Someone else changed the assignee of this incident. Refresh and try again.',
+        userMessage: 'Someone else changed the owner of this incident. Refresh and try again.',
         details: {
           incidentId,
-          expectedAssigneeId: input.expectedAssigneeId,
+          expectedAssigneeId: input.expectedAssigneeId ?? null,
+          expectedTeamId: input.expectedTeamId ?? null,
           currentAssigneeId: incident.assigneeId,
+          currentTeamId: incident.teamId,
         },
       });
     }

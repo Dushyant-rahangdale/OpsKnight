@@ -2349,7 +2349,7 @@
     "reason": "Candidate in-process REST contract adapter; current role, scopes and resource authorization required.",
     "tool": "incident_assign",
     "title": "Assign an incident",
-    "agentDescription": "Assign an incident to a user (assigneeId) or a team (teamId). Use to hand an incident over to someone the person names. Assigning the current owner changes nothing; a resolved incident must be reopened first. Optional expectedAssigneeId (null = unassigned) refuses with a conflict if someone else changed the owner meanwhile.",
+    "agentDescription": "Assign an incident to a user (assigneeId) or a team (teamId). Use to hand an incident over to someone the person names. Assigning the current owner changes nothing; a resolved incident must be reopened first. Optional expectedAssigneeId and expectedTeamId (the owner last seen; null = none) refuse with a conflict if someone else changed the owner meanwhile.",
     "annotations": {
       "openWorldHint": true
     },

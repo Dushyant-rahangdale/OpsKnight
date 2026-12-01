@@ -75,12 +75,10 @@ export default function AssigneeSection({
         }
 
         // The owner this page showed: if someone else changed it meanwhile, refuse instead of overwriting.
-        const result = await reassignIncidentFromPicker(
-          incidentId,
-          newAssigneeId,
-          newTeamId,
-          assigneeId ?? null
-        );
+        const result = await reassignIncidentFromPicker(incidentId, newAssigneeId, newTeamId, {
+          assigneeId: assigneeId ?? null,
+          teamId: teamId ?? null,
+        });
         if (!result.ok) {
           showToast(result.error, 'error');
           return;

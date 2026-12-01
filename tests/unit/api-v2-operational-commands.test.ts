@@ -235,10 +235,15 @@ describe('v2 assign', () => {
     const response = await callIncident(assign as unknown as Handler, {
       assigneeId: 'user-2',
       expectedAssigneeId: 'user-1',
+      expectedTeamId: null,
     });
     expect(response.status).toBe(200);
     expect(mocks.assign).toHaveBeenCalledWith(
-      expect.objectContaining({ assigneeId: 'user-2', expectedAssigneeId: 'user-1' }),
+      expect.objectContaining({
+        assigneeId: 'user-2',
+        expectedAssigneeId: 'user-1',
+        expectedTeamId: null,
+      }),
       mocks.tx
     );
     expect(mocks.audit).toHaveBeenCalledWith(
