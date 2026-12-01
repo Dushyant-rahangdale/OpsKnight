@@ -13,6 +13,7 @@ import {
   DashboardWidgetV2Schema,
   dashboardReadWhere,
   dashboardWidgetCreate,
+  dashboardConfigFromV2,
   requireCurrentDashboardTeamMembership,
 } from '@/lib/api-v2/dashboards';
 import { AUTHORIZATION_ACTIONS } from '@/lib/authorization-policy';
@@ -80,8 +81,8 @@ export const POST = defineV2Route({
         userId: actor.id,
         teamId,
         templateId: body.sourceTemplate ?? body.templateId ?? null,
-        layout: { columns: 4, rowHeight: 120 },
-        config: { timeRange: 7, refreshInterval: 60 },
+        layout: { columns: 12, rowHeight: 80 },
+        config: dashboardConfigFromV2(null),
         widgets: { create: widgets.map(dashboardWidgetCreate) },
       },
       include: { widgets: { orderBy: { createdAt: 'asc' } } },

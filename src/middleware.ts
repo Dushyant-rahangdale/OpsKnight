@@ -53,6 +53,8 @@ const PUBLIC_PATH_PREFIXES = [
   '/api/status-page',
   '/api/graph-embed',
   '/graph-embed',
+  // Token-authenticated, read-only dashboard links (off unless an admin enables them).
+  '/dashboard-share',
   '/api/system/vapid-public-key',
   '/api/slack/actions',
   '/api/slack/oauth/callback',

@@ -10,7 +10,7 @@ reader:
 verification:
   level: source
   verified_at: 2026-10-01
-  evidence: ["src/app/(app)/reports/executive/DashboardViewer.tsx", "src/components/reports/DashboardGrid.tsx", "src/components/reports/WidgetLibrary.tsx", "src/app/api/dashboards/[id]/route.ts", "src/lib/reports/widget-registry.ts"]
+  evidence: ["src/components/reports/DashboardWorkspace.tsx", "src/components/reports/DashboardCanvas.tsx", "src/components/reports/WidgetDrawer.tsx", "src/app/api/dashboards/[id]/route.ts", "src/lib/reports/catalog.ts"]
 ---
 
 # Manage a saved dashboard

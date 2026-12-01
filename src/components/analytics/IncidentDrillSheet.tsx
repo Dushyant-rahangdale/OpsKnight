@@ -39,8 +39,11 @@ export default function IncidentDrillSheet({
   label,
   className,
   children,
+  query,
 }: {
   drill: DrillKind;
+  /** Filters as an analytics query string; defaults to the page's own search params. */
+  query?: string;
   serviceId?: string;
   /** Sheet heading, e.g. "Incidents that breached the ack SLA". */
   title: string;
@@ -56,7 +59,7 @@ export default function IncidentDrillSheet({
   const request = useRef(0);
 
   const fetchPage = async (cursor?: string): Promise<DrillPage> => {
-    const params = new URLSearchParams(searchParams.toString());
+    const params = new URLSearchParams(query ?? searchParams.toString());
     params.set('drill', drill);
     params.delete('serviceId');
     params.delete('cursor');

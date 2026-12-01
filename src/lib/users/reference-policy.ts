@@ -76,6 +76,10 @@ export const USER_REFERENCE_POLICY = {
   oidcLinkingRequest: { deactivate: 'REVOKE', delete: 'CASCADE' },
   avatar: { deactivate: 'KEEP', delete: 'CASCADE' },
   dashboards: { deactivate: 'REPORT', delete: 'BLOCK' },
+  // A deactivated owner's schedules skip (the runner needs the owner's report access) and their
+  // share links stop resolving (the creator must be ACTIVE); both go with the account.
+  reportSchedules: { deactivate: 'SUPPRESS', delete: 'CASCADE' },
+  dashboardShareLinks: { deactivate: 'SUPPRESS', delete: 'CASCADE' },
   savedReports: { deactivate: 'KEEP', delete: 'CASCADE' },
   analyticsViews: { deactivate: 'KEEP', delete: 'CASCADE' },
   analyticsDigest: { deactivate: 'SUPPRESS', delete: 'CASCADE' },

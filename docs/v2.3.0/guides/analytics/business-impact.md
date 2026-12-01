@@ -6,9 +6,9 @@ product_area: analytics
 audience: [administrator, responder, operator]
 verification:
   level: source
-  verified_at: 2026-11-22
+  verified_at: 2026-11-30
   evidence:
-    - src/app/(app)/insights/business-impact/page.tsx
+    - src/app/(app)/reports/business-impact/page.tsx
     - src/lib/business-services/impact-report.ts
     - src/lib/business-services/stats.ts
     - src/app/api/insights/business-impact/export/route.ts
@@ -16,9 +16,9 @@ verification:
 
 # Business impact report
 
-**Analytics → Business impact** (`/insights/business-impact`) shows how incidents affected each
+**Reports → Business impact** (`/reports/business-impact`, also in the sidebar) shows how incidents affected each
 [business service](../services/business-services) you can see. It needs the same access as
-Analytics.
+the Reports overview. Old `/insights/business-impact` links redirect here.
 
 ## What each column means
 

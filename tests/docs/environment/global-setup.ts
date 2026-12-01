@@ -287,13 +287,13 @@ export default async function globalSetup() {
         visibility: 'PUBLIC' as const,
         teamId: null,
         widgets: [
-          ['total-incidents', 'metric', 'totalIncidents', 'Total Incidents', { x: 0, y: 0, w: 1, h: 1 }, {}],
-          ['active-incidents', 'metric', 'activeIncidents', 'Active Incidents', { x: 1, y: 0, w: 1, h: 1 }, {}],
-          ['mttr', 'metric', 'mttr', 'Mean Time to Resolve', { x: 2, y: 0, w: 1, h: 1 }, {}],
-          ['ack-compliance', 'gauge', 'ackCompliance', 'Acknowledgment SLA', { x: 3, y: 0, w: 1, h: 1 }, {}],
-          ['incident-trend', 'chart', 'trendSeries', 'Incident Trend', { x: 0, y: 1, w: 4, h: 2 }, { chartType: 'count' }],
-          ['service-health', 'table', 'serviceMetrics', 'Service Health', { x: 0, y: 3, w: 2, h: 2 }, {}],
-          ['smart-insights', 'insights', 'insights', 'Reliability Insights', { x: 2, y: 3, w: 2, h: 2 }, {}],
+          ['incidents', 'number', 'Total Incidents', { x: 0, y: 0, w: 3, h: 2 }, {}],
+          ['openNow', 'number', 'Active Incidents', { x: 3, y: 0, w: 3, h: 2 }, {}],
+          ['mttrP50', 'number', 'Time to Resolve', { x: 6, y: 0, w: 3, h: 2 }, {}],
+          ['ackSla', 'gauge', 'Acknowledgment SLA', { x: 9, y: 0, w: 3, h: 2 }, { viz: 'gauge', target: 95 }],
+          ['incidentVolume', 'stacked', 'Incident Trend', { x: 0, y: 2, w: 12, h: 4 }, { viz: 'stacked' }],
+          ['serviceTable', 'table', 'Service Health', { x: 0, y: 6, w: 8, h: 4 }, {}],
+          ['note', 'note', null, { x: 8, y: 6, w: 4, h: 4 }, { text: '# Weekly review\n\nSummarise this week from the Reports overview.' }],
         ],
       },
       {
@@ -303,11 +303,11 @@ export default async function globalSetup() {
         visibility: 'TEAM' as const,
         teamId: team.id,
         widgets: [
-          ['unassigned-active', 'metric', 'unassignedActive', 'Unassigned Incidents', { x: 0, y: 0, w: 1, h: 1 }, {}],
-          ['escalation-rate', 'metric', 'escalationRate', 'Escalation Rate', { x: 1, y: 0, w: 1, h: 1 }, {}],
-          ['coverage-percent', 'gauge', 'coveragePercent', 'On-Call Coverage', { x: 2, y: 0, w: 1, h: 1 }, {}],
-          ['incident-heatmap', 'chart', 'heatmapData', 'Incident Calendar', { x: 0, y: 1, w: 4, h: 2 }, { chartType: 'heatmap' }],
-          ['top-services', 'table', 'topServices', 'Top Services', { x: 0, y: 3, w: 2, h: 2 }, {}],
+          ['openNow', 'number', 'Open Incidents', { x: 0, y: 0, w: 4, h: 2 }, {}],
+          ['escalationRate', 'number', 'Escalation Rate', { x: 4, y: 0, w: 4, h: 2 }, {}],
+          ['onCallHours', 'number', 'On-Call Hours', { x: 8, y: 0, w: 4, h: 2 }, {}],
+          ['incidentTiming', 'heatmap', 'Incident Calendar', { x: 0, y: 2, w: 12, h: 4 }, {}],
+          ['serviceTable', 'table', 'Top Services', { x: 0, y: 6, w: 12, h: 4 }, {}],
         ],
       },
       {
@@ -317,28 +317,26 @@ export default async function globalSetup() {
         visibility: 'PRIVATE' as const,
         teamId: null,
         widgets: [
-          ['ack-compliance', 'gauge', 'ackCompliance', 'Ack Compliance', { x: 0, y: 0, w: 1, h: 1 }, {}],
-          ['resolve-compliance', 'gauge', 'resolveCompliance', 'Resolve Compliance', { x: 1, y: 0, w: 1, h: 1 }, {}],
-          ['ack-breaches', 'metric', 'ackBreaches', 'Ack Breaches', { x: 2, y: 0, w: 1, h: 1 }, {}],
-          ['resolve-breaches', 'metric', 'resolveBreaches', 'Resolve Breaches', { x: 3, y: 0, w: 1, h: 1 }, {}],
-          ['sla-compliance-trend', 'chart', 'trendSeries', 'SLA Compliance Trend', { x: 0, y: 1, w: 4, h: 2 }, { chartType: 'slaCompliance' }],
+          ['ackSla', 'gauge', 'Ack Compliance', { x: 0, y: 0, w: 6, h: 2 }, { viz: 'gauge', target: 95 }],
+          ['resolveSla', 'gauge', 'Resolve Compliance', { x: 6, y: 0, w: 6, h: 2 }, { viz: 'gauge', target: 95 }],
+          ['responseTimes', 'line', 'Response Times', { x: 0, y: 2, w: 12, h: 4 }, {}],
         ],
       },
     ];
     for (const dashboardFixture of dashboardFixtures) {
       const dashboard = await prisma.dashboard.upsert({
         where: { id: dashboardFixture.id },
-        update: { name: dashboardFixture.name, description: dashboardFixture.description, visibility: dashboardFixture.visibility, teamId: dashboardFixture.teamId, userId: admin.id, layout: { columns: 4, rowHeight: 150 }, isTemplate: false },
-        create: { id: dashboardFixture.id, name: dashboardFixture.name, description: dashboardFixture.description, visibility: dashboardFixture.visibility, teamId: dashboardFixture.teamId, userId: admin.id, layout: { columns: 4, rowHeight: 150 }, isTemplate: false },
+        update: { name: dashboardFixture.name, description: dashboardFixture.description, visibility: dashboardFixture.visibility, teamId: dashboardFixture.teamId, userId: admin.id, layout: { columns: 12, rowHeight: 80 }, config: { metricsVersion: 2 }, isTemplate: false },
+        create: { id: dashboardFixture.id, name: dashboardFixture.name, description: dashboardFixture.description, visibility: dashboardFixture.visibility, teamId: dashboardFixture.teamId, userId: admin.id, layout: { columns: 12, rowHeight: 80 }, config: { metricsVersion: 2 }, isTemplate: false },
       });
       await prisma.dashboardWidget.deleteMany({ where: { dashboardId: dashboard.id } });
-      await prisma.dashboardWidget.createMany({ data: dashboardFixture.widgets.map(([widgetDefinitionId, widgetType, metricKey, title, position, config], index) => ({
+      await prisma.dashboardWidget.createMany({ data: dashboardFixture.widgets.map(([metricKey, widgetType, title, position, config], index) => ({
         id: `${dashboard.id}-widget-${index}`,
         dashboardId: dashboard.id,
-        widgetDefinitionId: widgetDefinitionId as string,
+        widgetDefinitionId: null,
         widgetType: widgetType as string,
         metricKey: metricKey as string,
-        title: title as string,
+        title: title as string | null,
         position: position as object,
         config: config as object,
       })) });

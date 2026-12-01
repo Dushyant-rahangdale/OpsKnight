@@ -177,7 +177,7 @@ const NAVIGATE: Entry[] = [
     BookOpen,
     ['runbook', 'automation', 'playbooks', 'procedures']
   ),
-  nav('nav-analytics', 'Analytics', 'MTTA, MTTR & SLA compliance trends', '/insights', PieChart, [
+  nav('nav-analytics', 'Reports', 'MTTA, MTTR & SLA compliance trends', '/reports', PieChart, [
     'metrics',
     'mtta',
     'mttr',
@@ -188,9 +188,9 @@ const NAVIGATE: Entry[] = [
   ]),
   nav(
     'nav-reports',
-    'Reports & Dashboards',
-    'Executive reports & reliability widgets',
-    '/reports',
+    'Dashboards',
+    'Ready-made and custom dashboards, schedules and TV links',
+    '/reports/dashboards',
     BarChart,
     ['report', 'dashboards', 'executive', 'reliability']
   ),

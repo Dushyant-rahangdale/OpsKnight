@@ -9,6 +9,7 @@ import {
   DashboardUpdateV2Schema,
   dashboardReadWhere,
   dashboardWidgetCreate,
+  dashboardConfigFromV2,
   requireCurrentDashboardTeamMembership,
 } from '@/lib/api-v2/dashboards';
 import { etagHeaders, requireRevisionIfMatch, withIfMatch } from '@/lib/api-v2/concurrency';
@@ -19,7 +20,7 @@ import type { Prisma } from '@prisma/client';
 async function requireOwnedDashboard(id: string, ownerId: string, db: Prisma.TransactionClient | typeof prisma) {
   const dashboard = await db.dashboard.findFirst({
     where: { id, userId: ownerId, isTemplate: false },
-    select: { id: true, visibility: true, teamId: true, revision: true },
+    select: { id: true, visibility: true, teamId: true, revision: true, config: true },
   });
   if (!dashboard) throw new AppError({ code: 'RESOURCE_NOT_FOUND' });
   return dashboard;
@@ -81,7 +82,7 @@ export const PATCH = defineV2Route({
           ...(body.visibility !== undefined ? { visibility } : {}),
           ...(body.visibility !== undefined || body.teamId !== undefined ? { teamId } : {}),
           ...(body.layout !== undefined ? { layout: body.layout } : {}),
-          ...(body.config !== undefined ? { config: body.config } : {}),
+          ...(body.config !== undefined ? { config: dashboardConfigFromV2(existing.config, body.config) } : {}),
           // A child-only edit must still advance the parent revision.
           ...(body.widgets !== undefined && Object.keys(body).length === 1 ? { updatedAt: new Date() } : {}),
         },

@@ -1,6 +1,6 @@
 ---
 title: Manage a saved dashboard
-description: Edit, persist, verify, and delete a saved OpsKnight dashboard without losing changes.
+description: Edit a dashboard's layout and widgets, save safely, and duplicate, download, print, set as default or delete it.
 type: how-to
 product_area: analytics
 audience: [responder, administrator, operator]
@@ -9,131 +9,126 @@ reader:
   task: Maintain a saved dashboard and its widgets.
 verification:
   level: source
-  verified_at: 2026-10-01
-  evidence: ["src/app/(app)/reports/executive/DashboardViewer.tsx", "src/components/reports/DashboardGrid.tsx", "src/components/reports/WidgetLibrary.tsx", "src/app/api/dashboards/[id]/route.ts", "src/lib/reports/widget-registry.ts"]
+  verified_at: 2026-11-30
+  evidence: ["src/components/reports/DashboardWorkspace.tsx", "src/components/reports/DashboardCanvas.tsx", "src/components/reports/WidgetDrawer.tsx", "src/components/reports/WidgetCard.tsx", "src/lib/reports/dashboards.ts", "src/lib/reports/dashboard-model.ts", "src/components/reports/export-csv.ts", "src/components/reports/PrintView.tsx"]
 ---
 
 # Manage a saved dashboard
 
 ## Before you begin
 
-Open a saved dashboard that you own. Team/public visibility permits reading but does not grant edit or delete ownership.
+Open a dashboard you own; you also need `report.manage`. A dashboard shared with you can be
+viewed, refreshed, presented and downloaded, but not changed. Use **Duplicate** to make your own
+copy.
 
-## Open the feature
+## Open edit mode
 
-Open **Reports & Dashboards**, select the dashboard, open the gear menu, and choose **Edit Dashboard**.
+Open **Reports › Dashboards**, select the dashboard, then select **Edit**. Edit mode shows the
+**Dashboard name** field, **Add widget**, **Undo**, **Cancel** and **Save**, plus a status that
+reads **No changes** or **Unsaved changes · filters are saved with the dashboard**.
 
-## Configure dashboard metadata
+## Add a widget
 
-Open a dashboard you own, select the gear menu, then **Edit Dashboard**. Edit mode exposes the name, description, drag handles, widget removal controls, **Add Widget**, **Cancel**, and **Save Changes**.
+1. Select **Add widget**.
+2. Search (for example `MTTR`, `noise`, `error budget`) or pick a family such as **Incidents &
+   SLA** or **Noise & AIOps**. Only metrics you are allowed to see are listed. See the
+   [metric catalog](./metric-catalog) for every metric.
+3. Select a metric. The drawer shows a live preview with your data.
+4. Adjust the settings (below) and select **Add to dashboard**.
 
-Changes stay in the browser until saved. The **Unsaved changes** label indicates that the title, description, widget set, or order differs from the last saved baseline.
-
-![Saved dashboard in edit mode with editable metadata, drag handles, and save controls](/docs/v2.3.0/assets/dashboard-edit.png)
-
-## How saved state works
-
-The editor compares local title, description, widget definitions, positions, and configuration with the last saved baseline. Filter query parameters are separate display scope and are not included in that saved definition.
-
-## Add and remove widgets
-
-1. Select **Add Widget**.
-2. Search by widget name/description/identifier or filter by category.
-3. Select a widget. OpsKnight records its stable widget-definition identity as well as its metric and visual type so similarly sourced widgets keep the correct semantics after reload.
-4. A checked, disabled tile is already on the dashboard. Each registered widget definition can appear once.
-5. Close the library with **Done**.
-6. To remove a widget, use its remove control while still in edit mode.
+A metric can be added more than once, for example with different periods. A dashboard holds up
+to 40 widgets.
 
 ## Configure a widget
 
-In edit mode, open a widget's configuration control. Depending on the widget,
-you can:
+In edit mode, open a widget's **⋯** menu and select **Edit widget**. Depending on the metric you
+can set:
 
-- replace its displayed title;
-- choose a width from one to four columns;
-- choose compact, standard, or expanded row height (after a width or height change the widgets re-flow row by row, so none overlap or run past the last column);
-- display a chart as line, bar, or pie (a chart with its own type, such as MTTA vs MTTR, shows that type in the list and keeps it until you pick another); and
-- set an optional SLA target for gauges and rate widgets.
+- **Title** — replaces the metric name. Leave it blank to use the metric name.
+- **Show as** — the visualisation: **Number** or **Gauge** for single values; **Line**, **Area**,
+  **Bars**, **Stacked bars** or **Table** for trends; **Ranked bars**, **Donut** or **Table** for
+  breakdowns; **Heatmap** or **Table** for the weekday-by-hour view.
+- **Period** — **Same as dashboard**, or a fixed period from the last 24 hours to the last 3 years.
+- **Compare with previous period** — shows the change against the period before.
+- **Target and thresholds** (single values only) — **Target**, **Watch at** and **Off target
+  at**. For metrics where higher is better, values below a threshold are flagged; otherwise values
+  above are flagged. Enter durations in **minutes** and money in cents.
+- **Rows to show** (tables and breakdowns) — 1 to 50.
 
-Select **Apply Changes**, review the result, and then select **Save Changes**.
-Applying the modal does not persist the dashboard by itself. Use **Reset to
-default** beside the title when you want the registered widget name again.
+Select **Apply**, then **Save** the dashboard. Applying alone does not save.
 
-## Reorder and save
+### Add a heading or note
 
-Drag a widget by its handle and drop it at the desired position. OpsKnight recalculates the grid order while retaining each widget's width and height. Keyboard dragging is supported by the grid interaction layer.
+Add the **Text** metric from the **Layout** family. Type the text; start a line with `# ` for a
+heading or `## ` for a subheading. Use it to label sections of a long dashboard.
 
-Select **Save Changes** only after reviewing the complete layout. A successful save displays confirmation and updates the saved baseline; reload the page and verify the order and definitions survived. **Cancel** restores the last saved title, description, widgets, and layout and exits edit mode. This includes a rename you just saved: editing again straight after a save starts with no **Unsaved changes**, and **Cancel** keeps the new name.
+## Arrange the layout
 
-For a template preview, **Done** exits editing but does not persist a new dashboard. Select **Clone Dashboard** first when you need a saved, editable copy.
+The dashboard is a 12-column grid. In edit mode:
 
-## Share a dashboard and set visibility
+- **Move** a widget by dragging its grip (top left). The other widgets move out of the way.
+- **Resize** a widget by dragging its bottom-right corner. It snaps to the grid.
+- **Keyboard:** focus the grip, then use the arrow keys to move and **Shift** + arrow keys to
+  resize.
+- **Duplicate** or **Remove** a widget from its **⋯** menu.
 
-Select **Share** or open the gear menu and choose **Share Dashboard**. The dialog
-builds a link to the current dashboard and includes non-default time-window,
-team, and service filters. When you share a template preview (not yet cloned into
-a saved dashboard), the link also names that template, so recipients open the
-same template rather than the default Executive Summary. Select **Copy** and test the URL as a user with the
-intended access level.
+On a phone, widgets show in one column in reading order.
 
-For a saved dashboard, its owner can choose:
+**Undo** reverses the last change. **Cancel** discards all unsaved changes (after a confirmation)
+and leaves edit mode.
 
-- **Private** — only the owner can view and modify it;
-- **Team** — members of the owner's assigned team can view it; or
-- **Organization (Public)** — signed-in users in the OpsKnight organization can
-  discover and view it.
+## How saving works
 
-Team and public visibility grant read access, not edit or delete ownership.
-Templates can be linked directly, but do not expose visibility controls and
-remain previews until cloned.
+Select **Save**. The name, widgets, layout, **filters** and **auto-refresh** setting are saved
+together; the next person who opens the dashboard without filters in the link sees the saved
+filters.
 
-## Export a PDF
+OpsKnight protects your work while you edit:
 
-Set the required filters first, then select **Export PDF**. OpsKnight invokes
-the browser print dialog with the dashboard's print layout. Choose the browser's
-**Save as PDF** destination, verify page orientation and scaling in preview,
-and save. The export represents the currently rendered filters and data; it is
-not a scheduled report and does not update after saving.
+- **Local draft.** Unsaved changes are kept in this browser. If the tab closes, reopening edit
+  mode offers **Restore them** or **Discard**.
+- **Leave warning.** Leaving the page with unsaved changes asks you to confirm.
+- **Save conflict.** If someone saved the dashboard after you started editing, OpsKnight says so.
+  Select **OK** to overwrite their changes with yours, or **Cancel** to keep editing.
 
-## Present on a NOC or TV display
+## Delete, duplicate, download or print
 
-Select the presentation control or choose **Presentation Mode** from the gear
-menu. OpsKnight opens a fullscreen wallboard with a live clock. If auto-refresh
-was off, presentation mode changes it to 60 seconds. Press `Esc`, use the exit
-control, or leave browser fullscreen to return to the normal dashboard.
+Open the **⋯** menu next to **Share**:
 
-For an unattended display, use a restricted read-only account, confirm the
-device's session policy, and test browser sleep/fullscreen behavior. Do not use
-a shared administrator session as a wallboard identity.
+- **Duplicate** — saves a private copy named `<name> (copy)` that you own. On a ready-made
+  dashboard this is **Copy to my dashboards**.
+- **Make my default** — puts this dashboard first in your list and in TV playlists. Only your own
+  dashboards can be your default; **Remove as default** undoes it.
+- **Download CSV** — downloads the numbers already on screen, with the current filters.
+- **Print or save as PDF** — opens a print layout in a new tab with the period, timezone and
+  print time, and opens the browser print dialog. Choose **Save as PDF** as the destination.
+- **Delete** — after confirmation, deletes the dashboard and its widgets. It cannot be undone,
+  and any schedules on it stop.
 
-## Delete a dashboard
+The same **Duplicate**, **Make my default** and **Delete** actions are on each dashboard's **⋯**
+menu on the **Dashboards** tab.
 
-1. Confirm you are on the saved dashboard, not a template preview.
-2. Select the gear menu, then **Delete Dashboard**.
-3. Read the confirmation and approve only after recording any configuration you need to reproduce.
-4. OpsKnight deletes the dashboard and its widgets, then returns to **Reports & Dashboards**.
-
-Deletion cannot be undone in the UI.
+For sharing, scheduling and TV mode, see
+[Schedule, share and present dashboards](./schedule-and-share).
 
 ## Verify saved changes
 
-After **Save Changes** confirms success, reload the same URL. Confirm the name, description, widget count, identities, and order remain. Return to **Reports** and confirm its card carries the expected name and count.
+After **Dashboard saved** appears, reload the page. Confirm the name, widgets, layout and filters
+remain.
 
 ## Troubleshooting
 
-- **Save Changes is disabled:** make an actual title, description, widget, or ordering change.
-- **A widget is disabled in the library:** that widget definition is already present.
-- **Changes disappear:** verify this is a saved dashboard URL and that the save confirmation completed.
-- **Edit or delete fails:** confirm the signed-in user owns the dashboard.
-- **A recipient gets Not Found:** confirm visibility and that the recipient is
-  signed in with the required team/organization access.
-- **PDF is clipped:** change print orientation, paper size, margins, or scale in
-  the browser print dialog.
-- **Presentation does not enter fullscreen:** allow fullscreen for the site;
-  the wallboard overlay can still open when the browser rejects native
-  fullscreen.
+- **Edit is missing:** you are not the owner, or you lack `report.manage`. Duplicate the
+  dashboard to edit a copy.
+- **Save is disabled:** nothing has changed since the last save.
+- **"Someone else saved this dashboard while you were editing":** reload to see their version,
+  or confirm to overwrite it.
+- **"Only the owner can change this dashboard":** duplicate it to make your own copy.
+- **The PDF is clipped:** change orientation, paper size, margins or scale in the browser print
+  dialog.
 
 ## Next steps
 
 - [Read and filter dashboards](./read-dashboard)
+- [Schedule, share and present dashboards](./schedule-and-share)
 - [Troubleshoot reports](./troubleshooting)

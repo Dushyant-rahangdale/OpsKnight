@@ -22,6 +22,7 @@ describe('parseAnalyticsParams', () => {
       compare: true,
       teams: [],
       services: [],
+      businessServices: [],
       priorities: [],
       urgency: undefined,
       status: undefined,

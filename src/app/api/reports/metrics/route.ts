@@ -41,13 +41,7 @@ export async function GET(request: NextRequest) {
     const assigneeId = searchParams.get('assigneeId') || undefined;
     const urgency = searchParams.get('urgency') as 'HIGH' | 'MEDIUM' | 'LOW' | undefined;
     const status = searchParams.get('status') as
-      | 'ACTIVE'
-      | 'OPEN'
-      | 'ACKNOWLEDGED'
-      | 'SNOOZED'
-      | 'SUPPRESSED'
-      | 'RESOLVED'
-      | undefined;
+      'ACTIVE' | 'OPEN' | 'ACKNOWLEDGED' | 'SNOOZED' | 'SUPPRESSED' | 'RESOLVED' | undefined;
     // Description is opt-in (PII). The `?include=description` shape
     // lets us extend with more opt-in fields later (e.g.
     // `?include=description,internal-notes`) without churning the

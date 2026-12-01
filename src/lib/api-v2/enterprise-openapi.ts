@@ -1497,8 +1497,34 @@ export const ENTERPRISE_SCHEMAS: Record<string, Schema> = {
         'max',
         'default',
       ]),
+      dashboardMetrics: array(
+        object(
+          {
+            key: string(),
+            label: string(),
+            description: string(),
+            unit: string(),
+            better: string(),
+            family: string(),
+            shape: string(),
+            visualizations: array(string(), 16),
+            defaultSize: object({ w: integer, h: integer }, ['w', 'h']),
+          },
+          ['key', 'label', 'unit', 'family', 'shape', 'visualizations', 'defaultSize']
+        ),
+        200
+      ),
+      families: array(
+        object({ id: string(), label: string(), description: string() }, [
+          'id',
+          'label',
+          'description',
+        ]),
+        32
+      ),
+      grid: object({ columns: integer, rowHeightPx: integer }, ['columns', 'rowHeightPx']),
     },
-    ['metrics', 'dimensions', 'windowDays']
+    ['metrics', 'dimensions', 'windowDays', 'dashboardMetrics', 'families', 'grid']
   ),
   ReportQueryResult: object(
     {
@@ -1545,11 +1571,23 @@ export const ENTERPRISE_SCHEMAS: Record<string, Schema> = {
   ReportDashboardWidget: object({
     id,
     dashboardId: id,
-    widgetType: string(100),
-    metricKey: string(100),
-    widgetDefinitionId: { type: ['string', 'null'] },
+    widgetType: {
+      ...string(100),
+      description:
+        'Visualisation (number, gauge, line, area, bar, stacked, donut, hbar, table, heatmap, note) allowed for the metric; pre-catalog types (metric, chart, table, gauge, insights) are still accepted.',
+    },
+    metricKey: {
+      ...string(100),
+      description:
+        'A dashboardMetrics key from GET /reports/catalog. Pre-catalog keys (e.g. totalIncidents, mttd) are accepted and stored as their catalog metric.',
+    },
+    widgetDefinitionId: { type: ['string', 'null'], description: 'Deprecated; ignored.' },
     title: { type: ['string', 'null'] },
-    position: { type: 'object' },
+    position: {
+      type: 'object',
+      description:
+        'Grid cell on a 12-column grid of 80px rows: { x, y, w (1-12), h (1-12) }. A widget sent with a pre-catalog metricKey is treated as a position on the old 4-column grid and scaled.',
+    },
     config: { type: 'object' },
     createdAt: date,
     updatedAt: date,
@@ -1602,9 +1640,19 @@ export const ENTERPRISE_SCHEMAS: Record<string, Schema> = {
       windowDays: { type: 'integer', minimum: 1, maximum: 90 },
       serviceId: { type: ['string', 'null'] },
       generatedAt: date,
+      filters: {
+        type: 'string',
+        description: 'Analytics filter query the widgets were resolved with.',
+      },
+      widgets: {
+        type: 'object',
+        description:
+          'Per-widget values keyed by widget id, from the report metric catalog (same numbers as the dashboard page).',
+      },
       metrics: {
         type: 'object',
-        description: 'Actor-scoped serialized SLA metrics for the requested window.',
+        description:
+          'Deprecated: actor-scoped serialized SLA metrics (mean MTTA/MTTR). Use widgets instead.',
       },
     },
     ['dashboardId', 'windowDays', 'serviceId', 'generatedAt', 'metrics']

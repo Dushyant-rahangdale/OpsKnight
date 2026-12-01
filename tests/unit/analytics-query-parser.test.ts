@@ -31,7 +31,7 @@ describe('analytics natural-language filters (keyword path)', () => {
     });
     expect(analyticsQuerySchema.safeParse(query).success).toBe(true);
     expect(analyticsHref(toAnalyticsFilters(query, options))).toBe(
-      '/insights?service=s2&status=OPEN&urgency=HIGH&window=14'
+      '/reports?service=s2&status=OPEN&urgency=HIGH&window=14'
     );
   });
 
@@ -62,7 +62,7 @@ describe('analytics natural-language filters (keyword path)', () => {
         options
       )
     ).toEqual({ service: 's1', assignee: 'u1' });
-    expect(analyticsHref({})).toBe('/insights');
+    expect(analyticsHref({})).toBe('/reports');
   });
 
   it('rejects anything outside the filter object', () => {

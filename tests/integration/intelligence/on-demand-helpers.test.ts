@@ -185,7 +185,7 @@ describe('analytics natural-language filters', () => {
       `high urgency on ${w.checkout.name} and ${w.secret.name} last 30 days`
     );
     expect(result).toEqual({
-      href: `/insights?service=${w.checkout.id}&urgency=HIGH&window=30`,
+      href: `/reports?service=${w.checkout.id}&urgency=HIGH&window=30`,
       filters: { service: w.checkout.id, urgency: 'HIGH', window: '30' },
       source: 'keywords',
     });

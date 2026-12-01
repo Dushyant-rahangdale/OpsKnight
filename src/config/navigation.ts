@@ -135,9 +135,9 @@ export const NAVIGATION_ITEMS: readonly NavItemConfig[] = [
 
   // Pinned by tests/unit/intelligence-overview.test.ts.
   { href: '/intelligence', label: 'Intelligence', icon: Sparkles, section: 'INSIGHTS' },
-  { href: '/insights', label: 'Analytics', icon: PieChart, section: 'INSIGHTS' },
-  { href: '/insights/business-impact', label: 'Business impact', icon: Gauge, section: 'INSIGHTS' },
-  { href: '/reports', label: 'Reports', icon: BarChart, section: 'INSIGHTS' },
+  { href: '/reports', label: 'Reports', icon: PieChart, section: 'INSIGHTS' },
+  { href: '/reports/dashboards', label: 'Dashboards', icon: BarChart, section: 'INSIGHTS' },
+  { href: '/reports/business-impact', label: 'Business impact', icon: Gauge, section: 'INSIGHTS' },
 
   { href: '/teams', needsIncidentRead: true, label: 'Teams', icon: Users, section: 'ORGANIZATION' },
   { href: '/users', label: 'Users', icon: User, section: 'ORGANIZATION' },

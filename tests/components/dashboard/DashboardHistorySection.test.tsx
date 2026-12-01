@@ -47,8 +47,8 @@ describe('DashboardHistorySection links into Analytics', () => {
       const hrefs = screen
         .getAllByRole('link')
         .map(link => link.getAttribute('href'))
-        .filter(href => href?.startsWith('/insights'));
-      expect(hrefs).toEqual([`/insights?range=${range}d`, `/insights?range=${range}d`]);
+        .filter(href => href?.startsWith('/reports?'));
+      expect(hrefs).toEqual([`/reports?range=${range}d`, `/reports?range=${range}d`]);
     }
   );
 });

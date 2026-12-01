@@ -10,7 +10,7 @@ reader:
 verification:
   level: source
   verified_at: 2026-10-01
-  evidence: ["src/app/(app)/reports/page.tsx", "src/app/(app)/reports/executive/new/page.tsx", "src/app/(app)/reports/executive/DashboardViewer.tsx", "src/app/(app)/reports/executive/new/CreateBlankDashboardButton.tsx", "src/lib/reports/dashboard-templates.ts"]
+  evidence: ["src/app/(app)/reports/page.tsx", "src/app/(app)/reports/executive/new/page.tsx", "src/components/reports/DashboardWorkspace.tsx", "src/components/reports/DashboardsHub.tsx", "src/lib/reports/dashboard-templates.ts"]
 ---
 
 # Create a dashboard

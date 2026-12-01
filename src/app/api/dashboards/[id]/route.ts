@@ -7,6 +7,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod/v3';
 import { logAudit } from '@/lib/audit';
 import { guardLegacyDashboardApi } from '@/lib/dashboard/legacy-api-guard';
+import { DashboardWidgetV2Schema, dashboardConfigFromV2, dashboardWidgetCreate } from '@/lib/api-v2/dashboards';
 
 const UpdateDashboardSchema = z.object({
   name: z.string().min(1).max(200).trim().optional(),
@@ -14,26 +15,19 @@ const UpdateDashboardSchema = z.object({
   visibility: z.enum(['PRIVATE', 'TEAM', 'PUBLIC']).optional(),
   teamId: z.string().nullish(),
   layout: z.record(z.unknown()).optional(),
-  config: z.record(z.unknown()).optional(),
+  config: z
+    .object({
+      filters: z.string().max(2000).optional(),
+      refreshSeconds: z.number().int().min(0).max(3600).optional(),
+      timeRange: z.number().int().min(1).max(90).optional(),
+      refreshInterval: z.number().int().min(10).max(3600).optional(),
+    })
+    .strip()
+    .optional(),
+  // Same rules as API v2: catalog metric keys (old keys still map) on the 12-column grid.
   widgets: z
-    .array(
-      z.object({
-        widgetType: z.string().min(1),
-        metricKey: z.string().min(1),
-        widgetDefinitionId: z.string().max(100).nullish(),
-        title: z.string().max(200).nullish(),
-        position: z
-          .object({
-            x: z.number().int().min(0),
-            y: z.number().int().min(0),
-            w: z.number().int().min(1).max(4),
-            h: z.number().int().min(1).max(4),
-          })
-          .default({ x: 0, y: 0, w: 1, h: 1 }),
-        config: z.record(z.unknown()).default({}),
-      })
-    )
-    .max(50, 'Maximum 50 widgets per dashboard')
+    .array(DashboardWidgetV2Schema)
+    .max(40, 'Maximum 40 widgets per dashboard')
     .optional(),
 });
 
@@ -78,8 +72,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     const isOwner = dashboard.userId === user.id;
+    // Same rule as the app and API v2 (dashboardReadWhere): a team member sees TEAM dashboards only.
     const isTeamMember =
-      dashboard.teamId && user.teamMemberships.some(m => m.teamId === dashboard.teamId);
+      dashboard.visibility === 'TEAM' &&
+      dashboard.teamId !== null &&
+      user.teamMemberships.some(m => m.teamId === dashboard.teamId);
     const isPublicOrTemplate = dashboard.visibility === 'PUBLIC' || dashboard.isTemplate;
 
     if (!isOwner && !isTeamMember && !isPublicOrTemplate) {
@@ -126,7 +123,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     // Check ownership
     const existing = await prisma.dashboard.findUnique({
       where: { id },
-      select: { userId: true, visibility: true, teamId: true },
+      select: { userId: true, visibility: true, teamId: true, config: true },
     });
 
     if (!existing) {
@@ -192,7 +189,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
           ...(name !== undefined && { name }),
           ...(description !== undefined && { description }),
           ...(layout !== undefined && { layout: layout as Prisma.InputJsonValue }),
-          ...(config !== undefined && { config: config as Prisma.InputJsonValue }),
+          ...(config !== undefined && { config: dashboardConfigFromV2(existing.config, config) }),
           ...(visibility !== undefined && { visibility }),
           ...(visibility !== undefined && {
             teamId: effectiveVisibility === 'TEAM' ? effectiveTeamId : null,
@@ -201,14 +198,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
           ...(widgets &&
             Array.isArray(widgets) && {
               widgets: {
-                create: widgets.map(w => ({
-                  widgetType: w.widgetType,
-                  metricKey: w.metricKey,
-                  widgetDefinitionId: w.widgetDefinitionId || null,
-                  title: w.title || null,
-                  position: w.position || { x: 0, y: 0, w: 1, h: 1 },
-                  config: w.config || {},
-                })),
+                create: widgets.map(dashboardWidgetCreate),
               },
             }),
         } as Prisma.DashboardUncheckedUpdateInput,
