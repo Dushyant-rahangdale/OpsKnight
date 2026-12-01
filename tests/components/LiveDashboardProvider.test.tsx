@@ -431,6 +431,29 @@ describe('LiveDashboardProvider', () => {
     view.unmount();
   });
 
+  it('keeps a fresh optimistic acknowledge when a racing read still shows the row open', async () => {
+    const view = render(
+      <LiveDashboardProvider initialSnapshot={snapshot(['a', 'b'])} currentUserId="me">
+        <Probe />
+      </LiveDashboardProvider>
+    );
+    act(() => {
+      holder.current!.applyOptimistic('a', { status: 'ACKNOWLEDGED' });
+    });
+
+    fetchMock.mockImplementation(() => respond(snapshot(['a', 'b'])));
+    realtime.value = { ...realtime.value, changeCount: 1, changeGeneration: '5' };
+    view.rerender(
+      <LiveDashboardProvider initialSnapshot={snapshot(['a', 'b'])} currentUserId="me">
+        <Probe />
+      </LiveDashboardProvider>
+    );
+    await flush(400);
+
+    expect(holder.current!.incidents.find(item => item.id === 'a')?.status).toBe('ACKNOWLEDGED');
+    view.unmount();
+  });
+
   describe('consistency and recovery', () => {
     const signal = (view: ReturnType<typeof mount>, count: number, generation: string) => {
       realtime.value = { ...realtime.value, changeCount: count, changeGeneration: generation };

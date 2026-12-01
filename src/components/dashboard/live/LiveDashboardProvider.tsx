@@ -37,6 +37,8 @@ import { reassignIncident, updateIncidentStatus } from '@/app/(app)/incidents/ac
 import { notify } from '@/lib/toast';
 
 const HIGHLIGHT_MS = 4_000;
+/** How long an optimistic change survives snapshots that do not reflect it yet (a read racing the write). */
+const OPTIMISTIC_HOLD_MS = 10_000;
 const REALTIME_DEBOUNCE_MS = 75;
 // Realtime-triggered re-reads are rate limited per viewer: during a burst of incident changes
 // each console performs at most one read per gap, scaled up when the server is slow, with a small
@@ -331,6 +333,7 @@ export function LiveDashboardProvider({
   const [loading, setLoading] = useState(initialSnapshot === null);
   const [highlightUntil, setHighlightUntil] = useState<ReadonlyMap<string, number>>(new Map());
   const [optimistic, setOptimistic] = useState<ReadonlyMap<string, OptimisticPatch>>(new Map());
+  const optimisticAt = useRef(new Map<string, number>());
   // Server and client must render identical relative times: start from the snapshot clock and
   // switch to the live clock after mount.
   const [now, setNow] = useState(() => (initialSnapshot ? Date.parse(initialSnapshot.asOf) : 0));
@@ -450,7 +453,23 @@ export function LiveDashboardProvider({
       }
       displayedRef.current = next;
       setDisplayed(next);
-      setOptimistic(new Map());
+      // Keep a recent patch the snapshot does not show yet, so a read that raced the write
+      // cannot flip the row back (ACK -> OPEN -> ACK). Reflected or stale patches are dropped.
+      setOptimistic(current => {
+        if (current.size === 0) return current;
+        const rows = new Map(next.incidents.map(row => [row.id, row]));
+        const kept = new Map<string, OptimisticPatch>();
+        for (const [id, patch] of current) {
+          const row = rows.get(id);
+          const reflected =
+            row !== undefined &&
+            (!patch.status || row.status === patch.status) &&
+            (!patch.assignee || row.assignee?.id === patch.assignee.id);
+          const fresh = Date.now() - (optimisticAt.current.get(id) ?? 0) < OPTIMISTIC_HOLD_MS;
+          if (!reflected && fresh) kept.set(id, patch);
+        }
+        return kept;
+      });
     },
     [notifyNewCritical]
   );
@@ -802,6 +821,7 @@ export function LiveDashboardProvider({
   }, [applyDisplayed, scheduleReconcile]);
 
   const applyOptimistic = useCallback((id: string, patch: OptimisticPatch) => {
+    optimisticAt.current.set(id, Date.now());
     setOptimistic(current => new Map(current).set(id, { ...current.get(id), ...patch }));
     setCachedIncident(prev => {
       if (!prev || prev.id !== id) return prev;
