@@ -12,7 +12,7 @@ import {
 } from '@/lib/rbac';
 import { AppError } from '@/lib/errors';
 import { requireResolutionNote } from '@/lib/incidents/resolution-note';
-import { emitAuditEvent } from '@/lib/audit';
+import { emitAuditEvent, type AuditEventInput } from '@/lib/audit';
 import { logger } from '@/lib/logger';
 import type { IdempotencyContext } from '@/lib/idempotency';
 import type {
@@ -39,15 +39,17 @@ function revalidateIncident(incidentId: string): void {
   revalidatePath('/');
 }
 
+type OperatorUser = { id: string; name?: string | null; email?: string | null };
+
 /** Operator lifecycle changes are compliance-relevant: record who made them. */
-async function auditOperatorChange(
+function operatorAuditEvent(
   result: IncidentLifecycleResult,
-  user: { id: string; name?: string | null; email?: string | null },
+  user: OperatorUser,
   extra: Record<string, string | null> = {}
-): Promise<void> {
+): AuditEventInput {
   // Past tense, matching the REST routes' incident.acknowledged / incident.resolved.
   const command = (result.command ?? 'status_change').toLowerCase();
-  await emitAuditEvent({
+  return {
     action: `incident.${command}${command.endsWith('e') ? 'd' : 'ed'}`,
     source: 'UI',
     target: { type: 'INCIDENT', id: result.incidentId },
@@ -55,7 +57,14 @@ async function auditOperatorChange(
     oldValue: { status: result.previousStatus },
     newValue: { status: result.status, ...extra },
     metadata: { channel: result.source },
-  }).catch(error => {
+  };
+}
+
+async function auditOperatorChange(
+  result: IncidentLifecycleResult,
+  user: OperatorUser
+): Promise<void> {
+  await emitAuditEvent(operatorAuditEvent(result, user)).catch(error => {
     logger.error('incident.lifecycle.audit_failed', {
       incidentId: result.incidentId,
       error: error instanceof Error ? error.message : String(error),
@@ -172,16 +181,25 @@ export async function reopenIncidentAsOperator(
       assigneeId: options.assigneeId,
       teamId: options.teamId,
     },
-    { idempotency, beforeTx: hooks?.beforeTx, inTx: hooks?.inTx }
+    {
+      idempotency,
+      beforeTx: hooks?.beforeTx,
+      // The audit row commits with the reopen and its reassignment, or none of them do.
+      inTx: async (tx, reopened) => {
+        if (hooks?.inTx) await hooks.inTx(tx);
+        if (!reopened.changed) return;
+        await emitAuditEvent(
+          operatorAuditEvent(reopened, user, {
+            reason: options.reason?.trim() || null,
+            assigneeId: reopened.assignment?.assigneeId ?? null,
+            teamId: reopened.assignment?.teamId ?? null,
+          }),
+          tx
+        );
+      },
+    }
   );
 
-  if (result.value.changed && !result.replayed) {
-    await auditOperatorChange(result.value, user, {
-      reason: options.reason?.trim() || null,
-      assigneeId: result.value.assignment?.assigneeId ?? null,
-      teamId: result.value.assignment?.teamId ?? null,
-    });
-    revalidateIncident(id);
-  }
+  if (result.value.changed && !result.replayed) revalidateIncident(id);
   return { replayed: result.replayed, changed: result.value.changed };
 }

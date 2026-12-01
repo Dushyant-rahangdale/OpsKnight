@@ -72,19 +72,29 @@ describe('operator-lifecycle resolution guard', () => {
     );
   });
 
-  it('reopens after the per-incident check and audits the reason and new owner once', async () => {
-    reopenIncident.mockResolvedValueOnce({
-      replayed: false,
-      value: {
-        incidentId: 'inc-1',
-        command: 'REOPEN',
-        source: 'WEB',
-        previousStatus: 'RESOLVED',
-        status: 'OPEN',
-        changed: true,
-        assignment: { incidentId: 'inc-1', assigneeId: 'user-2', teamId: null },
-      },
-    });
+  // reopenIncident runs `inTx` inside its transaction; the fake does the same with a stand-in client.
+  const reopenTx = { tag: 'reopen-tx' };
+  const runsInTx =
+    (value: Record<string, unknown>) =>
+    async (
+      _input: unknown,
+      options: { inTx?: (tx: unknown, result: unknown) => Promise<void> }
+    ) => {
+      await options.inTx?.(reopenTx, value);
+      return { replayed: false, value };
+    };
+  const reopenedValue = {
+    incidentId: 'inc-1',
+    command: 'REOPEN',
+    source: 'WEB',
+    previousStatus: 'RESOLVED',
+    status: 'OPEN',
+    changed: true,
+    assignment: { incidentId: 'inc-1', assigneeId: 'user-2', teamId: null },
+  };
+
+  it('reopens after the per-incident check and audits the reason and new owner in the reopen transaction', async () => {
+    reopenIncident.mockImplementationOnce(runsInTx(reopenedValue));
     emitAuditEvent.mockClear();
 
     const result = await reopenIncidentAsOperator('inc-1', {
@@ -109,14 +119,23 @@ describe('operator-lifecycle resolution guard', () => {
       expect.objectContaining({
         action: 'incident.reopened',
         newValue: { status: 'OPEN', reason: 'Errors are back', assigneeId: 'user-2', teamId: null },
-      })
+      }),
+      reopenTx
+    );
+  });
+
+  it('fails the reopen when its audit row cannot be written, instead of committing it unaudited', async () => {
+    reopenIncident.mockImplementationOnce(runsInTx(reopenedValue));
+    emitAuditEvent.mockRejectedValueOnce(new Error('audit down'));
+
+    await expect(reopenIncidentAsOperator('inc-1', { assigneeId: 'user-2' })).rejects.toThrow(
+      'audit down'
     );
   });
 
   it('reports a reopen someone else already made without auditing it again', async () => {
-    reopenIncident.mockResolvedValueOnce({
-      replayed: false,
-      value: {
+    reopenIncident.mockImplementationOnce(
+      runsInTx({
         incidentId: 'inc-1',
         command: 'REOPEN',
         source: 'WEB',
@@ -124,8 +143,8 @@ describe('operator-lifecycle resolution guard', () => {
         status: 'OPEN',
         changed: false,
         assignment: null,
-      },
-    });
+      })
+    );
     emitAuditEvent.mockClear();
 
     expect(await reopenIncidentAsOperator('inc-1', {})).toEqual({
