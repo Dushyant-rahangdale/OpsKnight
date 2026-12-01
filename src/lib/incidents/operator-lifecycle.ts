@@ -5,13 +5,14 @@ import type { IncidentStatus, Prisma } from '@prisma/client';
 
 import {
   assertCanAcknowledgeIncident,
+  assertCanReopenIncident,
   assertCanResolveIncident,
   assertResponderOrAbove,
   getCurrentUser,
 } from '@/lib/rbac';
 import { AppError } from '@/lib/errors';
 import { requireResolutionNote } from '@/lib/incidents/resolution-note';
-import { emitAuditEvent } from '@/lib/audit';
+import { emitAuditEvent, type AuditEventInput } from '@/lib/audit';
 import { logger } from '@/lib/logger';
 import type { IdempotencyContext } from '@/lib/idempotency';
 import type {
@@ -23,6 +24,7 @@ import {
   executeIdempotentIncidentLifecycleCommand,
   transitionIncidentToStatusIdempotent,
 } from '@/lib/incidents/idempotent-commands';
+import { reopenIncident } from '@/lib/incidents/reopen';
 
 export interface OperatorLifecycleHooks {
   beforeTx?: (tx: Prisma.TransactionClient) => Promise<void>;
@@ -37,22 +39,32 @@ function revalidateIncident(incidentId: string): void {
   revalidatePath('/');
 }
 
+type OperatorUser = { id: string; name?: string | null; email?: string | null };
+
 /** Operator lifecycle changes are compliance-relevant: record who made them. */
-async function auditOperatorChange(
+function operatorAuditEvent(
   result: IncidentLifecycleResult,
-  user: { id: string; name?: string | null; email?: string | null }
-): Promise<void> {
+  user: OperatorUser,
+  extra: Record<string, string | null> = {}
+): AuditEventInput {
   // Past tense, matching the REST routes' incident.acknowledged / incident.resolved.
   const command = (result.command ?? 'status_change').toLowerCase();
-  await emitAuditEvent({
+  return {
     action: `incident.${command}${command.endsWith('e') ? 'd' : 'ed'}`,
     source: 'UI',
     target: { type: 'INCIDENT', id: result.incidentId },
     actor: { type: 'USER', id: user.id, name: user.name ?? null, email: user.email ?? null },
     oldValue: { status: result.previousStatus },
-    newValue: { status: result.status },
+    newValue: { status: result.status, ...extra },
     metadata: { channel: result.source },
-  }).catch(error => {
+  };
+}
+
+async function auditOperatorChange(
+  result: IncidentLifecycleResult,
+  user: OperatorUser
+): Promise<void> {
+  await emitAuditEvent(operatorAuditEvent(result, user)).catch(error => {
     logger.error('incident.lifecycle.audit_failed', {
       incidentId: result.incidentId,
       error: error instanceof Error ? error.message : String(error),
@@ -144,5 +156,50 @@ export async function resolveIncidentWithNote(
     await auditOperatorChange(result.value, user);
     revalidateIncident(id);
   }
+  return { replayed: result.replayed, changed: result.value.changed };
+}
+
+/**
+ * Reopen a resolved incident from the web or mobile page, optionally with a reason and a new owner.
+ * Only from RESOLVED: a stale page (someone else already reopened it) gets `changed: false`.
+ */
+export async function reopenIncidentAsOperator(
+  id: string,
+  options: { reason?: string; assigneeId?: string | null; teamId?: string | null },
+  source: OperatorLifecycleSource = 'WEB',
+  idempotency?: IdempotencyContext,
+  hooks?: OperatorLifecycleHooks
+): Promise<{ replayed: boolean; changed: boolean }> {
+  await assertCanReopenIncident(id);
+  const user = await getCurrentUser();
+  const result = await reopenIncident(
+    {
+      incidentId: id,
+      source,
+      actor: { id: user.id, name: user.name ?? undefined },
+      reason: options.reason,
+      assigneeId: options.assigneeId,
+      teamId: options.teamId,
+    },
+    {
+      idempotency,
+      beforeTx: hooks?.beforeTx,
+      // The audit row commits with the reopen and its reassignment, or none of them do.
+      inTx: async (tx, reopened) => {
+        if (hooks?.inTx) await hooks.inTx(tx);
+        if (!reopened.changed) return;
+        await emitAuditEvent(
+          operatorAuditEvent(reopened, user, {
+            reason: options.reason?.trim() || null,
+            assigneeId: reopened.assignment?.assigneeId ?? null,
+            teamId: reopened.assignment?.teamId ?? null,
+          }),
+          tx
+        );
+      },
+    }
+  );
+
+  if (result.value.changed && !result.replayed) revalidateIncident(id);
   return { replayed: result.replayed, changed: result.value.changed };
 }

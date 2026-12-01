@@ -96,14 +96,14 @@ export const EXTENDED_SQUIRE_ACTION_KIND: Record<ExtendedSquireActionName, 'WRIT
 
 export const EXTENDED_SQUIRE_ACTION_DESCRIPTIONS: Record<ExtendedSquireActionName, string> = {
   escalate_incident:
-    'Propose paging the next escalation level of an OPEN incident now. Only when the current responders are not responding. The user must confirm.',
+    'Propose paging the next escalation level of an OPEN or ACKNOWLEDGED incident now (an acknowledgement is withdrawn first). Only when the current responders are not responding. The user must confirm.',
   change_urgency:
     'Propose changing an incident urgency to LOW, MEDIUM or HIGH. The user must confirm.',
   snooze_incident: `Propose snoozing an incident for ${SQUIRE_SNOOZE_BOUNDS.minMinutes}-${SQUIRE_SNOOZE_BOUNDS.maxMinutes} minutes with an optional reason. Notifications pause until then. The user must confirm.`,
   unlink_related_incident:
     'Propose removing a related-incident link that was accepted earlier. The user must confirm.',
   add_responder:
-    'Propose adding a person to an incident as a FOLLOWER, STAKEHOLDER or EXEC watcher. Use the person id from who_is_on_call or find_people. The user must confirm.',
+    'Propose adding a person to an incident. Another person as FOLLOWER is paged now (ownership unchanged, they follow); STAKEHOLDER or EXEC, or yourself, only watches. Use the person id from who_is_on_call or find_people. The user must confirm.',
   create_jira_issue:
     "Propose creating a Jira issue for an incident through the workspace's Jira integration, when it is configured for the service. The user must confirm.",
   draft_status_update:

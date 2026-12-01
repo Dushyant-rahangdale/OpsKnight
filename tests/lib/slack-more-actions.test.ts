@@ -4,6 +4,7 @@ const h = vi.hoisted(() => ({
   enqueue: vi.fn(),
   assign: vi.fn(),
   join: vi.fn(),
+  page: vi.fn(),
   findIncident: vi.fn(),
   resolveUser: vi.fn(),
 }));
@@ -18,6 +19,7 @@ vi.mock('@/lib/chatops/slash-commands', () => ({
 vi.mock('@/lib/incidents/chatops-lifecycle', () => ({
   executeChatOpsAssignment: h.assign,
   executeChatOpsJoinResponder: h.join,
+  executeChatOpsPage: h.page,
   executeChatOpsNote: vi.fn(),
   chatOpsLifecycleErrorMessage: (error: Error) => error.message,
 }));
@@ -187,6 +189,30 @@ describe('incident action modals', () => {
       );
       expect(reply).toMatchObject({ response_type: 'ephemeral', replace_original: false });
       expect(reply.text).toContain('Bob');
+    });
+
+    it('pages another person added as a responder, and only follows for yourself', async () => {
+      h.page.mockResolvedValue({
+        requested: true,
+        target: { type: 'USER', userId: 'u-bob' },
+        execution: { outcome: 'STEP_EXECUTED', escalated: true, targetName: 'Bob', targetCount: 1 },
+      });
+      const paged = await handleIncidentModalSubmission({ ...queued, action: 'add_responder' });
+      expect(h.page).toHaveBeenCalledWith(
+        expect.objectContaining({ target: { kind: 'user', userId: 'u-bob' } })
+      );
+      expect(h.join).not.toHaveBeenCalled();
+      expect(paged.text).toContain('Paged “Bob” (1 person)');
+
+      h.join.mockResolvedValue({ changed: true });
+      const joined = await handleIncidentModalSubmission({
+        ...queued,
+        action: 'add_responder',
+        personSlackId: 'U111',
+      });
+      expect(h.join).toHaveBeenCalledTimes(1);
+      expect(h.page).toHaveBeenCalledTimes(1);
+      expect(joined.text).toContain('as a responder');
     });
 
     it('refuses an unlinked person and a permission failure privately', async () => {

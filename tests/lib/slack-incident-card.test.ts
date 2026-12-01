@@ -94,11 +94,15 @@ describe('Slack incident card', () => {
     expect(actionIds(blocksOf({ ...base, status: 'ACKNOWLEDGED' }))).toEqual([
       'resolve_incident',
       'snooze_incident',
+      'escalate_incident',
       'assign_me_incident',
       'incident_more_actions',
       'view_incident',
     ]);
-    expect(actionIds(blocksOf({ ...base, status: 'RESOLVED' }))).toEqual(['view_incident']);
+    expect(actionIds(blocksOf({ ...base, status: 'RESOLVED' }))).toEqual([
+      'reopen_incident',
+      'view_incident',
+    ]);
     expect(actionIds(blocksOf(base, false))).toEqual(['view_incident']);
   });
 
@@ -107,6 +111,11 @@ describe('Slack incident card', () => {
     const byId = new Map(elements.map(e => [e.action_id, e as Record<string, any>])); // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(byId.get('resolve_incident')?.confirm).toBeDefined();
     expect(byId.get('escalate_incident')?.confirm.style).toBe('danger');
+    const reopen = cardActionElements('inc-1', 'resolved', 'https://x/incidents/inc-1').find(
+      e => e.action_id === 'reopen_incident'
+    ) as Record<string, any> | undefined; // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(reopen?.confirm).toBeDefined();
+    expect(JSON.parse(String(reopen?.value))).toEqual({ action: 'reopen', incidentId: 'inc-1' });
     const options = byId.get('snooze_incident')?.options as Array<{ value: string }>;
     expect(options.map(o => JSON.parse(o.value).minutes)).toEqual([15, 60, 240]);
     expect(JSON.parse(options[0].value)).toMatchObject({ action: 'snooze', incidentId: 'inc-1' });

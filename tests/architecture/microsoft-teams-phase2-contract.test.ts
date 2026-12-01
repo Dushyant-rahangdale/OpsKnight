@@ -46,7 +46,7 @@ describe('Microsoft Teams Phase 2 architecture', () => {
   it('forwards transport idempotency into the manual escalation domain', () => {
     const commands = fs.readFileSync('src/lib/chatops/commands.ts', 'utf8');
     const escalation = fs.readFileSync('src/lib/escalation/authorization.ts', 'utf8');
-    expect(commands).toContain('executeEscalate(provider, actor, command.incidentId, idempotency)');
+    expect(commands).toContain('executeEscalate(provider, actor, command.incidentId, command.target, idempotency)');
     expect(escalation).toContain('MANUAL_ESCALATION_IDEMPOTENCY');
     expect(escalation).toContain('generation: cursor.generation');
     expect(escalation).toContain('stepIndex: cursor.stepIndex');

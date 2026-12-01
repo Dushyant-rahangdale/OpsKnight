@@ -44,6 +44,12 @@ import {
   enqueueStormChildSideEffects,
 } from './event-outbox';
 import { applyIncidentLifecycleCommand } from './incidents/lifecycle';
+import { applyIncidentReopen } from './incidents/reopen';
+import {
+  findRecurrenceCandidate,
+  linkRecurrence,
+  RECURRENCE_LINK_WINDOW_MS,
+} from './incidents/recurrence';
 import { checkAlertFlapping } from './flapping';
 import { withSavepoint } from './db-savepoint';
 import { findStaleProviderEvent } from './incidents/provider-event-time';
@@ -278,6 +284,7 @@ async function applyEvent(
         name: true,
         defaultIncidentVisibility: true,
         escalationPolicyId: true,
+        autoReopenWindowMinutes: true,
         policy: { select: { id: true, name: true } },
       },
     });
@@ -588,6 +595,45 @@ async function applyEvent(
         },
         orderBy: { createdAt: 'desc' },
       });
+
+      // Opt-in per service: the same alert shortly after a resolve reopens that incident (and pages its
+      // responders again) instead of opening a new one. Maintenance holds, buffered resolves and a
+      // flapping alert keep precedence; held or suppressed incidents are never revived.
+      if (
+        service.autoReopenWindowMinutes &&
+        !isSuppressed &&
+        !recentResolveAlert &&
+        !(await checkAlertFlapping(dedup_key, serviceId, undefined, tx)).isFlapping
+      ) {
+        const previous = await findRecurrenceCandidate(tx, {
+          serviceId,
+          dedupKeys: candidateDedupKeys,
+          // Bounded by the event's receive time, not the wall clock: a queued trigger processed after a
+          // resolve must not reopen an incident it predates.
+          since: new Date(envelope.receivedAt.getTime() - service.autoReopenWindowMinutes * 60_000),
+          before: envelope.receivedAt,
+        });
+        if (previous) {
+          await applyIncidentReopen(tx, {
+            incidentId: previous.id,
+            source: 'EVENT',
+            eventMessage: truncateString(
+              `Incident reopened: alert from ${normalizedSource} fired again within ${service.autoReopenWindowMinutes} min of resolution. Summary: ${sanitizedTitle}`,
+              1_000
+            ),
+          });
+          await persistAlert(previous.id);
+          logger.info('event.incident_auto_reopened', {
+            incidentId: previous.id,
+            dedupKey: dedup_key,
+            source: normalizedSource,
+          });
+          return {
+            action: 'deduplicated' as const,
+            incident: await reloadIncident(tx, previous.id),
+          };
+        }
+      }
 
       // This event opens a new incident. Send the pre-paging lookups now (dedicated pool, own deadline) so
       // they overlap the reads below instead of holding this transaction's connection later. Nothing
@@ -1148,6 +1194,17 @@ async function applyEvent(
         });
       }
 
+      if (!suppressed) {
+        const previous = await findRecurrenceCandidate(tx, {
+          serviceId,
+          dedupKeys: candidateDedupKeys,
+          since: new Date(envelope.receivedAt.getTime() - RECURRENCE_LINK_WINDOW_MS),
+          before: envelope.receivedAt,
+        });
+        if (previous)
+          await linkRecurrence(tx, { incident: newIncident, previous, dedupKey: dedup_key });
+      }
+
       if (!suppressed && !stormParent) {
         // Escalation state and its first due job commit with the incident, so
         // an OPEN incident with a policy is never left with nothing scheduled.
@@ -1173,6 +1230,7 @@ async function applyEvent(
                   id: snapshot.id,
                   name: snapshot.name,
                   description: null,
+                  repeatCount: snapshot.repeatCount,
                   archivedAt: null,
                   archivedBy: null,
                   revision: 0,

@@ -39,7 +39,7 @@ const AREAS: { id: string; label: string; resources: string[] }[] = [
   {
     id: 'on-call',
     label: 'Schedules and escalation',
-    resources: ['schedules', 'escalation-policies', 'notifications'],
+    resources: ['schedules', 'escalation-policies', 'notifications', 'notification-preferences'],
   },
   {
     id: 'runbooks',

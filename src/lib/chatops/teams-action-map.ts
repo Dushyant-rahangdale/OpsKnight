@@ -32,6 +32,12 @@ export function chatOpsKindForTeamsVerb(verb: string): ChatOpsActionKind | null 
       return 'VIEW_RESPONDERS';
     case TEAMS_CHATOPS_VERBS.REFRESH:
       return 'REFRESH';
+    case TEAMS_CHATOPS_VERBS.REOPEN:
+      return 'REOPEN';
+    case TEAMS_CHATOPS_VERBS.DECLARE_MAJOR:
+      return 'DECLARE_MAJOR';
+    case TEAMS_CHATOPS_VERBS.STAND_DOWN_MAJOR:
+      return 'STAND_DOWN_MAJOR';
     default:
       return null;
   }
@@ -61,6 +67,12 @@ export function teamsVerbForChatOpsKind(kind: ChatOpsActionKind): TeamsChatOpsVe
       return TEAMS_CHATOPS_VERBS.WHO;
     case 'REFRESH':
       return TEAMS_CHATOPS_VERBS.REFRESH;
+    case 'REOPEN':
+      return TEAMS_CHATOPS_VERBS.REOPEN;
+    case 'DECLARE_MAJOR':
+      return TEAMS_CHATOPS_VERBS.DECLARE_MAJOR;
+    case 'STAND_DOWN_MAJOR':
+      return TEAMS_CHATOPS_VERBS.STAND_DOWN_MAJOR;
   }
 }
 

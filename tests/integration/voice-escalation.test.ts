@@ -69,7 +69,10 @@ vi.mock('@/lib/app-url', () => ({
 }));
 
 vi.mock('@/lib/incidents/lifecycle', () => ({
-  executeIncidentLifecycleCommand: mocks.executeLifecycle,
+  applyIncidentLifecycleCommand: (_tx: unknown, input: unknown) => mocks.executeLifecycle(input),
+}));
+vi.mock('@/lib/db-utils', () => ({
+  runSerializableTransaction: (fn: (tx: unknown) => unknown) => fn({ tag: 'voice-ack-tx' }),
 }));
 
 import { POST as gatherPOST } from '@/app/api/webhooks/notifications/twilio/voice/gather/route';

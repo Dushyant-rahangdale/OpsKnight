@@ -3,6 +3,7 @@ import { INCIDENT_PRIORITIES, getIncidentPriorityDefinition } from '@/lib/incide
 import { CHATOPS_ACTIONS, type ChatOpsActionKind } from '@/lib/chatops/action-contract';
 import { TEAMS_CHATOPS_VERBS } from './action-schema';
 import { teamsVerbForChatOpsKind } from '@/lib/chatops/teams-action-map';
+import { MAX_REOPEN_REASON_LENGTH } from '@/lib/incidents/reopen-reason';
 
 /** JSON-safe URL for Adaptive Card Action.OpenUrl (host does no HTML unescape). */
 function safeTeamsUrl(url: string | null | undefined): string {
@@ -34,6 +35,8 @@ export type MicrosoftTeamsIncidentCardInput = {
     slaAckRemainingMs?: number | null;
     slaResolveRemainingMs?: number | null;
     snoozedUntil?: Date | null;
+    /** Set while the incident is a declared major incident: the card offers Stand down instead of Declare. */
+    majorDeclaredAt?: Date | null;
     /** Current escalation level (1-based) and who it is paging, when the policy has moved past level 1. */
     escalation?: { level: number; target?: string | null } | null;
     /** Set when this card replaces a create whose outcome Teams never confirmed. */
@@ -68,6 +71,8 @@ export type MicrosoftTeamsCardOptions = {
       canEscalate: boolean;
       canJoinResponder: boolean;
       canTakeCommand: boolean;
+      canReopen: boolean;
+      canDeclareMajor: boolean;
       canRead: boolean;
     }>;
   };
@@ -113,12 +118,11 @@ function interactiveActions(
   // Shared channel card (no caps): only Acknowledge / Resolve (invoke re-checks identity + RBAC) + View + refresh.
   // P1-8: phase comes from central contract, not ad-hoc acknowledgedAt checks.
   const phase = warRoomPhaseForInput(input);
-  if (phase === 'RESOLVED') return [];
 
   const allow = (key: keyof NonNullable<typeof caps>): boolean => {
-    // Shared (not personalised) card: Acknowledge and Resolve are safe to show to everyone because
-    // the invoke handler re-checks the clicker's identity and RBAC; everything else waits for refresh.
-    if (!caps) return key === 'canAcknowledge' || key === 'canResolve';
+    // Shared (not personalised) card: Acknowledge, Resolve and Reopen are safe to show to everyone
+    // because the invoke handler re-checks the clicker's identity and RBAC; the rest waits for refresh.
+    if (!caps) return key === 'canAcknowledge' || key === 'canResolve' || key === 'canReopen';
     switch (key) {
       case 'canAcknowledge':
         return caps.canAcknowledge === true;
@@ -138,6 +142,10 @@ function interactiveActions(
         return caps.canJoinResponder === true;
       case 'canTakeCommand':
         return caps.canTakeCommand === true;
+      case 'canReopen':
+        return caps.canReopen === true;
+      case 'canDeclareMajor':
+        return caps.canDeclareMajor === true;
       case 'canRead':
         return caps.canRead === true;
     }
@@ -162,6 +170,10 @@ function interactiveActions(
         return (CHATOPS_ACTIONS.JOIN_RESPONDER.phases as readonly string[]).includes(phase);
       case 'TAKE_COMMAND':
         return (CHATOPS_ACTIONS.TAKE_COMMAND.phases as readonly string[]).includes(phase);
+      case 'DECLARE_MAJOR':
+        return (CHATOPS_ACTIONS.DECLARE_MAJOR.phases as readonly string[]).includes(phase);
+      case 'STAND_DOWN_MAJOR':
+        return (CHATOPS_ACTIONS.STAND_DOWN_MAJOR.phases as readonly string[]).includes(phase);
       case 'VIEW_RESPONDERS':
       case 'REFRESH':
         return true;
@@ -184,6 +196,39 @@ function interactiveActions(
     data: ctx,
     ...(mode ? { mode } : {}),
   });
+  // A resolved card offers only Reopen, with an optional reason.
+  if (phase === 'RESOLVED')
+    return allow('canReopen')
+      ? [
+          {
+            type: 'Action.ShowCard',
+            title: CHATOPS_ACTIONS.REOPEN.title,
+            card: {
+              type: 'AdaptiveCard',
+              version: '1.5',
+              body: [
+                {
+                  type: 'Input.Text',
+                  id: 'reason',
+                  label: 'Reason (optional)',
+                  isMultiline: true,
+                  isRequired: false,
+                  maxLength: MAX_REOPEN_REASON_LENGTH,
+                },
+              ],
+              actions: [
+                {
+                  type: 'Action.Execute',
+                  title: 'Reopen incident',
+                  verb: teamsVerbForChatOpsKind('REOPEN'),
+                  associatedInputs: 'auto',
+                  data: ctx,
+                },
+              ],
+            },
+          },
+        ]
+      : [];
   const actions: Array<Record<string, unknown>> = [];
 
   // Order follows CHATOPS_ACTIONS registry; phase+capability gates are the single source of truth.
@@ -342,6 +387,12 @@ function interactiveActions(
         'secondary'
       )
     );
+  const majorKind = input.incident.majorDeclaredAt ? 'STAND_DOWN_MAJOR' : 'DECLARE_MAJOR';
+  const majorAction = input.incident.majorDeclaredAt
+    ? CHATOPS_ACTIONS.STAND_DOWN_MAJOR
+    : CHATOPS_ACTIONS.DECLARE_MAJOR;
+  if (isAllowedInPhase(majorKind) && allow('canDeclareMajor'))
+    actions.push(execute(majorAction.title, teamsVerbForChatOpsKind(majorKind), 'secondary'));
   if (isAllowedInPhase('VIEW_RESPONDERS') && allow('canRead'))
     actions.push(
       execute(

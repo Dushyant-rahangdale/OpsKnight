@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   attemptUpdateMany: vi.fn(),
   incidentFindUnique: vi.fn(),
   executeLifecycle: vi.fn(),
+  mayAct: vi.fn(),
+  audit: vi.fn(),
 }));
 
 vi.mock('@/lib/prisma', () => ({
@@ -34,8 +36,13 @@ vi.mock('@/lib/app-url', () => ({
   getAppUrl: vi.fn().mockResolvedValue('https://ops.example.com'),
 }));
 vi.mock('@/lib/incidents/lifecycle', () => ({
-  executeIncidentLifecycleCommand: mocks.executeLifecycle,
+  applyIncidentLifecycleCommand: (_tx: unknown, input: unknown) => mocks.executeLifecycle(input),
 }));
+vi.mock('@/lib/db-utils', () => ({
+  runSerializableTransaction: (fn: (tx: unknown) => unknown) => fn({ tag: 'voice-ack-tx' }),
+}));
+vi.mock('@/lib/access/user-incident-access', () => ({ userMayActOnIncident: mocks.mayAct }));
+vi.mock('@/lib/audit', () => ({ emitAuditEvent: mocks.audit }));
 
 import { POST } from '@/app/api/webhooks/notifications/twilio/voice/gather/route';
 import { createVoiceCallbackToken } from '@/lib/voice/token';
@@ -60,6 +67,13 @@ function requestFor(token: string, body: string, signatureOverride?: string) {
 
 describe('Twilio voice DTMF acknowledgement', () => {
   beforeEach(() => {
+    mocks.mayAct.mockResolvedValue(true);
+    mocks.audit.mockResolvedValue(undefined);
+    mocks.executeLifecycle.mockResolvedValue({
+      changed: true,
+      previousStatus: 'OPEN',
+      status: 'ACKNOWLEDGED',
+    });
     vi.clearAllMocks();
     process.env.VOICE_CALLBACK_SIGNING_SECRET = 'test-voice-signing-secret-at-least-32-characters';
     mocks.notificationFindFirst.mockResolvedValue({
@@ -98,6 +112,22 @@ describe('Twilio voice DTMF acknowledgement', () => {
     expect(mocks.attemptUpdateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ outcome: 'ACKNOWLEDGED' }) })
     );
+    expect(mocks.audit).toHaveBeenCalledTimes(1);
+    // Written on the acknowledgement's own transaction, not after it.
+    expect(mocks.audit).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'incident.acknowledged', metadata: expect.anything() }),
+      { tag: 'voice-ack-tx' }
+    );
+  });
+
+  it('refuses a callee who may no longer acknowledge the incident', async () => {
+    mocks.mayAct.mockResolvedValue(false);
+    const response = await POST(requestFor(token(), 'CallSid=CA123&Digits=1'));
+    // 200 so Twilio speaks the refusal instead of its generic application error.
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('not allowed to acknowledge');
+    expect(mocks.feedbackCreate).not.toHaveBeenCalled();
+    expect(mocks.executeLifecycle).not.toHaveBeenCalled();
   });
 
   it('rejects an invalid Twilio signature before reading notification state', async () => {
@@ -105,6 +135,27 @@ describe('Twilio voice DTMF acknowledgement', () => {
     expect(response.status).toBe(401);
     expect(mocks.notificationFindFirst).not.toHaveBeenCalled();
     expect(mocks.executeLifecycle).not.toHaveBeenCalled();
+  });
+
+  it('speaks a stale-call message with 200 for an expired link or an unknown page', async () => {
+    const expired = await POST(requestFor('not-a-token', 'CallSid=CA123&Digits=1'));
+    expect(expired.status).toBe(200);
+    expect(await expired.text()).toContain('This alert is no longer active.');
+
+    mocks.notificationFindFirst.mockResolvedValue(null);
+    const unknown = await POST(requestFor(token(), 'CallSid=CA123&Digits=1'));
+    expect(unknown.status).toBe(200);
+    expect(await unknown.text()).toContain('This alert is no longer active.');
+    expect(mocks.executeLifecycle).not.toHaveBeenCalled();
+  });
+
+  it('speaks a failure message with 200 when processing throws', async () => {
+    mocks.notificationFindFirst.mockRejectedValue(new Error('db down'));
+    const response = await POST(requestFor(token(), 'CallSid=CA123&Digits=1'));
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain(
+      'We could not process that. Please acknowledge in OpsKnight.'
+    );
   });
 
   it('does not acknowledge a superseded escalation generation', async () => {

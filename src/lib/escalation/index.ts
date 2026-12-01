@@ -14,6 +14,8 @@ import {
   type EscalationTargetResolution,
 } from './target-resolution';
 import { planEscalationStep, type EscalationPlan } from './planner';
+import { planEscalationExhaustedAlert } from './exhausted-alert';
+import { privateIncidentNonReaders } from './responder-page';
 import { escalationAttemptForStep } from './step-attempts';
 import { escalationDueAt, escalationPolicyExhausted } from './state';
 import {
@@ -320,10 +322,31 @@ export async function executeEscalation(
       now,
       applicable,
       earlierStepPaged,
+      repeat: {
+        completed: incident.escalationRepeat ?? 0,
+        total: policy?.repeatCount ?? 0,
+        // A restart waits at least as long as the policy's spacing before its last level.
+        restartDelayMinutes: Math.max(policySteps[0]?.delayMinutes ?? 0, stepDelayMinutes),
+      },
     });
 
     const targetName = resolution.outcome === 'INVALID_TARGET' ? 'Unknown' : resolution.targetName;
-    const recipients = plan.notificationRecipients;
+    let recipients = plan.notificationRecipients;
+    // Team members and on-call occupants resolve now, not when the policy was chosen: a private
+    // incident is still never pushed to someone who cannot open it.
+    if (incident.visibility === 'PRIVATE' && recipients.length > 0) {
+      const blocked = new Set(
+        await privateIncidentNonReaders(incidentId, incident.visibility, recipients)
+      );
+      if (blocked.size > 0) {
+        logger.warn('escalation.private.recipients_skipped', {
+          incidentId,
+          stepIndex: currentStepIndex,
+          skipped: blocked.size,
+        });
+        recipients = recipients.filter(userId => !blocked.has(userId));
+      }
+    }
 
     if (recipients.length === 0) {
       logger.warn(
@@ -359,8 +382,31 @@ export async function executeEscalation(
         }`,
         generation,
         stepIndex: currentStepIndex,
+        // Mirrors commitEscalationPlan: the step only assigns an incident nobody owns yet.
+        assigneeAtPage:
+          incident.assigneeId ??
+          (!incident.teamId && plan.assignment?.type === 'USER' ? plan.assignment.userId : null),
       });
     }
+
+    const terminalStatus = plan.nextState.status;
+    const exhaustedAlert =
+      incident.status === 'OPEN' && (terminalStatus === 'COMPLETED' || terminalStatus === 'FAILED')
+        ? // Best effort: failing to plan the leads' alert must never hold back the step itself.
+          await planEscalationExhaustedAlert({
+            incident,
+            generation,
+            stepIndex: currentStepIndex,
+            status: terminalStatus,
+          }).catch(error => {
+            logger.warn('escalation.exhausted_alert.plan_failed', {
+              incidentId,
+              generation,
+              error,
+            });
+            return undefined;
+          })
+        : undefined;
 
     const commit = await commitEscalationPlan({
       incidentId,
@@ -369,6 +415,7 @@ export async function executeEscalation(
       workerToken,
       plan,
       notifications: notificationPlan,
+      exhaustedAlert,
       attempt: escalationAttemptForStep({
         policyId: policy?.id ?? null,
         policyRevision: policy?.revision,
@@ -386,6 +433,9 @@ export async function executeEscalation(
     const notifications = notificationPlan
       ? await deliverEscalationNotificationIntents(notificationPlan)
       : [];
+    if (exhaustedAlert && commit.exhaustedAlerted) {
+      await deliverEscalationNotificationIntents(exhaustedAlert.notifications);
+    }
 
     logger.info('escalation.plan.committed', {
       incidentId,

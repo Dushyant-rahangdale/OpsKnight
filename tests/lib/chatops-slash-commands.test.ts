@@ -18,6 +18,8 @@ import {
   executeChatOpsAssignment,
   executeChatOpsPage,
   executeChatOpsRole,
+  executeChatOpsReopen,
+  executeChatOpsMajor,
 } from '@/lib/incidents/chatops-lifecycle';
 import { sendIncidentNotifications } from '@/lib/user-notifications';
 
@@ -79,7 +81,13 @@ vi.mock('@/lib/incidents/chatops-lifecycle', () => ({
   executeChatOpsNote: vi.fn().mockResolvedValue({ created: true }),
   executeChatOpsRole: vi.fn().mockResolvedValue({ changed: true, userName: 'Alice' }),
   executeChatOpsAssignment: vi.fn().mockResolvedValue({ changed: true }),
-  executeChatOpsPage: vi.fn().mockResolvedValue({ changed: true, targetName: 'Alice' }),
+  executeChatOpsPage: vi.fn().mockResolvedValue({
+    requested: true,
+    target: { type: 'USER', userId: 'usr-alice' },
+    execution: { outcome: 'STEP_EXECUTED', escalated: true, targetName: 'Alice', targetCount: 1 },
+  }),
+  executeChatOpsReopen: vi.fn(),
+  executeChatOpsMajor: vi.fn(),
   authorizeChatOpsIncident: vi.fn().mockResolvedValue(undefined),
   chatOpsLifecycleErrorMessage: vi.fn(error =>
     error instanceof Error ? error.message : 'Unable to update incident.'
@@ -221,13 +229,25 @@ describe('ChatOps Slash Command Dispatcher', () => {
     it('pages a linked person in channel', async () => {
       const result = await handleSlashCommand({ ...basePayload, text: 'page <@U123>' });
       expect(result.response_type).toBe('in_channel');
-      expect(result.text).toContain('Paged Alice');
+      expect(result.text).toContain('Paged “Alice” (1 person). Ownership is unchanged.');
       expect(executeChatOpsPage).toHaveBeenCalledWith(
         expect.objectContaining({
           incidentId: 'inc-104',
           target: { kind: 'user', userId: 'usr-alice' },
         })
       );
+      // Paging never reassigns: ownership stays with /incident assign.
+      expect(executeChatOpsAssignment).not.toHaveBeenCalled();
+    });
+
+    it('says privately when nobody was paged', async () => {
+      vi.mocked(executeChatOpsPage).mockResolvedValueOnce({
+        requested: false,
+        reason: 'INCIDENT_NOT_ESCALATABLE',
+      });
+      const result = await handleSlashCommand({ ...basePayload, text: 'page <@U123>' });
+      expect(result.response_type).toBe('ephemeral');
+      expect(result.text).toContain('nothing to escalate');
     });
 
     it('pages a team by name, and refuses an unknown target privately', async () => {
@@ -351,6 +371,122 @@ describe('ChatOps Slash Command Dispatcher', () => {
       actor: { id: 'usr-alice', name: 'Alice' },
       resolutionNote: 'Restarted service pods',
       eventMessage: 'Resolved via Slack ChatOps by Alice: Restarted service pods',
+    });
+  });
+
+  describe('/incident reopen', () => {
+    beforeEach(() => {
+      vi.mocked(prisma.incident.findFirst).mockResolvedValue({
+        id: 'inc-104',
+        title: 'Payments API Failure',
+        status: 'RESOLVED',
+        service: { id: 'srv-1', name: 'Payments' },
+      } as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+    });
+    const reopenResult = (changed: boolean) => ({
+      incidentId: 'inc-104',
+      command: 'REOPEN' as const,
+      source: 'CHATOPS' as const,
+      previousStatus: changed ? ('RESOLVED' as const) : ('OPEN' as const),
+      status: 'OPEN' as const,
+      changed,
+      assignment: null,
+    });
+
+    it('reopens with the reason and says so in channel', async () => {
+      vi.mocked(executeChatOpsReopen).mockResolvedValue(reopenResult(true));
+
+      const result = await handleSlashCommand({ ...basePayload, text: 'reopen Errors are back' });
+
+      expect(result.response_type).toBe('in_channel');
+      expect(result.text).toContain('Incident Reopened');
+      expect(result.text).toContain('Errors are back');
+      expect(executeChatOpsReopen).toHaveBeenCalledWith({
+        incidentId: 'inc-104',
+        actor: { id: 'usr-alice', name: 'Alice' },
+        reason: 'Errors are back',
+        provider: 'SLACK',
+        eventMessage: 'Reopened via Slack by Alice: Errors are back',
+      });
+    });
+
+    it('answers privately when it is already open', async () => {
+      vi.mocked(executeChatOpsReopen).mockResolvedValue(reopenResult(false));
+
+      const result = await handleSlashCommand({ ...basePayload, text: 'reopen' });
+
+      expect(result.response_type).toBe('ephemeral');
+      expect(result.text).toContain('already open');
+    });
+
+    it('refuses a reason over 500 characters without calling the command', async () => {
+      const result = await handleSlashCommand({
+        ...basePayload,
+        text: `reopen ${'x'.repeat(501)}`,
+      });
+
+      expect(result.response_type).toBe('ephemeral');
+      expect(executeChatOpsReopen).not.toHaveBeenCalled();
+    });
+
+    it('is listed in help', () => {
+      expect(SLACK_INCIDENT_COMMAND_USAGE_HINT).toContain('reopen [reason]');
+    });
+  });
+
+  describe('/incident major', () => {
+    beforeEach(() => {
+      vi.mocked(prisma.incident.findFirst).mockResolvedValue({
+        id: 'inc-104',
+        title: 'Payments API Failure',
+        status: 'OPEN',
+        service: { id: 'srv-1', name: 'Payments' },
+      } as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+    });
+    const majorResult = (changed: boolean, major: boolean) => ({
+      incidentId: 'inc-104',
+      major,
+      majorDeclaredAt: major ? new Date() : null,
+      changed,
+      commander: null,
+    });
+
+    it.each([
+      ['major', true, 'Major incident declared'],
+      ['major off', false, 'Major incident stood down'],
+    ])('`%s` runs the command and says so in channel', async (text, major, said) => {
+      vi.mocked(executeChatOpsMajor).mockResolvedValue(majorResult(true, major));
+
+      const result = await handleSlashCommand({ ...basePayload, text });
+
+      expect(result.response_type).toBe('in_channel');
+      expect(result.text).toContain(said);
+      expect(executeChatOpsMajor).toHaveBeenCalledWith({
+        incidentId: 'inc-104',
+        actor: { id: 'usr-alice', name: 'Alice' },
+        major,
+        provider: 'SLACK',
+      });
+    });
+
+    it('answers privately when nothing changes', async () => {
+      vi.mocked(executeChatOpsMajor).mockResolvedValue(majorResult(false, true));
+
+      const result = await handleSlashCommand({ ...basePayload, text: 'major' });
+
+      expect(result.response_type).toBe('ephemeral');
+      expect(result.text).toContain('already a major incident');
+    });
+
+    it('refuses an unknown argument without calling the command', async () => {
+      const result = await handleSlashCommand({ ...basePayload, text: 'major maybe' });
+
+      expect(result.response_type).toBe('ephemeral');
+      expect(executeChatOpsMajor).not.toHaveBeenCalled();
+    });
+
+    it('is listed in help', () => {
+      expect(SLACK_INCIDENT_COMMAND_USAGE_HINT).toContain('major [off]');
     });
   });
 

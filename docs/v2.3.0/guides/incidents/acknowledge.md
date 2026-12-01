@@ -119,6 +119,12 @@ Use **Unacknowledge** only when the incident genuinely needs to return to the op
 
 Unacknowledging does not erase the original acknowledgement or its SLA measurement. Add a timeline note if the handoff context would otherwise be unclear.
 
+## Acknowledgement timeout
+
+A service can stop an acknowledgement from going stale. In **Services → select service → Settings → Acknowledgement Timeout**, turn it on and set the minutes (1 to 1440). With the REST API, set `ackTimeoutMinutes` on `POST /api/v2/services` or `PATCH /api/v2/services/{id}` (`null` turns it off).
+
+When an incident on that service stays **Acknowledged** for that long with no new note, OpsKnight unacknowledges it as the system: the status returns to **Open**, the timeline says "Acknowledgement timed out after N minutes with no activity; escalation resumed", and escalation resumes from its current step. The clock starts again at every acknowledgement and every note. Snoozed, suppressed and resolved incidents are never touched. The check runs with the scheduler every minute or so, a bounded batch at a time, so the change can land shortly after the deadline rather than on the second.
+
 ## Troubleshooting
 
 ### The action is unavailable

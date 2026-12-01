@@ -9,6 +9,7 @@ import {
   InfoTable,
   LinkFallback,
   Paragraph,
+  TextLink,
   type InfoItem,
 } from '../components';
 import type { EmailTone } from '../tokens';
@@ -91,6 +92,8 @@ export type IncidentEmailProps = {
   details: InfoItem[];
   incidentUrl: string;
   settingsUrl?: string;
+  /** Signed one-click actions (acknowledge / resolve); each opens a confirmation page. */
+  actions?: Array<{ label: string; href: string }>;
 };
 
 export function IncidentEmail({
@@ -102,6 +105,7 @@ export function IncidentEmail({
   details,
   incidentUrl,
   settingsUrl,
+  actions,
 }: IncidentEmailProps) {
   const { tone } = presentation;
   return (
@@ -133,6 +137,16 @@ export function IncidentEmail({
         <Button href={incidentUrl} tone={tone}>
           {presentation.cta}
         </Button>
+        {actions?.length ? (
+          <Paragraph align="center">
+            {actions.map((action, index) => (
+              <span key={action.href}>
+                {index > 0 ? ' · ' : null}
+                <TextLink href={action.href}>{action.label}</TextLink>
+              </span>
+            ))}
+          </Paragraph>
+        ) : null}
         <LinkFallback href={incidentUrl} />
       </Content>
     </EmailLayout>

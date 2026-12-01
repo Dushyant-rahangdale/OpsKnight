@@ -51,6 +51,12 @@ vi.mock('@/lib/escalation/notification-intents', () => ({
   deliverEscalationNotificationIntents: mocks.deliverEscalationNotificationIntents,
 }));
 
+// Who may open a private incident, decided when each level runs.
+const privateNonReaders = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/escalation/responder-page', () => ({
+  privateIncidentNonReaders: privateNonReaders,
+}));
+
 import prisma from '@/lib/prisma';
 import { executeEscalation } from '@/lib/escalation';
 
@@ -270,6 +276,20 @@ describe('escalation lifecycle generation fencing', () => {
         stepIndex: 0,
       })
     );
+  });
+
+  it('re-checks a private incident when the level runs and never pages a non-reader', async () => {
+    vi.mocked(prisma.incident.findUnique).mockResolvedValueOnce({
+      ...incidentAtStart(),
+      visibility: 'PRIVATE',
+    } as never);
+    vi.mocked(prisma.incident.updateMany).mockResolvedValueOnce({ count: 1 } as never);
+    privateNonReaders.mockResolvedValueOnce(['user-1']);
+
+    await executeEscalation('inc-generation', 0);
+
+    expect(privateNonReaders).toHaveBeenCalledWith('inc-generation', 'PRIVATE', ['user-1']);
+    expect(mocks.planEscalationNotificationIntents).not.toHaveBeenCalled();
   });
 
   it('does not advance the step when its pages cannot be persisted', async () => {

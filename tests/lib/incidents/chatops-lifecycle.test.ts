@@ -2,9 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppError } from '@/lib/errors';
 import {
   chatOpsLifecycleErrorMessage,
+  executeChatOpsAssignment,
   executeChatOpsLifecycleCommand,
   executeChatOpsNote,
+  executeChatOpsPage,
+  executeChatOpsReopen,
 } from '@/lib/incidents/chatops-lifecycle';
+import { applyIncidentReopen } from '@/lib/incidents/reopen';
+import { assignIncidentDomainCommand } from '@/lib/incidents/assignment';
+import { emitAuditEvent } from '@/lib/audit';
 import { applyIncidentLifecycleCommand } from '@/lib/incidents/lifecycle';
 import { runSerializableTransaction } from '@/lib/db-utils';
 
@@ -33,6 +39,16 @@ vi.mock('@/lib/idempotency', () => ({
   ),
 }));
 
+vi.mock('@/lib/incidents/assignment', () => ({ assignIncidentDomainCommand: vi.fn() }));
+vi.mock('@/lib/audit', () => ({ emitAuditEvent: vi.fn() }));
+const requestIncidentEscalation = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/escalation/authorization', () => ({ requestIncidentEscalation }));
+
+// Real reopen by default; the reopen audit tests stub one result at a time.
+vi.mock('@/lib/incidents/reopen', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/incidents/reopen')>();
+  return { ...actual, applyIncidentReopen: vi.fn(actual.applyIncidentReopen) };
+});
 vi.mock('@/lib/incidents/lifecycle', () => ({
   applyIncidentLifecycleCommand: vi.fn(),
 }));
@@ -246,5 +262,274 @@ describe('ChatOps lifecycle adapter', () => {
         message: 'Note added via Microsoft Teams ChatOps by Alice:\nRestarted the worker',
       },
     });
+  });
+});
+
+describe('ChatOps dispatcher: reopen, unacknowledge, unsnooze', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.tx.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      role: 'ADMIN',
+      status: 'ACTIVE',
+      teamMemberships: [],
+    });
+    mocks.tx.incident.findUnique.mockResolvedValue({
+      id: 'inc-1',
+      assigneeId: null,
+      teamId: null,
+      visibility: 'PUBLIC',
+      watchers: [],
+      service: { teamId: 'team-1', escalationPolicyId: null },
+    });
+    vi.mocked(applyIncidentLifecycleCommand).mockResolvedValue({
+      incidentId: 'inc-1',
+      command: 'REOPEN',
+      source: 'CHATOPS',
+      previousStatus: 'RESOLVED',
+      status: 'OPEN',
+      changed: true,
+    });
+  });
+
+  it('reopens through the canonical command, pinned to RESOLVED, naming the channel and reason', async () => {
+    const { executeChatOpsCommand } = await import('@/lib/chatops/commands');
+    const result = (await executeChatOpsCommand({
+      provider: 'SLACK',
+      actor: { id: 'user-1', name: 'Alice' },
+      command: { kind: 'REOPEN', incidentId: 'inc-1', reason: ' Back again ' },
+    })) as { changed: boolean };
+
+    expect(result.changed).toBe(true);
+    expect(applyIncidentLifecycleCommand).toHaveBeenCalledWith(mocks.tx, {
+      incidentId: 'inc-1',
+      command: 'REOPEN',
+      source: 'CHATOPS',
+      actor: { id: 'user-1', name: 'Alice' },
+      expectedStatus: 'RESOLVED',
+      reason: 'Back again',
+      eventMessage: 'Reopened via Slack by Alice: Back again',
+    });
+  });
+
+  it('refuses a chat reopen without incident.manage on that incident', async () => {
+    mocks.tx.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      role: 'USER',
+      status: 'ACTIVE',
+      teamMemberships: [],
+    });
+    const { executeChatOpsCommand } = await import('@/lib/chatops/commands');
+
+    await expect(
+      executeChatOpsCommand({
+        provider: 'MICROSOFT_TEAMS',
+        actor: { id: 'user-1', name: 'Alice' },
+        command: { kind: 'REOPEN', incidentId: 'inc-1' },
+      })
+    ).rejects.toMatchObject({ code: 'INCIDENT_ACCESS_DENIED' });
+    expect(applyIncidentLifecycleCommand).not.toHaveBeenCalled();
+  });
+
+  it.each(['UNACKNOWLEDGE', 'UNSNOOZE'] as const)(
+    'dispatches %s to the lifecycle engine with CHATOPS as the source',
+    async kind => {
+      const { executeChatOpsCommand } = await import('@/lib/chatops/commands');
+      await executeChatOpsCommand({
+        provider: 'SLACK',
+        actor: { id: 'user-1', name: 'Alice' },
+        command: { kind, incidentId: 'inc-1' },
+      });
+
+      expect(applyIncidentLifecycleCommand).toHaveBeenCalledWith(
+        mocks.tx,
+        expect.objectContaining({
+          command: kind,
+          source: 'CHATOPS',
+          eventMessage: `${kind === 'UNACKNOWLEDGE' ? 'Unacknowledged' : 'Unsnoozed'} via Slack by Alice`,
+        })
+      );
+    }
+  );
+});
+
+describe('ChatOps assignment and page', () => {
+  const changed = {
+    incidentId: 'inc-1',
+    assigneeId: 'user-2',
+    teamId: null,
+    changed: true,
+    previousAssigneeId: 'user-3',
+    previousTeamId: null,
+  };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.tx.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      role: 'ADMIN',
+      status: 'ACTIVE',
+      teamMemberships: [],
+    });
+    mocks.tx.incident.findUnique.mockResolvedValue({
+      assigneeId: 'user-3',
+      teamId: null,
+      visibility: 'PUBLIC',
+      watchers: [],
+      service: { teamId: 'team-1' },
+    });
+    vi.mocked(assignIncidentDomainCommand).mockResolvedValue(changed);
+  });
+
+  it('assigns through the canonical command in the authorized transaction and audits Slack once', async () => {
+    const result = await executeChatOpsAssignment({
+      incidentId: 'inc-1',
+      actor: { id: 'user-1', name: 'Alice' },
+      targetUserId: 'user-2',
+      provider: 'SLACK',
+    });
+
+    expect(result).toEqual({ changed: true });
+    expect(assignIncidentDomainCommand).toHaveBeenCalledWith(
+      {
+        incidentId: 'inc-1',
+        assigneeId: 'user-2',
+        actor: { id: 'user-1', name: 'Alice via Slack' },
+      },
+      mocks.tx
+    );
+    expect(emitAuditEvent).toHaveBeenCalledTimes(1);
+    expect(emitAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'incident.reassigned',
+        source: 'INTEGRATION',
+        actor: { type: 'USER', id: 'user-1', name: 'Alice' },
+        oldValue: { assigneeId: 'user-3', teamId: null },
+        newValue: { assigneeId: 'user-2', teamId: null },
+        metadata: { provider: 'SLACK', command: 'assign' },
+      }),
+      mocks.tx
+    );
+  });
+
+  it('writes no audit row for a no-op or for Teams (Teams audits every card action itself)', async () => {
+    vi.mocked(assignIncidentDomainCommand).mockResolvedValueOnce({ ...changed, changed: false });
+    await expect(
+      executeChatOpsAssignment({
+        incidentId: 'inc-1',
+        actor: { id: 'user-1', name: 'Alice' },
+        targetUserId: 'user-2',
+        provider: 'SLACK',
+      })
+    ).resolves.toEqual({ changed: false });
+
+    await executeChatOpsAssignment({
+      incidentId: 'inc-1',
+      actor: { id: 'user-1', name: 'Alice' },
+      targetUserId: 'user-2',
+      provider: 'MICROSOFT_TEAMS',
+    });
+    expect(assignIncidentDomainCommand).toHaveBeenLastCalledWith(
+      expect.objectContaining({ actor: { id: 'user-1', name: 'Alice via Microsoft Teams' } }),
+      mocks.tx
+    );
+    expect(emitAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it('pages a team through the manual escalation command without reassigning', async () => {
+    const paged = {
+      requested: true,
+      target: { type: 'TEAM', teamId: 'team-9' },
+      execution: { outcome: 'STEP_EXECUTED', escalated: true, targetName: 'Payments' },
+    };
+    requestIncidentEscalation.mockResolvedValue(paged);
+    const result = await executeChatOpsPage({
+      incidentId: 'inc-1',
+      actor: { id: 'user-1', name: 'Alice' },
+      target: { kind: 'team', teamId: 'team-9' },
+      provider: 'SLACK',
+    });
+    expect(result).toBe(paged);
+    expect(requestIncidentEscalation).toHaveBeenCalledWith({
+      incidentId: 'inc-1',
+      actor: { userId: 'user-1', name: 'Alice' },
+      source: 'SLACK',
+      target: { type: 'TEAM', teamId: 'team-9' },
+    });
+    expect(assignIncidentDomainCommand).not.toHaveBeenCalled();
+  });
+
+  it('refuses a ChatOps assignment without incident.manage before touching the incident', async () => {
+    mocks.tx.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      role: 'USER',
+      status: 'ACTIVE',
+      teamMemberships: [],
+    });
+    await expect(
+      executeChatOpsAssignment({
+        incidentId: 'inc-1',
+        actor: { id: 'user-1', name: 'Alice' },
+        targetUserId: 'user-2',
+        provider: 'SLACK',
+      })
+    ).rejects.toBeInstanceOf(AppError);
+    expect(assignIncidentDomainCommand).not.toHaveBeenCalled();
+  });
+});
+
+describe('ChatOps reopen', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.tx.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      role: 'ADMIN',
+      status: 'ACTIVE',
+      teamMemberships: [],
+    });
+    mocks.tx.incident.findUnique.mockResolvedValue({
+      id: 'inc-1',
+      serviceId: 'svc-1',
+      assigneeId: null,
+      teamId: null,
+      visibility: 'PUBLIC',
+      watchers: [],
+      service: { teamId: 'team-1' },
+    });
+  });
+  const reopened = { changed: true, previousStatus: 'RESOLVED', status: 'OPEN', assignment: null };
+
+  it('audits a Slack reopen in the same transaction', async () => {
+    vi.mocked(applyIncidentReopen).mockResolvedValueOnce(reopened as never);
+    await executeChatOpsReopen({
+      incidentId: 'inc-1',
+      actor: { id: 'user-1', name: 'Alice' },
+      provider: 'SLACK',
+    });
+    expect(emitAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'incident.reopen',
+        target: { type: 'INCIDENT', id: 'inc-1' },
+        oldValue: { status: 'RESOLVED' },
+        newValue: { status: 'OPEN' },
+        metadata: { provider: 'SLACK', command: 'reopen' },
+      }),
+      mocks.tx
+    );
+  });
+
+  it('writes no audit row for a no-op or for Teams', async () => {
+    vi.mocked(applyIncidentReopen).mockResolvedValueOnce({ ...reopened, changed: false } as never);
+    await executeChatOpsReopen({
+      incidentId: 'inc-1',
+      actor: { id: 'user-1', name: 'Alice' },
+      provider: 'SLACK',
+    });
+    vi.mocked(applyIncidentReopen).mockResolvedValueOnce(reopened as never);
+    await executeChatOpsReopen({
+      incidentId: 'inc-1',
+      actor: { id: 'user-1', name: 'Alice' },
+      provider: 'MICROSOFT_TEAMS',
+    });
+    expect(emitAuditEvent).not.toHaveBeenCalled();
   });
 });

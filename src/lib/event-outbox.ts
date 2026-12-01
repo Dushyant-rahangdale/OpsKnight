@@ -33,6 +33,8 @@ export type EventSideEffect =
   | 'INCIDENT_ASSIGNED_TO_TEAM_NOTIFICATION'
   | 'INCIDENT_UPDATE_SERVICE_NOTIFICATION'
   | 'INCIDENT_UPDATE_WEBHOOK'
+  | 'MAJOR_INCIDENT_DECLARED_NOTIFICATION'
+  | 'MAJOR_INCIDENT_WAR_ROOM_ENSURE'
   | 'BUSINESS_SERVICE_IMPACT';
 
 export type EventSideEffectLane =
@@ -55,6 +57,8 @@ export interface LifecycleSideEffectContext {
   status: IncidentStatus;
   transitionAt: string;
   snoozedUntil: string | null;
+  /** Who made the change; absent on payloads written before it was recorded. */
+  actorId?: string | null;
 }
 export interface EventSideEffectPayload {
   task: 'EVENT_SIDE_EFFECT';
@@ -69,6 +73,8 @@ export interface EventSideEffectPayload {
   incidentStatus?: IncidentStatus;
   lifecycle?: LifecycleSideEffectContext;
   warRoom?: { message?: string; userId?: string; teamId?: string };
+  /** Who made a non-lifecycle change (assignment), so they are not notified of their own action. */
+  actorId?: string;
   dispatch?: { version: 1; effects: EventSideEffect[] };
   /** Original compact-parent tie-breaker, retained when planning legacy-compatible children. */
   dispatchOrderId?: string;
@@ -81,6 +87,7 @@ export interface LifecycleOutboxInput {
   status: IncidentStatus;
   transitionAt: Date;
   snoozedUntil?: Date | null;
+  actorId?: string | null;
 }
 export interface IncidentCreationOutboxInput {
   incidentId: string;
@@ -158,6 +165,9 @@ export function getLifecycleSideEffects(
     if (input.status === 'RESOLVED') effects.add('LIFECYCLE_WAR_ROOM_ARCHIVE');
     if (input.status === 'SNOOZED' || input.status === 'SUPPRESSED')
       effects.add('LIFECYCLE_WAR_ROOM_SYNC');
+    // The chat reply already tells the channel, so no status sync here. A reopen still needs its war
+    // room back: the reply went to wherever the command was typed, and an archived room cannot hear it.
+    if (input.command === 'REOPEN') effects.add('LIFECYCLE_WAR_ROOM_ENSURE');
     return Array.from(effects);
   }
   if (input.status === 'RESOLVED') effects.add('LIFECYCLE_WAR_ROOM_ARCHIVE');
@@ -197,6 +207,7 @@ export function getEventSideEffectLane(effect: EventSideEffect): EventSideEffect
     case 'WAR_ROOM_TOPIC':
     case 'WAR_ROOM_INVITE_USER':
     case 'WAR_ROOM_INVITE_TEAM':
+    case 'MAJOR_INCIDENT_WAR_ROOM_ENSURE':
       return 'WAR_ROOM';
     case 'RESOLVE_SLACK':
     case 'ACK_SLACK':
@@ -205,6 +216,7 @@ export function getEventSideEffectLane(effect: EventSideEffect): EventSideEffect
     case 'INCIDENT_UPDATE_USER_NOTIFICATION':
     case 'INCIDENT_ASSIGNED_TO_USER_NOTIFICATION':
     case 'INCIDENT_ASSIGNED_TO_TEAM_NOTIFICATION':
+    case 'MAJOR_INCIDENT_DECLARED_NOTIFICATION':
       return 'PERSONAL_NOTIFICATION';
     case 'TRIGGER_SERVICE_NOTIFICATION':
     case 'LIFECYCLE_SERVICE_NOTIFICATION':
@@ -236,7 +248,8 @@ async function enqueueSideEffects(
     escalationGeneration?: number | null;
     status?: IncidentStatus | null;
   } | null,
-  automationDecisionInput?: { mode: string; routeType: string } | null
+  automationDecisionInput?: { mode: string; routeType: string } | null,
+  actorId?: string | null
 ): Promise<void> {
   const decision =
     automationDecisionInput !== undefined
@@ -299,10 +312,12 @@ async function enqueueSideEffects(
                 status: lifecycle.status,
                 transitionAt: lifecycle.transitionAt,
                 snoozedUntil: lifecycle.snoozedUntil,
+                ...(lifecycle.actorId ? { actorId: lifecycle.actorId } : {}),
               },
             }
           : {}),
         ...(warRoom ? { warRoom } : {}),
+        ...(actorId ? { actorId } : {}),
         ...(effect === 'DISPATCH_ORDINARY'
           ? { dispatch: { version: 1 as const, effects: ordinary } }
           : {}),
@@ -405,9 +420,22 @@ export async function enqueueIncidentUpdateSideEffects(
     | 'INCIDENT_ASSIGNED_TO_TEAM_NOTIFICATION'
     | 'INCIDENT_UPDATE_SERVICE_NOTIFICATION'
     | 'INCIDENT_UPDATE_WEBHOOK'
-  >[]
+    | 'MAJOR_INCIDENT_DECLARED_NOTIFICATION'
+    | 'MAJOR_INCIDENT_WAR_ROOM_ENSURE'
+  >[],
+  options: { actorId?: string | null } = {}
 ): Promise<void> {
-  await enqueueSideEffects(tx, incidentId, effects);
+  await enqueueSideEffects(
+    tx,
+    incidentId,
+    effects,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    options.actorId
+  );
 }
 export type RunbookEvaluationSource = 'MONITORING' | 'MANUAL';
 
@@ -477,6 +505,7 @@ export async function enqueueLifecycleSideEffects(
     status: input.status,
     transitionAt: input.transitionAt.toISOString(),
     snoozedUntil: input.snoozedUntil?.toISOString() ?? null,
+    ...(input.actorId ? { actorId: input.actorId } : {}),
   };
   await enqueueSideEffects(tx, input.incidentId, getLifecycleSideEffects(input), lifecycle);
   await enqueueEscalationResume(tx, input);

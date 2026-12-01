@@ -47,6 +47,8 @@ export type EscalationCommitResult =
       nextJobId: string | null;
       /** Responder pages durably persisted by this commit. */
       intentsCreated: number;
+      /** True when this commit ended the run and persisted the exhausted alert. */
+      exhaustedAlerted?: boolean;
     }
   | { committed: false };
 
@@ -298,6 +300,12 @@ export async function commitEscalationPlan(input: {
   notifications?: EscalationNotificationPlan;
   /** Analytics row for this step; rides the first timeline insert, no extra round trip. */
   attempt?: EscalationStepAttemptRecord;
+  /**
+   * Leads/admins to tell when this step ends the run (COMPLETED or FAILED) with the
+   * incident still OPEN. Materialized only then, once per generation (the commit is
+   * fenced on it and the delivery key carries it).
+   */
+  exhaustedAlert?: { notifications: EscalationNotificationPlan; timelineMessage: string };
 }): Promise<EscalationCommitResult> {
   return runReadCommittedTransaction<EscalationCommitResult>(async tx => {
     // Serialize workers and lifecycle mutations on this incident before any
@@ -361,6 +369,26 @@ export async function commitEscalationPlan(input: {
       Object.assign(updateData, assignmentUpdateData(input.plan.assignment));
     }
 
+    // A repeat restarts the policy at level 1 as a new generation, so level 1's
+    // step attempt, pages and job are new rows rather than replays of the last cycle.
+    // Only an ACTIVE run repeats; a paused or stopped one keeps its generation.
+    const repeat = planned.repeat === true && gate === 'ACTIVE';
+    const jobGeneration = repeat ? input.generation + 1 : input.generation;
+    if (repeat) {
+      updateData.escalationGeneration = { increment: 1 };
+      updateData.escalationRepeat = { increment: 1 };
+    } else if (planned.repeat === true && gate === 'PAUSED') {
+      // The paused cursor already points at level 1 again, so resuming runs that repeat: count it
+      // now, or the run gets one cycle more than the policy's repeat count.
+      updateData.escalationRepeat = { increment: 1 };
+    }
+    const exhausted =
+      gate === 'ACTIVE' &&
+      (nextState.status === 'COMPLETED' || nextState.status === 'FAILED') &&
+      input.exhaustedAlert
+        ? input.exhaustedAlert
+        : null;
+
     // A step whose outcome a lifecycle transition already overrode does not
     // narrate itself into the timeline; the structured log records that it ran.
     if (gate === 'ACTIVE') {
@@ -389,8 +417,20 @@ export async function commitEscalationPlan(input: {
     // whole step rolls back rather than advancing past an unrecorded page.
     const intents =
       gate === 'ACTIVE' && input.notifications
-        ? await materializeEscalationNotificationIntents(tx, input.notifications)
+        ? await materializeEscalationNotificationIntents(
+            tx,
+            // This commit bumps the generation on a repeat, so the last level's pages must carry the
+            // new one or delivery skips them as superseded. Their eventKey keeps the old generation.
+            repeat ? { ...input.notifications, generation: jobGeneration } : input.notifications
+          )
         : { created: 0 };
+
+    if (exhausted) {
+      await tx.incidentEvent.create({
+        data: { incidentId: input.incidentId, message: exhausted.timelineMessage },
+      });
+      await materializeEscalationNotificationIntents(tx, exhausted.notifications);
+    }
 
     await tx.incident.update({ where: { id: input.incidentId }, data: updateData });
 
@@ -398,7 +438,7 @@ export async function commitEscalationPlan(input: {
       gate === 'ACTIVE' && input.plan.nextJob && nextState.status === 'ESCALATING'
         ? await createEscalationJob(tx, {
             incidentId: input.incidentId,
-            generation: input.generation,
+            generation: jobGeneration,
             stepIndex: input.plan.nextJob.stepIndex,
             scheduledAt: input.plan.nextJob.scheduledAt,
           })
@@ -415,6 +455,7 @@ export async function commitEscalationPlan(input: {
       appliedStatus: nextState.status,
       nextJobId: nextJob,
       intentsCreated: intents.created,
+      ...(exhausted ? { exhaustedAlerted: true } : {}),
     };
   });
 }
@@ -561,6 +602,28 @@ export async function resumeEscalationExecution(
   });
 
   return { resumed: true, jobId };
+}
+
+/**
+ * Restarts the incident's escalation at level 1 under a new generation (an escalation policy
+ * switch). An OPEN incident is armed for `dueAt`; the caller then arms its job with
+ * `resumeEscalationExecution`. Acknowledged, snoozed or suppressed incidents keep their paused
+ * state, and the transition that resumes them starts from level 1.
+ */
+export async function restartEscalationAtFirstStep(
+  tx: Prisma.TransactionClient,
+  input: { incidentId: string; open: boolean; dueAt: Date }
+): Promise<void> {
+  await tx.incident.update({
+    where: { id: input.incidentId },
+    data: {
+      currentEscalationStep: 0,
+      escalationProcessingAt: null,
+      escalationGeneration: { increment: 1 },
+      escalationRepeat: 0,
+      ...(input.open ? { escalationStatus: 'ESCALATING', nextEscalationAt: input.dueAt } : {}),
+    },
+  });
 }
 
 /**

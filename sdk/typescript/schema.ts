@@ -33,6 +33,7 @@ export type Incident = {
   updatedAt: string;
   acknowledgedAt?: string | null;
   resolvedAt?: string | null;
+  majorDeclaredAt?: string | null;
   assigneeId?: string | null;
   team?: ({ id?: string; name?: string } & Record<string, unknown>) | null;
   snoozedUntil?: string | null;
@@ -65,8 +66,12 @@ export type Service = {
   teamId: string;
   team?: { id?: string; name?: string } & Record<string, unknown>;
   escalationPolicyId: string;
+  ackTimeoutMinutes?: number | null;
   escalationPolicy?: { id?: string; name?: string } & Record<string, unknown>;
   openIncidentsCount?: number;
+  autoResolveAfterMinutes?: number | null;
+  updateReminderMinutes?: number | null;
+  autoReopenWindowMinutes?: number | null;
   createdAt: string;
   updatedAt: string;
 } & Record<string, unknown>;
@@ -106,6 +111,7 @@ export type EscalationPolicy = {
   revision?: number;
   name: string;
   description?: string | null;
+  repeatCount?: number;
   stepCount?: number;
   serviceCount?: number;
   steps?: Array<Record<string, unknown>>;
@@ -440,6 +446,65 @@ export type UserNotificationPreferences = {
   pushNotificationsEnabled: boolean;
   voiceNotificationsEnabled: boolean;
   whatsappNotificationsEnabled: boolean;
+};
+export type UserNotificationRules = {
+  userId: string;
+  revision: number;
+  high: Array<{
+    channel: 'PUSH' | 'SMS' | 'VOICE' | 'EMAIL' | 'WHATSAPP' | 'SLACK';
+    delayMinutes: number;
+  }>;
+  low: Array<{
+    channel: 'PUSH' | 'SMS' | 'VOICE' | 'EMAIL' | 'WHATSAPP' | 'SLACK';
+    delayMinutes: number;
+  }>;
+  availableChannels: Array<'PUSH' | 'SMS' | 'VOICE' | 'EMAIL' | 'WHATSAPP' | 'SLACK'>;
+  recommended: {
+    high: Array<{
+      channel: 'PUSH' | 'SMS' | 'VOICE' | 'EMAIL' | 'WHATSAPP' | 'SLACK';
+      delayMinutes: number;
+    }>;
+    low: Array<{
+      channel: 'PUSH' | 'SMS' | 'VOICE' | 'EMAIL' | 'WHATSAPP' | 'SLACK';
+      delayMinutes: number;
+    }>;
+  };
+  highUrgencyPhoneGap: boolean;
+};
+export type UserIncidentSubscriptions = {
+  userId: string;
+  revision: number;
+  involved: {
+    events: Array<'TRIGGERED' | 'ACKNOWLEDGED' | 'RESOLVED' | 'REOPENED'>;
+    channels: Array<'EMAIL' | 'PUSH' | 'SLACK'>;
+  } | null;
+  services: Array<{
+    serviceId: string;
+    serviceName: string;
+    urgencies: Array<'HIGH' | 'MEDIUM' | 'LOW'>;
+    events: Array<'TRIGGERED' | 'ACKNOWLEDGED' | 'RESOLVED' | 'REOPENED'>;
+    channels: Array<'EMAIL' | 'PUSH' | 'SLACK'>;
+  }>;
+};
+export type MyNotification = {
+  id: string;
+  channel: string;
+  status: string;
+  eventType: string;
+  createdAt: string;
+  sentAt: string | null;
+  deliveredAt: string | null;
+  failedAt: string | null;
+  errorMsg: string | null;
+  ackedAt: string | null;
+  ackedVia: string | null;
+  incident: { id: string; title: string; status: string } | null;
+  lastAttempt: {
+    outcome: string;
+    provider: string | null;
+    errorCode: string | null;
+    finishedAt: string | null;
+  } | null;
 };
 export type NotificationProvider = {
   id: string;
@@ -875,6 +940,13 @@ export type IncidentRoleChange = {
   userName: string | null;
   previousUserId: string | null;
   changed: boolean;
+};
+export type IncidentMajorChange = {
+  incidentId: string;
+  major: boolean;
+  majorDeclaredAt: string | null;
+  changed: boolean;
+  commanderUserId: string | null;
 };
 export type BusinessService = {
   id: string;
@@ -2802,9 +2874,45 @@ export type IncidentTransition = {
   resolvedAt?: string | null;
   updatedAt: string;
 } & Record<string, unknown>;
+export type IncidentEscalationPreview = {
+  incidentId: string;
+  target: {
+    type: 'NEXT_LEVEL' | 'USER' | 'TEAM' | 'SCHEDULE' | 'POLICY';
+    userId?: string;
+    teamId?: string;
+    scheduleId?: string;
+    policyId?: string;
+  } & Record<string, unknown>;
+  eligible: boolean;
+  reason?: string | null;
+  targetName?: string | null;
+  stepLabel?: string | null;
+  delayMinutes?: number | null;
+  willUnacknowledge?: boolean;
+  repeatsRemaining?: number | null;
+  recipients: Array<
+    {
+      userId: string;
+      name: string;
+      channels: Array<string>;
+      deferredChannels: Array<string>;
+      detailHidden?: boolean;
+    } & Record<string, unknown>
+  >;
+  unreachable: Array<{ userId: string; name: string } & Record<string, unknown>>;
+} & Record<string, unknown>;
 export type IncidentEscalation = {
   requested: boolean;
   reason: 'INCIDENT_NOT_ESCALATABLE' | null;
+  target?: {
+    type: 'NEXT_LEVEL' | 'USER' | 'TEAM' | 'SCHEDULE' | 'POLICY';
+    userId?: string;
+    teamId?: string;
+    scheduleId?: string;
+    policyId?: string;
+  } & Record<string, unknown>;
+  unacknowledged?: boolean;
+  message?: string;
   outcome: string | null;
   escalated: boolean;
   paged:
@@ -3166,6 +3274,7 @@ export type IncidentDetail = {
   updatedAt: string;
   acknowledgedAt?: string | null;
   resolvedAt?: string | null;
+  majorDeclaredAt?: string | null;
   assigneeId?: string | null;
   team?: ({ id?: string; name?: string } & Record<string, unknown>) | null;
   snoozedUntil?: string | null;
@@ -3331,6 +3440,46 @@ export interface OperationRequests {
       whatsappEnabled: boolean;
       phoneNumber?: string | null;
       timeZone?: string;
+    };
+  };
+  getMyNotificationRules: Record<string, never>;
+  updateMyNotificationRules: {
+    headers: { 'Idempotency-Key': string; 'If-Match': string };
+    body: {
+      high: Array<{
+        channel: 'PUSH' | 'SMS' | 'VOICE' | 'EMAIL' | 'WHATSAPP' | 'SLACK';
+        delayMinutes: number;
+      }>;
+      low: Array<{
+        channel: 'PUSH' | 'SMS' | 'VOICE' | 'EMAIL' | 'WHATSAPP' | 'SLACK';
+        delayMinutes: number;
+      }>;
+    };
+  };
+  getMyIncidentSubscriptions: Record<string, never>;
+  updateMyIncidentSubscriptions: {
+    headers: { 'Idempotency-Key': string; 'If-Match': string };
+    body: {
+      involved: {
+        events: Array<'TRIGGERED' | 'ACKNOWLEDGED' | 'RESOLVED' | 'REOPENED'>;
+        channels: Array<'EMAIL' | 'PUSH' | 'SLACK'>;
+      } | null;
+      services: Array<{
+        serviceId: string;
+        urgencies?: Array<'HIGH' | 'MEDIUM' | 'LOW'>;
+        events: Array<'TRIGGERED' | 'ACKNOWLEDGED' | 'RESOLVED' | 'REOPENED'>;
+        channels?: Array<'EMAIL' | 'PUSH' | 'SLACK'>;
+      }>;
+    };
+  };
+  listMyNotifications: {
+    query?: {
+      limit?: number;
+      cursor?: string;
+      channel?:
+        'EMAIL' | 'SMS' | 'PUSH' | 'SLACK' | 'WEBHOOK' | 'WHATSAPP' | 'VOICE' | 'MICROSOFT_TEAMS';
+      status?: 'PENDING' | 'SENT' | 'DELIVERED' | 'FAILED' | 'SKIPPED' | 'UNKNOWN';
+      incidentId?: string;
     };
   };
   listTeamActivity: { params: { id: string }; query?: { limit?: number; cursor?: string } };
@@ -4421,6 +4570,12 @@ export interface OperationRequests {
     params: { id: string; roleKey: 'COMMANDER' | 'OPS_LEAD' | 'COMMS_LEAD' | 'SCRIBE' };
     headers: { 'Idempotency-Key': string };
   };
+  declareMajorIncident: {
+    params: { id: string };
+    headers: { 'Idempotency-Key': string };
+    body: { commanderUserId?: string };
+  };
+  standDownMajorIncident: { params: { id: string }; headers: { 'Idempotency-Key': string } };
   listIncidentTags: { params: { id: string }; query?: { limit?: number; cursor?: string } };
   listIncidentCustomFields: { params: { id: string }; query?: { limit?: number; cursor?: string } };
   listIncidentTemplates: { query?: { limit?: number; cursor?: string } };
@@ -4569,6 +4724,8 @@ export interface OperationRequests {
     body: {
       note?: string;
       expectedStatus?: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED' | 'SNOOZED' | 'SUPPRESSED';
+      assigneeId?: string;
+      teamId?: string;
     };
   };
   createRunbook: {
@@ -4679,6 +4836,7 @@ export interface OperationRequests {
     body: {
       name?: string;
       description?: string | null;
+      repeatCount?: number;
       steps?: Array<Record<string, unknown>>;
     } & Record<string, unknown>;
   };
@@ -4688,6 +4846,7 @@ export interface OperationRequests {
     body: {
       name: string;
       description?: string | null;
+      repeatCount?: number;
       steps: Array<
         {
           delayMinutes: number;
@@ -4708,9 +4867,26 @@ export interface OperationRequests {
   assignIncident: {
     params: { id: string };
     headers?: { 'Idempotency-Key'?: string };
-    body: { assigneeId?: string | null; teamId?: string | null } & Record<string, unknown>;
+    body: {
+      assigneeId?: string | null;
+      teamId?: string | null;
+      expectedAssigneeId?: string | null;
+      expectedTeamId?: string | null;
+    } & Record<string, unknown>;
   };
-  escalateIncident: { params: { id: string }; headers?: { 'Idempotency-Key'?: string } };
+  escalateIncident: {
+    params: { id: string };
+    headers?: { 'Idempotency-Key'?: string };
+    body?: {
+      target?: {
+        type: 'NEXT_LEVEL' | 'USER' | 'TEAM' | 'SCHEDULE' | 'POLICY';
+        userId?: string;
+        teamId?: string;
+        scheduleId?: string;
+        policyId?: string;
+      } & Record<string, unknown>;
+    };
+  };
   listIncidentNotes: { params: { id: string } };
   addIncidentNote: {
     params: { id: string };
@@ -4752,6 +4928,7 @@ export interface OperationRequests {
       assigneeId?: string;
       teamId?: string;
       search?: string;
+      major?: 'true' | 'false';
     };
   };
   createIncident: {
@@ -4818,6 +4995,13 @@ export interface OperationRequests {
   listIncidentNotificationAttempts: {
     params: { id: string };
     query?: { limit?: number; cursor?: string };
+  };
+  getIncidentEscalationPreview: {
+    params: { id: string };
+    query?: {
+      targetType?: 'NEXT_LEVEL' | 'USER' | 'TEAM' | 'SCHEDULE' | 'POLICY';
+      targetId?: string;
+    };
   };
   getIncidentAvailableActions: { params: { id: string } };
   listRelatedIncidents: { params: { id: string } };
@@ -5171,7 +5355,11 @@ export interface OperationRequests {
       description?: string | null;
       teamId?: string;
       escalationPolicyId?: string;
+      ackTimeoutMinutes?: number | null;
       status?: 'OPERATIONAL' | 'DEGRADED' | 'PARTIAL_OUTAGE' | 'MAJOR_OUTAGE' | 'MAINTENANCE';
+      autoResolveAfterMinutes?: number | null;
+      updateReminderMinutes?: number | null;
+      autoReopenWindowMinutes?: number | null;
     } & Record<string, unknown>;
   };
   deleteService: { params: { id: string } };
@@ -5191,7 +5379,11 @@ export interface OperationRequests {
       description?: string | null;
       teamId: string;
       escalationPolicyId: string;
+      ackTimeoutMinutes?: number | null;
       status?: 'OPERATIONAL' | 'DEGRADED' | 'PARTIAL_OUTAGE' | 'MAJOR_OUTAGE' | 'MAINTENANCE';
+      autoResolveAfterMinutes?: number | null;
+      updateReminderMinutes?: number | null;
+      autoReopenWindowMinutes?: number | null;
     } & Record<string, unknown>;
   };
   listStatusPageAnnouncements: { params: { id: string } };
@@ -5385,6 +5577,32 @@ export interface OperationResponses {
   } & Record<string, unknown>;
   updateMyNotificationPreferences: {
     data: UserNotificationPreferences;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
+  getMyNotificationRules: {
+    data: UserNotificationRules;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
+  updateMyNotificationRules: {
+    data: UserNotificationRules;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
+  getMyIncidentSubscriptions: {
+    data: UserIncidentSubscriptions;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
+  updateMyIncidentSubscriptions: {
+    data: UserIncidentSubscriptions;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
+  listMyNotifications: {
+    data: Array<MyNotification>;
+    pagination?: Pagination;
     requestId: string;
     timestamp: string;
   } & Record<string, unknown>;
@@ -6308,6 +6526,16 @@ export interface OperationResponses {
     string,
     unknown
   >;
+  declareMajorIncident: {
+    data: IncidentMajorChange;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
+  standDownMajorIncident: {
+    data: IncidentMajorChange;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
   listIncidentTags: {
     data: Array<IncidentTag>;
     pagination?: Pagination;
@@ -6690,6 +6918,11 @@ export interface OperationResponses {
   listIncidentNotificationAttempts: {
     data: Array<IncidentNotificationAttempt>;
     pagination?: Pagination;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
+  getIncidentEscalationPreview: {
+    data: IncidentEscalationPreview;
     requestId: string;
     timestamp: string;
   } & Record<string, unknown>;
@@ -7323,6 +7556,46 @@ export const OPERATIONS = {
     idempotency: 'required',
     requiredHeaders: ['Idempotency-Key', 'If-Match'],
     bodyRequired: true,
+  },
+  getMyNotificationRules: {
+    method: 'GET',
+    path: '/users/me/notification-rules',
+    kind: 'item',
+    idempotency: null,
+    requiredHeaders: [],
+    bodyRequired: false,
+  },
+  updateMyNotificationRules: {
+    method: 'PUT',
+    path: '/users/me/notification-rules',
+    kind: 'item',
+    idempotency: 'required',
+    requiredHeaders: ['Idempotency-Key', 'If-Match'],
+    bodyRequired: true,
+  },
+  getMyIncidentSubscriptions: {
+    method: 'GET',
+    path: '/users/me/incident-subscriptions',
+    kind: 'item',
+    idempotency: null,
+    requiredHeaders: [],
+    bodyRequired: false,
+  },
+  updateMyIncidentSubscriptions: {
+    method: 'PUT',
+    path: '/users/me/incident-subscriptions',
+    kind: 'item',
+    idempotency: 'required',
+    requiredHeaders: ['Idempotency-Key', 'If-Match'],
+    bodyRequired: true,
+  },
+  listMyNotifications: {
+    method: 'GET',
+    path: '/users/me/notifications',
+    kind: 'list',
+    idempotency: null,
+    requiredHeaders: [],
+    bodyRequired: false,
   },
   listTeamActivity: {
     method: 'GET',
@@ -8892,6 +9165,22 @@ export const OPERATIONS = {
     requiredHeaders: ['Idempotency-Key'],
     bodyRequired: false,
   },
+  declareMajorIncident: {
+    method: 'POST',
+    path: '/incidents/{id}/major',
+    kind: 'item',
+    idempotency: 'required',
+    requiredHeaders: ['Idempotency-Key'],
+    bodyRequired: true,
+  },
+  standDownMajorIncident: {
+    method: 'DELETE',
+    path: '/incidents/{id}/major',
+    kind: 'item',
+    idempotency: 'required',
+    requiredHeaders: ['Idempotency-Key'],
+    bodyRequired: false,
+  },
   listIncidentTags: {
     method: 'GET',
     path: '/incidents/{id}/tags',
@@ -9552,6 +9841,14 @@ export const OPERATIONS = {
     method: 'GET',
     path: '/incidents/{id}/notification-attempts',
     kind: 'list',
+    idempotency: null,
+    requiredHeaders: [],
+    bodyRequired: false,
+  },
+  getIncidentEscalationPreview: {
+    method: 'GET',
+    path: '/incidents/{id}/escalation-preview',
+    kind: 'item',
     idempotency: null,
     requiredHeaders: [],
     bodyRequired: false,

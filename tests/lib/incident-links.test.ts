@@ -48,4 +48,18 @@ describe('buildIncidentListHref', () => {
       '/incidents?filter=resolved'
     );
   });
+
+  it('keeps the major and noise filters on drilldown links', () => {
+    expect(
+      buildIncidentListHref({
+        filter: 'resolved',
+        urgency: 'HIGH',
+        major: true,
+        noise: 'suppressed',
+      })
+    ).toBe('/incidents?filter=resolved&urgency=HIGH&major=true&noise=suppressed');
+    expect(buildIncidentListHref({ filter: 'mine', major: false, noise: 'all' })).toBe(
+      '/incidents?filter=mine'
+    );
+  });
 });

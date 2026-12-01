@@ -64,7 +64,8 @@ export async function remapOpenIncidentEscalationCursors(
   input: { policyId: string; before: readonly string[]; after: readonly string[] }
 ): Promise<number> {
   const { policyId, before, after } = input;
-  if (before.length === after.length && before.every((id, index) => id === after.at(index))) return 0;
+  if (before.length === after.length && before.every((id, index) => id === after.at(index)))
+    return 0;
 
   // Row locks make a worker's commit wait, so no step is paged between this read and the write.
   const rows = await tx.$queryRaw<Array<{ id: string; step: number }>>`

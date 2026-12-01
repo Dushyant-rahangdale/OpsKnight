@@ -19,12 +19,17 @@ import { getSMSConfig } from './notification-providers';
 import { getBaseUrl } from './env-validation';
 import { logger } from './logger';
 import { decodeNotificationEnvelope } from './notification-payload';
+import { smsReplyCode } from './notifications/action-token';
+import { buildIncidentSms } from './notifications/sms-template';
+import { formatToE164 } from './phone-e164';
 
 export type SMSOptions = {
   to: string; // Phone number in E.164 format (e.g., +1234567890)
   message: string;
   notificationId?: string;
   providerKey?: 'twilio' | 'aws-sns';
+  /** Sent instead of `message` through Twilio, which delivers replies to the messaging webhook. */
+  twilioMessage?: string;
 };
 
 type TwilioClient = {
@@ -48,26 +53,7 @@ type AwsSnsModule = {
   PublishCommand: new (input: { PhoneNumber: string; Message: string }) => unknown;
 };
 
-export function formatToE164(phone: string): string {
-  if (!phone || typeof phone !== 'string') return '';
-  let cleaned = phone
-    .replace(/^whatsapp:/i, '')
-    .replace(/(?:ext\.?|extension|x)\s*\d+\s*$/i, '')
-    .trim();
-  if (!cleaned) return '';
-  if (cleaned.startsWith('00')) cleaned = `+${cleaned.slice(2).trimStart()}`;
-  // International numbers are often written as +44 (0) 7911..., where
-  // `(0)` documents the domestic trunk prefix and is not part of E.164.
-  // Only remove the explicitly marked trunk prefix; guessing from a bare
-  // zero would corrupt countries where a leading zero is significant.
-  cleaned = cleaned.replace(/^(\+\s*\d{1,3})\s*\(0\)\s*/, '$1');
-  // Country-less national numbers are ambiguous and must be rejected,
-  // rather than silently routed through NANP or another guessed country.
-  if (!cleaned.startsWith('+')) return '';
-  const digits = cleaned.slice(1).replace(/[\s().-]/g, '');
-  if (!/^\d{7,15}$/.test(digits) || digits.startsWith('0')) return '';
-  return `+${digits}`;
-}
+export { formatToE164 };
 
 /**
  * Send SMS notification
@@ -146,7 +132,7 @@ export async function sendSMS(options: SMSOptions): Promise<{
         });
 
         const result = await client.messages.create({
-          body: options.message,
+          body: options.twilioMessage ?? options.message,
           from: smsConfig.fromNumber,
           to: toNumber,
           ...(options.notificationId
@@ -389,70 +375,22 @@ export async function sendIncidentSMS(
     const baseUrl = getBaseUrl();
     const incidentUrl = `${baseUrl}/incidents/${incidentId}`;
 
-    // Emojis and labels based on event type and urgency
-    const eventEmoji =
-      notificationIncident.urgency === 'HIGH'
-        ? eventType === 'triggered'
-          ? '🚨'
-          : eventType === 'acknowledged'
-            ? '⚠️'
-            : '✅'
-        : notificationIncident.urgency === 'MEDIUM'
-          ? eventType === 'triggered'
-            ? '⚠️'
-            : eventType === 'acknowledged'
-              ? 'ℹ️'
-              : '✅'
-          : eventType === 'triggered'
-            ? 'ℹ️'
-            : eventType === 'acknowledged'
-              ? 'ℹ️'
-              : '✅';
-
-    const _statusLabel =
-      eventType === 'resolved'
-        ? 'RESOLVED'
-        : eventType === 'acknowledged'
-          ? 'ACK'
-          : notificationIncident.urgency === 'HIGH'
-            ? 'CRITICAL'
-            : notificationIncident.urgency === 'MEDIUM'
-              ? 'ELEVATED'
-              : 'INCIDENT';
-
-    // Build professional OpsKnight branded message (optimized for SMS)
-    const titleMaxLength = 35;
-    const serviceMaxLength = 15;
-
-    const title =
-      notificationIncident.title.length > titleMaxLength
-        ? notificationIncident.title.substring(0, titleMaxLength - 1) + '…'
-        : notificationIncident.title;
-
-    const service =
-      notificationIncident.service.name.length > serviceMaxLength
-        ? notificationIncident.service.name.substring(0, serviceMaxLength - 1) + '…'
-        : notificationIncident.service.name;
-
-    // Professional OpsKnight SMS format with clean structure:
-    // Line 1: [OpsKnight] STATUS
-    // Line 2: Incident Title
-    // Line 3: Service Name
-    // Line 4: Link
-    const message =
-      eventType === 'resolved'
-        ? `[OpsKnight] ${eventEmoji} Resolved: ${title}\n✓ ${service}\n${incidentUrl}`
-        : eventType === 'acknowledged'
-          ? `[OpsKnight] ${eventEmoji} Acknowledged: ${title}\n⚡ ${service}\n${incidentUrl}`
-          : eventType === 'updated'
-            ? `[OpsKnight] ${eventEmoji} Updated: ${title}\nℹ ${service}\n${incidentUrl}`
-            : `[OpsKnight] ${eventEmoji} ${
-                notificationIncident.urgency === 'HIGH'
-                  ? 'CRITICAL'
-                  : notificationIncident.urgency === 'MEDIUM'
-                    ? 'Elevated'
-                    : 'Incident'
-              }: ${title}\n⚠ ${service}\n${incidentUrl}`;
+    const parts = {
+      event: eventType,
+      urgency: notificationIncident.urgency,
+      title: notificationIncident.title,
+      service: notificationIncident.service.name,
+      url: incidentUrl,
+    };
+    const message = buildIncidentSms(parts);
+    let replyCode: string | undefined;
+    try {
+      replyCode =
+        eventType === 'triggered' && notificationId ? smsReplyCode(notificationId) : undefined;
+    } catch (error) {
+      // No signing secret: send the page without a reply line rather than not at all.
+      logger.warn('sms.reply_code_unavailable', { error });
+    }
 
     // Format phone number to E.164 format if needed
     let phoneNumber = user.phoneNumber.trim();
@@ -469,6 +407,8 @@ export async function sendIncidentSMS(
       to: phoneNumber,
       message,
       notificationId,
+      // Only Twilio delivers replies to OpsKnight, so only its pages carry the reply line.
+      ...(replyCode ? { twilioMessage: buildIncidentSms({ ...parts, replyCode }) } : {}),
       providerKey,
     });
   } catch (error: unknown) {

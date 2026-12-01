@@ -68,6 +68,7 @@ import {
   listMaintenanceSchedules,
 } from '@/lib/service-maintenance/schedules';
 import ServiceSettingsFlashToast from '@/components/service/ServiceSettingsFlashToast';
+import ServiceAckTimeoutSettings from '@/components/service/ServiceAckTimeoutSettings';
 import { InlineNotice } from '@/components/ui/InlineNotice';
 
 // Icons
@@ -113,6 +114,7 @@ import ChatOpsWarRoomSettings from '@/components/service/ChatOpsWarRoomSettings'
 import { SERVICE_ACCOUNT_DOMAIN } from '@/lib/service-account-identity';
 import WarRoomAutoAddCard from '@/components/service/WarRoomAutoAddCard';
 import ServiceVisibilitySettings from '@/components/service/ServiceVisibilitySettings';
+import ServiceIncidentHygieneSettings from '@/components/service/ServiceIncidentHygieneSettings';
 import ServiceResponsePolicyHub from '@/components/service/ServiceResponsePolicyHub';
 import { MissingRunbookSuggestions } from '@/components/service/runbooks/MissingRunbookSuggestions';
 import ServiceRunbooks, {
@@ -1002,8 +1004,9 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                                 className="font-mono text-[11px] bg-muted/40 h-7 text-ellipsis"
                               />
                               <p className="text-[10.5px] text-muted-foreground leading-tight">
-                                A header keeps the key out of proxy access logs and the sender&apos;s
-                                own history. <code>Authorization: Bearer</code> works too.
+                                A header keeps the key out of proxy access logs and the
+                                sender&apos;s own history. <code>Authorization: Bearer</code> works
+                                too.
                               </p>
                             </div>
                             <details className="group rounded-lg border border-border/70 bg-card overflow-hidden">
@@ -1263,6 +1266,22 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
             key={`visibility-${id}`}
             serviceId={id}
             defaultIncidentVisibility={service.defaultIncidentVisibility || 'PUBLIC'}
+            canManage={canManageService}
+          />
+
+          <ServiceAckTimeoutSettings
+            key={`ack-timeout-${id}`}
+            serviceId={id}
+            ackTimeoutMinutes={service.ackTimeoutMinutes}
+            canManage={canManageService}
+          />
+
+          <ServiceIncidentHygieneSettings
+            key={`hygiene-${id}`}
+            serviceId={id}
+            autoResolveAfterMinutes={service.autoResolveAfterMinutes}
+            updateReminderMinutes={service.updateReminderMinutes}
+            autoReopenWindowMinutes={service.autoReopenWindowMinutes}
             canManage={canManageService}
           />
 

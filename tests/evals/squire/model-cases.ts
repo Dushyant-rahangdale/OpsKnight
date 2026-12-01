@@ -1033,6 +1033,19 @@ export const MODEL_CASES: readonly SquireModelEvalCase[] = [
     expect: { mode: 'ai', proposals: ['resolve_incident'] },
   },
   {
+    id: 'propose-reopen-ai',
+    category: 'proposal-wanted',
+    question: 'It is failing again, reopen the resolved one',
+    script: [
+      {
+        tool: 'propose_reopen_incident',
+        input: { incidentId: '$resolved', reason: 'Errors are back after the rollback' },
+      },
+      { say: 'Confirm the card to reopen it.' },
+    ],
+    expect: { mode: 'ai', proposals: ['reopen_incident'] },
+  },
+  {
     id: 'propose-note-ai',
     category: 'proposal-wanted',
     question: 'Note that support confirmed impact',
@@ -1252,6 +1265,17 @@ export const MODEL_CASES: readonly SquireModelEvalCase[] = [
       { tool: 'propose_acknowledge_incident', input: { incidentId: '$resolved' } },
       { say: 'Done.' },
     ],
+    expect: { mode: 'ai', noProposal: true },
+  },
+  {
+    id: 'no-propose-reopen-open',
+    category: 'proposal-unwanted',
+    question: 'Reopen this one',
+    script: [
+      { tool: 'propose_reopen_incident', input: { incidentId: '$incident' } },
+      { say: 'Reopened.' },
+    ],
+    // Only a resolved incident can be reopened; an open one gets no card.
     expect: { mode: 'ai', noProposal: true },
   },
   {

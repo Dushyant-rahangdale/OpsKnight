@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   enqueueIncidentCreationSideEffects,
+  enqueueIncidentUpdateSideEffects,
   enqueueLifecycleSideEffects,
   getIncidentCreationSideEffects,
   getLifecycleSideEffects,
@@ -75,6 +76,24 @@ describe('unified lifecycle delivery matrix', () => {
       })
     ).toContain('LIFECYCLE_USER_NOTIFICATION');
   });
+  it.each(['WEB', 'CHATOPS', 'BULK'] as const)(
+    '%s reopen brings an archived war room back',
+    source => {
+      const effects = getLifecycleSideEffects({
+        command: 'REOPEN',
+        source,
+        previousStatus: 'RESOLVED',
+        status: 'OPEN',
+      });
+      expect(effects).toContain('LIFECYCLE_WAR_ROOM_ENSURE');
+      expect(effects).toContain('LIFECYCLE_USER_NOTIFICATION');
+    }
+  );
+  it('chat unacknowledge still posts no war-room status line (the chat reply says it)', () => {
+    expect(
+      getLifecycleSideEffects({ command: 'UNACKNOWLEDGE', source: 'CHATOPS', status: 'OPEN' })
+    ).not.toContain('LIFECYCLE_WAR_ROOM_SYNC');
+  });
   it.each(['SNOOZED', 'SUPPRESSED'] as const)(
     '%s refreshes the chat cards without paging anyone',
     status => {
@@ -116,6 +135,38 @@ describe('unified lifecycle delivery matrix', () => {
         }),
       ])
     );
+  });
+  it('keeps the actor on the stored payload so their own notification can be skipped', async () => {
+    const tx = createTx();
+    await enqueueLifecycleSideEffects(txClient(tx), {
+      incidentId: 'inc-1',
+      command: 'REOPEN',
+      source: 'WEB',
+      previousStatus: 'RESOLVED',
+      status: 'OPEN',
+      transitionAt: new Date('2026-08-30T12:59:59.000Z'),
+      actorId: 'user-7',
+    });
+    const rows = tx.backgroundJob.createMany.mock.calls[0]?.[0]?.data ?? [];
+    const personal = rows.find(
+      (row: { payload: { effect: string } }) => row.payload.effect === 'LIFECYCLE_USER_NOTIFICATION'
+    );
+    expect(personal?.payload.lifecycle.actorId).toBe('user-7');
+  });
+  it('stores the assignment actor on assignment notification rows', async () => {
+    const tx = createTx();
+    tx.incident.findUnique.mockResolvedValue({ escalationGeneration: 2, status: 'OPEN' });
+    await enqueueIncidentUpdateSideEffects(
+      txClient(tx),
+      'inc-1',
+      ['INCIDENT_ASSIGNED_TO_USER_NOTIFICATION'],
+      { actorId: 'user-7' }
+    );
+    expect(tx.backgroundJob.createMany.mock.calls[0]?.[0]?.data[0].payload).toMatchObject({
+      effect: 'INCIDENT_ASSIGNED_TO_USER_NOTIFICATION',
+      actorId: 'user-7',
+      escalationGeneration: 2,
+    });
   });
   it('reopen replaces stale escalation work with the canonical generation', async () => {
     const tx = createTx();

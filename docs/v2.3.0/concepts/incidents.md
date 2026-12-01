@@ -55,21 +55,21 @@ according to their configured types; defaults can be applied during creation.
 
 Urgency controls interruption behavior:
 
-| Urgency | Engagement behavior |
-| --- | --- |
-| `HIGH` | Critical traffic that can bypass normal interruption deferral |
-| `MEDIUM` | Standard responder paging and notification behavior |
-| `LOW` | Deferable behavior that can wait until configured support hours |
+| Urgency  | Engagement behavior                                             |
+| -------- | --------------------------------------------------------------- |
+| `HIGH`   | Critical traffic that can bypass normal interruption deferral   |
+| `MEDIUM` | Standard responder paging and notification behavior             |
+| `LOW`    | Deferable behavior that can wait until configured support hours |
 
 Priority expresses business impact:
 
-| Priority | Meaning |
-| --- | --- |
-| `P1` | Crisis; critical business impact requiring immediate response |
-| `P2` | High; major impact requiring rapid coordinated response |
-| `P3` | Medium; material impact on the normal response path |
-| `P4` | Low; limited impact with lower response obligation |
-| `P5` | Informational; minimal impact retained for visibility/follow-up |
+| Priority | Meaning                                                         |
+| -------- | --------------------------------------------------------------- |
+| `P1`     | Crisis; critical business impact requiring immediate response   |
+| `P2`     | High; major impact requiring rapid coordinated response         |
+| `P3`     | Medium; material impact on the normal response path             |
+| `P4`     | Low; limited impact with lower response obligation              |
+| `P5`     | Informational; minimal impact retained for visibility/follow-up |
 
 Priority is not inferred permanently from urgency. Provider adapters can map a
 source severity into initial classification, but responders should preserve the
@@ -124,13 +124,13 @@ other. Reassignment does not acknowledge on the new owner's behalf.
 
 The supported operational states are:
 
-| State | Meaning |
-| --- | --- |
-| `OPEN` | Active and unacknowledged; escalation can run |
-| `ACKNOWLEDGED` | Active response accepted; escalation completed/stopped |
-| `SNOOZED` | Active but temporarily paused until a future time |
-| `SUPPRESSED` | Active but intentionally excluded from active escalation |
-| `RESOLVED` | Active response ended with resolution context |
+| State          | Meaning                                                  |
+| -------------- | -------------------------------------------------------- |
+| `OPEN`         | Active and unacknowledged; escalation can run            |
+| `ACKNOWLEDGED` | Active response accepted; escalation completed/stopped   |
+| `SNOOZED`      | Active but temporarily paused until a future time        |
+| `SUPPRESSED`   | Active but intentionally excluded from active escalation |
+| `RESOLVED`     | Active response ended with resolution context            |
 
 Supported commands are Acknowledge, Resolve, Reopen, Unacknowledge, Snooze,
 Unsnooze, Suppress, and Unsuppress. Lifecycle updates use serializable database
@@ -190,6 +190,13 @@ An authoritative upstream recovery event can auto-resolve without being blocked
 by custom fields that only a human can fill. That transition is recorded as
 source recovery rather than a manual resolution.
 
+A service can also opt in to auto-resolve on inactivity: the system resolves an
+open or acknowledged incident that had no alert, note or timeline activity for
+the service's window, records resolution kind `AUTO_TIMEOUT`, and is not blocked
+by required custom fields either. Snoozed, suppressed and maintenance-held
+incidents and incidents with a running runbook are never auto-resolved. See
+[Create and manage a service](../guides/services/manage-service.md#auto-resolve-inactive-incidents).
+
 ### Reopen
 
 Reopen is valid from `RESOLVED`. It clears current acknowledgement/resolution
@@ -197,19 +204,32 @@ state, retains incident-lifetime first-ack truth, clears the previous resolve
 elapsed sample, starts a new escalation generation at step zero, and schedules
 the first step's delay.
 
-Reopening does not erase earlier timeline, notifications, response history, or
-resolution evidence. Treat it as a new active generation of the same correlated
-incident.
+Reopening does not erase earlier timeline, notifications, response history,
+resolution evidence or the postmortem. Treat it as a new active generation of
+the same correlated incident.
 
-In 2.0, Web does not expose a manual Reopen action. If a new manual incident
-report is created with the same service and explicit deduplication key within
-the 30-minute reopen window, OpsKnight reopens the recently resolved incident.
-Normal monitoring and integration alert trigger ingestion does not reopen a
-resolved incident; it creates a new incident. An authorized API client may also
-set status to `OPEN` with `PATCH /api/incidents/{id}`. Likewise, manual
-escalation is not a generic Web or Slack action: it is exposed only by
-capability-enabled Microsoft Teams cards. The Web incident page remains the
-authoritative place to verify both results.
+Every surface runs the same reopen command: the Web and mobile **Reopen**
+action, the incident list's bulk **Reopen**, Slack (card button and
+`/incident reopen [reason]`), Microsoft Teams (card action), REST
+`POST /api/v2/incidents/{id}/reopen`, the MCP `incident_reopen` tool and a
+confirmed Squire proposal. It needs the incident manage permission on the
+incident, accepts an optional reason (up to 500 characters, shown in the
+timeline after the actor) and, from Web, REST and MCP, an optional new owner (a
+person or a team) set in the same transaction. A reopen that finds the incident
+already open changes nothing and says so; one that finds it acknowledged,
+snoozed or suppressed in between is refused as a conflict.
+
+Reopen sends an **Incident Reopened** notification to the assignee, the
+assigned team, followers and the service team, never to the person who reopened
+it, and restores an archived war room. If a new manual incident report is
+created with the same service and explicit deduplication key within the
+30-minute reopen window, OpsKnight also reopens the recently resolved incident.
+Monitoring and integration alert ingestion creates a new incident and links it
+as a **recurrence** of the incident on the same service and dedup key that
+resolved in the last 24 hours. A service can opt in to reopening that incident
+instead when the alert returns within its own window; see
+[Recurring alerts: link or reopen](../guides/services/manage-service.md#recurring-alerts-link-or-reopen).
+Incidents that were maintenance-held or suppressed are never linked or reopened.
 
 ## Escalation generations prevent stale work
 
@@ -237,7 +257,9 @@ The lifecycle maintains:
 - indexed next-transition hints rebuilt after lifecycle changes.
 
 Snooze and suppression pause effective materialized SLA time. Acknowledge,
-resolve, reopen, unsnooze, and unsuppress close an active pause. Read
+resolve, reopen, unsnooze, and unsuppress close an active pause. Reopen also
+excludes the time the incident sat resolved, so resolving, reopening and
+resolving again bills only the time it was actually open. Read
 [incident SLA](incident-sla/) for the full timing contract.
 
 ## Timeline and side effects
@@ -276,7 +298,7 @@ bulk click bypasses conflicts or required fields. On the **Incidents** list:
 - **All or nothing:** a lifecycle action runs in one transaction. If one
   selected incident cannot take it (for example unsnoozing an incident that is
   `ACKNOWLEDGED`), none change and the message says why, such as `Cannot unsnooze
-  an incident while it is ACKNOWLEDGED. No incidents were changed.`
+an incident while it is ACKNOWLEDGED. No incidents were changed.`
 - **Resolve:** asks once for a resolution note of 10 to 1,000 characters, the
   same note the single resolve dialog requires, and applies it to every selected
   incident. The bulk **Status** menu does not offer **Resolved**.

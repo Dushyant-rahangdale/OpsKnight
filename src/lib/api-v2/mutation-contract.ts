@@ -220,6 +220,20 @@ export const V2_MUTATION_CONTRACT: Record<string, MutationContract> = {
     rationale:
       'Updates only the credential owner’s preferences. Provider availability is checked before the transaction; User revision, safe attributed audit and receipt commit together.',
   },
+  'PUT /api/v2/users/me/notification-rules': {
+    idempotency: 'required',
+    concurrency: 'etag',
+    preconditionRequired: true,
+    rationale:
+      'Replaces only the credential owner’s rules. Reachable channels are read before the transaction; rules, User revision, audit and receipt commit together.',
+  },
+  'PUT /api/v2/users/me/incident-subscriptions': {
+    idempotency: 'required',
+    concurrency: 'etag',
+    preconditionRequired: true,
+    rationale:
+      'Replaces only the credential owner’s subscriptions; every service must be readable by the caller. Rows, User revision, audit and receipt commit together.',
+  },
   'POST /api/v2/users/invitations': {
     idempotency: 'required',
     concurrency: 'none',
@@ -887,6 +901,18 @@ export const V2_MUTATION_CONTRACT: Record<string, MutationContract> = {
     concurrency: 'none',
     rationale: 'Removal and position normalization are atomic.',
   },
+  'POST /api/v2/incidents/[id]/major': {
+    idempotency: 'required',
+    concurrency: 'none',
+    rationale:
+      'Declaring is fenced on the current major state; the incident update, commander role, timeline, audit and notification outbox commit with the replay record.',
+  },
+  'DELETE /api/v2/incidents/[id]/major': {
+    idempotency: 'required',
+    concurrency: 'none',
+    rationale:
+      'Standing down a non-major incident is a no-op; the change, timeline and audit commit with the replay record.',
+  },
   'POST /api/v2/incidents/[id]/reopen': {
     idempotency: 'required',
     concurrency: 'none',
@@ -950,7 +976,7 @@ export const V2_MUTATION_CONTRACT: Record<string, MutationContract> = {
   },
   'POST /api/v2/incidents/[id]/acknowledge': supported('Lifecycle transition with notifications.'),
   'POST /api/v2/incidents/[id]/escalate': supported(
-    'Pages the next tier; the manual-escalation receipt replays the first result instead of paging again.'
+    'Pages the next tier, pages responders or switches policy; the manual-escalation receipt replays the first result instead of paging again.'
   ),
   'POST /api/v2/incidents/[id]/resolve': supported('Lifecycle transition with notifications.'),
   'POST /api/v2/incidents/[id]/assign': supported(

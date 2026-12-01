@@ -29,6 +29,9 @@ import {
 } from '@/lib/api-v2/service-accounts';
 import { invalidateV2AuthCache } from '@/lib/api-v2/auth';
 import { updateNotificationPreferences as updateSharedNotificationPreferences } from '@/lib/notifications/preferences';
+import { updateNotificationRules } from '@/lib/notifications/rules';
+import { updateIncidentSubscriptions } from '@/lib/notifications/subscriptions';
+import { AppError } from '@/lib/errors';
 import { resetUserNotificationEndpoint } from '@/lib/user-notification-endpoints';
 
 const passwordChangeSchema = z.object({
@@ -244,6 +247,52 @@ export async function updatePreferences(
   } catch (error) {
     logger.error('Error updating user preferences', { component: 'settings-actions', error });
     return { error: 'Unable to update preferences. Please try again.' };
+  }
+}
+
+/** Profile rule editor: replaces the caller's own paging steps, revision-checked. */
+export async function saveMyNotificationRules(
+  rules: unknown,
+  expectedRevision: number
+): Promise<ActionState> {
+  try {
+    const user = await getCurrentUser();
+    await updateNotificationRules(user.id, rules, { expectedRevision });
+    revalidatePath('/settings/profile');
+    return { success: true };
+  } catch (error) {
+    logger.error('Error updating notification rules', { component: 'settings-actions', error });
+    if (!(error instanceof AppError))
+      return { error: 'Unable to save notification rules. Please try again.' };
+    return {
+      error:
+        error.code === 'PRECONDITION_FAILED'
+          ? 'Your notification settings changed elsewhere. Reload the page and try again.'
+          : error.userMessage,
+    };
+  }
+}
+
+/** Profile subscription editor: replaces the caller's own event subscriptions, revision-checked. */
+export async function saveMyIncidentSubscriptions(
+  subscriptions: unknown,
+  expectedRevision: number
+): Promise<ActionState> {
+  try {
+    const user = await getCurrentUser();
+    await updateIncidentSubscriptions(user.id, subscriptions, { expectedRevision });
+    revalidatePath('/settings/profile');
+    return { success: true };
+  } catch (error) {
+    logger.error('Error updating incident subscriptions', { component: 'settings-actions', error });
+    if (!(error instanceof AppError))
+      return { error: 'Unable to save subscriptions. Please try again.' };
+    return {
+      error:
+        error.code === 'PRECONDITION_FAILED'
+          ? 'Your notification settings changed elsewhere. Reload the page and try again.'
+          : error.userMessage,
+    };
   }
 }
 

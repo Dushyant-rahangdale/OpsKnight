@@ -128,9 +128,17 @@ export type CentralNotificationPayload =
       eventAt: string;
       escalationGeneration?: number;
       escalationStep?: number;
+      /** A hand-paged responder: only resolution supersedes it (see escalation/notification-intents). */
+      responderPage?: boolean;
+      /** Responder pages: the incident status and instant when paged. */
+      statusAtPage?: string;
+      pagedAt?: string;
       durableMessage: string;
       providerKey?: string;
       emailRoute?: string[];
+      /** Set on a delayed personal-rule step (see notifications/rules.ts). */
+      ruleDelayMinutes?: number;
+      assigneeAtPage?: string | null;
     }
   | {
       kind: 'EMAIL';
@@ -652,6 +660,20 @@ export async function createCentralNotificationIntent(
     noiseDecision.action === 'DEFER' || noiseDecision.action === 'BUNDLE'
       ? noiseDecision.until
       : scheduledAt;
+
+  // Inside a caller's transaction a failed insert aborts the whole transaction, so a retried
+  // intent (same delivery key) must be found first, not recovered in the catch below.
+  const already =
+    store === prisma
+      ? null
+      : await store.notification.findUnique({
+          where: { deliveryKey },
+          select: { id: true, status: true },
+        });
+  if (already)
+    return already.status === 'SKIPPED'
+      ? { id: already.id, created: false, skipped: true }
+      : { id: already.id, created: false };
 
   try {
     await store.notification.create({
@@ -1752,6 +1774,67 @@ function isLifecycleEventType(
   );
 }
 
+/**
+ * Why a queued "triggered" page should no longer go out, or null to send it. A hand-made responder
+ * page outlives acknowledgement and new escalation generations (only resolution revokes it, and
+ * its delayed rule steps stop once the incident is no longer OPEN); a
+ * policy page is valid only while the incident is OPEN in the generation that queued it.
+ */
+export function triggeredPageRevocation(
+  page: {
+    responderPage?: boolean;
+    escalationGeneration?: number | null;
+    ruleDelayMinutes?: number;
+    statusAtPage?: string;
+    pagedAt?: string;
+  },
+  incident: { status: string; escalationGeneration: number; acknowledgedAt?: Date | null }
+): string | null {
+  if (page.responderPage) {
+    if (incident.status === 'RESOLVED') return 'Incident is now RESOLVED';
+    // The page itself survives an acknowledgement; a later personal-rule step (call me after 5 min)
+    // stops once the incident moved on after the page: a page sent while it was already
+    // acknowledged keeps its steps until someone acts again. Pages from before statusAtPage
+    // existed were sent on OPEN incidents.
+    if (!page.ruleDelayMinutes) return null;
+    const statusAtPage = page.statusAtPage ?? 'OPEN';
+    if (incident.status !== statusAtPage) return `Incident is now ${incident.status}`;
+    const pagedAt = page.pagedAt ? Date.parse(page.pagedAt) : NaN;
+    if (
+      incident.status === 'ACKNOWLEDGED' &&
+      incident.acknowledgedAt &&
+      Number.isFinite(pagedAt) &&
+      incident.acknowledgedAt.getTime() > pagedAt
+    )
+      return 'Incident was acknowledged after the page';
+    return null;
+  }
+  if (incident.status !== 'OPEN') return `Incident is now ${incident.status}`;
+  if (
+    page.escalationGeneration != null &&
+    incident.escalationGeneration !== page.escalationGeneration
+  )
+    return 'Escalation generation was superseded';
+  return null;
+}
+
+/**
+ * A delayed personal-rule step stops once someone else owns the incident and ownership changed
+ * since the page (re-escalation is already fenced by the generation). Teammates paged alongside
+ * the unchanged owner keep their steps.
+ */
+export function ruleStepReassignedAway(
+  payload: { userId: string; ruleDelayMinutes?: number; assigneeAtPage?: string | null },
+  currentAssigneeId: string | null
+): boolean {
+  return Boolean(
+    payload.ruleDelayMinutes &&
+    currentAssigneeId &&
+    currentAssigneeId !== payload.userId &&
+    currentAssigneeId !== (payload.assigneeAtPage ?? null)
+  );
+}
+
 async function incidentPayloadSuperseded(
   payload: CentralNotificationPayload
 ): Promise<string | null> {
@@ -1775,18 +1858,21 @@ async function incidentPayloadSuperseded(
       resolvedAt: true,
       currentEscalationStep: true,
       escalationGeneration: true,
+      assigneeId: true,
     },
   });
   if (!incident) return 'Incident no longer exists';
   const expectedAt = new Date(incidentPayload.eventAt).getTime();
   if (!Number.isFinite(expectedAt)) return 'Incident notification has an invalid event instant';
   if (incidentPayload.eventType === 'triggered') {
-    if (incident.status !== 'OPEN') return `Incident is now ${incident.status}`;
+    const revoked = triggeredPageRevocation(incidentPayload, incident);
+    if (revoked) return revoked;
+    // A hand-made responder page is deliberately not tied to the owner, so reassignment keeps it.
     if (
-      incidentPayload.escalationGeneration != null &&
-      incident.escalationGeneration !== incidentPayload.escalationGeneration
+      !incidentPayload.responderPage &&
+      ruleStepReassignedAway(incidentPayload, incident.assigneeId)
     ) {
-      return 'Escalation generation was superseded';
+      return 'Incident was reassigned away from this responder';
     }
     return null;
   }
@@ -2206,6 +2292,30 @@ async function finishAttempt(input: {
   }
 }
 
+/** A page that can never arrive pulls the recipient's next personal-rule step forward. */
+async function failoverToNextNotificationRule(candidate: {
+  id: string;
+  userId: string | null;
+  incidentId: string | null;
+  templateKey: string | null;
+  category: string | null;
+}) {
+  if (candidate.category !== 'INCIDENT' || !candidate.userId) return;
+  try {
+    const { advanceNextNotificationRule } = await import('./notifications/rules');
+    await advanceNextNotificationRule(prisma, {
+      incidentId: candidate.incidentId,
+      userId: candidate.userId,
+      templateKey: candidate.templateKey,
+    });
+  } catch (error) {
+    logger.warn('notification.rule_failover_failed', {
+      notificationId: candidate.id,
+      error: safeError(error),
+    });
+  }
+}
+
 async function recordFanoutTerminal(
   fanoutId: string | null,
   outcome: 'completed' | 'failed' | 'skipped'
@@ -2261,6 +2371,7 @@ async function deliverCentralNotificationOwned(
       sourceId: true,
       recipientId: true,
       userId: true,
+      incidentId: true,
       templateKey: true,
       claimToken: true,
       fanoutId: true,
@@ -3213,6 +3324,7 @@ async function deliverCentralNotificationOwned(
         },
       });
       await recordFanoutTerminal(candidate.fanoutId, 'failed');
+      await failoverToNextNotificationRule(candidate);
       return { success: false, claimed: true, error: errorMessage };
     }
 
@@ -3247,6 +3359,7 @@ async function deliverCentralNotificationOwned(
     });
     if (failedUpdate.count > 0 && exhausted) {
       await recordFanoutTerminal(candidate.fanoutId, 'failed');
+      await failoverToNextNotificationRule(candidate);
     }
     return { success: false, claimed: true, error: errorMessage };
   }

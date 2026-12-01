@@ -1,7 +1,11 @@
 import { Prisma } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAppUrl } from '@/lib/app-url';
-import { executeIncidentLifecycleCommand } from '@/lib/incidents/lifecycle';
+import { applyIncidentLifecycleCommand } from '@/lib/incidents/lifecycle';
+import { runSerializableTransaction } from '@/lib/db-utils';
+import { userMayActOnIncident } from '@/lib/access/user-incident-access';
+import { AUTHORIZATION_ACTIONS } from '@/lib/authorization-policy';
+import { emitAuditEvent } from '@/lib/audit';
 import { readIntegrationBody } from '@/lib/integrations/request-security';
 import { logger } from '@/lib/logger';
 import { getTwilioVoiceCallbackCredentials } from '@/lib/notification-providers';
@@ -10,6 +14,11 @@ import { validateTwilioRequest } from '@/lib/twilio/signature';
 import { verifyVoiceCallbackToken } from '@/lib/voice/token';
 import { voiceCallbackTwiml } from '@/lib/voice/twiml';
 
+const STALE_CALL = 'This alert is no longer active.';
+const PROCESSING_FAILED = 'We could not process that. Please acknowledge in OpsKnight.';
+
+// Only a bad signature gets a non-2xx: for anything else Twilio would play its generic
+// "application error" instead of our message.
 function xml(message: string, status = 200) {
   return new NextResponse(voiceCallbackTwiml(message), {
     status,
@@ -36,9 +45,9 @@ export async function POST(request: NextRequest) {
       return xml('This request could not be verified.', 401);
     }
     const claims = verifyVoiceCallbackToken(request.nextUrl.searchParams.get('token') || '');
-    if (!claims) return xml('This acknowledgement link has expired or is invalid.', 401);
+    if (!claims) return xml(STALE_CALL);
     const callSid = params.get('CallSid');
-    if (!callSid) return xml('The call could not be identified.', 400);
+    if (!callSid) return xml(PROCESSING_FAILED);
 
     // 1. Look up notification and attempt.
     let notification: {
@@ -108,7 +117,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (!notification?.user || !notification.incident) {
-      return xml('This call is no longer actionable.', 404);
+      return xml(STALE_CALL);
     }
 
     // 2. Validate lifecycle state BEFORE mutating any state.
@@ -136,7 +145,7 @@ export async function POST(request: NextRequest) {
     if (attemptRecord) {
       // Attempt-level correlation: verify the Call SID belongs to this attempt.
       if (attemptRecord.providerMessageId && attemptRecord.providerMessageId !== callSid) {
-        return xml('This call is no longer actionable.', 409);
+        return xml(STALE_CALL);
       }
       if (!attemptRecord.providerMessageId) {
         await prisma.notificationDeliveryAttempt.updateMany({
@@ -148,7 +157,7 @@ export async function POST(request: NextRequest) {
     } else {
       // Legacy path: notification-level verification.
       if (notification.providerMessageId && notification.providerMessageId !== callSid) {
-        return xml('This call is no longer actionable.', 409);
+        return xml(STALE_CALL);
       }
     }
 
@@ -157,7 +166,20 @@ export async function POST(request: NextRequest) {
       return xml('No acknowledgement was received. The incident remains active.');
     }
 
-    // 6. Idempotent ACK via provider feedback.
+    // 6. The person who answered must still be allowed to acknowledge this incident.
+    const incidentId =
+      claims.incidentId || notification.incident?.id || notification.incidentId || '';
+    if (
+      !(await userMayActOnIncident(
+        notification.user.id,
+        incidentId,
+        AUTHORIZATION_ACTIONS.INCIDENT_ACKNOWLEDGE
+      ))
+    ) {
+      return xml('You are not allowed to acknowledge this incident. Please use OpsKnight.');
+    }
+
+    // 7. Idempotent ACK via provider feedback.
     const providerEventId = `${callSid}:voice-ack:${claims.nonce}`;
     try {
       await prisma.notificationProviderFeedback.create({
@@ -176,18 +198,35 @@ export async function POST(request: NextRequest) {
       throw error;
     }
 
-    // 7. Execute canonical lifecycle command.
-    const incidentId =
-      claims.incidentId || notification.incident?.id || notification.incidentId || '';
+    // 8. Execute canonical lifecycle command.
     try {
-      await executeIncidentLifecycleCommand({
-        incidentId,
-        command: 'ACKNOWLEDGE',
-        source: 'VOICE',
-        actor: { id: notification.user.id, name: notification.user.name || undefined },
-        expectedStatus: 'OPEN',
-        ackedNotification: { id: notification.id, via: 'VOICE', userId: notification.user.id },
-        eventMessage: `Incident acknowledged by ${notification.user.name || 'responder'} via voice call`,
+      const user = notification.user;
+      const notificationId = notification.id;
+      // The acknowledgement and its audit row commit together, or neither does.
+      await runSerializableTransaction(async tx => {
+        const result = await applyIncidentLifecycleCommand(tx, {
+          incidentId,
+          command: 'ACKNOWLEDGE',
+          source: 'VOICE',
+          actor: { id: user.id, name: user.name || undefined },
+          expectedStatus: 'OPEN',
+          ackedNotification: { id: notificationId, via: 'VOICE', userId: user.id },
+          eventMessage: `Incident acknowledged by ${user.name || 'responder'} via voice call`,
+        });
+        if (result.changed)
+          await emitAuditEvent(
+            {
+              action: 'incident.acknowledged',
+              source: 'INTEGRATION',
+              target: { type: 'INCIDENT', id: incidentId },
+              actor: { type: 'USER', id: user.id, name: user.name },
+              oldValue: { status: result.previousStatus },
+              newValue: { status: result.status },
+              metadata: { channel: 'VOICE', notificationId },
+            },
+            tx
+          );
+        return result;
       });
     } catch (error) {
       // The feedback row makes a concurrent/replayed callback harmless. If state
@@ -204,7 +243,7 @@ export async function POST(request: NextRequest) {
       throw error;
     }
 
-    // 8. Record attempt outcome.
+    // 9. Record attempt outcome.
     const attemptFilter = claims.deliveryAttemptId
       ? { id: claims.deliveryAttemptId }
       : { notificationId: notification.id, providerMessageId: callSid };
@@ -215,6 +254,6 @@ export async function POST(request: NextRequest) {
     return xml('Thank you. The incident has been acknowledged.');
   } catch (error) {
     logger.error('voice.twilio_gather_failed', { error });
-    return xml('The acknowledgement could not be processed. Please use OpsKnight.', 500);
+    return xml(PROCESSING_FAILED);
   }
 }

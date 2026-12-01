@@ -8,6 +8,11 @@ const mocks = vi.hoisted(() => ({
   txIncidentEventCreate: vi.fn(),
   txEscalationJobLookup: vi.fn(),
   txBackgroundJobCreate: vi.fn(),
+  materialize: vi.fn(),
+}));
+
+vi.mock('@/lib/escalation/notification-intents', () => ({
+  materializeEscalationNotificationIntents: mocks.materialize,
 }));
 
 vi.mock('@/lib/prisma', () => ({
@@ -178,15 +183,25 @@ describe('generation-fenced state transitions', () => {
 
   it('uses one atomic database operation when no timeline must commit', async () => {
     vi.mocked(prisma.$executeRaw).mockResolvedValueOnce(1);
-    await expect(finalizeEscalationExecution({
-      incidentId: 'inc-1', expectedGeneration: 4, expectedStep: 0, status: null,
-    })).resolves.toBe(true);
+    await expect(
+      finalizeEscalationExecution({
+        incidentId: 'inc-1',
+        expectedGeneration: 4,
+        expectedStep: 0,
+        status: null,
+      })
+    ).resolves.toBe(true);
     expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
     expect(mocks.runSerializableTransaction).not.toHaveBeenCalled();
     vi.mocked(prisma.$executeRaw).mockResolvedValueOnce(0);
-    await expect(finalizeEscalationExecution({
-      incidentId: 'inc-1', expectedGeneration: 3, expectedStep: 0, status: null,
-    })).resolves.toBe(false);
+    await expect(
+      finalizeEscalationExecution({
+        incidentId: 'inc-1',
+        expectedGeneration: 3,
+        expectedStep: 0,
+        status: null,
+      })
+    ).resolves.toBe(false);
   });
 
   it('finalizes only the generation and cursor the caller observed', async () => {
@@ -754,5 +769,200 @@ describe('claimEscalationStep', () => {
     expect(args.where.AND[1]).toEqual({
       OR: [{ escalationStatus: null }, { escalationStatus: 'ESCALATING' }],
     });
+  });
+});
+
+describe('policy repeat and the exhausted alert', () => {
+  const alert = {
+    notifications: { incidentId: 'inc-1', eventKey: 'ESCALATION_EXHAUSTED:inc-1:4' } as never,
+    timelineMessage: 'Escalation policy exhausted with nobody acknowledging. Alerted Lead.',
+  };
+
+  beforeEach(() => mocks.materialize.mockResolvedValue({ created: 1 }));
+
+  it('restarts as a new generation: bumps generation and repeat, arms level 1 for it', async () => {
+    transactionDouble();
+    mocks.txIncidentFindUnique.mockResolvedValue(
+      incidentRow({ currentEscalationStep: 2, escalationGeneration: 4 })
+    );
+
+    await commitEscalationPlan({
+      incidentId: 'inc-1',
+      generation: 4,
+      expectedStep: 2,
+      workerToken: TOKEN,
+      plan: plan({
+        nextState: { status: 'ESCALATING', currentStep: 0, nextEscalationAt: DUE_AT, repeat: true },
+        nextJob: { stepIndex: 0, scheduledAt: DUE_AT },
+      }),
+    });
+
+    expect(mocks.txIncidentUpdate.mock.calls[0][0].data).toMatchObject({
+      currentEscalationStep: 0,
+      escalationGeneration: { increment: 1 },
+      escalationRepeat: { increment: 1 },
+    });
+    expect(mocks.txBackgroundJobCreate.mock.calls[0][0].data.payload).toMatchObject({
+      generation: 5,
+      stepIndex: 0,
+      logicalKey: 'ESCALATION:inc-1:5:0',
+    });
+  });
+
+  it("stamps the last level's pages with the new generation the repeat commits", async () => {
+    transactionDouble();
+    mocks.txIncidentFindUnique.mockResolvedValue(
+      incidentRow({ currentEscalationStep: 2, escalationGeneration: 4 })
+    );
+    const notifications = { incidentId: 'inc-1', generation: 4, intents: [] } as never;
+
+    await commitEscalationPlan({
+      incidentId: 'inc-1',
+      generation: 4,
+      expectedStep: 2,
+      workerToken: TOKEN,
+      notifications,
+      plan: plan({
+        nextState: { status: 'ESCALATING', currentStep: 0, nextEscalationAt: DUE_AT, repeat: true },
+        nextJob: { stepIndex: 0, scheduledAt: DUE_AT },
+      }),
+    });
+
+    // Delivery compares against the post-commit generation (5); a page stamped 4 would be skipped.
+    expect(mocks.materialize).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ generation: 5 })
+    );
+  });
+
+  it('keeps the generation on pages of a step that does not repeat', async () => {
+    transactionDouble();
+    mocks.txIncidentFindUnique.mockResolvedValue(
+      incidentRow({ currentEscalationStep: 1, escalationGeneration: 4 })
+    );
+    const notifications = { incidentId: 'inc-1', generation: 4, intents: [] } as never;
+
+    await commitEscalationPlan({
+      incidentId: 'inc-1',
+      generation: 4,
+      expectedStep: 1,
+      workerToken: TOKEN,
+      notifications,
+      plan: plan({
+        nextState: { status: 'ESCALATING', currentStep: 2, nextEscalationAt: DUE_AT },
+        nextJob: { stepIndex: 2, scheduledAt: DUE_AT },
+      }),
+    });
+
+    expect(mocks.materialize).toHaveBeenCalledWith(expect.anything(), notifications);
+  });
+
+  it('does not restart a paused (snoozed) run, but counts the repeat its level-1 cursor will run', async () => {
+    transactionDouble();
+    mocks.txIncidentFindUnique.mockResolvedValue(
+      incidentRow({ status: 'SNOOZED', currentEscalationStep: 2, escalationGeneration: 4 })
+    );
+
+    await commitEscalationPlan({
+      incidentId: 'inc-1',
+      generation: 4,
+      expectedStep: 2,
+      workerToken: TOKEN,
+      plan: plan({
+        nextState: { status: 'ESCALATING', currentStep: 0, nextEscalationAt: DUE_AT, repeat: true },
+        nextJob: { stepIndex: 0, scheduledAt: DUE_AT },
+      }),
+    });
+
+    const data = mocks.txIncidentUpdate.mock.calls[0]?.[0]?.data ?? {};
+    expect(data).not.toHaveProperty('escalationGeneration');
+    expect(data).toMatchObject({ currentEscalationStep: 0, escalationRepeat: { increment: 1 } });
+  });
+
+  it('does not restart an acknowledged incident', async () => {
+    transactionDouble();
+    mocks.txIncidentFindUnique.mockResolvedValue(
+      incidentRow({ status: 'ACKNOWLEDGED', currentEscalationStep: null })
+    );
+
+    await commitEscalationPlan({
+      incidentId: 'inc-1',
+      generation: 4,
+      expectedStep: 2,
+      workerToken: TOKEN,
+      plan: plan({
+        nextState: { status: 'ESCALATING', currentStep: 0, nextEscalationAt: DUE_AT, repeat: true },
+        nextJob: { stepIndex: 0, scheduledAt: DUE_AT },
+      }),
+    });
+
+    expect(mocks.txIncidentUpdate.mock.calls[0][0].data).not.toHaveProperty('escalationGeneration');
+    expect(mocks.txBackgroundJobCreate).not.toHaveBeenCalled();
+  });
+
+  it('alerts leads once, with a timeline entry, when the run ends unacknowledged', async () => {
+    transactionDouble();
+    mocks.txIncidentFindUnique.mockResolvedValue(incidentRow({ currentEscalationStep: 2 }));
+
+    const result = await commitEscalationPlan({
+      incidentId: 'inc-1',
+      generation: 4,
+      expectedStep: 2,
+      workerToken: TOKEN,
+      plan: plan({
+        nextState: { status: 'COMPLETED', currentStep: null, nextEscalationAt: null },
+        nextJob: null,
+      }),
+      exhaustedAlert: alert,
+    });
+
+    expect(result).toMatchObject({ committed: true, exhaustedAlerted: true });
+    expect(mocks.materialize).toHaveBeenCalledWith(expect.anything(), alert.notifications);
+    expect(mocks.txIncidentEventCreate).toHaveBeenCalledWith({
+      data: { incidentId: 'inc-1', message: alert.timelineMessage },
+    });
+  });
+
+  it('does not alert when someone acknowledged before the last step committed', async () => {
+    transactionDouble();
+    mocks.txIncidentFindUnique.mockResolvedValue(
+      incidentRow({ status: 'ACKNOWLEDGED', currentEscalationStep: null })
+    );
+
+    const result = await commitEscalationPlan({
+      incidentId: 'inc-1',
+      generation: 4,
+      expectedStep: 2,
+      workerToken: TOKEN,
+      plan: plan({
+        nextState: { status: 'FAILED', currentStep: null, nextEscalationAt: null },
+        nextJob: null,
+      }),
+      exhaustedAlert: alert,
+    });
+
+    expect(result).toMatchObject({ committed: true });
+    expect(result).not.toHaveProperty('exhaustedAlerted');
+    expect(mocks.materialize).not.toHaveBeenCalled();
+  });
+
+  it('does not alert from a superseded generation', async () => {
+    transactionDouble();
+    mocks.txIncidentFindUnique.mockResolvedValue(incidentRow({ escalationGeneration: 5 }));
+
+    const result = await commitEscalationPlan({
+      incidentId: 'inc-1',
+      generation: 4,
+      expectedStep: 0,
+      workerToken: TOKEN,
+      plan: plan({
+        nextState: { status: 'COMPLETED', currentStep: null, nextEscalationAt: null },
+        nextJob: null,
+      }),
+      exhaustedAlert: alert,
+    });
+
+    expect(result).toEqual({ committed: false });
+    expect(mocks.materialize).not.toHaveBeenCalled();
   });
 });

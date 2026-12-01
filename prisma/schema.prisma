@@ -581,6 +581,8 @@ model User {
   postmortemContributions     PostmortemContributor[]
   notifications               Notification[]
   notificationEndpoints       UserNotificationEndpoint[]
+  notificationRules           UserNotificationRule[]
+  incidentSubscriptions       UserIncidentSubscription[]
   inAppNotifications          InAppNotification[]
   devices                     UserDevice[]
   incidentWatchers            IncidentWatcher[]
@@ -593,6 +595,9 @@ model User {
   auditLogs                   AuditLog[]
   overrides                   OnCallOverride[]             @relation("OverrideUser")
   overrideReplacements        OnCallOverride[]             @relation("OverrideReplacesUser")
+  coverRequestsMade           OnCallCoverRequest[]         @relation("CoverRequestRequester")
+  coverRequestsReceived       OnCallCoverRequest[]         @relation("CoverRequestTarget")
+  coverRequestsAccepted       OnCallCoverRequest[]         @relation("CoverRequestAcceptedBy")
   layerAssignments            OnCallLayerUser[]
   layerRosterMemberships      OnCallLayerRosterMember[]
   runbooksCreated             Runbook[]                    @relation("RunbookCreatedBy")
@@ -639,6 +644,7 @@ model User {
   savedReports                SavedReport[]
   analyticsViews              AnalyticsView[]
   analyticsDigest             AnalyticsDigestSubscription?
+  alertsContact               UserAlertsContact?
   reportExports               ReportExport[]
   auditExports                AuditExport[]
   assignedActionItems         ActionItem[]
@@ -763,6 +769,8 @@ model Service {
   slaTier                         String?
   status                          ServiceStatus                   @default(OPERATIONAL)
   targetAckMinutes                Int                             @default(15)
+  /// Minutes an acknowledged incident may sit with no activity before it reverts to OPEN and escalation resumes. Null = off.
+  ackTimeoutMinutes               Int?
   targetResolveMinutes            Int                             @default(120)
   teamId                          String?
   escalationPolicyId              String?
@@ -783,6 +791,12 @@ model Service {
   warRoomCustomBridgeUrl          String?
   warRoomAutoAddTeam              WarRoomTeamAutoAdd              @default(NONE)
   warRoomAutoAddUserIds           String[]                        @default([])
+  /// Resolve OPEN/ACKNOWLEDGED incidents after this many minutes with no activity; null = off (30..10080).
+  autoResolveAfterMinutes         Int?
+  /// Remind the commander (else assignee) when a P1/P2 incident has no update for this many minutes; null = off (10..1440).
+  updateReminderMinutes           Int?
+  /// Reopen a resolved incident (instead of opening a new one) when its alert fires again within this many minutes; null = off (1..1440).
+  autoReopenWindowMinutes         Int?
   slaDefinitions                  SLADefinition[]
   serviceObjectives               ServiceObjective[]
   runbookBindings                 ServiceAutomationRule[]
@@ -814,6 +828,7 @@ model Service {
   catalogAliases                  CatalogServiceAlias[]
   maintenanceWindows             MaintenanceWindowService[]
   maintenanceSchedules            MaintenanceScheduleService[]
+  incidentSubscriptions           UserIncidentSubscription[]
 
   @@index([teamId])
   @@index([escalationPolicyId])
@@ -830,6 +845,8 @@ model EscalationPolicy {
   id          String           @id @default(cuid())
   name        String           @unique
   description String?
+  /// Times the policy restarts at level 1 after its last level when nobody acknowledged (0..9; 0 = never).
+  repeatCount Int              @default(0)
   steps       EscalationRule[]
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
@@ -1540,6 +1557,8 @@ model Incident {
   escalationStatus                    String?
   escalationProcessingAt              DateTime?
   escalationGeneration                Int                             @default(0)
+  /// Policy repeats already started for the current escalation run (see EscalationPolicy.repeatCount).
+  escalationRepeat                    Int                             @default(0)
   acknowledgedAt                      DateTime?
   /// Who acknowledged and through which channel (IncidentLifecycleSource). Null for system acks and legacy rows.
   acknowledgedById                    String?
@@ -1629,6 +1648,12 @@ model Incident {
   runbookExecutions                   RunbookExecution[]
   runbookSuggestions                  RunbookSuggestion[]
   businessServiceImpacts              IncidentBusinessServiceImpact[]
+  /// When the last update reminder went out; claims each reminder window once (see incidents/update-reminder.ts).
+  updateReminderSentAt                DateTime?
+  /// Declared a major incident (null = not major); see incidents/major.ts. Never auto-resolved.
+  majorDeclaredAt                     DateTime?
+  /// Who declared it; a plain id (no FK) so the record survives the user's deletion.
+  majorDeclaredById                   String?
   /// Set when the incident was created SUPPRESSED because its service was in a maintenance window.
   maintenanceWindowId                 String?
   maintenanceWindow                   MaintenanceWindow?              @relation(fields: [maintenanceWindowId], references: [id], onDelete: Restrict)
@@ -2067,6 +2092,7 @@ model OnCallSchedule {
   timeZone        String           @default("UTC")
   layers          OnCallLayer[]
   overrides       OnCallOverride[]
+  coverRequests   OnCallCoverRequest[]
   shifts          OnCallShift[]
   coverageDays    OnCallCoverageDay[]
   createdAt       DateTime         @default(now())
@@ -2161,10 +2187,47 @@ model OnCallOverride {
   schedule       OnCallSchedule @relation(fields: [scheduleId], references: [id])
   user           User           @relation("OverrideUser", fields: [userId], references: [id])
   replacesUser   User?          @relation("OverrideReplacesUser", fields: [replacesUserId], references: [id])
+  coverRequest   OnCallCoverRequest?
 
   @@unique([scheduleId, userId, start, end])
   @@index([scheduleId, start, end])
   @@index([userId, start, end])
+}
+
+enum OnCallCoverRequestStatus {
+  REQUESTED
+  ACCEPTED
+  DECLINED
+  CANCELLED
+  EXPIRED
+}
+
+/// A responder asking a teammate (or anyone on the schedule when targetUserId is null) to cover
+/// [start, end). Accepting creates the OnCallOverride through the canonical override command.
+model OnCallCoverRequest {
+  id           String                   @id @default(cuid())
+  scheduleId   String
+  requesterId  String
+  targetUserId String?
+  start        DateTime
+  end          DateTime
+  note         String?
+  status       OnCallCoverRequestStatus @default(REQUESTED)
+  acceptedById String?
+  overrideId   String?                  @unique
+  respondedAt  DateTime?
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @updatedAt
+  schedule     OnCallSchedule           @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  requester    User                     @relation("CoverRequestRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  targetUser   User?                    @relation("CoverRequestTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+  acceptedBy   User?                    @relation("CoverRequestAcceptedBy", fields: [acceptedById], references: [id], onDelete: SetNull)
+  override     OnCallOverride?          @relation(fields: [overrideId], references: [id], onDelete: SetNull)
+
+  @@index([scheduleId, status, start])
+  @@index([requesterId, status])
+  @@index([targetUserId, status])
+  @@index([status, start])
 }
 
 model OnCallShift {
@@ -2289,6 +2352,41 @@ model UserNotificationEndpoint {
 
   @@unique([userId, channel])
   @@index([status, channel])
+}
+
+/// Personal paging rule: when this user is paged at this urgency, notify on `channel`
+/// `delayMinutes` after the page. MEDIUM incidents use the HIGH list. No rows = legacy fan-out.
+model UserNotificationRule {
+  id           String              @id @default(cuid())
+  userId       String
+  urgency      IncidentUrgency
+  channel      NotificationChannel
+  delayMinutes Int
+  sortOrder    Int
+  createdAt    DateTime            @default(now())
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, urgency, sortOrder])
+}
+
+/// Non-paging "notify me when" subscription. SERVICE: incidents on `serviceId` (optionally only
+/// some urgencies). INVOLVED: one per user; picks the channels for lifecycle updates on incidents the
+/// user is assigned to, was paged for or watches (no row = every enabled channel, as before).
+/// In-app is always sent; `channels` adds EMAIL, PUSH or SLACK (never voice or SMS).
+model UserIncidentSubscription {
+  id        String                @id @default(cuid())
+  userId    String
+  scope     String
+  serviceId String?
+  urgencies IncidentUrgency[]     @default([])
+  events    String[]
+  channels  NotificationChannel[] @default([])
+  createdAt DateTime              @default(now())
+  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  service   Service?              @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([serviceId, scope])
 }
 
 model NotificationContent {
@@ -3790,6 +3888,15 @@ model AnalyticsDigestSubscription {
   lastSentAt DateTime?
   updatedAt  DateTime  @updatedAt
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Number set of the "OpsKnight Alerts" contact card a person last downloaded. Kept off the User
+/// row so a download does not bump User.revision (the ETag of rules and subscriptions forms).
+model UserAlertsContact {
+  userId      String   @id
+  numbersHash String
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model ReportExport {
@@ -5589,6 +5696,8 @@ enum IncidentRelationshipType {
   CAUSED_BY
   /// Storm or correlation child grouped under a parent incident; the child's paging rolls up to the parent.
   PARENT_CHILD
+  /// A new incident on the same service and dedup key opened within 24 h of this one resolving (source = new, target = previous).
+  RECURRENCE
 }
 
 enum IntelligenceOrigin {

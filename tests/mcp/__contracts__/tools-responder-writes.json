@@ -257,8 +257,8 @@
       "idempotentHint": true,
       "openWorldHint": true
     },
-    "inputSchemaSha256": "aee6c51af477f60ab65b434229937facce7bc2ff385e8589840712f9295285b2",
-    "descriptionSha256": "f6d9b59c621a8f490423a23a4e7d615ea4fa693348845b70c85fa0c66639353e"
+    "inputSchemaSha256": "ba3edb40a88f80ea9fd7d75b4b2c58537202cf9346124b72f7628350b1fffaab",
+    "descriptionSha256": "9e4aa50d21debbdc510e070eb11870024ce47fd46bc02e3b2dd98dccab103cef"
   },
   {
     "name": "incident_available_actions",
@@ -293,8 +293,20 @@
       "idempotentHint": true,
       "openWorldHint": true
     },
-    "inputSchemaSha256": "a77517da6af8e5d572350be888f7a1ab04664554bc0daf53101399116aa8bc77",
-    "descriptionSha256": "9424010e86db23591966e0857d1ad1424509dacba8c94cd9f1bce747afd95265"
+    "inputSchemaSha256": "2e88133d339c81796c4524ee8d76e3aa89cb0d9901059905931e11ba548af87f",
+    "descriptionSha256": "8384ab13d8e9acc8386e03f6b7bcf4b3f07ed05a14b84a66e65766d4e7bd64cb"
+  },
+  {
+    "name": "incident_escalation_preview",
+    "title": "Preview who an escalation pages",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchemaSha256": "78a8a8920d565f5b4b58ef89eb15da4cd85d534372f433821358e38d5d4ef74f",
+    "descriptionSha256": "6b90c01939bd13f129aefc07222237dcae4434c4fd7fc4824c8cc4e333015408"
   },
   {
     "name": "incident_find_similar",
@@ -365,8 +377,8 @@
       "idempotentHint": true,
       "openWorldHint": true
     },
-    "inputSchemaSha256": "89f2a5ad4c15f1d8f104c2bc3635e27dfbe38d25a18e4d9b862d5b19aca41940",
-    "descriptionSha256": "553138c7084f0f2aebbed9cfe62481bb0ddb3c2c330b0de28e7d51a218c4c19a"
+    "inputSchemaSha256": "89562dc04aa4d92404c47d4e19788aa5807937f841febd858cc6137070c4dbe2",
+    "descriptionSha256": "3d05fa7797036284bbb8958721635d0ec3b17c02281e82681ffec39cc9a37367"
   },
   {
     "name": "incident_resolve",
@@ -413,7 +425,7 @@
       "idempotentHint": true,
       "openWorldHint": false
     },
-    "inputSchemaSha256": "097e89fa62bc5f37db915cfa1b7eeb264bc86d61d768a708b608bdc2784db9b8",
+    "inputSchemaSha256": "0fac53bf45b81fef9db9e637ac20dd33954cb9e01b41dc99aa6bf93adf1f33e2",
     "descriptionSha256": "ead72a2d55ef24e910eda1f8e592f12830e2670e2891ec2c415dfae947121765"
   },
   {
@@ -439,6 +451,66 @@
     },
     "inputSchemaSha256": "a2ce6c672087bfa2c29d6e417014219adbfef0618c84fd903e253e83d6350526",
     "descriptionSha256": "c668bb9675e3b613d1178f2c05818a074f48ce0797afdc9ef93628b471f637ae"
+  },
+  {
+    "name": "my_incident_subscriptions",
+    "title": "My incident subscriptions",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchemaSha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+    "descriptionSha256": "956f710bd790a468ee4ed651b156daa9f62e2ac0099d7944df98ce2ae32ba7fb"
+  },
+  {
+    "name": "my_incident_subscriptions_update",
+    "title": "Update my incident subscriptions",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchemaSha256": "227e0b705a4ab82a9f6fbdcd23ae0b6573b7eecbf3f18e7d33d028edbe6c8827",
+    "descriptionSha256": "476bbb3aaf45a3acc2c9f842242d99d1196f16b666e6a3c5a0a1c96b5e589d0e"
+  },
+  {
+    "name": "my_notification_rules",
+    "title": "My notification rules",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchemaSha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+    "descriptionSha256": "08f8a57f4660db5c95207822a895566c73b6a16f94cc70ee442ee43fb0e23437"
+  },
+  {
+    "name": "my_notification_rules_update",
+    "title": "Update my notification rules",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchemaSha256": "cea08f5893b1f72eebec015348771710c0bde86a283da61384640f589fdfc1a3",
+    "descriptionSha256": "bfb4947fac7a6cafb66ecd62fca91f2c1176b6b04a18ab7112e23b9051860ef2"
+  },
+  {
+    "name": "my_notifications",
+    "title": "My notifications",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchemaSha256": "f896df355c51cb232b8435b83cc0209eeb57188be8818970864fbb28d06cac8a",
+    "descriptionSha256": "975e5836cd281f55546308e6cc8cff79d47c6c1b8e1187f2389d1c2e07264846"
   },
   {
     "name": "oncall_catch_up",
@@ -723,7 +795,7 @@
       "idempotentHint": true,
       "openWorldHint": false
     },
-    "inputSchemaSha256": "5ec9f6cad45b53fe3d5b383fa409d94312167afd299dd47154364e21b3bc5f19",
+    "inputSchemaSha256": "d5ee8fec658fdefb5cf0309e96b06a7abc42d205ad0b41b0d6d12c3eff15a33b",
     "descriptionSha256": "aa34ce123b0a98b24380074156124d9778145e8b44cd0caf44130618b5673b85"
   },
   {

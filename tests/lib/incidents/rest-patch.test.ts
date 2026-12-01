@@ -152,6 +152,50 @@ describe('REST incident patch transaction', () => {
     });
   });
 
+  it('hands over before resolving, since a resolved incident cannot be reassigned', async () => {
+    tx.incident.findUnique.mockResolvedValue({
+      id: 'inc-1',
+      status: 'ACKNOWLEDGED',
+      urgency: 'LOW',
+      assigneeId: null,
+    });
+    const order: string[] = [];
+    mocks.assignIncidentDomainCommand.mockImplementation(async () => {
+      order.push('assign');
+      return { changed: true };
+    });
+    mocks.applyIncidentLifecycleTargetStatus.mockImplementation(async () => {
+      order.push('lifecycle');
+      return { incidentId: 'inc-1', status: 'RESOLVED', changed: true };
+    });
+
+    await applyRestIncidentPatch({
+      incidentId: 'inc-1',
+      status: 'RESOLVED',
+      resolutionNote: 'Rolled back the bad deploy',
+      assigneeId: 'user-2',
+      hasAssigneeUpdate: true,
+      actor: { id: 'api-user' },
+    });
+    expect(order).toEqual(['assign', 'lifecycle']);
+
+    order.length = 0;
+    tx.incident.findUnique.mockResolvedValue({
+      id: 'inc-1',
+      status: 'RESOLVED',
+      urgency: 'LOW',
+      assigneeId: null,
+    });
+    await applyRestIncidentPatch({
+      incidentId: 'inc-1',
+      status: 'OPEN',
+      assigneeId: 'user-2',
+      hasAssigneeUpdate: true,
+      actor: { id: 'api-user' },
+    });
+    expect(order).toEqual(['lifecycle', 'assign']);
+  });
+
   it('passes the entire mixed mutation through one persistent idempotency key', async () => {
     tx.incident.findUnique
       .mockResolvedValueOnce({ id: 'inc-key', status: 'OPEN', urgency: 'LOW', assigneeId: null })

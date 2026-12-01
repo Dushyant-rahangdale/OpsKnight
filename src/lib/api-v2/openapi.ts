@@ -157,6 +157,13 @@ function buildBaseSpec(): Record<string, unknown> {
             updatedAt: { type: 'string', format: 'date-time' },
             acknowledgedAt: { type: 'string', format: 'date-time', nullable: true },
             resolvedAt: { type: 'string', format: 'date-time', nullable: true },
+            majorDeclaredAt: {
+              type: 'string',
+              format: 'date-time',
+              nullable: true,
+              description:
+                'When the incident was declared a major incident; null when it is not major.',
+            },
           },
           required: ['id', 'title', 'status', 'urgency', 'serviceId', 'createdAt', 'updatedAt'],
         },
@@ -213,11 +220,43 @@ function buildBaseSpec(): Record<string, unknown> {
               properties: { id: { type: 'string' }, name: { type: 'string' } },
             },
             escalationPolicyId: { type: 'string' },
+            ackTimeoutMinutes: {
+              type: 'integer',
+              nullable: true,
+              minimum: 1,
+              maximum: 1440,
+              description:
+                'Minutes an acknowledged incident may sit with no activity before it reverts to OPEN and escalation resumes. Null turns it off.',
+            },
             escalationPolicy: {
               type: 'object',
               properties: { id: { type: 'string' }, name: { type: 'string' } },
             },
             openIncidentsCount: { type: 'integer' },
+            autoResolveAfterMinutes: {
+              type: 'integer',
+              nullable: true,
+              minimum: 30,
+              maximum: 10080,
+              description:
+                'Resolve OPEN/ACKNOWLEDGED incidents after this many minutes with no activity; null = off.',
+            },
+            updateReminderMinutes: {
+              type: 'integer',
+              nullable: true,
+              minimum: 10,
+              maximum: 1440,
+              description:
+                'Remind the incident commander (else the assignee) when an OPEN/ACKNOWLEDGED P1/P2 incident has no status-page post or note for this many minutes; null = off.',
+            },
+            autoReopenWindowMinutes: {
+              type: 'integer',
+              nullable: true,
+              minimum: 1,
+              maximum: 1440,
+              description:
+                'Reopen a resolved incident instead of opening a new one when the same alert fires again within this many minutes of the resolve; null = off (the new incident is linked as a recurrence instead).',
+            },
             createdAt: { type: 'string', format: 'date-time' },
             updatedAt: { type: 'string', format: 'date-time' },
           },
@@ -304,6 +343,7 @@ function buildBaseSpec(): Record<string, unknown> {
             },
             name: { type: 'string' },
             description: { type: 'string', nullable: true },
+            repeatCount: { type: 'integer', minimum: 0, maximum: 9 },
             stepCount: { type: 'integer' },
             serviceCount: { type: 'integer' },
             steps: { type: 'array', items: { type: 'object' } },
@@ -692,6 +732,7 @@ function buildBaseSpec(): Record<string, unknown> {
             { name: 'assigneeId', in: 'query', schema: { type: 'string' } },
             { name: 'teamId', in: 'query', schema: { type: 'string' } },
             { name: 'search', in: 'query', schema: { type: 'string' } },
+            { name: 'major', in: 'query', schema: { type: 'string', enum: ['true', 'false'] } },
           ],
           responses: {
             '200': {
@@ -830,12 +871,42 @@ function buildBaseSpec(): Record<string, unknown> {
       '/incidents/{id}/escalate': {
         post: {
           tags: ['Incidents'],
-          summary: 'Escalate an open incident to its next escalation step now',
+          summary: 'Escalate an incident now: next level, page responders, or switch policy',
           description:
-            'Pages the next tier of the escalation policy immediately, through the same command as the Slack, Teams and web escalate actions. Only an OPEN incident escalates; otherwise the result reports requested: false with the reason.',
+            'Same command as the Slack, Teams and web Escalate actions. With no body (or target NEXT_LEVEL) the pending step of the incident policy pages now; on an ACKNOWLEDGED incident the acknowledgement is withdrawn first. Target USER, TEAM or SCHEDULE pages those responders (the on-call person for a schedule) without changing the owner and adds them as followers. Target POLICY moves the incident onto another escalation policy and restarts at level 1; it needs escalation-policies:read and, on a private incident, everyone at level 1 must be able to open it. Resolved incidents report requested: false with the reason; message states the outcome in one sentence.',
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+          requestBody: {
+            required: false,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: {
+                    target: {
+                      type: 'object',
+                      description:
+                        'What to escalate to. Omit for NEXT_LEVEL. USER needs userId, TEAM teamId, SCHEDULE scheduleId, POLICY policyId.',
+                      required: ['type'],
+                      properties: {
+                        type: {
+                          type: 'string',
+                          enum: ['NEXT_LEVEL', 'USER', 'TEAM', 'SCHEDULE', 'POLICY'],
+                        },
+                        userId: { type: 'string', maxLength: 191 },
+                        teamId: { type: 'string', maxLength: 191 },
+                        scheduleId: { type: 'string', maxLength: 191 },
+                        policyId: { type: 'string', maxLength: 191 },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
           responses: {
             '200': { description: 'Escalation requested, or the reason it was not' },
+            '400': { $ref: '#/components/responses/ProblemError' },
             '401': { $ref: '#/components/responses/ProblemError' },
             '403': { $ref: '#/components/responses/ProblemError' },
             '404': { $ref: '#/components/responses/ProblemError' },
@@ -887,17 +958,32 @@ function buildBaseSpec(): Record<string, unknown> {
                   properties: {
                     assigneeId: { type: 'string', nullable: true },
                     teamId: { type: 'string', nullable: true },
+                    expectedAssigneeId: {
+                      type: 'string',
+                      nullable: true,
+                      description:
+                        'Assign only if the owner (this and expectedTeamId; null = none) is unchanged; otherwise 409.',
+                    },
+                    expectedTeamId: {
+                      type: 'string',
+                      nullable: true,
+                      description: 'Team last seen as owner (null = none).',
+                    },
                   },
                 },
               },
             },
           },
           responses: {
-            '200': { description: 'Incident assigned successfully' },
+            '200': {
+              description:
+                'Incident assigned. Assigning the current owner again changes nothing. A resolved incident returns 409; reopen it first.',
+            },
             '400': { $ref: '#/components/responses/ProblemError' },
             '401': { $ref: '#/components/responses/ProblemError' },
             '403': { $ref: '#/components/responses/ProblemError' },
             '404': { $ref: '#/components/responses/ProblemError' },
+            '409': { $ref: '#/components/responses/ProblemError' },
           },
         },
       },
@@ -994,6 +1080,14 @@ function buildBaseSpec(): Record<string, unknown> {
                     description: { type: 'string', nullable: true },
                     teamId: { type: 'string' },
                     escalationPolicyId: { type: 'string' },
+                    ackTimeoutMinutes: {
+                      type: 'integer',
+                      nullable: true,
+                      minimum: 1,
+                      maximum: 1440,
+                      description:
+                        'Minutes an acknowledged incident may sit with no activity before it reverts to OPEN and escalation resumes. Null turns it off.',
+                    },
                     status: {
                       type: 'string',
                       enum: [
@@ -1004,6 +1098,30 @@ function buildBaseSpec(): Record<string, unknown> {
                         'MAINTENANCE',
                       ],
                       default: 'OPERATIONAL',
+                    },
+                    autoResolveAfterMinutes: {
+                      type: 'integer',
+                      nullable: true,
+                      minimum: 30,
+                      maximum: 10080,
+                      description:
+                        'Minutes with no activity before an OPEN/ACKNOWLEDGED incident is auto-resolved; null turns it off.',
+                    },
+                    updateReminderMinutes: {
+                      type: 'integer',
+                      nullable: true,
+                      minimum: 10,
+                      maximum: 1440,
+                      description:
+                        'Minutes without a status-page post or note before the commander of a P1/P2 incident is reminded; null turns it off.',
+                    },
+                    autoReopenWindowMinutes: {
+                      type: 'integer',
+                      nullable: true,
+                      minimum: 1,
+                      maximum: 1440,
+                      description:
+                        'Minutes after a resolve during which the same alert reopens the incident instead of opening a new one; null turns it off.',
                     },
                   },
                 },
@@ -1045,6 +1163,14 @@ function buildBaseSpec(): Record<string, unknown> {
                     description: { type: 'string', nullable: true },
                     teamId: { type: 'string' },
                     escalationPolicyId: { type: 'string' },
+                    ackTimeoutMinutes: {
+                      type: 'integer',
+                      nullable: true,
+                      minimum: 1,
+                      maximum: 1440,
+                      description:
+                        'Minutes an acknowledged incident may sit with no activity before it reverts to OPEN and escalation resumes. Null turns it off.',
+                    },
                     status: {
                       type: 'string',
                       enum: [
@@ -1054,6 +1180,30 @@ function buildBaseSpec(): Record<string, unknown> {
                         'MAJOR_OUTAGE',
                         'MAINTENANCE',
                       ],
+                    },
+                    autoResolveAfterMinutes: {
+                      type: 'integer',
+                      nullable: true,
+                      minimum: 30,
+                      maximum: 10080,
+                      description:
+                        'Minutes with no activity before an OPEN/ACKNOWLEDGED incident is auto-resolved; null turns it off.',
+                    },
+                    updateReminderMinutes: {
+                      type: 'integer',
+                      nullable: true,
+                      minimum: 10,
+                      maximum: 1440,
+                      description:
+                        'Minutes without a status-page post or note before the commander of a P1/P2 incident is reminded; null turns it off.',
+                    },
+                    autoReopenWindowMinutes: {
+                      type: 'integer',
+                      nullable: true,
+                      minimum: 1,
+                      maximum: 1440,
+                      description:
+                        'Minutes after a resolve during which the same alert reopens the incident instead of opening a new one; null turns it off.',
                     },
                   },
                 },
@@ -1827,13 +1977,24 @@ function buildBaseSpec(): Record<string, unknown> {
                   properties: {
                     name: { type: 'string' },
                     description: { type: 'string', nullable: true },
+                    repeatCount: {
+                      type: 'integer',
+                      minimum: 0,
+                      maximum: 9,
+                      description:
+                        'Times the policy restarts at level 1 after its last level while nobody acknowledged (0 = never).',
+                    },
                     steps: {
                       type: 'array',
                       items: {
                         type: 'object',
                         required: ['delayMinutes', 'targetType', 'targetId'],
                         properties: {
-                          delayMinutes: { type: 'integer', minimum: 0, maximum: MAX_ESCALATION_DELAY_MINUTES },
+                          delayMinutes: {
+                            type: 'integer',
+                            minimum: 0,
+                            maximum: MAX_ESCALATION_DELAY_MINUTES,
+                          },
                           targetType: { type: 'string', enum: ['USER', 'SCHEDULE', 'TEAM'] },
                           targetId: { type: 'string' },
                           notificationChannels: { type: 'array', items: { type: 'string' } },
@@ -1880,6 +2041,13 @@ function buildBaseSpec(): Record<string, unknown> {
                   properties: {
                     name: { type: 'string' },
                     description: { type: 'string', nullable: true },
+                    repeatCount: {
+                      type: 'integer',
+                      minimum: 0,
+                      maximum: 9,
+                      description:
+                        'Times the policy restarts at level 1 after its last level while nobody acknowledged (0 = never).',
+                    },
                     steps: { type: 'array', items: { type: 'object' } },
                   },
                 },

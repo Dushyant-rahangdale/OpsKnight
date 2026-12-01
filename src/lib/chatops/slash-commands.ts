@@ -17,6 +17,8 @@ import { escapeSlack } from '@/lib/chatops/squire/render';
 import { replaceHandleMentions } from '@/lib/slack/mentions';
 import { UPDATE_SUBCOMMANDS, handleUpdateSlashCommand } from '@/lib/chatops/slash/update-commands';
 import { SLACK_COMMAND_USAGE_HINT } from '@/lib/slack/app-manifest';
+import { MAX_REOPEN_REASON_LENGTH } from '@/lib/incidents/reopen-reason';
+import { describeManualEscalation } from '@/lib/escalation/manual-target';
 import {
   chatOpsLifecycleErrorMessage,
   executeChatOpsLifecycleCommand,
@@ -221,6 +223,8 @@ export const SLASH_HELP_LINES = [
   '*In a war-room channel*',
   '`/incident ack` — Acknowledge this incident',
   '`/incident resolve [summary]` — Resolve with optional summary',
+  '`/incident reopen [reason]` — Reopen this resolved incident',
+  '`/incident major` / `/incident major off` — Declare or stand down a major incident',
   '`/incident note <message>` — Add an incident note',
   '`/incident who` — Show incident roles and who is on-call',
   '`/incident roles` — Show who holds each incident role',
@@ -506,6 +510,8 @@ export async function handleSlashCommand(payload: SlashCommandPayload): Promise<
     'ack',
     'acknowledge',
     'resolve',
+    'reopen',
+    'major',
     'note',
     'postmortem',
     'who',
@@ -620,6 +626,90 @@ export async function handleSlashCommand(payload: SlashCommandPayload): Promise<
       return {
         response_type: 'in_channel',
         text: `✅ *Incident Resolved* by <@${user_id}>\n_${escapeSlack(resolution)}_`,
+      };
+    }
+
+    case 'reopen': {
+      if (args.length > MAX_REOPEN_REASON_LENGTH) {
+        return {
+          response_type: 'ephemeral',
+          text: `⚠️ Keep the reason to ${MAX_REOPEN_REASON_LENGTH} characters or fewer.`,
+        };
+      }
+      let reopened;
+      try {
+        const { executeChatOpsCommand } = await import('@/lib/chatops/commands');
+        reopened = (await executeChatOpsCommand({
+          provider: 'SLACK',
+          actor: { id: actor!.id, name: actor!.name },
+          command: { kind: 'REOPEN', incidentId: incident.id, ...(args ? { reason: args } : {}) },
+          ...(idempotency ? { idempotency } : {}),
+        })) as { changed: boolean; status: string };
+      } catch (error) {
+        logger.warn('[ChatOps] Slash reopen rejected', {
+          incidentId: incident.id,
+          userId: actor!.id,
+          error,
+        });
+        rethrowIfTransient(error, payload);
+        return { response_type: 'ephemeral', text: `⚠️ ${chatOpsLifecycleErrorMessage(error)}` };
+      }
+
+      if (!reopened.changed) {
+        return {
+          response_type: 'ephemeral',
+          text: `ℹ️ Incident is already ${reopened.status.toLowerCase()}, so there is nothing to reopen.`,
+        };
+      }
+
+      // Notifications, escalation and the war room are restored by the lifecycle outbox.
+      return {
+        response_type: 'in_channel',
+        text: `🔁 *Incident Reopened* by <@${user_id}>\n_${incidentTitle}_${args ? `\n${escapeSlack(args)}` : ''}`,
+      };
+    }
+
+    case 'major': {
+      const mode = args.trim().toLowerCase();
+      if (mode && mode !== 'off') {
+        return {
+          response_type: 'ephemeral',
+          text: '⚠️ Use `/incident major` to declare or `/incident major off` to stand down.',
+        };
+      }
+      const major = mode !== 'off';
+      let changed: boolean;
+      try {
+        const { executeChatOpsCommand } = await import('@/lib/chatops/commands');
+        ({ changed } = (await executeChatOpsCommand({
+          provider: 'SLACK',
+          actor: { id: actor!.id, name: actor!.name },
+          command: { kind: 'MAJOR', incidentId: incident.id, major },
+          ...(idempotency ? { idempotency } : {}),
+        })) as { changed: boolean });
+      } catch (error) {
+        logger.warn('[ChatOps] Slash major rejected', {
+          incidentId: incident.id,
+          userId: actor!.id,
+          error,
+        });
+        rethrowIfTransient(error, payload);
+        return { response_type: 'ephemeral', text: `⚠️ ${chatOpsLifecycleErrorMessage(error)}` };
+      }
+      if (!changed) {
+        return {
+          response_type: 'ephemeral',
+          text: major
+            ? 'ℹ️ This is already a major incident.'
+            : 'ℹ️ This is not a major incident, so there is nothing to stand down.',
+        };
+      }
+      // Urgency, priority, war room and notifications follow through the command and its outbox.
+      return {
+        response_type: 'in_channel',
+        text: major
+          ? `🚨 *Major incident declared* by <@${user_id}>\n_${incidentTitle}_`
+          : `✅ *Major incident stood down* by <@${user_id}>\n_${incidentTitle}_`,
       };
     }
 
@@ -784,33 +874,37 @@ export async function handleSlashCommand(payload: SlashCommandPayload): Promise<
             };
           }
         }
-        const result = paging
-          ? await executeChatOpsPage({
-              incidentId: incident.id,
-              actor: actorRef,
-              target,
-              provider: 'SLACK',
-              ...(idempotency ? { idempotency } : {}),
-            })
-          : {
-              ...(await executeChatOpsAssignment({
-                incidentId: incident.id,
-                actor: actorRef,
-                targetUserId: user!.id,
-                provider: 'SLACK',
-                ...(idempotency ? { idempotency } : {}),
-              })),
-              targetName: user!.name,
-            };
-        const who = escapeSlack(result.targetName);
+        if (paging) {
+          // Pages without reassigning; `/incident assign` changes the owner.
+          const paged = await executeChatOpsPage({
+            incidentId: incident.id,
+            actor: actorRef,
+            target: target!,
+            provider: 'SLACK',
+            ...(idempotency ? { idempotency } : {}),
+          });
+          const outcome = escapeSlack(describeManualEscalation(paged));
+          if (!paged.requested || !paged.execution.escalated)
+            return { response_type: 'ephemeral', text: `ℹ️ ${outcome}` };
+          return {
+            response_type: 'in_channel',
+            text: `📟 ${outcome} (by <@${user_id}>)\n_${incidentTitle}_`,
+          };
+        }
+        const result = await executeChatOpsAssignment({
+          incidentId: incident.id,
+          actor: actorRef,
+          targetUserId: user!.id,
+          provider: 'SLACK',
+          ...(idempotency ? { idempotency } : {}),
+        });
+        const who = escapeSlack(user!.name);
         if (!result.changed) {
           return { response_type: 'ephemeral', text: `ℹ️ Already assigned to *${who}*.` };
         }
         return {
           response_type: 'in_channel',
-          text: paging
-            ? `📟 *Paged ${who}* for _${incidentTitle}_ (by <@${user_id}>)`
-            : `🙋 *Reassigned to ${who}* by <@${user_id}>\n_${incidentTitle}_`,
+          text: `🙋 *Reassigned to ${who}* by <@${user_id}>\n_${incidentTitle}_`,
         };
       } catch (error) {
         logger.warn('[ChatOps] Slash page/assign rejected', {

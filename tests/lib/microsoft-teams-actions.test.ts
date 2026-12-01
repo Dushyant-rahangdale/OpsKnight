@@ -77,6 +77,20 @@ describe('Microsoft Teams Action.Execute contract', () => {
     ).toThrow();
   });
 
+  it('takes an optional reopen reason: blank means none, over 500 characters is refused', () => {
+    const parse = (reason: string) =>
+      parseMicrosoftTeamsAction({
+        action: {
+          type: 'Action.Execute',
+          verb: TEAMS_CHATOPS_VERBS.REOPEN,
+          data: { ...context, reason },
+        },
+      }).data as { reason?: string };
+    expect(parse('  Back again ').reason).toBe('Back again');
+    expect(parse('   ').reason).toBeUndefined();
+    expect(() => parse('x'.repeat(501))).toThrow();
+  });
+
   it('uses Bot Framework invoke response envelopes', () => {
     expect(teamsActionSuccess('Done')).toEqual({
       statusCode: 200,

@@ -128,4 +128,11 @@ describe('incidents-query helpers', () => {
       { createdAt: 'desc' },
     ]);
   });
+
+  it('filters to declared major incidents only when asked', () => {
+    expect(buildIncidentWhere({ filter: 'all', major: true })).toEqual({
+      majorDeclaredAt: { not: null },
+    });
+    expect(buildIncidentWhere({ filter: 'all', major: false })).toEqual({});
+  });
 });

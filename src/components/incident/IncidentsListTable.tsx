@@ -25,6 +25,7 @@ import {
   bulkUnsuppress,
   bulkUpdateUrgency,
   bulkUpdateStatus,
+  bulkReopen,
 } from '@/app/(app)/incidents/bulk-actions';
 import { useToast } from '@/hooks/use-product-notification';
 import { celebrateSquire } from '@/components/squire/squire-bus';
@@ -43,6 +44,7 @@ import SLABreachWarningBadge from './SLABreachWarningBadge';
 import { useRealtime } from '@/hooks/useRealtime';
 import { useIncidentSlaState } from '@/hooks/useIncidentSlaState';
 import EmptyState from '@/components/ui/EmptyState';
+import { MAX_REOPEN_REASON_LENGTH } from '@/lib/incidents/reopen-reason';
 import IncidentListBadges from '@/components/incident/intelligence/IncidentListBadges';
 import type { IncidentListBadges as IncidentListBadgesMap } from '@/lib/intelligence/incident-ux/list-badges';
 import {
@@ -89,6 +91,8 @@ type IncidentsListTableProps = {
     serviceId?: string;
     assignee?: string;
     urgency?: string;
+    /** Major incidents only: a realtime row must carry majorDeclaredAt. */
+    major?: boolean;
     priority?: string;
     teamId?: string;
     search?: string;
@@ -103,7 +107,8 @@ type IncidentsListTableProps = {
 };
 
 type IncidentStatus = 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED' | 'SNOOZED' | 'SUPPRESSED';
-type BulkActionMode = 'resolve' | 'reassign' | 'priority' | 'snooze' | 'urgency' | 'status' | null;
+type BulkActionMode =
+  'resolve' | 'reopen' | 'reassign' | 'priority' | 'snooze' | 'urgency' | 'status' | null;
 type BulkActionName =
   | 'acknowledge'
   | 'resolve'
@@ -114,7 +119,8 @@ type BulkActionName =
   | 'suppress'
   | 'unsuppress'
   | 'urgency'
-  | 'status';
+  | 'status'
+  | 'reopen';
 
 function statusTone(status: IncidentStatus) {
   return toneClasses(incidentStatusTone(status));
@@ -144,6 +150,9 @@ function parseRealtimeIncident(raw: Record<string, unknown>): IncidentListItem {
       : null,
     priority: typeof raw.priority === 'string' ? raw.priority : null,
     urgency: (raw.urgency as IncidentListItem['urgency']) || 'HIGH',
+    majorDeclaredAt: raw.majorDeclaredAt
+      ? new Date(raw.majorDeclaredAt as string | number | Date)
+      : null,
     createdAt: raw.createdAt ? new Date(raw.createdAt as string | number | Date) : new Date(),
     updatedAt: raw.updatedAt ? new Date(raw.updatedAt as string | number | Date) : undefined,
     acknowledgedAt: raw.acknowledgedAt
@@ -304,6 +313,7 @@ export function matchesRealtimeFilter(
     return false;
   if (filter.urgency && filter.urgency !== 'all' && raw.urgency !== filter.urgency.toUpperCase())
     return false;
+  if (filter.major && !raw.majorDeclaredAt) return false;
   if (filter.priority && filter.priority !== 'all' && raw.priority !== filter.priority)
     return false;
   if (
@@ -359,6 +369,7 @@ export default function IncidentsListTable({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkAction, setBulkAction] = useState<BulkActionMode>(null);
   const [bulkResolutionNote, setBulkResolutionNote] = useState('');
+  const [bulkReopenReason, setBulkReopenReason] = useState('');
   // A picked select value waits here for confirmation: a closed select changes on arrow keys.
   const [pendingBulkChange, setPendingBulkChange] = useState<{
     action: BulkActionName;
@@ -725,6 +736,7 @@ export default function IncidentsListTable({
         if (selectedIds.size > 0) {
           e.preventDefault();
           setSelectedIds(new Set());
+          setBulkAction(null);
         } else if (focusedIndex !== null) {
           e.preventDefault();
           setFocusedIndex(null);
@@ -760,7 +772,8 @@ export default function IncidentsListTable({
 
     startTransition(async () => {
       try {
-        let result: { success: boolean; count?: number; error?: string } | undefined;
+        let result:
+          { success: boolean; count?: number; skipped?: number; error?: string } | undefined;
 
         const ids = Array.from(selectedIds);
 
@@ -779,10 +792,20 @@ export default function IncidentsListTable({
           result = await bulkUpdateUrgency(ids, value as 'HIGH' | 'MEDIUM' | 'LOW');
         else if (action === 'status' && value)
           result = await bulkUpdateStatus(ids, value as IncidentStatus);
+        else if (action === 'reopen' && typeof value === 'string')
+          result = await bulkReopen(ids, value);
         else return;
 
         if (result?.success) {
-          showToast(`${result.count} incident(s) updated successfully`, 'success');
+          const skipped = result.skipped
+            ? ` ${result.skipped} skipped: ${
+                action === 'reopen' ? 'not resolved' : 'resolved incidents need Reopen'
+              }.`
+            : '';
+          showToast(
+            `${result.count} incident(s) ${action === 'reopen' ? 'reopened' : 'updated successfully'}.${skipped}`,
+            'success'
+          );
           if (
             (action === 'resolve' || (action === 'status' && value === 'RESOLVED')) &&
             (result.count ?? 0) > 0
@@ -792,6 +815,7 @@ export default function IncidentsListTable({
           setSelectedIds(new Set());
           setBulkAction(null);
           setBulkResolutionNote('');
+          setBulkReopenReason('');
           setLastSelectedIndex(null);
           router.refresh();
         } else {
@@ -865,7 +889,7 @@ export default function IncidentsListTable({
               <div className="hidden sm:block text-xs opacity-90">Tip: Shift + click for range</div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               {bulkAction === 'reassign' && (
                 <div className="flex items-center gap-2">
                   <select
@@ -929,7 +953,7 @@ export default function IncidentsListTable({
               )}
 
               {bulkAction === 'resolve' && (
-                <div className="flex items-center gap-2">
+                <div className="flex w-full items-center gap-2 sm:w-auto">
                   <input
                     type="text"
                     value={bulkResolutionNote}
@@ -938,11 +962,11 @@ export default function IncidentsListTable({
                     disabled={isPending}
                     placeholder="Resolution note (at least 10 characters)"
                     aria-label="Resolution note for the selected incidents"
-                    className="h-9 w-72 rounded-md bg-white text-slate-900 px-2 text-sm shadow-xs"
+                    className="h-9 min-w-0 flex-1 sm:w-72 sm:flex-none rounded-md bg-white text-slate-900 px-2 text-sm shadow-xs"
                   />
                   <Button
                     size="sm"
-                    className="bg-white text-primary hover:bg-white/90"
+                    className="bg-white text-primary hover:bg-white/90 dark:text-slate-900"
                     disabled={isPending || bulkResolutionNote.trim().length < 10}
                     onClick={() =>
                       requestBulkChange(
@@ -960,6 +984,45 @@ export default function IncidentsListTable({
                     onClick={() => {
                       setBulkAction(null);
                       setBulkResolutionNote('');
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              )}
+
+              {bulkAction === 'reopen' && (
+                <div className="flex w-full items-center gap-2 sm:w-auto">
+                  <input
+                    type="text"
+                    value={bulkReopenReason}
+                    onChange={e => setBulkReopenReason(e.target.value)}
+                    maxLength={MAX_REOPEN_REASON_LENGTH}
+                    disabled={isPending}
+                    placeholder="Reason (optional)"
+                    aria-label="Reopen reason for the selected incidents"
+                    className="h-9 min-w-0 flex-1 sm:w-72 sm:flex-none rounded-md bg-white text-slate-900 px-2 text-sm shadow-xs"
+                  />
+                  <Button
+                    size="sm"
+                    className="bg-white text-primary hover:bg-white/90 dark:text-slate-900"
+                    disabled={isPending}
+                    onClick={() =>
+                      requestBulkChange(
+                        'reopen',
+                        bulkReopenReason.trim(),
+                        'Reopen the resolved ones (escalation starts again)'
+                      )
+                    }
+                  >
+                    Reopen
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setBulkAction(null);
+                      setBulkReopenReason('');
                     }}
                   >
                     Cancel
@@ -1063,7 +1126,7 @@ export default function IncidentsListTable({
 
                   <Button
                     size="sm"
-                    className="bg-white text-primary hover:bg-white/90"
+                    className="bg-white text-primary hover:bg-white/90 dark:text-slate-900"
                     disabled={isPending}
                     onClick={() => setBulkAction('resolve')}
                   >
@@ -1146,6 +1209,14 @@ export default function IncidentsListTable({
                         }}
                       >
                         Unsuppress
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={e => {
+                          e.preventDefault();
+                          setBulkAction('reopen');
+                        }}
+                      >
+                        Reopen
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
@@ -1410,6 +1481,11 @@ export default function IncidentsListTable({
                         </Link>
 
                         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          {incident.majorDeclaredAt && (
+                            <span className="inline-flex items-center rounded-sm bg-status-critical px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                              Major
+                            </span>
+                          )}
                           {isNewlyIncoming && (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 animate-pulse">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />

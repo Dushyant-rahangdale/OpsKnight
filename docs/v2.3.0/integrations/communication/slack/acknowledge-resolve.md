@@ -54,7 +54,7 @@ Open the OpsKnight incident and confirm status, actor attribution, timeline entr
 
 ## Change or undo the action
 
-Acknowledgement and resolution are lifecycle events, not editable Slack text. Slack offers **Escalate** while an incident is open, but it does not offer **Reopen**. If a condition returns, submit a new manual report with the matching deduplication key within 30 minutes or use an authorized API status update; do not manually edit the message to imply a different state.
+Acknowledgement and resolution are lifecycle events, not editable Slack text. Slack offers **Escalate** while an incident is open. A resolved card offers **Reopen** (with a confirmation), and `/incident reopen [reason]` reopens it from the war-room channel. Reopening needs the incident manage permission on that incident. If someone already reopened it, Slack says so instead of reopening it twice. Do not manually edit the message to imply a different state.
 
 ## Troubleshooting
 

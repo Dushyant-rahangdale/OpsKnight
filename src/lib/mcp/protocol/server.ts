@@ -635,6 +635,8 @@ const LINKED_RESULTS = new Map<string, { source: CompletionSource; from: 'path' 
   ['acknowledgeIncident', { source: 'incidents', from: 'path' }],
   ['escalateIncident', { source: 'incidents', from: 'path' }],
   ['reopenIncident', { source: 'incidents', from: 'path' }],
+  ['declareMajorIncident', { source: 'incidents', from: 'path' }],
+  ['standDownMajorIncident', { source: 'incidents', from: 'path' }],
   ['unsnoozeIncident', { source: 'incidents', from: 'path' }],
   ['assignIncident', { source: 'incidents', from: 'path' }],
   ['resolveIncident', { source: 'incidents', from: 'path' }],

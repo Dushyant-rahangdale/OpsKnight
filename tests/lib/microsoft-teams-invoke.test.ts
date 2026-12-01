@@ -146,6 +146,105 @@ describe('Microsoft Teams invoke adapter', () => {
     );
   });
 
+  it('reopens through the provider-neutral command and tells a late clicker it was already reopened', async () => {
+    const { handleMicrosoftTeamsAdaptiveCardAction } = await import('@/lib/microsoft-teams/invoke');
+    const reopenActivity = activity({
+      value: {
+        action: {
+          type: 'Action.Execute',
+          verb: 'opsknight.incident.reopen',
+          data: {
+            v: 2,
+            incidentId: 'inc-1',
+            destinationId: 'dest-1',
+            messageGeneration: 1,
+            reason: 'Errors are back',
+          },
+        },
+      },
+    });
+
+    const reopened = await handleMicrosoftTeamsAdaptiveCardAction({
+      activity: reopenActivity,
+      verifiedTenantId: 'tenant-1',
+    });
+    expect(reopened).toMatchObject({ type: 'application/vnd.microsoft.card.adaptive' });
+    expect(executeChatOpsCommand).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: 'MICROSOFT_TEAMS',
+        command: { kind: 'REOPEN', incidentId: 'inc-1', reason: 'Errors are back' },
+      })
+    );
+
+    executeChatOpsCommand.mockResolvedValueOnce({ changed: false, status: 'OPEN' } as never);
+    const late = await handleMicrosoftTeamsAdaptiveCardAction({
+      activity: reopenActivity,
+      verifiedTenantId: 'tenant-1',
+    });
+    // A no-op still answers with the refreshed card so a stale card catches up.
+    expect(late).toMatchObject({
+      statusCode: 200,
+      type: 'application/vnd.microsoft.card.adaptive',
+    });
+  });
+
+  it.each(['INCIDENT_TRANSITION_CONFLICT', 'INCIDENT_INVALID_TRANSITION'] as const)(
+    'answers %s with the refreshed card instead of an error',
+    async code => {
+      const { AppError } = await import('@/lib/errors');
+      executeChatOpsCommand.mockRejectedValueOnce(new AppError({ code }));
+      const { handleMicrosoftTeamsAdaptiveCardAction } =
+        await import('@/lib/microsoft-teams/invoke');
+      const response = await handleMicrosoftTeamsAdaptiveCardAction({
+        activity: activity(),
+        verifiedTenantId: 'tenant-1',
+      });
+      expect(response).toMatchObject({
+        statusCode: 200,
+        type: 'application/vnd.microsoft.card.adaptive',
+      });
+    }
+  );
+
+  it('still reports other command errors as errors', async () => {
+    const { AppError } = await import('@/lib/errors');
+    executeChatOpsCommand.mockRejectedValueOnce(new AppError({ code: 'INCIDENT_NOT_FOUND' }));
+    const { handleMicrosoftTeamsAdaptiveCardAction } = await import('@/lib/microsoft-teams/invoke');
+    const response = await handleMicrosoftTeamsAdaptiveCardAction({
+      activity: activity(),
+      verifiedTenantId: 'tenant-1',
+    });
+    expect(response).toMatchObject({ statusCode: 404 });
+  });
+
+  it('replies to Escalate with the real outcome and leaves the audit to the escalation command', async () => {
+    const { handleMicrosoftTeamsAdaptiveCardAction } = await import('@/lib/microsoft-teams/invoke');
+    const { emitAuditEvent } = await import('@/lib/audit');
+    vi.mocked(emitAuditEvent).mockClear();
+    executeChatOpsCommand.mockResolvedValueOnce({
+      requested: true,
+      target: { type: 'NEXT_LEVEL' },
+      execution: { outcome: 'COMPLETED', escalated: false },
+    } as never);
+    const reply = await handleMicrosoftTeamsAdaptiveCardAction({
+      activity: activity({
+        value: {
+          action: {
+            type: 'Action.Execute',
+            verb: 'opsknight.incident.escalate',
+            data: { v: 2, incidentId: 'inc-1', destinationId: 'dest-1', messageGeneration: 1 },
+          },
+        },
+      }),
+      verifiedTenantId: 'tenant-1',
+    });
+    expect(reply).toMatchObject({
+      type: 'application/vnd.microsoft.activity.message',
+      value: 'No further escalation levels: the escalation policy is exhausted.',
+    });
+    expect(emitAuditEvent).not.toHaveBeenCalled();
+  });
+
   it('rejects a cross-channel or stale-generation card before identity or mutation', async () => {
     const { handleMicrosoftTeamsAdaptiveCardAction } = await import('@/lib/microsoft-teams/invoke');
     const wrongChannel = activity({

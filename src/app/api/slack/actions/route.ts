@@ -324,6 +324,33 @@ export async function handleSlackActionRequest(payload: SlackActionPayload) {
         }
 
         responseMessage = `✅ Incident resolved by <@${slackUserId || 'responder'}>`;
+      } else if (actionType === 'reopen') {
+        let result;
+        try {
+          const { executeChatOpsCommand } = await import('@/lib/chatops/commands');
+          result = (await executeChatOpsCommand({
+            provider: 'SLACK',
+            actor: { id: actorUser.id, name: actorName },
+            command: { kind: 'REOPEN', incidentId },
+            ...(idempotency ? { idempotency } : {}),
+            eventMessage: `Reopened via Slack button by ${actorName}`,
+          })) as { changed: boolean; status: string };
+        } catch (error) {
+          logger.warn('[Slack Actions] Reopen rejected', {
+            incidentId,
+            userId: actorUser.id,
+            error,
+          });
+          rethrowIfTransient(error, payload);
+          return lifecycleFailureResponse(error);
+        }
+
+        if (!result.changed) {
+          const text = `ℹ️ Incident is already ${result.status.toLowerCase()}: it was reopened already`;
+          return reply(text, () => NextResponse.json({ text }));
+        }
+
+        responseMessage = `🔁 Incident reopened by <@${slackUserId || 'responder'}>`;
       } else if (actionType === 'assign_me') {
         if (slackUserId) {
           try {
@@ -435,6 +462,7 @@ export async function handleSlackActionRequest(payload: SlackActionPayload) {
         // escalation pages other responders, so it goes through the same
         // incident-scoped check as any other transport.
         const { requestIncidentEscalation } = await import('@/lib/escalation/authorization');
+        const { describeManualEscalation } = await import('@/lib/escalation/manual-target');
         let escalation;
         try {
           escalation = await requestIncidentEscalation({
@@ -452,20 +480,14 @@ export async function handleSlackActionRequest(payload: SlackActionPayload) {
           return ephemeral(escalationFailureText(error));
         }
 
-        if (!escalation.requested) {
-          return ephemeral(
-            escalation.reason === 'INCIDENT_NOT_FOUND'
-              ? '⚠️ Incident not found.'
-              : 'ℹ️ This incident is no longer open, so there is nothing to escalate.'
-          );
-        }
-
+        // The real outcome: who was paged, or why nobody was (exhausted, no policy, resolved).
         // The channel cards (Slack and Teams) are refreshed by requestIncidentEscalation itself
-        // (escalation/chat-card-refresh), the same as escalations from the web, API or the engine.
-
-        // The escalation command already recorded the request in the timeline
-        // and the audit log.
-        responseMessage = `⚡ Incident escalated by <@${slackUserId || 'responder'}>`;
+        // (escalation/chat-card-refresh), and it records the timeline entry and audit row.
+        const outcomeText = describeManualEscalation(escalation);
+        if (!escalation.requested || !escalation.execution.escalated) {
+          return ephemeral(`ℹ️ ${outcomeText}`);
+        }
+        responseMessage = `⚡ ${outcomeText} (by <@${slackUserId || 'responder'}>)`;
       } else {
         return ephemeral('⚠️ This action is not supported.');
       }

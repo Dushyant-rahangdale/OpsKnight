@@ -28,7 +28,11 @@ import { notificationEventKey } from './notification-identity';
 import { syncUserNotificationEndpoint } from './user-notification-endpoints';
 
 export type IncidentNotificationIntent =
-  'INCIDENT_UPDATED' | 'ASSIGNED_TO_USER' | 'ASSIGNED_TO_TEAM';
+  | 'INCIDENT_UPDATED'
+  | 'INCIDENT_REOPENED'
+  | 'ASSIGNED_TO_USER'
+  | 'ASSIGNED_TO_TEAM'
+  | 'MAJOR_DECLARED';
 
 export type SendIncidentNotificationOptions = {
   intent?: IncidentNotificationIntent;
@@ -492,11 +496,11 @@ export async function sendIncidentNotifications(
           .map(member => member.userId)
       : [];
 
-    const watcherUserIds = filterWatchersByCadence(
-      incidentRecord.watchers,
-      eventType,
-      incidentRecord
-    );
+    // A major incident declaration reaches every watcher, execs and stakeholders included.
+    const watcherUserIds =
+      intent === 'MAJOR_DECLARED'
+        ? (incidentRecord.watchers ?? []).map(watcher => watcher.userId)
+        : filterWatchersByCadence(incidentRecord.watchers, eventType, incidentRecord);
 
     const inAppRecipients: string[] = [];
     if (intent === 'ASSIGNED_TO_USER') {
@@ -526,19 +530,27 @@ export async function sendIncidentNotifications(
         ? ASSIGNED_NOTIFICATION_TITLE
         : intent === 'ASSIGNED_TO_TEAM'
           ? 'Incident Assigned to Your Team'
-          : eventType === 'triggered'
-            ? 'New Incident'
-            : eventType === 'acknowledged'
-              ? 'Incident Acknowledged'
-              : eventType === 'resolved'
-                ? 'Incident Resolved'
-                : 'Incident Updated';
+          : intent === 'INCIDENT_REOPENED'
+            ? 'Incident Reopened'
+            : intent === 'MAJOR_DECLARED'
+              ? 'Major Incident Declared'
+              : eventType === 'triggered'
+                ? 'New Incident'
+                : eventType === 'acknowledged'
+                  ? 'Incident Acknowledged'
+                  : eventType === 'resolved'
+                    ? 'Incident Resolved'
+                    : 'Incident Updated';
     const eventMessage =
       intent === 'ASSIGNED_TO_USER'
         ? `[${incidentRecord.service.name}] ${incidentRecord.title} has been assigned to you`
         : intent === 'ASSIGNED_TO_TEAM'
           ? `[${incidentRecord.service.name}] ${incidentRecord.title} has been assigned to your team`
-          : `[${incidentRecord.service.name}] ${incidentRecord.title}`;
+          : intent === 'INCIDENT_REOPENED'
+            ? `[${incidentRecord.service.name}] ${incidentRecord.title} was reopened`
+            : intent === 'MAJOR_DECLARED'
+              ? `[${incidentRecord.service.name}] ${incidentRecord.title} was declared a major incident`
+              : `[${incidentRecord.service.name}] ${incidentRecord.title}`;
     const notificationIncident = options.eventAt
       ? {
           ...incidentRecord,
@@ -590,9 +602,12 @@ export async function sendIncidentNotifications(
 
     let externalRecipients: string[] = [];
     if (intent === 'ASSIGNED_TO_USER') {
-      externalRecipients = incidentRecord.assigneeId ? [incidentRecord.assigneeId] : [];
+      externalRecipients =
+        incidentRecord.assigneeId && !excludeUserIds.includes(incidentRecord.assigneeId)
+          ? [incidentRecord.assigneeId]
+          : [];
     } else if (intent === 'ASSIGNED_TO_TEAM') {
-      externalRecipients = assignedTeamUserIds;
+      externalRecipients = assignedTeamUserIds.filter(userId => !excludeUserIds.includes(userId));
     } else if (eventType === 'triggered') {
       externalRecipients = uniqueInAppRecipients;
     } else {
@@ -605,6 +620,36 @@ export async function sendIncidentNotifications(
         engaged.push(...(await previouslyEngagedResponderIds(incidentId)));
       }
       externalRecipients = [...new Set(engaged)].filter(userId => !excludeUserIds.includes(userId));
+    }
+
+    const subscriptionEvent =
+      intent === 'INCIDENT_REOPENED'
+        ? 'REOPENED'
+        : intent === 'INCIDENT_UPDATED' && eventType === 'acknowledged'
+          ? 'ACKNOWLEDGED'
+          : intent === 'INCIDENT_UPDATED' && eventType === 'resolved'
+            ? 'RESOLVED'
+            : null;
+    let involvedChoices = new Map<string, NotificationChannel[]>();
+    if (subscriptionEvent) {
+      const subscriptions = await import('./notifications/subscriptions');
+      // Best effort: subscriptions must never fail or delay the engaged responders' notifications.
+      try {
+        involvedChoices = await subscriptions.loadInvolvedChannelChoices(
+          externalRecipients,
+          subscriptionEvent
+        );
+        await subscriptions.notifyIncidentSubscribers({
+          incidentId,
+          event: subscriptionEvent,
+          excludeUserIds: [
+            ...new Set([...excludeUserIds, ...uniqueInAppRecipients, ...externalRecipients]),
+          ],
+          eventAt: options.eventAt,
+        });
+      } catch (error) {
+        logger.error('user_notifications.subscriptions_failed', { incidentId, error });
+      }
     }
 
     if (externalRecipients.length === 0) {
@@ -620,6 +665,7 @@ export async function sendIncidentNotifications(
         voiceNotificationsEnabled: true,
         pushNotificationsEnabled: true,
         whatsappNotificationsEnabled: true,
+        slackNotificationsEnabled: true,
         phoneNumber: true,
         email: true,
         timeZone: true,
@@ -631,8 +677,10 @@ export async function sendIncidentNotifications(
     });
 
     const userMap = new Map(users.map(user => [user.id, user]));
-    // Lifecycle recipients never opt into Slack DMs here (the select above omits that flag).
-    const availability = await loadChannelAvailability(false);
+    // Slack DMs on lifecycle updates only for people who chose them for this event (INVOLVED row).
+    const availability = await loadChannelAvailability(
+      [...involvedChoices.values()].some(channels => channels.includes('SLACK'))
+    );
 
     const deliverToRecipient = async (userId: string) => {
       const user = userMap.get(userId);
@@ -644,7 +692,11 @@ export async function sendIncidentNotifications(
       // and persistent endpoint health through the same policy used by direct
       // and escalation pages. Lifecycle fan-out must not bypass invalid,
       // bounced, or opted-out endpoints.
-      const channels = await getUserNotificationChannels(userId, user, availability);
+      const reachable = await getUserNotificationChannels(userId, user, availability);
+      const chosen = involvedChoices.get(userId);
+      const channels = chosen
+        ? reachable.filter(channel => chosen.includes(channel))
+        : reachable.filter(channel => channel !== 'SLACK');
       if (channels.length === 0) {
         return { userId, success: true, outcome: 'SKIPPED' as const, channelsUsed: [] };
       }

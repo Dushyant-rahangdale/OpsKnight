@@ -78,6 +78,8 @@ function isAllowed(
       return caps.canRead === true;
     case 'canTakeCommand':
       return caps.canTakeCommand === true;
+    case 'canDeclareMajor':
+      return caps.canDeclareMajor === true;
     default:
       return false;
   }

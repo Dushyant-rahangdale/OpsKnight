@@ -229,7 +229,7 @@ export function bridgeActionElements(
   ];
 }
 
-/** Buttons that still apply in this state; resolved cards keep only the link. */
+/** Buttons that still apply in this state; resolved cards keep Reopen and the link. */
 export function cardActionElements(
   incidentId: string,
   state: SlackCardState,
@@ -272,12 +272,14 @@ export function cardActionElements(
       })),
     });
   }
-  if (state === 'triggered') {
+  if (state === 'triggered' || state === 'acknowledged') {
     elements.push(
       button('Escalate', 'escalate_incident', incidentId, 'escalate', {
         confirm: confirm(
           'Escalate now?',
-          'This pages the next escalation level right away.',
+          state === 'acknowledged'
+            ? 'This withdraws the acknowledgement and pages the next escalation level right away.'
+            : 'This pages the next escalation level right away.',
           'Escalate',
           'danger'
         ),
@@ -287,6 +289,16 @@ export function cardActionElements(
   if (state !== 'resolved') {
     elements.push(button('Assign to me', 'assign_me_incident', incidentId, 'assign_me'));
     elements.push(moreActionsOverflow(incidentId));
+  } else {
+    elements.push(
+      button('Reopen', 'reopen_incident', incidentId, 'reopen', {
+        confirm: confirm(
+          'Reopen this incident?',
+          'Escalation starts again from the first level and responders are notified.',
+          'Reopen'
+        ),
+      })
+    );
   }
   elements.push({
     type: 'button',

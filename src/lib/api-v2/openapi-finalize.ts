@@ -50,6 +50,19 @@ function convertNullable(node: unknown): unknown {
   return out;
 }
 
+/** What a manual escalation targets; shared by escalate and its preview. */
+const ESCALATION_TARGET: Json = {
+  type: 'object',
+  properties: {
+    type: { type: 'string', enum: ['NEXT_LEVEL', 'USER', 'TEAM', 'SCHEDULE', 'POLICY'] },
+    userId: { type: 'string' },
+    teamId: { type: 'string' },
+    scheduleId: { type: 'string' },
+    policyId: { type: 'string' },
+  },
+  required: ['type'],
+};
+
 /** Where the escalation policy stands for one incident; shared by the detail read and escalate. */
 const INCIDENT_ESCALATION_STATE: Json = {
   type: 'object',
@@ -1264,6 +1277,52 @@ const extraSchemas: Json = {
     },
     required: ['id', 'title', 'status', 'urgency', 'updatedAt'],
   },
+  IncidentEscalationPreview: {
+    type: 'object',
+    description: 'Who POST /incidents/{id}/escalate would page for the same target.',
+    properties: {
+      incidentId: { type: 'string' },
+      target: ESCALATION_TARGET,
+      eligible: { type: 'boolean', description: 'False when nobody would be paged.' },
+      reason: { type: ['string', 'null'] },
+      targetName: { type: ['string', 'null'] },
+      stepLabel: { type: ['string', 'null'] },
+      delayMinutes: { type: ['integer', 'null'] },
+      willUnacknowledge: { type: 'boolean' },
+      repeatsRemaining: {
+        type: ['integer', 'null'],
+        description:
+          'Times the policy will still restart at level 1 after its last level; null for a direct page.',
+      },
+      recipients: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            userId: { type: 'string' },
+            name: { type: 'string' },
+            channels: { type: 'array', items: { type: 'string' } },
+            deferredChannels: { type: 'array', items: { type: 'string' } },
+            detailHidden: {
+              type: 'boolean',
+              description:
+                "True when the person is outside the caller's teams: channels and quiet hours are not shown.",
+            },
+          },
+          required: ['userId', 'name', 'channels', 'deferredChannels'],
+        },
+      },
+      unreachable: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: { userId: { type: 'string' }, name: { type: 'string' } },
+          required: ['userId', 'name'],
+        },
+      },
+    },
+    required: ['incidentId', 'target', 'eligible', 'recipients', 'unreachable'],
+  },
   IncidentEscalation: {
     type: 'object',
     description: 'Result of POST /incidents/{id}/escalate, with who was paged.',
@@ -1272,8 +1331,14 @@ const extraSchemas: Json = {
       reason: {
         type: ['string', 'null'],
         enum: ['INCIDENT_NOT_ESCALATABLE', null],
-        description: 'Why nothing was paged: only an OPEN incident escalates.',
+        description: 'Why nothing was paged: resolved incidents never escalate.',
       },
+      target: ESCALATION_TARGET,
+      unacknowledged: {
+        type: 'boolean',
+        description: 'NEXT_LEVEL withdrew an acknowledgement before paging.',
+      },
+      message: { type: 'string', description: 'The outcome in one sentence.' },
       outcome: { type: ['string', 'null'], description: 'Escalation engine outcome.' },
       escalated: { type: 'boolean', description: 'True only when a step paged someone.' },
       paged: {

@@ -29,7 +29,16 @@ export const INCIDENT_LIFECYCLE_COMMANDS = [
 export type IncidentLifecycleCommand = (typeof INCIDENT_LIFECYCLE_COMMANDS)[number];
 
 export type IncidentLifecycleSource =
-  'WEB' | 'MOBILE' | 'REST_API' | 'BULK' | 'CHATOPS' | 'VOICE' | 'EVENT' | 'SYSTEM';
+  | 'WEB'
+  | 'MOBILE'
+  | 'REST_API'
+  | 'BULK'
+  | 'CHATOPS'
+  | 'VOICE'
+  | 'SMS'
+  | 'EMAIL'
+  | 'EVENT'
+  | 'SYSTEM';
 
 export interface IncidentLifecycleActor {
   id?: string;
@@ -47,6 +56,8 @@ export interface IncidentLifecycleInput {
   snoozedUntil?: Date | null;
   snoozeReason?: string | null;
   eventMessage?: string;
+  /** REOPEN: appended to the default timeline text, which keeps naming the actor. */
+  reason?: string;
   /**
    * The page this acknowledgement arrived through, when the transport can name it (voice key press, push
    * action). Stamped on that one notification inside the acknowledgement transaction; `userId` keeps a
@@ -380,7 +391,10 @@ function eventForCommand(
         message: resolutionNote ? `Resolved: ${resolutionNote}` : `Incident resolved${suffix}`,
       };
     case 'REOPEN':
-      return { type: 'REOPENED', message: `Incident reopened${suffix}` };
+      return {
+        type: 'REOPENED',
+        message: `Incident reopened${suffix}${input.reason?.trim() ? `: ${input.reason.trim()}` : ''}`,
+      };
     case 'UNACKNOWLEDGE':
       return {
         type: 'STATUS_CHANGE',
@@ -432,10 +446,18 @@ export function updateDataForCommand(
     input.command === 'ACKNOWLEDGE' ||
     input.command === 'RESOLVE' ||
     input.command === 'REOPEN';
+  let pausedIncrementMs = BigInt(0);
   if (closesPause && incident.slaPauseStartedAt) {
-    const elapsed = BigInt(Math.max(0, now.getTime() - incident.slaPauseStartedAt.getTime()));
-    data.slaPausedMs = { increment: elapsed };
+    pausedIncrementMs += BigInt(Math.max(0, now.getTime() - incident.slaPauseStartedAt.getTime()));
     data.slaPauseStartedAt = null;
+  }
+  // The time an incident sat RESOLVED is not response time: a reopen must not bill it to the
+  // SLA clock. RESOLVE already closed any open pause, so this never overlaps the one above.
+  if (input.command === 'REOPEN' && incident.resolvedAt) {
+    pausedIncrementMs += BigInt(Math.max(0, now.getTime() - incident.resolvedAt.getTime()));
+  }
+  if (pausedIncrementMs > BigInt(0)) {
+    data.slaPausedMs = { increment: pausedIncrementMs };
   }
   if ((input.command === 'SNOOZE' || input.command === 'SUPPRESS') && !incident.slaPauseStartedAt) {
     data.slaPauseStartedAt = now;
@@ -514,6 +536,8 @@ export function updateDataForCommand(
       data.snoozedUntil = null;
       data.snoozeReason = null;
       data.escalationGeneration = { increment: 1 };
+      // A reopened incident is a fresh escalation run, so its policy repeats start over.
+      data.escalationRepeat = 0;
       break;
     }
 
@@ -666,11 +690,14 @@ export async function applyIncidentLifecycleCommand(
 
   // Required custom fields gate human/operator resolution from surfaces that
   // can complete them. Event ingestion and system automation resolutions (e.g. a
-  // maintenance window auto-resolving held alerts) are authoritative; chat,
-  // voice and mobile have no field inputs, so they are not gated either.
+  // maintenance window auto-resolving held alerts, or auto-resolve on inactivity)
+  // are authoritative; chat, voice and mobile have no field inputs, so they are not gated either.
   const gated =
     !NO_CUSTOM_FIELD_SOURCES.has(input.source) &&
-    !(input.source === 'SYSTEM' && input.resolutionKind === 'AUTOMATION');
+    !(
+      input.source === 'SYSTEM' &&
+      (input.resolutionKind === 'AUTOMATION' || input.resolutionKind === 'AUTO_TIMEOUT')
+    );
   if (input.command === 'RESOLVE' && gated) {
     await assertRequiredCustomFieldsPresent(tx, input.incidentId, incident.createdAt);
   }
@@ -730,6 +757,20 @@ export async function applyIncidentLifecycleCommand(
       incidentSlaPause?: Prisma.TransactionClient['incidentSlaPause'];
     }
   ).incidentSlaPause;
+  if (pauseStore && input.command === 'REOPEN' && incident.resolvedAt) {
+    // Durable twin of the slaPausedMs bump above, so the pause-union SQL used by analytics
+    // and the monitor excludes the resolved gap too.
+    await pauseStore.create({
+      data: {
+        incidentId: input.incidentId,
+        reason: 'resolved',
+        startedAt: incident.resolvedAt,
+        endedAt: now,
+        lifecycleGeneration: incident.escalationGeneration,
+        actorId: input.actor?.id ?? null,
+      },
+    });
+  }
   if (pauseStore && (input.command === 'SNOOZE' || input.command === 'SUPPRESS')) {
     const activePause = await pauseStore.findFirst({
       where: { incidentId: input.incidentId, endedAt: null },
@@ -786,6 +827,7 @@ export async function applyIncidentLifecycleCommand(
     status: targetStatus,
     transitionAt: now,
     snoozedUntil: input.command === 'SNOOZE' ? input.snoozedUntil : null,
+    actorId: input.actor?.id ?? null,
   });
 
   return {
@@ -932,6 +974,7 @@ export async function repageOpenIncident(
       nextEscalationAt: now,
       escalationProcessingAt: null,
       escalationGeneration: { increment: 1 },
+      escalationRepeat: 0,
     },
   });
   if (updated.count === 0) return false;

@@ -46,6 +46,7 @@ import {
   Radio,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { exportToCsv } from '@/lib/export-csv';
 import {
   TwilioLogo,
@@ -77,6 +78,8 @@ type Notification = {
 };
 
 export default function NotificationHistory() {
+  // Deep link from an incident: /settings/notifications/history?incidentId=...
+  const incidentFilter = useSearchParams()?.get('incidentId')?.trim() || null;
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [datePreset, setDatePreset] = useState<string | null>(null);
@@ -135,6 +138,7 @@ export default function NotificationHistory() {
         if (filterChannel && filterChannel !== 'all') params.set('channel', filterChannel);
         if (filterStatus && filterStatus !== 'all') params.set('status', filterStatus);
         if (debouncedQuery) params.set('q', debouncedQuery);
+        if (incidentFilter) params.set('incidentId', incidentFilter);
         const fromIso = resolveDateToIso(fromDate, false);
         const toIso = resolveDateToIso(toDate, true);
         if (fromIso) params.set('from', fromIso);
@@ -169,7 +173,7 @@ export default function NotificationHistory() {
         setRefreshing(false);
       }
     },
-    [debouncedQuery, filterChannel, filterStatus, fromDate, limit, offset, toDate]
+    [debouncedQuery, filterChannel, filterStatus, fromDate, incidentFilter, limit, offset, toDate]
   );
 
   useEffect(() => {
@@ -236,6 +240,7 @@ export default function NotificationHistory() {
         if (filterChannel && filterChannel !== 'all') params.set('channel', filterChannel);
         if (filterStatus && filterStatus !== 'all') params.set('status', filterStatus);
         if (debouncedQuery) params.set('q', debouncedQuery);
+        if (incidentFilter) params.set('incidentId', incidentFilter);
         const fromIso = resolveDateToIso(fromDate, false);
         const toIso = resolveDateToIso(toDate, true);
         if (fromIso) params.set('from', fromIso);
@@ -637,6 +642,20 @@ export default function NotificationHistory() {
         </CardHeader>
 
         <CardContent className="p-0">
+          {incidentFilter && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-2 text-xs text-muted-foreground">
+              <span>
+                Showing notifications for incident{' '}
+                <span className="font-mono">#{incidentFilter.slice(-5).toUpperCase()}</span>
+              </span>
+              <Link
+                href="/settings/notifications/history"
+                className="font-semibold text-primary hover:underline"
+              >
+                Show all
+              </Link>
+            </div>
+          )}
           {loading ? (
             <div className="p-4 space-y-3">
               {[...Array(6)].map((_, i) => (
@@ -662,7 +681,7 @@ export default function NotificationHistory() {
           ) : notifications.length === 0 ? (
             <div className="py-16 text-center">
               <Activity className="h-8 w-8 text-muted-foreground/40 mx-auto mb-3" />
-              {hasActiveFilters ? (
+              {hasActiveFilters || incidentFilter ? (
                 <>
                   <h3 className="text-sm font-bold text-foreground">
                     No records match your filters

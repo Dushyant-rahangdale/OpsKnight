@@ -248,3 +248,163 @@ describe('central escalation notification intents', () => {
     expect(notOptedIn.intents[0].bundle).toBeUndefined();
   });
 });
+
+describe('personal notification rules on a page', () => {
+  const rules = vi.fn();
+  const NOW = new Date('2026-04-01T09:05:00.000Z');
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    (prisma as unknown as Record<string, unknown>).userNotificationRule = { findMany: rules };
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      status: 'ACTIVE',
+      email: 'responder@example.com',
+      phoneNumber: '+15550100',
+      timeZone: 'UTC',
+      quietHoursEnabled: false,
+      quietHoursStartMinutes: 0,
+      quietHoursEndMinutes: 0,
+      quietHoursWeekendAllDay: false,
+    } as never);
+    mocks.getUserNotificationChannels.mockResolvedValue(['PUSH', 'SMS', 'VOICE', 'EMAIL']);
+    mocks.pinNotificationProviderKeys.mockResolvedValue(new Map());
+    mocks.createCentralNotificationIntent.mockImplementation(async (row: { eventKey: string }) => ({
+      id: `stored:${row.eventKey}`,
+      created: true,
+    }));
+    mocks.deliverCentralNotification.mockResolvedValue({ success: true, claimed: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    delete (prisma as unknown as Record<string, unknown>).userNotificationRule;
+  });
+
+  const rows = (...steps: Array<[string, number]>) =>
+    steps.map(([channel, delayMinutes]) => ({ userId: 'user-1', channel, delayMinutes }));
+
+  it('sends delay-0 steps now and queues later steps with their own keys and send times', async () => {
+    rules.mockResolvedValue(rows(['PUSH', 0], ['SMS', 2], ['VOICE', 5]));
+    const plan = await planEscalationNotificationIntents({
+      ...input,
+      stepChannels: undefined,
+      assigneeAtPage: 'user-1',
+    });
+    expect(rules).toHaveBeenCalledTimes(1);
+    expect(rules.mock.calls[0][0].where).toEqual({ userId: { in: ['user-1'] }, urgency: 'HIGH' });
+    expect(
+      plan.intents.map(intent => [
+        intent.channel,
+        intent.eventKey,
+        intent.scheduledAt?.toISOString(),
+      ])
+    ).toEqual([
+      ['PUSH', input.eventKey, undefined],
+      ['SMS', `${input.eventKey}:rule:SMS:2`, '2026-04-01T09:07:00.000Z'],
+      ['VOICE', `${input.eventKey}:rule:VOICE:5`, '2026-04-01T09:10:00.000Z'],
+    ]);
+    // Distinct legacy ids, so a replay of the step dedupes per rule instead of collapsing them.
+    expect(new Set(plan.intents.map(intent => intent.notificationId)).size).toBe(3);
+
+    await materializeEscalationNotificationIntents({} as never, plan);
+    const stored = mocks.createCentralNotificationIntent.mock.calls.map(call => call[0]);
+    expect(stored[0]).toMatchObject({ eventKey: input.eventKey, scheduledAt: undefined });
+    expect(stored[0].payload.ruleDelayMinutes).toBeUndefined();
+    expect(stored[2]).toMatchObject({
+      eventKey: `${input.eventKey}:rule:VOICE:5`,
+      scheduledAt: new Date('2026-04-01T09:10:00.000Z'),
+      payload: { ruleDelayMinutes: 5, assigneeAtPage: 'user-1', escalationGeneration: 0 },
+    });
+
+    const outcomes = await deliverEscalationNotificationIntents(plan);
+    // Only the due step is dispatched inline; the queue owns the rest.
+    expect(mocks.deliverCentralNotification).toHaveBeenCalledTimes(1);
+    expect(mocks.deliverCentralNotification).toHaveBeenCalledWith(`stored:${input.eventKey}`);
+    expect(outcomes.map(outcome => outcome.outcome)).toEqual(['DELIVERED', 'QUEUED', 'QUEUED']);
+  });
+
+  it('uses the HIGH list for MEDIUM incidents and the LOW list for LOW ones', async () => {
+    rules.mockResolvedValue([]);
+    await planEscalationNotificationIntents({
+      ...input,
+      incident: { ...input.incident, urgency: 'MEDIUM' },
+    });
+    await planEscalationNotificationIntents({
+      ...input,
+      incident: { ...input.incident, urgency: 'LOW' },
+    });
+    expect(rules.mock.calls.map(call => call[0].where.urgency)).toEqual(['HIGH', 'LOW']);
+  });
+
+  it('keeps the legacy fan-out for a recipient without rules', async () => {
+    rules.mockResolvedValue([]);
+    const plan = await planEscalationNotificationIntents({ ...input, stepChannels: undefined });
+    expect(plan.intents.map(intent => intent.channel)).toEqual(['PUSH', 'SMS', 'VOICE', 'EMAIL']);
+    expect(plan.intents.every(intent => !intent.scheduledAt && !intent.eventKey)).toBe(true);
+  });
+
+  it('skips unreachable rule channels and falls back to legacy when none are reachable', async () => {
+    mocks.getUserNotificationChannels.mockResolvedValue(['EMAIL', 'SMS']);
+    rules.mockResolvedValue(rows(['VOICE', 0], ['SMS', 3]));
+    const partial = await planEscalationNotificationIntents({ ...input, stepChannels: undefined });
+    expect(partial.intents.map(intent => [intent.channel, intent.ruleDelayMinutes])).toEqual([
+      ['SMS', 3],
+    ]);
+
+    rules.mockResolvedValue(rows(['VOICE', 0]));
+    const fallback = await planEscalationNotificationIntents({ ...input, stepChannels: undefined });
+    expect(fallback.intents.map(intent => intent.channel)).toEqual(['EMAIL', 'SMS']);
+  });
+
+  it('narrows rules to a restricted step, using the restricted legacy fan-out when none match', async () => {
+    rules.mockResolvedValue(rows(['PUSH', 0], ['SMS', 2]));
+    const restricted = await planEscalationNotificationIntents({ ...input, stepChannels: ['SMS'] });
+    expect(restricted.intents.map(intent => intent.channel)).toEqual(['SMS']);
+    // An email-only step (the exhausted alert) never rings a person's phone rules.
+    rules.mockResolvedValue(rows(['PUSH', 0], ['VOICE', 2]));
+    const emailOnly = await planEscalationNotificationIntents({
+      ...input,
+      stepChannels: ['EMAIL'],
+    });
+    expect(emailOnly.intents.map(intent => intent.channel)).toEqual(['EMAIL']);
+    // No overlap with anything reachable: the legacy fan-out pages the enabled channels.
+    const unmatched = await planEscalationNotificationIntents({
+      ...input,
+      stepChannels: ['WHATSAPP'],
+    });
+    expect(unmatched.intents.map(intent => intent.channel)).toEqual([
+      'PUSH',
+      'SMS',
+      'VOICE',
+      'EMAIL',
+    ]);
+  });
+
+  it('holds LOW-urgency steps that would ring inside quiet hours, judged at their send time', async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      status: 'ACTIVE',
+      email: 'responder@example.com',
+      phoneNumber: '+15550100',
+      timeZone: 'UTC',
+      quietHoursEnabled: true,
+      // 09:06-12:00 UTC: the push at 09:05 is outside, the SMS at 09:15 inside.
+      quietHoursStartMinutes: 9 * 60 + 6,
+      quietHoursEndMinutes: 12 * 60,
+      quietHoursWeekendAllDay: false,
+    } as never);
+    rules.mockResolvedValue(rows(['PUSH', 0], ['SMS', 10]));
+    const low = await planEscalationNotificationIntents({
+      ...input,
+      stepChannels: undefined,
+      incident: { ...input.incident, urgency: 'LOW' },
+    });
+    expect(low.intents.map(intent => [intent.channel, intent.suppressedReason ?? null])).toEqual([
+      ['PUSH', null],
+      ['SMS', expect.any(String)],
+    ]);
+    expect(low.intents[1].scheduledAt).toBeUndefined();
+
+    const high = await planEscalationNotificationIntents({ ...input, stepChannels: undefined });
+    expect(high.intents.every(intent => !intent.suppressedReason)).toBe(true);
+  });
+});

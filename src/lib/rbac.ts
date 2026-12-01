@@ -498,6 +498,12 @@ export const assertCanEscalateIncident = (incidentId: string) =>
   assertIncidentOperator(incidentId, 'escalate', AUTHORIZATION_ACTIONS.INCIDENT_ESCALATE);
 export const assertCanResolveIncident = (incidentId: string) =>
   assertIncidentOperator(incidentId, 'resolve', AUTHORIZATION_ACTIONS.INCIDENT_RESOLVE);
+/** Same incident.manage rule as REST v2 `/reopen` and ChatOps; it may also hand the incident over. */
+export const assertCanReopenIncident = (incidentId: string) =>
+  assertIncidentOperator(incidentId, 'reopen', AUTHORIZATION_ACTIONS.INCIDENT_MANAGE);
+/** Same incident.manage rule as REST v2 `/assign`, bulk reassign and ChatOps assign. */
+export const assertCanReassignIncident = (incidentId: string) =>
+  assertIncidentOperator(incidentId, 'reassign', AUTHORIZATION_ACTIONS.INCIDENT_MANAGE);
 export const assertCanManageIncidentMeeting = (incidentId: string) =>
   assertIncidentOperator(incidentId, 'manage meetings for');
 export const assertCanManageWarRoom = (incidentId: string) =>
@@ -510,10 +516,17 @@ export async function getIncidentOperatorPermissions(incidentId: string) {
   const resource = actor ? await resolveIncidentResourceForActor(actor, incidentId) : null;
   const can = (action: AuthorizationAction) =>
     Boolean(actor && resource && authorize({ actor, action, resource }).allowed);
+  // The exact server check (incident roles, and whoever the incident pages), so the button never
+  // shows to someone the command refuses, nor hides from someone it allows.
+  const { authorizeIncidentEscalation } = await import('@/lib/escalation/authorization');
+  const canEscalate = await authorizeIncidentEscalation({ actorId: user.id, incidentId }).then(
+    () => true,
+    () => false
+  );
   return {
     canAcknowledge: can(AUTHORIZATION_ACTIONS.INCIDENT_ACKNOWLEDGE),
     canAddNote: can(AUTHORIZATION_ACTIONS.INCIDENT_NOTE),
-    canEscalate: can(AUTHORIZATION_ACTIONS.INCIDENT_ESCALATE),
+    canEscalate,
     canResolve: can(AUTHORIZATION_ACTIONS.INCIDENT_RESOLVE),
     canManage: can(AUTHORIZATION_ACTIONS.INCIDENT_MANAGE),
   };

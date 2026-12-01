@@ -72,11 +72,13 @@ Operation columns count catalog operations that need the permission: plain reads
 | `escalation-policies:read` | View escalation policies | Schedules and escalation | View | ✓ | ✓ | ✓ |  |  | 5 | 1 | 0 | 1 |
 | `escalation-policies:write` | Change escalation policies (higher-risk changes wait for approval) | Schedules and escalation | Change | ✓ |  |  |  |  | 0 | 0 | 0 | 3 |
 | `incidents:read` | View incidents | Incidents | View | ✓ | ✓ | ✓ | ✓ |  | 25 | 13 | 2 | 16 |
-| `incidents:write` | Change incidents (higher-risk changes wait for approval) | Incidents | Change | ✓ | ✓ |  | ✓ |  | 0 | 0 | 13 | 13 |
+| `incidents:write` | Change incidents (higher-risk changes wait for approval) | Incidents | Change | ✓ | ✓ |  | ✓ |  | 1 | 0 | 15 | 13 |
 | `integrations:delete` | Delete integrations | Services | Change | ✓ |  |  |  |  | 0 | 0 | 0 | 1 |
 | `integrations:read` | View integrations | Services | View | ✓ | ✓ | ✓ | ✓ | ✓ | 1 | 3 | 0 | 1 |
 | `integrations:test` | Send test messages through integrations | Services | Change | ✓ |  |  |  |  | 0 | 2 | 0 | 0 |
 | `integrations:write` | Change integrations (higher-risk changes wait for approval) | Services | Change | ✓ |  |  |  |  | 0 | 0 | 0 | 1 |
+| `notification-preferences:read` | View notification preferences | Schedules and escalation | View | ✓ | ✓ | ✓ | ✓ | ✓ | 3 | 0 | 0 | 0 |
+| `notification-preferences:write` | Change notification preferences (higher-risk changes wait for approval) | Schedules and escalation | Change | ✓ | ✓ |  | ✓ | ✓ | 0 | 0 | 2 | 0 |
 | `notifications:read` | View notifications | Schedules and escalation | View | ✓ | ✓ | ✓ |  |  | 2 | 4 | 0 | 0 |
 | `notifications:write` | Change notifications (higher-risk changes wait for approval) | Schedules and escalation | Change | ✓ | ✓ |  |  |  | 0 | 0 | 0 | 1 |
 | `postmortems:read` | View postmortems | Incidents | View | ✓ | ✓ | ✓ | ✓ |  | 7 | 0 | 0 | 2 |
@@ -130,7 +132,7 @@ Every REST v2 operation by area: how many an assistant can use directly (curated
 | dashboards | 10 | 4 | 5 | 1 |
 | dependency-graph | 13 | 7 | 0 | 6 |
 | escalation-policies | 8 | 5 | 3 | 0 |
-| incidents | 48 | 35 | 13 | 0 |
+| incidents | 51 | 38 | 13 | 0 |
 | integrations | 11 | 6 | 2 | 3 |
 | maintenance-schedules | 5 | 2 | 3 | 0 |
 | maintenance-windows | 6 | 2 | 4 | 0 |
@@ -148,8 +150,8 @@ Every REST v2 operation by area: how many an assistant can use directly (curated
 | settings | 23 | 5 | 5 | 13 |
 | status-pages | 34 | 15 | 12 | 7 |
 | teams | 14 | 7 | 7 | 0 |
-| users | 13 | 4 | 0 | 9 |
-| **All** | 406 | 180 | 131 | 95 |
+| users | 18 | 9 | 0 | 9 |
+| **All** | 414 | 188 | 131 | 95 |
 
 <details>
 <summary>Operations by area</summary>
@@ -273,11 +275,13 @@ Every REST v2 operation by area: how many an assistant can use directly (curated
 | `clearIncidentRole` | `call_operation` |
 | `createIncident` | `incident_create` |
 | `createIncidentTemplate` | `operation_prepare`, then approval |
+| `declareMajorIncident` | `call_operation` |
 | `deleteIncidentTemplate` | `operation_prepare`, then approval |
 | `escalateIncident` | `incident_escalate` |
 | `getIncident` | `incident_get` |
 | `getIncidentAvailableActions` | `incident_available_actions` |
 | `getIncidentCustomField` | `read_operation` (sensitive reads on) |
+| `getIncidentEscalationPreview` | `incident_escalation_preview` |
 | `getIncidentIntelligence` | `read_operation` |
 | `getIncidentResponseActivity` | `read_operation` |
 | `getIncidentRoutingDecision` | `read_operation` |
@@ -307,6 +311,7 @@ Every REST v2 operation by area: how many an assistant can use directly (curated
 | `setIncidentRole` | `incident_role_assign` |
 | `setIncidentWatcher` | `incident_watch` |
 | `snoozeIncident` | `operation_prepare`, then approval |
+| `standDownMajorIncident` | `call_operation` |
 | `suppressIncident` | `operation_prepare`, then approval |
 | `unacknowledgeIncident` | `operation_prepare`, then approval |
 | `unmarkIncidentBusinessServiceImpact` | `operation_prepare`, then approval |
@@ -689,15 +694,20 @@ Every REST v2 operation by area: how many an assistant can use directly (curated
 | `administerUser` | not available: restricted to native administration (exclusion review pending) |
 | `createUserInvitation` | not available: restricted to native administration (exclusion review pending) |
 | `getMyCatchUp` | `oncall_catch_up` |
+| `getMyIncidentSubscriptions` | `my_incident_subscriptions` |
 | `getMyNotificationPreferences` | not available: restricted to native administration (exclusion review pending) |
+| `getMyNotificationRules` | `my_notification_rules` |
 | `getUser` | `read_operation` |
 | `getUserAdministration` | not available: restricted to native administration (exclusion review pending) |
 | `getUserDependencies` | not available: restricted to native administration (exclusion review pending) |
 | `getUserInvitation` | not available: restricted to native administration (exclusion review pending) |
 | `getUserInvitationPolicy` | not available: restricted to native administration (exclusion review pending) |
+| `listMyNotifications` | `my_notifications` |
 | `listMyOnCallShifts` | `oncall_my_shifts` |
 | `listUsers` | `read_operation` |
 | `renewUserInvitation` | not available: restricted to native administration (exclusion review pending) |
+| `updateMyIncidentSubscriptions` | `my_incident_subscriptions_update` |
 | `updateMyNotificationPreferences` | not available: restricted to native administration (exclusion review pending) |
+| `updateMyNotificationRules` | `my_notification_rules_update` |
 
 </details>

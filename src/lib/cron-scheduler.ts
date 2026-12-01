@@ -578,8 +578,32 @@ async function runOnce() {
       });
     }
 
+    // Shift cover requests nobody accepted expire when their period starts. Bounded per tick.
+    let coverRequestsExpired = 0;
+    try {
+      const { expireScheduleCoverRequests } = await import('./schedules/cover-requests');
+      coverRequestsExpired = await expireScheduleCoverRequests();
+    } catch (error) {
+      logger.warn('[Cron] Cover request expiry sweep failed', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+
+    // Sender numbers changed: tell people who saved the old "OpsKnight Alerts" card. Fenced, cheap.
+    let alertsContactNotices = 0;
+    try {
+      const { notifyAlertsContactChanges } = await import('./notifications/alerts-contact');
+      alertsContactNotices = await notifyAlertsContactChanges();
+    } catch (error) {
+      logger.warn('[Cron] Alerts contact change check failed', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+
     logger.info('[Cron] Critical tasks processed', {
       noiseControls,
+      coverRequestsExpired,
+      alertsContactNotices,
       escalations: { processed: escalationResult.processed, total: escalationResult.total },
       jobs: { processed: jobResult.processed, failed: jobResult.failed, total: jobResult.total },
       escalationRecovery: reconciliation,
@@ -672,6 +696,43 @@ async function runOnce() {
     });
 
     await assertLease(leaseEpoch);
+
+    // Acknowledgements left idle past their service's timeout go back to OPEN and resume escalation.
+    try {
+      const { processAckTimeouts } = await import('./incidents/ack-timeout');
+      const ackTimeouts = await processAckTimeouts(new Date());
+      if (ackTimeouts.reverted > 0) logger.info('[Cron] Acknowledgements timed out', ackTimeouts);
+    } catch (error) {
+      logger.warn('[Cron] Acknowledgement timeout sweep failed', { error });
+    }
+
+    // Per-service auto-resolve on inactivity: one bounded batch per tick, each incident fenced on its status.
+    try {
+      const { processInactiveIncidentAutoResolve } = await import('./incidents/auto-resolve');
+      const autoResolve = await processInactiveIncidentAutoResolve(new Date());
+      if (autoResolve.candidates > 0)
+        logger.info('[Cron] Inactive incidents auto-resolved', autoResolve);
+    } catch (error) {
+      logger.warn('[Cron] Inactive incident auto-resolve failed', { error });
+    }
+
+    // Commander nudge for P1/P2 incidents with no update in the service's window; once per window.
+    try {
+      const { processIncidentUpdateReminders } = await import('./incidents/update-reminder');
+      const reminders = await processIncidentUpdateReminders(new Date());
+      if (reminders.candidates > 0) logger.info('[Cron] Incident update reminders sent', reminders);
+    } catch (error) {
+      logger.warn('[Cron] Incident update reminders failed', { error });
+    }
+
+    // On-call coverage gaps in the next week: at most hourly, each gap day announced once.
+    try {
+      const { warnCoverageGaps } = await import('./oncall-readiness');
+      const gaps = await warnCoverageGaps(new Date());
+      if (gaps > 0) logger.info('[Cron] On-call coverage gaps announced', { gaps });
+    } catch (error) {
+      logger.warn('[Cron] On-call coverage gap check failed', { error });
+    }
 
     // Squire on-call heads-up: once per shift, within each person's lead time.
     try {

@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   isChannelAvailable: vi.fn(),
   getWhatsAppConfig: vi.fn(),
   filterChannelsForQuietHours: vi.fn(),
+  involvedChoices: vi.fn(),
+  notifySubscribers: vi.fn(),
 }));
 vi.mock('@/lib/prisma', () => ({
   __esModule: true,
@@ -29,6 +31,10 @@ vi.mock('@/lib/notification-providers', () => ({
 vi.mock('@/lib/quiet-hours', () => ({
   filterChannelsForQuietHours: mocks.filterChannelsForQuietHours,
   QUIET_HOURS_SUPPRESSION_REASON: 'held by quiet hours',
+}));
+vi.mock('@/lib/notifications/subscriptions', () => ({
+  loadInvolvedChannelChoices: mocks.involvedChoices,
+  notifyIncidentSubscribers: mocks.notifySubscribers,
 }));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), error: vi.fn() } }));
 import { sendIncidentNotifications, sendUserNotification } from '@/lib/user-notifications';
@@ -78,6 +84,8 @@ describe('incident notification fan-out', () => {
     mocks.createInAppNotifications.mockResolvedValue(undefined);
     mocks.isChannelAvailable.mockResolvedValue(true);
     mocks.getWhatsAppConfig.mockResolvedValue({ enabled: true, provider: 'twilio' });
+    mocks.involvedChoices.mockResolvedValue(new Map());
+    mocks.notifySubscribers.mockResolvedValue(0);
     mocks.filterChannelsForQuietHours.mockImplementation(channels => ({
       channels,
       blockedChannels: new Set(),
@@ -89,6 +97,58 @@ describe('incident notification fan-out', () => {
       outcome: 'SKIPPED',
     });
     expect(mocks.sendNotification).not.toHaveBeenCalled();
+  });
+  it('titles a reopen "Incident Reopened" and leaves out the person who reopened it', async () => {
+    mocks.incidentFindUnique.mockResolvedValue({
+      ...incident,
+      status: 'OPEN',
+      acknowledgedAt: null,
+      watchers: [{ userId: 'watcher-1', role: 'FOLLOWER' }],
+    });
+
+    await sendIncidentNotifications('inc-1', 'updated', ['user-1'], undefined, {
+      intent: 'INCIDENT_REOPENED',
+    });
+
+    expect(mocks.createInAppNotifications).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userIds: ['watcher-1'],
+        title: 'Incident Reopened',
+        message: '[Payments] Database latency was reopened',
+      })
+    );
+  });
+  it('sends nothing, in app or outside it, to someone who assigned the incident to themselves', async () => {
+    const result = await sendIncidentNotifications('inc-1', 'updated', ['user-1'], undefined, {
+      intent: 'ASSIGNED_TO_USER',
+    });
+    expect(result).toMatchObject({ success: true, outcome: 'SKIPPED' });
+    expect(mocks.createInAppNotifications).not.toHaveBeenCalled();
+    expect(mocks.userFindMany).not.toHaveBeenCalled();
+  });
+  it('leaves the actor out of a team assignment and keeps opted-out members out', async () => {
+    mocks.incidentFindUnique.mockResolvedValue({
+      ...incident,
+      assigneeId: null,
+      team: {
+        id: 'team-1',
+        name: 'Core',
+        members: [
+          { userId: 'user-1', receiveTeamNotifications: true },
+          { userId: 'user-2', receiveTeamNotifications: true },
+          { userId: 'user-3', receiveTeamNotifications: false },
+        ],
+      },
+    });
+    await sendIncidentNotifications('inc-1', 'updated', ['user-1'], undefined, {
+      intent: 'ASSIGNED_TO_TEAM',
+    });
+    expect(mocks.createInAppNotifications).toHaveBeenCalledWith(
+      expect.objectContaining({ userIds: ['user-2'] })
+    );
+    expect(mocks.userFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: ['user-2'] }, status: 'ACTIVE' } })
+    );
   });
   it('attempts every user-enabled channel independently', async () => {
     mocks.userFindMany.mockResolvedValue([
@@ -308,5 +368,50 @@ describe('incident notification fan-out', () => {
     expect(mocks.sendNotification.mock.calls.map(call => [call[2], call[7]])).toEqual([
       ['PUSH', 'held by quiet hours'],
     ]);
+  });
+  it('uses an INVOLVED subscriber\'s channel choice and notifies service subscribers once', async () => {
+    mocks.userFindMany.mockResolvedValue([
+      {
+        ...recipient,
+        pushNotificationsEnabled: true,
+        smsNotificationsEnabled: true,
+        emailNotificationsEnabled: true,
+        phoneNumber: '+15550001',
+      },
+    ]);
+    mocks.sendNotification.mockResolvedValue({ success: true, outcome: 'DELIVERED' });
+    mocks.involvedChoices.mockResolvedValue(new Map([['user-1', ['EMAIL']]]));
+    const eventAt = new Date('2026-08-30T12:05:00.000Z');
+    await sendIncidentNotifications('inc-1', 'resolved', [], undefined, { eventAt });
+    expect(mocks.involvedChoices).toHaveBeenCalledWith(['user-1'], 'RESOLVED');
+    expect(mocks.sendNotification.mock.calls.map(call => call[2])).toEqual(['EMAIL']);
+    expect(mocks.notifySubscribers).toHaveBeenCalledWith({
+      incidentId: 'inc-1',
+      event: 'RESOLVED',
+      excludeUserIds: ['user-1'],
+      eventAt,
+    });
+  });
+  it('keeps every enabled channel (but no Slack DM) for people without a choice', async () => {
+    mocks.userFindMany.mockResolvedValue([
+      { ...recipient, pushNotificationsEnabled: true, emailNotificationsEnabled: true },
+    ]);
+    mocks.sendNotification.mockResolvedValue({ success: true, outcome: 'DELIVERED' });
+    await sendIncidentNotifications('inc-1', 'acknowledged');
+    expect(mocks.sendNotification.mock.calls.map(call => call[2]).sort()).toEqual(['EMAIL', 'PUSH']);
+  });
+  it('never consults subscriptions for assignment notifications', async () => {
+    await sendIncidentNotifications('inc-1', 'updated', [], undefined, { intent: 'ASSIGNED_TO_USER' });
+    expect(mocks.involvedChoices).not.toHaveBeenCalled();
+    expect(mocks.notifySubscribers).not.toHaveBeenCalled();
+  });
+  it('still delivers to engaged responders when subscriptions fail', async () => {
+    mocks.userFindMany.mockResolvedValue([{ ...recipient, pushNotificationsEnabled: true }]);
+    mocks.sendNotification.mockResolvedValue({ success: true, outcome: 'DELIVERED' });
+    mocks.notifySubscribers.mockRejectedValue(new Error('db hiccup'));
+    await expect(sendIncidentNotifications('inc-1', 'acknowledged')).resolves.toMatchObject({
+      success: true,
+    });
+    expect(mocks.sendNotification).toHaveBeenCalled();
   });
 });

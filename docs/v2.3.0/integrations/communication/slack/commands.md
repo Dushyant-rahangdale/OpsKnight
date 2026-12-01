@@ -43,28 +43,30 @@ In Slack's message composer, enter `/incident help` to display the supported com
 
 Three commands work in **any** channel; the rest work in an incident war room:
 
-| Command | What it does |
-| --- | --- |
-| `/incident declare` | Opens a form to declare a new incident (see below). |
-| `/incident list [service]` | Your open incidents, or a service's. If none are assigned to you, it shows the latest open incidents you can see and says so. |
-| `/incident oncall [service]` | Who is on call for a service. |
-| `/incident ack` | Acknowledges the incident. |
-| `/incident resolve [summary]` | Resolves the incident, optionally with a summary. |
-| `/incident note <text>` | Adds a note to the timeline. |
-| `/incident who` | Roles and on-call chain for the incident. |
-| `/incident page <@person\|team:<name>\|schedule:<name>>` | Pages a person, a team, or whoever is on call for a schedule. See below. |
-| `/incident assign <@person\|me>` | Assigns the incident. |
-| `/incident priority <P1-P5>` | Changes the priority. |
-| `/incident urgency <high\|medium\|low>` | Changes the urgency. |
-| `/incident title <text>` | Renames the incident. |
-| `/incident describe <text>` | Replaces the description. |
-| `/incident status <message>` | Publishes a status-page update (admins only). |
-| `/incident runbook` | Lists the service's runbooks and runs one after a preview. |
-| `/incident action <text> [@person] [due:YYYY-MM-DD]` | Adds a follow-up action item. |
-| `/incident actions` | Lists the open action items. |
-| `/incident role <commander\|ops-lead\|comms-lead\|scribe> @person\|me\|clear` | Assigns or clears an incident role. |
-| `/incident postmortem` | Starts a postmortem. |
-| `/incident help` | Lists the commands. |
+| Command                                                                       | What it does                                                                                                                                                                                        |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/incident declare`                                                           | Opens a form to declare a new incident (see below).                                                                                                                                                 |
+| `/incident list [service]`                                                    | Your open incidents, or a service's. If none are assigned to you, it shows the latest open incidents you can see and says so.                                                                       |
+| `/incident oncall [service]`                                                  | Who is on call for a service.                                                                                                                                                                       |
+| `/incident ack`                                                               | Acknowledges the incident.                                                                                                                                                                          |
+| `/incident resolve [summary]`                                                 | Resolves the incident, optionally with a summary.                                                                                                                                                   |
+| `/incident reopen [reason]`                                                   | Reopens the resolved incident, optionally with a reason (up to 500 characters). Needs the incident manage permission; says so when it is already open.                                              |
+| `/incident major` / `/incident major off`                                     | Declares the incident a major incident, or stands it down. Needs the incident manage permission; says so when nothing changes. See [Major incidents](../../../guides/incidents/major-incidents.md). |
+| `/incident note <text>`                                                       | Adds a note to the timeline.                                                                                                                                                                        |
+| `/incident who`                                                               | Roles and on-call chain for the incident.                                                                                                                                                           |
+| `/incident page <@person\|team:<name>\|schedule:<name>>`                      | Pages a person, a team, or whoever is on call for a schedule. See below.                                                                                                                            |
+| `/incident assign <@person\|me>`                                              | Assigns the incident.                                                                                                                                                                               |
+| `/incident priority <P1-P5>`                                                  | Changes the priority.                                                                                                                                                                               |
+| `/incident urgency <high\|medium\|low>`                                       | Changes the urgency.                                                                                                                                                                                |
+| `/incident title <text>`                                                      | Renames the incident.                                                                                                                                                                               |
+| `/incident describe <text>`                                                   | Replaces the description.                                                                                                                                                                           |
+| `/incident status <message>`                                                  | Publishes a status-page update (admins only).                                                                                                                                                       |
+| `/incident runbook`                                                           | Lists the service's runbooks and runs one after a preview.                                                                                                                                          |
+| `/incident action <text> [@person] [due:YYYY-MM-DD]`                          | Adds a follow-up action item.                                                                                                                                                                       |
+| `/incident actions`                                                           | Lists the open action items.                                                                                                                                                                        |
+| `/incident role <commander\|ops-lead\|comms-lead\|scribe> @person\|me\|clear` | Assigns or clears an incident role.                                                                                                                                                                 |
+| `/incident postmortem`                                                        | Starts a postmortem.                                                                                                                                                                                |
+| `/incident help`                                                              | Lists the commands.                                                                                                                                                                                 |
 
 ![The private reply to /incident who, listing the incident roles and the on-call chain](/docs/v2.3.0/assets/slack-command-who.png)
 
@@ -104,7 +106,7 @@ OpsKnight checks that you may declare incidents on that service, using your link
 
 These work in a war-room channel and run as you, with your normal permissions.
 
-- **`page`** pages the target for this incident. A person is assigned the incident; a schedule resolves to whoever is on call now; a team becomes the owning team and the assignee is cleared. A name that isn't `@person`, `team:` or `schedule:` is tried as a team first, then as a schedule. The result is posted in the channel ("Paged …"); a refusal, an unknown target, an unlinked person, or an empty schedule is a private message. It needs permission to manage the incident, and the person needs an active OpsKnight account. Add a responder without changing the assignee from the [More actions menu](./incident-actions).
+- **`page`** pages the target for this incident without changing the owner: a person, every member of a team (except you), or whoever is on call for a schedule now. The people paged follow the incident. A name that isn't `@person`, `team:` or `schedule:` is tried as a team first, then as a schedule. The result is posted in the channel ("Paged “SRE” (3 people). Ownership is unchanged."); a refusal, an unknown target, an unlinked person, a resolved incident, or an empty schedule is a private message. It needs permission to escalate the incident, and the person needs an active OpsKnight account. Use `/incident assign` to change the owner.
 - **`assign`** and the person picker take a person or `me`. You can type `@name`; OpsKnight finds that person in the workspace.
 - **`priority`, `urgency`, `title`, `describe`** change one field and need permission to manage the incident. The card is refreshed and a thread reply says what changed ("Priority P2 → P1"). A value that is already set answers "Nothing changed".
 
@@ -157,4 +159,3 @@ Commands create product actions; deleting Slack command text does not undo them.
 
 - [Acknowledge and resolve](./acknowledge-resolve)
 - [Troubleshoot Slack](./troubleshooting)
-

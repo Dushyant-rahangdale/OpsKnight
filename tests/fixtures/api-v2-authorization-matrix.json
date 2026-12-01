@@ -437,11 +437,29 @@
     "AUDITOR": "deny:MISSING_CAPABILITY",
     "USER": "allow:resource"
   },
+  "GET /incidents/{id}/escalation-preview [incidents:write]": {
+    "ADMIN": "allow:global",
+    "RESPONDER": "allow:global",
+    "AUDITOR": "deny:MISSING_CAPABILITY",
+    "USER": "allow:resource"
+  },
   "GET /incidents/{id}/intelligence [incidents:read]": {
     "ADMIN": "allow:global",
     "RESPONDER": "allow:global",
     "AUDITOR": "allow:global",
     "USER": "allow:resource"
+  },
+  "POST /incidents/{id}/major [incidents:write]": {
+    "ADMIN": "allow:global",
+    "RESPONDER": "allow:global",
+    "AUDITOR": "deny:MISSING_CAPABILITY",
+    "USER": "deny:MISSING_CAPABILITY"
+  },
+  "DELETE /incidents/{id}/major [incidents:write]": {
+    "ADMIN": "allow:global",
+    "RESPONDER": "allow:global",
+    "AUDITOR": "deny:MISSING_CAPABILITY",
+    "USER": "deny:MISSING_CAPABILITY"
   },
   "GET /incidents/{id}/notes [incidents:read]": {
     "ADMIN": "allow:global",
@@ -2411,6 +2429,18 @@
     "AUDITOR": "allow:global",
     "USER": "allow:resource"
   },
+  "GET /users/me/incident-subscriptions [notification-preferences:read]": {
+    "ADMIN": "allow:global",
+    "RESPONDER": "allow:global",
+    "AUDITOR": "allow:global",
+    "USER": "allow:global"
+  },
+  "PUT /users/me/incident-subscriptions [notification-preferences:write]": {
+    "ADMIN": "allow:global",
+    "RESPONDER": "allow:global",
+    "AUDITOR": "allow:global",
+    "USER": "allow:global"
+  },
   "GET /users/me/notification-preferences [notification-preferences:read]": {
     "ADMIN": "allow:global",
     "RESPONDER": "allow:global",
@@ -2418,6 +2448,24 @@
     "USER": "allow:global"
   },
   "PATCH /users/me/notification-preferences [notification-preferences:write]": {
+    "ADMIN": "allow:global",
+    "RESPONDER": "allow:global",
+    "AUDITOR": "allow:global",
+    "USER": "allow:global"
+  },
+  "GET /users/me/notification-rules [notification-preferences:read]": {
+    "ADMIN": "allow:global",
+    "RESPONDER": "allow:global",
+    "AUDITOR": "allow:global",
+    "USER": "allow:global"
+  },
+  "PUT /users/me/notification-rules [notification-preferences:write]": {
+    "ADMIN": "allow:global",
+    "RESPONDER": "allow:global",
+    "AUDITOR": "allow:global",
+    "USER": "allow:global"
+  },
+  "GET /users/me/notifications [notification-preferences:read]": {
     "ADMIN": "allow:global",
     "RESPONDER": "allow:global",
     "AUDITOR": "allow:global",

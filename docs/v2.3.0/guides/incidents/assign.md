@@ -11,10 +11,12 @@ reader:
   evidence: [docs/v2.3.0/assets/incident-detail-redesign.png]
 verification:
   level: source
-  verified_at: 2026-09-29
+  verified_at: 2026-11-30
   evidence:
     - src/components/incident/AssigneeSection.tsx
     - src/app/(app)/incidents/actions.ts
+    - src/lib/incidents/assignment.ts
+    - src/lib/oncall-handoff.ts
     - src/lib/incidents/engagement.ts
 ---
 
@@ -26,9 +28,16 @@ Assignment records who is responsible for coordinating the incident. An incident
 
 Assignment does not acknowledge the incident, stop escalation, or prove that the assignee has seen it. Use acknowledgement separately when a responder accepts the response.
 
+Every surface (the incident page, the incident list, REST v2 and MCP, Slack, Microsoft Teams, Squire and the on-call shift handoff) uses the same assignment rules:
+
+- Choosing the owner the incident already has changes nothing: no timeline entry, notification or audit row.
+- A resolved incident cannot be reassigned. Reopen it first; the reopen dialog can set the new owner in the same step.
+- The new owner is notified, but not when you assign the incident to yourself. Team members are notified unless they turned off team notifications.
+- The previous assignee gets an in-app notice that they were unassigned. It never pages them, and it is skipped when they made the change themselves.
+
 ## Before you begin
 
-You need responder-level incident management access or broader authorization for the incident. Confirm that you can view the incident and that the intended assignee is operationally responsible for its service or current workstream.
+You need incident management permission on this incident: responder-level access, or a relationship to the incident (assigned to you, paging you, or owned by one of your teams) where your role allows it. Confirm that you can view the incident and that the intended assignee is operationally responsible for its service or current workstream.
 
 Choose the assignment type deliberately:
 
@@ -58,7 +67,7 @@ Selecting a user clears any previous team assignment. Selecting a team clears an
 Confirm:
 
 1. The **Assignee** field in the title card shows the intended owner.
-2. The timeline records the assignment change and actor.
+2. The timeline names the previous owner, the new owner and who made the change, for example "Reassigned from Alice to Bob by Carol", "Reassigned from team Payments to Bob by Carol" or "Unassigned (was Bob) by Carol".
 3. The assignee can open the incident, including when it is private.
 4. The response status remains correct. If ownership was accepted, acknowledge separately.
 5. Any active war room or supported ChatOps representation eventually shows the new owner.
@@ -86,7 +95,7 @@ Unassign only when removing an incorrect owner or returning the incident to expl
 3. Apply the change.
 4. Confirm both user and team assignment are empty and the timeline records the change.
 
-Unassignment can also update connected war-room projections. It does not stop escalation, resolve the incident, or notify a replacement automatically. For an active incident, identify the next owner as part of the same operational handoff.
+Unassignment can also update connected war-room projections. It does not stop escalation, resolve the incident, or notify a replacement automatically. The person you removed gets an in-app notice. For an active incident, identify the next owner as part of the same operational handoff.
 
 ## Troubleshooting
 
@@ -100,7 +109,7 @@ Confirm the team still exists and reload the incident. If the team was recently 
 
 ### The change is rejected
 
-Refresh the incident and check whether another responder changed its state or owner. Confirm your effective permission and incident scope. Do not use repeated submissions to overwrite a legitimate concurrent handoff.
+Refresh the incident and check whether another responder changed its state or owner. The incident page sends the owner it showed you; if someone else changed the owner in the meantime, the change is refused instead of overwriting theirs. REST v2 and MCP callers get the same check by sending `expectedAssigneeId` (`null` for unassigned), which returns `409` on a mismatch. A resolved incident is also refused with `409`: reopen it first. Confirm your effective permission and incident scope. Do not use repeated submissions to overwrite a legitimate concurrent handoff.
 
 ### The new owner cannot open the incident
 
@@ -109,6 +118,12 @@ Assignment is not an access grant. Check private visibility, service scope, team
 ### The incident is assigned but still escalating
 
 That is expected until someone acknowledges it or another lifecycle action completes the escalation generation. Assignment alone does not signal response acceptance.
+
+When you reassign an open incident that is still escalating, escalation continues from the same step, but the next page waits at least that step's delay from the moment of the handoff (or keeps the later time already scheduled). The new owner gets a chance to acknowledge before the next level is paged, and nobody is paged twice instantly. Acknowledged, snoozed, suppressed or finished escalations are not changed by a reassignment.
+
+## Shift handoff
+
+When an on-call shift rotates, open (unacknowledged) incidents owned by the responder who left the schedule move to the incoming responder through the same assignment command. The timeline reads "Reassigned from Alice to Bob by Shift rotation ("Primary")". An incident that was acknowledged or reassigned in the meantime is left alone. The incoming responder also gets the handoff digest (in-app, and by email unless they turned email notifications off).
 
 ### Slack or Teams shows the old assignee
 
@@ -120,6 +135,7 @@ Refresh the canonical incident page first. If it is correct, inspect provider de
 - [Escalate an incident](escalate.md)
 - [Incident lifecycle](../../concepts/incidents.md)
 - [Teams and ownership](../../concepts/teams.md)
+
 ## What OpsKnight does
 
-OpsKnight stores either one user assignment, one team assignment, or no assignment and records the change in incident state/timeline. Assignment does not acknowledge the incident or stop escalation.
+OpsKnight stores either one user assignment, one team assignment, or no assignment and records the change in incident state/timeline. Assignment does not acknowledge the incident or stop escalation. Changes from the incident page, the incident list (bulk), REST v2, Slack and Teams each write one audit log entry (`incident.reassigned` or `incident.assigned`) with the previous and new owner.

@@ -753,20 +753,17 @@ export function scanMcpCodes(repoRoot = process.cwd()) {
 
 /** Every `logger.<level>('mcp.…'` event in src. */
 export function scanMcpLogEvents(repoRoot = process.cwd()) {
+  // One pass over src: files and levels together (this walks the whole tree).
   const found = new Map<string, { level: string; files: Set<string> }>();
-  for (const [key, files] of scan(
-    /logger\.(?:warn|error|info|debug)\(\s*'(mcp\.[a-z_.]+)'/g,
-    repoRoot
-  )) {
-    found.set(key, { level: '', files });
-  }
   for (const file of sourceFiles(join(repoRoot, 'src'))) {
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- checked-in source only
     const text = readFileSync(file, 'utf8');
     for (const match of text.matchAll(/logger\.(warn|error|info|debug)\(\s*'(mcp\.[a-z_.]+)'/g)) {
-      const entry = found.get(match[2])!;
+      const entry = found.get(match[2]) ?? { level: '', files: new Set<string>() };
+      entry.files.add(relative(repoRoot, file));
       entry.level =
         entry.level && entry.level !== match[1] ? `${entry.level}, ${match[1]}` : match[1];
+      found.set(match[2], entry);
     }
   }
   return found;

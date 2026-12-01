@@ -16,7 +16,9 @@ import {
   executeChatOpsAssignment,
   executeChatOpsJoinResponder,
   executeChatOpsNote,
+  executeChatOpsPage,
 } from '@/lib/incidents/chatops-lifecycle';
+import { describeManualEscalation } from '@/lib/escalation/manual-target';
 
 export const SLACK_INCIDENT_MODAL_CALLBACK_IDS: Record<SlackModalAction, string> = {
   add_responder: 'opsknight_incident_add_responder',
@@ -55,7 +57,7 @@ export function buildIncidentActionModal(action: SlackModalAction, metadata: Mod
       {
         type: 'input',
         block_id: PERSON.block,
-        label: plain(adding ? 'Who should join?' : 'Reassign to'),
+        label: plain(adding ? 'Who should be paged?' : 'Reassign to'),
         element: {
           type: 'users_select',
           action_id: PERSON.action,
@@ -331,7 +333,20 @@ export async function handleIncidentModalSubmission(payload: IncidentModalSubmis
           : `ℹ️ Incident is already assigned to *${escapeSlack(target.name)}*.`
       );
     }
-    const result = await executeChatOpsJoinResponder(common);
+    // Adding someone else pages them (ownership unchanged); adding yourself only follows.
+    const paging = target.id !== actor.id;
+    const paged = paging
+      ? await executeChatOpsPage({
+          incidentId: payload.incidentId,
+          actor: common.actor,
+          target: { kind: 'user', userId: target.id },
+          provider: 'SLACK',
+          ...(idempotency ? { idempotency } : {}),
+        })
+      : null;
+    const result = paged
+      ? { changed: paged.requested && paged.execution.escalated && !paged.replayed }
+      : await executeChatOpsJoinResponder(common);
     let noteFailed = false;
     if (result.changed && parsed.data.note) {
       try {
@@ -361,9 +376,14 @@ export async function handleIncidentModalSubmission(payload: IncidentModalSubmis
         noteFailed = true;
       }
     }
+    const noteWarning = noteFailed ? ' The note could not be saved.' : '';
+    if (paged)
+      return ephemeralReply(
+        `${paged.requested && paged.execution.escalated ? '📟' : 'ℹ️'} ${escapeSlack(describeManualEscalation(paged))}${noteWarning}`
+      );
     return ephemeralReply(
       result.changed
-        ? `➕ Added *${escapeSlack(target.name)}* as a responder.${noteFailed ? ' The note could not be saved.' : ''}`
+        ? `➕ Added *${escapeSlack(target.name)}* as a responder.${noteWarning}`
         : `ℹ️ *${escapeSlack(target.name)}* is already a responder.`
     );
   } catch (error) {
