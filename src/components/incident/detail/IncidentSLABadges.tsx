@@ -39,7 +39,10 @@ function describePhase(phase: Phase) {
         icon: AlertCircle,
         state: closedUnacknowledged(phase)
           ? 'Resolved without acknowledgement'
-          : `${formatTimeMinutesMs(phase.elapsedMs - phase.targetMs)} overdue`,
+          : // A finished phase (e.g. on a resolved incident) is history, not something still overdue.
+            phase.completedAt
+            ? `Missed by ${formatTimeMinutesMs(phase.elapsedMs - phase.targetMs)}`
+            : `${formatTimeMinutesMs(phase.elapsedMs - phase.targetMs)} overdue`,
         target,
       };
     case 'NOT_REQUIRED':
@@ -72,7 +75,9 @@ function shortState(phase: Phase): string {
     case 'BREACHED':
       return closedUnacknowledged(phase)
         ? 'Not acked'
-        : `+${shortDuration(phase.elapsedMs - phase.targetMs)}`;
+        : phase.completedAt
+          ? `missed +${shortDuration(phase.elapsedMs - phase.targetMs)}`
+          : `+${shortDuration(phase.elapsedMs - phase.targetMs)}`;
     case 'NOT_REQUIRED':
       return 'n/a';
     default:
