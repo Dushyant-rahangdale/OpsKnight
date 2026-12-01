@@ -31,7 +31,7 @@ export const getRunbookFleetSummary = cache(async (): Promise<FleetSummary> => {
       COUNT(*) FILTER (WHERE status = 'ONLINE' AND "lastHeartbeatAt" >= ${since})::int AS online,
       COUNT(*) FILTER (WHERE status = 'DEGRADED' AND "lastHeartbeatAt" >= ${since})::int AS degraded,
       COUNT(*) FILTER (WHERE status = 'OFFLINE' OR (status IN ('ONLINE', 'DEGRADED') AND ("lastHeartbeatAt" IS NULL OR "lastHeartbeatAt" < ${since})))::int AS offline,
-      COUNT(*) FILTER (WHERE status = 'ENROLLING')::int AS enrolling,
+      COUNT(*) FILTER (WHERE status = 'ENROLLING' AND "enrollmentExpiresAt" > ${now})::int AS enrolling,
       COUNT(*) FILTER (WHERE status != 'ONLINE' OR "lastHeartbeatAt" IS NULL OR "lastHeartbeatAt" < ${since} OR COALESCE("lastError", '') != '' OR "deadLetterDepth" > 0)::int AS unhealthy,
       COALESCE(SUM("spoolDepth"), 0)::int AS "spoolDepth",
       COALESCE(SUM("deadLetterDepth"), 0)::int AS "deadLetterDepth",

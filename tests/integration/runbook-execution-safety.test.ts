@@ -1246,6 +1246,17 @@ describeIfRealDB('runbook execution safety (real PostgreSQL)', () => {
     ).resolves.toHaveProperty('defaultAgentId', target.agent.id);
   });
 
+  it('stops counting an expired enrollment as awaiting handshake', async () => {
+    const { getRunbookFleetSummary } = await import('@/lib/runbooks/presentation/summaries');
+    await testPrisma.runbookAgent.createMany({
+      data: [
+        { name: 'Fresh', status: 'ENROLLING', enrollmentExpiresAt: new Date(Date.now() + 600_000) },
+        { name: 'Abandoned', status: 'ENROLLING', enrollmentExpiresAt: new Date(Date.now() - 600_000) },
+      ],
+    });
+    expect((await getRunbookFleetSummary()).enrolling).toBe(1);
+  });
+
   it('degrades an Agent only when its result spool stays non-empty across heartbeats', async () => {
     const agent = await testPrisma.runbookAgent.create({ data: { name: 'Spool', status: 'ONLINE' } });
     const beat = (spoolDepth: number) =>
