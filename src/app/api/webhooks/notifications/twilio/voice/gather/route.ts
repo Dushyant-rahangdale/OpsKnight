@@ -2,6 +2,9 @@ import { Prisma } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAppUrl } from '@/lib/app-url';
 import { executeIncidentLifecycleCommand } from '@/lib/incidents/lifecycle';
+import { userMayActOnIncident } from '@/lib/access/user-incident-access';
+import { AUTHORIZATION_ACTIONS } from '@/lib/authorization-policy';
+import { emitAuditEvent } from '@/lib/audit';
 import { readIntegrationBody } from '@/lib/integrations/request-security';
 import { logger } from '@/lib/logger';
 import { getTwilioVoiceCallbackCredentials } from '@/lib/notification-providers';
@@ -157,7 +160,20 @@ export async function POST(request: NextRequest) {
       return xml('No acknowledgement was received. The incident remains active.');
     }
 
-    // 6. Idempotent ACK via provider feedback.
+    // 6. The person who answered must still be allowed to acknowledge this incident.
+    const incidentId =
+      claims.incidentId || notification.incident?.id || notification.incidentId || '';
+    if (
+      !(await userMayActOnIncident(
+        notification.user.id,
+        incidentId,
+        AUTHORIZATION_ACTIONS.INCIDENT_ACKNOWLEDGE
+      ))
+    ) {
+      return xml('You are not allowed to acknowledge this incident. Please use OpsKnight.', 403);
+    }
+
+    // 7. Idempotent ACK via provider feedback.
     const providerEventId = `${callSid}:voice-ack:${claims.nonce}`;
     try {
       await prisma.notificationProviderFeedback.create({
@@ -176,11 +192,9 @@ export async function POST(request: NextRequest) {
       throw error;
     }
 
-    // 7. Execute canonical lifecycle command.
-    const incidentId =
-      claims.incidentId || notification.incident?.id || notification.incidentId || '';
+    // 8. Execute canonical lifecycle command.
     try {
-      await executeIncidentLifecycleCommand({
+      const result = await executeIncidentLifecycleCommand({
         incidentId,
         command: 'ACKNOWLEDGE',
         source: 'VOICE',
@@ -189,6 +203,16 @@ export async function POST(request: NextRequest) {
         ackedNotification: { id: notification.id, via: 'VOICE', userId: notification.user.id },
         eventMessage: `Incident acknowledged by ${notification.user.name || 'responder'} via voice call`,
       });
+      if (result.changed)
+        await emitAuditEvent({
+          action: 'incident.acknowledged',
+          source: 'INTEGRATION',
+          target: { type: 'INCIDENT', id: incidentId },
+          actor: { type: 'USER', id: notification.user.id, name: notification.user.name },
+          oldValue: { status: result.previousStatus },
+          newValue: { status: result.status },
+          metadata: { channel: 'VOICE', notificationId: notification.id },
+        }).catch(error => logger.error('voice.ack_audit_failed', { incidentId, error }));
     } catch (error) {
       // The feedback row makes a concurrent/replayed callback harmless. If state
       // moved after validation, return a truthful message and never regress it.
@@ -204,7 +228,7 @@ export async function POST(request: NextRequest) {
       throw error;
     }
 
-    // 8. Record attempt outcome.
+    // 9. Record attempt outcome.
     const attemptFilter = claims.deliveryAttemptId
       ? { id: claims.deliveryAttemptId }
       : { notificationId: notification.id, providerMessageId: callSid };

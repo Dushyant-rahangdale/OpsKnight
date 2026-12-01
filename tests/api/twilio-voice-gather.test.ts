@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   attemptUpdateMany: vi.fn(),
   incidentFindUnique: vi.fn(),
   executeLifecycle: vi.fn(),
+  mayAct: vi.fn(),
+  audit: vi.fn(),
 }));
 
 vi.mock('@/lib/prisma', () => ({
@@ -36,6 +38,8 @@ vi.mock('@/lib/app-url', () => ({
 vi.mock('@/lib/incidents/lifecycle', () => ({
   executeIncidentLifecycleCommand: mocks.executeLifecycle,
 }));
+vi.mock('@/lib/access/user-incident-access', () => ({ userMayActOnIncident: mocks.mayAct }));
+vi.mock('@/lib/audit', () => ({ emitAuditEvent: mocks.audit }));
 
 import { POST } from '@/app/api/webhooks/notifications/twilio/voice/gather/route';
 import { createVoiceCallbackToken } from '@/lib/voice/token';
@@ -60,6 +64,13 @@ function requestFor(token: string, body: string, signatureOverride?: string) {
 
 describe('Twilio voice DTMF acknowledgement', () => {
   beforeEach(() => {
+    mocks.mayAct.mockResolvedValue(true);
+    mocks.audit.mockResolvedValue(undefined);
+    mocks.executeLifecycle.mockResolvedValue({
+      changed: true,
+      previousStatus: 'OPEN',
+      status: 'ACKNOWLEDGED',
+    });
     vi.clearAllMocks();
     process.env.VOICE_CALLBACK_SIGNING_SECRET = 'test-voice-signing-secret-at-least-32-characters';
     mocks.notificationFindFirst.mockResolvedValue({
@@ -98,6 +109,18 @@ describe('Twilio voice DTMF acknowledgement', () => {
     expect(mocks.attemptUpdateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ outcome: 'ACKNOWLEDGED' }) })
     );
+    expect(mocks.audit).toHaveBeenCalledTimes(1);
+    expect(mocks.audit).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'incident.acknowledged', metadata: expect.anything() })
+    );
+  });
+
+  it('refuses a callee who may no longer acknowledge the incident', async () => {
+    mocks.mayAct.mockResolvedValue(false);
+    const response = await POST(requestFor(token(), 'CallSid=CA123&Digits=1'));
+    expect(response.status).toBe(403);
+    expect(mocks.feedbackCreate).not.toHaveBeenCalled();
+    expect(mocks.executeLifecycle).not.toHaveBeenCalled();
   });
 
   it('rejects an invalid Twilio signature before reading notification state', async () => {

@@ -451,6 +451,10 @@ describe('sendIncidentSMS', () => {
     expect(twilioCreate.mock.calls[0]?.[0]?.body).toContain('Payments');
     expect(twilioCreate.mock.calls[0]?.[0]?.body).not.toContain('Mutated incident title');
     expect(twilioCreate.mock.calls[0]?.[0]?.body).not.toContain('Renamed Service');
+    // Pages tell the responder how to acknowledge or resolve by replying.
+    expect(twilioCreate.mock.calls[0]?.[0]?.body).toMatch(
+      /\nReply 4 \d{4} to ack, 6 \d{4} to resolve$/
+    );
   });
 });
 

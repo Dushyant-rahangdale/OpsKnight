@@ -29,7 +29,16 @@ export const INCIDENT_LIFECYCLE_COMMANDS = [
 export type IncidentLifecycleCommand = (typeof INCIDENT_LIFECYCLE_COMMANDS)[number];
 
 export type IncidentLifecycleSource =
-  'WEB' | 'MOBILE' | 'REST_API' | 'BULK' | 'CHATOPS' | 'VOICE' | 'EVENT' | 'SYSTEM';
+  | 'WEB'
+  | 'MOBILE'
+  | 'REST_API'
+  | 'BULK'
+  | 'CHATOPS'
+  | 'VOICE'
+  | 'SMS'
+  | 'EMAIL'
+  | 'EVENT'
+  | 'SYSTEM';
 
 export interface IncidentLifecycleActor {
   id?: string;

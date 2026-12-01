@@ -19,12 +19,15 @@ import { getSMSConfig } from './notification-providers';
 import { getBaseUrl } from './env-validation';
 import { logger } from './logger';
 import { decodeNotificationEnvelope } from './notification-payload';
+import { smsReplyCode } from './notifications/action-token';
 
 export type SMSOptions = {
   to: string; // Phone number in E.164 format (e.g., +1234567890)
   message: string;
   notificationId?: string;
   providerKey?: 'twilio' | 'aws-sns';
+  /** Appended only on Twilio, which delivers replies to the messaging webhook. */
+  replyHint?: string;
 };
 
 type TwilioClient = {
@@ -146,7 +149,7 @@ export async function sendSMS(options: SMSOptions): Promise<{
         });
 
         const result = await client.messages.create({
-          body: options.message,
+          body: options.replyHint ? `${options.message}\n${options.replyHint}` : options.message,
           from: smsConfig.fromNumber,
           to: toNumber,
           ...(options.notificationId
@@ -469,6 +472,11 @@ export async function sendIncidentSMS(
       to: phoneNumber,
       message,
       notificationId,
+      ...(eventType === 'triggered' && notificationId
+        ? {
+            replyHint: `Reply 4 ${smsReplyCode(notificationId)} to ack, 6 ${smsReplyCode(notificationId)} to resolve`,
+          }
+        : {}),
       providerKey,
     });
   } catch (error: unknown) {
