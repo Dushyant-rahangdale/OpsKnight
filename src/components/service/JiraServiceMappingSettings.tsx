@@ -3,21 +3,13 @@
 import { useActionState, useEffect } from 'react';
 import { useFormStatus } from 'react-dom';
 import { saveJiraServiceMapping } from '@/app/(app)/services/actions';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/shadcn/card';
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
-import { Alert, AlertDescription } from '@/components/ui/shadcn/alert';
 import { Badge } from '@/components/ui/shadcn/badge';
-import { Loader2, XCircle } from 'lucide-react';
 import { notify } from '@/lib/toast';
-import { JiraLogo } from '@/components/common/BrandLogos';
+import { SettingsSection } from '@/components/settings/layout/SettingsSection';
+import { InlineNotice } from '@/components/ui/InlineNotice';
 
 type JiraMapping = {
   projectKey: string;
@@ -41,15 +33,18 @@ function SubmitButton({ disabled }: { disabled: boolean }) {
   return (
     <Button
       type="submit"
-      size="sm"
+      className="w-full sm:w-auto"
+      loading={pending}
       disabled={disabled || pending}
-      className="h-8 text-xs font-semibold px-3.5"
     >
-      {pending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-      Save Jira Mapping
+      Save Jira mapping
     </Button>
   );
 }
+
+const checkboxClass = 'mt-0.5 h-4 w-4 shrink-0 accent-primary disabled:cursor-not-allowed';
+const optionRow =
+  'flex min-h-10 cursor-pointer items-start gap-3 rounded-md border border-border p-3 has-[input:disabled]:cursor-not-allowed has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring';
 
 export default function JiraServiceMappingSettings({
   serviceId,
@@ -83,163 +78,132 @@ export default function JiraServiceMappingSettings({
         : ['HIGH'];
 
   return (
-    <Card className="rounded-xl border border-border/80 bg-card/90 shadow-2xs">
-      <CardHeader className="px-3.5 py-2.5 border-b border-border/60 bg-muted/20">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary shrink-0 border border-primary/20">
-              <JiraLogo className="h-3.5 w-3.5 shrink-0" />
-            </div>
-            <div>
-              <CardTitle className="text-xs sm:text-sm font-bold flex items-center gap-1.5">
-                <span>Jira Workflow Mapping</span>
-              </CardTitle>
-              <CardDescription className="text-[11px] leading-tight">
-                Route this service&apos;s incidents and follow-up work to the right Jira project.
-              </CardDescription>
-            </div>
-          </div>
-          <Badge
-            variant="outline"
-            className="text-[10px] font-semibold w-fit px-2 py-0.5 shrink-0 bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
-          >
+    <form action={formAction}>
+      <input type="hidden" name="serviceId" value={serviceId} />
+      <SettingsSection
+        title="Jira mapping"
+        description="Send this service's incidents and follow-up work to the right Jira project."
+        action={
+          <Badge variant="success" size="xs">
             Workspace connected
           </Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="p-3.5 sm:p-4">
-        <form action={formAction} className="space-y-3.5">
-          <input type="hidden" name="serviceId" value={serviceId} />
-          {state?.error && (
-            <Alert variant="destructive" className="py-2 px-3 text-xs">
-              <XCircle className="h-3.5 w-3.5" />
-              <AlertDescription className="text-xs">{state.error}</AlertDescription>
-            </Alert>
-          )}
-
-          <div className="grid gap-3 md:grid-cols-2">
-            <div className="space-y-1">
-              <Label htmlFor="jira-project-key" className="text-xs font-semibold">
-                Project Key
-              </Label>
-              <Input
-                id="jira-project-key"
-                name="projectKey"
-                defaultValue={mapping?.projectKey ?? ''}
-                placeholder="OPS"
-                disabled={!canManage}
-                required
-                className="text-xs h-8"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="jira-component" className="text-xs font-semibold">
-                Default Component
-              </Label>
-              <Input
-                id="jira-component"
-                name="defaultComponent"
-                defaultValue={mapping?.defaultComponent ?? ''}
-                placeholder="API Platform"
-                disabled={!canManage}
-                className="text-xs h-8"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="incident-issue-type" className="text-xs font-semibold">
-                Incident Issue Type
-              </Label>
-              <Input
-                id="incident-issue-type"
-                name="incidentIssueType"
-                defaultValue={mapping?.incidentIssueType ?? 'Bug'}
-                disabled={!canManage}
-                required
-                className="text-xs h-8"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="action-item-issue-type" className="text-xs font-semibold">
-                Action Item Issue Type
-              </Label>
-              <Input
-                id="action-item-issue-type"
-                name="actionItemIssueType"
-                defaultValue={mapping?.actionItemIssueType ?? 'Task'}
-                disabled={!canManage}
-                required
-                className="text-xs h-8"
-              />
-            </div>
-            <div className="space-y-1 md:col-span-2">
-              <Label htmlFor="jira-labels" className="text-xs font-semibold">
-                Default Labels
-              </Label>
-              <Input
-                id="jira-labels"
-                name="defaultLabels"
-                defaultValue={mapping?.defaultLabels.join(', ') ?? 'opsknight'}
-                placeholder="opsknight, incident-response"
-                disabled={!canManage}
-                className="text-xs h-8"
-              />
-            </div>
-          </div>
-
-          <div className="grid gap-2.5 md:grid-cols-2">
-            <label className="flex items-center gap-2.5 rounded-lg border border-border/80 bg-muted/20 p-2.5 text-xs cursor-pointer hover:bg-muted/30 transition-colors">
-              <input
-                type="checkbox"
-                name="autoCreateIncidentIssue"
-                defaultChecked={mapping?.autoCreateIncidentIssue ?? false}
-                disabled={!canManage}
-                className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-primary cursor-pointer disabled:cursor-not-allowed"
-              />
-              <span className="font-medium text-foreground text-xs">
-                Auto-create Jira issues for new incidents
-              </span>
-            </label>
-            <label className="flex items-center gap-2.5 rounded-lg border border-border/80 bg-muted/20 p-2.5 text-xs cursor-pointer hover:bg-muted/30 transition-colors">
-              <input
-                type="checkbox"
-                name="syncEnabled"
-                defaultChecked={mapping?.syncEnabled ?? true}
-                disabled={!canManage}
-                className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-primary cursor-pointer disabled:cursor-not-allowed"
-              />
-              <span className="font-medium text-foreground text-xs">Sync Jira status metadata</span>
-            </label>
-          </div>
-
-          <div className="rounded-lg border border-border/80 bg-muted/10 p-3 space-y-1.5">
-            <Label className="text-xs font-semibold text-foreground">
-              Auto-create for incident urgency
-            </Label>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {URGENCY_OPTIONS.map(option => (
-                <label
-                  key={option.value}
-                  className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
-                >
-                  <input
-                    type="checkbox"
-                    name="autoCreateIncidentUrgencies"
-                    value={option.value}
-                    defaultChecked={selectedAutoCreateUrgencies.includes(option.value)}
-                    disabled={!canManage}
-                    className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-primary cursor-pointer disabled:cursor-not-allowed"
-                  />
-                  <span>{option.label} Urgency</span>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex justify-end border-t border-border/40 pt-3">
+        }
+        contentClassName="space-y-6 py-4"
+        footer={
+          <div className="flex justify-end">
             <SubmitButton disabled={!canManage} />
           </div>
-        </form>
-      </CardContent>
-    </Card>
+        }
+      >
+        {state?.error && <InlineNotice tone="error">{state.error}</InlineNotice>}
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="min-w-0 space-y-1.5">
+            <Label htmlFor="jira-project-key">Project key</Label>
+            <Input
+              id="jira-project-key"
+              name="projectKey"
+              defaultValue={mapping?.projectKey ?? ''}
+              placeholder="OPS"
+              disabled={!canManage}
+              required
+            />
+          </div>
+          <div className="min-w-0 space-y-1.5">
+            <Label htmlFor="jira-component">Default component</Label>
+            <Input
+              id="jira-component"
+              name="defaultComponent"
+              defaultValue={mapping?.defaultComponent ?? ''}
+              placeholder="API Platform"
+              disabled={!canManage}
+            />
+          </div>
+          <div className="min-w-0 space-y-1.5">
+            <Label htmlFor="incident-issue-type">Incident issue type</Label>
+            <Input
+              id="incident-issue-type"
+              name="incidentIssueType"
+              defaultValue={mapping?.incidentIssueType ?? 'Bug'}
+              disabled={!canManage}
+              required
+            />
+          </div>
+          <div className="min-w-0 space-y-1.5">
+            <Label htmlFor="action-item-issue-type">Action item issue type</Label>
+            <Input
+              id="action-item-issue-type"
+              name="actionItemIssueType"
+              defaultValue={mapping?.actionItemIssueType ?? 'Task'}
+              disabled={!canManage}
+              required
+            />
+          </div>
+          <div className="min-w-0 space-y-1.5 md:col-span-2">
+            <Label htmlFor="jira-labels">Default labels</Label>
+            <Input
+              id="jira-labels"
+              name="defaultLabels"
+              defaultValue={mapping?.defaultLabels.join(', ') ?? 'opsknight'}
+              placeholder="opsknight, incident-response"
+              disabled={!canManage}
+              aria-describedby="jira-labels-hint"
+            />
+            <p id="jira-labels-hint" className="text-xs text-muted-foreground">
+              Separate labels with commas.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className={optionRow}>
+            <input
+              type="checkbox"
+              name="autoCreateIncidentIssue"
+              defaultChecked={mapping?.autoCreateIncidentIssue ?? false}
+              disabled={!canManage}
+              className={checkboxClass}
+            />
+            <span className="text-sm font-medium text-foreground">
+              Auto-create Jira issues for new incidents
+            </span>
+          </label>
+          <label className={optionRow}>
+            <input
+              type="checkbox"
+              name="syncEnabled"
+              defaultChecked={mapping?.syncEnabled ?? true}
+              disabled={!canManage}
+              className={checkboxClass}
+            />
+            <span className="text-sm font-medium text-foreground">Sync Jira status</span>
+          </label>
+        </div>
+
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium text-foreground">
+            Auto-create for these incident urgencies
+          </legend>
+          <div className="flex flex-wrap gap-x-6 gap-y-1">
+            {URGENCY_OPTIONS.map(option => (
+              <label
+                key={option.value}
+                className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-foreground has-[input:disabled]:cursor-not-allowed sm:min-h-8"
+              >
+                <input
+                  type="checkbox"
+                  name="autoCreateIncidentUrgencies"
+                  value={option.value}
+                  defaultChecked={selectedAutoCreateUrgencies.includes(option.value)}
+                  disabled={!canManage}
+                  className="h-4 w-4 shrink-0 accent-primary disabled:cursor-not-allowed"
+                />
+                {option.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </SettingsSection>
+    </form>
   );
 }

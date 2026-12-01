@@ -2,10 +2,12 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/shadcn/button';
-import { Key, RefreshCw, Trash2 } from 'lucide-react';
+import { CheckCircle2, Key, RefreshCw, Trash2 } from 'lucide-react';
 import CopyButton from '@/components/service/CopyButton';
 import { rotateIntegrationSecret, clearIntegrationSecret } from '@/app/(app)/services/actions';
 import { notify } from '@/lib/toast';
+import { cn } from '@/lib/utils';
+import { InlineNotice } from '@/components/ui/InlineNotice';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -71,31 +73,34 @@ export default function IntegrationSecretControl({
 
   if (!configured && !signingSupported) return null;
 
+  const label = (
+    <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+      <Key className="h-3.5 w-3.5" aria-hidden="true" />
+      <span>Signature secret</span>
+      <span className="font-normal text-muted-foreground/80">(optional)</span>
+    </div>
+  );
+
   if (!configured) {
     return (
-      <div className={`space-y-1.5 ${className || ''}`}>
-        <div className="flex items-center justify-between">
-          <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-            <Key className="h-3 w-3" />
-            <span>Signature Secret</span>
-            <span className="text-[10px] font-normal lowercase tracking-normal text-muted-foreground/80 bg-muted px-1.5 py-0.2 rounded border border-border/60">
-              optional
-            </span>
-          </div>
-        </div>
-        <div className="bg-muted/20 border border-dashed border-border/80 rounded-lg p-2.5 text-xs flex items-center justify-between gap-3">
-          <span className="text-xs text-muted-foreground italic">
-            No secret configured (Signature verification disabled)
+      <div className={cn('space-y-1.5', className)}>
+        {label}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border bg-muted/20 p-2.5">
+          <span className="text-xs text-muted-foreground">
+            No secret set, so signature verification is off.
           </span>
           <Button
             size="sm"
             variant="outline"
             onClick={handleRotate}
             disabled={loading}
-            className="h-7 text-xs shrink-0 font-medium"
+            className="min-h-10 shrink-0 text-xs sm:h-8 sm:min-h-0"
           >
-            <RefreshCw className={`mr-1.5 h-3 w-3 ${loading ? 'animate-spin' : ''}`} />
-            Generate Secret
+            <RefreshCw
+              className={cn('mr-1.5 h-3.5 w-3.5', loading && 'animate-spin')}
+              aria-hidden="true"
+            />
+            Generate secret
           </Button>
         </div>
       </div>
@@ -103,50 +108,49 @@ export default function IntegrationSecretControl({
   }
 
   return (
-    <div className={`space-y-1.5 ${className || ''}`}>
-      <div className="flex items-center justify-between">
-        <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-          <Key className="h-3 w-3" />
-          <span>Signature Secret</span>
-          <span className="text-[10px] font-normal lowercase tracking-normal text-muted-foreground/80 bg-muted px-1.5 py-0.2 rounded border border-border/60">
-            optional
-          </span>
-        </div>
-        <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-          Verification Active
+    <div className={cn('space-y-1.5', className)}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {label}
+        <span className="flex items-center gap-1 text-xs font-medium text-status-ok">
+          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+          Verification on
         </span>
       </div>
-      <div className="bg-background border border-border rounded-lg px-2.5 py-1.5 font-mono text-xs flex items-center justify-between gap-2 shadow-2xs group">
-        <div className="flex items-center gap-2 overflow-hidden flex-1">
-          <span className="truncate text-foreground font-mono">
-            {revealedSecret || '••••••••••••••••••••••••••••••••'}
-          </span>
-        </div>
-        <div className="flex items-center gap-1 shrink-0">
-          {revealedSecret && <CopyButton text={revealedSecret} />}
+      <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-2.5 py-1.5 font-mono text-xs">
+        <span className="min-w-0 flex-1 truncate text-foreground">
+          {revealedSecret || (
+            <>
+              <span aria-hidden="true">••••••••••••••••••••••••••••••••</span>
+              <span className="sr-only">Secret hidden</span>
+            </>
+          )}
+        </span>
+        <div className="flex shrink-0 items-center gap-1">
+          {revealedSecret && <CopyButton text={revealedSecret} label="Copy signature secret" />}
 
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                title="Rotate Secret"
+                className="h-10 w-10 text-muted-foreground hover:text-foreground sm:h-8 sm:w-8"
+                aria-label="Rotate signature secret"
+                title="Rotate secret"
               >
-                <RefreshCw className="h-3 w-3" />
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
+                <AlertDialogTitle>Rotate secret?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  This will generate a new secret. The old secret will stop working immediately. You
-                  will need to update your external webhook configuration.
+                  A new secret is generated and the old one stops working immediately. Update the
+                  sending tool&apos;s webhook settings afterwards.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleRotate}>Rotate Secret</AlertDialogAction>
+                <AlertDialogAction onClick={handleRotate}>Rotate secret</AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
@@ -156,19 +160,19 @@ export default function IntegrationSecretControl({
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                title="Remove Secret"
+                className="h-10 w-10 text-muted-foreground hover:text-destructive sm:h-8 sm:w-8"
+                aria-label="Remove signature secret"
+                title="Remove secret"
               >
-                <Trash2 className="h-3 w-3" />
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Disable Signature Verification?</AlertDialogTitle>
+                <AlertDialogTitle>Turn off signature verification?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Removing the secret will <strong>disable signature verification</strong> for this
-                  integration. Webhooks will continue to be processed without HMAC checks. Are you
-                  sure you want to remove this secret?
+                  Removing the secret turns off signature verification for this integration.
+                  Webhooks will still be processed, without HMAC checks.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -177,7 +181,7 @@ export default function IntegrationSecretControl({
                   onClick={handleClear}
                   className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 >
-                  Disable Verification
+                  Turn off verification
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -185,15 +189,14 @@ export default function IntegrationSecretControl({
         </div>
       </div>
       {signingSupported ? (
-        <p className="text-[10px] text-muted-foreground">
-          Inbound webhooks must be HMAC-signed with this secret.{' '}
-          <span className="text-amber-600/90 dark:text-amber-400/90">Keep it private.</span>
+        <p className="text-xs text-muted-foreground">
+          Inbound webhooks must be HMAC-signed with this secret. Keep it private.
         </p>
       ) : (
-        <p role="alert" className="text-[10px] text-amber-600 dark:text-amber-400">
-          This provider cannot sign webhooks with this secret. Remove it: it does not protect the
-          endpoint and can cause deliveries to be rejected.
-        </p>
+        <InlineNotice tone="warning" urgency="assertive">
+          This provider can&apos;t sign webhooks with this secret. Remove it: it doesn&apos;t
+          protect the endpoint and can cause deliveries to be rejected.
+        </InlineNotice>
       )}
     </div>
   );

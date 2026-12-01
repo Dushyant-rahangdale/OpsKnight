@@ -101,6 +101,17 @@ Resolved and otherwise non-active incidents do not keep the service degraded.
 Open the service for the incident list and SLA metrics when a badge does not
 match operator expectations.
 
+## The service page
+
+A service opens on **Overview**: its open incidents, who is paged first and what
+happens if nobody responds, and a **Finish setting up** checklist. The checklist
+tracks five steps (an escalation policy, an alert source, a team channel, support
+hours and a runbook), and each step links straight to the place to set it up. The
+header carries **Create incident**, **Schedule maintenance** and a shortcut to
+**Settings**. The other tabs are **Incidents**, **Runbooks & automation** (switch
+between **Runbooks** and **Automation rules**), **Intelligence** when it is on,
+**Maintenance** and **Settings**.
+
 ## Configure general settings
 
 Open the service and select the **Settings** tab. The menu on the left groups

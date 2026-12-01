@@ -1,19 +1,12 @@
 'use client';
 
 import SlackDestinationConditions from './SlackDestinationConditions';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import TeamsChannelsSection from './notifications/TeamsChannelsSection';
+import { useState, useEffect, useRef, useCallback, useId } from 'react';
 import { logger } from '@/lib/logger';
 import ConfirmDialog from '@/components/ConfirmDialog';
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from '@/components/ui/shadcn/card';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/shadcn/alert';
 import { Button } from '@/components/ui/shadcn/button';
-import { Label } from '@/components/ui/shadcn/label';
+import { Badge } from '@/components/ui/shadcn/badge';
 import { Checkbox } from '@/components/ui/shadcn/checkbox';
 import {
   Select,
@@ -22,27 +15,68 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/shadcn/select';
-import {
-  Info,
-  Check,
-  AlertTriangle,
-  XCircle,
-  RefreshCw,
-  Send,
-  Webhook,
-  Loader2,
-  MessageSquare,
-  BellRing,
-} from 'lucide-react';
+import { RefreshCw, Send, Webhook } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { SlackLogo, MicrosoftTeamsLogo } from '@/components/common/BrandLogos';
 import { updateServiceNotificationSettings } from '@/app/(app)/services/actions';
 import { InlineNotice } from '@/components/ui/InlineNotice';
+import { SettingsSection } from '@/components/settings/layout/SettingsSection';
+import { fieldClass } from '@/components/settings/form-kit';
 import {
   isDispatchableServiceChannel,
   unsupportedServiceChannels,
 } from '@/lib/service-notification-settings';
+
+const MAX_SLACK_DESTINATIONS = 3;
+const smallButton = 'h-10 sm:h-8';
+/** A selectable row: a whole-row label around a checkbox, with a visible focus ring from the checkbox. */
+const optionRow =
+  'flex min-h-10 min-w-0 cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors';
+
+const TRIGGERS = [
+  {
+    id: 'notifyTriggered',
+    title: 'Triggered',
+    body: 'A new incident opens.',
+  },
+  {
+    id: 'notifyAck',
+    title: 'Acknowledged',
+    body: 'A responder takes ownership.',
+  },
+  {
+    id: 'notifyResolved',
+    title: 'Resolved',
+    body: 'The incident is resolved.',
+  },
+  {
+    id: 'notifySla',
+    title: 'SLA breach',
+    body: 'An incident misses its SLA target.',
+  },
+] as const;
+
+const CHANNEL_TYPES = [
+  {
+    id: 'SLACK',
+    name: 'Slack',
+    icon: <SlackLogo className="h-4 w-4 shrink-0" />,
+    desc: 'Post cards to Slack channels.',
+  },
+  {
+    id: 'MICROSOFT_TEAMS',
+    name: 'Microsoft Teams',
+    icon: <MicrosoftTeamsLogo className="h-4 w-4 shrink-0" />,
+    desc: 'Post cards to Teams channels.',
+  },
+  {
+    id: 'WEBHOOK',
+    name: 'Outbound webhooks',
+    icon: <Webhook className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />,
+    desc: 'Send incident JSON to this service’s webhooks.',
+  },
+];
 
 type ServiceNotificationSettingsProps = {
   serviceId: string;
@@ -105,36 +139,6 @@ export default function ServiceNotificationSettings({
     message: string | null;
     channelId: string | null;
   }>({ status: 'idle', message: null, channelId: null });
-
-  // Microsoft Teams discovery
-  const [teams, setTeams] = useState<
-    Array<{ id: string; displayName: string; description?: string | null }>
-  >([]);
-  const [teamsChannels, setTeamsChannels] = useState<
-    Array<{ id: string; displayName: string; description?: string | null }>
-  >([]);
-  const [selectedTeamId, setSelectedTeamId] = useState<string>('');
-  const [selectedTeamsChannelId, setSelectedTeamsChannelId] = useState<string>('');
-  const [teamsLoading, setTeamsLoading] = useState(false);
-  const [teamsChannelsLoading, setTeamsChannelsLoading] = useState(false);
-  const [teamsError, setTeamsError] = useState<string | null>(null);
-  const [teamsChannelsError, setTeamsChannelsError] = useState<string | null>(null);
-  const [teamsLinking, setTeamsLinking] = useState(false);
-  const [teamsLinkResult, setTeamsLinkResult] = useState<{
-    status: 'success' | 'error';
-    message: string;
-  } | null>(null);
-  const [existingTeamsDests, setExistingTeamsDests] = useState<
-    Array<{
-      id: string;
-      teamName: string | null;
-      channelName: string | null;
-      tenantId: string;
-      teamId: string;
-      channelId: string;
-      warRoomEnabled?: boolean;
-    }>
-  >([]);
 
   // Slack multi-channel destinations
   const [existingSlackDests, setExistingSlackDests] = useState<
@@ -248,73 +252,6 @@ export default function ServiceNotificationSettings({
     }
   }, [slackIntegration, serviceId]);
 
-  // Fetch existing Microsoft Teams destinations + discovery when channel is toggled
-  useEffect(() => {
-    if (!channels.includes('MICROSOFT_TEAMS')) return;
-    fetch(`/api/microsoft-teams/destinations?serviceId=${encodeURIComponent(serviceId)}`)
-      .then(r => r.json())
-      .then(d => {
-        adoptRevision(d);
-        const dests = (d?.data?.destinations ??
-          d?.destinations ??
-          (d?.data?.destination
-            ? [d.data.destination]
-            : d?.destination
-              ? [d.destination]
-              : [])) as typeof existingTeamsDests;
-        if (Array.isArray(dests)) {
-          setExistingTeamsDests(dests);
-          if (dests.length > 0 && dests[0].teamId) {
-            setSelectedTeamId(current => current || dests[0].teamId);
-          }
-        }
-      })
-      .catch(() => undefined);
-    queueMicrotask(() => {
-      setTeamsLoading(true);
-      setTeamsError(null);
-    });
-    fetch(`/api/microsoft-teams/discovery/teams?serviceId=${encodeURIComponent(serviceId)}`)
-      .then(async r => {
-        const data = await r.json();
-        if (!r.ok) throw new Error(data?.error || data?.data?.error || 'Failed to load Teams');
-        return data;
-      })
-      .then(data => {
-        const list = (data.teams ?? data.data?.teams ?? []) as typeof teams;
-        setTeams(list);
-      })
-      .catch(err => setTeamsError(err instanceof Error ? err.message : String(err)))
-      .finally(() => setTeamsLoading(false));
-  }, [channels, serviceId, adoptRevision]);
-
-  useEffect(() => {
-    if (!selectedTeamId) {
-      queueMicrotask(() => {
-        setTeamsChannels([]);
-      });
-      return;
-    }
-    queueMicrotask(() => {
-      setTeamsChannelsLoading(true);
-      setTeamsChannelsError(null);
-    });
-    fetch(
-      `/api/microsoft-teams/discovery/channels?teamId=${encodeURIComponent(selectedTeamId)}&serviceId=${encodeURIComponent(serviceId)}`
-    )
-      .then(async r => {
-        const data = await r.json();
-        if (!r.ok) throw new Error(data?.error || data?.data?.error || 'Failed to load channels');
-        return data;
-      })
-      .then(data => {
-        const list = (data.channels ?? data.data?.channels ?? []) as typeof teamsChannels;
-        setTeamsChannels(list);
-      })
-      .catch(err => setTeamsChannelsError(err instanceof Error ? err.message : String(err)))
-      .finally(() => setTeamsChannelsLoading(false));
-  }, [selectedTeamId, serviceId]);
-
   const handleSlackChannelChange = (channelName: string) => {
     setSelectedSlackChannel(channelName);
     setJoinState({ status: 'idle', message: null, channelId: null });
@@ -328,19 +265,19 @@ export default function ServiceNotificationSettings({
     if (channel.isMember) {
       setJoinState({
         status: 'success',
-        message: `OK: Bot is connected to #${channel.name}. Ready to send notifications.`,
+        message: `OpsKnight is in #${channel.name} and ready to post.`,
         channelId: channel.id,
       });
     } else if (channel.isPrivate) {
       setJoinState({
         status: 'error',
-        message: `Note: Bot is NOT connected to #${channel.name}. For private channels, invite the bot in Slack using: /invite @OpsKnight`,
+        message: `OpsKnight is not in #${channel.name}. Private channels need an invite: run /invite @OpsKnight in Slack.`,
         channelId: channel.id,
       });
     } else {
       setJoinState({
         status: 'error',
-        message: `Note: Bot is NOT connected to #${channel.name}. Click "Connect Bot" below to add the bot to this channel.`,
+        message: `OpsKnight is not in #${channel.name} yet. Add the bot to the channel before linking it.`,
         channelId: channel.id,
       });
     }
@@ -352,7 +289,7 @@ export default function ServiceNotificationSettings({
 
     setJoinState({
       status: 'joining',
-      message: `Connecting bot to #${channel.name}...`,
+      message: `Adding the bot to #${channel.name}…`,
       channelId: channel.id,
     });
 
@@ -388,7 +325,7 @@ export default function ServiceNotificationSettings({
       );
       setJoinState({
         status: 'success',
-        message: `OK: Bot connected to #${channel.name}. Ready to send notifications.`,
+        message: `Bot added to #${channel.name}. It is ready to post.`,
         channelId: channel.id,
       });
     } catch (error) {
@@ -507,23 +444,44 @@ export default function ServiceNotificationSettings({
     (count, channel) => count + (channel.isMember ? 1 : 0),
     0
   );
+  const selectedChannel = selectedSlackChannel
+    ? slackChannels.find(ch => ch.name === selectedSlackChannel)
+    : undefined;
+  const selectedChannelLinked = existingSlackDests.some(
+    d => d.channelId === selectedChannel?.id || d.channelName === selectedChannel?.name
+  );
+
+  const triggerState: Record<(typeof TRIGGERS)[number]['id'], [boolean, (v: boolean) => void]> = {
+    notifyTriggered: [notifyOnTriggered, setNotifyOnTriggered],
+    notifyAck: [notifyOnAck, setNotifyOnAck],
+    notifyResolved: [notifyOnResolved, setNotifyOnResolved],
+    notifySla: [notifyOnSlaBreach, setNotifyOnSlaBreach],
+  };
+  const activeTriggers = [
+    notifyOnTriggered,
+    notifyOnAck,
+    notifyOnResolved,
+    notifyOnSlaBreach,
+  ].filter(Boolean).length;
+
+  // Unsaved = the form fields differ from what was loaded. Link/unlink/test write immediately and
+  // never count. The page remounts this form on a new revision, which resets it after a save.
+  const [webhookFieldEdited, setWebhookFieldEdited] = useState(false);
+  const initialChannels = (serviceNotificationChannels || []).filter(isDispatchableServiceChannel);
+  const unsaved =
+    webhookFieldEdited ||
+    notifyOnTriggered !== (serviceNotifyOnTriggered ?? true) ||
+    notifyOnAck !== (serviceNotifyOnAck ?? true) ||
+    notifyOnResolved !== (serviceNotifyOnResolved ?? true) ||
+    notifyOnSlaBreach !== (serviceNotifyOnSlaBreach ?? false) ||
+    channels.length !== initialChannels.length ||
+    channels.some(ch => !initialChannels.includes(ch));
+
+  const slackSelectId = useId();
+  const webhookHelpId = useId();
 
   return (
-    <div className="space-y-3.5">
-      {/* Top Banner Notice */}
-      <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl border border-primary/20 bg-primary/5 text-xs text-muted-foreground shadow-2xs">
-        <Info className="h-4 w-4 text-primary shrink-0" />
-        <div className="min-w-0">
-          <span className="font-semibold text-foreground mr-1.5">
-            Service Notifications (Isolated):
-          </span>
-          <span>
-            Broadcast incident state changes directly to configured team channels and automated
-            webhook endpoints without modifying responder escalation policies.
-          </span>
-        </div>
-      </div>
-
+    <div className="space-y-4">
       {ignoredStoredChannels.length > 0 && (
         <InlineNotice tone="warning" title="Some stored channels are never sent">
           This service still lists {ignoredStoredChannels.join(', ')}. Service-level channels
@@ -533,7 +491,6 @@ export default function ServiceNotificationSettings({
         </InlineNotice>
       )}
 
-      {/* FORM: Notification Channels and Event Triggers */}
       <form
         ref={formRef}
         action={saveNotificationSettings}
@@ -551,7 +508,7 @@ export default function ServiceNotificationSettings({
             setConfirmSlackRemoval(true);
           }
         }}
-        className="space-y-3.5"
+        className="space-y-4"
       >
         <input type="hidden" name="expectedRevision" value={revision} />
         {/* Submit an explicit snapshot so an empty selection cannot be confused with a missing field. */}
@@ -573,6 +530,7 @@ export default function ServiceNotificationSettings({
         {/* Hidden input for validation */}
         <input
           ref={selectRef}
+          aria-label="Slack channel"
           style={{ opacity: 0, height: 1, position: 'absolute' }}
           tabIndex={-1}
           required={
@@ -589,935 +547,424 @@ export default function ServiceNotificationSettings({
           readOnly
           onChange={() => {}}
         />
+        <input type="hidden" name="serviceNotifyOnTriggered" value={String(notifyOnTriggered)} />
+        <input type="hidden" name="serviceNotifyOnAck" value={String(notifyOnAck)} />
+        <input type="hidden" name="serviceNotifyOnResolved" value={String(notifyOnResolved)} />
+        <input type="hidden" name="serviceNotifyOnSlaBreach" value={String(notifyOnSlaBreach)} />
 
-        {/* CARD 1: Incident Event Triggers */}
-        <Card className="rounded-xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/60 backdrop-blur-xs shadow-2xs">
-          <CardHeader className="py-2.5 px-3.5 border-b border-border/60 bg-muted/20 dark:bg-muted/10">
-            <div className="flex items-center justify-between gap-2">
-              <CardTitle className="text-xs font-bold flex items-center gap-2">
-                <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary shrink-0 border border-primary/20">
-                  <BellRing className="h-3.5 w-3.5" />
-                </div>
-                <span>Incident event triggers</span>
-              </CardTitle>
-              <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border/60">
-                {
-                  [notifyOnTriggered, notifyOnAck, notifyOnResolved, notifyOnSlaBreach].filter(
-                    Boolean
-                  ).length
-                }
-                /4 active
-              </span>
-            </div>
-            <CardDescription className="text-[11px] text-muted-foreground mt-0.5">
-              Choose which incident lifecycle state transitions broadcast updates to configured
-              notification channels.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-3 sm:p-3.5">
-            <div className="grid gap-2 grid-cols-1 sm:grid-cols-2">
-              <label
-                htmlFor="notifyTriggered"
-                className={cn(
-                  'min-w-0 flex items-center gap-2.5 p-2 px-2.5 rounded-lg border text-left transition-all cursor-pointer select-none',
-                  notifyOnTriggered
-                    ? 'border-primary/40 bg-primary/5 ring-1 ring-primary/20 shadow-2xs'
-                    : 'border-border/80 bg-card hover:bg-muted/40 text-muted-foreground'
-                )}
-              >
-                <Checkbox
-                  id="notifyTriggered"
-                  checked={notifyOnTriggered}
-                  onCheckedChange={c => setNotifyOnTriggered(!!c)}
-                  className="h-4 w-4 shrink-0"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1 min-w-0">
-                    <span className="text-xs font-semibold text-foreground truncate">
-                      Incident Triggered
-                    </span>
-                    <span className="text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shrink-0">
-                      TRIGGERED
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-muted-foreground truncate mt-0.5">
-                    Notify immediately when a new alert or incident is opened.
-                  </p>
-                </div>
-              </label>
-
-              <label
-                htmlFor="notifyAck"
-                className={cn(
-                  'min-w-0 flex items-center gap-2.5 p-2 px-2.5 rounded-lg border text-left transition-all cursor-pointer select-none',
-                  notifyOnAck
-                    ? 'border-primary/40 bg-primary/5 ring-1 ring-primary/20 shadow-2xs'
-                    : 'border-border/80 bg-card hover:bg-muted/40 text-muted-foreground'
-                )}
-              >
-                <Checkbox
-                  id="notifyAck"
-                  checked={notifyOnAck}
-                  onCheckedChange={c => setNotifyOnAck(!!c)}
-                  className="h-4 w-4 shrink-0"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1 min-w-0">
-                    <span className="text-xs font-semibold text-foreground truncate">
-                      Incident Acknowledged
-                    </span>
-                    <span className="text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 shrink-0">
-                      ACKNOWLEDGED
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-muted-foreground truncate mt-0.5">
-                    Notify when a responder claims ownership and acknowledges the incident.
-                  </p>
-                </div>
-              </label>
-
-              <label
-                htmlFor="notifyResolved"
-                className={cn(
-                  'min-w-0 flex items-center gap-2.5 p-2 px-2.5 rounded-lg border text-left transition-all cursor-pointer select-none',
-                  notifyOnResolved
-                    ? 'border-primary/40 bg-primary/5 ring-1 ring-primary/20 shadow-2xs'
-                    : 'border-border/80 bg-card hover:bg-muted/40 text-muted-foreground'
-                )}
-              >
-                <Checkbox
-                  id="notifyResolved"
-                  checked={notifyOnResolved}
-                  onCheckedChange={c => setNotifyOnResolved(!!c)}
-                  className="h-4 w-4 shrink-0"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1 min-w-0">
-                    <span className="text-xs font-semibold text-foreground truncate">
-                      Incident Resolved
-                    </span>
-                    <span className="text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
-                      RESOLVED
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-muted-foreground truncate mt-0.5">
-                    Notify when the incident is resolved and recovery has been verified.
-                  </p>
-                </div>
-              </label>
-
-              <label
-                htmlFor="notifySla"
-                className={cn(
-                  'min-w-0 flex items-center gap-2.5 p-2 px-2.5 rounded-lg border text-left transition-all cursor-pointer select-none',
-                  notifyOnSlaBreach
-                    ? 'border-destructive/40 bg-destructive/5 ring-1 ring-destructive/20 shadow-2xs'
-                    : 'border-border/80 bg-card hover:bg-muted/40 text-muted-foreground'
-                )}
-              >
-                <Checkbox
-                  id="notifySla"
-                  checked={notifyOnSlaBreach}
-                  onCheckedChange={c => setNotifyOnSlaBreach(!!c)}
-                  className="h-4 w-4 shrink-0"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1 min-w-0">
-                    <span className="text-xs font-semibold text-foreground truncate">
-                      SLA Breach Warning
-                    </span>
-                    <span className="text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 shrink-0">
-                      SLA_BREACH
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-muted-foreground truncate mt-0.5">
-                    Notify when targets breach configured SLA deadlines.
-                  </p>
-                </div>
-              </label>
-            </div>
-
-            {/* Hidden inputs for form submission */}
-            <input
-              type="hidden"
-              name="serviceNotifyOnTriggered"
-              value={String(notifyOnTriggered)}
-            />
-            <input type="hidden" name="serviceNotifyOnAck" value={String(notifyOnAck)} />
-            <input type="hidden" name="serviceNotifyOnResolved" value={String(notifyOnResolved)} />
-            <input
-              type="hidden"
-              name="serviceNotifyOnSlaBreach"
-              value={String(notifyOnSlaBreach)}
-            />
-          </CardContent>
-        </Card>
-
-        {/* CARD 2: Team Chat Channels */}
-        <Card className="rounded-xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/60 backdrop-blur-xs shadow-2xs">
-          <CardHeader className="py-2.5 px-3.5 border-b border-border/60 bg-muted/20 dark:bg-muted/10">
-            <div className="flex items-center justify-between gap-2">
-              <CardTitle className="text-xs font-bold flex items-center gap-2">
-                <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary shrink-0 border border-primary/20">
-                  <MessageSquare className="h-3.5 w-3.5" />
-                </div>
-                <span>Team chat channels</span>
-              </CardTitle>
-              <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border/60">
-                {channels.length} channel type{channels.length === 1 ? '' : 's'} enabled
-              </span>
-            </div>
-            <CardDescription className="text-[11px] text-muted-foreground mt-0.5">
-              Route automated incident announcements directly into team chat channels in Slack or
-              Microsoft Teams.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-3 sm:p-3.5 space-y-3">
-            {/* Active Chat Platforms Toggles */}
-            <div className="space-y-1.5">
-              <Label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
-                Notification Channels
-              </Label>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {[
-                  {
-                    id: 'SLACK',
-                    name: 'Slack',
-                    icon: <SlackLogo className="h-3.5 w-3.5 shrink-0" />,
-                    desc: 'Post cards to Slack channels',
-                  },
-                  {
-                    id: 'MICROSOFT_TEAMS',
-                    name: 'Microsoft Teams',
-                    icon: <MicrosoftTeamsLogo className="h-3.5 w-3.5 shrink-0" />,
-                    desc: 'Adaptive Cards to Teams channels',
-                  },
-                  {
-                    id: 'WEBHOOK',
-                    name: 'Outbound Webhooks',
-                    icon: <Webhook className="h-3.5 w-3.5 shrink-0" />,
-                    desc: 'Incident JSON to webhooks',
-                  },
-                ].map(item => {
-                  const checked = channels.includes(item.id);
-                  return (
-                    <label
-                      key={item.id}
-                      htmlFor={`channel-${item.id}`}
-                      className={cn(
-                        'min-w-0 flex items-center gap-2 p-2 px-2.5 rounded-lg border text-left transition-all cursor-pointer select-none',
-                        checked
-                          ? 'border-primary/40 bg-primary/5 ring-1 ring-primary/20 shadow-2xs'
-                          : 'border-border/80 bg-card hover:bg-muted/40 text-muted-foreground'
-                      )}
-                    >
-                      <Checkbox
-                        id={`channel-${item.id}`}
-                        checked={checked}
-                        onCheckedChange={c => {
-                          if (c) {
-                            setChannels([...channels, item.id]);
-                          } else {
-                            setChannels(channels.filter(ch => ch !== item.id));
-                          }
-                        }}
-                        className="h-4 w-4 shrink-0"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          {item.icon}
-                          <span className="text-xs font-semibold text-foreground">{item.name}</span>
-                        </div>
-                        <p className="text-[10px] text-muted-foreground truncate mt-0.5">
-                          {item.desc}
-                        </p>
-                      </div>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Slack Config Section */}
-            {channels.includes('SLACK') && (
-              <div className="rounded-lg border border-border/80 bg-muted/10 p-2.5 sm:p-3 space-y-2.5">
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-border/60">
-                  <div className="flex items-center gap-2">
-                    <SlackLogo className="h-3.5 w-3.5 shrink-0" />
-                    <span className="text-xs font-bold text-foreground">Slack Destination</span>
-                  </div>
-                  {existingSlackDests.length > 0 ? (
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1">
-                      <Check className="h-3 w-3" /> Linked ({existingSlackDests.length}/3)
-                    </span>
-                  ) : slackIntegration ? (
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border">
-                      Unlinked
-                    </span>
-                  ) : (
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                      Not Connected
-                    </span>
-                  )}
-                </div>
-
-                {!slackIntegration ? (
-                  <Alert
-                    variant="destructive"
-                    className="bg-amber-50/50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800/40 text-amber-800 dark:text-amber-300 py-2"
+        <SettingsSection
+          title="Incident event triggers"
+          description="Choose which incident changes this service posts to its chat channels and webhooks. On-call paging is not affected."
+          action={
+            <Badge variant="secondary" size="xs">
+              {activeTriggers} of {TRIGGERS.length} on
+            </Badge>
+          }
+          contentClassName="py-4"
+        >
+          <fieldset>
+            <legend className="sr-only">Post an update when</legend>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {TRIGGERS.map(trigger => {
+                const [checked, setChecked] = triggerState[trigger.id];
+                return (
+                  <label
+                    key={trigger.id}
+                    htmlFor={trigger.id}
+                    className={cn(
+                      optionRow,
+                      checked
+                        ? 'border-primary/40 bg-primary/5'
+                        : 'border-border bg-card hover:bg-muted/40'
+                    )}
                   >
-                    <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                    <AlertTitle className="text-xs font-semibold">
-                      Slack is not connected yet
-                    </AlertTitle>
-                    <AlertDescription className="text-xs">
-                      Ask an admin to connect Slack in{' '}
-                      <Link
-                        href="/settings/integrations/slack"
-                        className="font-semibold underline hover:text-foreground"
+                    <Checkbox
+                      id={trigger.id}
+                      checked={checked}
+                      onCheckedChange={c => setChecked(!!c)}
+                      aria-describedby={`${trigger.id}-hint`}
+                      className="mt-0.5 h-4 w-4 shrink-0"
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-foreground">
+                        {trigger.title}
+                      </span>
+                      <span
+                        id={`${trigger.id}-hint`}
+                        className="block text-xs text-muted-foreground"
                       >
-                        Settings &rarr; Integrations &rarr; Slack
-                      </Link>{' '}
-                      to enable channel selection.
-                    </AlertDescription>
-                  </Alert>
-                ) : (
-                  <div className="space-y-2.5">
-                    <div className="text-[11px] text-muted-foreground leading-normal">
-                      Link up to 3 Slack channels to receive incident notification cards
-                      simultaneously. Configure Slack workspace in{' '}
-                      <Link
-                        href="/settings/integrations/slack"
-                        className="text-primary font-semibold hover:underline"
-                      >
-                        Settings &rarr; Integrations &rarr; Slack
-                      </Link>
-                      .
-                    </div>
+                        {trigger.body}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        </SettingsSection>
 
-                    {existingSlackDests.length > 0 && (
-                      <div className="space-y-1.5">
-                        <Label className="text-[11px] font-semibold text-foreground">
-                          Linked Channels ({existingSlackDests.length}/3)
-                        </Label>
-                        <div className="space-y-1.5">
-                          {existingSlackDests.map(dest => (
-                            <div
-                              key={dest.id}
-                              className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-2.5 py-1.5 text-xs flex flex-wrap items-center justify-between gap-2"
-                            >
-                              <div className="flex items-center gap-1.5 font-medium text-emerald-800 dark:text-emerald-300 min-w-0">
-                                <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                                <span className="truncate text-xs">
-                                  <strong>#{dest.channelName ?? dest.channelId}</strong>
-                                </span>
-                                {dest.isPrivate && (
-                                  <span className="shrink-0 text-[10px] text-muted-foreground">
-                                    (private)
-                                  </span>
-                                )}
-                              </div>
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  className="h-6 px-2 text-[11px]"
-                                  disabled={slackLinking}
-                                  onClick={() => void handleTestSlackDestination(dest)}
-                                >
-                                  <Send className="mr-1 h-3 w-3" /> Test
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  className="h-6 px-2 text-[11px] text-destructive hover:bg-destructive/10"
-                                  disabled={slackLinking}
-                                  onClick={() => void handleUnlinkSlackChannel(dest.id)}
-                                >
-                                  Unlink
-                                </Button>
-                              </div>
-                              <SlackDestinationConditions
-                                key={`${dest.id}:${(dest.priorities ?? []).join()}:${(dest.urgencies ?? []).join()}`}
-                                serviceId={serviceId}
-                                channelId={dest.channelId}
-                                channelName={dest.channelName}
-                                priorities={dest.priorities ?? []}
-                                urgencies={dest.urgencies ?? []}
-                                onSaved={refreshSlackDestinations}
-                              />
-                            </div>
-                          ))}
-                        </div>
-                      </div>
+        <SettingsSection
+          title="Channels"
+          description="Turn on the places this service posts incident updates."
+          action={
+            <Badge variant="secondary" size="xs">
+              {channels.length} on
+            </Badge>
+          }
+          contentClassName="py-4"
+        >
+          <fieldset>
+            <legend className="sr-only">Notification channels</legend>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {CHANNEL_TYPES.map(item => {
+                const checked = channels.includes(item.id);
+                return (
+                  <label
+                    key={item.id}
+                    htmlFor={`channel-${item.id}`}
+                    className={cn(
+                      optionRow,
+                      checked
+                        ? 'border-primary/40 bg-primary/5'
+                        : 'border-border bg-card hover:bg-muted/40'
                     )}
-
-                    {slackLinkResult && (
-                      <div
-                        className={cn(
-                          'rounded-md px-2.5 py-1.5 text-xs border',
-                          slackLinkResult.status === 'success'
-                            ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
-                            : 'bg-destructive/10 border-destructive/30 text-destructive'
-                        )}
-                      >
-                        {slackLinkResult.message}
-                      </div>
-                    )}
-
-                    {existingSlackDests.length >= 3 ? (
-                      <div className="rounded-lg border border-border/80 bg-muted/20 p-2 px-2.5 text-xs text-muted-foreground flex items-center gap-2">
-                        <Check className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-                        <span>
-                          Maximum limit reached (3 channels linked). Unlink a channel to connect
-                          another.
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="space-y-1.5 pt-1">
-                        <div className="flex items-center justify-between">
-                          <Label className="text-[11px] font-semibold text-foreground">
-                            {existingSlackDests.length > 0
-                              ? 'Link Another Channel'
-                              : 'Select Channel for Notifications'}
-                          </Label>
-                          <span className="text-[10px] text-muted-foreground">
-                            Bot has access to {memberCount} channel{memberCount === 1 ? '' : 's'}
-                          </span>
-                        </div>
-
-                        {loadingChannels ? (
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground p-1.5">
-                            <Loader2 className="h-3 w-3 animate-spin text-primary" />
-                            Loading channels from Slack...
-                          </div>
-                        ) : channelsError ? (
-                          <div className="text-xs text-destructive flex items-center gap-1.5">
-                            <XCircle className="h-3.5 w-3.5" />
-                            {channelsError}
-                          </div>
-                        ) : slackChannels.length === 0 ? (
-                          <div className="text-xs text-muted-foreground">
-                            No channels found. Check Slack scopes and ensure the workspace is
-                            connected.
-                          </div>
-                        ) : (
-                          <div className="flex gap-2">
-                            <div className="flex-1">
-                              <Select
-                                value={selectedSlackChannel}
-                                onValueChange={handleSlackChannelChange}
-                              >
-                                <SelectTrigger className="w-full text-xs h-8">
-                                  <SelectValue placeholder="Choose a channel..." />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {slackChannels.map(ch => {
-                                    const isAlreadyLinked = existingSlackDests.some(
-                                      d => d.channelId === ch.id || d.channelName === ch.name
-                                    );
-                                    return (
-                                      <SelectItem
-                                        key={ch.id}
-                                        value={ch.name}
-                                        disabled={isAlreadyLinked}
-                                      >
-                                        <span className="flex items-center gap-2 text-xs">
-                                          <span className="font-semibold">#{ch.name}</span>
-                                          {ch.isPrivate && (
-                                            <span className="text-[10px] text-muted-foreground">
-                                              (private)
-                                            </span>
-                                          )}
-                                          {isAlreadyLinked ? (
-                                            <span className="text-[10px] text-muted-foreground">
-                                              (Already linked)
-                                            </span>
-                                          ) : ch.isMember ? (
-                                            <Check className="h-3 w-3 text-emerald-500" />
-                                          ) : null}
-                                        </span>
-                                      </SelectItem>
-                                    );
-                                  })}
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="icon"
-                              className="h-8 w-8 shrink-0"
-                              onClick={refreshChannels}
-                              disabled={loadingChannels}
-                              title="Refresh channel list"
-                            >
-                              <RefreshCw
-                                className={cn('h-3.5 w-3.5', loadingChannels && 'animate-spin')}
-                              />
-                            </Button>
-                          </div>
-                        )}
-
-                        {joinState.status !== 'idle' && joinState.message && (
-                          <Alert
-                            className={cn(
-                              'border text-xs py-2',
-                              joinState.status === 'success'
-                                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
-                                : joinState.status === 'error'
-                                  ? 'bg-destructive/10 border-destructive/30 text-destructive'
-                                  : 'bg-primary/10 border-primary/30 text-primary'
-                            )}
-                          >
-                            <div className="flex items-start gap-2">
-                              {joinState.status === 'success' ? (
-                                <Check className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                              ) : joinState.status === 'error' ? (
-                                <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                              ) : (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin mt-0.5 shrink-0" />
-                              )}
-                              <div>{joinState.message}</div>
-                            </div>
-                          </Alert>
-                        )}
-
-                        <div className="flex flex-wrap gap-2 pt-0.5">
-                          {selectedSlackChannel &&
-                            (() => {
-                              const channel = slackChannels.find(
-                                ch => ch.name === selectedSlackChannel
-                              );
-                              if (channel && !channel.isMember && !channel.isPrivate) {
-                                return (
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    onClick={() => void handleConnectBot()}
-                                    disabled={joinState.status === 'joining'}
-                                    className="text-xs h-7 px-2.5 bg-blue-600 hover:bg-blue-700"
-                                  >
-                                    {joinState.status === 'joining' && (
-                                      <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />
-                                    )}
-                                    Connect Bot to #{channel.name}
-                                  </Button>
-                                );
-                              }
-                              return null;
-                            })()}
-
-                          {selectedSlackChannel &&
-                            (() => {
-                              const channel = slackChannels.find(
-                                ch => ch.name === selectedSlackChannel
-                              );
-                              const isAlreadyLinked = existingSlackDests.some(
-                                d => d.channelId === channel?.id || d.channelName === channel?.name
-                              );
-                              if (channel && !isAlreadyLinked) {
-                                return (
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    onClick={() => void handleLinkSlackChannel(channel)}
-                                    disabled={
-                                      slackLinking || (!channel.isMember && !channel.isPrivate)
-                                    }
-                                    className="text-xs h-7 px-2.5"
-                                  >
-                                    {slackLinking ? (
-                                      <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />
-                                    ) : (
-                                      <Check className="mr-1.5 h-3 w-3" />
-                                    )}
-                                    Link Channel
-                                  </Button>
-                                );
-                              }
-                              return null;
-                            })()}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="pt-2 border-t border-border/60">
-                      <div className="flex items-center justify-between mb-1">
-                        <Label
-                          htmlFor="slackWebhookUrl"
-                          className="text-[11px] font-semibold text-muted-foreground"
-                        >
-                          Slack Webhook URL (Legacy Fallback)
-                        </Label>
-                        <span className="text-[10px] text-muted-foreground">
-                          {slackWebhookConfigured ? 'Configured' : 'Optional'}
-                        </span>
-                      </div>
-                      <input
-                        id="slackWebhookUrl"
-                        name="slackWebhookUrl"
-                        autoComplete="off"
-                        placeholder={
-                          slackWebhookConfigured
-                            ? 'Configured. Enter a new URL to replace it.'
-                            : 'https://hooks.slack.com/services/...'
+                  >
+                    <Checkbox
+                      id={`channel-${item.id}`}
+                      checked={checked}
+                      onCheckedChange={c => {
+                        if (c) {
+                          setChannels([...channels, item.id]);
+                        } else {
+                          setChannels(channels.filter(ch => ch !== item.id));
                         }
-                        className="w-full h-8 rounded-md border border-input bg-background px-2.5 py-1 text-xs font-mono shadow-2xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
-                      />
-                      {slackWebhookConfigured && (
-                        <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                          <input type="checkbox" name="clearSlackWebhookUrl" value="true" />
-                          Remove the stored webhook on save (the URL is never shown again)
-                        </label>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Microsoft Teams Section */}
-            {channels.includes('MICROSOFT_TEAMS') && (
-              <div className="rounded-lg border border-border/80 bg-muted/10 p-2.5 sm:p-3 space-y-2.5">
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-border/60">
-                  <div className="flex items-center gap-2">
-                    <MicrosoftTeamsLogo className="h-3.5 w-3.5 shrink-0" />
-                    <span className="text-xs font-bold text-foreground">
-                      Microsoft Teams Destination
+                      }}
+                      aria-describedby={`channel-${item.id}-hint`}
+                      className="mt-0.5 h-4 w-4 shrink-0"
+                    />
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-2 text-sm font-medium text-foreground">
+                        {item.icon}
+                        {item.name}
+                      </span>
+                      <span
+                        id={`channel-${item.id}-hint`}
+                        className="block text-xs text-muted-foreground"
+                      >
+                        {item.desc}
+                      </span>
                     </span>
-                  </div>
-                  {existingTeamsDests.length > 0 ? (
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1">
-                      <Check className="h-3 w-3" /> Linked ({existingTeamsDests.length}/3)
-                    </span>
-                  ) : (
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border">
-                      Unlinked
-                    </span>
-                  )}
-                </div>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        </SettingsSection>
 
-                <div className="text-[11px] text-muted-foreground leading-normal">
-                  Teams is managed centrally for your tenant. Link up to 3 channels to receive
-                  incident notification cards simultaneously. Incident War Rooms are hosted in the
-                  primary channel.
-                </div>
-
-                {existingTeamsDests.length > 0 && (
-                  <div className="space-y-1.5">
-                    <Label className="text-[11px] font-semibold text-foreground">
-                      Linked Channels ({existingTeamsDests.length}/3)
-                    </Label>
-                    <div className="space-y-1.5">
-                      {existingTeamsDests.map(dest => (
-                        <div
-                          key={dest.id}
-                          className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-2.5 py-1.5 text-xs flex items-center justify-between gap-2"
-                        >
-                          <div className="flex items-center gap-1.5 font-medium text-emerald-800 dark:text-emerald-300 min-w-0 flex-1">
-                            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                            <span className="truncate text-xs block min-w-0">
-                              <strong>{dest.teamName ?? dest.teamId}</strong> &rarr;{' '}
-                              <strong>{dest.channelName ?? dest.channelId}</strong>
-                            </span>
-                            {dest.warRoomEnabled && (
-                              <span className="shrink-0 text-[9px] font-semibold px-1.5 py-0.2 rounded bg-primary/15 text-primary border border-primary/25">
-                                War Room
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="h-6 px-2 text-[11px]"
-                              disabled={teamsLinking}
-                              onClick={async () => {
-                                setTeamsLinking(true);
-                                try {
-                                  const res = await fetch('/api/microsoft-teams/test', {
-                                    method: 'POST',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({ destinationId: dest.id }),
-                                  });
-                                  const data = await res.json().catch(() => ({}));
-                                  if (!res.ok) throw new Error(data?.error || 'Test failed');
-                                  setTeamsLinkResult({
-                                    status: 'success',
-                                    message: `Test Adaptive Card sent to ${dest.channelName ?? 'channel'}.`,
-                                  });
-                                } catch (e) {
-                                  setTeamsLinkResult({
-                                    status: 'error',
-                                    message: e instanceof Error ? e.message : String(e),
-                                  });
-                                } finally {
-                                  setTeamsLinking(false);
-                                  setTimeout(() => setTeamsLinkResult(null), 3500);
-                                }
-                              }}
-                            >
-                              <Send className="mr-1 h-3 w-3" /> Test
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="h-6 px-2 text-[11px] text-destructive hover:bg-destructive/10"
-                              disabled={teamsLinking}
-                              onClick={async () => {
-                                setTeamsLinking(true);
-                                try {
-                                  await fetch(
-                                    `/api/microsoft-teams/destinations?serviceId=${encodeURIComponent(serviceId)}&destinationId=${encodeURIComponent(dest.id)}`,
-                                    { method: 'DELETE' }
-                                  );
-                                  const getRes = await fetch(
-                                    `/api/microsoft-teams/destinations?serviceId=${encodeURIComponent(serviceId)}`
-                                  );
-                                  const getData = await getRes.json().catch(() => ({}));
-                                  adoptRevision(getData);
-                                  const nextDests = (getData?.data?.destinations ??
-                                    getData?.destinations ??
-                                    []) as typeof existingTeamsDests;
-                                  setExistingTeamsDests(nextDests);
-                                  setTeamsLinkResult({
-                                    status: 'success',
-                                    message: 'Teams channel unlinked.',
-                                  });
-                                } catch (e) {
-                                  setTeamsLinkResult({
-                                    status: 'error',
-                                    message: e instanceof Error ? e.message : String(e),
-                                  });
-                                } finally {
-                                  setTeamsLinking(false);
-                                  setTimeout(() => setTeamsLinkResult(null), 3000);
-                                }
-                              }}
-                            >
-                              Unlink
-                            </Button>
-                          </div>
+        {channels.includes('SLACK') && (
+          <SettingsSection
+            title="Slack channels"
+            description={
+              <>
+                Post incident cards to up to {MAX_SLACK_DESTINATIONS} Slack channels. The workspace
+                is managed in{' '}
+                <Link
+                  href="/settings/integrations/slack"
+                  className="font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  Slack settings
+                </Link>
+                .
+              </>
+            }
+            action={
+              existingSlackDests.length > 0 ? (
+                <Badge variant="success" size="xs">
+                  {existingSlackDests.length} of {MAX_SLACK_DESTINATIONS} linked
+                </Badge>
+              ) : slackIntegration ? (
+                <Badge variant="secondary" size="xs">
+                  Not linked
+                </Badge>
+              ) : (
+                <Badge variant="warning" size="xs">
+                  Not connected
+                </Badge>
+              )
+            }
+            contentClassName="space-y-4 py-4"
+          >
+            {!slackIntegration ? (
+              <InlineNotice tone="warning" title="Slack is not connected yet">
+                Ask an admin to connect Slack in{' '}
+                <Link
+                  href="/settings/integrations/slack"
+                  className="font-medium underline underline-offset-4"
+                >
+                  Settings → Integrations → Slack
+                </Link>{' '}
+                to choose channels.
+              </InlineNotice>
+            ) : (
+              <>
+                {existingSlackDests.length > 0 && (
+                  <ul
+                    aria-label="Linked Slack channels"
+                    className="divide-y divide-border rounded-md border border-border"
+                  >
+                    {existingSlackDests.map(dest => (
+                      <li key={dest.id} className="flex flex-wrap items-center gap-3 px-3 py-3">
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                          <span className="min-w-0 break-all text-sm font-medium text-foreground">
+                            #{dest.channelName ?? dest.channelId}
+                          </span>
+                          {dest.isPrivate && (
+                            <Badge variant="outline" size="xs">
+                              Private
+                            </Badge>
+                          )}
                         </div>
-                      ))}
-                    </div>
-                  </div>
+                        <div className="flex shrink-0 flex-wrap items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className={smallButton}
+                            disabled={slackLinking}
+                            aria-label={`Send a test message to #${dest.channelName ?? dest.channelId}`}
+                            onClick={() => void handleTestSlackDestination(dest)}
+                          >
+                            <Send aria-hidden="true" /> Test
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className={cn(
+                              smallButton,
+                              'text-destructive hover:bg-destructive/10 hover:text-destructive'
+                            )}
+                            disabled={slackLinking}
+                            aria-label={`Unlink #${dest.channelName ?? dest.channelId}`}
+                            onClick={() => void handleUnlinkSlackChannel(dest.id)}
+                          >
+                            Unlink
+                          </Button>
+                        </div>
+                        <SlackDestinationConditions
+                          key={`${dest.id}:${(dest.priorities ?? []).join()}:${(dest.urgencies ?? []).join()}`}
+                          serviceId={serviceId}
+                          channelId={dest.channelId}
+                          channelName={dest.channelName}
+                          priorities={dest.priorities ?? []}
+                          urgencies={dest.urgencies ?? []}
+                          onSaved={refreshSlackDestinations}
+                        />
+                      </li>
+                    ))}
+                  </ul>
                 )}
 
-                {existingTeamsDests.length >= 3 ? (
-                  <div className="rounded-lg border border-border/80 bg-muted/20 p-2 px-2.5 text-xs text-muted-foreground flex items-center gap-2">
-                    <Check className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-                    <span>
-                      Maximum limit reached (3 channels linked). Unlink a channel to connect
-                      another.
-                    </span>
-                  </div>
+                {slackLinkResult && (
+                  <InlineNotice tone={slackLinkResult.status === 'success' ? 'success' : 'error'}>
+                    {slackLinkResult.message}
+                  </InlineNotice>
+                )}
+
+                {existingSlackDests.length >= MAX_SLACK_DESTINATIONS ? (
+                  <p className="text-sm text-muted-foreground">
+                    {MAX_SLACK_DESTINATIONS} channels are linked, the most allowed. Unlink one to
+                    add another.
+                  </p>
                 ) : (
-                  <div className="space-y-2 pt-1">
-                    <Label className="text-[11px] font-semibold text-foreground block">
-                      {existingTeamsDests.length > 0
-                        ? 'Link Another Channel'
-                        : 'Link Teams Channel'}
-                    </Label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <div>
-                        {teamsLoading ? (
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground h-8">
-                            <Loader2 className="h-3 w-3 animate-spin" /> Loading Teams…
-                          </div>
-                        ) : teamsError ? (
-                          <div className="text-xs text-destructive flex items-center gap-1.5 h-8">
-                            <XCircle className="h-3 w-3" /> {teamsError}
-                          </div>
-                        ) : teams.length === 0 ? (
-                          <p className="text-[11px] text-muted-foreground h-8 flex items-center">
-                            No Teams found.
-                          </p>
-                        ) : (
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                      <label
+                        htmlFor={slackSelectId}
+                        className="text-sm font-medium text-foreground"
+                      >
+                        {existingSlackDests.length > 0 ? 'Add another channel' : 'Add a channel'}
+                      </label>
+                      <span className="text-xs text-muted-foreground">
+                        The bot is in {memberCount} channel{memberCount === 1 ? '' : 's'}
+                      </span>
+                    </div>
+
+                    {loadingChannels ? (
+                      <p role="status" className="text-sm text-muted-foreground">
+                        Loading channels from Slack…
+                      </p>
+                    ) : channelsError ? (
+                      <p role="alert" className="text-sm text-destructive">
+                        {channelsError}
+                      </p>
+                    ) : slackChannels.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">
+                        No channels found. Check the Slack app’s scopes and that the workspace is
+                        connected.
+                      </p>
+                    ) : (
+                      <div className="flex gap-2">
+                        <div className="min-w-0 flex-1">
                           <Select
-                            value={selectedTeamId}
-                            onValueChange={v => {
-                              setSelectedTeamId(v);
-                              setSelectedTeamsChannelId('');
-                            }}
+                            value={selectedSlackChannel}
+                            onValueChange={handleSlackChannelChange}
                           >
-                            <SelectTrigger className="text-xs h-8">
-                              <SelectValue placeholder="Select a Team…" />
+                            <SelectTrigger id={slackSelectId} className="w-full">
+                              <SelectValue placeholder="Choose a channel" />
                             </SelectTrigger>
                             <SelectContent>
-                              {teams.map(t => (
-                                <SelectItem key={t.id} value={t.id}>
-                                  {t.displayName}
-                                </SelectItem>
-                              ))}
+                              {slackChannels.map(ch => {
+                                const isAlreadyLinked = existingSlackDests.some(
+                                  d => d.channelId === ch.id || d.channelName === ch.name
+                                );
+                                return (
+                                  <SelectItem
+                                    key={ch.id}
+                                    value={ch.name}
+                                    disabled={isAlreadyLinked}
+                                  >
+                                    #{ch.name}
+                                    {ch.isPrivate ? ' (private)' : ''}
+                                    {isAlreadyLinked
+                                      ? ' (already linked)'
+                                      : ch.isMember
+                                        ? ' · bot added'
+                                        : ''}
+                                  </SelectItem>
+                                );
+                              })}
                             </SelectContent>
                           </Select>
-                        )}
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          className="shrink-0"
+                          onClick={refreshChannels}
+                          disabled={loadingChannels}
+                          aria-label="Refresh the Slack channel list"
+                        >
+                          <RefreshCw
+                            aria-hidden="true"
+                            className={cn(loadingChannels && 'animate-spin')}
+                          />
+                        </Button>
                       </div>
+                    )}
 
-                      <div>
-                        {selectedTeamId ? (
-                          teamsChannelsLoading ? (
-                            <div className="flex items-center gap-2 text-xs text-muted-foreground h-8">
-                              <Loader2 className="h-3 w-3 animate-spin" /> Loading channels…
-                            </div>
-                          ) : teamsChannelsError ? (
-                            <div className="text-xs text-destructive flex items-center gap-1.5 h-8">
-                              <XCircle className="h-3 w-3" /> {teamsChannelsError}
-                            </div>
-                          ) : teamsChannels.length === 0 ? (
-                            <p className="text-[11px] text-muted-foreground h-8 flex items-center">
-                              No channels.
-                            </p>
-                          ) : (
-                            <Select
-                              value={selectedTeamsChannelId}
-                              onValueChange={setSelectedTeamsChannelId}
-                            >
-                              <SelectTrigger className="text-xs h-8">
-                                <SelectValue placeholder="Select a channel…" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {teamsChannels.map(c => {
-                                  const isAlreadyLinked = existingTeamsDests.some(
-                                    d => d.teamId === selectedTeamId && d.channelId === c.id
-                                  );
-                                  return (
-                                    <SelectItem key={c.id} value={c.id} disabled={isAlreadyLinked}>
-                                      {c.displayName
-                                        ? `${c.displayName} — ${c.id.slice(0, 8)}…`
-                                        : c.id}
-                                      {isAlreadyLinked ? ' (Already linked)' : ''}
-                                    </SelectItem>
-                                  );
-                                })}
-                              </SelectContent>
-                            </Select>
-                          )
-                        ) : (
-                          <div className="text-[11px] text-muted-foreground border border-dashed rounded-md h-8 px-2.5 flex items-center bg-muted/20">
-                            Select a team first
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex justify-end pt-1">
-                      <Button
-                        type="button"
-                        size="sm"
-                        className="text-xs h-7 px-2.5"
-                        disabled={
-                          !selectedTeamId ||
-                          !selectedTeamsChannelId ||
-                          existingTeamsDests.some(
-                            d =>
-                              d.teamId === selectedTeamId && d.channelId === selectedTeamsChannelId
-                          ) ||
-                          teamsLinking
+                    {joinState.status !== 'idle' && joinState.message && (
+                      <InlineNotice
+                        tone={
+                          joinState.status === 'success'
+                            ? 'success'
+                            : joinState.status === 'error'
+                              ? 'warning'
+                              : 'info'
                         }
-                        onClick={async () => {
-                          setTeamsLinking(true);
-                          setTeamsLinkResult(null);
-                          try {
-                            const teamName =
-                              teams.find(t => t.id === selectedTeamId)?.displayName ?? null;
-                            const channelName =
-                              teamsChannels.find(c => c.id === selectedTeamsChannelId)
-                                ?.displayName ?? null;
-                            const inferredTenantId = existingTeamsDests[0]?.tenantId?.trim();
-                            const channelObj = teamsChannels.find(
-                              c => c.id === selectedTeamsChannelId
-                            );
-                            const resolvedChannelId = channelObj?.id ?? selectedTeamsChannelId;
-                            const payload: Record<string, unknown> = {
-                              serviceId,
-                              teamId: selectedTeamId,
-                              channelId: resolvedChannelId,
-                              channelName,
-                              teamName,
-                              warRoomEnabled: existingTeamsDests.length === 0,
-                            };
-                            if (inferredTenantId) payload.tenantId = inferredTenantId;
-                            const res = await fetch('/api/microsoft-teams/destinations', {
-                              method: 'POST',
-                              headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify(payload),
-                            });
-                            const data = await res.json().catch(() => ({}));
-                            if (!res.ok) {
-                              const msg =
-                                data?.error ||
-                                data?.data?.error ||
-                                'Failed to link Teams destination';
-                              throw new Error(msg);
-                            }
-                            const getRes = await fetch(
-                              `/api/microsoft-teams/destinations?serviceId=${encodeURIComponent(serviceId)}`
-                            );
-                            const getData = await getRes.json().catch(() => ({}));
-                            adoptRevision(getData);
-                            const nextDests = (getData?.data?.destinations ??
-                              getData?.destinations ??
-                              []) as typeof existingTeamsDests;
-                            setExistingTeamsDests(nextDests);
-                            setSelectedTeamsChannelId('');
-                            setTeamsLinkResult({
-                              status: 'success',
-                              message: 'Linked service to Teams channel.',
-                            });
-                          } catch (e) {
-                            setTeamsLinkResult({
-                              status: 'error',
-                              message: e instanceof Error ? e.message : String(e),
-                            });
-                          } finally {
-                            setTeamsLinking(false);
-                            setTimeout(() => setTeamsLinkResult(null), 4000);
-                          }
-                        }}
                       >
-                        {teamsLinking && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />}
-                        Link Channel
-                      </Button>
-                    </div>
+                        {joinState.message}
+                      </InlineNotice>
+                    )}
+
+                    {selectedChannel && (
+                      <div className="flex flex-wrap gap-2">
+                        {!selectedChannel.isMember && !selectedChannel.isPrivate && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className={smallButton}
+                            loading={joinState.status === 'joining'}
+                            onClick={() => void handleConnectBot()}
+                          >
+                            Add bot to #{selectedChannel.name}
+                          </Button>
+                        )}
+                        {!selectedChannelLinked && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            className={smallButton}
+                            loading={slackLinking}
+                            disabled={
+                              slackLinking ||
+                              (!selectedChannel.isMember && !selectedChannel.isPrivate)
+                            }
+                            onClick={() => void handleLinkSlackChannel(selectedChannel)}
+                          >
+                            Link channel
+                          </Button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
 
-                {teamsLinkResult && (
-                  <Alert
-                    className={cn(
-                      'text-xs py-1.5 px-2.5',
-                      teamsLinkResult.status === 'success'
-                        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
-                        : 'border-destructive/30 bg-destructive/10 text-destructive'
-                    )}
-                  >
-                    {teamsLinkResult.status === 'success' ? (
-                      <Check className="h-3.5 w-3.5" />
+                <div className="space-y-2 border-t border-border pt-4">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <label
+                      htmlFor="slackWebhookUrl"
+                      className="text-sm font-medium text-foreground"
+                    >
+                      Slack webhook URL (legacy)
+                    </label>
+                    {slackWebhookConfigured ? (
+                      <Badge variant="outline" size="xs">
+                        Configured
+                      </Badge>
                     ) : (
-                      <XCircle className="h-3.5 w-3.5" />
+                      <span className="text-xs text-muted-foreground">Optional</span>
                     )}
-                    <AlertDescription className="text-xs">
-                      {teamsLinkResult.message}
-                    </AlertDescription>
-                  </Alert>
-                )}
-              </div>
+                  </div>
+                  <p id={webhookHelpId} className="text-xs text-muted-foreground">
+                    An older way to post to one channel. Linked channels above are preferred.
+                  </p>
+                  <input
+                    id="slackWebhookUrl"
+                    name="slackWebhookUrl"
+                    inputMode="url"
+                    autoComplete="off"
+                    aria-describedby={webhookHelpId}
+                    onChange={() => setWebhookFieldEdited(true)}
+                    placeholder={
+                      slackWebhookConfigured
+                        ? 'Configured. Enter a new URL to replace it.'
+                        : 'https://hooks.slack.com/services/...'
+                    }
+                    className={cn(fieldClass, 'font-mono')}
+                  />
+                  {slackWebhookConfigured && (
+                    <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-muted-foreground sm:min-h-0">
+                      <input
+                        type="checkbox"
+                        name="clearSlackWebhookUrl"
+                        value="true"
+                        onChange={() => setWebhookFieldEdited(true)}
+                        className="h-4 w-4 shrink-0 accent-primary"
+                      />
+                      Remove the stored webhook on save. The URL is never shown again.
+                    </label>
+                  )}
+                </div>
+              </>
             )}
+          </SettingsSection>
+        )}
 
-            <div className="pt-2 flex justify-end border-t border-border/60">
-              <Button type="submit" size="sm" className="text-xs h-8">
-                Save notifications
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+        {channels.includes('MICROSOFT_TEAMS') && (
+          <TeamsChannelsSection serviceId={serviceId} adoptRevision={adoptRevision} />
+        )}
+
+        <div className="flex flex-col-reverse gap-3 rounded-lg border border-border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-end md:px-6">
+          <p role="status" aria-live="polite" className="text-sm text-muted-foreground sm:mr-auto">
+            {unsaved ? 'You have unsaved changes.' : ''}
+          </p>
+          <Button type="submit" className="w-full sm:w-auto">
+            Save notifications
+          </Button>
+        </div>
       </form>
 
       <ConfirmDialog

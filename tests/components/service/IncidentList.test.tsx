@@ -102,7 +102,14 @@ describe('IncidentList', () => {
     // Title typography matches canonical incident page: font-bold text-sm md:text-base
     const title1 = screen.getByText('Database connection pool exhausted');
     expect(title1).toBeInTheDocument();
-    expect(title1.className).toContain('text-sm md:text-base');
+    expect(title1.className).toContain('text-sm');
+    expect(title1.className).toContain('md:text-base');
+    // Each row is a real link (named by the title), not a role="button" wrapper.
+    expect(
+      screen.getByRole('link', { name: 'Database connection pool exhausted' })
+    ).toHaveAttribute('href', '/incidents/inc-12345abcdef');
+    expect(document.querySelector('[role="button"]')).toBeNull();
+    expect(document.querySelector('li a button, li button a')).toBeNull();
     expect(title1.className).toContain('font-bold');
 
     // Incident 2 & 3 titles
@@ -186,7 +193,7 @@ describe('IncidentList', () => {
     );
 
     // Open dropdown for OPEN incident
-    const menuButtons = screen.getAllByRole('button', { name: 'Incident actions' });
+    const menuButtons = screen.getAllByRole('button', { name: /^Actions for incident/ });
     fireEvent.pointerDown(menuButtons[0], { button: 0 });
 
     // Click Resolve in dropdown

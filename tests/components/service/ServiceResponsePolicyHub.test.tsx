@@ -46,7 +46,7 @@ describe('ServiceResponsePolicyHub', () => {
     exceptions: [],
   };
 
-  it('renders card header, status badges, and tab switcher', () => {
+  it('renders the SLA, classification and support-hours sections together with their status', () => {
     render(
       <ServiceResponsePolicyHub
         serviceId="svc-123"
@@ -59,16 +59,17 @@ describe('ServiceResponsePolicyHub', () => {
       />
     );
 
-    expect(screen.getByText('Response Policies & SLAs')).toBeInTheDocument();
-    expect(screen.getByText('Workspace SLA')).toBeInTheDocument();
-    expect(screen.getByText('24×7 Coverage')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Incident response SLA' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Alert classification' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Support hours' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
 
-    expect(screen.getByRole('tab', { name: /sla targets & deadlines/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /alert classification/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /support hours & coverage/i })).toBeInTheDocument();
+    expect(screen.getByText('Workspace SLA')).toBeInTheDocument();
+    expect(screen.getAllByText('24×7 coverage').length).toBeGreaterThan(0);
+    expect(screen.getByRole('radio', { name: /24×7 coverage/i })).toBeChecked();
   });
 
-  it('renders SLA targets by default and allows switching to Alert Classification and Support Hours', () => {
+  it('keeps unsaved edits in one section while another is edited', () => {
     render(
       <ServiceResponsePolicyHub
         serviceId="svc-123"
@@ -81,23 +82,15 @@ describe('ServiceResponsePolicyHub', () => {
       />
     );
 
-    // Default tab shows SLA targets
-    expect(screen.getByText(/inherit workspace defaults/i)).toBeInTheDocument();
-    expect(screen.getByText(/priority-specific overrides/i)).toBeInTheDocument();
+    const inherit = screen.getByRole('checkbox', { name: /inherit workspace defaults/i });
+    fireEvent.click(inherit);
+    expect(inherit).not.toBeChecked();
 
-    // Switch to Alert Classification
-    const classTab = screen.getByRole('tab', { name: /alert classification/i });
-    fireEvent.mouseDown(classTab, { button: 0 });
-
-    expect(screen.getByText(/inbound alert severity/i)).toBeInTheDocument();
-    expect(screen.getByText(/urgency fallback behavior/i)).toBeInTheDocument();
-
-    // Switch to Support Hours
-    const hoursTab = screen.getByRole('tab', { name: /support hours & coverage/i });
-    fireEvent.mouseDown(hoursTab, { button: 0 });
-
-    expect(screen.getByText(/operational coverage mode/i)).toBeInTheDocument();
-    expect(screen.getByText(/24×7 continuous/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /custom schedule/i }));
+    expect(screen.getByRole('heading', { name: 'Weekly hours' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /inherit workspace defaults/i })).not.toBeChecked();
+    expect(screen.getByRole('heading', { name: 'Priority overrides' })).toBeInTheDocument();
+    expect(screen.getByText(/urgency fallback/i, { selector: 'h3' })).toBeInTheDocument();
   });
 
   it('leaves SLA targets read-only for a team operator who may still manage the other policies', () => {

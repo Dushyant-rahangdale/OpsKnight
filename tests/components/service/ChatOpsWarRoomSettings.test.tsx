@@ -27,7 +27,7 @@ describe('ChatOpsWarRoomSettings', () => {
     );
 
     expect(screen.getByText('ChatOps & war room')).toBeInTheDocument();
-    expect(screen.getByText('ChatOps Enabled')).toBeInTheDocument();
+    expect(screen.getByText('ChatOps enabled')).toBeInTheDocument();
 
     const checkbox = screen.getByRole('checkbox', {
       name: /auto-create war room/i,
@@ -124,13 +124,13 @@ describe('ChatOpsWarRoomSettings', () => {
     );
 
     // Provider routing status
-    expect(screen.getByText('Provider Routing Status')).toBeInTheDocument();
+    expect(screen.getByText('Chat destinations')).toBeInTheDocument();
     expect(screen.getByText('#payments-alerts')).toBeInTheDocument();
-    expect(screen.getByText('Destination Ready')).toBeInTheDocument();
-    expect(screen.getByText('Not Routed')).toBeInTheDocument();
+    expect(screen.getByText('Ready')).toBeInTheDocument();
+    expect(screen.getByText('Not set up')).toBeInTheDocument();
 
     // Provider selection
-    expect(screen.getByText('War Room Provider')).toBeInTheDocument();
+    expect(screen.getByText('War room provider')).toBeInTheDocument();
     expect(screen.getByText('Use global default (Both)')).toBeInTheDocument();
     expect(screen.getByDisplayValue('SLACK')).toBeChecked();
     expect(screen.getByDisplayValue('INHERIT')).not.toBeChecked();

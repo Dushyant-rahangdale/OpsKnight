@@ -727,7 +727,7 @@ function WindowRow({
         </p>
       </div>
       {canManage && window.phase !== 'ENDED' && (
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
           <Button size="sm" variant="outline" disabled={isPending} onClick={extend}>
             Extend 1h
           </Button>

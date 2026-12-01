@@ -40,8 +40,8 @@ describe('ServiceGeneralSettings', () => {
       />
     );
 
-    expect(screen.getByText('General Configuration')).toBeInTheDocument();
-    expect(screen.getByText('Platinum Tier')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'General' })).toBeInTheDocument();
+    expect(screen.getByText('Platinum tier')).toBeInTheDocument();
     expect(screen.getByLabelText(/service name/i)).toHaveValue('Authentication Core');
     expect(screen.getByLabelText(/description/i)).toHaveValue(
       'Handles user authentication and SSO tokens'
@@ -107,8 +107,9 @@ describe('ServiceGeneralSettings', () => {
     );
 
     // Clicking Gold tier switches to Gold
-    const goldButton = screen.getByRole('button', { name: /gold/i });
-    fireEvent.click(goldButton);
+    const goldRadio = screen.getByRole('radio', { name: /gold/i });
+    fireEvent.click(goldRadio);
+    expect(goldRadio).toBeChecked();
 
     const saveButton = screen.getByRole('button', { name: /save changes/i });
     expect(saveButton).not.toBeDisabled();

@@ -12,8 +12,8 @@ import {
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
-import { Alert, AlertDescription } from '@/components/ui/shadcn/alert';
-import { Plus, Webhook, Loader2, AlertCircle } from 'lucide-react';
+import { InlineNotice } from '@/components/ui/InlineNotice';
+import { Plus, Webhook, Loader2 } from 'lucide-react';
 import { createWebhookIntegration } from '@/app/(app)/services/[id]/webhooks/actions';
 import { notify } from '@/lib/toast';
 import { NativeSelect } from '@/components/automation/authoring/primitives';
@@ -23,12 +23,12 @@ interface AddWebhookDialogProps {
 }
 
 const WEBHOOK_TYPES = [
-  { value: 'GENERIC', label: 'Generic Webhook (Custom HTTP Endpoint)' },
-  { value: 'SLACK', label: 'Slack Incoming Webhook' },
-  { value: 'TEAMS', label: 'Microsoft Teams Webhook / Connector' },
-  { value: 'GOOGLE_CHAT', label: 'Google Chat Webhook' },
-  { value: 'DISCORD', label: 'Discord Webhook' },
-  { value: 'TELEGRAM', label: 'Telegram Bot' },
+  { value: 'GENERIC', label: 'Generic webhook (custom HTTP endpoint)' },
+  { value: 'SLACK', label: 'Slack incoming webhook' },
+  { value: 'TEAMS', label: 'Microsoft Teams webhook / connector' },
+  { value: 'GOOGLE_CHAT', label: 'Google Chat webhook' },
+  { value: 'DISCORD', label: 'Discord webhook' },
+  { value: 'TELEGRAM', label: 'Telegram bot' },
 ];
 
 export default function AddWebhookDialog({ serviceId }: AddWebhookDialogProps) {
@@ -67,40 +67,41 @@ export default function AddWebhookDialog({ serviceId }: AddWebhookDialogProps) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" className="h-8 px-3 text-xs font-semibold shadow-2xs shrink-0">
-          <Plus className="mr-1.5 h-3.5 w-3.5" />
-          Add Webhook
+        <Button size="sm" className="h-10 shrink-0 sm:h-8">
+          <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+          Add webhook
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0 border border-primary/20 shadow-2xs">
-              <Webhook className="h-4 w-4" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
+              <Webhook className="h-4 w-4" aria-hidden="true" />
             </div>
             <div>
-              <DialogTitle className="text-sm font-bold text-foreground">
-                Add Outbound Webhook
+              <DialogTitle className="text-base font-semibold text-foreground">
+                Add outbound webhook
               </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                Dispatch real-time incident state notifications to an external HTTP webhook or chat
-                tool.
+              <DialogDescription className="mt-0.5 text-sm text-muted-foreground">
+                Send incident updates to an HTTP endpoint or chat tool.
               </DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
         {error && (
-          <Alert variant="destructive" className="py-2.5">
-            <AlertCircle className="h-4 w-4" />
-            <AlertDescription className="text-xs">{error}</AlertDescription>
-          </Alert>
+          <InlineNotice tone="error" className="p-3">
+            {error}
+          </InlineNotice>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4 pt-1">
           <div className="space-y-1.5">
-            <Label htmlFor="webhook-name" className="text-xs font-semibold">
-              Integration Name <span className="text-destructive">*</span>
+            <Label htmlFor="webhook-name" className="text-sm font-medium">
+              Integration name{' '}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
             </Label>
             <Input
               id="webhook-name"
@@ -108,13 +109,16 @@ export default function AddWebhookDialog({ serviceId }: AddWebhookDialogProps) {
               required
               disabled={isPending}
               placeholder="e.g. Incident Broadcast Slack Channel"
-              className="text-xs h-9"
+              className="h-10 text-sm sm:h-9"
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="webhook-type" className="text-xs font-semibold">
-              Webhook Platform Type <span className="text-destructive">*</span>
+            <Label htmlFor="webhook-type" className="text-sm font-medium">
+              Webhook platform type{' '}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
             </Label>
             <NativeSelect
               id="webhook-type"
@@ -122,6 +126,7 @@ export default function AddWebhookDialog({ serviceId }: AddWebhookDialogProps) {
               required
               disabled={isPending}
               defaultValue="GENERIC"
+              aria-describedby="webhook-type-help"
             >
               {WEBHOOK_TYPES.map(t => (
                 <option key={t.value} value={t.value}>
@@ -129,14 +134,17 @@ export default function AddWebhookDialog({ serviceId }: AddWebhookDialogProps) {
                 </option>
               ))}
             </NativeSelect>
-            <p className="text-[10px] text-muted-foreground">
-              Formats payload structure and headers according to the destination provider.
+            <p id="webhook-type-help" className="text-xs text-muted-foreground">
+              Shapes the payload and headers for the destination.
             </p>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="webhook-url" className="text-xs font-semibold">
-              Webhook URL <span className="text-destructive">*</span>
+            <Label htmlFor="webhook-url" className="text-sm font-medium">
+              Webhook URL{' '}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
             </Label>
             <Input
               id="webhook-url"
@@ -145,14 +153,14 @@ export default function AddWebhookDialog({ serviceId }: AddWebhookDialogProps) {
               required
               disabled={isPending}
               placeholder="https://hooks.slack.com/services/... or https://api.corp.internal/..."
-              className="text-xs h-9 font-mono"
+              className="h-10 font-mono text-xs sm:h-9"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="webhook-secret" className="text-xs font-semibold">
-                Secret (Optional)
+              <Label htmlFor="webhook-secret" className="text-sm font-medium">
+                Secret (optional)
               </Label>
               <Input
                 id="webhook-secret"
@@ -160,38 +168,39 @@ export default function AddWebhookDialog({ serviceId }: AddWebhookDialogProps) {
                 type="password"
                 disabled={isPending}
                 placeholder="HMAC verification secret"
-                className="text-xs h-9"
+                className="h-10 text-sm sm:h-9"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="webhook-channel" className="text-xs font-semibold">
-                Channel / Room (Optional)
+              <Label htmlFor="webhook-channel" className="text-sm font-medium">
+                Channel / room (optional)
               </Label>
               <Input
                 id="webhook-channel"
                 name="channel"
                 disabled={isPending}
                 placeholder="e.g. #ops-incidents"
-                className="text-xs h-9"
+                className="h-10 text-sm sm:h-9"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t">
+          <div className="flex flex-col-reverse gap-2 border-t pt-3 sm:flex-row sm:justify-end">
             <Button
               type="button"
               variant="outline"
-              size="sm"
               disabled={isPending}
               onClick={() => setOpen(false)}
-              className="text-xs"
+              className="h-10 sm:h-9"
             >
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={isPending} className="text-xs font-semibold">
-              {isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-              Create Webhook
+            <Button type="submit" disabled={isPending} className="h-10 sm:h-9">
+              {isPending && (
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              )}
+              Create webhook
             </Button>
           </div>
         </form>

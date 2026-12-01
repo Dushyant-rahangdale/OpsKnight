@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/shadcn/button';
 import { DESTINATION_PRIORITIES, DESTINATION_URGENCIES } from '@/lib/slack/destination-conditions';
 
 type Props = {
@@ -64,36 +65,59 @@ export default function SlackDestinationConditions({
       aria-pressed={on}
       onClick={onClick}
       className={cn(
-        'rounded border px-1.5 py-0.5 text-[10px] font-medium',
-        on ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'
+        'inline-flex min-h-10 min-w-10 items-center justify-center rounded-md border px-2 text-xs font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:min-h-7 sm:min-w-0',
+        on
+          ? 'border-primary bg-primary/10 text-primary'
+          : 'border-border bg-card text-muted-foreground hover:bg-muted'
       )}
     >
       {label}
     </button>
   );
 
+  const channelLabel = `#${channelName ?? channelId}`;
+
   return (
-    <div className="basis-full space-y-1 pt-1 text-[10px] text-muted-foreground">
-      <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Priorities">
-        <span className="w-14">Priority</span>
+    <div className="basis-full space-y-2 text-xs text-muted-foreground">
+      <div
+        className="flex flex-wrap items-center gap-1.5"
+        role="group"
+        aria-label={`Priorities for ${channelLabel}`}
+      >
+        <span className="w-16 shrink-0">Priority</span>
         {DESTINATION_PRIORITIES.map(p => chip(p, prio.includes(p), () => setPrio(toggle(prio, p))))}
       </div>
-      <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Urgencies">
-        <span className="w-14">Urgency</span>
+      <div
+        className="flex flex-wrap items-center gap-1.5"
+        role="group"
+        aria-label={`Urgencies for ${channelLabel}`}
+      >
+        <span className="w-16 shrink-0">Urgency</span>
         {DESTINATION_URGENCIES.map(u => chip(u, urg.includes(u), () => setUrg(toggle(urg, u))))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="min-w-0 flex-1">
+          None selected posts every incident. Changing this never removes a card already posted.
+        </p>
         {dirty && (
-          <button
+          <Button
             type="button"
+            size="sm"
+            variant="outline"
+            className="h-10 sm:h-8"
+            loading={busy}
             disabled={busy}
             onClick={() => void save()}
-            className="ml-2 rounded border border-primary px-1.5 py-0.5 text-primary"
           >
-            Save
-          </button>
+            Save filters
+          </Button>
         )}
       </div>
-      <p>None selected posts every incident; changing it never removes an existing card.</p>
-      {error && <p className="text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

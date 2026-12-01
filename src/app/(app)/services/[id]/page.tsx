@@ -102,6 +102,7 @@ import { ServiceOverview } from '@/components/service/ServiceOverview';
 import { cn } from '@/lib/utils';
 import AddIntegrationGrid from '@/components/service/AddIntegrationGrid';
 import CopyButton from '@/components/service/CopyButton';
+import { CredentialField } from '@/components/service/CredentialField';
 import IntegrationStatusToggle from '@/components/service/IntegrationStatusToggle';
 import IntegrationSecretControl from '@/components/service/IntegrationSecretControl';
 import { UNSIGNABLE_INTEGRATION_TYPES } from '@/lib/integrations/catalog';
@@ -126,8 +127,6 @@ import {
   getGlobalWarRoomPolicy,
   getServiceWarRoomPolicy,
 } from '@/lib/incident-collaboration/policy';
-import { Label } from '@/components/ui/shadcn/label';
-import { Input } from '@/components/ui/shadcn/input';
 import { INTEGRATION_TYPES, IntegrationType } from '@/components/service/integration-types';
 import {
   denyResourceAccess,
@@ -791,7 +790,6 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
             Every incident on {service.name}, newest first.
           </p>
         </div>
-        <CreateIncidentButton serviceId={id} className="gap-2" />
       </div>
 
       {service.incidents.length > 0 ? (
@@ -965,11 +963,12 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                 key={integration.id}
                 className="border-border shadow-2xs flex flex-col justify-between overflow-hidden"
               >
-                <CardHeader className="px-3 py-2.5 sm:px-3.5 sm:py-2.5 border-b bg-muted/20">
+                <CardHeader className="border-b border-border px-4 py-3">
                   <div className="flex items-center justify-between gap-2.5">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div
-                        className="w-7 h-7 flex items-center justify-center rounded-lg shadow-2xs ring-1 ring-black/5 shrink-0"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md"
+                        aria-hidden="true"
                         style={{ backgroundColor: typeInfo.iconBg }}
                       >
                         {typeInfo.icon}
@@ -977,21 +976,18 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                       <div className="space-y-0.5 min-w-0">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <CardTitle
-                            className="text-xs sm:text-sm font-bold truncate"
+                            className="truncate text-sm font-semibold"
                             title={integration.name}
                           >
                             {integration.name}
                           </CardTitle>
-                          <Badge
-                            variant="outline"
-                            className="text-[9.5px] px-1.5 py-0 h-4 shrink-0 font-normal text-muted-foreground"
-                          >
+                          <Badge variant="outline" size="xs" className="shrink-0 font-normal">
                             {typeInfo.category}
                           </Badge>
                         </div>
-                        <div className="flex items-center gap-1 text-[10.5px] text-muted-foreground font-mono">
+                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
                           <span>{typeInfo.label}</span>
-                          <span>•</span>
+                          <span aria-hidden="true">·</span>
                           <span>
                             {formatDateTime(integration.createdAt, userTimeZone, {
                               format: 'date',
@@ -1007,6 +1003,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                         serviceId={id}
                         initialEnabled={integration.enabled}
                         canManage={canManageService}
+                        integrationName={integration.name}
                       />
                       {canManageService && (
                         <DeleteIntegrationButton
@@ -1022,11 +1019,11 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                   </div>
                 </CardHeader>
 
-                <CardContent className="p-3 sm:p-3.5 space-y-2.5 flex-1 flex flex-col justify-between text-xs">
+                <CardContent className="flex flex-1 flex-col justify-between space-y-3 p-4 text-sm">
                   <div className="space-y-2">
                     {!canManageService ? (
-                      <p className="rounded-lg border border-border bg-muted/30 p-2.5 text-xs text-muted-foreground">
-                        Integration connection details are visible to service managers only.
+                      <p className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+                        Connection details are visible to service managers only.
                       </p>
                     ) : !displayKey ? (
                       <InlineNotice tone="warning">
@@ -1035,152 +1032,93 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                         that the encryption keyring is configured on every replica.
                       </InlineNotice>
                     ) : integrationType === 'EVENTS_API_V2' && webhookUrl ? (
-                      <div className="space-y-2">
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <Label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-                              Events API Endpoint
-                            </Label>
-                            <CopyButton text={webhookUrl} />
-                          </div>
-                          <Input
-                            readOnly
-                            value={webhookUrl}
-                            className="font-mono text-[11px] bg-muted/40 h-7 text-ellipsis"
-                          />
-                        </div>
-
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <Label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                              <Key className="h-2.5 w-2.5" /> Routing Key
-                            </Label>
-                            <CopyButton text={displayKey} />
-                          </div>
-                          <Input
-                            readOnly
-                            value={displayKey}
-                            className="font-mono text-[11px] bg-muted/40 h-7 text-ellipsis"
-                          />
-                          <p className="text-[10.5px] text-muted-foreground leading-tight">
-                            Pass as{' '}
-                            <code className="px-1 py-0.2 rounded bg-muted font-mono text-[10px] text-foreground font-medium">
-                              Authorization: Token token=&lt;ROUTING_KEY&gt;
-                            </code>
-                          </p>
-                        </div>
-
-                        <details className="group rounded-lg border border-border/70 bg-card overflow-hidden">
-                          <summary className="flex min-h-7 cursor-pointer list-none items-center justify-between gap-2 px-2.5 py-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/30 select-none [&::-webkit-details-marker]:hidden">
-                            <div className="flex items-center gap-1.5">
-                              <Terminal className="h-3 w-3 text-primary" />
-                              <span>Quick Test (Working cURL)</span>
-                            </div>
-                            <div className="flex items-center gap-2">
+                      <div className="space-y-3">
+                        <CredentialField
+                          id={`${integration.id}-endpoint`}
+                          label="Events API endpoint"
+                          value={webhookUrl}
+                        />
+                        <CredentialField
+                          id={`${integration.id}-routing-key`}
+                          label="Routing key"
+                          icon={<Key className="h-3.5 w-3.5" aria-hidden="true" />}
+                          value={displayKey}
+                          hint={
+                            <>
+                              Send it as{' '}
+                              <code className="rounded bg-muted px-1 font-mono text-foreground">
+                                Authorization: Token token=&lt;ROUTING_KEY&gt;
+                              </code>
+                            </>
+                          }
+                        />
+                        <details className="group overflow-hidden rounded-md border border-border">
+                          <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 px-3 text-xs font-medium text-muted-foreground select-none hover:bg-muted/40 hover:text-foreground [&::-webkit-details-marker]:hidden">
+                            <span className="flex items-center gap-1.5">
+                              <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
+                              Send a test alert with cURL
+                            </span>
+                            <ChevronDown
+                              className="h-4 w-4 transition-transform group-open:rotate-180"
+                              aria-hidden="true"
+                            />
+                          </summary>
+                          <div className="space-y-2 border-t border-border bg-muted/40 p-3">
+                            <div className="flex justify-end">
                               <CopyButton
                                 text={`curl -X POST ${webhookUrl} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Token token=${displayKey}" \\\n  -d '{\n    "event_action": "trigger",\n    "dedup_key": "test-${id.substring(0, 8)}-001",\n    "payload": {\n      "summary": "${service.name} Alert Test",\n      "source": "api-client",\n      "severity": "critical"\n    }\n  }'`}
-                                className="h-5 px-1.5 text-[10px]"
                               />
-                              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground transition-transform group-open:rotate-180" />
                             </div>
-                          </summary>
-                          <div className="border-t border-border/70 bg-zinc-950 p-2 text-zinc-200">
-                            <pre className="overflow-x-auto text-[10px] font-mono leading-relaxed select-all">
-                              <span className="text-purple-400">curl</span> -X POST {webhookUrl} \
-                              <br />
-                              &nbsp; -H{' '}
-                              <span className="text-blue-300">
-                                &quot;Content-Type: application/json&quot;
-                              </span>{' '}
-                              \<br />
-                              &nbsp; -H{' '}
-                              <span className="text-green-400">
-                                &quot;Authorization: Token token={displayKey.substring(0, 10)}
-                                ...&quot;
-                              </span>{' '}
-                              \<br />
-                              &nbsp; -d{' '}
-                              <span className="text-yellow-400">
-                                {`'{\n    "event_action": "trigger",\n    "dedup_key": "test-${id.substring(0, 8)}-001",\n    "payload": {\n      "summary": "${service.name} Alert Test",\n      "source": "api-client",\n      "severity": "critical"\n    }\n  }'`}
-                              </span>
+                            <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-foreground select-all">
+                              {`curl -X POST ${webhookUrl} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Token token=${displayKey.substring(0, 10)}..." \\\n  -d '{\n    "event_action": "trigger",\n    "dedup_key": "test-${id.substring(0, 8)}-001",\n    "payload": {\n      "summary": "${service.name} Alert Test",\n      "source": "api-client",\n      "severity": "critical"\n    }\n  }'`}
                             </pre>
                           </div>
                         </details>
                       </div>
                     ) : webhookUrl ? (
-                      <div className="space-y-2">
+                      <div className="space-y-3">
                         {URL_ONLY_INTEGRATION_TYPES.has(integration.type) ? (
-                          <div className="space-y-1">
-                            <div className="flex items-center justify-between">
-                              <Label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-                                Webhook Ingest URL
-                              </Label>
-                              <CopyButton text={webhookUrl} />
-                            </div>
-                            <Input
-                              readOnly
-                              value={webhookUrl}
-                              className="font-mono text-[11px] bg-muted/40 h-7 text-ellipsis"
-                            />
-                            <p className="text-[10.5px] text-muted-foreground leading-tight">
-                              This sender cannot add a header, so the URL carries the key. Treat the
-                              whole URL as a secret.
-                            </p>
-                          </div>
+                          <CredentialField
+                            id={`${integration.id}-url`}
+                            label="Webhook URL"
+                            value={webhookUrl}
+                            hint="This sender can't add a header, so the URL carries the key. Treat the whole URL as a secret."
+                          />
                         ) : (
                           <>
-                            <div className="space-y-1">
-                              <div className="flex items-center justify-between">
-                                <Label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-                                  Webhook Ingest URL (no key)
-                                </Label>
-                                <CopyButton text={keylessWebhookUrl ?? ''} />
-                              </div>
-                              <Input
-                                readOnly
-                                value={keylessWebhookUrl ?? ''}
-                                className="font-mono text-[11px] bg-muted/40 h-7 text-ellipsis"
-                              />
-                            </div>
-                            <div className="space-y-1">
-                              <div className="flex items-center justify-between">
-                                <Label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                                  <Key className="h-2.5 w-2.5" /> Key header (recommended)
-                                </Label>
-                                <CopyButton text={`${INTEGRATION_KEY_HEADER}: ${displayKey}`} />
-                              </div>
-                              <Input
-                                readOnly
-                                value={`${INTEGRATION_KEY_HEADER}: ${displayKey}`}
-                                className="font-mono text-[11px] bg-muted/40 h-7 text-ellipsis"
-                              />
-                              <p className="text-[10.5px] text-muted-foreground leading-tight">
-                                A header keeps the key out of proxy access logs and the
-                                sender&apos;s own history. <code>Authorization: Bearer</code> works
-                                too.
-                              </p>
-                            </div>
-                            <details className="group rounded-lg border border-border/70 bg-card overflow-hidden">
-                              <summary className="flex min-h-7 cursor-pointer list-none items-center justify-between gap-2 px-2.5 py-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/30 select-none [&::-webkit-details-marker]:hidden">
+                            <CredentialField
+                              id={`${integration.id}-url`}
+                              label="Webhook URL"
+                              value={keylessWebhookUrl ?? ''}
+                            />
+                            <CredentialField
+                              id={`${integration.id}-key-header`}
+                              label="Key header (recommended)"
+                              icon={<Key className="h-3.5 w-3.5" aria-hidden="true" />}
+                              value={`${INTEGRATION_KEY_HEADER}: ${displayKey}`}
+                              hint={
+                                <>
+                                  A header keeps the key out of proxy logs and the sender&apos;s
+                                  history. <code className="font-mono">Authorization: Bearer</code>{' '}
+                                  works too.
+                                </>
+                              }
+                            />
+                            <details className="group overflow-hidden rounded-md border border-border">
+                              <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 px-3 text-xs font-medium text-muted-foreground select-none hover:bg-muted/40 hover:text-foreground [&::-webkit-details-marker]:hidden">
                                 <span>Sender can only be given a URL?</span>
-                                <ChevronDown className="h-3.5 w-3.5 text-muted-foreground transition-transform group-open:rotate-180" />
-                              </summary>
-                              <div className="space-y-1 border-t border-border/70 p-2">
-                                <div className="flex items-center justify-between">
-                                  <Label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-                                    URL with key
-                                  </Label>
-                                  <CopyButton text={webhookUrl} />
-                                </div>
-                                <Input
-                                  readOnly
-                                  value={webhookUrl}
-                                  className="font-mono text-[11px] bg-muted/40 h-7 text-ellipsis"
+                                <ChevronDown
+                                  className="h-4 w-4 transition-transform group-open:rotate-180"
+                                  aria-hidden="true"
                                 />
-                                <p className="text-[10.5px] text-muted-foreground leading-tight">
-                                  The key then appears in proxy logs and the sender&apos;s history.
-                                  Treat the whole URL as a secret.
-                                </p>
+                              </summary>
+                              <div className="border-t border-border p-3">
+                                <CredentialField
+                                  id={`${integration.id}-url-with-key`}
+                                  label="URL with key"
+                                  value={webhookUrl}
+                                  hint="The key then appears in proxy logs and the sender's history. Treat the whole URL as a secret."
+                                />
                               </div>
                             </details>
                           </>
@@ -1188,7 +1126,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
 
                         {(!UNSIGNABLE_INTEGRATION_TYPES.has(integration.type) ||
                           integration.signatureSecret) && (
-                          <div className="pt-1.5 border-t border-dashed border-border/80">
+                          <div className="border-t border-border pt-3">
                             <IntegrationSecretControl
                               integrationId={integration.id}
                               serviceId={id}
@@ -1202,10 +1140,13 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                     ) : null}
                   </div>
                   {canManageResponsePolicy && (
-                    <details className="group border-t border-border/70 pt-2 text-xs">
-                      <summary className="cursor-pointer text-[11px] font-semibold text-muted-foreground hover:text-foreground flex items-center justify-between select-none">
+                    <details className="group border-t border-border pt-1 text-sm">
+                      <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between text-xs font-medium text-muted-foreground select-none hover:text-foreground [&::-webkit-details-marker]:hidden">
                         <span>Classification overrides</span>
-                        <ChevronDown className="h-3 w-3 text-muted-foreground transition-transform group-open:rotate-180" />
+                        <ChevronDown
+                          className="h-4 w-4 transition-transform group-open:rotate-180"
+                          aria-hidden="true"
+                        />
                       </summary>
                       <div className="mt-2">
                         {(() => {
@@ -1335,7 +1276,11 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
             />
           </>
         ) : (
-          <SettingsSection title="General" contentClassName="py-2">
+          <SettingsSection
+            title="General"
+            description="View only. The owning team's managers and admins can change these."
+            contentClassName="py-2"
+          >
             <dl className="divide-y divide-border text-sm">
               {[
                 ['Name', service.name],

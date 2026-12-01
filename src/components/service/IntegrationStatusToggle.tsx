@@ -11,6 +11,8 @@ interface IntegrationStatusToggleProps {
   serviceId: string;
   initialEnabled: boolean;
   canManage: boolean;
+  /** Used for the switch's accessible name, e.g. "Enable Datadog". */
+  integrationName?: string;
 }
 
 export default function IntegrationStatusToggle({
@@ -18,6 +20,7 @@ export default function IntegrationStatusToggle({
   serviceId,
   initialEnabled,
   canManage,
+  integrationName,
 }: IntegrationStatusToggleProps) {
   const [enabled, setEnabled] = useState(initialEnabled);
   const [loading, setLoading] = useState(false);
@@ -44,50 +47,19 @@ export default function IntegrationStatusToggle({
   };
 
   return (
-    <div className="flex items-center gap-2" onClick={e => e.stopPropagation()}>
-      {canManage ? (
-        <div className="flex items-center gap-2">
-          <Switch
-            checked={enabled}
-            onCheckedChange={handleToggle}
-            disabled={loading}
-            className="data-[state=checked]:bg-emerald-500 scale-75 origin-right"
-          />
-          <Badge
-            variant="outline"
-            className={`
-              text-[10px] px-2 py-0.5 h-5 font-medium border-0 transition-colors
-              ${
-                enabled
-                  ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300'
-                  : 'bg-ink-100 text-ink-500 ring-1 ring-ink-200'
-              }
-            `}
-          >
-            {enabled && (
-              <span className="relative flex h-1.5 w-1.5 mr-1.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
-              </span>
-            )}
-            {enabled ? 'Active' : 'Disabled'}
-          </Badge>
-        </div>
-      ) : (
-        <Badge
-          variant="outline"
-          className={`
-            text-[10px] px-2 py-0.5 h-5 font-medium border-0
-            ${
-              enabled
-                ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300'
-                : 'bg-ink-100 text-ink-600 ring-1 ring-ink-200'
-            }
-          `}
-        >
-          {enabled ? 'Active' : 'Disabled'}
-        </Badge>
+    <div className="flex items-center gap-2">
+      {canManage && (
+        <Switch
+          checked={enabled}
+          onCheckedChange={handleToggle}
+          disabled={loading}
+          aria-label={`Enable ${integrationName ?? 'integration'}`}
+          className="data-[state=checked]:bg-status-ok"
+        />
       )}
+      <Badge variant={enabled ? 'success' : 'secondary'} size="xs">
+        {enabled ? 'Active' : 'Disabled'}
+      </Badge>
     </div>
   );
 }

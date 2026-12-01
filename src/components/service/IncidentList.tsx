@@ -14,15 +14,7 @@ import ResolveIncidentModal, {
 } from '@/components/incident/ResolveIncidentModal';
 import { Badge } from '@/components/ui/shadcn/badge';
 import UserAvatar from '@/components/UserAvatar';
-import {
-  Clock,
-  CheckCircle2,
-  Users as UsersIcon,
-  MoreHorizontal,
-  Eye,
-  Circle,
-  Loader2,
-} from 'lucide-react';
+import { Clock, CheckCircle2, Users as UsersIcon, MoreHorizontal, Eye, Circle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/shadcn/button';
 import CreateIncidentButton from '@/components/incident/CreateIncidentButton';
@@ -85,30 +77,15 @@ type IncidentListProps = {
 function getStatusAccentBar(status: IncidentStatus): string {
   switch (status) {
     case 'OPEN':
-      return 'bg-rose-500';
+      return 'bg-status-critical';
     case 'ACKNOWLEDGED':
-      return 'bg-blue-600';
+      return 'bg-status-elevated';
     case 'RESOLVED':
-      return 'bg-emerald-500';
+      return 'bg-status-ok';
     case 'SNOOZED':
     case 'SUPPRESSED':
     default:
-      return 'bg-slate-400';
-  }
-}
-
-function getStatusHoverBorder(status: IncidentStatus): string {
-  switch (status) {
-    case 'OPEN':
-      return 'hover:border-rose-300/80 dark:hover:border-rose-800/60';
-    case 'ACKNOWLEDGED':
-      return 'hover:border-blue-300/80 dark:hover:border-blue-800/60';
-    case 'RESOLVED':
-      return 'hover:border-emerald-300/80 dark:hover:border-emerald-800/60';
-    case 'SNOOZED':
-    case 'SUPPRESSED':
-    default:
-      return 'hover:border-slate-300/80 dark:hover:border-zinc-700/60';
+      return 'bg-muted-foreground/40';
   }
 }
 
@@ -119,12 +96,8 @@ function UrgencyBadge({ urgency }: { urgency: string }) {
   const variant =
     normalized === 'HIGH' ? 'danger' : normalized === 'MEDIUM' ? 'warning' : 'neutral';
   return (
-    <Badge
-      variant={variant}
-      size="xs"
-      className="uppercase font-semibold tracking-wider text-[10px]"
-      title={`Urgency: ${normalized}`}
-    >
+    <Badge variant={variant} size="xs" title={`Urgency: ${normalized}`}>
+      <span className="sr-only">Urgency </span>
       {normalized === 'HIGH' ? 'High' : normalized === 'MEDIUM' ? 'Med' : 'Low'}
     </Badge>
   );
@@ -135,7 +108,6 @@ function IncidentList({ incidents, serviceId, serviceName }: IncidentListProps) 
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [resolvingIncident, setResolvingIncident] = useState<ResolvingIncidentData | null>(null);
-  const [navigatingId, setNavigatingId] = useState<string | null>(null);
 
   const handleStatusChange = (incidentId: string, newStatus: IncidentStatus) => {
     if (newStatus === 'RESOLVED') {
@@ -164,12 +136,12 @@ function IncidentList({ incidents, serviceId, serviceName }: IncidentListProps) 
 
   if (incidents.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 px-4 text-center rounded-2xl border border-border bg-card text-card-foreground shadow-2xs">
-        <div className="bg-muted/60 p-4 rounded-full mb-4 ring-1 ring-border">
-          <CheckCircle2 className="h-8 w-8 text-emerald-500" />
+      <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-card px-4 py-16 text-center text-card-foreground">
+        <div className="mb-4 rounded-full bg-muted/60 p-4 ring-1 ring-border">
+          <CheckCircle2 className="h-8 w-8 text-status-ok" aria-hidden="true" />
         </div>
         <h3 className="text-sm font-semibold text-foreground mb-1">No incidents recorded</h3>
-        <p className="text-xs text-muted-foreground max-w-sm mb-6">
+        <p className="mb-6 max-w-sm text-sm text-muted-foreground">
           This service is running smoothly with no recorded incidents.
         </p>
         <CreateIncidentButton serviceId={serviceId} />
@@ -179,75 +151,35 @@ function IncidentList({ incidents, serviceId, serviceName }: IncidentListProps) 
 
   return (
     <>
-      <div className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-3" aria-label="Incidents">
         {incidents.map(incident => {
           const incidentStatus = incident.status;
 
           return (
-            <div
+            <li
               key={incident.id}
-              aria-label={`Incident: ${incident.title}`}
-              className={cn(
-                'group relative rounded-2xl border bg-card text-card-foreground transition-all duration-150 overflow-hidden',
-                'hover:shadow-md hover:-translate-y-px',
-                'focus-within:ring-2 focus-within:ring-primary/20',
-                'border-border',
-                getStatusHoverBorder(incidentStatus),
-                navigatingId === incident.id && 'opacity-70 pointer-events-none'
-              )}
-              onClick={e => {
-                const target = e.target as HTMLElement;
-                if (target.closest('[data-no-row-nav="true"]')) return;
-                setNavigatingId(incident.id);
-                startTransition(() => {
-                  router.push(`/incidents/${incident.id}`);
-                });
-              }}
-              role="button"
-              tabIndex={0}
-              onKeyDown={e => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setNavigatingId(incident.id);
-                  startTransition(() => {
-                    router.push(`/incidents/${incident.id}`);
-                  });
-                }
-              }}
+              className="group relative overflow-hidden rounded-xl border border-border bg-card text-card-foreground transition-colors hover:border-primary/40 focus-within:ring-2 focus-within:ring-ring"
             >
-              {/* Left status indicator pill */}
               <div
+                aria-hidden="true"
                 className={cn(
-                  'absolute left-0 top-3 bottom-3 w-1 rounded-r-full transition-all duration-200',
-                  getStatusAccentBar(incidentStatus),
-                  'opacity-80 group-hover:opacity-100 group-hover:w-1.25'
+                  'absolute bottom-3 left-0 top-3 w-1 rounded-r-full',
+                  getStatusAccentBar(incidentStatus)
                 )}
               />
 
-              {/* Loading overlay */}
-              {navigatingId === incident.id && (
-                <div className="absolute inset-0 z-10 flex items-center justify-center bg-card/70 backdrop-blur-[1px] rounded-2xl">
-                  <div className="flex items-center gap-2 px-4 py-2 bg-primary/10 rounded-full border border-primary/20 shadow-xs">
-                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                    <span className="text-sm font-medium text-primary">Opening...</span>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 pl-4 pr-3.5 py-3.5 md:py-4">
-                {/* Main incident info */}
+              <div className="flex flex-col gap-3 py-3.5 pl-4 pr-3.5 sm:flex-row sm:items-center md:py-4">
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
+                    {/* The title link stretches over the whole card; actions sit above it (z-10). */}
                     <Link
                       href={`/incidents/${incident.id}`}
-                      data-no-row-nav="true"
-                      onClick={e => e.stopPropagation()}
-                      className="font-bold text-sm md:text-base text-foreground leading-snug group-hover:text-primary transition-colors truncate block max-w-full"
+                      className="block max-w-full truncate text-sm font-bold leading-snug text-foreground transition-colors after:absolute after:inset-0 after:content-[''] group-hover:text-primary focus-visible:outline-none md:text-base"
                     >
                       {incident.title}
                     </Link>
 
-                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                       <StatusBadge status={incidentStatus} size="sm" showDot />
                       <PriorityBadge priority={incident.priority} size="sm" />
                       <UrgencyBadge urgency={incident.urgency} />
@@ -262,38 +194,26 @@ function IncidentList({ incidents, serviceId, serviceName }: IncidentListProps) 
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-muted-foreground/80">
-                        #{incident.id.slice(-5).toUpperCase()}
-                      </span>
-
-                      <span className="opacity-40">&middot;</span>
-
-                      <span
-                        className="cursor-help transition-colors hover:text-foreground underline decoration-dotted decoration-muted-foreground/40 underline-offset-2 flex items-center gap-1.5"
-                        title={formatDateTime(incident.createdAt, userTimeZone, {
-                          format: 'datetime',
-                          includeTimeZone: true,
-                        })}
-                      >
-                        <Clock className="h-3 w-3 opacity-70" />
-                        <span>
-                          {formatDistanceToNow(new Date(incident.createdAt), userTimeZone)}
-                        </span>
-                      </span>
-                    </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <span className="font-mono">#{incident.id.slice(-5).toUpperCase()}</span>
+                    <span aria-hidden="true">&middot;</span>
+                    <time
+                      dateTime={new Date(incident.createdAt).toISOString()}
+                      title={formatDateTime(incident.createdAt, userTimeZone, {
+                        format: 'datetime',
+                        includeTimeZone: true,
+                      })}
+                      className="flex items-center gap-1.5"
+                    >
+                      <Clock className="h-3 w-3" aria-hidden="true" />
+                      {formatDistanceToNow(new Date(incident.createdAt), userTimeZone)}
+                    </time>
                   </div>
                 </div>
 
-                {/* Right-hand side controls */}
-                <div
-                  className="flex items-center gap-2 shrink-0 sm:self-center"
-                  data-no-row-nav="true"
-                >
-                  {/* Assignee / Team / Unassigned */}
+                <div className="relative z-10 flex shrink-0 flex-wrap items-center gap-2 sm:self-center">
                   {incident.assignee ? (
-                    <div className="flex items-center gap-1.5 rounded-full bg-muted/40 border border-border/70 py-0.5 pl-0.5 pr-2 text-2xs text-foreground font-medium">
+                    <div className="flex items-center gap-1.5 rounded-full border border-border bg-muted/40 py-0.5 pl-0.5 pr-2 text-xs font-medium text-foreground">
                       <UserAvatar
                         userId={incident.assignee.id || incident.assignee.name}
                         avatarUrl={incident.assignee.avatarUrl}
@@ -305,16 +225,13 @@ function IncidentList({ incidents, serviceId, serviceName }: IncidentListProps) 
                       <span className="max-w-[100px] truncate">{incident.assignee.name}</span>
                     </div>
                   ) : incident.team ? (
-                    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-indigo-50/50 dark:bg-indigo-950/30 border border-indigo-200/50 dark:border-indigo-800/40 text-[11px] text-indigo-700 dark:text-indigo-300 font-medium">
-                      <div className="h-3.5 w-3.5 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                        <UsersIcon className="h-2 w-2" />
-                      </div>
+                    <div className="flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2 py-0.5 text-xs font-medium text-foreground">
+                      <UsersIcon className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+                      <span className="sr-only">Team </span>
                       <span className="max-w-[100px] truncate">{incident.team.name}</span>
                     </div>
                   ) : (
-                    <span className="text-[11px] text-muted-foreground/60 italic px-1">
-                      Unassigned
-                    </span>
+                    <span className="px-1 text-xs text-muted-foreground">Unassigned</span>
                   )}
 
                   {/* Quick Triage Actions */}
@@ -322,18 +239,13 @@ function IncidentList({ incidents, serviceId, serviceName }: IncidentListProps) 
                     <Button
                       size="sm"
                       variant="outline"
-                      data-no-row-nav="true"
                       data-testid="quick-ack-btn"
                       aria-label={`Acknowledge incident ${incident.title}`}
-                      onClick={e => {
-                        e.stopPropagation();
-                        handleStatusChange(incident.id, 'ACKNOWLEDGED');
-                      }}
+                      onClick={() => handleStatusChange(incident.id, 'ACKNOWLEDGED')}
                       disabled={isPending}
-                      className="inline-flex h-7 px-2.5 text-xs font-semibold gap-1 border-blue-500/40 text-blue-700 hover:bg-blue-500/10 dark:text-blue-300 cursor-pointer shadow-2xs shrink-0"
-                      title="Acknowledge Incident"
+                      className="h-10 shrink-0 gap-1 px-2.5 text-xs sm:h-8"
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Ack</span>
                     </Button>
                   )}
@@ -342,11 +254,9 @@ function IncidentList({ incidents, serviceId, serviceName }: IncidentListProps) 
                     <Button
                       size="sm"
                       variant="outline"
-                      data-no-row-nav="true"
                       data-testid="quick-resolve-btn"
                       aria-label={`Resolve incident ${incident.title}`}
-                      onClick={e => {
-                        e.stopPropagation();
+                      onClick={() => {
                         setResolvingIncident({
                           id: incident.id,
                           title: incident.title,
@@ -354,84 +264,76 @@ function IncidentList({ incidents, serviceId, serviceName }: IncidentListProps) 
                         });
                       }}
                       disabled={isPending}
-                      className="inline-flex h-7 px-2.5 text-xs font-semibold gap-1 border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300 cursor-pointer shadow-2xs shrink-0"
-                      title="Resolve Incident"
+                      className="h-10 shrink-0 gap-1 px-2.5 text-xs sm:h-8"
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Resolve</span>
                     </Button>
                   )}
 
-                  {/* Dropdown Menu */}
-                  <div data-no-row-nav="true" className="shrink-0">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-7.5 w-7.5 p-0 rounded-lg hover:bg-accent text-muted-foreground hover:text-foreground border border-border/60 transition-colors"
-                          onClick={e => e.stopPropagation()}
-                          aria-label="Incident actions"
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-10 w-10 shrink-0 rounded-lg border border-border p-0 text-muted-foreground hover:text-foreground sm:h-8 sm:w-8"
+                        aria-label={`Actions for incident ${incident.title}`}
+                      >
+                        <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem asChild>
+                        <Link
+                          href={`/incidents/${incident.id}`}
+                          className="flex cursor-pointer items-center gap-2"
                         >
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem asChild>
-                          <Link
-                            href={`/incidents/${incident.id}`}
-                            onClick={e => e.stopPropagation()}
-                            className="flex items-center gap-2 cursor-pointer"
-                          >
-                            <Eye />
-                            View details
-                          </Link>
+                          <Eye />
+                          View details
+                        </Link>
+                      </DropdownMenuItem>
+
+                      <DropdownMenuSeparator />
+
+                      {incident.status !== 'RESOLVED' && (
+                        <DropdownMenuItem
+                          onSelect={e => {
+                            e.preventDefault();
+                            setResolvingIncident({
+                              id: incident.id,
+                              title: incident.title,
+                              service: serviceName ? { name: serviceName } : null,
+                            });
+                          }}
+                        >
+                          <CheckCircle2 />
+                          Resolve
                         </DropdownMenuItem>
+                      )}
 
-                        <DropdownMenuSeparator />
+                      {incident.status !== 'ACKNOWLEDGED' && incident.status !== 'RESOLVED' && (
+                        <DropdownMenuItem
+                          onSelect={() => handleStatusChange(incident.id, 'ACKNOWLEDGED')}
+                        >
+                          <CheckCircle2 />
+                          Acknowledge
+                        </DropdownMenuItem>
+                      )}
 
-                        {incident.status !== 'RESOLVED' && (
-                          <DropdownMenuItem
-                            onSelect={e => {
-                              e.preventDefault();
-                              setResolvingIncident({
-                                id: incident.id,
-                                title: incident.title,
-                                service: serviceName ? { name: serviceName } : null,
-                              });
-                            }}
-                          >
-                            <CheckCircle2 />
-                            Resolve
-                          </DropdownMenuItem>
-                        )}
-
-                        {incident.status !== 'ACKNOWLEDGED' && incident.status !== 'RESOLVED' && (
-                          <DropdownMenuItem
-                            onSelect={() => handleStatusChange(incident.id, 'ACKNOWLEDGED')}
-                          >
-                            <CheckCircle2 />
-                            Acknowledge
-                          </DropdownMenuItem>
-                        )}
-
-                        {incident.status === 'ACKNOWLEDGED' && (
-                          <DropdownMenuItem
-                            onSelect={() => handleStatusChange(incident.id, 'OPEN')}
-                          >
-                            <Circle />
-                            Unacknowledge
-                          </DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
+                      {incident.status === 'ACKNOWLEDGED' && (
+                        <DropdownMenuItem onSelect={() => handleStatusChange(incident.id, 'OPEN')}>
+                          <Circle />
+                          Unacknowledge
+                        </DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </div>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
 
       {/* Centralized Resolve Incident Modal */}
       <ResolveIncidentModal

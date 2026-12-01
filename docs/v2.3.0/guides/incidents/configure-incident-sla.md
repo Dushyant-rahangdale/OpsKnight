@@ -5,7 +5,11 @@ description: Design, configure, simulate, and safely roll out acknowledgement an
 type: how-to
 product_area: incidents
 audience: [administrator, operator]
-reader: { status: READER_COMPLETE, task: Configure and verify incident classification and SLA policy from alert severity through breach behavior. }
+reader:
+  {
+    status: READER_COMPLETE,
+    task: Configure and verify incident classification and SLA policy from alert severity through breach behavior.,
+  }
 verification:
   level: source
   verified_at: 2026-10-02
@@ -69,13 +73,13 @@ cover **Incident SLA**, **Alert Classification**, and **Support Hours & Coverage
 
 Priority describes business impact and selects an SLA contract:
 
-| Priority | Product meaning | Example policy use—not a shipped default |
-| --- | --- | --- |
-| `P1` Crisis | Critical business impact requiring immediate response | Complete outage, safety/security crisis, or widespread customer failure |
-| `P2` High | Major impact requiring rapid coordinated response | Major degradation with no acceptable workaround |
-| `P3` Medium | Material impact handled through the normal response path | Partial degradation or important non-critical failure |
-| `P4` Low | Limited impact with a lower response obligation | Minor defect or contained operational issue |
-| `P5` Informational | Minimal impact tracked for visibility/follow-up | Informational event or low-risk follow-up |
+| Priority           | Product meaning                                          | Example policy use—not a shipped default                                |
+| ------------------ | -------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `P1` Crisis        | Critical business impact requiring immediate response    | Complete outage, safety/security crisis, or widespread customer failure |
+| `P2` High          | Major impact requiring rapid coordinated response        | Major degradation with no acceptable workaround                         |
+| `P3` Medium        | Material impact handled through the normal response path | Partial degradation or important non-critical failure                   |
+| `P4` Low           | Limited impact with a lower response obligation          | Minor defect or contained operational issue                             |
+| `P5` Informational | Minimal impact tracked for visibility/follow-up          | Informational event or low-risk follow-up                               |
 
 The examples help policy design; they do not configure values automatically.
 Define objective values that your staffing model can actually meet. An ACK target
@@ -114,12 +118,12 @@ an SLA priority and a notification urgency.
 
 ### Choose the priority mode
 
-| Mode | Result |
-| --- | --- |
-| A specific `P1`–`P5` value | `SET`: assign that priority when the row applies. |
-| **Use urgency fallback** | `FALLBACK`: derive priority from the resolved urgency for this row. |
-| **No automatic priority** | `CLEAR`: deliberately leave priority empty and block the general fallback. |
-| **Inherit workspace** | `INHERIT`: on a scoped service/integration rule, continue to the parent rule. |
+| Mode                       | Result                                                                        |
+| -------------------------- | ----------------------------------------------------------------------------- |
+| A specific `P1`–`P5` value | `SET`: assign that priority when the row applies.                             |
+| **Use urgency fallback**   | `FALLBACK`: derive priority from the resolved urgency for this row.           |
+| **No automatic priority**  | `CLEAR`: deliberately leave priority empty and block the general fallback.    |
+| **Inherit workspace**      | `INHERIT`: on a scoped service/integration rule, continue to the parent rule. |
 
 When urgency fallback is used, the implemented mapping is `HIGH → P1`,
 `MEDIUM → P3`, and `LOW → P5`. It never produces `P2` or `P4`; assign those
@@ -127,11 +131,11 @@ explicitly when required.
 
 ### Choose the urgency mode
 
-| Mode | Result |
-| --- | --- |
-| `HIGH`, `MEDIUM`, or `LOW` | `SET`: assign that notification urgency. |
-| **Severity default** | `DEFAULT`: critical→HIGH, error→MEDIUM, warning→MEDIUM, info→LOW. |
-| **Inherit workspace** | `INHERIT`: on a scoped rule, continue to the parent urgency rule. |
+| Mode                       | Result                                                            |
+| -------------------------- | ----------------------------------------------------------------- |
+| `HIGH`, `MEDIUM`, or `LOW` | `SET`: assign that notification urgency.                          |
+| **Severity default**       | `DEFAULT`: critical→HIGH, error→MEDIUM, warning→MEDIUM, info→LOW. |
+| **Inherit workspace**      | `INHERIT`: on a scoped rule, continue to the parent urgency rule. |
 
 ### Choose the general fallback
 
@@ -197,7 +201,7 @@ incident-lifetime deadline by accumulated pause time.
 
 ## Simulate the effective policy
 
-Use **Support & Schedules → Effective Policy Simulation** before sending a test:
+Use **Support & Schedules → Policy simulation** before sending a test:
 
 1. Select the target service.
 2. Select an eligible **Integration Override**, or leave **No integration
@@ -219,15 +223,15 @@ At incident creation, OpsKnight classifies the signal, selects the service or
 workspace priority rule (or base targets), and freezes the result. Both phases
 breach only when elapsed SLA time is strictly greater than the target.
 
-| Incident outcome | ACK result | Resolution result |
-| --- | --- | --- |
-| Acknowledged within target, resolved within target | Met | Met |
-| Acknowledged after ACK target | Breached | Determined independently at resolution |
-| Source recovers before ACK deadline | Not required | Determined by the resolution clock |
-| Source recovers after ACK deadline without ACK | Breached | Determined by the resolution clock |
-| Manually resolved without ACK | Breached | Determined by the resolution clock |
-| Snoozed or suppressed | Clock is paused while the canonical pause is open | Lifetime deadline shifts by accumulated pause time |
-| Reopened | First-ACK historical capture is preserved | Resolution continues from the original creation epoch, including pauses |
+| Incident outcome                                   | ACK result                                        | Resolution result                                                       |
+| -------------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------- |
+| Acknowledged within target, resolved within target | Met                                               | Met                                                                     |
+| Acknowledged after ACK target                      | Breached                                          | Determined independently at resolution                                  |
+| Source recovers before ACK deadline                | Not required                                      | Determined by the resolution clock                                      |
+| Source recovers after ACK deadline without ACK     | Breached                                          | Determined by the resolution clock                                      |
+| Manually resolved without ACK                      | Breached                                          | Determined by the resolution clock                                      |
+| Snoozed or suppressed                              | Clock is paused while the canonical pause is open | Lifetime deadline shifts by accumulated pause time                      |
+| Reopened                                           | First-ACK historical capture is preserved         | Resolution continues from the original creation epoch, including pauses |
 
 Unacknowledging or reopening does not erase first-ACK historical truth. Do not
 recompute old compliance from the current policy.

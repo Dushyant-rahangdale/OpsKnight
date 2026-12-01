@@ -42,7 +42,8 @@ that selects the service default cannot repair a broken escalation policy.
 
 ## 1. Prepare the workspace
 
-1. Open **Services**, select the service, and open **Automation**.
+1. Open **Services**, select the service, and open **Runbooks & automation →
+   Automation rules**.
 2. Inspect **Overview** for the current mode, published version, health, and
    configuration problems.
 3. Have an administrator enable **Enable service automation globally** in system

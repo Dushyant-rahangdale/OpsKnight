@@ -23,7 +23,6 @@ import {
   Zap,
 } from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
-import { Badge } from '@/components/ui/shadcn/badge';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import {
@@ -102,6 +101,11 @@ export type ServiceRunbookAgentPool = {
 };
 
 type ModeFilter = 'ALL' | 'AUTOMATIC' | 'MANUAL' | 'SUGGESTED';
+
+const filterPillClass =
+  'inline-flex min-h-10 items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-7';
+const filterPillActiveClass =
+  'border-foreground bg-foreground text-background hover:bg-foreground/90 hover:text-background';
 
 export default function ServiceRunbooks({
   serviceId,
@@ -184,38 +188,33 @@ export default function ServiceRunbooks({
 
   const stats = [
     {
-      label: 'Attached Rules',
+      label: 'Attached rules',
       value: bindings.length,
       icon: Workflow,
-      color: 'text-primary bg-primary/10 border-primary/20',
       hint: pagination ? 'This page' : 'Active rules',
     },
     {
       label: 'Automatic',
       value: countMode('AUTOMATIC'),
       icon: Zap,
-      color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
       hint: 'Runs on trigger',
     },
     {
       label: 'Suggested',
       value: countMode('SUGGESTED'),
       icon: Sparkles,
-      color: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20',
       hint: 'Incident triage',
     },
     {
       label: 'Manual',
       value: countMode('MANUAL'),
       icon: Hand,
-      color: 'text-sky-600 dark:text-sky-400 bg-sky-500/10 border-sky-500/20',
       hint: 'On-demand run',
     },
     {
       label: 'Executions',
       value: totalExecutions,
       icon: Activity,
-      color: 'text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 border-indigo-500/20',
       hint: 'Fleet runs',
     },
   ];
@@ -270,13 +269,10 @@ export default function ServiceRunbooks({
       {loadErrors.length > 0 && (
         <div
           role="alert"
-          className="flex flex-wrap items-start justify-between gap-3 rounded-xl bg-amber-500/10 p-3.5 text-xs text-amber-900 dark:text-amber-100 ring-1 ring-inset ring-amber-500/30"
+          className="flex flex-wrap items-start justify-between gap-3 rounded-xl bg-status-elevated/10 p-3.5 text-sm text-foreground ring-1 ring-inset ring-status-elevated/40"
         >
           <div className="flex min-w-0 items-start gap-2.5">
-            <AlertCircle
-              className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
-              aria-hidden
-            />
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-status-elevated" aria-hidden />
             <div className="space-y-0.5">
               {loadErrors.includes('agents') && (
                 <p className="font-semibold">
@@ -298,7 +294,7 @@ export default function ServiceRunbooks({
             type="button"
             variant="outline"
             size="sm"
-            className="h-7 text-xs gap-1"
+            className="h-10 gap-1 text-xs sm:h-8"
             onClick={() => window.location.reload()}
           >
             <RefreshCw className="h-3 w-3" aria-hidden />
@@ -310,7 +306,7 @@ export default function ServiceRunbooks({
       {/* Top Header Section */}
       <header className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-2.5 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-primary/25 shadow-2xs">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <Workflow className="h-4 w-4" aria-hidden />
           </div>
           <div className="min-w-0">
@@ -322,13 +318,8 @@ export default function ServiceRunbooks({
         </div>
 
         {/* Proper Matching Action Buttons */}
-        <div className="flex shrink-0 items-center gap-2 self-start sm:self-center">
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="h-8 px-3 gap-1.5 rounded-lg border border-border/80 bg-background hover:bg-accent/60 text-foreground font-semibold text-xs shadow-2xs transition-all inline-flex items-center justify-center"
-          >
+        <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-center">
+          <Button asChild variant="outline" size="sm" className="h-10 gap-1.5 px-3 text-xs sm:h-8">
             <Link href="/runbooks">
               <BookOpen className="h-3.5 w-3.5 text-primary" aria-hidden />
               <span>Catalog</span>
@@ -354,17 +345,15 @@ export default function ServiceRunbooks({
             return (
               <div
                 key={stat.label}
-                className="group relative overflow-hidden rounded-xl border border-border/80 bg-card/70 backdrop-blur-xs p-2.5 sm:p-3 shadow-2xs hover:shadow-2xs hover:border-border transition-all duration-150"
+                className="rounded-xl border border-border bg-card p-2.5 sm:p-3"
               >
                 <div className="flex items-center justify-between gap-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground truncate">
+                  <span className="truncate text-xs font-medium text-muted-foreground">
                     {stat.label}
                   </span>
                   <span
-                    className={cn(
-                      'flex h-5.5 w-5.5 items-center justify-center rounded-md border shadow-2xs shrink-0',
-                      stat.color
-                    )}
+                    className="flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground"
+                    aria-hidden
                   >
                     <Icon className="h-3 w-3" aria-hidden />
                   </span>
@@ -372,9 +361,7 @@ export default function ServiceRunbooks({
                 <div className="mt-1 text-base sm:text-lg font-bold tracking-tight text-foreground tabular-nums">
                   {stat.value}
                 </div>
-                <div className="mt-0.5 text-[10px] text-muted-foreground/80 truncate">
-                  {stat.hint}
-                </div>
+                <div className="mt-0.5 truncate text-xs text-muted-foreground">{stat.hint}</div>
               </div>
             );
           })}
@@ -388,13 +375,13 @@ export default function ServiceRunbooks({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary shrink-0">
-                  <Filter className="h-3.5 w-3.5" />
+                  <Filter className="h-3.5 w-3.5" aria-hidden />
                 </div>
                 <div>
                   <CardTitle className="text-xs sm:text-sm font-bold text-foreground">
-                    Filter Rules
+                    Filter rules
                   </CardTitle>
-                  <CardDescription className="text-[11px] text-muted-foreground mt-0.5">
+                  <CardDescription className="mt-0.5 text-xs text-muted-foreground">
                     Filter by execution mode, lifecycle status, or keyword
                   </CardDescription>
                 </div>
@@ -403,14 +390,14 @@ export default function ServiceRunbooks({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/60 cursor-pointer"
+                  className="h-10 cursor-pointer px-2 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground sm:h-7"
                   onClick={() => {
                     setSearchQuery('');
                     setModeFilter('ALL');
                     router.push(`/services/${serviceId}?tab=runbooks`);
                   }}
                 >
-                  <X className="mr-1 h-3 w-3" /> Clear filters
+                  <X className="mr-1 h-3 w-3" aria-hidden /> Clear filters
                 </Button>
               )}
             </div>
@@ -419,91 +406,48 @@ export default function ServiceRunbooks({
           <CardContent className="space-y-2.5 pt-0 px-3.5 sm:px-4 pb-3">
             {/* Quick Mode Filter Pills */}
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              <Badge
-                variant={modeFilter === 'ALL' && !archived ? 'default' : 'outline'}
-                size="sm"
-                className={cn(
-                  'cursor-pointer transition-colors shadow-2xs font-semibold py-1 px-2.5 text-xs',
-                  modeFilter === 'ALL' && !archived
-                    ? 'bg-primary text-primary-foreground border-primary hover:bg-primary/90'
-                    : 'bg-card border-border/80 text-muted-foreground hover:text-foreground hover:bg-muted/50'
-                )}
-                onClick={() => {
-                  setModeFilter('ALL');
-                  if (archived)
-                    router.push(`/services/${serviceId}?tab=runbooks&rulesState=active`);
-                }}
-              >
-                All rules ({bindings.length})
-              </Badge>
-              <Badge
-                variant={modeFilter === 'AUTOMATIC' && !archived ? 'success' : 'outline'}
-                size="sm"
-                className={cn(
-                  'cursor-pointer transition-colors shadow-2xs font-semibold py-1 px-2.5 text-xs',
-                  modeFilter === 'AUTOMATIC' && !archived
-                    ? 'bg-emerald-600 text-white border-emerald-600 dark:bg-emerald-500 hover:bg-emerald-700'
-                    : 'bg-card border-border/80 text-muted-foreground hover:text-emerald-700 dark:hover:text-emerald-300 hover:bg-emerald-500/10'
-                )}
-                onClick={() => {
-                  setModeFilter(modeFilter === 'AUTOMATIC' ? 'ALL' : 'AUTOMATIC');
-                  if (archived)
-                    router.push(`/services/${serviceId}?tab=runbooks&rulesState=active`);
-                }}
-              >
-                <Zap className="mr-1 h-3 w-3" /> Automatic ({countMode('AUTOMATIC')})
-              </Badge>
-              <Badge
-                variant={modeFilter === 'SUGGESTED' && !archived ? 'warning' : 'outline'}
-                size="sm"
-                className={cn(
-                  'cursor-pointer transition-colors shadow-2xs font-semibold py-1 px-2.5 text-xs',
-                  modeFilter === 'SUGGESTED' && !archived
-                    ? 'bg-amber-600 text-white border-amber-600 dark:bg-amber-500 hover:bg-amber-700'
-                    : 'bg-card border-border/80 text-muted-foreground hover:text-amber-700 dark:hover:text-amber-300 hover:bg-amber-500/10'
-                )}
-                onClick={() => {
-                  setModeFilter(modeFilter === 'SUGGESTED' ? 'ALL' : 'SUGGESTED');
-                  if (archived)
-                    router.push(`/services/${serviceId}?tab=runbooks&rulesState=active`);
-                }}
-              >
-                <Sparkles className="mr-1 h-3 w-3" /> Suggested ({countMode('SUGGESTED')})
-              </Badge>
-              <Badge
-                variant={modeFilter === 'MANUAL' && !archived ? 'info' : 'outline'}
-                size="sm"
-                className={cn(
-                  'cursor-pointer transition-colors shadow-2xs font-semibold py-1 px-2.5 text-xs',
-                  modeFilter === 'MANUAL' && !archived
-                    ? 'bg-sky-600 text-white border-sky-600 dark:bg-sky-500 hover:bg-sky-700'
-                    : 'bg-card border-border/80 text-muted-foreground hover:text-sky-700 dark:hover:text-sky-300 hover:bg-sky-500/10'
-                )}
-                onClick={() => {
-                  setModeFilter(modeFilter === 'MANUAL' ? 'ALL' : 'MANUAL');
-                  if (archived)
-                    router.push(`/services/${serviceId}?tab=runbooks&rulesState=active`);
-                }}
-              >
-                <Hand className="mr-1 h-3 w-3" /> Manual ({countMode('MANUAL')})
-              </Badge>
-              <Badge
-                variant={archived ? 'secondary' : 'outline'}
-                size="sm"
-                className={cn(
-                  'cursor-pointer transition-colors shadow-2xs font-semibold py-1 px-2.5 text-xs',
-                  archived
-                    ? 'bg-slate-700 text-white border-slate-700 hover:bg-slate-800'
-                    : 'bg-card border-border/80 text-muted-foreground hover:text-foreground hover:bg-muted/50'
-                )}
+              {(
+                [
+                  { mode: 'ALL', label: `All rules (${bindings.length})`, icon: null },
+                  { mode: 'AUTOMATIC', label: `Automatic (${countMode('AUTOMATIC')})`, icon: Zap },
+                  {
+                    mode: 'SUGGESTED',
+                    label: `Suggested (${countMode('SUGGESTED')})`,
+                    icon: Sparkles,
+                  },
+                  { mode: 'MANUAL', label: `Manual (${countMode('MANUAL')})`, icon: Hand },
+                ] as const
+              ).map(({ mode, label, icon: Icon }) => {
+                const active = modeFilter === mode && !archived;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={active}
+                    className={cn(filterPillClass, active && filterPillActiveClass)}
+                    onClick={() => {
+                      setModeFilter(mode === 'ALL' || modeFilter === mode ? 'ALL' : mode);
+                      if (archived)
+                        router.push(`/services/${serviceId}?tab=runbooks&rulesState=active`);
+                    }}
+                  >
+                    {Icon && <Icon className="h-3 w-3" aria-hidden />}
+                    {label}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                aria-pressed={archived}
+                className={cn(filterPillClass, archived && filterPillActiveClass)}
                 onClick={() => {
                   router.push(
                     `/services/${serviceId}?tab=runbooks&rulesState=${archived ? 'active' : 'archived'}`
                   );
                 }}
               >
-                <Archive className="mr-1 h-3 w-3" /> Archived
-              </Badge>
+                <Archive className="h-3 w-3" aria-hidden /> Archived
+              </button>
             </div>
 
             {/* Grid Layout Inputs Row matching LibraryFilterBar */}
@@ -531,7 +475,7 @@ export default function ServiceRunbooks({
               >
                 <Label
                   htmlFor={`${ids}-search`}
-                  className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1"
+                  className="flex items-center gap-1 text-xs font-medium text-muted-foreground"
                 >
                   <Search className="h-3 w-3" /> Search
                 </Label>
@@ -544,16 +488,16 @@ export default function ServiceRunbooks({
                     placeholder="Search rules by name, runbook, or target agent…"
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}
-                    className="h-9 rounded-xl pl-9 pr-8 text-xs font-medium w-full bg-background/80 shadow-2xs"
+                    className="h-10 w-full rounded-lg bg-background pl-9 pr-9 text-sm sm:h-9"
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       aria-label="Clear search"
                       onClick={() => setSearchQuery('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 rounded-full transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                      className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center text-muted-foreground hover:text-foreground rounded-full transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                     >
-                      <X className="h-3.5 w-3.5" />
+                      <X className="h-3.5 w-3.5" aria-hidden />
                     </button>
                   )}
                 </div>
@@ -568,7 +512,7 @@ export default function ServiceRunbooks({
               >
                 <Label
                   htmlFor={`${ids}-state`}
-                  className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1"
+                  className="flex items-center gap-1 text-xs font-medium text-muted-foreground"
                 >
                   <Activity className="h-3 w-3" /> Lifecycle
                 </Label>
@@ -614,7 +558,7 @@ export default function ServiceRunbooks({
               {/* Scope Parameters Toggle Button */}
               {canManage && (
                 <div className="space-y-1 sm:col-span-2 lg:col-span-2">
-                  <Label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                  <Label className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
                     <SlidersHorizontal className="h-3 w-3" /> Scope
                   </Label>
                   <Button
@@ -656,7 +600,7 @@ export default function ServiceRunbooks({
                 <div className="sm:col-span-5 space-y-1">
                   <Label
                     htmlFor={`${ids}-catalog`}
-                    className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider flex items-center gap-1"
+                    className="flex items-center gap-1 text-xs font-medium text-muted-foreground"
                   >
                     <BookOpen className="h-3 w-3" /> Catalog Scope
                   </Label>
@@ -673,7 +617,7 @@ export default function ServiceRunbooks({
                 <div className="sm:col-span-5 space-y-1">
                   <Label
                     htmlFor={`${ids}-targets`}
-                    className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider flex items-center gap-1"
+                    className="flex items-center gap-1 text-xs font-medium text-muted-foreground"
                   >
                     <Workflow className="h-3 w-3" /> Target Scope
                   </Label>
@@ -706,29 +650,22 @@ export default function ServiceRunbooks({
 
       {/* Compact Fleet Readiness Telemetry Bar */}
       {bindings.length > 0 && !archived && (
-        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border/70 bg-card/60 backdrop-blur-xs px-3.5 py-2 shadow-2xs">
-          <p className="text-xs text-muted-foreground tabular-nums flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-3.5 py-2">
+          <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground tabular-nums">
             <span className="font-semibold text-foreground">
               {filteredBindings.length === bindings.length
                 ? `${bindings.length} ${bindings.length === 1 ? 'rule' : 'rules'}`
                 : `${filteredBindings.length} of ${bindings.length} rules`}
             </span>
-            <span>·</span>
-            <span className="text-[11px]">
-              Readiness is verified on demand to preserve low-latency page performance.
-            </span>
+            <span aria-hidden>·</span>
+            <span>Readiness is checked on demand.</span>
           </p>
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="h-7.5 gap-1.5 shadow-2xs text-xs font-semibold hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-700 dark:hover:text-emerald-300"
-          >
+          <Button asChild variant="outline" size="sm" className="h-10 gap-1.5 text-xs sm:h-8">
             <Link
               href={`/services/${serviceId}?${query({ rulesCheck: '1', rulesAfter: pagination?.after ?? '' })}`}
             >
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" aria-hidden />
-              <span>Verify Readiness</span>
+              <ShieldCheck className="h-3.5 w-3.5 text-status-ok" aria-hidden />
+              <span>Verify readiness</span>
             </Link>
           </Button>
         </div>

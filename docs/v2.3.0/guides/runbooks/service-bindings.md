@@ -164,7 +164,7 @@ committed.
 - Archived rules cannot be edited or reactivated.
 - Evidence URL, original configuration, suggestions, and execution
   associations remain available.
-- Use **Rule history → Archived rules** on the service Runbooks tab to search
+- Use **Rule history → Archived rules** on the service's **Runbooks & automation** tab to search
   detached rules by rule or workflow name.
 
 ## Service rule pages
