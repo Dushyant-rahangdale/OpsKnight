@@ -251,12 +251,17 @@ async function assertReferencesExist(
           where: {
             AND: [
               { id: { in: dependsOn } },
-              {
-                OR: [
-                  { id: { in: [...(current?.supportIds ?? [])] } },
-                  businessServiceReadWhere(actor),
-                ],
-              },
+              // Global readers have an empty scope, which an OR would drop; no extra filter then.
+              ...(Object.keys(businessServiceReadWhere(actor)).length
+                ? [
+                    {
+                      OR: [
+                        { id: { in: [...(current?.supportIds ?? [])] } },
+                        businessServiceReadWhere(actor),
+                      ],
+                    },
+                  ]
+                : []),
             ],
           },
         })
