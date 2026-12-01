@@ -40,6 +40,13 @@ describe('user management security contract', () => {
     expect(dto).not.toContain('tokenVersion');
   });
 
+  it('counts all visible assigned incidents, not just the 15 listed', () => {
+    const page = readFileSync('src/app/(app)/users/[id]/page.tsx', 'utf8');
+
+    expect(page).toContain('_count: { select: { assignedIncidents: { where: incidentReadWhere(actor) } } }');
+    expect(page).toContain('const totalIncidents = user._count.assignedIncidents;');
+  });
+
   it('requires mobile user routes to use the current authorization guard', () => {
     const list = readFileSync('src/app/(mobile)/m/users/page.tsx', 'utf8');
     const detail = readFileSync('src/app/(mobile)/m/users/[id]/page.tsx', 'utf8');

@@ -114,6 +114,8 @@ export default async function UserDetailPage({ params, searchParams }: UserDetai
           orderBy: { createdAt: 'desc' },
           take: 15,
         },
+        // The list above shows the latest 15; the summary stat needs the real total.
+        _count: { select: { assignedIncidents: { where: incidentReadWhere(actor) } } },
       },
     }),
     getUserPermissions(),
@@ -132,7 +134,7 @@ export default async function UserDetailPage({ params, searchParams }: UserDetai
   const canManageRole = permissions.isAdmin;
 
   // Compute summary stats
-  const totalIncidents = user.assignedIncidents.length;
+  const totalIncidents = user._count.assignedIncidents;
   const totalTeams = user.teamMemberships.length;
   const totalSchedules = user.layerAssignments.length;
   const totalPolicies = user.escalationRules.length;
