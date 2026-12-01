@@ -174,6 +174,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                                 criticalCount={activeShell.incidentCounts.high}
                                 mediumCount={activeShell.incidentCounts.medium}
                                 lowCount={activeShell.incidentCounts.low}
+                                scoped={activeShell.accessContext.mode === 'SCOPED'}
                                 countsUnavailable={
                                   activeShell.incidentCountsUnavailable === true &&
                                   activeShell.accessContextUnavailable !== true
