@@ -33,13 +33,18 @@ const policyPath =
   process.env.OPSKNIGHT_AGENT_POLICY_FILE ??
   process.env.OPSKNIGHT_AGENT_POLICY_PATH ??
   '/etc/opsknight-agent/policy.json';
+// Keep the parse failure: when a pin is configured but malformed, startup must say so instead of
+// asking the operator to pin a key they already set.
+let executionPublicKeyError: string | null = null;
 const executionPublicKey = (() => {
   try {
     return parseTrustedSigningKeys(
       process.env.OPSKNIGHT_EXECUTION_PUBLIC_KEYS,
       process.env.OPSKNIGHT_EXECUTION_PUBLIC_KEY
     );
-  } catch {
+  } catch (error) {
+    if (process.env.OPSKNIGHT_EXECUTION_PUBLIC_KEYS || process.env.OPSKNIGHT_EXECUTION_PUBLIC_KEY?.trim())
+      executionPublicKeyError = error instanceof Error ? error.message : String(error);
     return null;
   }
 })();
@@ -226,7 +231,9 @@ export async function run(options: RunAgentOptions = {}) {
   if (!effectiveBaseUrl) throw new Error('OPSKNIGHT_URL is required.');
   if (!effectiveKey)
     throw new Error(
-      'Pin OPSKNIGHT_EXECUTION_PUBLIC_KEY from Runbooks > Agents before starting the Agent.'
+      executionPublicKeyError
+        ? `OPSKNIGHT_EXECUTION_PUBLIC_KEY(S) is set but invalid: ${executionPublicKeyError}`
+        : 'Pin OPSKNIGHT_EXECUTION_PUBLIC_KEY from Runbooks > Agents before starting the Agent.'
     );
 
   const identity =
