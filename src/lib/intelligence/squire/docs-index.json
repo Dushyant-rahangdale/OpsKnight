@@ -2142,7 +2142,7 @@
         },
         {
           "heading": "Design priority objectives",
-          "text": "Priority describes business impact and selects an SLA contract: Priority Product meaning Example policy use—not a shipped default --- --- --- P1 Crisis Critical business impact requiring immediate response Complete outage, safety/security crisis, or widespread customer failure P2 High Major impact requiring rapid coordinated response Major degradation with no acceptable workaround P3 Medium Materi"
+          "text": "Priority describes business impact and selects an SLA contract: Priority Product meaning Example policy use—not a shipped default ------------------ -------------------------------------------------------- ----------------------------------------------------------------------- P1 Crisis Critical business impact requiring immediate response Complete outage, safety/security crisis, or widespread cus"
         },
         {
           "heading": "Configure SLA objectives",
@@ -2150,7 +2150,7 @@
         },
         {
           "heading": "Configure alert classification",
-          "text": "Open Alert Classification . Each row maps one normalized inbound severity to an SLA priority and a notification urgency. Choose the priority mode Mode Result --- --- A specific P1 – P5 value SET : assign that priority when the row applies. Use urgency fallback FALLBACK : derive priority from the resolved urgency for this row. No automatic priority CLEAR : deliberately leave priority empty and bloc"
+          "text": "Open Alert Classification . Each row maps one normalized inbound severity to an SLA priority and a notification urgency. Choose the priority mode Mode Result -------------------------- ----------------------------------------------------------------------------- A specific P1 – P5 value SET : assign that priority when the row applies. Use urgency fallback FALLBACK : derive priority from the resolv"
         },
         {
           "heading": "Understand classification precedence",
@@ -2166,7 +2166,7 @@
         },
         {
           "heading": "How SLA selection and breaches work",
-          "text": "At incident creation, OpsKnight classifies the signal, selects the service or workspace priority rule (or base targets), and freezes the result. Both phases breach only when elapsed SLA time is strictly greater than the target. Incident outcome ACK result Resolution result --- --- --- Acknowledged within target, resolved within target Met Met Acknowledged after ACK target Breached Determined indep"
+          "text": "At incident creation, OpsKnight classifies the signal, selects the service or workspace priority rule (or base targets), and freezes the result. Both phases breach only when elapsed SLA time is strictly greater than the target. Incident outcome ACK result Resolution result -------------------------------------------------- ------------------------------------------------- -------------------------"
         },
         {
           "heading": "Turn on SLA warnings for a service",
