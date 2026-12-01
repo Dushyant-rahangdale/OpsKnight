@@ -341,12 +341,14 @@ export async function notifyIncidentSubscribers(input: {
   const allowed: typeof rows = [];
   for (let i = 0; i < rows.length; i += SUBSCRIBER_CONCURRENCY) {
     const batch = rows.slice(i, i + SUBSCRIBER_CONCURRENCY);
-    const decisions = await Promise.all(
-      batch.map(row =>
-        userMayActOnIncident(row.userId, incident.id, AUTHORIZATION_ACTIONS.INCIDENT_READ)
+    const readable = await Promise.all(
+      batch.map(async row =>
+        (await userMayActOnIncident(row.userId, incident.id, AUTHORIZATION_ACTIONS.INCIDENT_READ))
+          ? row
+          : null
       )
     );
-    batch.forEach((row, index) => decisions[index] && allowed.push(row));
+    for (const row of readable) if (row) allowed.push(row);
   }
   if (allowed.length === 0) return 0;
 

@@ -171,8 +171,9 @@ function interactiveActions(
       case 'TAKE_COMMAND':
         return (CHATOPS_ACTIONS.TAKE_COMMAND.phases as readonly string[]).includes(phase);
       case 'DECLARE_MAJOR':
+        return (CHATOPS_ACTIONS.DECLARE_MAJOR.phases as readonly string[]).includes(phase);
       case 'STAND_DOWN_MAJOR':
-        return (CHATOPS_ACTIONS[kind].phases as readonly string[]).includes(phase);
+        return (CHATOPS_ACTIONS.STAND_DOWN_MAJOR.phases as readonly string[]).includes(phase);
       case 'VIEW_RESPONDERS':
       case 'REFRESH':
         return true;
@@ -387,10 +388,11 @@ function interactiveActions(
       )
     );
   const majorKind = input.incident.majorDeclaredAt ? 'STAND_DOWN_MAJOR' : 'DECLARE_MAJOR';
+  const majorAction = input.incident.majorDeclaredAt
+    ? CHATOPS_ACTIONS.STAND_DOWN_MAJOR
+    : CHATOPS_ACTIONS.DECLARE_MAJOR;
   if (isAllowedInPhase(majorKind) && allow('canDeclareMajor'))
-    actions.push(
-      execute(CHATOPS_ACTIONS[majorKind].title, teamsVerbForChatOpsKind(majorKind), 'secondary')
-    );
+    actions.push(execute(majorAction.title, teamsVerbForChatOpsKind(majorKind), 'secondary'));
   if (isAllowedInPhase('VIEW_RESPONDERS') && allow('canRead'))
     actions.push(
       execute(
