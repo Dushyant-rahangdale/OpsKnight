@@ -14,6 +14,7 @@ export const TEAMS_CHATOPS_VERBS = {
   WHO: 'opsknight.incident.who',
   REOPEN: 'opsknight.incident.reopen',
   DECLARE_MAJOR: 'opsknight.incident.declare-major',
+  STAND_DOWN_MAJOR: 'opsknight.incident.stand-down-major',
 } as const;
 
 export type TeamsChatOpsVerb = (typeof TEAMS_CHATOPS_VERBS)[keyof typeof TEAMS_CHATOPS_VERBS];
@@ -69,6 +70,7 @@ const schemas = {
   [TEAMS_CHATOPS_VERBS.TAKE_COMMAND]: context,
   [TEAMS_CHATOPS_VERBS.WHO]: context,
   [TEAMS_CHATOPS_VERBS.DECLARE_MAJOR]: context,
+  [TEAMS_CHATOPS_VERBS.STAND_DOWN_MAJOR]: context,
   [TEAMS_CHATOPS_VERBS.REOPEN]: context
     .extend({
       // Blank is the same as absent; the domain caps the reason at 500 characters.

@@ -25,6 +25,7 @@ export const CHATOPS_ACTION_KINDS = [
   'REFRESH',
   'REOPEN',
   'DECLARE_MAJOR',
+  'STAND_DOWN_MAJOR',
 ] as const;
 
 export type ChatOpsActionKind = (typeof CHATOPS_ACTION_KINDS)[number];
@@ -174,6 +175,15 @@ export const CHATOPS_ACTIONS: Record<ChatOpsActionKind, ChatOpsActionMeta> = {
     title: 'Declare major incident',
     mode: 'secondary',
   },
+  // Cards offer one of the two, by whether the incident is already major.
+  STAND_DOWN_MAJOR: {
+    kind: 'STAND_DOWN_MAJOR',
+    capability: 'canDeclareMajor',
+    phases: ['TRIGGERED', 'ACKNOWLEDGED'],
+    mutates: true,
+    title: 'Stand down major incident',
+    mode: 'secondary',
+  },
 } as const;
 
 export function isChatOpsActionKind(value: string): value is ChatOpsActionKind {
@@ -226,6 +236,7 @@ export function chatOpsCommandKindForActionKind(
     case 'REOPEN':
       return 'REOPEN';
     case 'DECLARE_MAJOR':
+    case 'STAND_DOWN_MAJOR':
       return 'MAJOR';
     default:
       return null;

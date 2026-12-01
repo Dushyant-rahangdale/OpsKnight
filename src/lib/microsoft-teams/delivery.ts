@@ -1646,6 +1646,7 @@ export async function processMicrosoftTeamsOperation(id: string): Promise<unknow
       roles: people.roles,
       escalation: people.escalation,
       snoozedUntil: currentIncident.snoozedUntil ?? null,
+      majorDeclaredAt: currentIncident.majorDeclaredAt ?? null,
       ...(ambiguousRepost ? { repostNotice: true } : {}),
     });
     const cardState = deriveMicrosoftTeamsCardState(currentIncident);

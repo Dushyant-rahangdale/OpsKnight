@@ -62,10 +62,11 @@ describe('F3: generated MCP reference pages', () => {
   });
 
   it('explains exactly the mcp.* log events the source writes', () => {
-    const events = [...scanMcpLogEvents().keys()].sort();
+    const scanned = scanMcpLogEvents();
+    const events = [...scanned.keys()].sort();
     expect(events).toEqual(Object.keys(MCP_LOG_GUIDE).sort());
     expect(events).toContain('mcp.cimd.client_denied');
-    expect(scanMcpLogEvents().get('mcp.tool.unexpected_error')!.level).toBe('error');
+    expect(scanned.get('mcp.tool.unexpected_error')!.level).toBe('error');
   });
 
   it('takes the people-facing messages and role columns from the code', () => {

@@ -66,6 +66,8 @@ export const IncidentListQuerySchema = PaginationQuerySchema.extend({
   assigneeId: z.string().trim().min(1).optional(),
   teamId: z.string().trim().min(1).optional(),
   search: z.string().trim().max(100).optional(),
+  /** `true` lists only declared major incidents; `false` (or absent) applies no filter. */
+  major: z.enum(['true', 'false']).optional(),
 });
 
 export const IncidentCreateV2Schema = z

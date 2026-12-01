@@ -14629,6 +14629,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "major",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            }
           }
         ],
         "responses": {

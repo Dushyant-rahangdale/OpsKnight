@@ -316,4 +316,25 @@ describe('buildMicrosoftTeamsIncidentCard', () => {
       'View Incident ↗',
     ]);
   });
+
+  it('offers Declare, or Stand down once the incident is major, to people who may manage it', () => {
+    const card = (majorDeclaredAt: Date | null, canDeclareMajor: boolean) =>
+      JSON.stringify(
+        buildMicrosoftTeamsIncidentCard(
+          { incident: { ...incident(), majorDeclaredAt }, eventType: 'triggered' },
+          {
+            interactive: {
+              destinationId: 'dest-1',
+              messageGeneration: 4,
+              capabilities: { canRead: true, canDeclareMajor },
+            },
+          }
+        )
+      );
+    expect(card(null, true)).toContain('opsknight.incident.declare-major');
+    expect(card(null, true)).not.toContain('opsknight.incident.stand-down-major');
+    expect(card(new Date(), true)).toContain('opsknight.incident.stand-down-major');
+    expect(card(new Date(), true)).not.toContain('opsknight.incident.declare-major');
+    expect(card(null, false)).not.toContain('major');
+  });
 });

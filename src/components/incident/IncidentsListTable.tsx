@@ -90,6 +90,8 @@ type IncidentsListTableProps = {
     serviceId?: string;
     assignee?: string;
     urgency?: string;
+    /** Major incidents only: a realtime row must carry majorDeclaredAt. */
+    major?: boolean;
     priority?: string;
     teamId?: string;
     search?: string;
@@ -147,6 +149,9 @@ function parseRealtimeIncident(raw: Record<string, unknown>): IncidentListItem {
       : null,
     priority: typeof raw.priority === 'string' ? raw.priority : null,
     urgency: (raw.urgency as IncidentListItem['urgency']) || 'HIGH',
+    majorDeclaredAt: raw.majorDeclaredAt
+      ? new Date(raw.majorDeclaredAt as string | number | Date)
+      : null,
     createdAt: raw.createdAt ? new Date(raw.createdAt as string | number | Date) : new Date(),
     updatedAt: raw.updatedAt ? new Date(raw.updatedAt as string | number | Date) : undefined,
     acknowledgedAt: raw.acknowledgedAt
@@ -307,6 +312,7 @@ export function matchesRealtimeFilter(
     return false;
   if (filter.urgency && filter.urgency !== 'all' && raw.urgency !== filter.urgency.toUpperCase())
     return false;
+  if (filter.major && !raw.majorDeclaredAt) return false;
   if (filter.priority && filter.priority !== 'all' && raw.priority !== filter.priority)
     return false;
   if (
@@ -1467,6 +1473,11 @@ export default function IncidentsListTable({
                         </Link>
 
                         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          {incident.majorDeclaredAt && (
+                            <span className="inline-flex items-center rounded-sm bg-status-critical px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                              Major
+                            </span>
+                          )}
                           {isNewlyIncoming && (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 animate-pulse">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />

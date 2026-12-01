@@ -57,11 +57,18 @@ it first.
   menu offers **Stand down major incident**.
 - **Slack:** in the war-room channel, `/incident major` declares and `/incident major off` stands
   down.
-- **Microsoft Teams:** select **Declare major incident** on the incident card.
+- **Microsoft Teams:** select **Declare major incident** on the incident card; once it is
+  major, the card offers **Stand down major incident** instead.
 
 Standing down clears the major mark and lets the incident auto-resolve again; priority and
 urgency stay as they are. Declaring an incident that is already major, or standing down one that
 is not, changes nothing.
+
+## Find major incidents
+
+The incident list marks major incidents with a red **Major** badge. Select the **Major only**
+chip to list just those (`/incidents?major=true`); `GET /api/v2/incidents?major=true` does the
+same over the API.
 
 ## API and MCP
 

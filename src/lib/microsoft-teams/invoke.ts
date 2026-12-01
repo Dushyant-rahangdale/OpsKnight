@@ -460,6 +460,7 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
                 acknowledgedAt: current.acknowledgedAt,
                 resolvedAt: current.resolvedAt,
                 snoozedUntil: current.snoozedUntil ?? null,
+                majorDeclaredAt: current.majorDeclaredAt ?? null,
                 acknowledgedBy: people.acknowledgedBy,
                 resolvedBy: people.resolvedBy,
                 escalation: people.escalation,
@@ -610,6 +611,18 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
               result = declared.changed
                 ? await updatedCardOr('Major incident declared.')
                 : teamsActionSuccess('This is already a major incident.');
+              break;
+            }
+            case 'STAND_DOWN_MAJOR': {
+              const stood = (await executeChatOpsCommand({
+                provider: 'MICROSOFT_TEAMS',
+                actor: { id: activeLink.userId, name: activeLink.displayName },
+                command: { kind: 'MAJOR', incidentId, major: false },
+                idempotency,
+              })) as { changed: boolean };
+              result = stood.changed
+                ? await updatedCardOr('Major incident stood down.')
+                : teamsActionSuccess('This is not a major incident.');
               break;
             }
             case 'REOPEN': {

@@ -35,6 +35,8 @@ export type MicrosoftTeamsIncidentCardInput = {
     slaAckRemainingMs?: number | null;
     slaResolveRemainingMs?: number | null;
     snoozedUntil?: Date | null;
+    /** Set while the incident is a declared major incident: the card offers Stand down instead of Declare. */
+    majorDeclaredAt?: Date | null;
     /** Current escalation level (1-based) and who it is paging, when the policy has moved past level 1. */
     escalation?: { level: number; target?: string | null } | null;
     /** Set when this card replaces a create whose outcome Teams never confirmed. */
@@ -169,7 +171,8 @@ function interactiveActions(
       case 'TAKE_COMMAND':
         return (CHATOPS_ACTIONS.TAKE_COMMAND.phases as readonly string[]).includes(phase);
       case 'DECLARE_MAJOR':
-        return (CHATOPS_ACTIONS.DECLARE_MAJOR.phases as readonly string[]).includes(phase);
+      case 'STAND_DOWN_MAJOR':
+        return (CHATOPS_ACTIONS[kind].phases as readonly string[]).includes(phase);
       case 'VIEW_RESPONDERS':
       case 'REFRESH':
         return true;
@@ -383,13 +386,10 @@ function interactiveActions(
         'secondary'
       )
     );
-  if (isAllowedInPhase('DECLARE_MAJOR') && allow('canDeclareMajor'))
+  const majorKind = input.incident.majorDeclaredAt ? 'STAND_DOWN_MAJOR' : 'DECLARE_MAJOR';
+  if (isAllowedInPhase(majorKind) && allow('canDeclareMajor'))
     actions.push(
-      execute(
-        CHATOPS_ACTIONS.DECLARE_MAJOR.title,
-        teamsVerbForChatOpsKind('DECLARE_MAJOR'),
-        'secondary'
-      )
+      execute(CHATOPS_ACTIONS[majorKind].title, teamsVerbForChatOpsKind(majorKind), 'secondary')
     );
   if (isAllowedInPhase('VIEW_RESPONDERS') && allow('canRead'))
     actions.push(

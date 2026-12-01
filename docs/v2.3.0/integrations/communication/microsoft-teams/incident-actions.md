@@ -56,7 +56,7 @@ OpsKnight applies the same authorization and lifecycle transition as the UI, rec
 
 A resolved incident's card offers only **Reopen** (and the link to the incident). Open it, add an optional reason (up to 500 characters) and select **Reopen incident**. Reopening needs the incident manage permission on that incident. Escalation starts again from the first level and responders get an **Incident Reopened** notification. If someone already reopened it, Teams tells you so instead of reopening it twice. A card in an archived war room offers no actions; use the service channel card or the incident page.
 
-An open or acknowledged incident's card also offers **Declare major incident** to people who may manage it. It raises urgency and priority, opens a war room where allowed and notifies every watcher; see [Major incidents](../../../guides/incidents/major-incidents.md). If the incident is already major, Teams says so. Standing a major incident down is done on the incident page, in Slack or through the API.
+An open or acknowledged incident's card also offers **Declare major incident** to people who may manage it. It raises urgency and priority, opens a war room where allowed and notifies every watcher; see [Major incidents](../../../guides/incidents/major-incidents.md). Once the incident is major, the card offers **Stand down major incident** instead.
 
 ## Verify it worked
 

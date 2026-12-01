@@ -4636,6 +4636,7 @@ export interface OperationRequests {
       assigneeId?: string;
       teamId?: string;
       search?: string;
+      major?: 'true' | 'false';
     };
   };
   createIncident: {

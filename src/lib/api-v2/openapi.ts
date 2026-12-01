@@ -723,6 +723,7 @@ function buildBaseSpec(): Record<string, unknown> {
             { name: 'assigneeId', in: 'query', schema: { type: 'string' } },
             { name: 'teamId', in: 'query', schema: { type: 'string' } },
             { name: 'search', in: 'query', schema: { type: 'string' } },
+            { name: 'major', in: 'query', schema: { type: 'string', enum: ['true', 'false'] } },
           ],
           responses: {
             '200': {

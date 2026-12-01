@@ -2396,10 +2396,10 @@
     "tool": "incident_search",
     "title": "Search incidents",
     "agentDescription": "Find incidents by status (one value, a comma list, or ACTIVE for every unresolved status), priority, urgency, serviceId, teamId, assigneeId ('me' for yourself), createdAfter/createdBefore or free-text search, one page at a time (pass nextCursor). Start here for triage or 'my incidents'; for one incident's full picture call incident_get_context.",
-    "routeSha256": "d2fd86bd76f87a47fe02765545b2027d365f0fa8a44acb6d69b0bb7d0d95becf",
+    "routeSha256": "bce7a671844dbf82a51e28d20f391a6bb675b1d3bf8ad4093a2b22ed542f41a6",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "pending final-SHA parity certification",
-    "contractSha256": "d46c87b9aa941d8ac00c1e4613d2e8e8c8efbc890c1ead0c0f93887c272559d4",
+    "contractSha256": "c36bbc61e6c5e39b25f7a97acf56903d4675e35a08c7d46e12f41855d0a56d03",
     "actions": ["incident.read"]
   },
   "createIncident": {
@@ -2413,7 +2413,7 @@
       "destructiveHint": false,
       "openWorldHint": true
     },
-    "routeSha256": "d2fd86bd76f87a47fe02765545b2027d365f0fa8a44acb6d69b0bb7d0d95becf",
+    "routeSha256": "bce7a671844dbf82a51e28d20f391a6bb675b1d3bf8ad4093a2b22ed542f41a6",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "pending final-SHA parity certification",
     "contractSha256": "74813f3576736d95f2431a268df7a57455468998630b0cf4767bd9f2b7ceea15",
