@@ -38,6 +38,8 @@ type Props = {
   viewerId: string;
   /** Viewer is an operator assigned to this schedule: may ask for cover and take open requests. */
   isScheduleResponder: boolean;
+  /** Viewer's role may take on-call coverage; Accept is hidden otherwise. */
+  canTakeCover: boolean;
   teammates: ResponderOption[];
   requests: CoverRequestItem[];
   requestCover: (formData: FormData) => Promise<ScheduleActionState>;
@@ -55,6 +57,7 @@ export default function CoverRequestsPanel({
   timeZone,
   viewerId,
   isScheduleResponder,
+  canTakeCover,
   teammates,
   requests,
   requestCover,
@@ -123,7 +126,8 @@ export default function CoverRequestsPanel({
             const isRequester = request.requesterId === viewerId;
             const isTarget = request.targetUserId === viewerId;
             const canAccept =
-              isTarget || (!request.targetUserId && !isRequester && isScheduleResponder);
+              canTakeCover &&
+              (isTarget || (!request.targetUserId && !isRequester && isScheduleResponder));
             const busy = pendingId === request.id;
             return (
               <li

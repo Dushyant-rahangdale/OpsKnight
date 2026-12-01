@@ -39,7 +39,7 @@ import LayerCreateForm from '@/components/LayerCreateForm';
 import OverrideForm from '@/components/OverrideForm';
 import OverrideList from '@/components/OverrideList';
 import CoverRequestsPanel from '@/components/schedules/CoverRequestsPanel';
-import { listOpenScheduleCoverRequests } from '@/lib/schedules/cover-requests';
+import { canTakeOnCallCover, listOpenScheduleCoverRequests } from '@/lib/schedules/cover-requests';
 import { requestCover, respondToCoverRequest } from '../cover-request-actions';
 import ScheduleEditForm from '@/components/ScheduleEditForm';
 import ScheduleTimezoneNotice from '@/components/ScheduleTimezoneNotice';
@@ -625,8 +625,14 @@ export default async function ScheduleDetailPage({
         scheduleId={schedule.id}
         timeZone={schedule.timeZone}
         viewerId={currentUser.id}
-        isScheduleResponder={capabilities.canCreateOverride && assignedUserIds.has(currentUser.id)}
-        teammates={users}
+        isScheduleResponder={
+          capabilities.canCreateOverride &&
+          assignedUserIds.has(currentUser.id) &&
+          canTakeOnCallCover(currentUser)
+        }
+        canTakeCover={canTakeOnCallCover(currentUser)}
+        // Only people who could accept are offered; anyone else would be refused at accept time.
+        teammates={users.filter(user => canTakeOnCallCover(user))}
         requests={coverRequests}
         requestCover={requestCover}
         respondToCoverRequest={respondToCoverRequest}

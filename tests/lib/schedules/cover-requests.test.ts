@@ -73,10 +73,12 @@ function resetTx(request: Record<string, unknown> | null = stored()) {
     findMany: vi
       .fn()
       .mockResolvedValue([
-        { userId: 'alice' },
-        { userId: 'bob' },
-        { userId: 'carol' },
-        { userId: 'bob' },
+        { userId: 'alice', user: { role: 'RESPONDER' } },
+        { userId: 'bob', user: { role: 'RESPONDER' } },
+        { userId: 'carol', user: { role: 'RESPONDER' } },
+        { userId: 'bob', user: { role: 'RESPONDER' } },
+        // A role that cannot cover is never asked.
+        { userId: 'stakeholder', user: { role: 'USER' } },
       ]),
   };
 }

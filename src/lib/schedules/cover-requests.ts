@@ -87,6 +87,11 @@ function isOperator(actor: CoverActor) {
   };
 }
 
+/** Whether a role may take on-call coverage (accepting a cover request creates an override for them). */
+export function canTakeOnCallCover(user: { role: string; capabilities?: readonly Capability[] }) {
+  return isOperator({ id: '', ...user }).operator;
+}
+
 function rangeText(request: Pick<LoadedRequest, 'start' | 'end' | 'schedule'>) {
   const tz = request.schedule.timeZone;
   return `${formatDateTime(request.start, tz, { format: 'short' })} – ${formatDateTime(request.end, tz, { format: 'short', includeTimeZone: true })}`;
@@ -133,10 +138,15 @@ async function scheduleOwnerIds(tx: Tx, scheduleId: string): Promise<string[]> {
 async function scheduleMemberIds(tx: Tx, scheduleId: string): Promise<string[]> {
   const members = await tx.onCallLayerUser.findMany({
     where: { user: { status: 'ACTIVE' }, layer: { scheduleId } },
-    select: { userId: true },
+    select: { userId: true, user: { select: { role: true } } },
     take: 500,
   });
-  return [...new Set(members.map(member => member.userId))];
+  // Only people who could accept hear about an open request.
+  return [
+    ...new Set(
+      members.filter(member => canTakeOnCallCover(member.user)).map(member => member.userId)
+    ),
+  ];
 }
 
 export type RequestCoverInput = {
@@ -218,6 +228,13 @@ export async function requestScheduleCover(
         });
       }
       assertPageableUser(target);
+      if (!canTakeOnCallCover(target)) {
+        throw new AppError({
+          code: 'VALIDATION_FAILED',
+          userMessage: `${target.name}'s role cannot take on-call coverage. Choose a responder.`,
+          fields: [{ field: 'targetUserId', code: 'role', message: 'Choose a responder.' }],
+        });
+      }
     }
 
     const overlapping = await tx.onCallCoverRequest.findFirst({
