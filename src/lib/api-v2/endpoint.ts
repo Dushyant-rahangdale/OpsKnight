@@ -117,6 +117,8 @@ export function defineV2Route<TParams = any, TQuery = any, TBody = any, TResult 
       req: NextRequest,
       context?: { params?: Promise<Record<string, string>> | Record<string, string> }
     ) => {
+      // Kept outside the try so error responses after admission still carry the quota headers.
+      let rateLimitHeaders: Record<string, string> = {};
       try {
         // 1. Authenticate API Key or Service Account Token
         const { apiKey, actor } = await authenticateV2Request(req);
@@ -124,7 +126,7 @@ export function defineV2Route<TParams = any, TQuery = any, TBody = any, TResult 
         // 2. Determine Rate Limit tier (default to READ for GET, WRITE for mutations)
         const tier: V2OperationClass =
           config.rateLimitTier ?? (req.method === 'GET' ? 'READ' : 'WRITE');
-        const rateLimitHeaders = await enforceV2RateLimit(apiKey.id, tier);
+        rateLimitHeaders = await enforceV2RateLimit(apiKey.id, tier);
 
         // Reject missing scopes/capabilities before parsing input or looking up resources.
         if (config.action) enforceV2Authorization(actor, config.action);
@@ -316,7 +318,7 @@ export function defineV2Route<TParams = any, TQuery = any, TBody = any, TResult 
           status: result.status,
         });
       } catch (error) {
-        return apiV2Error(error, req);
+        return apiV2Error(error, req, { headers: rateLimitHeaders });
       }
     }
   );

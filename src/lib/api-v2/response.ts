@@ -233,6 +233,10 @@ export function apiV2Error(
     if (meta && typeof meta.remaining === 'number' && !headers.has('X-RateLimit-Remaining')) {
       headers.set('X-RateLimit-Remaining', String(meta.remaining));
     }
+    const resetMs = meta && typeof meta.resetAt === 'string' ? Date.parse(meta.resetAt) : NaN;
+    if (Number.isFinite(resetMs) && !headers.has('X-RateLimit-Reset')) {
+      headers.set('X-RateLimit-Reset', String(Math.floor(resetMs / 1000)));
+    }
   }
 
   return NextResponse.json(problem, {
