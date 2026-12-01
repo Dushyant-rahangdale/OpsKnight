@@ -609,7 +609,7 @@ async function assertIncidentPolicy(
 
 export async function assertCanModifyService(serviceId: string) {
   const user = await getCurrentUser();
-  if (user.role === 'ADMIN') return user;
+  if (capabilitiesOf(user).includes(CAPABILITIES.ADMIN_MANAGE)) return user;
 
   if (!capabilitiesOf(user).includes(CAPABILITIES.OPERATIONS_MANAGE)) {
     throw appError(
