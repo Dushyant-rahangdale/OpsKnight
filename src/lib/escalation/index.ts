@@ -15,6 +15,7 @@ import {
 } from './target-resolution';
 import { planEscalationStep, type EscalationPlan } from './planner';
 import { planEscalationExhaustedAlert } from './exhausted-alert';
+import { privateIncidentNonReaders } from './responder-page';
 import { escalationAttemptForStep } from './step-attempts';
 import { escalationDueAt, escalationPolicyExhausted } from './state';
 import {
@@ -330,7 +331,22 @@ export async function executeEscalation(
     });
 
     const targetName = resolution.outcome === 'INVALID_TARGET' ? 'Unknown' : resolution.targetName;
-    const recipients = plan.notificationRecipients;
+    let recipients = plan.notificationRecipients;
+    // Team members and on-call occupants resolve now, not when the policy was chosen: a private
+    // incident is still never pushed to someone who cannot open it.
+    if (incident.visibility === 'PRIVATE' && recipients.length > 0) {
+      const blocked = new Set(
+        await privateIncidentNonReaders(incidentId, incident.visibility, recipients)
+      );
+      if (blocked.size > 0) {
+        logger.warn('escalation.private.recipients_skipped', {
+          incidentId,
+          stepIndex: currentStepIndex,
+          skipped: blocked.size,
+        });
+        recipients = recipients.filter(userId => !blocked.has(userId));
+      }
+    }
 
     if (recipients.length === 0) {
       logger.warn(
