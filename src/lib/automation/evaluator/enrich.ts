@@ -35,9 +35,11 @@ export function evaluateEnrichment(
       };
       guard(position);
       if (action.type === 'ADD_TAG') {
-        if (tags.has(action.value)) continue;
-        tags.add(action.value);
-        writes.push({ ruleId: rule.id, fieldKey: 'tags', before: null, value: action.value });
+        // Versions saved before the contract trimmed tags may still carry surrounding spaces.
+        const tag = action.value.trim();
+        if (!tag || tags.has(tag)) continue;
+        tags.add(tag);
+        writes.push({ ruleId: rule.id, fieldKey: 'tags', before: null, value: tag });
         guard(position);
         continue;
       }

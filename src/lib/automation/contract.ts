@@ -90,7 +90,7 @@ export const actionSchema = z.discriminatedUnion('type', [
       value: scalarSchema,
     })
     .strict(),
-  z.object({ type: z.literal('ADD_TAG'), value: z.string().min(1).max(64) }).strict(),
+  z.object({ type: z.literal('ADD_TAG'), value: z.string().trim().min(1).max(64) }).strict(),
   z.object({ type: z.literal('USE_SERVICE_DEFAULT') }).strict(),
   z.object({ type: z.literal('USE_ESCALATION_POLICY'), policyId: identifier }).strict(),
   z.object({ type: z.literal('NO_ESCALATION') }).strict(),

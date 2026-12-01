@@ -633,6 +633,26 @@ describe('automation semantics', () => {
     expect(result.enrichedContext.priority).toEqual({ state: 'RECOGNIZED', value: 'P1' });
     expect(evaluateAutomation(input)).toEqual(result);
   });
+  it('trims tag values, so a padded duplicate does not add a second tag', () => {
+    const compiled = compileAutomation({
+      schemaVersion: 1,
+      fields: [],
+      rules: [
+        {
+          id: 'tags',
+          name: 'Tags',
+          phase: 'ENRICH',
+          conditions: [],
+          actions: [
+            { type: 'ADD_TAG', value: ' db ' },
+            { type: 'ADD_TAG', value: 'db' },
+          ],
+        },
+      ],
+    }).compiled;
+    const result = evaluateAutomation({ version: compiled, initialContext: {}, evaluationAt: '2026-10-07T00:00:00Z' });
+    expect(result.tags).toEqual(['db']);
+  });
   it('never invents a route for randomized contexts', () => {
     for (let n = 0; n < 100; n++) {
       const version = compileAutomation({
