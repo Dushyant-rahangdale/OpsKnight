@@ -105,10 +105,11 @@ export const GET = withV2Observability(async function GET(
         stateEligible: incident.status === 'OPEN' || incident.status === 'ACKNOWLEDGED',
       },
       {
+        // Reassigning a resolved incident is refused (reopen first), like every other mutation here.
         operationId: 'assignIncident',
         path: `/incidents/${id}/assign`,
         action: AUTHORIZATION_ACTIONS.INCIDENT_MANAGE,
-        stateEligible: true,
+        stateEligible: mutable,
       },
       {
         operationId: 'addIncidentNote',
