@@ -91,4 +91,15 @@ describe('v2 status page rename', () => {
     expect(mocks.nameAvailable).toHaveBeenCalledWith('Taken', { excludeId: 'page-1' });
     expect(mocks.applyChange).not.toHaveBeenCalled();
   });
+
+  it('attributes the configuration change to the API client, not the UI', async () => {
+    mocks.nameAvailable.mockResolvedValue(undefined);
+    mocks.applyChange.mockResolvedValue({ publication: { status: 'LIVE', revision: '1' } });
+
+    await patch({ enabled: true });
+
+    expect(mocks.applyChange).toHaveBeenCalledWith(
+      expect.objectContaining({ actor: expect.objectContaining({ apiClientId: 'key' }) })
+    );
+  });
 });
