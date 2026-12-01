@@ -29,7 +29,7 @@ import { partitionScopesForRole } from '@/lib/mcp/auth/role-scopes';
 import { isAppRole } from '@/lib/authorization';
 import { supersededUnusedMcpGrantsWhere } from '@/lib/mcp/auth/consent';
 import { MCP_MAX_OPERATIONS } from '@/lib/mcp/core/budget';
-import { mcpForceDisabled } from '@/lib/mcp/core/kill-switch';
+import { mcpForceDisabled, mcpPolicyInForce } from '@/lib/mcp/core/kill-switch';
 import { clearDiscoveryPolicyCache } from '@/lib/mcp/auth/discovery-policy';
 import { MCP_IDP_GRANT_KIND } from '@/lib/mcp/auth/enterprise-grant';
 import { getOidcConfig } from '@/lib/oidc-config';
@@ -762,7 +762,7 @@ export async function decideMcpConsent(form: FormData) {
     // Many people consenting to one shared client, or a double submit, conflict here; retry briefly.
     location = await runSerializableTransaction(async tx => {
       const policy = await tx.mcpPolicy.findUnique({ where: { id: 'default' } });
-      requireMcp(policy?.enabled, 'MCP_DISABLED', 503);
+      requireMcp(mcpPolicyInForce(policy), 'MCP_DISABLED', 503);
       const pending = await tx.mcpConsentRequest.findUnique({ where: { id: input.id } });
       requireMcp(
         pending &&
