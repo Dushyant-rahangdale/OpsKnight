@@ -2,7 +2,7 @@ import { getServerSession } from 'next-auth';
 import { getAuthOptions } from '@/lib/auth';
 import { getCurrentAuthorizationActor } from '@/lib/rbac';
 import { jsonError, jsonOk } from '@/lib/api-response';
-import { AppError } from '@/lib/errors';
+import { AppError, isAppError } from '@/lib/errors';
 import { getLiveIncidentDetail } from '@/lib/dashboard/live-incidents';
 import { logger } from '@/lib/logger';
 
@@ -38,6 +38,8 @@ export async function GET(
     }
     return jsonOk({ incident });
   } catch (error) {
+    // Auth outcomes (revoked session, disabled account) keep their 401/403 so the client can react.
+    if (isAppError(error) && error.status < 500) return jsonError(error);
     logger.error('dashboard.live.incident_detail_failed', { error, incidentId: id });
     return jsonError(
       new AppError({
