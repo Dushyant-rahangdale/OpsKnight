@@ -6,6 +6,9 @@ const describeIntegration =
 
 import { resetDatabase, testPrisma } from '../helpers/test-db';
 
+// Hoisted by vitest regardless of placement; kept at top level so the order is honest.
+vi.unmock('@/lib/prisma');
+
 let issueBootstrapAuthorization: typeof import('@/lib/bootstrap-security').issueBootstrapAuthorization;
 let getBootstrapAuthorizationStatus: typeof import('@/lib/bootstrap-security').getBootstrapAuthorizationStatus;
 let parseBootstrapState: typeof import('@/lib/bootstrap-security').parseBootstrapState;
@@ -15,7 +18,6 @@ let BOOTSTRAP_CONFIG_KEY: typeof import('@/lib/bootstrap-security').BOOTSTRAP_CO
 describeIntegration('Bootstrap authorization integration', () => {
   beforeAll(async () => {
     if (!runIntegration) return;
-    vi.unmock('@/lib/prisma');
     vi.resetModules();
     ({
       issueBootstrapAuthorization,
