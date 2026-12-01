@@ -66,26 +66,22 @@ export async function GET(req: NextRequest) {
   const searchParams = req.nextUrl.searchParams;
   const period = searchParams.get('period') || '24h';
 
-  // Calculate time range based on period
-  const now = new Date();
-  const startTime = new Date(now);
-
-  switch (period) {
-    case '1h':
-      startTime.setHours(now.getHours() - 1);
-      break;
-    case '24h':
-      startTime.setHours(now.getHours() - 24);
-      break;
-    case '7d':
-      startTime.setDate(now.getDate() - 7);
-      break;
-    case '30d':
-      startTime.setDate(now.getDate() - 30);
-      break;
-    default:
-      startTime.setHours(now.getHours() - 24); // Default to 24h
+  // Fixed-length windows: wall-clock arithmetic would make '24h' 23 or 25 hours across DST.
+  const HOUR_MS = 3_600_000;
+  const windowMs = new Map([
+    ['1h', HOUR_MS],
+    ['24h', 24 * HOUR_MS],
+    ['7d', 7 * 24 * HOUR_MS],
+    ['30d', 30 * 24 * HOUR_MS],
+  ]).get(period);
+  if (windowMs === undefined) {
+    return NextResponse.json(
+      { error: 'Invalid period; use one of 1h, 24h, 7d, 30d' },
+      { status: 400 }
+    );
   }
+  const now = new Date();
+  const startTime = new Date(now.getTime() - windowMs);
 
   // Query SLA performance logs
   const logs = await prisma.sLAPerformanceLog.findMany({
