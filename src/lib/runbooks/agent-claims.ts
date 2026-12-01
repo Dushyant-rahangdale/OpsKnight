@@ -622,7 +622,12 @@ export async function claimAgentAttempt(
               status: 'CLAIMED',
               leaseToken: sha256(claimedAttempt.leaseToken),
             },
-            data: { status: 'PENDING', claimedAgentId: null, leaseToken: null, leaseExpiresAt: null },
+            data: {
+              status: 'PENDING',
+              claimedAgentId: null,
+              leaseToken: null,
+              leaseExpiresAt: null,
+            },
           })
           .catch(() => undefined);
         throw signingError;
@@ -870,7 +875,10 @@ export async function submitAgentResult(agentId: string, raw: AgentJobResultInpu
     });
     // The agent exists; it is the attempt that is not (or no longer) this agent's: a fence, not 404.
     if (!attempt || attempt.claimedAgentId !== agentId)
-      throw new RunbookPreExecutionFenceError(input.attemptId, 'attempt is not claimed by this agent');
+      throw new RunbookPreExecutionFenceError(
+        input.attemptId,
+        'attempt is not claimed by this agent'
+      );
     // Older Agents may report a started write as FAILED even though its effect is unknown.
     if (
       input.status === 'FAILED' &&
@@ -1238,7 +1246,8 @@ export async function storeAgentArtifact(agentId: string, raw: AgentArtifactInpu
   if (content.length === 0 || content.length > 10 * 1024 * 1024) {
     throw new RunbookAgentRequestError('Compressed artifact must be between 1 byte and 10 MiB.');
   }
-  if (sha256(content) !== input.sha256) throw new RunbookAgentRequestError('Artifact checksum does not match.');
+  if (sha256(content) !== input.sha256)
+    throw new RunbookAgentRequestError('Artifact checksum does not match.');
   const sanitized = await sanitizeCompressedArtifact(content);
   content = sanitized.content;
   input.sha256 = sha256(content);
@@ -1325,7 +1334,9 @@ export async function storeAgentArtifact(agentId: string, raw: AgentArtifactInpu
       );
     }
     if ((attemptArtifacts._sum.sizeBytes ?? 0) + content.length > MAX_BYTES_PER_ATTEMPT) {
-      throw new RunbookAgentRequestError('Artifact quota exceeded: maximum of 10 MiB allowed per attempt.');
+      throw new RunbookAgentRequestError(
+        'Artifact quota exceeded: maximum of 10 MiB allowed per attempt.'
+      );
     }
 
     const executionArtifacts = await tx.runbookArtifact.aggregate({
@@ -1339,7 +1350,9 @@ export async function storeAgentArtifact(agentId: string, raw: AgentArtifactInpu
       _sum: { sizeBytes: true },
     });
     if ((executionArtifacts._sum.sizeBytes ?? 0) + content.length > MAX_BYTES_PER_EXECUTION) {
-      throw new RunbookAgentRequestError('Artifact quota exceeded: maximum of 25 MiB allowed per execution.');
+      throw new RunbookAgentRequestError(
+        'Artifact quota exceeded: maximum of 25 MiB allowed per execution.'
+      );
     }
 
     return tx.runbookArtifact.create({

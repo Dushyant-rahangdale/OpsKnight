@@ -81,7 +81,9 @@ export function validateCustomFieldValue(
       const parts = isoDateParts(val);
       const parsed = parts ? Date.parse(val) : NaN;
       const dateOnlyRolledOver =
-        !isNaN(parsed) && !parts?.hasTime && new Date(parsed).toISOString().slice(0, 10) !== parts?.day;
+        !isNaN(parsed) &&
+        !parts?.hasTime &&
+        new Date(parsed).toISOString().slice(0, 10) !== parts?.day;
       if (isNaN(parsed) || dateOnlyRolledOver) {
         return {
           valid: false,

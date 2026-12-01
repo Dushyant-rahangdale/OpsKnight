@@ -43,7 +43,10 @@ const executionPublicKey = (() => {
       process.env.OPSKNIGHT_EXECUTION_PUBLIC_KEY
     );
   } catch (error) {
-    if (process.env.OPSKNIGHT_EXECUTION_PUBLIC_KEYS || process.env.OPSKNIGHT_EXECUTION_PUBLIC_KEY?.trim())
+    if (
+      process.env.OPSKNIGHT_EXECUTION_PUBLIC_KEYS ||
+      process.env.OPSKNIGHT_EXECUTION_PUBLIC_KEY?.trim()
+    )
       executionPublicKeyError = error instanceof Error ? error.message : String(error);
     return null;
   }

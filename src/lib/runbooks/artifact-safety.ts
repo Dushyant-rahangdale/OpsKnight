@@ -12,7 +12,9 @@ export async function sanitizeCompressedArtifact(content: Uint8Array) {
   try {
     decoded = await unpack(content, { maxOutputLength: MAX_DECODED_OUTPUT_BYTES });
   } catch {
-    throw new RunbookAgentRequestError('Artifact must be valid gzip with at most 10 MiB of decoded text.');
+    throw new RunbookAgentRequestError(
+      'Artifact must be valid gzip with at most 10 MiB of decoded text.'
+    );
   }
   let text: string;
   try {

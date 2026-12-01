@@ -123,7 +123,10 @@ export async function consumeEnrollmentToken(input: {
         enrollmentExpiresAt: { gt: new Date() },
       },
     });
-    if (!candidate) throw new RunbookAgentAuthenticationError('Enrollment token is invalid, expired, or already consumed.');
+    if (!candidate)
+      throw new RunbookAgentAuthenticationError(
+        'Enrollment token is invalid, expired, or already consumed.'
+      );
     const updated = await tx.runbookAgent.updateMany({
       where: { id: candidate.id, enrollmentTokenHash: tokenHash, status: 'ENROLLING' },
       data: {
@@ -138,7 +141,8 @@ export async function consumeEnrollmentToken(input: {
         platform: input.platform,
       },
     });
-    if (updated.count !== 1) throw new RunbookAgentAuthenticationError('Enrollment token has already been consumed.');
+    if (updated.count !== 1)
+      throw new RunbookAgentAuthenticationError('Enrollment token has already been consumed.');
     return tx.runbookAgent.findUniqueOrThrow({
       where: { id: candidate.id },
       select: { id: true, name: true, status: true },
@@ -160,7 +164,9 @@ export async function preauthenticateAgentRequest(request: Request) {
   }
   const timestampMs = Date.parse(timestamp);
   if (!Number.isFinite(timestampMs) || Math.abs(Date.now() - timestampMs) > SIGNATURE_WINDOW_MS) {
-    throw new RunbookAgentAuthenticationError('Agent request timestamp is outside the allowed window.');
+    throw new RunbookAgentAuthenticationError(
+      'Agent request timestamp is outside the allowed window.'
+    );
   }
   const agent = await prisma.runbookAgent.findUnique({
     where: { id: agentId },

@@ -34,7 +34,11 @@ describe('cloning a version while the runbook already has a draft', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // The draft pointer is read under the lock, from the runbook row.
-    tx.runbook.findUnique.mockResolvedValue({ id: 'rb-1', archivedAt: null, draftVersionId: draft.id });
+    tx.runbook.findUnique.mockResolvedValue({
+      id: 'rb-1',
+      archivedAt: null,
+      draftVersionId: draft.id,
+    });
     tx.runbookVersion.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) =>
       where.id === draft.id ? draft : sourceVersion(where.id, where.id === 'v5' ? 5 : 2)
     );

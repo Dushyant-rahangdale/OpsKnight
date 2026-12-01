@@ -224,7 +224,8 @@ export function agentApiError(error: unknown) {
   }
 
   // Classified by error class: rewording a message must never turn a 401 or 400 into a retryable 500.
-  if (name === 'RunbookAgentAuthenticationError') return jsonError('Agent authentication failed.', 401);
+  if (name === 'RunbookAgentAuthenticationError')
+    return jsonError('Agent authentication failed.', 401);
   if (name === 'RunbookAgentRequestError') return jsonError(message, 400);
 
   // Infrastructure errors must remain retryable; never quarantine results on a DB outage.

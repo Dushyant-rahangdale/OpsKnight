@@ -110,67 +110,74 @@ export default async function RunbookDetailPage({
     Math.max(1, Math.ceil(runbookMeta._count.bindings / 20))
   );
 
-  const [permissions, user, runbook, serviceCount, topServiceGroups, navigation, activeTriggerCount] =
-    await Promise.all([
-      permissionsPromise,
-      userPromise,
-      prisma.runbook.findUnique({
-        where: { id },
-        include: {
-          ownerTeam: { select: { id: true, name: true } },
-          draftVersion: { include: { inputs: { orderBy: { sequence: 'asc' } } } },
-          publishedVersion: { include: { inputs: { orderBy: { sequence: 'asc' } } } },
-          versions: {
-            orderBy: { version: 'desc' },
-            skip: (versionPage - 1) * 20,
-            take: 20,
-            select: {
-              id: true,
-              version: true,
-              state: true,
-              publishedAt: true,
-              createdAt: true,
-              checksum: true,
-              publishedBy: { select: { name: true, email: true } },
-              _count: {
-                select: {
-                  executions: true,
-                  bindings: { where: { versionStrategy: 'PINNED', detachedAt: null } },
-                },
+  const [
+    permissions,
+    user,
+    runbook,
+    serviceCount,
+    topServiceGroups,
+    navigation,
+    activeTriggerCount,
+  ] = await Promise.all([
+    permissionsPromise,
+    userPromise,
+    prisma.runbook.findUnique({
+      where: { id },
+      include: {
+        ownerTeam: { select: { id: true, name: true } },
+        draftVersion: { include: { inputs: { orderBy: { sequence: 'asc' } } } },
+        publishedVersion: { include: { inputs: { orderBy: { sequence: 'asc' } } } },
+        versions: {
+          orderBy: { version: 'desc' },
+          skip: (versionPage - 1) * 20,
+          take: 20,
+          select: {
+            id: true,
+            version: true,
+            state: true,
+            publishedAt: true,
+            createdAt: true,
+            checksum: true,
+            publishedBy: { select: { name: true, email: true } },
+            _count: {
+              select: {
+                executions: true,
+                bindings: { where: { versionStrategy: 'PINNED', detachedAt: null } },
               },
             },
           },
-          bindings: {
-            include: { service: { select: { id: true, name: true } } },
-            orderBy: { createdAt: 'desc' },
-            skip: (bindingPage - 1) * 20,
-            take: 20,
-          },
-          executions: {
-            orderBy: { createdAt: 'desc' },
-            take: 30,
-            select: {
-              id: true,
-              status: true,
-              incidentId: true,
-              createdAt: true,
-              runbookVersion: { select: { version: true } },
-            },
-          },
-          _count: { select: { executions: true, bindings: true, versions: true } },
         },
-      }),
-      prisma.service.count({ where: { runbookBindings: { some: { runbookId: id } } } }),
-      prisma.serviceAutomationRule.groupBy({
-        by: ['serviceId'],
-        where: { runbookId: id },
-        _count: { _all: true },
-        orderBy: { _count: { serviceId: 'desc' } },
-        take: 5,
-      }),
-      getRunbookNavigationSummary(),
-      prisma.serviceAutomationRule.count({ where: { runbookId: id, enabled: true } }),
-    ]);
+        bindings: {
+          include: { service: { select: { id: true, name: true } } },
+          orderBy: { createdAt: 'desc' },
+          skip: (bindingPage - 1) * 20,
+          take: 20,
+        },
+        executions: {
+          orderBy: { createdAt: 'desc' },
+          take: 30,
+          select: {
+            id: true,
+            status: true,
+            incidentId: true,
+            createdAt: true,
+            runbookVersion: { select: { version: true } },
+          },
+        },
+        _count: { select: { executions: true, bindings: true, versions: true } },
+      },
+    }),
+    prisma.service.count({ where: { runbookBindings: { some: { runbookId: id } } } }),
+    prisma.serviceAutomationRule.groupBy({
+      by: ['serviceId'],
+      where: { runbookId: id },
+      _count: { _all: true },
+      orderBy: { _count: { serviceId: 'desc' } },
+      take: 5,
+    }),
+    getRunbookNavigationSummary(),
+    prisma.serviceAutomationRule.count({ where: { runbookId: id, enabled: true } }),
+  ]);
   if (!runbook) notFound();
   const authorizationActor = await actorPromise;
   const userTimeZone = getUserTimeZone(user);

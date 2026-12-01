@@ -525,8 +525,7 @@ describe('SEC-9 / OBS-3: token lifecycle is attributed, logged and counted', () 
     await authenticateMcp(bearer(next.access_token), null);
     const { logger } = await import('@/lib/logger');
     // The token route runs on the MCP connection pool when it is set up, else on the primary client.
-    const client =
-      (globalThis as { prismaMcpGlobal?: typeof prisma }).prismaMcpGlobal ?? prisma;
+    const client = (globalThis as { prismaMcpGlobal?: typeof prisma }).prismaMcpGlobal ?? prisma;
     const real = client.$transaction.bind(client);
     let revoking = false;
     let failed = false;
@@ -548,7 +547,9 @@ describe('SEC-9 / OBS-3: token lifecycle is attributed, logged and counted', () 
       warn.mockRestore();
     }
     expect(failed).toBe(true);
-    expect((await db.mcpGrant.findUniqueOrThrow({ where: { id: f.grant.id } })).revokedAt).not.toBeNull();
+    expect(
+      (await db.mcpGrant.findUniqueOrThrow({ where: { id: f.grant.id } })).revokedAt
+    ).not.toBeNull();
   });
 
   it('names the user and client on an RFC 7009 revocation', async () => {

@@ -650,7 +650,11 @@ describe('automation semantics', () => {
         },
       ],
     }).compiled;
-    const result = evaluateAutomation({ version: compiled, initialContext: {}, evaluationAt: '2026-10-07T00:00:00Z' });
+    const result = evaluateAutomation({
+      version: compiled,
+      initialContext: {},
+      evaluationAt: '2026-10-07T00:00:00Z',
+    });
     expect(result.tags).toEqual(['db']);
   });
   it('never invents a route for randomized contexts', () => {

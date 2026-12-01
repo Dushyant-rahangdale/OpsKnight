@@ -70,7 +70,10 @@ describe('validateCustomFieldValue strict parsing', () => {
   it('treats a whitespace-only value as empty, so it cannot satisfy a required field', () => {
     for (const type of ['TEXT', 'NUMBER'] as const) {
       expect(validateCustomFieldValue({ ...field(type), required: true }, '   ').valid).toBe(false);
-      expect(validateCustomFieldValue(field(type), '   ')).toEqual({ valid: true, normalizedValue: null });
+      expect(validateCustomFieldValue(field(type), '   ')).toEqual({
+        valid: true,
+        normalizedValue: null,
+      });
     }
   });
 
