@@ -33,7 +33,7 @@ This contribution policy does not transfer ownership of your copyright to OpsKni
 
 ### Prerequisites
 
-- Node.js 22 LTS (22.19 or newer; see `.nvmrc`)
+- Node.js 22 LTS (22.22.3 or newer; see `.nvmrc`)
 - PostgreSQL 14+
 - Git
 
