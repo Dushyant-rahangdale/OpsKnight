@@ -13,7 +13,7 @@ import { integrationKeyFingerprint } from '@/lib/integrations/credentials';
 import { IntegrationCreateV2Schema } from '@/lib/api-v2/validation';
 import { logAudit } from '@/lib/audit';
 import { ServiceIncidentHygieneSchema } from '@/lib/incidents/service-hygiene';
-import { isAdministratorRole } from '@/lib/authorization';
+import { CAPABILITIES, capabilitiesOf } from '@/lib/authorization';
 import { storeSlackWebhookUrl } from '@/lib/slack-webhook-secret';
 import { assertAdmin, assertCanModifyService } from '@/lib/rbac';
 import { assertServiceNameAvailable, UniqueNameConflictError } from '@/lib/unique-names';
@@ -136,7 +136,7 @@ export async function deleteIntegration(
 }
 
 export async function updateService(serviceId: string, formData: FormData) {
-  let currentUser: { id: string; role?: string } | null = null;
+  let currentUser: Awaited<ReturnType<typeof assertCanModifyService>> | null = null;
   try {
     currentUser = await assertCanModifyService(serviceId);
   } catch (error) {
@@ -153,7 +153,9 @@ export async function updateService(serviceId: string, formData: FormData) {
   const teamIdSent = formData.has('teamId');
   const escalationPolicySent = formData.has('escalationPolicyId');
 
-  if (teamIdSent && !isAdministratorRole(currentUser.role)) {
+  // Effective capability (custom roles, grants), not the stored role string.
+  const isAdmin = capabilitiesOf(currentUser).includes(CAPABILITIES.ADMIN_MANAGE);
+  if (teamIdSent && !isAdmin) {
     // Same rule as team service assignment: only administrators move a service between teams.
     const current = await prisma.service.findUnique({
       where: { id: serviceId },
@@ -164,7 +166,7 @@ export async function updateService(serviceId: string, formData: FormData) {
     }
   }
 
-  if (teamId && !isAdministratorRole(currentUser.role)) {
+  if (teamId && !isAdmin) {
     const destinationMembership = await prisma.teamMember.findUnique({
       where: { userId_teamId: { teamId, userId: currentUser.id } },
       select: { id: true },

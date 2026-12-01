@@ -6,7 +6,7 @@ import { logAudit } from '@/lib/audit';
 import { runSerializableTransaction } from '@/lib/db-utils';
 import { lockAutomationService } from '@/lib/automation/locking';
 import { preconditionFailed } from '@/lib/api-v2/concurrency';
-import { requireTeamAccess, type TeamCommandActor } from './administration';
+import { requireTeamAccess, teamActorAuthority, type TeamCommandActor } from './administration';
 
 export const teamServiceAssignmentInput = z
   .object({ serviceIds: z.array(z.string().cuid()).min(1).max(100) })
@@ -31,10 +31,8 @@ export async function assignTeamServices(
   const command = async (tx: Prisma.TransactionClient) => {
     for (const serviceId of serviceIds) await lockAutomationService(tx, serviceId);
     await requireTeamAccess(tx, teamId, actor, true);
-    const principal = await tx.user.findUniqueOrThrow({
-      where: { id: actor.id },
-      select: { role: true },
-    });
+    // Effective authority (custom roles, grants), not the stored role string.
+    const { isOrgAdmin } = await teamActorAuthority(tx, teamId, actor.id);
     const services = await tx.service.findMany({
       where: { id: { in: serviceIds } },
       orderBy: { id: 'asc' },
@@ -46,7 +44,7 @@ export async function assignTeamServices(
         userMessage: 'One or more services could not be found.',
       });
     if (
-      principal.role !== 'ADMIN' &&
+      !isOrgAdmin &&
       services.some(service => service.teamId !== null && service.teamId !== teamId)
     )
       throw new AppError({
