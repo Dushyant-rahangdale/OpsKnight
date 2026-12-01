@@ -15,6 +15,9 @@ import {
 import { getComplianceMonitoringConfig } from './config';
 import { emitAuditEvent } from '../../audit';
 
+/** Advisory-lock identity shared by everything that queues a compliance monitoring run. */
+export const COMPLIANCE_SCHEDULE_LOCK = 'compliance:monitoring:schedule';
+
 export interface SweepRunResult {
   readonly monitorRunId: string;
   readonly status: 'COMPLETED' | 'PARTIAL_FAILED' | 'FAILED';
@@ -194,6 +197,8 @@ export async function runComplianceEvaluationSweep(params: {
     const nextScheduledFor = new Date(completedAt.getTime() + config.intervalMinutes * 60 * 1000);
 
     await prisma.$transaction(async tx => {
+      // Serialised with other schedulers so concurrent sweeps cannot both add a next run.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${COMPLIANCE_SCHEDULE_LOCK}, 0))`;
       // Check if next is already scheduled
       const existingNext = await tx.complianceMonitoringRun.findFirst({
         where: { status: 'PENDING' },
