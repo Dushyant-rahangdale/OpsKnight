@@ -52,7 +52,7 @@ You are never paged by your own request: if you are on the team or schedule you 
 
 1. Open the incident and select **Escalate** on the command bar. On a phone it is on the bottom bar.
 2. Choose **Escalate to next level**, **Page a person / team / on-call schedule**, or **Switch escalation policy**, and pick the target.
-3. Read the preview. It shows the level (for example **Level 2 of 3 (Payments primary)**), each person who will be paged with the channels they will get, channels held back by quiet hours, and anyone who cannot be reached. If nobody would be paged, the preview says why and **Escalate** stays disabled.
+3. Read the preview. It shows the level (for example **Level 2 of 3 (Payments primary)**, or **Level 2 of 3 (Payments primary), 1 repeat left** when the policy [repeats](../escalation/retries-delays.md#repeat-the-policy)), each person who will be paged with the channels they will get, channels held back by quiet hours, and anyone who cannot be reached. If nobody would be paged, the preview says why and **Escalate** stays disabled.
 4. Select **Escalate**. The result tells you who was paged, or why nobody was: **No further escalation levels** when the policy is exhausted, **This incident has no escalation policy to advance**, or **Nobody is on call for … right now** for a schedule gap.
 
 A double click or a retried request pages once: the dialog sends one request key per confirmation.

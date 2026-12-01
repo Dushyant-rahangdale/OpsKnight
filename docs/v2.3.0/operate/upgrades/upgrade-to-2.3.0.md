@@ -165,6 +165,29 @@ Prepare for:
   (policy exhausted, no policy, schedule gap), instead of "Escalation requested". The Teams escalate
   action writes one `incident.escalation.requested` audit entry instead of an extra Teams one.
 
+### Escalation repeats, acknowledgement timeouts and exhausted alerts
+
+Three opt-in escalation settings arrive with a database migration that only adds columns
+(`EscalationPolicy.repeatCount`, `Incident.escalationRepeat`, `Service.ackTimeoutMinutes`).
+Existing policies and services keep today's behaviour until you change them.
+
+- **Repeat policy** (`repeatCount`, 0 to 9, default 0). When nobody acknowledges after the last
+  level, the policy starts again at level 1, up to that many times. Each repeat is a new escalation
+  generation, so level 1 pages again rather than being treated as a duplicate. Set it on the policy
+  page or with `repeatCount` on `POST`/`PATCH /api/v2/escalation-policies` (and the MCP policy
+  tools). The escalation preview reports `repeatsRemaining`. See
+  [Escalation retries and delays](../../guides/escalation/retries-delays.md#repeat-the-policy).
+- **Acknowledgement timeout** (`ackTimeoutMinutes`, 1 to 1440, off by default). An acknowledged
+  incident with no new note for that long goes back to OPEN and escalation resumes. Set it in
+  **Service settings → Acknowledgement Timeout** or with `ackTimeoutMinutes` on
+  `POST`/`PATCH /api/v2/services`. See
+  [Acknowledge an incident](../../guides/incidents/acknowledge.md#acknowledgement-timeout).
+- **Exhausted escalation alert (always on).** When a run ends with nobody acknowledging (the policy
+  ran out after its repeats, or failed to reach anyone) while the incident is still OPEN, the service
+  team's lead, owners and admins (or the workspace admins when the service has no team) get one
+  in-app and email alert per escalation run, and the timeline records who was alerted. Expect these
+  alerts for incidents that used to go quiet after the last level.
+
 ## Slack and Microsoft Teams ChatOps
 
 2.3.0 also brings the Slack and Teams integrations up to date. Nothing here needs action on upgrade; the optional steps below switch on the extra features.

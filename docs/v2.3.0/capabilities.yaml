@@ -50,12 +50,14 @@ capabilities:
         tests/lib/incidents/lifecycle.test.ts,
         tests/lib/incidents/reopen.test.ts,
         tests/lib/incidents/assignment.test.ts,
+        tests/lib/incidents/ack-timeout.test.ts,
       ]
     sources:
       [
         src/lib/incidents/lifecycle.ts,
         src/lib/incidents/reopen.ts,
         src/lib/incidents/assignment.ts,
+        src/lib/incidents/ack-timeout.ts,
         src/app/(app)/incidents/actions.ts,
       ]
     evidence:
@@ -102,11 +104,19 @@ capabilities:
     status: documented
     required: { concepts: true, guides: true, reference: true, tests: true, evidence: true }
     concepts: [concepts/escalation-policies.md]
-    guides: [guides/escalation/configure-policy.md, guides/incidents/escalate.md]
+    guides:
+      [
+        guides/escalation/configure-policy.md,
+        guides/escalation/retries-delays.md,
+        guides/incidents/escalate.md,
+      ]
     reference: [reference/api/README.md]
     tests:
       [
         tests/integration/escalation-lifecycle-invariant.test.ts,
+        tests/integration/escalation-repeat-switch-page.test.ts,
+        tests/lib/escalation/planner.test.ts,
+        tests/lib/escalation/exhausted-alert.test.ts,
         tests/lib/escalation/authorization.test.ts,
         tests/lib/escalation/manual-commands.test.ts,
         tests/lib/escalation/preview.test.ts,
