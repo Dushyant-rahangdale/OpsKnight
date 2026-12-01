@@ -73,7 +73,7 @@ export function verifyNotificationActionToken(
 }
 
 /**
- * Four-digit code printed in an SMS page so a reply can name it among several recent pages. Keyed
+ * Six-digit code printed in an SMS page so a reply can name it among several recent pages. Keyed
  * from the server secret so it cannot be computed from a notification id; the sender's number
  * (vouched for by the Twilio signature) stays the identity.
  */

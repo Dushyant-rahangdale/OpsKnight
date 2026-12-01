@@ -5,6 +5,7 @@ import { Prisma, type NotificationChannel, type NotificationEndpointStatus } fro
 import prisma from './prisma';
 import { logAudit } from './audit';
 import { getEncryptionKey } from './encryption';
+import { formatToE164 } from './phone-e164';
 
 const UNUSABLE_ENDPOINT_STATUSES: readonly NotificationEndpointStatus[] = [
   'INVALID',
@@ -62,8 +63,10 @@ function hashKeyChangedAt(): Promise<Date | null> {
 function normalizedEndpointAddress(channel: NotificationChannel, address: string): string {
   const value = address.trim();
   if (channel === 'EMAIL') return value.toLowerCase();
+  // The same E.164 form outbound sends use, so a provider's "From" on a reply hashes like the
+  // stored profile number ("+44 (0) 7911 ...", "0044 ..."); unroutable input keeps the old form.
   if (channel === 'SMS' || channel === 'VOICE' || channel === 'WHATSAPP')
-    return value.replace(/[\s().-]/g, '');
+    return formatToE164(value) || value.replace(/[\s().-]/g, '');
   return value;
 }
 

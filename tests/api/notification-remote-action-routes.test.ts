@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   notificationFindFirst: vi.fn(),
   rateLimit: vi.fn(),
   releaseRateLimit: vi.fn(),
+  mayRead: vi.fn(),
 }));
 
 vi.mock('server-only', () => ({}));
@@ -18,6 +19,7 @@ vi.mock('@/lib/rate-limit', () => ({
   checkRateLimit: mocks.rateLimit,
   releaseRateLimit: mocks.releaseRateLimit,
 }));
+vi.mock('@/lib/access/user-incident-access', () => ({ userMayActOnIncident: mocks.mayRead }));
 vi.mock('@/lib/env-validation', () => ({ getBaseUrl: () => 'https://ops.example.com' }));
 vi.mock('@/lib/notification-providers', () => ({
   getSMSConfig: vi.fn().mockResolvedValue({ authToken: 'twilio-secret', provider: 'twilio' }),
@@ -53,6 +55,7 @@ function twilioRequest(body: Record<string, string>, signature?: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.rateLimit.mockResolvedValue({ allowed: true, remaining: 4, resetAt: 3_600_000, count: 1 });
+  mocks.mayRead.mockResolvedValue(true);
   process.env.NEXTAUTH_SECRET = 'x'.repeat(40);
 });
 
@@ -179,7 +182,7 @@ describe('email action link', () => {
 
   it('GET only renders a confirmation form (link scanners change nothing)', async () => {
     mocks.notificationFindFirst.mockResolvedValue({
-      incident: { title: '<script>x</script>', status: 'OPEN' },
+      incident: { id: 'inc-1', title: '<script>x</script>', status: 'OPEN' },
     });
     const t = token();
     const response = await linkGet(
@@ -195,6 +198,21 @@ describe('email action link', () => {
       expect.objectContaining({ where: { id: 'n-1', userId: 'u-1' } })
     );
     expect(mocks.apply).not.toHaveBeenCalled();
+  });
+
+  it('GET does not show the title to someone who can no longer read the incident', async () => {
+    mocks.notificationFindFirst.mockResolvedValue({
+      incident: { id: 'inc-1', title: 'Secret merger outage', status: 'OPEN' },
+    });
+    mocks.mayRead.mockResolvedValue(false);
+    const response = await linkGet(
+      new NextRequest(
+        `https://ops.example.com/api/notifications/action?token=${encodeURIComponent(token())}`
+      )
+    );
+    expect(response.status).toBe(410);
+    expect(await response.text()).not.toContain('Secret merger outage');
+    expect(mocks.mayRead).toHaveBeenCalledWith('u-1', 'inc-1', 'incident.read');
   });
 
   it('GET with a bad token says the link expired', async () => {
