@@ -230,7 +230,7 @@ function normalizeOrigin(value: string | null | undefined): string | null {
   }
 }
 
-function compareVersions(current: string, latest: string): number {
+export function compareVersions(current: string, latest: string): number {
   const parts = (version: string) =>
     version
       .replace(/^v/, '')
@@ -246,7 +246,14 @@ function compareVersions(current: string, latest: string): number {
     const difference = lVal - rVal;
     if (difference !== 0) return difference;
   }
-  return 0;
+  // Semver: a pre-release (2.2.0-rc.1) is older than its release (2.2.0).
+  const preRelease = (version: string) => version.replace(/^v/, '').split('-').slice(1).join('-');
+  const leftPre = preRelease(current);
+  const rightPre = preRelease(latest);
+  if (leftPre === rightPre) return 0;
+  if (!leftPre) return 1;
+  if (!rightPre) return -1;
+  return leftPre.localeCompare(rightPre, undefined, { numeric: true });
 }
 
 function byteLabel(bytes: number): string {
