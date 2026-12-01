@@ -3,6 +3,7 @@ import { incidentBrief } from '../ai/brief';
 import { redactSecrets } from '../ai/redact';
 import { PROACTIVE_LIMITS } from './contract';
 import { investigationDigestSchema } from './proactive-digest';
+import { ruleActionSchema } from '../auto-investigation/contract';
 
 /**
  * The stored shape of proactive notes and the deterministic writers behind them. Pure: the lane gathers the facts,
@@ -349,6 +350,20 @@ export const investigationContentSchema = z
       .optional(),
     /** "What changed" digests, newest first. */
     updates: z.array(investigationDigestSchema).max(PROACTIVE_LIMITS.maxDigests).optional(),
+    /**
+     * Written by an auto-investigation rule (absent for the per-service switch): the decision it came from and
+     * the rule's action at that time, which governs its depth, re-assessment and delivery from then on.
+     */
+    auto: z
+      .object({
+        decisionId: z.string().max(64),
+        ruleId: z.string().max(64).nullable(),
+        scopeKey: z.string().max(80).nullable(),
+        depth: z.enum(['SUMMARY', 'INVESTIGATE']),
+        action: ruleActionSchema,
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type InvestigationContent = z.infer<typeof investigationContentSchema>;

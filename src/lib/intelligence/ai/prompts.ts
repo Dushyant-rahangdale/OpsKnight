@@ -103,6 +103,23 @@ export const BUILT_IN_PROMPTS: readonly BuiltInPrompt[] = [
     ].join('\n'),
   },
   {
+    id: 'squire.auto-summary',
+    version: 1,
+    title: 'Automatic incident summary',
+    purpose:
+      'One call over the telemetry evidence pack when an auto-investigation rule asks for a summary (no tools, no loop).',
+    capability: 'SUMMARIZE',
+    dataClass: 'PERSONAL',
+    rules: [
+      'You read a compact telemetry evidence pack for one incident and say what it most likely shows.',
+      'Rules:',
+      SHARED_RULES,
+      '- Base every hypothesis on the evidence sections given, and name the section ids that support it. A hypothesis no section supports is not listed.',
+      '- Say the result is inconclusive when the evidence does not point to a cause; missing data is not evidence.',
+      '- Return only the requested JSON object, in plain text without markdown.',
+    ].join('\n'),
+  },
+  {
     id: 'postmortem.draft',
     version: 1,
     title: 'Postmortem draft',

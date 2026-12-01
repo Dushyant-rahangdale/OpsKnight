@@ -6,7 +6,7 @@ product_area: authorization
 audience: [developer, operator, administrator]
 verification:
   level: source
-  verified_at: 2026-10-27
+  verified_at: 2026-11-30
   evidence:
     - src/lib/authorization.ts
 ---
@@ -22,9 +22,11 @@ resource scope remain authoritative.
 - `RESPONDER`
 - `AUDITOR`
 - `USER`
+- `STAKEHOLDER`
 
 ## Capabilities
 
+- `access.review.manage`
 - `admin.manage`
 - `audit.export`
 - `audit.read`
@@ -46,7 +48,12 @@ resource scope remain authoritative.
 - `incident.note.scoped`
 - `incident.read.all`
 - `incident.read.scoped`
+- `incident.resolve.scoped`
 - `incident.sensitive.read`
+- `intelligence.feedback`
+- `intelligence.manage`
+- `intelligence.read`
+- `intelligence.suggestions.read`
 - `metrics.read.all`
 - `metrics.read.scoped`
 - `operations.manage`
@@ -57,6 +64,7 @@ resource scope remain authoritative.
 - `privacy.read`
 - `privacy.requests.manage`
 - `report.export`
+- `report.manage`
 - `report.read`
 - `retention.holds.manage`
 - `retention.manage`
@@ -82,6 +90,8 @@ resource scope remain authoritative.
 
 - `audit.export`
 - `audit.read`
+- `auto_investigation.manage`
+- `auto_investigation.read`
 - `automation.publish`
 - `automation.read`
 - `automation.write`
@@ -100,12 +110,15 @@ resource scope remain authoritative.
 - `incident.manage`
 - `incident.note`
 - `incident.read`
+- `incident.resolve`
 - `integration.create`
 - `integration.credentials.manage`
 - `integration.delete`
 - `integration.manage`
 - `integration.read`
 - `integration.test`
+- `maintenance_window.manage`
+- `maintenance_window.read`
 - `notification.manage`
 - `notification.preferences.manage`
 - `notification.preferences.read`
@@ -139,6 +152,7 @@ resource scope remain authoritative.
 - `runbook_settings.read`
 - `runbook_signing.manage`
 - `runbook_signing.read`
+- `schedule.delete`
 - `schedule.manage`
 - `schedule.read`
 - `service.create`
@@ -150,6 +164,8 @@ resource scope remain authoritative.
 - `service_objective.evaluate`
 - `service_objective.manage`
 - `service_objective.read`
+- `service_review.manage`
+- `service_review.read`
 - `status_page.manage`
 - `status_page.read`
 - `status_page.subscriber.manage`
@@ -168,6 +184,8 @@ resource scope remain authoritative.
 - `admin:manage`
 - `audit:export`
 - `audit:read`
+- `auto-investigation:read`
+- `auto-investigation:write`
 - `automation-settings:read`
 - `automation-settings:write`
 - `automation:publish`

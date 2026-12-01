@@ -1,12 +1,19 @@
 import { createHash, createHmac } from 'node:crypto';
 import { ConnectorError } from '../http';
-import { summarizeLogs, summarizeSeries, type RawSeries } from '../normalize';
+import {
+  summarizeLogs,
+  summarizeSeries,
+  summarizeTraces,
+  type RawSeries,
+  type RawSpan,
+} from '../normalize';
 import {
   asArray,
   asRecord,
   autoStep,
   httpFor,
   seconds,
+  uniqueNames,
   type AdapterContext,
   type ConnectorAdapter,
   type MetricsQuery,
@@ -86,6 +93,7 @@ function client(context: AdapterContext) {
 }
 
 const logsUrl = (region: string) => `https://logs.${region}.amazonaws.com/`;
+const xrayUrl = (region: string) => `https://xray.${region}.amazonaws.com/`;
 const METRICS_TARGET = 'GraniteServiceVersion20100801';
 
 async function cloudwatchSeries(
@@ -181,5 +189,54 @@ export const cloudwatchAdapter: ConnectorAdapter = {
       };
     });
     return summarizeLogs(query.query, query.window, lines);
+  },
+
+  /** X-Ray trace summaries in the window; a recipe's query is an X-Ray filter expression. */
+  async traces(context, query) {
+    const body = asRecord(
+      await client(context).postJson(
+        '',
+        {
+          StartTime: Math.floor(query.window.start.getTime() / 1_000),
+          EndTime: Math.floor(query.window.end.getTime() / 1_000),
+          ...(query.query ? { FilterExpression: query.query.slice(0, 1_000) } : {}),
+        },
+        {
+          absoluteUrl: `${xrayUrl(context.connection.region!)}TraceSummaries`,
+          headers: { 'content-type': 'application/json' },
+        }
+      )
+    );
+    const roots: RawSpan[] = asArray(body.TraceSummaries)
+      .slice(0, 20)
+      .map(item => {
+        const trace = asRecord(item);
+        return {
+          traceId: String(trace.Id ?? ''),
+          spanId: 'root',
+          service: asRecord(trace.EntryPoint).Name ?? asRecord(asArray(trace.ServiceIds)[0]).Name,
+          name: asRecord(trace.Http).HttpURL ?? asRecord(trace.EntryPoint).Name,
+          startMs: query.window.start.getTime(),
+          durationMs: Number(trace.Duration ?? 0) * 1_000,
+          error: Boolean(trace.HasFault || trace.HasError),
+        };
+      });
+    return summarizeTraces(query.window, roots);
+  },
+
+  /** Services in the X-Ray service graph of the last hour (binding suggestions). */
+  async services(context) {
+    const now = Date.now();
+    const body = asRecord(
+      await client(context).postJson(
+        '',
+        { StartTime: Math.floor((now - 3_600_000) / 1_000), EndTime: Math.floor(now / 1_000) },
+        {
+          absoluteUrl: `${xrayUrl(context.connection.region!)}ServiceGraph`,
+          headers: { 'content-type': 'application/json' },
+        }
+      )
+    );
+    return uniqueNames(asArray(body.Services).map(item => asRecord(item).Name));
   },
 };

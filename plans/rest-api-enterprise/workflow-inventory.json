@@ -912,6 +912,29 @@
         "contract-sdk"
       ],
       "blockers": []
+    },
+    {
+      "capabilityId": "squire-auto-investigation",
+      "delivery": "API-24",
+      "workflow": "Squire auto-investigation policies, version history, simulation, decisions, quality and telemetry bindings for GitOps administration",
+      "sources": [
+        {
+          "path": "src/app/api/v2/settings/auto-investigation",
+          "branch": "baseline"
+        },
+        {
+          "path": "src/lib/intelligence/auto-investigation",
+          "branch": "baseline"
+        }
+      ],
+      "reviewStatus": "pending-domain-review",
+      "requiredEvidence": [
+        "authorization-negative",
+        "business-parity",
+        "postgres-concurrency",
+        "contract-sdk"
+      ],
+      "blockers": []
     }
   ],
   "releaseGates": [

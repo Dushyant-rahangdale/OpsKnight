@@ -10,6 +10,7 @@ import {
   asRecord,
   httpFor,
   seconds,
+  uniqueNames,
   type AdapterContext,
   type ConnectorAdapter,
   type MetricsQuery,
@@ -81,6 +82,21 @@ export const datadogAdapter: ConnectorAdapter = {
       };
     });
     return summarizeLogs(query.query, query.window, lines);
+  },
+
+  /** Services from the Datadog service catalog. */
+  async services(context) {
+    const body = asRecord(
+      await httpFor(context, headers(context)).getJson('/api/v2/services/definitions', {
+        query: { 'page[size]': 100 },
+      })
+    );
+    return uniqueNames(
+      asArray(body.data).map(item => {
+        const schema = asRecord(asRecord(asRecord(item).attributes).schema);
+        return schema['dd-service'] ?? asRecord(schema.info)['dd-service'];
+      })
+    );
   },
 
   async traces(context, query) {

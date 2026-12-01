@@ -1,5 +1,15 @@
-import { summarizeLogs } from '../normalize';
-import { asArray, asRecord, httpFor, type AdapterContext, type ConnectorAdapter } from './types';
+import { summarizeLogs, summarizeTraces, type RawSpan } from '../normalize';
+import {
+  asArray,
+  asRecord,
+  httpFor,
+  uniqueNames,
+  type AdapterContext,
+  type ConnectorAdapter,
+} from './types';
+
+/** Elastic APM writes spans and transactions to these data streams. */
+const APM_INDEX = 'traces-apm*';
 
 /** An Elasticsearch API key, or basic auth when a user name is stored with the password. */
 function headers(context: AdapterContext): Record<string, string> {
@@ -68,5 +78,72 @@ export const elasticAdapter: ConnectorAdapter = {
       lines,
       typeof total === 'number' ? total : undefined
     );
+  },
+
+  /** Elastic APM: erroring or slow spans and transactions matching the query, as trace trees. */
+  async traces(context, query) {
+    const body = await httpFor(context, headers(context)).postJson(`/${APM_INDEX}/_search`, {
+      size: 100,
+      sort: [{ '@timestamp': { order: 'desc' } }],
+      _source: [
+        '@timestamp',
+        'trace.id',
+        'span.id',
+        'transaction.id',
+        'parent.id',
+        'service.name',
+        'span.name',
+        'transaction.name',
+        'span.duration.us',
+        'transaction.duration.us',
+        'event.outcome',
+      ],
+      query: {
+        bool: {
+          must: [{ query_string: { query: query.query || '*', default_operator: 'AND' } }],
+          filter: [
+            {
+              range: {
+                '@timestamp': {
+                  gte: query.window.start.toISOString(),
+                  lte: query.window.end.toISOString(),
+                },
+              },
+            },
+          ],
+        },
+      },
+    });
+    const spans: RawSpan[] = asArray(asRecord(asRecord(body).hits).hits).map(hit => {
+      const source = asRecord(asRecord(hit)._source);
+      const micros = Number(
+        path(source, 'span.duration.us') ?? path(source, 'transaction.duration.us')
+      );
+      return {
+        traceId: String(path(source, 'trace.id') ?? ''),
+        spanId: String(path(source, 'span.id') ?? path(source, 'transaction.id') ?? ''),
+        parentId:
+          typeof path(source, 'parent.id') === 'string'
+            ? (path(source, 'parent.id') as string)
+            : null,
+        service: path(source, 'service.name'),
+        name: path(source, 'span.name') ?? path(source, 'transaction.name'),
+        startMs: Date.parse(String(source['@timestamp'] ?? '')),
+        durationMs: Number.isFinite(micros) ? micros / 1_000 : 0,
+        error: path(source, 'event.outcome') === 'failure',
+      };
+    });
+    return summarizeTraces(query.window, spans);
+  },
+
+  /** Service names seen by APM in the last hour (binding suggestions). */
+  async services(context) {
+    const body = await httpFor(context, headers(context)).postJson(`/${APM_INDEX}/_search`, {
+      size: 0,
+      query: { range: { '@timestamp': { gte: 'now-1h' } } },
+      aggs: { services: { terms: { field: 'service.name', size: 500 } } },
+    });
+    const buckets = asArray(asRecord(asRecord(asRecord(body).aggregations).services).buckets);
+    return uniqueNames(buckets.map(bucket => asRecord(bucket).key));
   },
 };

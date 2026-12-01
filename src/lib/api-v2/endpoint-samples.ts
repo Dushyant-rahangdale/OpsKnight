@@ -112,6 +112,38 @@ export const ENDPOINT_SAMPLES: Record<string, Record<string, unknown>> = {
   'PATCH /business-service-templates/{id}': { sloTarget: 99.95 },
   'POST /business-service-templates/{id}/instantiate': { name: 'Orders API' },
   'PUT /settings/service-reviews': { enabled: false, dayOfMonth: 1, hour: 9 },
+  'PUT /settings/auto-investigation/policies': {
+    scopeKey: 'WORKSPACE',
+    mode: 'SHADOW',
+    definition: {
+      rules: [
+        {
+          id: 'high',
+          label: 'High urgency',
+          match: { urgency: { in: ['HIGH'] } },
+          action: { depth: 'ESCALATING' },
+        },
+      ],
+    },
+    expectedRevision: 0,
+  },
+  'POST /settings/auto-investigation/policies/rollback': {
+    scopeKey: 'WORKSPACE',
+    revision: 1,
+    expectedRevision: 2,
+  },
+  'POST /settings/auto-investigation/simulate': {
+    scopeKey: 'WORKSPACE',
+    mode: 'SHADOW',
+    definition: { rules: [] },
+    days: 7,
+  },
+  'PUT /settings/auto-investigation/bindings': {
+    serviceId: 'svc_123',
+    connectionId: 'conn_123',
+    selector: { service: 'checkout', env: 'prod' },
+    expectedRevision: 0,
+  },
   'PUT /settings/business-service-scorecard': {
     levels: [{ id: 'bronze', label: 'Bronze' }],
     rules: [

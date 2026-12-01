@@ -74,7 +74,16 @@ export async function investigateIncident(
   serviceId: string,
   signal?: AbortSignal,
   previous?: PreviousInvestigation,
-  deadline?: number
+  deadline?: number,
+  limits: {
+    tokenCeiling?: number;
+    maxSteps?: number;
+    routes?: {
+      planner?: 'CLASSIFY' | 'SUMMARIZE' | 'DIAGNOSE';
+      diagnosis?: 'CLASSIFY' | 'SUMMARIZE' | 'DIAGNOSE';
+    };
+    onUsage?: (usage: { inputTokens: number; cacheReadTokens: number }) => void;
+  } = {}
 ): Promise<InvestigationContent | null> {
   const settings = await getAiSettings();
   if (!settings.enabled || !settings.squireEnabled || !settings.squireInvestigationEnabled)
@@ -109,10 +118,16 @@ export async function investigateIncident(
   const dataClass: AiDataClass = 'PERSONAL';
   const port = await resolveLanguageModel('SQUIRE_CHAT', dataClass);
   if (!port) return null;
-  const [guidance, observability, knowledge] = await Promise.all([
+  const [guidance, observability, knowledge, pack] = await Promise.all([
     getGuidance('squire.system').catch(() => null),
     listEligibleConnections(actor).catch(() => []),
     squireKnowledgeEnabled().catch(() => false),
+    prisma.squireProactiveNote
+      .findUnique({
+        where: { incidentId_kind: { incidentId, kind: 'EVIDENCE' } },
+        select: { incidentId: true },
+      })
+      .catch(() => null),
   ]);
   const prompt = buildSystemPrompt(settings.squireName, null, guidance);
   const evidence = new SquireEvidenceRegistry(actor, dataClass);
@@ -144,6 +159,8 @@ export async function investigateIncident(
     knowledge,
     // A slow run concludes from what it read instead of being aborted by the job budget (and retried).
     ...(deadline !== undefined ? { deadlineAt: deadline } : {}),
+    ...limits,
+    seedEvidence: Boolean(pack),
     finish: async () => ({ type: 'done' }),
     // The planner could not start: no ordinary chat answer here, the next scan may try again.
     fallback: async function* () {},
