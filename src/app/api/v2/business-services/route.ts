@@ -138,6 +138,15 @@ export const POST = defineV2Route({
       details: { name: created.name },
       tx,
     });
-    return { status: 201, data: businessServiceDto(created, undefined, undefined, true) };
+    return {
+      status: 201,
+      data: businessServiceDto(
+        created,
+        undefined,
+        undefined,
+        true,
+        await readableServiceIds(actor, serviceIdsOf([created], []))
+      ),
+    };
   },
 });

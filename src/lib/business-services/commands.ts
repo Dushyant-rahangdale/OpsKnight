@@ -206,6 +206,7 @@ async function assertReferencesExist(
     ownerUserId: string | null;
     escalationPolicyId: string | null;
     followerUserIds: readonly string[];
+    supportIds?: readonly string[];
     quorumPartialPct: number | null;
     quorumMajorPct: number | null;
   }
@@ -246,7 +247,18 @@ async function assertReferencesExist(
       : null,
     dependsOn.length
       ? tx.businessService.count({
-          where: { AND: [{ id: { in: dependsOn } }, businessServiceReadWhere(actor)] },
+          // A supporter already on the service may stay even when the actor cannot see it.
+          where: {
+            AND: [
+              { id: { in: dependsOn } },
+              {
+                OR: [
+                  { id: { in: [...(current?.supportIds ?? [])] } },
+                  businessServiceReadWhere(actor),
+                ],
+              },
+            ],
+          },
         })
       : 0,
     input.ownerUserId ? tx.user.count({ where: { id: input.ownerUserId, status: 'ACTIVE' } }) : 1,
@@ -528,6 +540,23 @@ async function assertContactChannel(value: string | null | undefined) {
     });
 }
 
+/** Auto-publishing posts to public subscribers, so turning it on needs status-page rights. */
+function assertCanEnableAutoPublish(
+  actor: AuthorizationActor,
+  next: boolean | undefined,
+  was: boolean
+) {
+  if (
+    next &&
+    !was &&
+    !authorize({ actor, action: AUTHORIZATION_ACTIONS.STATUS_PAGE_MANAGE }).allowed
+  )
+    throw new AppError({
+      code: 'AUTHORIZATION_DENIED',
+      userMessage: 'Only people who can manage status pages can turn on automatic status updates.',
+    });
+}
+
 export async function createBusinessService(
   raw: BusinessServiceInput,
   context: CommandContext,
@@ -535,6 +564,7 @@ export async function createBusinessService(
 ) {
   assertCanManageBusinessServices(context.actor);
   const input = BusinessServiceInputSchema.parse(raw);
+  assertCanEnableAutoPublish(context.actor, input.autoPublishStatusUpdates, false);
   await assertContactChannel(input.contactChannel);
   const run = async (tx: Prisma.TransactionClient) => {
     await assertReferencesExist(tx, input, context.actor);
@@ -569,6 +599,11 @@ export async function updateBusinessService(
       select: BUSINESS_SERVICE_SELECT,
     });
     if (!current) throw new AppError({ code: 'RESOURCE_NOT_FOUND' });
+    assertCanEnableAutoPublish(
+      context.actor,
+      raw.autoPublishStatusUpdates,
+      current.autoPublishStatusUpdates
+    );
     const currentMemberIds = current.members.map(member => member.service.id);
     const input = BusinessServiceInputSchema.parse({
       name: current.name,
@@ -588,6 +623,7 @@ export async function updateBusinessService(
       ownerUserId: current.ownerUserId,
       escalationPolicyId: current.escalationPolicyId,
       followerUserIds: current.followers.map(follower => follower.user.id),
+      supportIds: current.supportedBy.map(({ child }) => child.id),
       quorumPartialPct: current.quorumPartialPct,
       quorumMajorPct: current.quorumMajorPct,
     });

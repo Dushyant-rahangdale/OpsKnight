@@ -15,7 +15,7 @@ import { createInAppNotifications } from '@/lib/in-app-notifications';
 import { createCentralNotificationIntent } from '@/lib/notification-control-plane';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { filterWatchersByCadence } from '@/lib/user-notifications';
-import { assertCanManageBusinessServices } from './commands';
+import { assertCanManageBusinessServices, businessServiceWriteWhere } from './commands';
 
 type Context = { actor: AuthorizationActor; source?: AuditEventSource };
 
@@ -37,7 +37,9 @@ export async function setBusinessServiceSubscribers(
   assertCanManageBusinessServices(context.actor);
   const input = SubscribersInputSchema.parse(raw);
   return prisma.$transaction(async tx => {
-    const exists = await tx.businessService.count({ where: { id: businessServiceId } });
+    const exists = await tx.businessService.count({
+      where: { AND: [{ id: businessServiceId }, businessServiceWriteWhere(context.actor)] },
+    });
     if (!exists)
       throw new AppError({
         code: 'RESOURCE_NOT_FOUND',

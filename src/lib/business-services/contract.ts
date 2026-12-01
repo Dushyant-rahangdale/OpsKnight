@@ -133,10 +133,10 @@ export type BusinessServiceStats = {
   /** Union of non-excluded impact intervals, so overlapping incidents are not double counted. */
   impactMinutes: number;
   uptimePercent: number;
-  /** Severity-weighted (DEGRADED 25%, PARTIAL 50%, MAJOR 100%) and excluding planned maintenance. */
+  /** Weighted by incident urgency (LOW 25%, MEDIUM 50%, HIGH 100%), with planned maintenance taken out of the downtime. */
   weightedUptimePercent?: number;
   weightedDowntimeMinutes?: number;
-  /** Window length minus planned maintenance: the denominator of the weighted uptime. */
+  /** The whole window length: the denominator of the weighted uptime. */
   weightedWindowMinutes?: number;
   incidentCount: number;
   mttaMinutes: number | null;

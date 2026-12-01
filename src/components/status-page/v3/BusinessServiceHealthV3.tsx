@@ -88,7 +88,8 @@ const MemberRow = memo(function MemberRow({
 }) {
   const t = useT();
   const presentation = statusPresentation(service.status);
-  const affected = service.status !== 'OPERATIONAL';
+  // Same rule as the group tally: unknown is not an impact.
+  const affected = service.status !== 'OPERATIONAL' && service.status !== 'UNKNOWN';
   return (
     <div
       role="listitem"

@@ -68,7 +68,15 @@ export const PATCH = defineV2Route({
       details: { fields: Object.keys(body) },
       tx,
     });
-    return { data: businessServiceDto(updated, undefined, undefined, true) };
+    return {
+      data: businessServiceDto(
+        updated,
+        undefined,
+        undefined,
+        true,
+        await readableServiceIds(actor, serviceIdsOf([updated], []))
+      ),
+    };
   },
 });
 
