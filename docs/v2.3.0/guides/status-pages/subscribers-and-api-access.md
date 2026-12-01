@@ -70,7 +70,7 @@ Verification mail is limited so a public form cannot be used to flood an inbox: 
 
 `POST /api/status/[slug]/subscribe` (and the older `POST /api/status/subscribe`) accept `email`, `timezone` and `preferences` and apply the same checks and rate limits as the page's own form. An unknown slug returns 404; a page id in the body never replaces it.
 
-An invalid or expired confirm or unsubscribe link shows the page's own "invalid or has expired" message, on a custom domain as well as on the application host, rather than a Not Found error.
+An invalid or expired confirm or unsubscribe link shows the page's own "invalid or has expired" message, on a custom domain as well as on the application host, rather than a Not Found error. Opening a confirm link again after confirming shows "Already Verified" until the link expires (7 days). When an active subscriber confirms a change of services, the picks are checked again against what the page shows at that moment: a service hidden since the request is left out, and if none of the picked services is still shown, the change is dropped and the current picks stay.
 
 The verification link confirms only a pending subscription (or one that is already active). A subscriber suppressed after a complaint or repeated bounces stays suppressed when the original email's link is opened again.
 
