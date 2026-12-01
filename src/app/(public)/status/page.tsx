@@ -142,7 +142,8 @@ export async function renderPublicStatusPage(slug?: string) {
     return (
       <Unavailable
         title="Status information unavailable"
-        message="We're refreshing the latest service status. Please try again shortly."
+        message="We're refreshing the latest service status. This page will retry shortly."
+        retrySeconds={30}
       />
     );
   }
@@ -191,7 +192,16 @@ export async function renderPublicStatusPage(slug?: string) {
  * Shown when there is no projection to render. Deliberately carries no page name, branding or
  * service data: the reason it renders at all is that none of that could be verified.
  */
-function Unavailable({ title, message }: { title: string; message: string }) {
+function Unavailable({
+  title,
+  message,
+  retrySeconds,
+}: {
+  title: string;
+  message: string;
+  /** For a transient outage: reload on its own, so a visitor is not left on a dead page. */
+  retrySeconds?: number;
+}) {
   return (
     <main
       style={{
@@ -216,6 +226,7 @@ function Unavailable({ title, message }: { title: string; message: string }) {
           {title}
         </h1>
         <p style={{ margin: 0, lineHeight: 1.6 }}>{message}</p>
+        {retrySeconds ? <meta httpEquiv="refresh" content={String(retrySeconds)} /> : null}
       </section>
     </main>
   );
