@@ -2,7 +2,7 @@ import prisma from '@/lib/prisma';
 import { decrypt } from '@/lib/encryption';
 import { AppError } from '@/lib/errors';
 import { integrationProviderError } from '@/lib/provider-errors';
-import { normalizeJiraBaseUrl } from '@/lib/jira-validation';
+import { normalizeJiraBaseUrl, stripTrailingSlashes } from '@/lib/jira-validation';
 import { logger } from '@/lib/logger';
 
 export type JiraIssueSummary = {
@@ -64,7 +64,7 @@ function authHeader(config: JiraConfigForRequest) {
 }
 
 function jiraIssueUrl(baseUrl: string, key: string) {
-  return `${baseUrl.replace(/\/+$/, '')}/browse/${encodeURIComponent(key)}`;
+  return `${stripTrailingSlashes(baseUrl)}/browse/${encodeURIComponent(key)}`;
 }
 
 type AdfInline =
