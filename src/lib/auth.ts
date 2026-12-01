@@ -124,7 +124,8 @@ async function requestHeadersForAudit() {
     const h = await headers();
     return {
       ua: h.get('user-agent') || 'Unknown',
-      ip: h.get('x-forwarded-for')?.split(',')[0].trim() || h.get('x-real-ip') || 'Unknown',
+      // The shared trust model: a client-supplied left-most X-Forwarded-For is never trusted.
+      ip: (await import('@/lib/client-ip')).getClientIp(h),
     };
   } catch {
     return { ua: 'Unknown', ip: 'Unknown' };
@@ -1440,8 +1441,7 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
               const { headers } = await import('next/headers');
               const h = await headers();
               const ua = h.get('user-agent') || 'Unknown';
-              const ip =
-                h.get('x-forwarded-for')?.split(',')[0].trim() || h.get('x-real-ip') || 'Unknown';
+              const ip = (await import('@/lib/client-ip')).getClientIp(h);
               await logLoginSuccess(targetUser.email, targetUser.id, ip, ua, 'oidc');
             } catch {
               // Non-critical audit logging failure.
