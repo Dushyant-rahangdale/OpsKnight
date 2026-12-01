@@ -24,8 +24,19 @@ export async function slackWorkspaceMatches(input: {
   teamId: string | null | undefined;
   enterpriseId: string | null | undefined;
   incidentWorkspaceId: string | null | undefined;
+  /**
+   * The incident's service. An incident whose card went out through the default (global) Slack
+   * integration records no workspace of its own, so its workspace is the one that install delivers
+   * for; without this every button on such a card answered "Incident not found".
+   */
+  serviceId?: string | null;
 }): Promise<boolean> {
-  const { teamId, enterpriseId, incidentWorkspaceId } = input;
+  const { teamId, enterpriseId } = input;
+  let incidentWorkspaceId = input.incidentWorkspaceId;
+  if (!incidentWorkspaceId && input.serviceId) {
+    const { getSlackInstall } = await import('@/lib/slack');
+    incidentWorkspaceId = (await getSlackInstall(input.serviceId))?.workspaceId;
+  }
   if (!incidentWorkspaceId) return false;
   if (teamId && teamId === incidentWorkspaceId) return true;
   if (!enterpriseId || enterpriseId !== incidentWorkspaceId) return false;

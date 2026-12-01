@@ -200,6 +200,7 @@ export async function handleSlackActionRequest(payload: SlackActionPayload) {
         teamId: workspaceId,
         enterpriseId: typeof payload.enterprise?.id === 'string' ? payload.enterprise.id : null,
         incidentWorkspaceId,
+        serviceId: incident.serviceId,
       });
       if (!workspaceId || !sameWorkspace) {
         logger.warn('[Slack Actions] Rejected action from a different Slack workspace', {
