@@ -45,7 +45,7 @@ You need:
 - an empty OpsKnight database with migrations complete;
 - public DNS, TLS, proxy or ingress, and readiness working;
 - `NEXTAUTH_URL` and normally `NEXT_PUBLIC_APP_URL` set to the same public origin;
-- a 30-minute one-time bootstrap code generated after migration with `node scripts/create-bootstrap-code.mjs`; a configured `SETUP_SECRET` or legacy `BOOTSTRAP_SECRET` remains a compatibility alternative;
+- a 30-minute one-time bootstrap code generated after migration with `node scripts/create-bootstrap-code.mjs`; a configured `SETUP_SECRET` or legacy `BOOTSTRAP_SECRET` of at least 32 characters remains a compatibility alternative (a shorter one is ignored, with a `setup.secret_too_short_ignored` warning in the log);
 - a unique password of 15–64 Unicode characters and no more than 72 UTF-8 bytes. Default, common, or account-identifying passwords are rejected.
 
 Only a database with no users can be initialized. Once any user exists, `/setup` redirects to `/login`. Concurrent attempts are serialized so they cannot create multiple first administrators.

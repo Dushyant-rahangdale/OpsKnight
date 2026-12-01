@@ -14,6 +14,7 @@ import { consumeAuthRateLimit } from '@/lib/auth-abuse';
 import { PASSWORD_TRANSPORT_MAX_CODE_UNITS, validatePasswordStrength } from '@/lib/passwords';
 import { getAuthoritativeRequestOrigin } from '@/lib/request-host';
 import { normalizePublicOrigin } from '@/lib/public-origin';
+import { logger } from '@/lib/logger';
 import {
   BOOTSTRAP_CONFIG_KEY,
   hashBootstrapCode,
@@ -53,6 +54,9 @@ function constantTimeUtf8Equal(left: string, right: string): boolean {
   return timingSafeEqual(leftBytes, rightBytes);
 }
 
+/** A SETUP_SECRET shorter than this is ignored; use the one-time bootstrap code instead. */
+const MIN_SETUP_SECRET_LENGTH = 32;
+
 export async function bootstrapAdmin(formData: FormData) {
   const parsed = schema.safeParse({
     name: formData.get('name'),
@@ -79,11 +83,19 @@ export async function bootstrapAdmin(formData: FormData) {
     }
   }
 
-  const requiredSecret = process.env.SETUP_SECRET || process.env.BOOTSTRAP_SECRET;
+  const requiredSecret = (process.env.SETUP_SECRET || process.env.BOOTSTRAP_SECRET || '').trim();
   const submittedSecret = parsed.data.setupSecret || '';
-  const environmentSecretAuthorized = Boolean(
-    requiredSecret && constantTimeUtf8Equal(submittedSecret, requiredSecret.trim())
-  );
+  // /setup is reachable before any user exists, so a short secret could be guessed: below
+  // MIN_SETUP_SECRET_LENGTH it is ignored and only the one-time bootstrap code works.
+  const environmentSecretAuthorized =
+    requiredSecret.length >= MIN_SETUP_SECRET_LENGTH &&
+    constantTimeUtf8Equal(submittedSecret, requiredSecret);
+  if (requiredSecret && requiredSecret.length < MIN_SETUP_SECRET_LENGTH) {
+    logger.warn('setup.secret_too_short_ignored', {
+      component: 'setup',
+      minimumLength: MIN_SETUP_SECRET_LENGTH,
+    });
+  }
   if (!submittedSecret) return { error: 'Invalid, expired, or missing bootstrap code.' };
 
   if (!constantTimeUtf8Equal(password, confirmPassword)) {
