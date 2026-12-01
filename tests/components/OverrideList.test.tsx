@@ -54,7 +54,7 @@ describe('OverrideList confirmation toast', () => {
   });
 });
 
-it('uses the caller-supplied empty-state title for the past list', () => {
+it('titles the empty past list as past overrides', () => {
   render(
     <OverrideList
       overrides={[]}
@@ -63,7 +63,6 @@ it('uses the caller-supplied empty-state title for the past list', () => {
       deleteOverride={vi.fn()}
       timeZone="UTC"
       status="COMPLETED"
-      emptyTitle="No past overrides"
       emptyMessage="No completed overrides."
     />
   );
