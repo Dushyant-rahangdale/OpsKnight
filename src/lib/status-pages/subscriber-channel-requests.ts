@@ -189,20 +189,24 @@ export async function subscribeChatRequest(req: NextRequest, slug: string) {
     };
     let subscriptionId: string;
     try {
-      subscriptionId = existing
-        ? (await prisma.statusPageSubscription.update({ where: { id: existing.id }, data })).id
-        : (
-            await prisma.statusPageSubscription.create({
-              data: { statusPageId: page.id, email: key, ...data },
-              select: { id: true },
-            })
-          ).id;
+      // The row and its service picks commit together (an empty pick list means all services).
+      subscriptionId = await prisma.$transaction(async tx => {
+        const id = existing
+          ? (await tx.statusPageSubscription.update({ where: { id: existing.id }, data })).id
+          : (
+              await tx.statusPageSubscription.create({
+                data: { statusPageId: page.id, email: key, ...data },
+                select: { id: true },
+              })
+            ).id;
+        await syncSubscriptionSelection(id, selection, tx);
+        return id;
+      });
     } catch (error) {
       if (isUniqueViolation(error))
         return jsonOk({ subscribed: true, alreadySubscribed: true }, 200);
       throw error;
     }
-    await syncSubscriptionSelection(subscriptionId, selection);
     logger.info('api.status.subscribe_chat.activated', {
       pageId: page.id,
       channel,
@@ -277,29 +281,35 @@ export async function subscribeSmsRequest(req: NextRequest, slug: string) {
       verificationTokenExpiresAt: new Date(Date.now() + SMS_CODE_TTL_MS),
       ...(selection.provided ? { preferences: selection.preferences ?? Prisma.DbNull } : {}),
     };
-    let subscriptionId: string;
+    let subscriptionId: string | null;
     try {
-      if (existing) {
-        // Compare-and-set: a provider suppression that landed meanwhile wins.
-        const restarted = await prisma.statusPageSubscription.updateMany({
-          where: { id: existing.id, state: { in: [...RESTARTABLE_STATES] } },
-          data,
-        });
-        if (!restarted.count) return smsAccepted();
-        subscriptionId = existing.id;
-      } else {
-        subscriptionId = (
-          await prisma.statusPageSubscription.create({
-            data: { statusPageId: page.id, email: key, ...data },
-            select: { id: true },
-          })
-        ).id;
-      }
+      // The row and its service picks commit together (an empty pick list means all services).
+      subscriptionId = await prisma.$transaction(async tx => {
+        let id: string;
+        if (existing) {
+          // Compare-and-set: a provider suppression that landed meanwhile wins.
+          const restarted = await tx.statusPageSubscription.updateMany({
+            where: { id: existing.id, state: { in: [...RESTARTABLE_STATES] } },
+            data,
+          });
+          if (!restarted.count) return null;
+          id = existing.id;
+        } else {
+          id = (
+            await tx.statusPageSubscription.create({
+              data: { statusPageId: page.id, email: key, ...data },
+              select: { id: true },
+            })
+          ).id;
+        }
+        await syncSubscriptionSelection(id, selection, tx);
+        return id;
+      });
     } catch (error) {
       if (isUniqueViolation(error)) return smsAccepted();
       throw error;
     }
-    await syncSubscriptionSelection(subscriptionId, selection);
+    if (!subscriptionId) return smsAccepted();
     await enqueueCentralNotification({
       category: 'STATUS_PAGE',
       channel: 'SMS',
