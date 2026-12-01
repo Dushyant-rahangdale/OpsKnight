@@ -184,7 +184,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                               <TopbarBreadcrumbs />
                             </div>
                           </div>
-                          <div className="mx-auto hidden max-w-md flex-1 items-center justify-center px-2 md:flex">
+                          {/* 769px, not md (768px): the shell CSS and SidebarContext treat 768px as drawer mode. */}
+                          <div className="mx-auto hidden max-w-md flex-1 items-center justify-center px-2 min-[769px]:flex">
                             <SidebarSearch />
                           </div>
                           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
