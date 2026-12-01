@@ -736,6 +736,7 @@ export default function IncidentsListTable({
         if (selectedIds.size > 0) {
           e.preventDefault();
           setSelectedIds(new Set());
+          setBulkAction(null);
         } else if (focusedIndex !== null) {
           e.preventDefault();
           setFocusedIndex(null);

@@ -561,7 +561,15 @@ export default async function IncidentDetailScreen({
     ...events.map(event => ({
       at: event.createdAt.toISOString(),
       kind: catchUpKind(event.type ?? '', event.message ?? ''),
-      text: (event.message ?? '').slice(0, 160),
+      // Escalation events carry a "[[scheduledAt=ISO]]" token that the timeline formats too.
+      text: (event.message ?? '')
+        .replace(/\[\[scheduledAt=([^\]]+)\]\]/g, (_match, iso: string) => {
+          const at = new Date(iso);
+          return Number.isNaN(at.getTime())
+            ? iso
+            : formatDateTime(at, userTimeZone, { format: 'datetime' });
+        })
+        .slice(0, 160),
     })),
     ...incident.notes.map(note => ({
       at: note.createdAt.toISOString(),

@@ -251,6 +251,12 @@ type AssigneePickerListProps = {
 };
 
 /** The searchable team and people list behind every assignee control (header, list, reopen dialog). */
+/** Plain substring match on the name/email part of an option value ("team:<id>|name"), never the id. */
+function matchAssigneeOption(value: string, search: string): number {
+  const text = value.includes('|') ? value.slice(value.indexOf('|') + 1) : value;
+  return text.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0;
+}
+
 export function AssigneePickerList({
   users,
   teams,
@@ -259,7 +265,7 @@ export function AssigneePickerList({
   noneLabel = 'Unassigned',
 }: AssigneePickerListProps) {
   return (
-    <Command className="rounded-lg border shadow-md">
+    <Command className="rounded-lg border shadow-md" filter={matchAssigneeOption}>
       <CommandInput placeholder="Search assignee..." className="border-none focus:ring-0" />
       <CommandList className="max-h-[300px]">
         <CommandEmpty className="py-6 text-center text-sm">No results found.</CommandEmpty>
