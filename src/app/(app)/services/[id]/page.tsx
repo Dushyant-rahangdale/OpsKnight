@@ -294,6 +294,10 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
   // Intelligence tab: offered only to readers of intelligence, and not at all to a responder while both
   // engines are off for this service. Its data loads only when the tab is the one being viewed.
   const intelligenceAccess = await resolveServiceIntelligenceAccess(actor, id).catch(() => null);
+  // A stale ?tab=intelligence link would otherwise select Overview without loading its content.
+  if (activeTab === 'intelligence' && !intelligenceAccess?.visible) {
+    redirect(`/services/${id}`);
+  }
 
   // Load secondary and integration data with isolated error boundaries
   const [
@@ -665,13 +669,17 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
         : undefined;
 
   // --- OVERVIEW: loads its own short lists only while it is the tab being viewed ---
-  const [overviewIncidents, hasSupportHours] =
+  const overviewIncidentWhere = {
+    AND: [
+      incidentAccess,
+      { serviceId: id, status: { in: ['OPEN' as const, 'ACKNOWLEDGED' as const] } },
+    ],
+  };
+  const [overviewIncidents, hasSupportHours, overviewActiveCount] =
     activeTab === 'overview'
       ? await Promise.all([
           prisma.incident.findMany({
-            where: {
-              AND: [incidentAccess, { serviceId: id, status: { in: ['OPEN', 'ACKNOWLEDGED'] } }],
-            },
+            where: overviewIncidentWhere,
             orderBy: { createdAt: 'desc' },
             take: 5,
             select: { id: true, title: true, status: true, urgency: true, createdAt: true },
@@ -680,8 +688,10 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
             .count({ where: { scopeKey: `service:${id}`, sealedAt: { not: null } } })
             .then(count => count > 0)
             .catch(() => false),
+          // The list above is capped at 5, so the total needs its own count when SLA metrics are down.
+          activeIncidentsCount ?? prisma.incident.count({ where: overviewIncidentWhere }),
         ])
-      : [[], false];
+      : [[], false, 0];
   const hasNotificationChannel = Boolean(
     service.slackChannel ||
     service.slackWebhookUrl ||
@@ -739,7 +749,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
           urgency: incident.urgency,
           openedLabel: formatDateTime(incident.createdAt, userTimeZone, { format: 'relative' }),
         }))}
-        activeIncidentCount={activeIncidentsCount ?? overviewIncidents.length}
+        activeIncidentCount={overviewActiveCount}
         incidentsHref={`/services/${id}?tab=incidents`}
         escalationHref={serviceSettingsHref(id, 'escalation')}
         policy={
