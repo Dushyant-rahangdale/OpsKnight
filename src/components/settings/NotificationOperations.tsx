@@ -87,6 +87,8 @@ const CATEGORIES = [
 ] as const;
 
 const PAGE_SIZE = 20;
+// The operations API returns at most 100 rows per request (notification-operations.ts).
+const SERVER_PAGE_LIMIT = 100;
 
 type Operation = {
   id: string;
@@ -186,13 +188,14 @@ export default function NotificationOperations({
     return () => window.clearTimeout(timer);
   }, [query]);
 
+  const loadedExtraPages = useRef(false);
   const fetchOperations = useCallback(
     async (nextCursor?: string) => {
       const sequence = ++requestSequence.current;
       if (nextCursor) setLoadingMore(true);
       else setLoading(true);
       setError('');
-      const params = new URLSearchParams({ limit: '200' }); // fetch a large batch, page client-side
+      const params = new URLSearchParams({ limit: String(SERVER_PAGE_LIMIT) }); // page client-side
       if (channel !== 'all') params.set('channel', channel);
       if (status !== 'all') params.set('status', status);
       if (category !== 'all') params.set('category', category);
@@ -209,6 +212,7 @@ export default function NotificationOperations({
         if (!response.ok) throw new Error(body.error || 'Unable to load delivery operations');
         if (sequence !== requestSequence.current) return;
         setRows(current => (nextCursor ? [...current, ...body.notifications] : body.notifications));
+        loadedExtraPages.current = Boolean(nextCursor);
         onStatsChange?.(body.stats.byStatus || {});
         setCursor(body.pagination.nextCursor);
         setHasMore(body.pagination.hasMore);
@@ -243,6 +247,8 @@ export default function NotificationOperations({
   useEffect(() => {
     if (!autoRefresh) return;
     const interval = window.setInterval(() => {
+      // A hidden tab need not poll, and a refresh would drop the pages loaded with "Load more".
+      if (document.visibilityState === 'hidden' || loadedExtraPages.current) return;
       void fetchOperations();
     }, 15000);
     return () => window.clearInterval(interval);
@@ -367,7 +373,7 @@ export default function NotificationOperations({
       let morePages = hasMore;
 
       while (morePages && nextPageCursor) {
-        const params = new URLSearchParams({ limit: '200' });
+        const params = new URLSearchParams({ limit: String(SERVER_PAGE_LIMIT) });
         if (channel !== 'all') params.set('channel', channel);
         if (status !== 'all') params.set('status', status);
         if (category !== 'all') params.set('category', category);
@@ -864,6 +870,7 @@ export default function NotificationOperations({
               page={page}
               pageSize={PAGE_SIZE}
               totalCount={totalCount}
+              totalIsLowerBound={hasMore}
               onPageChange={handlePageChange}
             />
           )}

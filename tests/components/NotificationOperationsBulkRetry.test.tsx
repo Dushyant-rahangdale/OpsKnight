@@ -105,3 +105,23 @@ describe('NotificationOperations bulk retry', () => {
     expect(retryCalls()).toHaveLength(0);
   });
 });
+
+describe('NotificationOperations delivery log loading', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('asks for the server page size and marks the count as partial when more rows exist', async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        notifications: [row('notification_a')],
+        stats: { byStatus: {}, byCategory: {} },
+        pagination: { nextCursor: 'next', hasMore: true },
+      }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<NotificationOperations canRetry />);
+
+    expect(await screen.findByText('1+')).toBeDefined();
+    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain('limit=100');
+  });
+});
