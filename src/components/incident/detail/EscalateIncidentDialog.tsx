@@ -86,10 +86,10 @@ export default function EscalateIncidentDialog({
 
   useEffect(() => {
     if (!open || options) return;
-    listEscalationTargetOptions()
+    listEscalationTargetOptions(incidentId)
       .then(setOptions)
       .catch(() => setOptions({ teams: [], schedules: [], policies: [] }));
-  }, [open, options]);
+  }, [open, options, incidentId]);
 
   useEffect(() => {
     // A new target is a new confirmation: a retry of the same one replays instead of paging twice.

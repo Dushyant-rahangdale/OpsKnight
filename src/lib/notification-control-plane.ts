@@ -655,6 +655,20 @@ export async function createCentralNotificationIntent(
       ? noiseDecision.until
       : scheduledAt;
 
+  // Inside a caller's transaction a failed insert aborts the whole transaction, so a retried
+  // intent (same delivery key) must be found first, not recovered in the catch below.
+  const already =
+    store === prisma
+      ? null
+      : await store.notification.findUnique({
+          where: { deliveryKey },
+          select: { id: true, status: true },
+        });
+  if (already)
+    return already.status === 'SKIPPED'
+      ? { id: already.id, created: false, skipped: true }
+      : { id: already.id, created: false };
+
   try {
     await store.notification.create({
       data: {
@@ -1754,6 +1768,25 @@ function isLifecycleEventType(
   );
 }
 
+/**
+ * Why a queued "triggered" page should no longer go out, or null to send it. A hand-made responder
+ * page outlives acknowledgement and new escalation generations (only resolution revokes it); a
+ * policy page is valid only while the incident is OPEN in the generation that queued it.
+ */
+export function triggeredPageRevocation(
+  page: { responderPage?: boolean; escalationGeneration?: number | null },
+  incident: { status: string; escalationGeneration: number }
+): string | null {
+  if (page.responderPage) return incident.status === 'RESOLVED' ? 'Incident is now RESOLVED' : null;
+  if (incident.status !== 'OPEN') return `Incident is now ${incident.status}`;
+  if (
+    page.escalationGeneration != null &&
+    incident.escalationGeneration !== page.escalationGeneration
+  )
+    return 'Escalation generation was superseded';
+  return null;
+}
+
 async function incidentPayloadSuperseded(
   payload: CentralNotificationPayload
 ): Promise<string | null> {
@@ -1782,18 +1815,8 @@ async function incidentPayloadSuperseded(
   if (!incident) return 'Incident no longer exists';
   const expectedAt = new Date(incidentPayload.eventAt).getTime();
   if (!Number.isFinite(expectedAt)) return 'Incident notification has an invalid event instant';
-  if (incidentPayload.eventType === 'triggered') {
-    if (incidentPayload.responderPage)
-      return incident.status === 'RESOLVED' ? 'Incident is now RESOLVED' : null;
-    if (incident.status !== 'OPEN') return `Incident is now ${incident.status}`;
-    if (
-      incidentPayload.escalationGeneration != null &&
-      incident.escalationGeneration !== incidentPayload.escalationGeneration
-    ) {
-      return 'Escalation generation was superseded';
-    }
-    return null;
-  }
+  if (incidentPayload.eventType === 'triggered')
+    return triggeredPageRevocation(incidentPayload, incident);
   if (incidentPayload.eventType === 'acknowledged') {
     return incident.status === 'RESOLVED' || incident.acknowledgedAt?.getTime() !== expectedAt
       ? 'Acknowledgement generation was superseded'

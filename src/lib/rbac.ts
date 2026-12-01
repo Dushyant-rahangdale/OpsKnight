@@ -516,10 +516,17 @@ export async function getIncidentOperatorPermissions(incidentId: string) {
   const resource = actor ? await resolveIncidentResourceForActor(actor, incidentId) : null;
   const can = (action: AuthorizationAction) =>
     Boolean(actor && resource && authorize({ actor, action, resource }).allowed);
+  // The exact server check (incident roles, and whoever the incident pages), so the button never
+  // shows to someone the command refuses, nor hides from someone it allows.
+  const { authorizeIncidentEscalation } = await import('@/lib/escalation/authorization');
+  const canEscalate = await authorizeIncidentEscalation({ actorId: user.id, incidentId }).then(
+    () => true,
+    () => false
+  );
   return {
     canAcknowledge: can(AUTHORIZATION_ACTIONS.INCIDENT_ACKNOWLEDGE),
     canAddNote: can(AUTHORIZATION_ACTIONS.INCIDENT_NOTE),
-    canEscalate: can(AUTHORIZATION_ACTIONS.INCIDENT_ESCALATE),
+    canEscalate,
     canResolve: can(AUTHORIZATION_ACTIONS.INCIDENT_RESOLVE),
     canManage: can(AUTHORIZATION_ACTIONS.INCIDENT_MANAGE),
   };

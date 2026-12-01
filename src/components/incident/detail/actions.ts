@@ -25,7 +25,10 @@ import {
 } from '@/app/(app)/incidents/actions';
 import { reopenIncidentAsOperator } from '@/lib/incidents/operator-lifecycle';
 import { MAX_REOPEN_REASON_LENGTH } from '@/lib/incidents/reopen-reason';
-import { requestIncidentEscalation } from '@/lib/escalation/authorization';
+import {
+  authorizeIncidentEscalation,
+  requestIncidentEscalation,
+} from '@/lib/escalation/authorization';
 import {
   describeManualEscalation,
   manualEscalationTargetSchema,
@@ -448,13 +451,17 @@ export async function escalateIncidentDetail(
   };
 }
 
-/** Pickers for the Escalate dialog: bounded, names only. Users come from the assignee picker. */
-export async function listEscalationTargetOptions(): Promise<{
+/**
+ * Pickers for the Escalate dialog: bounded, names only. Users come from the assignee picker. Only
+ * someone who may escalate this incident sees the org's team, schedule and policy names.
+ */
+export async function listEscalationTargetOptions(incidentIdValue: string): Promise<{
   teams: Array<{ id: string; name: string }>;
   schedules: Array<{ id: string; name: string }>;
   policies: Array<{ id: string; name: string }>;
 }> {
-  await getCurrentUser();
+  const user = await getCurrentUser();
+  await authorizeIncidentEscalation({ actorId: user.id, incidentId: incidentId(incidentIdValue) });
   const byName = { orderBy: { name: 'asc' as const }, take: OPTION_LIMIT };
   const [teams, schedules, policies] = await Promise.all([
     prisma.team.findMany({ select: { id: true, name: true }, ...byName }),
