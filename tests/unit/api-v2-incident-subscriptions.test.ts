@@ -130,7 +130,7 @@ describe('/users/me/notifications', () => {
       query: list.querySchema.parse({}),
       pagination: { limit: 5, cursor: null },
     });
-    const errorMsg = (result.data[0] as { errorMsg: string }).errorMsg;
+    const errorMsg = (result.data as Array<{ errorMsg: string }>)[0].errorMsg;
     expect(errorMsg).not.toContain('555');
     expect(errorMsg).not.toContain('abc123');
   });
