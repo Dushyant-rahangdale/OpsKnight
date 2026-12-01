@@ -176,6 +176,12 @@ describe('Sidebar', () => {
     expect(screen.getByText('42')).toBeInTheDocument();
   });
 
+  it('marks the incident count unavailable instead of hiding it like zero', () => {
+    renderWithProvider(<Sidebar userName="Alex Doe" userEmail="alex@example.com" userRole="ADMIN" />);
+
+    expect(screen.getByLabelText('Active incident count unavailable')).toBeInTheDocument();
+  });
+
   it('never fetches sidebar data on render', () => {
     renderWithProvider(
       <Sidebar userName="Alex Doe" userEmail="alex@example.com" userRole="ADMIN" />

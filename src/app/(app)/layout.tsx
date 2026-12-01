@@ -186,7 +186,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                             userAvatar={userAvatar}
                             userGender={userGender}
                             userId={userId}
-                            initialActiveCount={activeShell.incidentCounts.active}
+                            initialActiveCount={
+                              activeShell.incidentCountsUnavailable
+                                ? undefined
+                                : activeShell.incidentCounts.active
+                            }
                             initialStatusPages={activeShell.statusPages}
                             initialIsStatusPageAdmin={activeShell.isStatusPageAdmin}
                           />
