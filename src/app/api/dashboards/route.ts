@@ -7,6 +7,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod/v3';
 import { logAudit } from '@/lib/audit';
 import { guardLegacyDashboardApi } from '@/lib/dashboard/legacy-api-guard';
+import { DashboardWidgetV2Schema, dashboardConfigFromV2, dashboardWidgetCreate } from '@/lib/api-v2/dashboards';
 
 const CreateDashboardSchema = z.object({
   name: z.string().min(1, 'Name is required').max(200).trim(),
@@ -15,25 +16,10 @@ const CreateDashboardSchema = z.object({
   teamId: z.string().nullish(),
   sourceTemplate: z.string().max(100).nullish(),
   templateId: z.string().nullish(), // backward compat
+  // Same rules as API v2: catalog metric keys (old keys still map) on the 12-column grid.
   widgets: z
-    .array(
-      z.object({
-        widgetType: z.string().min(1),
-        metricKey: z.string().min(1),
-        widgetDefinitionId: z.string().max(100).nullish(),
-        title: z.string().max(200).nullish(),
-        position: z
-          .object({
-            x: z.number().int().min(0),
-            y: z.number().int().min(0),
-            w: z.number().int().min(1).max(4),
-            h: z.number().int().min(1).max(4),
-          })
-          .default({ x: 0, y: 0, w: 1, h: 1 }),
-        config: z.record(z.unknown()).default({}),
-      })
-    )
-    .max(50, 'Maximum 50 widgets per dashboard')
+    .array(DashboardWidgetV2Schema)
+    .max(40, 'Maximum 40 widgets per dashboard')
     .default([]),
 });
 
@@ -182,18 +168,16 @@ export async function POST(request: NextRequest) {
         template.userId === user.id ||
         (template.teamId !== null && teamIds.has(template.teamId));
       if (!canReadTemplate) return NextResponse.json({ error: 'Access denied' }, { status: 403 });
-      widgetsToCreate = template.widgets.map(w => ({
-        widgetType: w.widgetType,
-        metricKey: w.metricKey,
-        widgetDefinitionId: w.widgetDefinitionId || null,
-        title: w.title,
-        position: (w.position && typeof w.position === 'object' && !Array.isArray(w.position)
-          ? w.position
-          : { x: 0, y: 0, w: 1, h: 1 }) as { x: number; y: number; w: number; h: number },
-        config: (w.config && typeof w.config === 'object' && !Array.isArray(w.config)
-          ? w.config
-          : {}) as Record<string, unknown>,
-      }));
+      widgetsToCreate = template.widgets.flatMap(w => {
+        const parsed = DashboardWidgetV2Schema.safeParse({
+          widgetType: w.widgetType,
+          metricKey: w.metricKey,
+          title: w.title,
+          position: w.position,
+          config: w.config && typeof w.config === 'object' && !Array.isArray(w.config) ? w.config : {},
+        });
+        return parsed.success ? [parsed.data] : [];
+      });
     }
 
     const dashboard = await prisma.dashboard.create({
@@ -204,18 +188,9 @@ export async function POST(request: NextRequest) {
         visibility,
         userId: user.id,
         teamId: visibility === 'TEAM' ? teamId : null,
-        layout: { columns: 4, rowHeight: 120 },
-        config: { timeRange: 7, refreshInterval: 60 },
-        widgets: {
-          create: widgetsToCreate.map(w => ({
-            widgetType: w.widgetType,
-            metricKey: w.metricKey,
-            widgetDefinitionId: w.widgetDefinitionId || null,
-            title: w.title || null,
-            position: (w.position || { x: 0, y: 0, w: 1, h: 1 }) as Prisma.InputJsonValue,
-            config: (w.config || {}) as Prisma.InputJsonValue,
-          })),
-        },
+        layout: { columns: 12, rowHeight: 80 },
+        config: dashboardConfigFromV2(null),
+        widgets: { create: widgetsToCreate.map(dashboardWidgetCreate) },
       },
       include: { widgets: true },
     });

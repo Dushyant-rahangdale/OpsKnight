@@ -119,7 +119,11 @@ describe('Dashboards API CRUD Contract', () => {
     });
 
     it('answers 429 once the per-user limit is exhausted', async () => {
-      mocks.checkRateLimit.mockResolvedValue({ allowed: false, remaining: 0, resetAt: Date.now() + 5000 });
+      mocks.checkRateLimit.mockResolvedValue({
+        allowed: false,
+        remaining: 0,
+        resetAt: Date.now() + 5000,
+      });
 
       const res = await getDashboards();
 
@@ -195,7 +199,12 @@ describe('Dashboards API CRUD Contract', () => {
         name: 'New Custom Dashboard',
         templateId: 'executive-summary',
         widgets: [
-          { id: 'w-1', widgetType: 'metric', metricKey: 'totalIncidents', widgetDefinitionId: 'total-incidents' },
+          {
+            id: 'w-1',
+            widgetType: 'metric',
+            metricKey: 'totalIncidents',
+            widgetDefinitionId: 'total-incidents',
+          },
         ],
       });
 
@@ -230,10 +239,11 @@ describe('Dashboards API CRUD Contract', () => {
             templateId: 'executive-summary',
             widgets: expect.objectContaining({
               create: expect.arrayContaining([
+                // Pre-catalog keys are accepted and stored as their report catalog metric.
                 expect.objectContaining({
                   widgetType: 'metric',
-                  metricKey: 'totalIncidents',
-                  widgetDefinitionId: 'total-incidents',
+                  metricKey: 'incidents',
+                  widgetDefinitionId: null,
                 }),
               ]),
             }),
@@ -268,10 +278,9 @@ describe('Dashboards API CRUD Contract', () => {
         widgets: [],
       });
 
-      const res = await getDashboardById(
-        new NextRequest('http://localhost/api/dashboards/d-1'),
-        { params: Promise.resolve({ id: 'd-1' }) }
-      );
+      const res = await getDashboardById(new NextRequest('http://localhost/api/dashboards/d-1'), {
+        params: Promise.resolve({ id: 'd-1' }),
+      });
       const body = await res.json();
 
       expect(res.status).toBe(200);
@@ -307,7 +316,12 @@ describe('Dashboards API CRUD Contract', () => {
         id: 'd-1',
         name: 'Updated Dashboard',
         widgets: [
-          { id: 'w-new', widgetType: 'chart', metricKey: 'trendSeries', widgetDefinitionId: 'incident-trend' },
+          {
+            id: 'w-new',
+            widgetType: 'chart',
+            metricKey: 'trendSeries',
+            widgetDefinitionId: 'incident-trend',
+          },
         ],
       });
 
@@ -405,10 +419,9 @@ describe('Dashboards API CRUD Contract', () => {
         isTemplate: false,
       });
 
-      const res = await deleteDashboard(
-        new NextRequest('http://localhost/api/dashboards/d-1'),
-        { params: Promise.resolve({ id: 'd-1' }) }
-      );
+      const res = await deleteDashboard(new NextRequest('http://localhost/api/dashboards/d-1'), {
+        params: Promise.resolve({ id: 'd-1' }),
+      });
       expect(res.status).toBe(200);
       expect(mocks.prisma.dashboard.delete).toHaveBeenCalledWith({ where: { id: 'd-1' } });
       expect(mocks.logAudit).toHaveBeenCalledWith(

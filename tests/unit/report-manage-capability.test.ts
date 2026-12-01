@@ -63,12 +63,13 @@ describe('report.manage', () => {
     expect(may(managingCustom, AUTHORIZATION_ACTIONS.REPORT_MANAGE)).toBe(true);
   });
 
-  it('is described in the capability catalogue and gates the new-dashboard page', () => {
+  it('is described in the capability catalogue; dashboards stay readable with report.read', () => {
     expect(CAPABILITY_CATALOG[CAPABILITIES.REPORT_MANAGE]).toMatchObject({ group: 'reporting' });
     const readOnly = new Set<Capability>([CAPABILITIES.REPORT_READ]);
     const manager = new Set<Capability>([CAPABILITIES.REPORT_READ, CAPABILITIES.REPORT_MANAGE]);
     expect(canAccessPath('/reports', readOnly)).toBe(true);
-    expect(canAccessPath('/reports/executive/new', readOnly)).toBe(false);
-    expect(canAccessPath('/reports/executive/new', manager)).toBe(true);
+    // Creating and changing dashboards is enforced in lib/reports/dashboards (requireManage).
+    expect(canAccessPath('/reports/dashboards/abc', readOnly)).toBe(true);
+    expect(canAccessPath('/reports/schedules', manager)).toBe(true);
   });
 });

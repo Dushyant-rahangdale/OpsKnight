@@ -28,6 +28,7 @@ documentation can help locate a topic, but it is never authoritative.
 
 - **OpsKnight Intelligence (AIOps):** pre-paging noise controls (maintenance windows, suppression rules, content dedup, storm grouping, heartbeats), correlation, root cause and triage suggestions, operations insights. Start with the [Intelligence overview](./guides/intelligence/aiops-overview) and [Noise controls](./operate/intelligence/noise-controls).
 - **Squire:** the OpsKnight assistant in the web app, Slack, Teams and MCP, in basic mode without AI or with your own provider. See [Squire everywhere](./guides/intelligence/squire-everywhere).
+- **Reports and dashboards:** Analytics moved into [Reports](./guides/reports/README.md) as the Overview tab, beside rebuilt Dashboards (ten ready-made dashboards, a describe-it drafter, a drag-and-resize grid and a [70-metric catalog](./guides/reports/metric-catalog.md)) and [scheduled delivery, sharing and TV mode](./guides/reports/schedule-and-share.md). Dashboard MTTA and MTTR are now medians.
 - **Read-only connections** for Squire, including GitHub Actions, GitLab CI, Azure DevOps, Argo CD and base14 Scout: [Observability connections](./operate/intelligence/observability-connections).
 
 ## New in 2.2.0

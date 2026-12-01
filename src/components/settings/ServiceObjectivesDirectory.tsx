@@ -440,7 +440,7 @@ const GUIDE_LINKS = [
   },
   {
     label: 'Analytics',
-    href: '/insights',
+    href: '/reports',
     icon: <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />,
   },
 ];

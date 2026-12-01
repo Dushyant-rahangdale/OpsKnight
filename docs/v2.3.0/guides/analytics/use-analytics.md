@@ -1,13 +1,15 @@
 ---
-title: Use Analytics
+title: Use the Reports overview
 description: Choose a range, filter and compare; read each metric correctly; understand which timezone each number uses; and export the page as CSV.
 type: how-to
 product_area: analytics
 audience: [administrator, responder, operator]
 verification:
   level: source
-  verified_at: 2026-11-20
+  verified_at: 2026-11-30
   evidence:
+    - src/app/(app)/reports/page.tsx
+    - src/components/reports/ReportsNav.tsx
     - src/components/analytics/AnalyticsFilters.tsx
     - src/lib/analytics/definitions.ts
     - src/lib/analytics/params.ts
@@ -16,10 +18,22 @@ verification:
     - src/app/api/insights/export/route.ts
 ---
 
-# Use Analytics
+# Use the Reports overview
 
-Open **Analytics** from the navigation. On a phone, the same page opens from
-**More → Analytics**.
+Analytics is now the **Overview** tab of Reports. Open **Reports** from the navigation (or go to
+`/reports`); the **Overview** tab opens first. On a phone, the same page opens from
+**More → Analytics**. Old `/insights` links and bookmarks redirect to `/reports` and keep their
+filters.
+
+The Overview is the reference view for the workspace's numbers. To build your own arrangement of
+these and other metrics, use [Reports › Dashboards](../reports/README.md); dashboards use the same
+definitions. The [Business impact report](./business-impact.md) is at `/reports/business-impact`
+and is reached from the Overview.
+
+## Before you begin
+
+You need the `report.read` capability. Exporting needs `report.export`, and saved views need
+`report.manage`. Numbers cover only the incidents you may read.
 
 ## Choose a range
 
@@ -112,11 +126,17 @@ Durations are in minutes and percentages are 0–100, so the columns sort and ch
 Text cells that start with `=`, `+`, `-` or `@` are prefixed with `'` so a spreadsheet never runs
 them as formulas.
 
+## Verify a number
+
+Select a tile's info popover to confirm its definition, then cross-check a count against the
+incident list with the same range and filters. Record the range, filters and timezone with any
+number you share.
+
 ## Troubleshooting
 
 - **"No data" on a tile:** nothing in the range qualifies (for example no resolved incidents for
   MTTR). Widen the range or clear filters.
-- **Totals differ from the incident list:** Analytics counts incidents _created_ in the range; the
+- **Totals differ from the incident list:** the Overview counts incidents _created_ in the range; the
   incident list may filter by status or activity instead.
 - **A section shows an error:** use the retry button on that section; other sections are unaffected.
 - **Export returns 403:** ask an administrator for a role with `REPORT_EXPORT`.

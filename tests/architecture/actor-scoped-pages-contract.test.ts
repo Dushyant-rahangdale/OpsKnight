@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 const pages = {
   incidents: readFileSync('src/app/(app)/incidents/page.tsx', 'utf8'),
   services: readFileSync('src/app/(app)/services/page.tsx', 'utf8'),
-  analytics: readFileSync('src/app/(app)/insights/page.tsx', 'utf8'),
+  analytics: readFileSync('src/app/(app)/reports/page.tsx', 'utf8'),
   schedules: readFileSync('src/app/(app)/schedules/page.tsx', 'utf8'),
   actionItems: readFileSync('src/app/(app)/action-items/page.tsx', 'utf8'),
   postmortems: readFileSync('src/app/(app)/postmortems/page.tsx', 'utf8'),
@@ -20,7 +20,8 @@ const pages = {
   mobileTeams: readFileSync('src/app/(mobile)/m/teams/page.tsx', 'utf8'),
   mobileLayout: readFileSync('src/app/(mobile)/m/layout.tsx', 'utf8'),
   serviceDetail: readFileSync('src/app/(app)/services/[id]/page.tsx', 'utf8'),
-  executiveReport: readFileSync('src/app/(app)/reports/executive/page.tsx', 'utf8'),
+  reportWidgets: readFileSync('src/lib/reports/resolve.ts', 'utf8'),
+  reportDashboards: readFileSync('src/lib/reports/dashboards.ts', 'utf8'),
   responderSnapshot: readFileSync('src/lib/dashboard/responder-dashboard-snapshot.ts', 'utf8'),
   appShellContext: readFileSync('src/lib/app-shell-context.ts', 'utf8'),
 };
@@ -39,7 +40,11 @@ describe('actor-scoped page read contract', () => {
   });
 
   it('routes user-facing analytics through actor-first metric read models', () => {
-    expect(pages.executiveReport).toContain('calculateActorSLAMetrics(');
+    // Dashboard widgets read the same actor-scoped analytics context as the overview, and a
+    // dashboard is only loaded through the shared read predicate.
+    expect(pages.reportWidgets).toContain('createAnalyticsContext(actor, params');
+    expect(pages.reportWidgets).toContain('canSeeAccess(ctx.actor, entry.access)');
+    expect(pages.reportDashboards).toContain('dashboardReadWhere(actor)');
 
     // The analytics page and CSV export build every query from an actor-derived scope.
     for (const page of [pages.analytics, pages.analyticsExport]) {

@@ -1,5 +1,5 @@
 ---
-title: Analytics
+title: Reports overview (Analytics)
 order: 2
 description: How your services and responders are performing — what each section shows, how filters, ranges and timezones work, what every metric means, and how to export.
 type: concept
@@ -7,27 +7,30 @@ product_area: analytics
 audience: [administrator, responder, operator]
 verification:
   level: source
-  verified_at: 2026-11-20
+  verified_at: 2026-11-30
   evidence:
-    - src/app/(app)/insights/page.tsx
+    - src/app/(app)/reports/page.tsx
+    - src/components/reports/ReportsNav.tsx
     - src/lib/analytics/definitions.ts
     - src/lib/analytics/params.ts
     - src/lib/analytics/window.ts
     - src/app/api/insights/export/route.ts
 ---
 
-# Analytics
+# Reports overview (Analytics)
 
 **Analytics** answers "how are we doing, and where should we improve?" for the incidents you can
-see. It replaces the 2.1.0 Analytics page: every number is now computed in the database over every
-matching incident (no sampling), each section loads on its own, and the page works on phones —
-there is no separate mobile Analytics screen any more; `/m` links open `/analytics`.
+see. It is the **Overview** tab of **Reports** (`/reports`); old `/insights` and `/analytics` links
+redirect there with their filters. Every number is computed in the database over every matching
+incident (no sampling), each section loads on its own, and the page works on phones — there is no
+separate mobile Analytics screen; **More → Analytics** on a phone opens the same page.
 
-- [Use Analytics](./use-analytics.md): filters, ranges, comparison, timezones, metric definitions
+- [Use the Reports overview](./use-analytics.md): filters, ranges, comparison, timezones, metric definitions
   and the CSV export.
 - [Business impact report](./business-impact.md): uptime, incidents, MTTA/MTTR and impacted hours
   per business service, with the member that hurt most.
-- Unchanged in 2.2.0: [Reports and dashboards](../reports/README.md) and the
+- [Reports and dashboards](../reports/README.md): build dashboards from the same metrics, schedule
+  them by email, Slack or Teams, and share them. See also the
   [metrics reference](../../reference/metrics.md).
 
 ## Sections
@@ -51,7 +54,7 @@ A section that fails shows its own error with a retry; the rest of the page keep
 - **Saved views** (save, rename, set as default, weekly email, delete) need `report.manage` (`REPORT_MANAGE`). Without it, the Views menu only opens existing views, and the Auditor role has no `report.manage`.
 - **Export CSV** needs `report.export` (`REPORT_EXPORT`); the button is hidden without it and the
   export endpoint returns 403. The button follows your effective capabilities, so a custom role or
-  temporary grant that includes `report.export` shows it on the dashboard and the insights pages, the
+  temporary grant that includes `report.export` shows it on the Reports overview and Business impact pages, the
   same as the built-in roles that have it.
 - Everything is scoped to the incidents you may read: users who are not administrators see
   incidents from services they can access, plus incidents assigned to them or that they watch. The

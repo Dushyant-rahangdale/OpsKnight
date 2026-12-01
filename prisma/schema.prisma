@@ -525,6 +525,8 @@ model User {
   scimIdentities ScimIdentity[]
   scimMemberships ScimGroupMembership[]
   policyChecks RunbookPolicyCheck[]
+  reportSchedules     ReportSchedule[]     @relation("ReportScheduleOwner")
+  dashboardShareLinks DashboardShareLink[] @relation("DashboardShareLinkCreator")
   id                           String     @id @default(cuid())
   name                         String
   email                        String     @unique
@@ -3815,10 +3817,72 @@ model Dashboard {
   user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   team        Team?               @relation(fields: [teamId], references: [id])
   widgets     DashboardWidget[]
+  schedules   ReportSchedule[]
+  shareLinks  DashboardShareLink[]
 
   @@index([userId])
   @@index([teamId])
   @@index([isTemplate])
+}
+
+enum ReportScheduleCadence {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+/// Sends a dashboard summary on a schedule. Numbers are resolved as the owner, so recipients
+/// are limited to workspace members and chat webhooks the owner set up.
+model ReportSchedule {
+  id                  String                @id @default(cuid())
+  dashboardId         String
+  ownerId             String
+  cadence             ReportScheduleCadence @default(WEEKLY)
+  /// Local hour (0-23) in `timeZone`.
+  hour                Int                   @default(8)
+  /// 1 = Monday ... 7 = Sunday; used by WEEKLY.
+  weekday             Int                   @default(1)
+  /// 1-28; used by MONTHLY.
+  dayOfMonth          Int                   @default(1)
+  timeZone            String                @default("UTC")
+  /// Analytics query string; empty = the dashboard's saved filters.
+  filters             String                @default("")
+  recipientUserIds    String[]              @default([])
+  /// SLACK or MICROSOFT_TEAMS incoming webhook, encrypted at rest.
+  chatChannel         String?
+  chatTargetEncrypted String?
+  enabled             Boolean               @default(true)
+  nextRunAt           DateTime
+  lastRunAt           DateTime?
+  lastStatus          String?
+  lastError           String?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  dashboard           Dashboard             @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  owner               User                  @relation("ReportScheduleOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([enabled, nextRunAt])
+  @@index([dashboardId])
+  @@index([ownerId])
+}
+
+/// A revocable read-only link to a dashboard for wallboards and people without a login. Only a
+/// hash of the token is stored; the view is resolved as the creator, limited to saved filters.
+model DashboardShareLink {
+  id           String    @id @default(cuid())
+  dashboardId  String
+  createdById  String
+  tokenHash    String    @unique
+  /// Last characters of the token, to tell links apart.
+  hint         String
+  expiresAt    DateTime?
+  revokedAt    DateTime?
+  lastViewedAt DateTime?
+  createdAt    DateTime  @default(now())
+  dashboard    Dashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  createdBy    User      @relation("DashboardShareLinkCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([dashboardId])
 }
 
 model DashboardWidget {

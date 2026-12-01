@@ -48,8 +48,8 @@ describe('export button visibility follows the capabilities the export route che
 
   it.each([
     'src/app/(app)/page.tsx',
-    'src/app/(app)/insights/page.tsx',
-    'src/app/(app)/insights/business-impact/page.tsx',
+    'src/app/(app)/reports/page.tsx',
+    'src/app/(app)/reports/business-impact/page.tsx',
   ])('%s decides canExport from the effective capabilities', path => {
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed page paths above
     const source = readFileSync(path, 'utf8');

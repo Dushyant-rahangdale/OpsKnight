@@ -38,7 +38,7 @@ export interface AnalyticsQueryResult {
   source: 'ai' | 'keywords';
 }
 
-async function readableOptions(actor: AuthorizationActor): Promise<AnalyticsQueryOptions> {
+export async function readableOptions(actor: AuthorizationActor): Promise<AnalyticsQueryOptions> {
   const [teams, services, users] = await Promise.all([
     prisma.team.findMany({
       where: teamReadWhere(actor),

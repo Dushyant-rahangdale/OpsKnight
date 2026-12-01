@@ -1,6 +1,6 @@
 ---
 title: Reports and dashboards
-description: Build, filter, interpret, share, and maintain operational dashboards in OpsKnight.
+description: Find the Reports overview, ready-made and custom dashboards, and scheduled deliveries in one place, and know who can do what.
 type: concept
 product_area: analytics
 audience: [responder, administrator, operator]
@@ -8,42 +8,74 @@ reader:
   status: READER_COMPLETE
 verification:
   level: source
-  verified_at: 2026-10-01
-  evidence: ["src/app/(app)/reports/page.tsx", "src/app/(app)/reports/executive/DashboardViewer.tsx", "src/app/api/dashboards/route.ts", "src/app/api/dashboards/[id]/route.ts"]
+  verified_at: 2026-11-30
+  evidence: ["src/components/reports/ReportsNav.tsx", "src/app/(app)/reports/layout.tsx", "src/app/(app)/reports/page.tsx", "src/components/reports/DashboardsHub.tsx", "src/lib/reports/dashboards.ts", "src/lib/dashboard/legacy-api-guard.ts", "src/app/(app)/insights/page.tsx", "src/app/(app)/reports/executive/page.tsx"]
 ---
 
 # Reports and dashboards
 
-Use **Reports & Dashboards** to turn incident, response, SLA, service, team, and on-call data into a reusable operational view. A dashboard is not a static export: its widgets recalculate from the selected time, team, and service filters whenever you open it.
+**Reports** is where you look at how incidents, responders and services are doing. It has three
+tabs:
+
+- **Overview** (`/reports`) — the reliability overview with filters, comparison, metric
+  definitions and CSV export. See [Use the Reports overview](../analytics/use-analytics). The
+  [Business impact](../analytics/business-impact) report (`/reports/business-impact`) sits under
+  this tab.
+- **Dashboards** (`/reports/dashboards`) — your dashboards, dashboards shared with you, ten
+  ready-made dashboards, and a way to describe a dashboard and get a draft.
+- **Scheduled** (`/reports/schedules`) — dashboards delivered by email, Slack or Teams, weekly
+  Overview emails, and (for administrators) the switch for public dashboard links.
+
+The sidebar also has direct **Dashboards** and **Business impact** entries. A dashboard is not a
+static export: every widget recalculates from the dashboard's filters and the viewer's access
+each time it loads.
+
+## What moved
+
+- **Analytics is now Reports › Overview.** Old `/insights` links redirect to `/reports` with
+  their filters, and `/insights/business-impact` redirects to `/reports/business-impact`.
+- **Executive dashboards are now Dashboards.** Old `/reports/executive/<id>` links open
+  `/reports/dashboards/<id>`; old template links open the matching ready-made dashboard.
+- **Dashboard MTTA and MTTR are medians and p90**, the same as the Overview. They used to be
+  averages. See [What changed](./metric-catalog#what-changed-medians-instead-of-averages).
 
 ## Choose the task
 
-- [Create a dashboard](./create-dashboard) — start blank or clone one of the five built-in templates.
-- [Read and filter a dashboard](./read-dashboard) — understand scope, empty states, charts, tables, and SLA values.
-- [Manage a saved dashboard](./manage-dashboard) — configure widgets, save, share, export, present, and control visibility.
-- [Troubleshoot reports](./troubleshooting) — diagnose missing dashboards, empty widgets, denied access, and failed saves.
+- [Create a dashboard](./create-dashboard) — from a ready-made dashboard, a description, or
+  from scratch.
+- [Read and filter a dashboard](./read-dashboard) — filters, drill-down, tables, refresh and
+  empty states.
+- [Manage a saved dashboard](./manage-dashboard) — edit the layout and widgets, save, duplicate,
+  set a default, download, print and delete.
+- [Schedule, share and present dashboards](./schedule-and-share) — access, scheduled delivery,
+  read-only TV links and wallboard playlists.
+- [Dashboard metric catalog](./metric-catalog) — every metric a widget can show and who can see
+  it.
+- [Troubleshoot reports](./troubleshooting) — missing dashboards, empty widgets, denied access
+  and failed saves.
 
-For metric definitions and aggregation rules, use the [metrics reference](../../reference/metrics). For the underlying measurement model, read [Analytics](../../concepts/analytics).
+For the measurement model, read [Analytics](../../concepts/analytics).
 
 ## Access model
 
-The **Reports** landing page lists dashboards owned by the signed-in user. Inside the dashboard selector, OpsKnight can also show team-visible dashboards for the user's teams and public dashboards. A private dashboard is available only to its owner. Opening an inaccessible or nonexistent dashboard returns the not-found view rather than revealing its metadata.
+The **Dashboards** tab lists **Your dashboards** and **Shared with you**: dashboards someone
+shared with one of your teams or with everyone in the workspace. A private dashboard is
+available only to its owner. Opening a dashboard you cannot access shows the not-found page
+rather than revealing it. Only the owner can change, share or delete a dashboard.
 
-Viewing reports and dashboards needs `report.read`. Creating, editing, sharing, scheduling and deleting them (in the console and through the API, including `reports:write` API keys and MCP) needs `report.manage`. The built-in Admin, Responder and User roles have both; the Auditor role is read-only, so the create, edit, share-settings and delete controls are hidden for auditors and the API refuses those calls. A custom role that could read reports before this change was granted `report.manage` so nothing changed for it; remove the capability in the role editor to make it read-only.
+Viewing reports and dashboards needs `report.read`. Creating, editing, sharing, scheduling and
+deleting them (in the console and through the API, including `reports:write` API keys and MCP)
+needs `report.manage`. The built-in Admin, Responder and User roles have both; the Auditor role
+is read-only, so the create, edit, share and delete controls are hidden for auditors and the API
+refuses those calls. The Overview's **Export CSV** and the CSV link in scheduled emails need
+`report.export`.
 
-The dashboard routes the Reports pages call, `/api/dashboards` and `/api/dashboards/{id}`, apply the same rules. Reading (`GET`) needs `report.read`; creating, changing and deleting (`POST`, `PUT`, `DELETE`) needs `report.manage`; a caller without it gets `403`. Each user is limited to 120 reads and 30 writes per minute, and a request over the limit gets `429` with a retry delay. Every create, update and delete is written to the audit log as `dashboard.created`, `dashboard.updated` or `dashboard.deleted` with the acting user.
+Some metrics need more than `report.read` (runbook, status page or administrator access). See
+[Who can see a metric](./metric-catalog#who-can-see-a-metric).
 
-## Live, share, and presentation controls
-
-Use **Live** to refresh a dashboard manually or every 30 seconds, 1 minute, or
-5 minutes. **Presentation Mode** provides a fullscreen NOC/TV view with a live
-clock and enables a 60-second refresh when refresh was previously off.
-
-**Export PDF** opens the browser's print/PDF layout. **Share** copies a URL that
-retains the current time, team, and service filters. For a saved dashboard, its
-owner can also change visibility to **Private**, **Team**, or **Organization
-(Public)** in the Share dialog. A link never bypasses the selected visibility or
-the viewer's normal access controls.
-
-Dashboard filters are URL state, not saved dashboard defaults. Auto-refresh and
-presentation mode are viewer-session controls, not persisted dashboard settings.
+The older dashboard routes, `/api/dashboards` and `/api/dashboards/{id}`, apply the same rules.
+Reading (`GET`) needs `report.read`; creating, changing and deleting (`POST`, `PUT`, `DELETE`)
+needs `report.manage`; a caller without it gets `403`. Each user is limited to 120 reads and 30
+writes per minute, and a request over the limit gets `429` with a retry delay. Every create,
+update and delete is written to the audit log as `dashboard.created`, `dashboard.updated` or
+`dashboard.deleted` with the acting user.

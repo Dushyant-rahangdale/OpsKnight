@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition, type ReactNode } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
+  Boxes,
   CalendarRange,
   Check,
   ChevronsUpDown,
@@ -207,9 +208,12 @@ export default function AnalyticsFilters({
   users,
   priorities,
   actions,
+  businessServices = [],
 }: {
   teams: Option[];
   services: Option[];
+  /** Readable business services; the filter is hidden when there are none. */
+  businessServices?: Option[];
   users: Option[];
   priorities: string[];
   actions?: ReactNode;
@@ -281,6 +285,18 @@ export default function AnalyticsFilters({
           allLabel="All services"
         />
       </FilterField>
+      {businessServices.length > 0 && (
+        <FilterField label="Business services">
+          <MultiSelect
+            label="Business services"
+            icon={<Boxes className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
+            options={businessServices}
+            selected={params.businessServices}
+            onChange={ids => update({ businessServices: ids })}
+            allLabel="All business services"
+          />
+        </FilterField>
+      )}
       <FilterField label="Urgency" htmlFor="analytics-urgency">
         <Select
           value={params.urgency ?? ALL}

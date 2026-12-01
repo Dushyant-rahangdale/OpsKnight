@@ -1,0 +1,221 @@
+'use client';
+
+import Link from 'next/link';
+import { useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { CalendarClock, Loader2, Mail, MessageSquare } from 'lucide-react';
+import {
+  deleteScheduleAction,
+  leaveScheduleAction,
+  setShareLinksEnabledAction,
+} from '@/app/(app)/reports/dashboards/actions';
+import { EmptyState } from '@/components/patterns';
+import { Button } from '@/components/ui/shadcn/button';
+import { Switch } from '@/components/ui/shadcn/switch';
+import { notify } from '@/lib/toast';
+import type { ScheduleSummary } from './ScheduleDialog';
+import { useConfirm } from './useConfirm';
+
+type Row = ScheduleSummary & { dashboardId: string; dashboardName: string; description: string };
+
+export default function SchedulesList({
+  schedules,
+  views,
+  isAdmin,
+  linksEnabled,
+}: {
+  schedules: Row[];
+  views: Array<{ id: string; name: string; query: string }>;
+  isAdmin: boolean;
+  linksEnabled: boolean;
+}) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [confirm, confirmDialog] = useConfirm();
+  const act = (work: () => Promise<{ ok: boolean; error?: string }>, message: string) =>
+    start(async () => {
+      const result = await work();
+      if (!result.ok) {
+        notify.error(result.error ?? 'Something went wrong.');
+        return;
+      }
+      notify.success(message);
+      router.refresh();
+    });
+
+  return (
+    <div className="space-y-6">
+      {confirmDialog}
+      <section aria-labelledby="schedules-heading" className="space-y-3">
+        <div>
+          <h2 id="schedules-heading" className="font-display text-lg font-semibold">
+            Dashboard deliveries
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Schedules you set up and ones that send to you. Create one from a dashboard’s menu.
+          </p>
+        </div>
+        {schedules.length === 0 ? (
+          <EmptyState
+            variant="dashed"
+            size="sm"
+            icon={<CalendarClock className="h-5 w-5" aria-hidden />}
+            title="No scheduled dashboards"
+            description="Open a dashboard and choose Schedule delivery to email a summary or post it to Slack or Teams."
+            action={
+              <Button asChild variant="outline" size="sm">
+                <Link href="/reports/dashboards">Browse dashboards</Link>
+              </Button>
+            }
+          />
+        ) : (
+          <ul className="divide-y rounded-lg border bg-card">
+            {schedules.map(schedule => (
+              <li
+                key={schedule.id}
+                className="flex flex-wrap items-start justify-between gap-3 p-4"
+              >
+                <div className="min-w-0 space-y-1">
+                  <Link
+                    href={`/reports/dashboards/${schedule.dashboardId}`}
+                    className="text-sm font-semibold hover:underline"
+                  >
+                    {schedule.dashboardName}
+                  </Link>
+                  <p className="text-sm">{schedule.description}</p>
+                  <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    {schedule.recipients.length > 0 && (
+                      <span className="inline-flex items-center gap-1">
+                        <Mail className="h-3 w-3" aria-hidden />
+                        {schedule.recipients.map(person => person.name).join(', ')}
+                      </span>
+                    )}
+                    {schedule.chatChannel && (
+                      <span className="inline-flex items-center gap-1">
+                        <MessageSquare className="h-3 w-3" aria-hidden />
+                        {schedule.chatChannel === 'SLACK' ? 'Slack channel' : 'Teams channel'}
+                      </span>
+                    )}
+                    <span>
+                      {schedule.enabled
+                        ? `Next ${new Date(schedule.nextRunAt).toLocaleString()}`
+                        : 'Paused'}
+                    </span>
+                    {schedule.lastRunAt && (
+                      <span>
+                        Last {new Date(schedule.lastRunAt).toLocaleString()} ·{' '}
+                        {schedule.lastStatus === 'FAILED'
+                          ? 'failed'
+                          : schedule.lastStatus === 'SKIPPED'
+                            ? 'nothing sent'
+                            : 'sent'}
+                      </span>
+                    )}
+                  </p>
+                  {schedule.lastError && (
+                    <p className="text-xs text-destructive">{schedule.lastError}</p>
+                  )}
+                </div>
+                {schedule.mine ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={pending}
+                    onClick={() => {
+                      void confirm({
+                        title: 'Delete this schedule?',
+                        message: 'Nobody on it will get this report any more.',
+                        confirmText: 'Delete schedule',
+                      }).then(sure => {
+                        if (sure) act(() => deleteScheduleAction(schedule.id), 'Schedule deleted');
+                      });
+                    }}
+                  >
+                    Delete
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={pending}
+                    onClick={() =>
+                      act(
+                        () => leaveScheduleAction(schedule.id),
+                        'You will no longer get this report'
+                      )
+                    }
+                  >
+                    Stop sending to me
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="views-heading" className="space-y-3">
+        <div>
+          <h2 id="views-heading" className="font-display text-lg font-semibold">
+            Weekly overview emails
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Saved Overview views you get by email every Monday. Change them from the Overview’s
+            Views menu; the default weekly summary is in your profile settings.
+          </p>
+        </div>
+        {views.length === 0 ? (
+          <p className="text-sm text-muted-foreground">None of your saved views are emailed.</p>
+        ) : (
+          <ul className="divide-y rounded-lg border bg-card">
+            {views.map(view => (
+              <li key={view.id} className="flex items-center justify-between gap-3 p-4 text-sm">
+                <span className="font-medium">{view.name}</span>
+                <Link
+                  href={view.query ? `/reports?${view.query}` : '/reports'}
+                  className="text-xs underline underline-offset-2"
+                >
+                  Open
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {isAdmin && (
+        <section
+          aria-labelledby="links-heading"
+          className="space-y-3 rounded-lg border bg-card p-4"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 id="links-heading" className="text-sm font-semibold">
+                Public dashboard links
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Let dashboard owners create read-only links for wallboards and people without a
+                login. Links never show names of people, incident titles or admin-only numbers, and
+                they expire within 90 days. Turning this off revokes every existing link.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+              <Switch
+                aria-label="Allow public dashboard links"
+                checked={linksEnabled}
+                disabled={pending}
+                onCheckedChange={checked =>
+                  act(
+                    () => setShareLinksEnabledAction(checked),
+                    checked ? 'Public links allowed' : 'Public links turned off'
+                  )
+                }
+              />
+            </div>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

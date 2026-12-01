@@ -2324,6 +2324,8 @@ export type ReportDashboardData = {
   windowDays: number;
   serviceId: string | null;
   generatedAt: string;
+  filters?: string;
+  widgets?: Record<string, unknown>;
   metrics: Record<string, unknown>;
 };
 export type ReportDashboardWidgets = { dashboardId: string; widgets: Array<ReportDashboardWidget> };
