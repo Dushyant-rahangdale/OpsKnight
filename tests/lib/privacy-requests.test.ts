@@ -580,5 +580,27 @@ describe('privacy request lifecycle', () => {
       expect(requests).toHaveLength(1);
       expect(nextCursor).toBeNull();
     });
+
+    it('names each USER subject, not only those in the first page of the user picker', async () => {
+      mocks.privacyRequestFindMany.mockResolvedValue([
+        baseRequest({ id: 'creqsubj00001', subjectId: 'user-far' }),
+        baseRequest({ id: 'creqsubj00002', subjectType: 'STATUS_SUBSCRIBER', subjectId: 'sub-1' }),
+      ]);
+      mocks.userFindMany.mockResolvedValue([
+        { id: 'user-far', name: 'Zed Last', email: 'zed@example.com' },
+      ]);
+
+      const { requests } = await listPrivacyRequests();
+
+      expect(mocks.userFindMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: { in: ['user-far'] } } })
+      );
+      expect(requests[0].subjectUser).toEqual({
+        id: 'user-far',
+        name: 'Zed Last',
+        email: 'zed@example.com',
+      });
+      expect(requests[1].subjectUser).toBeNull();
+    });
   });
 });

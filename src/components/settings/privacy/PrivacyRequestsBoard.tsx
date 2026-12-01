@@ -75,6 +75,7 @@ export type PrivacyRequestRow = {
   rejectionReason: string | null;
   requestedBy: RequestUser | null;
   assignedTo: RequestUser | null;
+  subjectUser?: RequestUser | null;
 };
 
 const AUTOMATED_TYPES: readonly PrivacyRequestType[] = ['ACCESS', 'PORTABILITY', 'ERASURE'];
@@ -143,6 +144,9 @@ export default function PrivacyRequestsBoard({
 
   const subjectUserMap = useMemo(() => {
     const map = new Map<string, RequestUser>();
+    for (const req of requests) {
+      if (req.subjectUser) map.set(req.subjectUser.id, req.subjectUser);
+    }
     for (const u of subjectUsers) {
       map.set(u.id, u);
     }
@@ -150,7 +154,7 @@ export default function PrivacyRequestsBoard({
       map.set(u.id, u);
     }
     return map;
-  }, [subjectUsers, subjectMatches]);
+  }, [requests, subjectUsers, subjectMatches]);
 
   const [syncedInitial, setSyncedInitial] = useState({ initialRequests, initialNextCursor });
   if (
@@ -184,15 +188,27 @@ export default function PrivacyRequestsBoard({
     if (subjectType !== 'USER') return;
     const query = subjectQuery.trim();
     if (query.length === 0) return;
+    // Aborting on change stops an older, slower search from overwriting newer matches.
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
       void fetch(`/api/compliance/privacy-requests/subjects?search=${encodeURIComponent(query)}`, {
         cache: 'no-store',
+        signal: controller.signal,
       })
         .then(readJson)
-        .then(body => setSubjectMatches((body?.data?.users as RequestUser[]) ?? []))
-        .catch(() => notify.error('Failed to search subjects. Please try again.'));
+        .then(body => {
+          if (!controller.signal.aborted)
+            setSubjectMatches((body?.data?.users as RequestUser[]) ?? []);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted)
+            notify.error('Failed to search subjects. Please try again.');
+        });
     }, 250);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [subjectQuery, subjectType, subjectUsers]);
 
   const openCount = useMemo(

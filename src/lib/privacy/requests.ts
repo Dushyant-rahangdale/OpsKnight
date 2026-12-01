@@ -435,5 +435,23 @@ export async function listPrivacyRequests(filters?: {
 
   const hasMore = requests.length > limit;
   const page = hasMore ? requests.slice(0, limit) : requests;
-  return { requests: page, nextCursor: hasMore ? page[page.length - 1].id : null };
+  // subjectId has no relation, so resolve USER subjects here; the board names them on every page.
+  const subjectIds = [
+    ...new Set(page.filter(r => r.subjectType === 'USER').map(r => r.subjectId)),
+  ];
+  const subjects = subjectIds.length
+    ? await prisma.user.findMany({
+        where: { id: { in: subjectIds } },
+        select: { id: true, name: true, email: true },
+      })
+    : [];
+  const subjectById = new Map(subjects.map(user => [user.id, user]));
+  return {
+    requests: page.map(request => ({
+      ...request,
+      subjectUser:
+        request.subjectType === 'USER' ? (subjectById.get(request.subjectId) ?? null) : null,
+    })),
+    nextCursor: hasMore ? page[page.length - 1].id : null,
+  };
 }

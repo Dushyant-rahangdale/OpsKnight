@@ -56,10 +56,18 @@ export default async function SystemLogsPage({
     pageSize: PAGE_SIZE,
   });
 
+  // Content-based keys stay with the same entry when newer logs arrive, so expanded rows don't jump.
+  const seenKeys = new Map<string, number>();
   const rows: SystemLogRow[] = filteredLogs
     .slice(pagination.skip, pagination.skip + pagination.take)
-    .map((log, index) => ({
-      key: `${log.timestamp}-${pagination.skip + index}`,
+    .map(log => {
+      const base = `${log.timestamp}|${log.level}|${log.component ?? ''}|${String(log.message ?? '').slice(0, 120)}`;
+      const seen = seenKeys.get(base) ?? 0;
+      seenKeys.set(base, seen + 1);
+      return { log, key: seen ? `${base}#${seen}` : base };
+    })
+    .map(({ log, key }) => ({
+      key,
       level: String(log.level || 'info'),
       message: log.message ? String(log.message) : '',
       timestamp: log.timestamp ?? '',
@@ -79,8 +87,15 @@ export default async function SystemLogsPage({
     debug: allLogs.filter(l => l.level === 'debug').length,
   };
 
-  const levelHref = (level: string) =>
-    params.level === level ? '/system-logs' : `/system-logs?level=${level}`;
+  // Level chips keep the search and component filters; only the level toggles.
+  const levelHref = (level: string) => {
+    const next = new URLSearchParams();
+    if (params.level !== level) next.set('level', level);
+    if (params.search) next.set('search', params.search);
+    if (params.component) next.set('component', params.component);
+    const query = next.toString();
+    return query ? `/system-logs?${query}` : '/system-logs';
+  };
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
