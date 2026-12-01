@@ -763,10 +763,11 @@ export async function createApiKey(
   }
 }
 
-export async function revokeApiKey(formData: FormData) {
+// Returns the failure reason instead of throwing: Next.js masks thrown messages in production.
+export async function revokeApiKey(formData: FormData): Promise<{ error?: string }> {
   const keyId = formData.get('keyId') as string | null;
   if (!keyId) {
-    return;
+    return { error: 'No API key was selected.' };
   }
 
   const user = await getCurrentUser();
@@ -778,7 +779,7 @@ export async function revokeApiKey(formData: FormData) {
     !key ||
     (!capabilitiesOf(user).includes(CAPABILITIES.ADMIN_MANAGE) && key.userId !== user.id)
   ) {
-    throw new Error('API key not found or you do not have permission to revoke it.');
+    return { error: 'API key not found or you do not have permission to revoke it.' };
   }
 
   await prisma.$transaction(async tx => {
@@ -811,6 +812,7 @@ export async function revokeApiKey(formData: FormData) {
   }
 
   revalidatePath('/settings/api-keys');
+  return {};
 }
 
 export async function createServiceAccountAction(

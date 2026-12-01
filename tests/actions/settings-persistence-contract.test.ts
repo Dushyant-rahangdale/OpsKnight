@@ -266,6 +266,17 @@ describe('settings persistence contracts', () => {
     );
   });
 
+  it('returns the revoke failure reason instead of throwing it (production masks thrown messages)', async () => {
+    mocks.apiKeyFindUnique.mockResolvedValue(null);
+    const formData = new FormData();
+    formData.set('keyId', 'missing-key');
+
+    await expect(revokeApiKey(formData)).resolves.toEqual({
+      error: 'API key not found or you do not have permission to revoke it.',
+    });
+    expect(mocks.txApiKeyUpdateMany).not.toHaveBeenCalled();
+  });
+
   it('does not write a duplicate revoke audit when the key is already revoked', async () => {
     mocks.apiKeyFindUnique.mockResolvedValue({ id: 'key-1', userId: 'user-1' });
     mocks.txApiKeyUpdateMany.mockResolvedValue({ count: 0 });
