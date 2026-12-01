@@ -723,6 +723,7 @@ test('independent rule wizard, paused duplicate and rule evidence stay truthful 
   await expect(page.getByLabel('Service unit', { exact: false })).not.toBeVisible();
   await page.getByRole('button', { name: 'Continue to trigger', exact: true }).click();
   await page.getByRole('button', { name: 'Continue to review and save', exact: true }).click();
+  await expect(page.getByLabel('Rule configuration review')).toContainText(ruleName);
   await page.getByRole('button', { name: `Attach ${workflow.name}`, exact: true }).click();
   await expect
     .poll(async () => prisma.serviceAutomationRule.count({ where: { serviceId, name: ruleName } }))
