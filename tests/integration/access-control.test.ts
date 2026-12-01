@@ -374,6 +374,15 @@ describe('organization role requests', () => {
 });
 
 describe('break-glass access', () => {
+  it('never grants less than the documented 15-minute minimum', async () => {
+    const user = await createTestUser();
+    const before = Date.now();
+    await activateBreakGlass({ userId: user.id, reason: 'Checkout is down right now', minutes: 5 });
+
+    const grant = await db.accessGrant.findFirstOrThrow({ where: { userId: user.id } });
+    expect(grant.expiresAt.getTime() - before).toBeGreaterThanOrEqual(15 * 60_000);
+  });
+
   it('elevates for one incident, alerts admins, and is rate limited', async () => {
     const admin = await createTestUser({ role: 'ADMIN' });
     const user = await createTestUser();

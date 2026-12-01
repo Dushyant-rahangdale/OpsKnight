@@ -218,7 +218,10 @@ export async function activateBreakGlass(input: {
       userMessage: 'Describe the emergency in at least 10 characters.',
     });
   }
-  const minutes = Math.min(Math.max(Math.round(input.minutes), 5), settings.breakGlassMaxMinutes);
+  const minutes = Math.min(
+    Math.max(Math.round(input.minutes), BREAK_GLASS_DURATIONS_MINUTES[0]),
+    settings.breakGlassMaxMinutes
+  );
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const user = await prisma.user.findUnique({
     where: { id: input.userId },
