@@ -12,6 +12,7 @@ import { incidentReadWhere } from '@/lib/authorization-filters';
 import { calculateActorSLAMetrics } from '@/lib/actor-metrics';
 import type { Prisma } from '@prisma/client';
 import { withV2Observability } from '@/lib/api-v2/observability';
+import { projectReportMetric } from '@/lib/api-v2/report-query';
 
 export const GET = withV2Observability(async function GET(req: NextRequest) {
   try {
@@ -53,8 +54,8 @@ export const GET = withV2Observability(async function GET(req: NextRequest) {
       priorityCounts[group.priority ?? 'UNSET'] = group._count.id;
     }
 
-    const resolvedCount =
-      sla.statusMix.find(s => s.status === 'RESOLVED')?.count ?? sla.resolvedIncidents ?? 0;
+    // Same projection as report queries and exports, so both endpoints agree.
+    const resolvedCount = projectReportMetric('resolvedIncidents', sla) ?? 0;
 
     const metrics = {
       windowDays: days,
