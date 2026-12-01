@@ -129,6 +129,15 @@ export default async function AutoInvestigationSection({ canManage }: { canManag
             }
           />
 
+          {data.workspace &&
+            data.workspace.mode !== 'OFF' &&
+            data.workspace.definition.rules.length === 0 && (
+              <p role="status" className="text-sm text-amber-600 dark:text-amber-400">
+                {data.workspace.mode === 'ON' ? 'On' : 'Shadow'} with no rules: no incident matches,
+                so nothing is investigated. Add a rule or start from a template.
+              </p>
+            )}
+
           {data.workspace && (
             <PolicyHistory
               scopeKey="WORKSPACE"
@@ -292,8 +301,9 @@ export default async function AutoInvestigationSection({ canManage }: { canManag
           <div className="space-y-2">
             <h3 className="text-sm font-medium">Recent decisions</h3>
             <p className="text-xs text-muted-foreground">
-              Last 24 hours: {data.today._count._all} run{data.today._count._all === 1 ? '' : 's'},{' '}
-              {usd(data.today._sum.costMicros ?? 0)} of model spend.
+              Last 24 hours: {data.today._count._all} decision
+              {data.today._count._all === 1 ? '' : 's'}, {usd(data.today._sum.costMicros ?? 0)} of
+              model spend.
             </p>
             {data.decisions.length === 0 ? (
               <p className="text-sm text-muted-foreground">No decisions yet.</p>
