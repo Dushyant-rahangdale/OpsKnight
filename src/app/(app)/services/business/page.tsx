@@ -1,6 +1,6 @@
 /* eslint-disable security/detect-object-injection -- lookups are keyed by typed enum values (status, tier, urgency), never request input */
 import Link from 'next/link';
-import { Boxes, MonitorCheck, Plus, Wand2 } from 'lucide-react';
+import { Boxes, MonitorCheck, MoreHorizontal, Plus, Wand2 } from 'lucide-react';
 import prisma from '@/lib/prisma';
 import { requirePageAccess } from '@/lib/access/server';
 import { CAPABILITIES } from '@/lib/authorization';
@@ -16,6 +16,12 @@ import { AppError } from '@/lib/errors';
 import { PageHeader } from '@/components/patterns';
 import { pageHeaderActionClass } from '@/components/patterns/PageHeader';
 import { Button } from '@/components/ui/shadcn/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/shadcn/dropdown-menu';
 import ListFilterBar from '@/components/intelligence/lists/ListFilterBar';
 import CatalogDirectory, { type CatalogRow } from '@/components/business-service/CatalogDirectory';
 import { hygieneBadges } from '@/lib/business-services/hygiene';
@@ -240,18 +246,32 @@ export default async function BusinessServicesPage({
                 </Link>
               </Button>
             )}
-            {canManage && (
-              <Button asChild size="sm" className={cn('gap-1.5', pageHeaderActionClass)}>
-                <Link href="/services/business/templates">Templates</Link>
-              </Button>
-            )}
             {canManage && <ImportBusinessServicesButton className={pageHeaderActionClass} />}
-            <Button asChild size="sm" className={cn('gap-1.5', pageHeaderActionClass)}>
-              <Link href="/status-dashboard">
-                <MonitorCheck className="h-4 w-4" aria-hidden />
-                Status dashboard
-              </Link>
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  size="sm"
+                  aria-label="More"
+                  title="More"
+                  className={cn('px-2.5', pageHeaderActionClass)}
+                >
+                  <MoreHorizontal className="h-4 w-4" aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {canManage && (
+                  <DropdownMenuItem asChild>
+                    <Link href="/services/business/templates">Templates</Link>
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem asChild>
+                  <Link href="/status-dashboard">
+                    <MonitorCheck className="mr-2 h-4 w-4" aria-hidden />
+                    Status dashboard
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </>
         }
         primaryAction={
@@ -271,7 +291,7 @@ export default async function BusinessServicesPage({
       <ListFilterBar
         basePath="/services/business"
         label="Filter business services"
-        description="Find a business service by name, health, tier or owner."
+        compact
         search={{
           value: query.q,
           placeholder: 'Search by name',

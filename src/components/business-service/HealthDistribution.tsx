@@ -106,17 +106,15 @@ export default function HealthDistribution({
   return (
     <section
       aria-label="Health distribution"
-      className="space-y-3 rounded-lg border bg-card p-4 text-card-foreground shadow-xs sm:p-5"
+      className="space-y-2 rounded-lg border bg-card p-3 text-card-foreground shadow-xs sm:p-4"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
-        <p className="font-medium text-foreground">
-          {impacted ? summary : `All ${data.total.toLocaleString()} without impact`}
-        </p>
-      </div>
+      <p className="text-xs font-medium text-foreground">
+        {impacted ? summary : `All ${data.total.toLocaleString()} without impact`}
+      </p>
       <div
         role="img"
         aria-label={summary}
-        className="flex h-2 overflow-hidden rounded-full bg-muted"
+        className="flex h-1.5 overflow-hidden rounded-full bg-muted"
       >
         {statuses.filter(shown).map(status => (
           <span
