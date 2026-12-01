@@ -1083,7 +1083,6 @@ export default function IncidentCommandBar({
 
       {onSetMajor && canManage && (
         <MajorIncidentDialog
-          key={`major-${isMajor}`}
           open={showMajorDialog}
           onOpenChange={setShowMajorDialog}
           isMajor={isMajor}

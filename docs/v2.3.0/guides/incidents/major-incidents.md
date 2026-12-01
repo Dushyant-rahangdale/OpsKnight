@@ -61,7 +61,9 @@ it first.
   major, the card offers **Stand down major incident** instead.
 
 Standing down clears the major mark and lets the incident auto-resolve again; priority and
-urgency stay as they are. Declaring an incident that is already major, or standing down one that
+urgency stay as they are (the confirmation says so), so lower them yourself if the incident no
+longer warrants P1 and High. On the web the dialog closes with a confirmation once the page has
+refreshed. Declaring an incident that is already major, or standing down one that
 is not, changes nothing.
 
 ## Find major incidents
