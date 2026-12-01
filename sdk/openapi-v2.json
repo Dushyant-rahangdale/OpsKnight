@@ -258,6 +258,11 @@
             "type": ["string", "null"],
             "format": "date-time"
           },
+          "majorDeclaredAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the incident was declared a major incident; null when it is not major."
+          },
           "assigneeId": {
             "type": ["string", "null"]
           },
@@ -4072,6 +4077,30 @@
           }
         },
         "required": ["incidentId", "roleKey", "userId", "userName", "previousUserId", "changed"],
+        "additionalProperties": false
+      },
+      "IncidentMajorChange": {
+        "type": "object",
+        "properties": {
+          "incidentId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "major": {
+            "type": "boolean"
+          },
+          "majorDeclaredAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "commanderUserId": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["incidentId", "major", "majorDeclaredAt", "changed", "commanderUserId"],
         "additionalProperties": false
       },
       "BusinessService": {
@@ -14343,6 +14372,11 @@
           "resolvedAt": {
             "type": ["string", "null"],
             "format": "date-time"
+          },
+          "majorDeclaredAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the incident was declared a major incident; null when it is not major."
           },
           "assigneeId": {
             "type": ["string", "null"]
@@ -37784,6 +37818,195 @@
         "x-required-scope": "incidents:write",
         "x-idempotency": "required",
         "x-concurrency": "none"
+      }
+    },
+    "/incidents/{id}/major": {
+      "post": {
+        "tags": ["Incidents"],
+        "summary": "Declare a major incident",
+        "description": "Requires an Idempotency-Key. Same incident.manage rule as reopen and reassign. Raises urgency to HIGH and priority to P1, opens a war room where the workspace allows it, notifies every watcher (executives and stakeholders included, never the caller) and stops auto-resolve. Optional commanderUserId sets the commander under the incident role rules. Refused on a resolved incident; declaring again is a no-op (changed false).\n\nRequires API scope `incidents:write` (Incidents manage).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "commanderUserId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/IncidentMajorChange"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": ["data", "requestId", "timestamp"]
+                }
+              }
+            },
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Unix time at which the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/ProblemError"
+          }
+        },
+        "operationId": "declareMajorIncident",
+        "x-required-scope": "incidents:write"
+      },
+      "delete": {
+        "tags": ["Incidents"],
+        "summary": "Stand down a major incident",
+        "description": "Requires an Idempotency-Key. Priority and urgency stay as they are; the incident can auto-resolve again. Standing down an incident that is not major is a no-op (changed false).\n\nRequires API scope `incidents:write` (Incidents manage).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/IncidentMajorChange"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": ["data", "requestId", "timestamp"]
+                }
+              }
+            },
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the window.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Unix time at which the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "413": {
+            "$ref": "#/components/responses/ProblemError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "default": {
+            "$ref": "#/components/responses/ProblemError"
+          }
+        },
+        "operationId": "standDownMajorIncident",
+        "x-required-scope": "incidents:write"
       }
     },
     "/business-services": {

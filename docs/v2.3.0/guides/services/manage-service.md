@@ -64,9 +64,9 @@ incidents that nobody is working on. It is off by default; choose a window from
 An incident is resolved when it is open or acknowledged and, for the whole
 window, it had no new alert, no note, and no timeline entry (status change,
 assignment, escalation, role change, runbook step and so on; SLA warning and
-breach entries do not count). Incidents that are snoozed, suppressed or held by
-a maintenance window, and incidents with a runbook execution still running, are
-never touched.
+breach entries do not count). [Major incidents](../incidents/major-incidents.md),
+incidents that are snoozed, suppressed or held by a maintenance window, and
+incidents with a runbook execution still running, are never touched.
 
 The incident is resolved by the system with resolution kind `AUTO_TIMEOUT` and
 the timeline entry "Auto-resolved after 4 h of inactivity" (with your window).
@@ -87,7 +87,7 @@ informed during big incidents. It is off by default; choose a window from 10
 minutes to 4 hours (the API accepts 10 to 1440) and select **Save**.
 
 While an incident on the service is open or acknowledged and has priority P1 or
-P2, OpsKnight checks for an update: a status page post linked to the incident
+P2, or is a [major incident](../incidents/major-incidents.md), OpsKnight checks for an update: a status page post linked to the incident
 (including a draft) or an incident note. When neither has appeared for the
 window (counted from the incident's creation when there is none):
 

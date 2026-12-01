@@ -173,6 +173,19 @@ The migration adds the `RECURRENCE` relationship type and the nullable
 `Service.autoReopenWindowMinutes` column and needs no downtime. See
 [Create and manage a service](../../guides/services/manage-service.md#recurring-alerts-link-or-reopen).
 
+### Major incident declaration
+
+Responders can declare an incident a major incident from the incident page (web and mobile),
+Slack (`/incident major`, `/incident major off`), the Teams incident card, REST v2
+(`POST`/`DELETE /api/v2/incidents/{id}/major`) and MCP. Declaring raises urgency to High and
+priority to P1, opens a war room where your war-room settings allow it, notifies every watcher
+including executives and stakeholders, and can make the declarer incident commander. Major
+incidents are never auto-resolved and always get update reminders. `GET /api/v2/incidents/{id}`
+now returns `majorDeclaredAt`. The Slack app manifest's `/incident` usage hint lists the new
+subcommand; re-apply the manifest if you want the hint to show it. The migration adds two
+nullable columns (`Incident.majorDeclaredAt`, `Incident.majorDeclaredById`) and needs no
+downtime. See [Major incidents](../../guides/incidents/major-incidents.md).
+
 ## Slack and Microsoft Teams ChatOps
 
 2.3.0 also brings the Slack and Teams integrations up to date. Nothing here needs action on upgrade; the optional steps below switch on the extra features.

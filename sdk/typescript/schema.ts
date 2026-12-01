@@ -33,6 +33,7 @@ export type Incident = {
   updatedAt: string;
   acknowledgedAt?: string | null;
   resolvedAt?: string | null;
+  majorDeclaredAt?: string | null;
   assigneeId?: string | null;
   team?: ({ id?: string; name?: string } & Record<string, unknown>) | null;
   snoozedUntil?: string | null;
@@ -878,6 +879,13 @@ export type IncidentRoleChange = {
   userName: string | null;
   previousUserId: string | null;
   changed: boolean;
+};
+export type IncidentMajorChange = {
+  incidentId: string;
+  major: boolean;
+  majorDeclaredAt: string | null;
+  changed: boolean;
+  commanderUserId: string | null;
 };
 export type BusinessService = {
   id: string;
@@ -3088,6 +3096,7 @@ export type IncidentDetail = {
   updatedAt: string;
   acknowledgedAt?: string | null;
   resolvedAt?: string | null;
+  majorDeclaredAt?: string | null;
   assigneeId?: string | null;
   team?: ({ id?: string; name?: string } & Record<string, unknown>) | null;
   snoozedUntil?: string | null;
@@ -4288,6 +4297,8 @@ export interface OperationRequests {
     params: { id: string; roleKey: 'COMMANDER' | 'OPS_LEAD' | 'COMMS_LEAD' | 'SCRIBE' };
     headers: { 'Idempotency-Key': string };
   };
+  declareMajorIncident: { params: { id: string }; body: { commanderUserId?: string } };
+  standDownMajorIncident: { params: { id: string } };
   listIncidentTags: { params: { id: string }; query?: { limit?: number; cursor?: string } };
   listIncidentCustomFields: { params: { id: string }; query?: { limit?: number; cursor?: string } };
   listIncidentTemplates: { query?: { limit?: number; cursor?: string } };
@@ -6129,6 +6140,16 @@ export interface OperationResponses {
     string,
     unknown
   >;
+  declareMajorIncident: {
+    data: IncidentMajorChange;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
+  standDownMajorIncident: {
+    data: IncidentMajorChange;
+    requestId: string;
+    timestamp: string;
+  } & Record<string, unknown>;
   listIncidentTags: {
     data: Array<IncidentTag>;
     pagination?: Pagination;
@@ -8623,6 +8644,22 @@ export const OPERATIONS = {
     kind: 'item',
     idempotency: 'required',
     requiredHeaders: ['Idempotency-Key'],
+    bodyRequired: false,
+  },
+  declareMajorIncident: {
+    method: 'POST',
+    path: '/incidents/{id}/major',
+    kind: 'item',
+    idempotency: null,
+    requiredHeaders: [],
+    bodyRequired: true,
+  },
+  standDownMajorIncident: {
+    method: 'DELETE',
+    path: '/incidents/{id}/major',
+    kind: 'item',
+    idempotency: null,
+    requiredHeaders: [],
     bodyRequired: false,
   },
   listIncidentTags: {

@@ -24,6 +24,7 @@ export const CHATOPS_ACTION_KINDS = [
   'VIEW_RESPONDERS',
   'REFRESH',
   'REOPEN',
+  'DECLARE_MAJOR',
 ] as const;
 
 export type ChatOpsActionKind = (typeof CHATOPS_ACTION_KINDS)[number];
@@ -39,6 +40,7 @@ export type ChatOpsCapabilityKey =
   | 'canJoinResponder'
   | 'canTakeCommand'
   | 'canReopen'
+  | 'canDeclareMajor'
   | 'canRead';
 
 export type ChatOpsActionMeta = {
@@ -164,6 +166,14 @@ export const CHATOPS_ACTIONS: Record<ChatOpsActionKind, ChatOpsActionMeta> = {
     requiresInput: 'reopenReason',
     title: 'Reopen',
   },
+  DECLARE_MAJOR: {
+    kind: 'DECLARE_MAJOR',
+    capability: 'canDeclareMajor',
+    phases: ['TRIGGERED', 'ACKNOWLEDGED'],
+    mutates: true,
+    title: 'Declare major incident',
+    mode: 'secondary',
+  },
 } as const;
 
 export function isChatOpsActionKind(value: string): value is ChatOpsActionKind {
@@ -187,6 +197,7 @@ export function chatOpsCommandKindForActionKind(
   | 'JOIN_RESPONDER'
   | 'SET_ROLE'
   | 'REOPEN'
+  | 'MAJOR'
   | 'READ'
   | null {
   switch (kind) {
@@ -214,6 +225,8 @@ export function chatOpsCommandKindForActionKind(
       return 'READ';
     case 'REOPEN':
       return 'REOPEN';
+    case 'DECLARE_MAJOR':
+      return 'MAJOR';
     default:
       return null;
   }

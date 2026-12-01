@@ -237,6 +237,53 @@ describe('event durable side effects', () => {
     });
   });
 
+  it('tells everyone about a major incident declaration, never the declarer', async () => {
+    prismaMock.incident.findUnique.mockResolvedValue({
+      majorDeclaredAt: new Date('2026-08-28T07:00:00.000Z'),
+      status: 'ACKNOWLEDGED',
+    });
+    sendIncidentNotificationsMock.mockResolvedValue({ success: true, outcome: 'DELIVERED' });
+    await processEventSideEffect({
+      ...payload('MAJOR_INCIDENT_DECLARED_NOTIFICATION', 'PERSONAL_NOTIFICATION'),
+      actorId: 'user-7',
+    });
+    expect(sendIncidentNotificationsMock).toHaveBeenCalledWith(
+      'inc-1',
+      'updated',
+      ['user-7'],
+      undefined,
+      {
+        intent: 'MAJOR_DECLARED',
+        eventAt: new Date('2026-08-28T07:00:00.000Z'),
+        status: 'ACKNOWLEDGED',
+      }
+    );
+  });
+
+  it.each([
+    { majorDeclaredAt: null, status: 'OPEN' },
+    { majorDeclaredAt: new Date(), status: 'RESOLVED' },
+  ])('drops a major declaration stood down or resolved before delivery (%o)', async incident => {
+    prismaMock.incident.findUnique.mockResolvedValue(incident);
+    await processEventSideEffect(
+      payload('MAJOR_INCIDENT_DECLARED_NOTIFICATION', 'PERSONAL_NOTIFICATION')
+    );
+    await processEventSideEffect(payload('MAJOR_INCIDENT_WAR_ROOM_ENSURE', 'WAR_ROOM'));
+    expect(sendIncidentNotificationsMock).not.toHaveBeenCalled();
+    expect(handleIncidentWarRoomEventMock).not.toHaveBeenCalled();
+  });
+
+  it('ensures a war room for a major incident', async () => {
+    prismaMock.incident.findUnique.mockResolvedValue({
+      majorDeclaredAt: new Date(),
+      status: 'OPEN',
+    });
+    await processEventSideEffect(payload('MAJOR_INCIDENT_WAR_ROOM_ENSURE', 'WAR_ROOM'));
+    expect(handleIncidentWarRoomEventMock).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'ENSURE', incidentId: 'inc-1' })
+    );
+  });
+
   it('does not notify the person who made an assignment', async () => {
     sendIncidentNotificationsMock.mockResolvedValue({ success: true, outcome: 'DELIVERED' });
     sendServiceNotificationsMock.mockResolvedValue({ success: true, outcome: 'DELIVERED' });

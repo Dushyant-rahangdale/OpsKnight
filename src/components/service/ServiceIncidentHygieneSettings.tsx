@@ -169,7 +169,7 @@ export default function ServiceIncidentHygieneSettings({
         <WindowSetting
           id="auto-resolve-after"
           label="Auto-resolve after inactivity"
-          help="Resolves open or acknowledged incidents with no new alert, note, status change or timeline activity for this long. Snoozed, suppressed and maintenance-held incidents and incidents with a running runbook are never touched. The resolve time counts toward the SLA."
+          help="Resolves open or acknowledged incidents with no new alert, note, status change or timeline activity for this long. Major, snoozed, suppressed and maintenance-held incidents and incidents with a running runbook are never touched. The resolve time counts toward the SLA."
           presets={AUTO_RESOLVE_PRESETS}
           saved={saved.autoResolveAfterMinutes}
           value={selected.autoResolveAfterMinutes}
@@ -181,7 +181,7 @@ export default function ServiceIncidentHygieneSettings({
         <WindowSetting
           id="update-reminder-after"
           label="Remind to post an update"
-          help="When an open or acknowledged P1 or P2 incident has had no status page post or note for this long, the incident commander (or the assignee when there is none) gets an in-app reminder and the war room gets a message. Once per window."
+          help="When an open or acknowledged P1 or P2 or major incident has had no status page post or note for this long, the incident commander (or the assignee when there is none) gets an in-app reminder and the war room gets a message. Once per window."
           presets={UPDATE_REMINDER_PRESETS}
           saved={saved.updateReminderMinutes}
           value={selected.updateReminderMinutes}

@@ -86,6 +86,8 @@ active OpsKnight account.
 Incident cards in Slack and Teams show the role holders and offer **Take command** until someone
 is commander. In Teams, **Current responders** lists the roles too.
 
+Declaring a [major incident](./major-incidents) can make you commander in the same step.
+
 ## Default roles on templates
 
 An incident template can name a default holder for each role (**Incidents → Templates → New

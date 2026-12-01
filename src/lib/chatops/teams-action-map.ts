@@ -34,6 +34,8 @@ export function chatOpsKindForTeamsVerb(verb: string): ChatOpsActionKind | null 
       return 'REFRESH';
     case TEAMS_CHATOPS_VERBS.REOPEN:
       return 'REOPEN';
+    case TEAMS_CHATOPS_VERBS.DECLARE_MAJOR:
+      return 'DECLARE_MAJOR';
     default:
       return null;
   }
@@ -65,6 +67,8 @@ export function teamsVerbForChatOpsKind(kind: ChatOpsActionKind): TeamsChatOpsVe
       return TEAMS_CHATOPS_VERBS.REFRESH;
     case 'REOPEN':
       return TEAMS_CHATOPS_VERBS.REOPEN;
+    case 'DECLARE_MAJOR':
+      return TEAMS_CHATOPS_VERBS.DECLARE_MAJOR;
   }
 }
 

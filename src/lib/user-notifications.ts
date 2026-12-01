@@ -28,7 +28,11 @@ import { notificationEventKey } from './notification-identity';
 import { syncUserNotificationEndpoint } from './user-notification-endpoints';
 
 export type IncidentNotificationIntent =
-  'INCIDENT_UPDATED' | 'INCIDENT_REOPENED' | 'ASSIGNED_TO_USER' | 'ASSIGNED_TO_TEAM';
+  | 'INCIDENT_UPDATED'
+  | 'INCIDENT_REOPENED'
+  | 'ASSIGNED_TO_USER'
+  | 'ASSIGNED_TO_TEAM'
+  | 'MAJOR_DECLARED';
 
 export type SendIncidentNotificationOptions = {
   intent?: IncidentNotificationIntent;
@@ -492,11 +496,11 @@ export async function sendIncidentNotifications(
           .map(member => member.userId)
       : [];
 
-    const watcherUserIds = filterWatchersByCadence(
-      incidentRecord.watchers,
-      eventType,
-      incidentRecord
-    );
+    // A major incident declaration reaches every watcher, execs and stakeholders included.
+    const watcherUserIds =
+      intent === 'MAJOR_DECLARED'
+        ? (incidentRecord.watchers ?? []).map(watcher => watcher.userId)
+        : filterWatchersByCadence(incidentRecord.watchers, eventType, incidentRecord);
 
     const inAppRecipients: string[] = [];
     if (intent === 'ASSIGNED_TO_USER') {
@@ -528,13 +532,15 @@ export async function sendIncidentNotifications(
           ? 'Incident Assigned to Your Team'
           : intent === 'INCIDENT_REOPENED'
             ? 'Incident Reopened'
-            : eventType === 'triggered'
-              ? 'New Incident'
-              : eventType === 'acknowledged'
-                ? 'Incident Acknowledged'
-                : eventType === 'resolved'
-                  ? 'Incident Resolved'
-                  : 'Incident Updated';
+            : intent === 'MAJOR_DECLARED'
+              ? 'Major Incident Declared'
+              : eventType === 'triggered'
+                ? 'New Incident'
+                : eventType === 'acknowledged'
+                  ? 'Incident Acknowledged'
+                  : eventType === 'resolved'
+                    ? 'Incident Resolved'
+                    : 'Incident Updated';
     const eventMessage =
       intent === 'ASSIGNED_TO_USER'
         ? `[${incidentRecord.service.name}] ${incidentRecord.title} has been assigned to you`
@@ -542,7 +548,9 @@ export async function sendIncidentNotifications(
           ? `[${incidentRecord.service.name}] ${incidentRecord.title} has been assigned to your team`
           : intent === 'INCIDENT_REOPENED'
             ? `[${incidentRecord.service.name}] ${incidentRecord.title} was reopened`
-            : `[${incidentRecord.service.name}] ${incidentRecord.title}`;
+            : intent === 'MAJOR_DECLARED'
+              ? `[${incidentRecord.service.name}] ${incidentRecord.title} was declared a major incident`
+              : `[${incidentRecord.service.name}] ${incidentRecord.title}`;
     const notificationIncident = options.eventAt
       ? {
           ...incidentRecord,

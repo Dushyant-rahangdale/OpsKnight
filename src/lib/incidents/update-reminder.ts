@@ -11,11 +11,8 @@ import { formatInactivityWindow } from '@/lib/incidents/service-hygiene';
 const UPDATE_REMINDER_BATCH_SIZE = 100;
 const MAX_TITLE_IN_NOTICE = 120;
 
-/**
- * Which open incidents get update reminders. S6 hook: when major incidents land, widen this to
- * `(i.priority IN ('P1', 'P2') OR i."majorDeclaredAt" IS NOT NULL)`.
- */
-const UPDATE_REMINDER_ELIGIBILITY = Prisma.sql`i.priority IN ('P1', 'P2')`;
+/** Which open incidents get update reminders: P1/P2, and declared major incidents whatever their priority. */
+const UPDATE_REMINDER_ELIGIBILITY = Prisma.sql`(i.priority IN ('P1', 'P2') OR i."majorDeclaredAt" IS NOT NULL)`;
 
 type DueIncident = {
   id: string;

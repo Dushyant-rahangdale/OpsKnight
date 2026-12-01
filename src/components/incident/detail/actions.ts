@@ -14,6 +14,8 @@ import { AUTHORIZATION_ACTIONS, authorize } from '@/lib/authorization-policy';
 import { INCIDENT_ROLE_KEYS } from '@/lib/incidents/roles';
 import { assertCanChangeIncidentRole } from '@/lib/incidents/role-access';
 import { assignIncidentRoleCommand } from '@/lib/incidents/roles-command';
+import { assertCanChangeMajorIncident, setMajorIncident } from '@/lib/incidents/major';
+import { runSerializableTransaction } from '@/lib/db-utils';
 import { visibleIncidentSource } from '@/lib/automation/presentation/source-visibility';
 import { keepSince, timelineCompleteSince } from '@/lib/incidents/timeline-window';
 import {
@@ -347,6 +349,34 @@ export async function setIncidentDetailRole(
     actor: { id: user.id, name: user.name },
     source: 'UI',
   });
+  revalidatePath(`/incidents/${parsedIncidentId}`);
+  revalidatePath(`/m/incidents/${parsedIncidentId}`);
+  return { changed: result.changed };
+}
+
+const majorSchema = z.object({ major: z.boolean(), takeCommand: z.boolean().optional() }).strict();
+
+/** Declares (optionally taking the commander role) or stands down a major incident from the incident page. */
+export async function setIncidentDetailMajor(
+  incidentIdValue: string,
+  input: z.input<typeof majorSchema>
+): Promise<{ changed: boolean }> {
+  const parsedIncidentId = incidentId(incidentIdValue);
+  const parsed = majorSchema.parse(input);
+  const permissions = await getUserPermissions();
+  if (!permissions.authenticated) throw new AppError({ code: 'AUTHENTICATION_REQUIRED' });
+  const [actor, user] = await Promise.all([getCurrentAuthorizationActor(), getCurrentUser()]);
+  const commanderUserId = parsed.major && parsed.takeCommand ? user.id : undefined;
+  await assertCanChangeMajorIncident(actor, parsedIncidentId, commanderUserId);
+  const result = await runSerializableTransaction(tx =>
+    setMajorIncident(tx, {
+      incidentId: parsedIncidentId,
+      major: parsed.major,
+      actor: { id: user.id, name: user.name },
+      source: 'UI',
+      commanderUserId,
+    })
+  );
   revalidatePath(`/incidents/${parsedIncidentId}`);
   revalidatePath(`/m/incidents/${parsedIncidentId}`);
   return { changed: result.changed };

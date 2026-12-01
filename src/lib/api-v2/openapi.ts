@@ -157,6 +157,13 @@ function buildBaseSpec(): Record<string, unknown> {
             updatedAt: { type: 'string', format: 'date-time' },
             acknowledgedAt: { type: 'string', format: 'date-time', nullable: true },
             resolvedAt: { type: 'string', format: 'date-time', nullable: true },
+            majorDeclaredAt: {
+              type: 'string',
+              format: 'date-time',
+              nullable: true,
+              description:
+                'When the incident was declared a major incident; null when it is not major.',
+            },
           },
           required: ['id', 'title', 'status', 'urgency', 'serviceId', 'createdAt', 'updatedAt'],
         },

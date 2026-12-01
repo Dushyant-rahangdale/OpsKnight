@@ -1626,6 +1626,10 @@ model Incident {
   businessServiceImpacts              IncidentBusinessServiceImpact[]
   /// When the last update reminder went out; claims each reminder window once (see incidents/update-reminder.ts).
   updateReminderSentAt                DateTime?
+  /// Declared a major incident (null = not major); see incidents/major.ts. Never auto-resolved.
+  majorDeclaredAt                     DateTime?
+  /// Who declared it; a plain id (no FK) so the record survives the user's deletion.
+  majorDeclaredById                   String?
   /// Set when the incident was created SUPPRESSED because its service was in a maintenance window.
   maintenanceWindowId                 String?
   maintenanceWindow                   MaintenanceWindow?              @relation(fields: [maintenanceWindowId], references: [id], onDelete: Restrict)

@@ -30,7 +30,8 @@ function inactiveIncidentsSql(now: Date, scope: Prisma.Sql): Prisma.Sql {
     ) w
     WHERE s."autoResolveAfterMinutes" IS NOT NULL
       AND i."createdAt" <= w.cutoff
-      -- shortcut: major incidents (S6) are not excluded yet, add AND i."majorDeclaredAt" IS NULL once S6 lands.
+      -- A declared major incident is closed by people, never by a quiet spell.
+      AND i."majorDeclaredAt" IS NULL
       AND NOT EXISTS (
         SELECT 1 FROM "Alert" a WHERE a."incidentId" = i.id AND a."createdAt" > w.cutoff
       )

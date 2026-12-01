@@ -33,6 +33,8 @@ export type EventSideEffect =
   | 'INCIDENT_ASSIGNED_TO_TEAM_NOTIFICATION'
   | 'INCIDENT_UPDATE_SERVICE_NOTIFICATION'
   | 'INCIDENT_UPDATE_WEBHOOK'
+  | 'MAJOR_INCIDENT_DECLARED_NOTIFICATION'
+  | 'MAJOR_INCIDENT_WAR_ROOM_ENSURE'
   | 'BUSINESS_SERVICE_IMPACT';
 
 export type EventSideEffectLane =
@@ -205,6 +207,7 @@ export function getEventSideEffectLane(effect: EventSideEffect): EventSideEffect
     case 'WAR_ROOM_TOPIC':
     case 'WAR_ROOM_INVITE_USER':
     case 'WAR_ROOM_INVITE_TEAM':
+    case 'MAJOR_INCIDENT_WAR_ROOM_ENSURE':
       return 'WAR_ROOM';
     case 'RESOLVE_SLACK':
     case 'ACK_SLACK':
@@ -213,6 +216,7 @@ export function getEventSideEffectLane(effect: EventSideEffect): EventSideEffect
     case 'INCIDENT_UPDATE_USER_NOTIFICATION':
     case 'INCIDENT_ASSIGNED_TO_USER_NOTIFICATION':
     case 'INCIDENT_ASSIGNED_TO_TEAM_NOTIFICATION':
+    case 'MAJOR_INCIDENT_DECLARED_NOTIFICATION':
       return 'PERSONAL_NOTIFICATION';
     case 'TRIGGER_SERVICE_NOTIFICATION':
     case 'LIFECYCLE_SERVICE_NOTIFICATION':
@@ -416,6 +420,8 @@ export async function enqueueIncidentUpdateSideEffects(
     | 'INCIDENT_ASSIGNED_TO_TEAM_NOTIFICATION'
     | 'INCIDENT_UPDATE_SERVICE_NOTIFICATION'
     | 'INCIDENT_UPDATE_WEBHOOK'
+    | 'MAJOR_INCIDENT_DECLARED_NOTIFICATION'
+    | 'MAJOR_INCIDENT_WAR_ROOM_ENSURE'
   >[],
   options: { actorId?: string | null } = {}
 ): Promise<void> {

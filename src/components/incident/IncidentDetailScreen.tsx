@@ -88,6 +88,7 @@ import {
   reopenIncidentDetail,
   reopenResolvedIncidentDetail,
   setIncidentDetailRole,
+  setIncidentDetailMajor,
   suppressIncidentDetail,
   updateIncidentDetailDescription,
 } from '@/components/incident/detail/actions';
@@ -665,6 +666,14 @@ export default async function IncidentDetailScreen({
   const metaLine = (
     <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
       <CopyIdText id={id} />
+      {incident.majorDeclaredAt && (
+        <span
+          className="inline-flex items-center gap-1 rounded-sm bg-status-critical px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white"
+          title={`Declared a major incident ${formatDateTime(incident.majorDeclaredAt, userTimeZone, { format: 'datetime' })}`}
+        >
+          Major incident
+        </span>
+      )}
       <DedupRecurrenceChip
         inline
         alertTotal={alertTotal}
@@ -1040,6 +1049,12 @@ export default async function IncidentDetailScreen({
         onSuppress={handleSuppress}
         onUnsuppress={handleReopen}
         onReopen={reopenResolvedIncidentDetail.bind(null, id)}
+        isMajor={Boolean(incident.majorDeclaredAt)}
+        onSetMajor={
+          canManageIncident && incident.status !== 'RESOLVED'
+            ? setIncidentDetailMajor.bind(null, id)
+            : undefined
+        }
         // Only a resolved page needs the owner choices; the lists are already loaded above.
         reopenAssignees={
           incident.status === 'RESOLVED' ? { users: pageableUsers, teams } : undefined

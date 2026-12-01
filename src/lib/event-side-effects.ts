@@ -624,6 +624,44 @@ export async function processEventSideEffect(
       );
       return;
     }
+    case 'MAJOR_INCIDENT_DECLARED_NOTIFICATION': {
+      // Stood down or resolved before delivery: nobody needs the declaration any more.
+      const incident = await prisma.incident.findUnique({
+        where: { id: payload.incidentId },
+        select: { majorDeclaredAt: true, status: true },
+      });
+      if (!incident?.majorDeclaredAt || incident.status === 'RESOLVED') return;
+      const { sendIncidentNotifications } = await import('./user-notifications');
+      requireDelivery(
+        await sendIncidentNotifications(
+          payload.incidentId,
+          'updated',
+          actorExclusion(payload),
+          undefined,
+          {
+            intent: 'MAJOR_DECLARED',
+            eventAt: new Date(payload.eventOrderAt),
+            status: incident.status,
+          }
+        ),
+        'major incident notification'
+      );
+      return;
+    }
+    case 'MAJOR_INCIDENT_WAR_ROOM_ENSURE': {
+      const incident = await prisma.incident.findUnique({
+        where: { id: payload.incidentId },
+        select: { majorDeclaredAt: true, status: true },
+      });
+      if (!incident?.majorDeclaredAt || incident.status === 'RESOLVED') return;
+      const { handleIncidentWarRoomEvent } = await import('./war-room/engine');
+      await handleIncidentWarRoomEvent({
+        kind: 'ENSURE',
+        incidentId: payload.incidentId,
+        incidentEventId: payload.sourceEventId,
+      });
+      return;
+    }
     case 'INCIDENT_UPDATE_SERVICE_NOTIFICATION': {
       if (!(await sideEffectSnapshotStillCurrent(payload))) return;
       const { sendServiceNotifications } = await import('./service-notifications');

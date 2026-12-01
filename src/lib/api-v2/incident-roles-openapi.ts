@@ -27,10 +27,7 @@ export const INCIDENT_ROLE_SCHEMAS: Record<string, Schema> = {
     label: string,
     rights: { type: 'string', enum: ['operator', 'contributor'] },
     holder: {
-      oneOf: [
-        object({ id, name: string, email: string, assignedAt: date }),
-        { type: 'null' },
-      ],
+      oneOf: [object({ id, name: string, email: string, assignedAt: date }), { type: 'null' }],
     },
   }),
   IncidentRoleChange: object({
@@ -41,10 +38,17 @@ export const INCIDENT_ROLE_SCHEMAS: Record<string, Schema> = {
     previousUserId: { type: ['string', 'null'] },
     changed: { type: 'boolean' },
   }),
+  IncidentMajorChange: object({
+    incidentId: id,
+    major: { type: 'boolean' },
+    majorDeclaredAt: { type: ['string', 'null'], format: 'date-time' },
+    changed: { type: 'boolean' },
+    commanderUserId: { type: ['string', 'null'] },
+  }),
 };
 
 export const INCIDENT_ROLE_OPERATIONS: {
-  method: 'get' | 'put' | 'delete';
+  method: 'get' | 'put' | 'post' | 'delete';
   path: string;
   summary: string;
   description?: string;
@@ -71,5 +75,20 @@ export const INCIDENT_ROLE_OPERATIONS: {
     summary: 'Clear an incident role',
     description:
       'Requires an Idempotency-Key. Managers, the commander and the current holder may clear a role.',
+  },
+  {
+    method: 'post',
+    path: '/incidents/{id}/major',
+    summary: 'Declare a major incident',
+    description:
+      'Requires an Idempotency-Key. Same incident.manage rule as reopen and reassign. Raises urgency to HIGH and priority to P1, opens a war room where the workspace allows it, notifies every watcher (executives and stakeholders included, never the caller) and stops auto-resolve. Optional commanderUserId sets the commander under the incident role rules. Refused on a resolved incident; declaring again is a no-op (changed false).',
+    body: object({ commanderUserId: holderId }, []),
+  },
+  {
+    method: 'delete',
+    path: '/incidents/{id}/major',
+    summary: 'Stand down a major incident',
+    description:
+      'Requires an Idempotency-Key. Priority and urgency stay as they are; the incident can auto-resolve again. Standing down an incident that is not major is a no-op (changed false).',
   },
 ];

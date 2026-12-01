@@ -20,6 +20,8 @@ export type IncidentChatOpsCapabilities = {
   canTakeCommand: boolean;
   /** Same incident.manage rule as every other reopen surface. */
   canReopen: boolean;
+  /** Same incident.manage rule as every other major-incident surface. */
+  canDeclareMajor: boolean;
 };
 
 async function allowed(
@@ -66,5 +68,6 @@ export async function getIncidentChatOpsCapabilities(input: {
     canTakeCommand:
       canAcknowledge && commander?.userId !== input.userId && (!commander || canManage),
     canReopen: canManage,
+    canDeclareMajor: canManage,
   };
 }

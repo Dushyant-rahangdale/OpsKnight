@@ -63,6 +63,16 @@ export async function executeChatOpsCommand(input: ChatOpsCommandInput): Promise
           input.eventMessage ?? providerEventMessage(provider, actor.name, 'Reopened', reason),
       });
     }
+    case 'MAJOR': {
+      const { executeChatOpsMajor } = await import('@/lib/incidents/chatops-lifecycle');
+      return executeChatOpsMajor({
+        incidentId: command.incidentId,
+        actor,
+        major: command.major,
+        provider: provider === 'MICROSOFT_TEAMS' ? 'MICROSOFT_TEAMS' : 'SLACK',
+        ...(idempotency ? { idempotency } : {}),
+      });
+    }
     case 'UNACKNOWLEDGE':
     case 'UNSNOOZE': {
       const { executeChatOpsLifecycleCommand } = await import('@/lib/incidents/chatops-lifecycle');

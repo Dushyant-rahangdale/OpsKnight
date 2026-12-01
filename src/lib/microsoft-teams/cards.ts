@@ -70,6 +70,7 @@ export type MicrosoftTeamsCardOptions = {
       canJoinResponder: boolean;
       canTakeCommand: boolean;
       canReopen: boolean;
+      canDeclareMajor: boolean;
       canRead: boolean;
     }>;
   };
@@ -141,6 +142,8 @@ function interactiveActions(
         return caps.canTakeCommand === true;
       case 'canReopen':
         return caps.canReopen === true;
+      case 'canDeclareMajor':
+        return caps.canDeclareMajor === true;
       case 'canRead':
         return caps.canRead === true;
     }
@@ -165,6 +168,8 @@ function interactiveActions(
         return (CHATOPS_ACTIONS.JOIN_RESPONDER.phases as readonly string[]).includes(phase);
       case 'TAKE_COMMAND':
         return (CHATOPS_ACTIONS.TAKE_COMMAND.phases as readonly string[]).includes(phase);
+      case 'DECLARE_MAJOR':
+        return (CHATOPS_ACTIONS.DECLARE_MAJOR.phases as readonly string[]).includes(phase);
       case 'VIEW_RESPONDERS':
       case 'REFRESH':
         return true;
@@ -375,6 +380,14 @@ function interactiveActions(
       execute(
         CHATOPS_ACTIONS.TAKE_COMMAND.title,
         teamsVerbForChatOpsKind('TAKE_COMMAND'),
+        'secondary'
+      )
+    );
+  if (isAllowedInPhase('DECLARE_MAJOR') && allow('canDeclareMajor'))
+    actions.push(
+      execute(
+        CHATOPS_ACTIONS.DECLARE_MAJOR.title,
+        teamsVerbForChatOpsKind('DECLARE_MAJOR'),
         'secondary'
       )
     );

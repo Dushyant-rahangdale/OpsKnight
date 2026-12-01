@@ -31,6 +31,7 @@ import type { IncidentCollaborationView } from '@/lib/incident-collaboration/typ
 import ResolveIncidentModal, { type ResolvingIncidentData } from '../ResolveIncidentModal';
 import SnoozeDurationDialog from './SnoozeDurationDialog';
 import ReopenIncidentDialog, { type ReopenIncidentInput } from './ReopenIncidentDialog';
+import MajorIncidentDialog, { type SetMajorIncidentInput } from './MajorIncidentDialog';
 import IncidentTags from './IncidentTags';
 import StatusUpdateAction, { type IncidentStatusUpdateView } from './StatusUpdateAction';
 import { snoozeIncidentWithDuration } from '@/app/(app)/incidents/snooze-actions';
@@ -61,6 +62,7 @@ import {
   Settings2,
   ChevronDown,
   RotateCcw,
+  Siren,
 } from 'lucide-react';
 import { notify } from '@/lib/toast';
 
@@ -108,6 +110,9 @@ type IncidentCommandBarProps = {
   onUnsuppress: () => void | Promise<void>;
   /** Reopen a RESOLVED incident (shown to people who may manage it). */
   onReopen?: (input: ReopenIncidentInput) => Promise<{ changed: boolean }>;
+  /** Declared a major incident; with `onSetMajor`, managers can declare or stand it down. */
+  isMajor?: boolean;
+  onSetMajor?: (input: SetMajorIncidentInput) => Promise<{ changed: boolean }>;
   /** Owner choices in the reopen dialog; empty hides the picker. */
   reopenAssignees?: {
     users: Array<{ id: string; name: string; email: string; avatarUrl?: string | null }>;
@@ -168,6 +173,8 @@ export default function IncidentCommandBar({
   onSuppress,
   onUnsuppress,
   onReopen,
+  isMajor = false,
+  onSetMajor,
   reopenAssignees,
   resolvingIncident,
   postmortemHref,
@@ -182,6 +189,7 @@ export default function IncidentCommandBar({
   const [showSnoozeDialog, setShowSnoozeDialog] = useState(false);
   const [showResolveModal, setShowResolveModal] = useState(false);
   const [showReopenDialog, setShowReopenDialog] = useState(false);
+  const [showMajorDialog, setShowMajorDialog] = useState(false);
   const [showMobileMore, setShowMobileMore] = useState(false);
   const [showJiraDialog, setShowJiraDialog] = useState(false);
   const [jiraLinkKey, setJiraLinkKey] = useState('');
@@ -326,9 +334,19 @@ export default function IncidentCommandBar({
         run: guarded(onSuppress),
       });
     }
+    if (onSetMajor) {
+      items.push({
+        key: 'major',
+        label: isMajor ? 'Stand down major incident' : 'Declare major incident',
+        icon: <Siren className="h-4 w-4" />,
+        run: () => setShowMajorDialog(true),
+      });
+    }
     return items;
   }, [
     canManage,
+    isMajor,
+    onSetMajor,
     isAcknowledged,
     isSnoozed,
     isSuppressed,
@@ -994,6 +1012,17 @@ export default function IncidentCommandBar({
           onReopen={onReopen}
           users={reopenAssignees?.users ?? []}
           teams={reopenAssignees?.teams ?? []}
+        />
+      )}
+
+      {onSetMajor && canManage && (
+        <MajorIncidentDialog
+          key={`major-${isMajor}`}
+          open={showMajorDialog}
+          onOpenChange={setShowMajorDialog}
+          isMajor={isMajor}
+          canTakeCommand={showTakeCommand}
+          onSetMajor={onSetMajor}
         />
       )}
 

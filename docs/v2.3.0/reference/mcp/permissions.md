@@ -72,7 +72,7 @@ Operation columns count catalog operations that need the permission: plain reads
 | `escalation-policies:read` | View escalation policies | Schedules and escalation | View | ✓ | ✓ | ✓ |  |  | 5 | 1 | 0 | 1 |
 | `escalation-policies:write` | Change escalation policies (higher-risk changes wait for approval) | Schedules and escalation | Change | ✓ |  |  |  |  | 0 | 0 | 0 | 3 |
 | `incidents:read` | View incidents | Incidents | View | ✓ | ✓ | ✓ | ✓ |  | 25 | 13 | 2 | 16 |
-| `incidents:write` | Change incidents (higher-risk changes wait for approval) | Incidents | Change | ✓ | ✓ |  | ✓ |  | 0 | 0 | 13 | 13 |
+| `incidents:write` | Change incidents (higher-risk changes wait for approval) | Incidents | Change | ✓ | ✓ |  | ✓ |  | 0 | 0 | 15 | 13 |
 | `integrations:delete` | Delete integrations | Services | Change | ✓ |  |  |  |  | 0 | 0 | 0 | 1 |
 | `integrations:read` | View integrations | Services | View | ✓ | ✓ | ✓ | ✓ | ✓ | 1 | 3 | 0 | 1 |
 | `integrations:test` | Send test messages through integrations | Services | Change | ✓ |  |  |  |  | 0 | 2 | 0 | 0 |
@@ -130,7 +130,7 @@ Every REST v2 operation by area: how many an assistant can use directly (curated
 | dashboards | 10 | 4 | 5 | 1 |
 | dependency-graph | 13 | 7 | 0 | 6 |
 | escalation-policies | 8 | 5 | 3 | 0 |
-| incidents | 48 | 35 | 13 | 0 |
+| incidents | 50 | 37 | 13 | 0 |
 | integrations | 11 | 6 | 2 | 3 |
 | maintenance-schedules | 5 | 2 | 3 | 0 |
 | maintenance-windows | 6 | 2 | 4 | 0 |
@@ -149,7 +149,7 @@ Every REST v2 operation by area: how many an assistant can use directly (curated
 | status-pages | 34 | 15 | 12 | 7 |
 | teams | 14 | 7 | 7 | 0 |
 | users | 13 | 4 | 0 | 9 |
-| **All** | 395 | 180 | 131 | 84 |
+| **All** | 397 | 182 | 131 | 84 |
 
 <details>
 <summary>Operations by area</summary>
@@ -273,6 +273,7 @@ Every REST v2 operation by area: how many an assistant can use directly (curated
 | `clearIncidentRole` | `call_operation` |
 | `createIncident` | `incident_create` |
 | `createIncidentTemplate` | `operation_prepare`, then approval |
+| `declareMajorIncident` | `call_operation` |
 | `deleteIncidentTemplate` | `operation_prepare`, then approval |
 | `escalateIncident` | `incident_escalate` |
 | `getIncident` | `incident_get` |
@@ -307,6 +308,7 @@ Every REST v2 operation by area: how many an assistant can use directly (curated
 | `setIncidentRole` | `incident_role_assign` |
 | `setIncidentWatcher` | `incident_watch` |
 | `snoozeIncident` | `operation_prepare`, then approval |
+| `standDownMajorIncident` | `call_operation` |
 | `suppressIncident` | `operation_prepare`, then approval |
 | `unacknowledgeIncident` | `operation_prepare`, then approval |
 | `unmarkIncidentBusinessServiceImpact` | `operation_prepare`, then approval |

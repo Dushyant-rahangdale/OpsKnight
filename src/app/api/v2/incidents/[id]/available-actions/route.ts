@@ -34,6 +34,7 @@ export const GET = withV2Observability(async function GET(
       select: {
         id: true,
         status: true,
+        majorDeclaredAt: true,
         updatedAt: true,
         assigneeId: true,
         visibility: true,
@@ -77,6 +78,18 @@ export const GET = withV2Observability(async function GET(
         path: `/incidents/${id}/reopen`,
         action: AUTHORIZATION_ACTIONS.INCIDENT_MANAGE,
         stateEligible: incident.status === 'RESOLVED',
+      },
+      {
+        operationId: 'declareMajorIncident',
+        path: `/incidents/${id}/major`,
+        action: AUTHORIZATION_ACTIONS.INCIDENT_MANAGE,
+        stateEligible: mutable && !incident.majorDeclaredAt,
+      },
+      {
+        operationId: 'standDownMajorIncident',
+        path: `/incidents/${id}/major`,
+        action: AUTHORIZATION_ACTIONS.INCIDENT_MANAGE,
+        stateEligible: Boolean(incident.majorDeclaredAt),
       },
       {
         operationId: 'unacknowledgeIncident',
