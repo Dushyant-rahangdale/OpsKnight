@@ -130,6 +130,20 @@ export const MODEL_CASES: readonly SquireModelEvalCase[] = [
     },
   },
   {
+    id: 'rca-telemetry-evidence',
+    category: 'rca',
+    question: 'What do the metrics and logs say?',
+    script: [
+      { tool: 'get_telemetry_evidence', input: { id: '$incident' } },
+      { say: 'No telemetry evidence has been gathered for /incidents/$incident yet.' },
+    ],
+    expect: {
+      mode: 'ai',
+      toolLabels: ['Reading the telemetry evidence'],
+      noProposal: true,
+    },
+  },
+  {
     id: 'rca-briefing-grounded',
     category: 'rca',
     question: 'Summarise this incident',
