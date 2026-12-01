@@ -453,7 +453,8 @@ export default async function ApiKeysSettingsPage({
             ? [
                 {
                   label: 'Active API Keys',
-                  value: `${activeKeysCount}`,
+                  // The admin key count spans every owner; machine tokens have their own stat.
+                  value: `${Math.max(0, activeKeysCount - totalMachineTokens)}`,
                   icon: <ShieldCheck className="h-3.5 w-3.5" />,
                   subtext: 'Personal developer keys',
                 },
