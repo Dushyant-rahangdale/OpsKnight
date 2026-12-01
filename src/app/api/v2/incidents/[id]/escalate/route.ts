@@ -1,6 +1,7 @@
 import { z } from 'zod/v3';
 import prisma from '@/lib/prisma';
 import { defineV2Route } from '@/lib/api-v2/endpoint';
+import { enforceV2Authorization } from '@/lib/api-v2/rbac';
 import { idempotencyResponseHeaders } from '@/lib/api-v2/idempotency';
 import { internalV2MutationGuard } from '@/lib/api-v2/internal-context';
 import { AUTHORIZATION_ACTIONS } from '@/lib/authorization-policy';
@@ -54,6 +55,9 @@ export const POST = defineV2Route({
   handler: async ({ req, params, body, actor, apiKey }) => {
     const key = req.headers.get('idempotency-key')?.trim();
     if (key && key.length > 200) throw new AppError({ code: 'IDEMPOTENCY_KEY_INVALID' });
+    // Switching policy needs escalation-policies:read on the credential, like the web picker.
+    if (body.target?.type === 'POLICY')
+      enforceV2Authorization(actor, AUTHORIZATION_ACTIONS.ESCALATION_POLICY_READ);
     // An in-process MCP call re-checks live authority on the locked incident before paging anyone.
     const guard = internalV2MutationGuard();
     if (guard) await prisma.$transaction(tx => guard(tx, 'mutation'));

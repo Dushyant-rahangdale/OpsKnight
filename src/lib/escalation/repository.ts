@@ -377,6 +377,10 @@ export async function commitEscalationPlan(input: {
     if (repeat) {
       updateData.escalationGeneration = { increment: 1 };
       updateData.escalationRepeat = { increment: 1 };
+    } else if (planned.repeat === true && gate === 'PAUSED') {
+      // The paused cursor already points at level 1 again, so resuming runs that repeat: count it
+      // now, or the run gets one cycle more than the policy's repeat count.
+      updateData.escalationRepeat = { increment: 1 };
     }
     const exhausted =
       gate === 'ACTIVE' &&

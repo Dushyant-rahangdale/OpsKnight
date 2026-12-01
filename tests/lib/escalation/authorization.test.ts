@@ -36,7 +36,7 @@ vi.mock('@/lib/prisma', () => ({
     incident: { findUnique: vi.fn() },
     incidentRoleAssignment: { findMany: vi.fn().mockResolvedValue([]) },
     incidentEvent: { create: vi.fn() },
-    backgroundJob: { create: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() },
+    backgroundJob: { create: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn(), delete: vi.fn() },
   },
 }));
 
@@ -581,6 +581,70 @@ describe('requestIncidentEscalation', () => {
         })
       ).rejects.toMatchObject({ code: 'IDEMPOTENCY_KEY_CONFLICT' });
       expect(mocks.pageIncidentResponders).not.toHaveBeenCalled();
+    });
+
+    it('releases the receipt when a page fails, so a retry with the same key pages', async () => {
+      vi.mocked(prisma.incident.findUnique).mockResolvedValue({ status: 'OPEN' } as never);
+      vi.mocked(prisma.incident.findUnique).mockResolvedValueOnce(incidentResource() as never);
+      vi.mocked(prisma.backgroundJob.delete).mockResolvedValue({} as never);
+      mocks.resolveResponderPageTarget.mockResolvedValue({ userIds: ['u2'], targetName: 'Bob' });
+      mocks.pageIncidentResponders.mockRejectedValueOnce(new Error('provider down'));
+      const paging = {
+        ...request,
+        idempotency: { key: 'k-retry', principalId: 'user-1' },
+        target: { type: 'USER' as const, userId: 'u2' },
+      };
+
+      await expect(requestIncidentEscalation(paging)).rejects.toThrow('provider down');
+      const receiptId = (
+        vi.mocked(prisma.backgroundJob.create).mock.calls[0]?.[0] as { data: { id: string } }
+      ).data.id;
+      expect(prisma.backgroundJob.delete).toHaveBeenCalledWith({ where: { id: receiptId } });
+
+      mocks.pageIncidentResponders.mockResolvedValueOnce({
+        outcome: 'STEP_EXECUTED',
+        escalated: true,
+        targetName: 'Bob',
+      });
+      vi.mocked(prisma.incident.findUnique).mockResolvedValueOnce(incidentResource() as never);
+      await expect(requestIncidentEscalation(paging)).resolves.toMatchObject({
+        requested: true,
+        execution: { escalated: true },
+      });
+      expect(mocks.pageIncidentResponders).toHaveBeenCalledTimes(2);
+    });
+
+    it('releases the receipt when a policy switch fails', async () => {
+      vi.mocked(prisma.incident.findUnique)
+        .mockResolvedValueOnce(incidentResource() as never)
+        .mockResolvedValueOnce({ status: 'OPEN' } as never);
+      vi.mocked(prisma.backgroundJob.delete).mockResolvedValue({} as never);
+      mocks.switchIncidentEscalationPolicy.mockRejectedValueOnce(new Error('serialization'));
+
+      await expect(
+        requestIncidentEscalation({
+          ...request,
+          idempotency: { key: 'k-switch', principalId: 'user-1' },
+          target: { type: 'POLICY', policyId: 'pol-1' },
+        })
+      ).rejects.toThrow('serialization');
+      expect(prisma.backgroundJob.delete).toHaveBeenCalledTimes(1);
+    });
+
+    it('counts a policy switch against the per-person page limit', async () => {
+      vi.mocked(prisma.incident.findUnique)
+        .mockResolvedValueOnce(incidentResource() as never)
+        .mockResolvedValueOnce({ status: 'OPEN' } as never);
+      mocks.checkRateLimit.mockResolvedValueOnce({
+        allowed: false,
+        remaining: 0,
+        resetAt: 0,
+        count: 21,
+      });
+      await expect(
+        requestIncidentEscalation({ ...request, target: { type: 'POLICY', policyId: 'pol-1' } })
+      ).rejects.toMatchObject({ code: 'RATE_LIMIT_EXCEEDED' });
+      expect(mocks.switchIncidentEscalationPolicy).not.toHaveBeenCalled();
     });
 
     it('switches policy and skips the audit for a no-op switch', async () => {

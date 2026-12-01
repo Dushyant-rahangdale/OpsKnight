@@ -181,6 +181,28 @@ async function assertResponderPageRate(actorId: string): Promise<void> {
   });
 }
 
+/**
+ * Runs the request that owns a fresh receipt. If it throws, the receipt is removed so a retry with the
+ * same key runs again instead of reporting "in progress" forever; the error still reaches the caller.
+ */
+async function releaseReceiptOnFailure<T>(
+  recordId: string | null,
+  run: () => Promise<T>
+): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (recordId)
+      await prisma.backgroundJob.delete({ where: { id: recordId } }).catch(releaseError => {
+        logger.error('escalation.manual.receipt_release_failed', {
+          recordId,
+          error: releaseError instanceof Error ? releaseError.message : String(releaseError),
+        });
+      });
+    throw error;
+  }
+}
+
 /** A concurrent request with the same key is still running: report it instead of paging twice. */
 const IN_PROGRESS: EscalationExecutionResult = {
   outcome: 'ALREADY_CLAIMED',
@@ -237,19 +259,23 @@ export async function requestIncidentEscalation(input: {
   }
 
   if (target.type === 'POLICY') {
+    // A switch pages level 1 of the new policy, so it shares the hand-made page ceiling; a retry
+    // of a request already received is not counted again.
+    if (!receipt) await assertResponderPageRate(input.actor.userId);
     const planned = await planManualEscalation(request, cursorOf(incident));
     if (planned.result)
       return { requested: true, target, execution: planned.result, replayed: true };
-    // shortcut: a receipt whose request crashed before saving a result stays "in progress" for
-    // that key; the caller retries with a new key. Upgrade with a receipt lease if that bites.
+    // A twin request with the same key is still running.
     if (!planned.created)
       return { requested: true, target, execution: IN_PROGRESS, replayed: true };
     const { switchIncidentEscalationPolicy } = await import('./policy-switch');
-    const switched = await switchIncidentEscalationPolicy({
-      incidentId: input.incidentId,
-      policyId: target.policyId,
-      actor: input.actor,
-    });
+    const switched = await releaseReceiptOnFailure(planned.recordId, () =>
+      switchIncidentEscalationPolicy({
+        incidentId: input.incidentId,
+        policyId: target.policyId,
+        actor: input.actor,
+      })
+    );
     if (planned.created && !switched.noop)
       await recordManualEscalationRequest(request, { timeline: false });
     await saveManualEscalationResult(planned, switched.execution);
@@ -280,13 +306,15 @@ export async function requestIncidentEscalation(input: {
     // timeline entry and war-room invites.
     if (!planned.created)
       return { requested: true, target, execution: IN_PROGRESS, replayed: true };
-    const execution = await pageIncidentResponders({
-      incidentId: input.incidentId,
-      actor: input.actor,
-      target,
-      resolved,
-      eventKey: `RESPONDER_PAGE:${input.incidentId}:${manualEscalationRecord(idempotency).recordId}`,
-    });
+    const execution = await releaseReceiptOnFailure(planned.recordId, () =>
+      pageIncidentResponders({
+        incidentId: input.incidentId,
+        actor: input.actor,
+        target,
+        resolved,
+        eventKey: `RESPONDER_PAGE:${input.incidentId}:${manualEscalationRecord(idempotency).recordId}`,
+      })
+    );
     if (planned.created) await recordManualEscalationRequest(paging, { timeline: false });
     await saveManualEscalationResult(planned, execution);
     logManualEscalation(request, execution);

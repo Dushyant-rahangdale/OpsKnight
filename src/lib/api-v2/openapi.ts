@@ -873,7 +873,7 @@ function buildBaseSpec(): Record<string, unknown> {
           tags: ['Incidents'],
           summary: 'Escalate an incident now: next level, page responders, or switch policy',
           description:
-            'Same command as the Slack, Teams and web Escalate actions. With no body (or target NEXT_LEVEL) the pending step of the incident policy pages now; on an ACKNOWLEDGED incident the acknowledgement is withdrawn first. Target USER, TEAM or SCHEDULE pages those responders (the on-call person for a schedule) without changing the owner and adds them as followers. Target POLICY moves the incident onto another escalation policy and restarts at level 1. Resolved incidents report requested: false with the reason; message states the outcome in one sentence.',
+            'Same command as the Slack, Teams and web Escalate actions. With no body (or target NEXT_LEVEL) the pending step of the incident policy pages now; on an ACKNOWLEDGED incident the acknowledgement is withdrawn first. Target USER, TEAM or SCHEDULE pages those responders (the on-call person for a schedule) without changing the owner and adds them as followers. Target POLICY moves the incident onto another escalation policy and restarts at level 1; it needs escalation-policies:read and, on a private incident, everyone at level 1 must be able to open it. Resolved incidents report requested: false with the reason; message states the outcome in one sentence.',
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
           requestBody: {
             required: false,

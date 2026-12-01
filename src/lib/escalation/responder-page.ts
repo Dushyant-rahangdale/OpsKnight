@@ -25,17 +25,39 @@ import { resolveIncidentResourceForActor } from '../access/incident-relations';
 /** The people in `userIds` who can already open this incident (paging must not grant read access). */
 export async function incidentReaders(incidentId: string, userIds: string[]): Promise<Set<string>> {
   const readers = new Set<string>();
-  for (const userId of userIds) {
-    const actor = await resolveUserActor(userId);
-    if (!actor) continue;
-    const resource = await resolveIncidentResourceForActor(actor, incidentId);
-    if (
-      resource &&
-      authorize({ actor, action: AUTHORIZATION_ACTIONS.INCIDENT_READ, resource }).allowed
-    )
-      readers.add(userId);
+  // Bounded concurrency, like subscription fan-out: a large team must not run one query chain per person in series.
+  for (let i = 0; i < userIds.length; i += READER_CHECK_CONCURRENCY) {
+    const batch = userIds.slice(i, i + READER_CHECK_CONCURRENCY);
+    const allowed = await Promise.all(
+      batch.map(async userId => {
+        const actor = await resolveUserActor(userId);
+        if (!actor) return null;
+        const resource = await resolveIncidentResourceForActor(actor, incidentId);
+        return resource &&
+          authorize({ actor, action: AUTHORIZATION_ACTIONS.INCIDENT_READ, resource }).allowed
+          ? userId
+          : null;
+      })
+    );
+    for (const userId of allowed) if (userId) readers.add(userId);
   }
   return readers;
+}
+
+const READER_CHECK_CONCURRENCY = 5;
+
+/**
+ * The people in `userIds` a page must skip: on a PRIVATE incident, those who cannot open it. A public
+ * incident skips nobody. The one rule shared by the page, the policy switch and the preview.
+ */
+export async function privateIncidentNonReaders(
+  incidentId: string,
+  visibility: string,
+  userIds: string[]
+): Promise<string[]> {
+  if (visibility !== 'PRIVATE' || userIds.length === 0) return [];
+  const readers = await incidentReaders(incidentId, userIds);
+  return userIds.filter(userId => !readers.has(userId));
 }
 
 export const pageNotificationIncidentSelect = {
@@ -139,6 +161,8 @@ export async function pageIncidentResponders(input: {
     stepIndex: incident.currentEscalationStep ?? 0,
   });
   plan.responderPage = true;
+  plan.statusAtPage = incident.status;
+  plan.pagedAt = new Date();
   const paged = plan.inAppUserIds;
   if (paged.length === 0)
     return {

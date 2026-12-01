@@ -1,6 +1,7 @@
 import { z } from 'zod/v3';
 import prisma from '@/lib/prisma';
 import { defineV2Route } from '@/lib/api-v2/endpoint';
+import { enforceV2Authorization } from '@/lib/api-v2/rbac';
 import { AUTHORIZATION_ACTIONS } from '@/lib/authorization-policy';
 import { AppError } from '@/lib/errors';
 import { manualEscalationTargetFrom } from '@/lib/escalation/manual-target';
@@ -47,6 +48,9 @@ export const GET = defineV2Route({
         code: 'VALIDATION_FAILED',
         userMessage: `targetId is required when targetType is ${query.targetType}.`,
       });
+    // Naming a policy reveals its level 1: the credential needs escalation-policies:read too.
+    if (target.type === 'POLICY')
+      enforceV2Authorization(actor, AUTHORIZATION_ACTIONS.ESCALATION_POLICY_READ);
     return {
       data: await previewIncidentEscalation({ incidentId: params.id, actorId: actor.id, target }),
     };

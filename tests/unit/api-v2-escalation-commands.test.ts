@@ -70,7 +70,34 @@ beforeEach(() => {
   });
 });
 
+async function withPolicyScope<T>(run: () => Promise<T>): Promise<T> {
+  const apiKey = mocks.actor.apiKey!;
+  const scopes = apiKey.scopes;
+  apiKey.scopes = [...scopes, 'escalation-policies:read'] as typeof scopes;
+  try {
+    return await run();
+  } finally {
+    apiKey.scopes = scopes;
+  }
+}
+
 describe('POST /incidents/{id}/escalate', () => {
+  it('requires escalation-policies:read to switch policy', async () => {
+    const denied = await post({ target: { type: 'POLICY', policyId: 'pol-1' } });
+    expect(denied.status).toBe(403);
+    expect(mocks.request).not.toHaveBeenCalled();
+
+    mocks.request.mockResolvedValue({
+      requested: true,
+      target: { type: 'POLICY', policyId: 'pol-1' },
+      execution: { outcome: 'STEP_SCHEDULED', escalated: false },
+    });
+    const allowed = await withPolicyScope(() =>
+      post({ target: { type: 'POLICY', policyId: 'pol-1' } })
+    );
+    expect(allowed.status).toBe(200);
+  });
+
   it('keeps the no-body request as NEXT_LEVEL and states the outcome', async () => {
     mocks.request.mockResolvedValue({
       requested: true,
@@ -128,7 +155,11 @@ describe('POST /incidents/{id}/escalate', () => {
 describe('GET /incidents/{id}/escalation-preview', () => {
   it('previews the requested target for the caller', async () => {
     mocks.preview.mockResolvedValue({ incidentId: 'inc-1', eligible: true, recipients: [] });
-    const response = await get('?targetType=POLICY&targetId=pol-1');
+    // Without escalation-policies:read a policy cannot be previewed.
+    expect((await get('?targetType=POLICY&targetId=pol-1')).status).toBe(403);
+    expect(mocks.preview).not.toHaveBeenCalled();
+
+    const response = await withPolicyScope(() => get('?targetType=POLICY&targetId=pol-1'));
     expect(response.status).toBe(200);
     expect(mocks.preview).toHaveBeenCalledWith({
       incidentId: 'inc-1',

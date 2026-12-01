@@ -315,6 +315,43 @@ describe('switchIncidentEscalationPolicy', () => {
     expect(result.execution.outcome).toBe('PAUSED');
   });
 
+  it('refuses to switch a private incident to a policy whose level 1 cannot see it', async () => {
+    h.tx.incident.findUnique.mockResolvedValue({
+      status: 'OPEN',
+      serviceId: 'svc',
+      visibility: 'PRIVATE',
+    });
+    h.snapshot.mockResolvedValue({
+      id: 'pol-2',
+      name: 'Database',
+      steps: [
+        {
+          id: 's1',
+          delayMinutes: 5,
+          targetType: 'TEAM',
+          targetUserId: null,
+          targetTeamId: 'team-db',
+          targetScheduleId: null,
+          notifyOnlyTeamLead: false,
+        },
+      ],
+    });
+    h.resolveTarget.mockResolvedValue({
+      outcome: 'RESOLVED',
+      userIds: ['u2', 'u3'],
+      targetName: 'Database',
+    });
+    h.readers = new Set(['u2']);
+    await expect(switchIncidentEscalationPolicy(input)).rejects.toMatchObject({
+      code: 'VALIDATION_FAILED',
+      message: expect.stringMatching(/One person at level 1 .* cannot see this private incident/),
+    });
+    expect(h.tx.incidentAutomationDecision.upsert).not.toHaveBeenCalled();
+
+    h.readers = new Set(['u2', 'u3']);
+    await expect(switchIncidentEscalationPolicy(input)).resolves.toMatchObject({ noop: false });
+  });
+
   it('is a no-op for the policy already in use and refuses resolved or archived', async () => {
     h.routing.mockResolvedValueOnce({
       type: 'SELECTED_POLICY',

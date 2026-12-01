@@ -10,6 +10,7 @@ import {
   type EscalationNotificationIncident,
   type EscalationNotificationPlan,
 } from './notification-intents';
+import { privateIncidentNonReaders } from './responder-page';
 
 const MAX_ALERT_RECIPIENTS = 50;
 
@@ -63,7 +64,26 @@ export async function planEscalationExhaustedAlert(input: {
   stepIndex: number;
   status: 'COMPLETED' | 'FAILED';
 }): Promise<{ notifications: EscalationNotificationPlan; timelineMessage: string }> {
-  const recipients = await escalationExhaustedRecipients(input.incident.service?.teamId);
+  let recipients = await escalationExhaustedRecipients(input.incident.service?.teamId);
+  // A private incident's title is only sent to people who can open it; with none left, the org
+  // admins (who can read every incident) are told instead.
+  const visibility = (
+    await prisma.incident.findUnique({
+      where: { id: input.incident.id },
+      select: { visibility: true },
+    })
+  )?.visibility;
+  if (visibility === 'PRIVATE') {
+    const blocked = new Set(
+      await privateIncidentNonReaders(
+        input.incident.id,
+        visibility,
+        recipients.map(recipient => recipient.id)
+      )
+    );
+    recipients = recipients.filter(recipient => !blocked.has(recipient.id));
+    if (recipients.length === 0) recipients = await escalationExhaustedRecipients(null);
+  }
   const notifications = await planEscalationNotificationIntents({
     incident: input.incident,
     recipients: recipients.map(recipient => recipient.id),

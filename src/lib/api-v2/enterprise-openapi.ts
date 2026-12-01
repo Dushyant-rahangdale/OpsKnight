@@ -2744,7 +2744,7 @@ const operations: Operation[] = [
       targetId: { type: 'string', maxLength: 191 },
     },
     description:
-      'Resolves the same target as POST /incidents/{id}/escalate (targetId is the user, team, schedule or policy id) and runs the same notification planner: recipients with their reachable channels, channels deferred by quiet hours, and unreachable people. Requires incident escalate permission. eligible is false with a reason when nobody would be paged.',
+      'Resolves the same target as POST /incidents/{id}/escalate (targetId is the user, team, schedule or policy id) and runs the same notification planner: recipients with their reachable channels, channels deferred by quiet hours, and unreachable people (with a reason when a private incident hides them). Requires incident escalate permission; targetType POLICY also needs escalation-policies:read. eligible is false with a reason when nobody would be paged.',
   },
   {
     method: 'get',

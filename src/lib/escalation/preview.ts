@@ -12,7 +12,12 @@ import { actorHasCapability } from '../authorization-policy';
 import { planEscalationNotificationIntents } from './notification-intents';
 import { resolveIncidentResponderRouting } from './routing';
 import { resolveEscalationTargetDetailed } from './target-resolution';
-import { pageNotificationIncidentSelect, resolveResponderPageTarget } from './responder-page';
+import {
+  pageNotificationIncidentSelect,
+  privateIncidentNonReaders,
+  resolveResponderPageTarget,
+} from './responder-page';
+import { levelOneNonReaders, privatePolicySwitchMessage } from './policy-switch';
 import { NEXT_LEVEL, type ManualEscalationTarget } from './manual-target';
 
 export interface EscalationPreview {
@@ -39,8 +44,8 @@ export interface EscalationPreview {
     /** True when the person is outside the actor's teams: their channels and quiet hours are not shown. */
     detailHidden?: boolean;
   }>;
-  /** Resolved people with no reachable channel or no longer active. */
-  unreachable: Array<{ userId: string; name: string }>;
+  /** Resolved people with no reachable channel, no longer active, or unable to see a private incident. */
+  unreachable: Array<{ userId: string; name: string; reason?: string }>;
 }
 
 type Resolved =
@@ -53,6 +58,8 @@ type Resolved =
       delayMinutes: number | null;
       stepChannels?: readonly string[];
       repeatsRemaining: number | null;
+      /** POLICY: level-1 people who cannot see this private incident (the switch is refused). */
+      blockedCount?: number;
     };
 
 export async function previewIncidentEscalation(input: {
@@ -64,7 +71,12 @@ export async function previewIncidentEscalation(input: {
   await authorizeEscalationTarget({ actorId: input.actorId, incidentId: input.incidentId, target });
   const incident = await prisma.incident.findUnique({
     where: { id: input.incidentId },
-    select: { ...pageNotificationIncidentSelect, escalationStatus: true, escalationRepeat: true },
+    select: {
+      ...pageNotificationIncidentSelect,
+      escalationStatus: true,
+      escalationRepeat: true,
+      visibility: true,
+    },
   });
   if (!incident) throw new AppError({ code: 'INCIDENT_NOT_FOUND' });
 
@@ -84,17 +96,24 @@ export async function previewIncidentEscalation(input: {
   };
   const resolved = await resolvePreviewTarget(incident, target, input.actorId);
   if (!resolved.ok) return { ...base, reason: resolved.reason };
+  if (resolved.blockedCount)
+    return { ...base, reason: privatePolicySwitchMessage(resolved.blockedCount) };
 
+  // The page skips people who cannot open a private incident; show them, with the reason.
+  const hidden =
+    target.type === 'USER' || target.type === 'TEAM' || target.type === 'SCHEDULE'
+      ? new Set(await privateIncidentNonReaders(incident.id, incident.visibility, resolved.userIds))
+      : new Set<string>();
   const plan = await planEscalationNotificationIntents({
     incident,
-    recipients: resolved.userIds,
+    recipients: resolved.userIds.filter(userId => !hidden.has(userId)),
     stepChannels: resolved.stepChannels as never,
     eventKey: `PREVIEW:${incident.id}`,
     displayMessage: '',
     generation: incident.escalationGeneration ?? 0,
     stepIndex: incident.currentEscalationStep ?? 0,
   });
-  const ids = [...new Set([...plan.inAppUserIds, ...plan.unreachableUserIds])];
+  const ids = [...new Set([...plan.inAppUserIds, ...plan.unreachableUserIds, ...hidden])];
   const users = await prisma.user.findMany({
     where: { id: { in: ids } },
     select: { id: true, name: true, email: true },
@@ -127,14 +146,26 @@ export async function previewIncidentEscalation(input: {
   return {
     ...base,
     eligible: recipients.length > 0,
-    reason: recipients.length > 0 ? null : 'None of the resolved responders can be reached.',
+    reason:
+      recipients.length > 0
+        ? null
+        : hidden.size > 0
+          ? 'Nobody resolved for this target can see this private incident.'
+          : 'None of the resolved responders can be reached.',
     targetName: resolved.targetName,
     stepLabel: resolved.stepLabel,
     delayMinutes: resolved.delayMinutes,
     willUnacknowledge,
     repeatsRemaining: resolved.repeatsRemaining,
     recipients,
-    unreachable: plan.unreachableUserIds.map(userId => ({ userId, name: nameOf(userId) })),
+    unreachable: [
+      ...plan.unreachableUserIds.map(userId => ({ userId, name: nameOf(userId) })),
+      ...[...hidden].map(userId => ({
+        userId,
+        name: nameOf(userId),
+        reason: 'Cannot see this private incident',
+      })),
+    ],
   };
 }
 
@@ -168,6 +199,7 @@ async function resolvePreviewTarget(
     currentEscalationStep: number | null;
     escalationStatus: string | null;
     escalationRepeat: number;
+    visibility: string;
   },
   target: ManualEscalationTarget,
   actorId: string
@@ -254,8 +286,10 @@ async function resolvePreviewTarget(
       targetId,
       notifyOnlyTeamLead: step.notifyOnlyTeamLead,
     });
+    const blocked = await levelOneNonReaders(incident.id, incident.visibility, step);
     return {
       ok: true,
+      blockedCount: blocked.length,
       userIds: resolution.outcome === 'RESOLVED' ? resolution.userIds : [],
       targetName: policy.name,
       stepLabel: `Level 1 of ${policy._count.steps} (${

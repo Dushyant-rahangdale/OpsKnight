@@ -7,14 +7,46 @@
  * later edit of the service's default policy cannot move it back. The run restarts at level 1
  * under a new generation, which retires every job of the old run.
  */
-import { Prisma } from '@prisma/client';
+import { Prisma, type EscalationTargetType } from '@prisma/client';
 import { AppError } from '../errors';
 import { runSerializableTransaction } from '../db-utils';
 import { captureResponderSnapshot } from './automation-snapshot';
 import { resolveIncidentResponderRouting } from './routing';
 import { restartEscalationAtFirstStep, resumeEscalationExecution } from './repository';
 import { escalationDueAt } from './state';
+import { resolveEscalationTargetDetailed } from './target-resolution';
+import { privateIncidentNonReaders } from './responder-page';
 import type { EscalationExecutionResult } from './types';
+
+type PolicyStepTarget = {
+  targetType: EscalationTargetType;
+  targetUserId: string | null;
+  targetTeamId: string | null;
+  targetScheduleId: string | null;
+  notifyOnlyTeamLead: boolean;
+};
+
+/** People level 1 of a policy would page who cannot open this private incident (none for a public one). */
+export async function levelOneNonReaders(
+  incidentId: string,
+  visibility: string,
+  step: PolicyStepTarget
+): Promise<string[]> {
+  if (visibility !== 'PRIVATE') return [];
+  const targetId = step.targetUserId ?? step.targetTeamId ?? step.targetScheduleId;
+  if (!targetId) return [];
+  const resolution = await resolveEscalationTargetDetailed({
+    targetType: step.targetType,
+    targetId,
+    notifyOnlyTeamLead: step.notifyOnlyTeamLead,
+  });
+  return resolution.outcome === 'RESOLVED'
+    ? privateIncidentNonReaders(incidentId, visibility, resolution.userIds)
+    : [];
+}
+
+export const privatePolicySwitchMessage = (count: number) =>
+  `${count === 1 ? 'One person' : `${count} people`} at level 1 of that policy cannot see this private incident. Give them access or choose another policy.`;
 
 export async function switchIncidentEscalationPolicy(input: {
   incidentId: string;
@@ -26,7 +58,7 @@ export async function switchIncidentEscalationPolicy(input: {
     const now = input.now ?? new Date();
     const incident = await tx.incident.findUnique({
       where: { id: input.incidentId },
-      select: { status: true, serviceId: true },
+      select: { status: true, serviceId: true, visibility: true },
     });
     if (!incident) throw new AppError({ code: 'INCIDENT_NOT_FOUND' });
     if (incident.status === 'RESOLVED')
@@ -73,6 +105,14 @@ export async function switchIncidentEscalationPolicy(input: {
           targetType: 'POLICY',
         },
       };
+
+    // A switch must not push a private incident to people who cannot open it.
+    const blocked = await levelOneNonReaders(input.incidentId, incident.visibility, firstStep);
+    if (blocked.length > 0)
+      throw new AppError({
+        code: 'VALIDATION_FAILED',
+        userMessage: privatePolicySwitchMessage(blocked.length),
+      });
 
     const existing = await tx.incidentAutomationDecision.findUnique({
       where: { incidentId: input.incidentId },

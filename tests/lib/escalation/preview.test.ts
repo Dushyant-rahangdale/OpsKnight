@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   plan: vi.fn(),
   actor: vi.fn(),
   teamMembers: vi.fn(),
+  nonReaders: vi.fn(),
 }));
 vi.mock('@/lib/authorization-actors', () => ({ resolveUserActor: h.actor }));
 
@@ -31,6 +32,11 @@ vi.mock('@/lib/escalation/notification-intents', () => ({
   planEscalationNotificationIntents: h.plan,
 }));
 
+vi.mock('@/lib/escalation/responder-page', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/escalation/responder-page')>()),
+  privateIncidentNonReaders: h.nonReaders,
+}));
+
 import { previewIncidentEscalation } from '@/lib/escalation/preview';
 
 const step = (targetUserId: string) => ({
@@ -44,6 +50,7 @@ const step = (targetUserId: string) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.nonReaders.mockResolvedValue([]);
   // A responder can read every user, so contact detail shows by default.
   h.actor.mockResolvedValue({ id: 'me', role: 'RESPONDER', status: 'ACTIVE', teamIds: [] });
   h.teamMembers.mockResolvedValue([]);
@@ -145,6 +152,68 @@ describe('previewIncidentEscalation', () => {
       eligible: false,
       reason: 'Nobody is on call for DB on call right now.',
     });
+  });
+
+  it('shows people a page skips on a private incident as unreachable, with the reason', async () => {
+    h.incident.mockResolvedValueOnce({
+      id: 'inc-1',
+      status: 'OPEN',
+      serviceId: 'svc',
+      visibility: 'PRIVATE',
+      escalationGeneration: 2,
+    });
+    h.resolveTarget.mockResolvedValueOnce({
+      outcome: 'RESOLVED',
+      userIds: ['u2', 'u3'],
+      targetName: 'DB',
+    });
+    h.nonReaders.mockResolvedValueOnce(['u3']);
+    h.users.mockResolvedValueOnce([
+      { id: 'u2', name: 'Bo', email: 'bo@x' },
+      { id: 'u3', name: 'Cy', email: 'cy@x' },
+    ]);
+    h.plan.mockResolvedValueOnce({ inAppUserIds: ['u2'], unreachableUserIds: [], intents: [] });
+
+    const preview = await previewIncidentEscalation({
+      incidentId: 'inc-1',
+      actorId: 'me',
+      target: { type: 'TEAM', teamId: 't-db' },
+    });
+
+    expect(h.nonReaders).toHaveBeenCalledWith('inc-1', 'PRIVATE', ['u2', 'u3']);
+    expect(h.plan).toHaveBeenCalledWith(expect.objectContaining({ recipients: ['u2'] }));
+    expect(preview.unreachable).toEqual([
+      { userId: 'u3', name: 'Cy', reason: 'Cannot see this private incident' },
+    ]);
+  });
+
+  it('refuses to preview a policy switch whose level 1 cannot see the private incident', async () => {
+    h.incident.mockResolvedValueOnce({
+      id: 'inc-1',
+      status: 'OPEN',
+      serviceId: 'svc',
+      visibility: 'PRIVATE',
+      escalationGeneration: 2,
+    });
+    h.policy.mockResolvedValue({
+      name: 'Database',
+      archivedAt: null,
+      repeatCount: 0,
+      steps: [{ ...step('u2'), delayMinutes: 0 }],
+      _count: { steps: 1 },
+    });
+    h.nonReaders.mockResolvedValueOnce(['u2']);
+    await expect(
+      previewIncidentEscalation({
+        incidentId: 'inc-1',
+        actorId: 'me',
+        target: { type: 'POLICY', policyId: 'pol-2' },
+      })
+    ).resolves.toMatchObject({
+      eligible: false,
+      reason: expect.stringMatching(/cannot see this private incident/),
+    });
+    expect(h.plan).not.toHaveBeenCalled();
   });
 
   it('previews level 1 of a policy to switch to', async () => {

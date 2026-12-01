@@ -4,6 +4,8 @@ const mocks = vi.hoisted(() => ({
   teamFindUnique: vi.fn(),
   userFindMany: vi.fn(),
   planIntents: vi.fn(),
+  incidentFindUnique: vi.fn(),
+  nonReaders: vi.fn(),
 }));
 
 vi.mock('@/lib/prisma', () => ({
@@ -11,7 +13,11 @@ vi.mock('@/lib/prisma', () => ({
   default: {
     team: { findUnique: mocks.teamFindUnique },
     user: { findMany: mocks.userFindMany },
+    incident: { findUnique: mocks.incidentFindUnique },
   },
+}));
+vi.mock('@/lib/escalation/responder-page', () => ({
+  privateIncidentNonReaders: mocks.nonReaders,
 }));
 vi.mock('@/lib/escalation/notification-intents', () => ({
   planEscalationNotificationIntents: mocks.planIntents,
@@ -27,6 +33,41 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.userFindMany.mockResolvedValue([{ id: 'admin-1', name: 'Org Admin' }]);
   mocks.planIntents.mockImplementation(async input => ({ eventKey: input.eventKey }));
+  mocks.incidentFindUnique.mockResolvedValue({ visibility: 'PUBLIC' });
+  mocks.nonReaders.mockResolvedValue([]);
+});
+
+describe('planEscalationExhaustedAlert on a private incident', () => {
+  const input = {
+    incident: { id: 'inc-1', title: 'Secret', service: { teamId: 'team-1' } } as never,
+    generation: 2,
+    stepIndex: 1,
+    status: 'COMPLETED' as const,
+  };
+  beforeEach(() => {
+    mocks.incidentFindUnique.mockResolvedValue({ visibility: 'PRIVATE' });
+    mocks.teamFindUnique.mockResolvedValue({
+      teamLead: { id: 'lead', name: 'Lead', status: 'ACTIVE' },
+      members: [{ user: { id: 'owner', name: 'Owner' } }],
+    });
+  });
+
+  it('alerts only the leads who can open it', async () => {
+    mocks.nonReaders.mockResolvedValue(['owner']);
+    const result = await planEscalationExhaustedAlert(input);
+    expect(mocks.planIntents).toHaveBeenCalledWith(
+      expect.objectContaining({ recipients: ['lead'] })
+    );
+    expect(result.timelineMessage).toContain('Alerted Lead.');
+  });
+
+  it('falls back to the org admins when no lead can open it', async () => {
+    mocks.nonReaders.mockResolvedValue(['lead', 'owner']);
+    await planEscalationExhaustedAlert(input);
+    expect(mocks.planIntents).toHaveBeenCalledWith(
+      expect.objectContaining({ recipients: ['admin-1'] })
+    );
+  });
 });
 
 describe('escalationExhaustedRecipients', () => {

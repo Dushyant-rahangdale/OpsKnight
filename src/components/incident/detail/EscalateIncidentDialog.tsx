@@ -75,6 +75,9 @@ export default function EscalateIncidentDialog({
     error?: string;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [optionsFailed, setOptionsFailed] = useState(false);
+  // Bumped by "Try again" to re-run a failed preview for the same target.
+  const [previewAttempt, setPreviewAttempt] = useState(0);
   const [isPending, startTransition] = useTransition();
   const requestKey = useRef<string | null>(null);
   const { showToast } = useToast();
@@ -87,13 +90,11 @@ export default function EscalateIncidentDialog({
   const previewError = current?.error ?? null;
 
   useEffect(() => {
-    if (!open || options) return;
+    if (!open || options || optionsFailed) return;
     listEscalationTargetOptions(incidentId)
       .then(setOptions)
-      .catch(() =>
-        setOptions({ teams: [], schedules: [], policies: [], canPage: false, canSwitchPolicy: false })
-      );
-  }, [open, options, incidentId]);
+      .catch(() => setOptionsFailed(true));
+  }, [open, options, optionsFailed, incidentId]);
 
   useEffect(() => {
     // A new target is a new confirmation: a retry of the same one replays instead of paging twice.
@@ -120,7 +121,7 @@ export default function EscalateIncidentDialog({
     return () => {
       stale = true;
     };
-  }, [open, incidentId, targetKey]);
+  }, [open, incidentId, targetKey, previewAttempt]);
 
   const handleClose = (nextOpen: boolean) => {
     if (!nextOpen) {
@@ -129,6 +130,7 @@ export default function EscalateIncidentDialog({
       setSelectedId('');
       setError(null);
       setLoaded(null);
+      setOptionsFailed(false);
     }
     onOpenChange(nextOpen);
   };
@@ -146,6 +148,8 @@ export default function EscalateIncidentDialog({
       try {
         const result = await escalateIncidentDetail(incidentId, target, key);
         if (!result.ok) {
+          // Refused before anything was paged: a retry is a new request.
+          requestKey.current = null;
           setError(result.error);
           showToast(result.error, 'error');
           return;
@@ -154,6 +158,8 @@ export default function EscalateIncidentDialog({
         handleClose(false);
         router.refresh();
       } catch (err) {
+        // The server releases a failed request's key, so a retry runs it again rather than replaying.
+        requestKey.current = null;
         const message =
           err instanceof Error ? err.message : 'Failed to escalate incident. Please try again.';
         setError(message);
@@ -215,6 +221,20 @@ export default function EscalateIncidentDialog({
               </label>
             ))}
           </fieldset>
+          {optionsFailed && (
+            <p className="flex items-center gap-2 text-xs text-rose-700 dark:text-rose-300">
+              Could not load teams, schedules and policies.
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7"
+                onClick={() => setOptionsFailed(false)}
+              >
+                Try again
+              </Button>
+            </p>
+          )}
 
           {choice === 'PAGE' && (
             <div className="space-y-2">
@@ -266,9 +286,26 @@ export default function EscalateIncidentDialog({
           )}
 
           {target && (
-            <div className="rounded-lg bg-muted/40 p-3 border border-border/60 space-y-2 text-xs">
+            <div
+              aria-live="polite"
+              className="rounded-lg bg-muted/40 p-3 border border-border/60 space-y-2 text-xs"
+            >
               {previewError ? (
-                <p className="text-rose-700 dark:text-rose-300">{previewError}</p>
+                <p className="flex items-center gap-2 text-rose-700 dark:text-rose-300">
+                  {previewError}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7"
+                    onClick={() => {
+                      setLoaded(null);
+                      setPreviewAttempt(attempt => attempt + 1);
+                    }}
+                  >
+                    Try again
+                  </Button>
+                </p>
               ) : !preview ? (
                 <p className="flex items-center gap-1.5 text-muted-foreground">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking who this pages...
@@ -328,7 +365,11 @@ export default function EscalateIncidentDialog({
                   {preview.unreachable.length > 0 && (
                     <p className="text-muted-foreground">
                       Can&apos;t be reached:{' '}
-                      {preview.unreachable.map(person => person.name).join(', ')}
+                      {preview.unreachable
+                        .map(person =>
+                          person.reason ? `${person.name} (${person.reason})` : person.name
+                        )
+                        .join(', ')}
                     </p>
                   )}
                 </>

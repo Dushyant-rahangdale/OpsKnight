@@ -857,7 +857,7 @@ describe('policy repeat and the exhausted alert', () => {
     expect(mocks.materialize).toHaveBeenCalledWith(expect.anything(), notifications);
   });
 
-  it('does not repeat a paused (snoozed) run: the generation stays', async () => {
+  it('does not restart a paused (snoozed) run, but counts the repeat its level-1 cursor will run', async () => {
     transactionDouble();
     mocks.txIncidentFindUnique.mockResolvedValue(
       incidentRow({ status: 'SNOOZED', currentEscalationStep: 2, escalationGeneration: 4 })
@@ -876,7 +876,7 @@ describe('policy repeat and the exhausted alert', () => {
 
     const data = mocks.txIncidentUpdate.mock.calls[0]?.[0]?.data ?? {};
     expect(data).not.toHaveProperty('escalationGeneration');
-    expect(data).not.toHaveProperty('escalationRepeat');
+    expect(data).toMatchObject({ currentEscalationStep: 0, escalationRepeat: { increment: 1 } });
   });
 
   it('does not restart an acknowledged incident', async () => {
