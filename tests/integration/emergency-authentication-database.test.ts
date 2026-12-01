@@ -531,8 +531,9 @@ suite('independent emergency authentication with signed WebAuthn responses and P
     const credential = await prisma.emergencyCredential.findUniqueOrThrow({
       where: { credentialId: b64(credentialId) },
     });
+    // Only one ready identity: the specific last-identity refusal (it used to be unreachable).
     await expect(revokeEmergencyCredential(principal, credential.id, false)).rejects.toThrow(
-      'replacement'
+      'last recovery identity'
     );
     await revokeEmergencyCredential(principal, credential.id, true);
     const degraded = await prisma.authenticationPolicy.findUniqueOrThrow({

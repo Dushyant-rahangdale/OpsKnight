@@ -345,6 +345,15 @@ suite('independent password emergency identities against PostgreSQL', () => {
     expect(
       (await prisma.emergencyAccount.findUniqueOrThrow({ where: { id: second.id } })).status
     ).toBe('DISABLED');
+    // Disabling again changes nothing and alerts nobody; an unknown identity says so.
+    const disabledEvents = () =>
+      prisma.emergencyAccessEvent.count({
+        where: { emergencyAccountId: second.id, eventType: 'auth.emergency.disabled' },
+      });
+    const before = await disabledEvents();
+    await disableEmergencyAccount(actor, second.id);
+    expect(await disabledEvents()).toBe(before);
+    await expect(disableEmergencyAccount(actor, 'no-such-identity')).rejects.toThrow('not found');
   });
   it('rejects a password verified before concurrent rotation or disablement commits', async () => {
     for (const disable of [false, true]) {
