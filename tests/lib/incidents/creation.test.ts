@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   enqueueIncidentCreationSideEffects: vi.fn(),
   applyIncidentLifecycleCommand: vi.fn(),
   runSerializableTransaction: vi.fn(),
+  linkRecurrence: vi.fn(),
 }));
 
 vi.mock('@/lib/event-outbox', () => ({
@@ -11,6 +12,15 @@ vi.mock('@/lib/event-outbox', () => ({
 }));
 vi.mock('@/lib/incidents/lifecycle', () => ({
   applyIncidentLifecycleCommand: mocks.applyIncidentLifecycleCommand,
+}));
+vi.mock('@/lib/incidents/recurrence', () => ({
+  RECURRENCE_LINK_WINDOW_MS: 24 * 60 * 60 * 1000,
+  // The candidate query stays on the transaction mock, so tests choose what it finds.
+  findRecurrenceCandidate: (
+    tx: { incident: { findFirst: (args: unknown) => unknown } },
+    input: Record<string, unknown>
+  ) => tx.incident.findFirst({ where: input }),
+  linkRecurrence: mocks.linkRecurrence,
 }));
 vi.mock('@/lib/db-utils', () => ({
   runSerializableTransaction: mocks.runSerializableTransaction,
@@ -136,6 +146,7 @@ describe('incident creation domain engine', () => {
   });
 
   it('reopens a recent resolved dedup match through lifecycle and lets lifecycle own effects', async () => {
+    tx.service.findUnique.mockResolvedValue({ id: 'svc-1', autoReopenWindowMinutes: 30 });
     tx.incident.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({
       id: 'inc-resolved',
       status: 'RESOLVED',
@@ -154,9 +165,14 @@ describe('incident creation domain engine', () => {
         command: 'REOPEN',
         source: 'WEB',
         expectedStatus: 'RESOLVED',
+        eventMessage: expect.stringContaining('manual report within 30 min of resolution'),
         now: NOW,
       })
     );
+    // The reopen looks back over the service's own window.
+    expect(tx.incident.findFirst.mock.calls[1]?.[0]).toMatchObject({
+      where: { since: new Date(NOW.getTime() - 30 * 60_000), before: NOW },
+    });
     const lifecycleInput = mocks.applyIncidentLifecycleCommand.mock.calls[0]?.[1];
     expect(lifecycleInput).not.toHaveProperty('sideEffectPolicy');
     expect(tx.incidentNote.create).toHaveBeenCalledWith(
@@ -170,6 +186,30 @@ describe('incident creation domain engine', () => {
     expect(tx.incident.create).not.toHaveBeenCalled();
     expect(mocks.enqueueIncidentCreationSideEffects).not.toHaveBeenCalled();
     expect(result).toEqual({ id: 'inc-resolved', outcome: 'REOPENED' });
+  });
+
+  it('with the service reopen window off, creates a new incident linked as a recurrence', async () => {
+    tx.service.findUnique.mockResolvedValue({ id: 'svc-1', autoReopenWindowMinutes: null });
+    const resolved = {
+      id: 'inc-resolved',
+      title: 'Database latency',
+      resolvedAt: new Date(NOW.getTime() - 10 * 60_000),
+    };
+    // No open match; the recurrence lookup after creation finds the resolved incident.
+    tx.incident.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce(resolved);
+
+    const result = await applyIncidentCreation(asTransactionClient(tx), {
+      ...baseInput(),
+      dedupKey: 'db-latency',
+    });
+
+    expect(mocks.applyIncidentLifecycleCommand).not.toHaveBeenCalled();
+    expect(tx.incident.create).toHaveBeenCalled();
+    expect(mocks.linkRecurrence).toHaveBeenCalledWith(
+      asTransactionClient(tx),
+      expect.objectContaining({ previous: resolved, dedupKey: 'db-latency' })
+    );
+    expect(result).toMatchObject({ id: 'inc-new', outcome: 'CREATED' });
   });
 
   it('preserves the existing REST contract when custom fields are not part of the request', async () => {
