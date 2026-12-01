@@ -187,6 +187,29 @@ describe('previewIncidentEscalation', () => {
     ]);
   });
 
+  it('never lists a non-reader as paged by the next level of a private incident', async () => {
+    h.incident.mockResolvedValueOnce({
+      id: 'inc-1',
+      status: 'ACKNOWLEDGED',
+      serviceId: 'svc',
+      visibility: 'PRIVATE',
+      currentEscalationStep: 1,
+      escalationStatus: 'COMPLETED',
+      escalationGeneration: 2,
+    });
+    h.nonReaders.mockResolvedValueOnce(['u2']);
+    h.plan.mockResolvedValueOnce({ inAppUserIds: [], unreachableUserIds: [], intents: [] });
+
+    const preview = await previewIncidentEscalation({ incidentId: 'inc-1', actorId: 'me' });
+
+    expect(h.plan).toHaveBeenCalledWith(expect.objectContaining({ recipients: [] }));
+    expect(preview).toMatchObject({
+      eligible: false,
+      recipients: [],
+      unreachable: [{ userId: 'u2', reason: 'Cannot see this private incident' }],
+    });
+  });
+
   it('refuses to preview a policy switch whose level 1 cannot see the private incident', async () => {
     h.incident.mockResolvedValueOnce({
       id: 'inc-1',
