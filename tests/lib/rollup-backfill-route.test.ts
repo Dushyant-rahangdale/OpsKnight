@@ -50,6 +50,22 @@ describe('POST /api/admin/rollups/backfill', () => {
     expect(String(body.error)).toContain('3 service rollup(s) failed');
   });
 
+  it('refuses ambiguous dates and a range that reaches today', async () => {
+    const send = (fromDate: string, toDate: string) =>
+      POST(
+        new NextRequest('https://ops.example.test/api/admin/rollups/backfill', {
+          method: 'POST',
+          body: JSON.stringify({ fromDate, toDate }),
+        })
+      );
+    const today = new Date().toISOString().slice(0, 10);
+
+    expect((await send('01/02/2026', '2026-01-03')).status).toBe(400);
+    expect((await send('2026-02-30', '2026-03-01')).status).toBe(400);
+    expect((await send('2026-01-01', today)).status).toBe(400);
+    expect(mocks.backfillRollups).not.toHaveBeenCalled();
+  });
+
   it('answers 401 when signed out and 403 when signed in without admin access', async () => {
     vi.mocked(assertAdmin).mockRejectedValueOnce(
       new AppError({ code: 'AUTHENTICATION_REQUIRED', userMessage: 'Unauthorized' })
