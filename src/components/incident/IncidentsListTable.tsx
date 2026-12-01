@@ -888,7 +888,7 @@ export default function IncidentsListTable({
               <div className="hidden sm:block text-xs opacity-90">Tip: Shift + click for range</div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               {bulkAction === 'reassign' && (
                 <div className="flex items-center gap-2">
                   <select
@@ -965,7 +965,7 @@ export default function IncidentsListTable({
                   />
                   <Button
                     size="sm"
-                    className="bg-white text-primary hover:bg-white/90"
+                    className="bg-white text-primary hover:bg-white/90 dark:text-slate-900"
                     disabled={isPending || bulkResolutionNote.trim().length < 10}
                     onClick={() =>
                       requestBulkChange(
@@ -1004,7 +1004,7 @@ export default function IncidentsListTable({
                   />
                   <Button
                     size="sm"
-                    className="bg-white text-primary hover:bg-white/90"
+                    className="bg-white text-primary hover:bg-white/90 dark:text-slate-900"
                     disabled={isPending}
                     onClick={() =>
                       requestBulkChange(
@@ -1125,7 +1125,7 @@ export default function IncidentsListTable({
 
                   <Button
                     size="sm"
-                    className="bg-white text-primary hover:bg-white/90"
+                    className="bg-white text-primary hover:bg-white/90 dark:text-slate-900"
                     disabled={isPending}
                     onClick={() => setBulkAction('resolve')}
                   >

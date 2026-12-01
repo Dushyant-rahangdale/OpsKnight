@@ -690,7 +690,10 @@ export default function IncidentCommandBar({
       </div>
 
       {canAct && (
-        <div className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border bg-card/95 backdrop-blur-md px-3 py-2.5 flex items-center gap-2 pb-[calc(0.625rem+env(safe-area-inset-bottom))] text-card-foreground shadow-lg">
+        <div
+          data-mobile-command-bar
+          className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border bg-card/95 backdrop-blur-md px-3 py-2.5 flex items-center gap-2 pb-[calc(0.625rem+env(safe-area-inset-bottom))] text-card-foreground shadow-lg"
+        >
           {isResolved ? (
             <>
               {showReopen && (
@@ -732,14 +735,15 @@ export default function IncidentCommandBar({
                   onClick={() => setShowResolveModal(true)}
                 >
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span className="truncate">Resolve incident</span>
+                  <span className="truncate">Resolve</span>
                 </Button>
               )}
-              {showEscalate && (
+              {/* With a war room button too, Escalate moves to the More sheet so labels never truncate. */}
+              {showEscalate && !collaboration?.visible && (
                 <Button
                   type="button"
                   variant="outline"
-                  className="flex-1 min-w-0 h-11 gap-2 text-sm font-semibold truncate"
+                  className="shrink-0 h-11 gap-2 px-3 text-sm font-semibold"
                   onClick={() => setShowEscalateDialog(true)}
                 >
                   <ArrowUpCircle className="h-4 w-4 shrink-0" />
@@ -821,6 +825,20 @@ export default function IncidentCommandBar({
               >
                 <Flag className="h-4 w-4" aria-hidden />
                 <span>Take command</span>
+              </Button>
+            )}
+            {showEscalate && collaboration?.visible && !isResolved && (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full h-11 justify-start gap-2 text-sm font-medium"
+                onClick={() => {
+                  setShowMobileMore(false);
+                  setShowEscalateDialog(true);
+                }}
+              >
+                <ArrowUpCircle className="h-4 w-4" aria-hidden />
+                <span>Escalate</span>
               </Button>
             )}
             {showUnsnooze && (

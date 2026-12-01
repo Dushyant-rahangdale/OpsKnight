@@ -642,6 +642,20 @@ export default function NotificationHistory() {
         </CardHeader>
 
         <CardContent className="p-0">
+          {incidentFilter && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-2 text-xs text-muted-foreground">
+              <span>
+                Showing notifications for incident{' '}
+                <span className="font-mono">#{incidentFilter.slice(-5).toUpperCase()}</span>
+              </span>
+              <Link
+                href="/settings/notifications/history"
+                className="font-semibold text-primary hover:underline"
+              >
+                Show all
+              </Link>
+            </div>
+          )}
           {loading ? (
             <div className="p-4 space-y-3">
               {[...Array(6)].map((_, i) => (
@@ -667,7 +681,7 @@ export default function NotificationHistory() {
           ) : notifications.length === 0 ? (
             <div className="py-16 text-center">
               <Activity className="h-8 w-8 text-muted-foreground/40 mx-auto mb-3" />
-              {hasActiveFilters ? (
+              {hasActiveFilters || incidentFilter ? (
                 <>
                   <h3 className="text-sm font-bold text-foreground">
                     No records match your filters
