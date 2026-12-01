@@ -1179,8 +1179,10 @@ async function collectAdminHealthUncached(): Promise<AdminHealthReport> {
         try {
           const overdue = await prisma.incident.count({
             // A timer due since the last scheduler tick is on time; only a missed tick is overdue.
+            // Same incidents as the escalation worker and /api/metrics: open and still escalating.
             where: {
-              status: { in: ['OPEN', 'ACKNOWLEDGED'] },
+              status: 'OPEN',
+              escalationStatus: 'ESCALATING',
               nextEscalationAt: { lt: new Date(now.getTime() - ESCALATION_OVERDUE_GRACE_MS) },
             },
           });

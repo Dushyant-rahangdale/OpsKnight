@@ -200,7 +200,11 @@ async function collectMetricsCached(): Promise<MetricsSnapshot> {
       }),
       collectWithTimeout('escalations', DB_COLLECTOR_TIMEOUT_MS, async () => {
         const value = await prisma.incident.aggregate({
-          where: { escalationStatus: 'ESCALATING', nextEscalationAt: { lt: new Date() } },
+          where: {
+            status: 'OPEN',
+            escalationStatus: 'ESCALATING',
+            nextEscalationAt: { lt: new Date() },
+          },
           _count: { id: true },
           _min: { nextEscalationAt: true },
         });

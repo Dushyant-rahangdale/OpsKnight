@@ -25,6 +25,7 @@ vi.mock('@/lib/prisma', () => ({
     incident: {
       count: vi.fn(),
       groupBy: vi.fn(),
+      aggregate: vi.fn(),
     },
     incidentMetricRollup: { findFirst: vi.fn() },
     systemHealthSample: { findFirst: vi.fn() },
@@ -268,6 +269,23 @@ describe('API Route - Prometheus Metrics (/api/metrics)', () => {
       .split('\n')
       .find(line => line.startsWith('opsknight_notifications_oldest_undelivered_age_seconds '));
     expect(Number(ageLine?.split(' ').at(1))).toBeGreaterThanOrEqual(90);
+  });
+  it('counts overdue escalations exactly as the escalation worker selects them', async () => {
+    process.env.PROMETHEUS_SCRAPE_TOKEN = 'escalation-backlog-test';
+    vi.mocked(prisma.incident.aggregate).mockResolvedValue({
+      _count: { id: 0 },
+      _min: { nextEscalationAt: null },
+    } as never);
+    await GET(
+      new Request('http://localhost:3000/api/metrics', {
+        headers: { authorization: 'Bearer escalation-backlog-test' },
+      })
+    );
+
+    const [args] = vi.mocked(prisma.incident.aggregate).mock.calls[0] as unknown as [
+      { where: Record<string, unknown> },
+    ];
+    expect(args.where).toMatchObject({ status: 'OPEN', escalationStatus: 'ESCALATING' });
   });
   it('exports Automation maintenance queues separately from other scheduled tasks', async () => {
     process.env.PROMETHEUS_SCRAPE_TOKEN = 'automation-metrics-test';
