@@ -174,11 +174,15 @@ export default function NotificationRulesForm({ view }: { view: NotificationRule
 
   const save = () =>
     startSaving(async () => {
-      const result = await saveMyNotificationRules({ high, low }, view.revision);
-      if (result.error) notify.error(result.error);
-      else {
-        notify.success('Notification rules saved');
-        router.refresh();
+      try {
+        const result = await saveMyNotificationRules({ high, low }, view.revision);
+        if (result.error) notify.error(result.error);
+        else {
+          notify.success('Notification rules saved');
+          router.refresh();
+        }
+      } catch (error) {
+        notify.error(error instanceof Error ? error.message : 'Could not save notification rules');
       }
     });
 

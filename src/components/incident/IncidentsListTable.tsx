@@ -952,7 +952,7 @@ export default function IncidentsListTable({
               )}
 
               {bulkAction === 'resolve' && (
-                <div className="flex items-center gap-2">
+                <div className="flex w-full items-center gap-2 sm:w-auto">
                   <input
                     type="text"
                     value={bulkResolutionNote}
@@ -961,7 +961,7 @@ export default function IncidentsListTable({
                     disabled={isPending}
                     placeholder="Resolution note (at least 10 characters)"
                     aria-label="Resolution note for the selected incidents"
-                    className="h-9 w-72 rounded-md bg-white text-slate-900 px-2 text-sm shadow-xs"
+                    className="h-9 min-w-0 flex-1 sm:w-72 sm:flex-none rounded-md bg-white text-slate-900 px-2 text-sm shadow-xs"
                   />
                   <Button
                     size="sm"
@@ -991,7 +991,7 @@ export default function IncidentsListTable({
               )}
 
               {bulkAction === 'reopen' && (
-                <div className="flex items-center gap-2">
+                <div className="flex w-full items-center gap-2 sm:w-auto">
                   <input
                     type="text"
                     value={bulkReopenReason}
@@ -1000,7 +1000,7 @@ export default function IncidentsListTable({
                     disabled={isPending}
                     placeholder="Reason (optional)"
                     aria-label="Reopen reason for the selected incidents"
-                    className="h-9 w-72 rounded-md bg-white text-slate-900 px-2 text-sm shadow-xs"
+                    className="h-9 min-w-0 flex-1 sm:w-72 sm:flex-none rounded-md bg-white text-slate-900 px-2 text-sm shadow-xs"
                   />
                   <Button
                     size="sm"

@@ -238,7 +238,7 @@ export async function updatePolicy(policyId: string, formData: FormData) {
     repeatCount = parsePolicyRepeatCount(formData.get('repeatCount'));
   } catch {
     // A thrown form-action message is redacted in production; the page explains the code instead.
-    redirect(`/policies/${policyId}?error=invalid-repeat`);
+    redirect(`/policies/${policyId}?tab=settings&error=invalid-repeat`);
   }
 
   let normalizedName = name;
@@ -246,7 +246,7 @@ export async function updatePolicy(policyId: string, formData: FormData) {
     normalizedName = await assertEscalationPolicyNameAvailable(name, { excludeId: policyId });
   } catch (error) {
     if (error instanceof UniqueNameConflictError) {
-      redirect(`/policies/${policyId}?error=duplicate-policy`);
+      redirect(`/policies/${policyId}?tab=settings&error=duplicate-policy`);
     }
     throw error;
   }

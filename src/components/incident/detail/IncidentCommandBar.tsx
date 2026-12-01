@@ -111,10 +111,14 @@ type IncidentCommandBarProps = {
   onSuppress: () => void | Promise<void>;
   onUnsuppress: () => void | Promise<void>;
   /** Reopen a RESOLVED incident (shown to people who may manage it). */
-  onReopen?: (input: ReopenIncidentInput) => Promise<{ ok: true; changed: boolean } | { ok: false; error: string }>;
+  onReopen?: (
+    input: ReopenIncidentInput
+  ) => Promise<{ ok: true; changed: boolean } | { ok: false; error: string }>;
   /** Declared a major incident; with `onSetMajor`, managers can declare or stand it down. */
   isMajor?: boolean;
-  onSetMajor?: (input: SetMajorIncidentInput) => Promise<{ ok: true; changed: boolean } | { ok: false; error: string }>;
+  onSetMajor?: (
+    input: SetMajorIncidentInput
+  ) => Promise<{ ok: true; changed: boolean } | { ok: false; error: string }>;
   /** Owner choices in the reopen dialog; empty hides the picker. */
   reopenAssignees?: {
     users: Array<{ id: string; name: string; email: string; avatarUrl?: string | null }>;
@@ -1034,7 +1038,8 @@ export default function IncidentCommandBar({
         </Dialog>
       )}
 
-      {showReopen && onReopen && (
+      {/* Stay mounted while open: a live refresh after someone else reopens must not drop the form. */}
+      {(showReopen || showReopenDialog) && onReopen && (
         <ReopenIncidentDialog
           incident={{
             id: incidentId,
@@ -1049,7 +1054,7 @@ export default function IncidentCommandBar({
         />
       )}
 
-      {showEscalate && (
+      {(showEscalate || showEscalateDialog) && (
         <EscalateIncidentDialog
           incidentId={incidentId}
           open={showEscalateDialog}

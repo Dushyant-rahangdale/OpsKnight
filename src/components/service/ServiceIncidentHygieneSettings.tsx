@@ -115,13 +115,19 @@ export default function ServiceIncidentHygieneSettings({
   const save = () => {
     if (!dirty || !canManage || isPending) return;
     startTransition(async () => {
-      const result = await updateServiceIncidentHygiene(serviceId, selected);
-      if (!result.ok) {
-        notify.error(result.error);
-        return;
+      try {
+        const result = await updateServiceIncidentHygiene(serviceId, selected);
+        if (!result.ok) {
+          notify.error(result.error);
+          return;
+        }
+        setSaved(selected);
+        notify.success('Incident hygiene settings saved');
+      } catch (error) {
+        notify.error(
+          error instanceof Error ? error.message : 'Failed to save incident hygiene settings'
+        );
       }
-      setSaved(selected);
-      notify.success('Incident hygiene settings saved');
     });
   };
 

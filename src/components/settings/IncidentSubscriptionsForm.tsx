@@ -55,7 +55,7 @@ function Checks<T extends string>({
   return (
     <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
       <legend className="sr-only">{legend}</legend>
-      <span className="w-24 text-muted-foreground" aria-hidden>
+      <span className="w-full text-muted-foreground sm:w-24" aria-hidden>
         {legend}
       </span>
       {options.map(([key, label]) => (
@@ -96,11 +96,18 @@ export default function IncidentSubscriptionsForm({
 
   const save = () =>
     startSaving(async () => {
-      const result = await saveMyIncidentSubscriptions({ involved, services: rows }, view.revision);
-      if (result.error) notify.error(result.error);
-      else {
-        notify.success('Subscriptions saved');
-        router.refresh();
+      try {
+        const result = await saveMyIncidentSubscriptions(
+          { involved, services: rows },
+          view.revision
+        );
+        if (result.error) notify.error(result.error);
+        else {
+          notify.success('Subscriptions saved');
+          router.refresh();
+        }
+      } catch (error) {
+        notify.error(error instanceof Error ? error.message : 'Could not save subscriptions');
       }
     });
 
