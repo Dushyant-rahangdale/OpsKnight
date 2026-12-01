@@ -36,7 +36,10 @@ vi.mock('@/lib/app-url', () => ({
   getAppUrl: vi.fn().mockResolvedValue('https://ops.example.com'),
 }));
 vi.mock('@/lib/incidents/lifecycle', () => ({
-  executeIncidentLifecycleCommand: mocks.executeLifecycle,
+  applyIncidentLifecycleCommand: (_tx: unknown, input: unknown) => mocks.executeLifecycle(input),
+}));
+vi.mock('@/lib/db-utils', () => ({
+  runSerializableTransaction: (fn: (tx: unknown) => unknown) => fn({ tag: 'voice-ack-tx' }),
 }));
 vi.mock('@/lib/access/user-incident-access', () => ({ userMayActOnIncident: mocks.mayAct }));
 vi.mock('@/lib/audit', () => ({ emitAuditEvent: mocks.audit }));
@@ -110,8 +113,10 @@ describe('Twilio voice DTMF acknowledgement', () => {
       expect.objectContaining({ data: expect.objectContaining({ outcome: 'ACKNOWLEDGED' }) })
     );
     expect(mocks.audit).toHaveBeenCalledTimes(1);
+    // Written on the acknowledgement's own transaction, not after it.
     expect(mocks.audit).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'incident.acknowledged', metadata: expect.anything() })
+      expect.objectContaining({ action: 'incident.acknowledged', metadata: expect.anything() }),
+      { tag: 'voice-ack-tx' }
     );
   });
 

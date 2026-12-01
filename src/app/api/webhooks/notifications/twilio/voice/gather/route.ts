@@ -1,7 +1,8 @@
 import { Prisma } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAppUrl } from '@/lib/app-url';
-import { executeIncidentLifecycleCommand } from '@/lib/incidents/lifecycle';
+import { applyIncidentLifecycleCommand } from '@/lib/incidents/lifecycle';
+import { runSerializableTransaction } from '@/lib/db-utils';
 import { userMayActOnIncident } from '@/lib/access/user-incident-access';
 import { AUTHORIZATION_ACTIONS } from '@/lib/authorization-policy';
 import { emitAuditEvent } from '@/lib/audit';
@@ -199,25 +200,34 @@ export async function POST(request: NextRequest) {
 
     // 8. Execute canonical lifecycle command.
     try {
-      const result = await executeIncidentLifecycleCommand({
-        incidentId,
-        command: 'ACKNOWLEDGE',
-        source: 'VOICE',
-        actor: { id: notification.user.id, name: notification.user.name || undefined },
-        expectedStatus: 'OPEN',
-        ackedNotification: { id: notification.id, via: 'VOICE', userId: notification.user.id },
-        eventMessage: `Incident acknowledged by ${notification.user.name || 'responder'} via voice call`,
+      const user = notification.user;
+      const notificationId = notification.id;
+      // The acknowledgement and its audit row commit together, or neither does.
+      await runSerializableTransaction(async tx => {
+        const result = await applyIncidentLifecycleCommand(tx, {
+          incidentId,
+          command: 'ACKNOWLEDGE',
+          source: 'VOICE',
+          actor: { id: user.id, name: user.name || undefined },
+          expectedStatus: 'OPEN',
+          ackedNotification: { id: notificationId, via: 'VOICE', userId: user.id },
+          eventMessage: `Incident acknowledged by ${user.name || 'responder'} via voice call`,
+        });
+        if (result.changed)
+          await emitAuditEvent(
+            {
+              action: 'incident.acknowledged',
+              source: 'INTEGRATION',
+              target: { type: 'INCIDENT', id: incidentId },
+              actor: { type: 'USER', id: user.id, name: user.name },
+              oldValue: { status: result.previousStatus },
+              newValue: { status: result.status },
+              metadata: { channel: 'VOICE', notificationId },
+            },
+            tx
+          );
+        return result;
       });
-      if (result.changed)
-        await emitAuditEvent({
-          action: 'incident.acknowledged',
-          source: 'INTEGRATION',
-          target: { type: 'INCIDENT', id: incidentId },
-          actor: { type: 'USER', id: notification.user.id, name: notification.user.name },
-          oldValue: { status: result.previousStatus },
-          newValue: { status: result.status },
-          metadata: { channel: 'VOICE', notificationId: notification.id },
-        }).catch(error => logger.error('voice.ack_audit_failed', { incidentId, error }));
     } catch (error) {
       // The feedback row makes a concurrent/replayed callback harmless. If state
       // moved after validation, return a truthful message and never regress it.

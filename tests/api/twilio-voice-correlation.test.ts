@@ -78,7 +78,10 @@ vi.mock('@/lib/app-url', () => ({
 }));
 
 vi.mock('@/lib/incidents/lifecycle', () => ({
-  executeIncidentLifecycleCommand: mocks.executeLifecycle,
+  applyIncidentLifecycleCommand: (_tx: unknown, input: unknown) => mocks.executeLifecycle(input),
+}));
+vi.mock('@/lib/db-utils', () => ({
+  runSerializableTransaction: (fn: (tx: unknown) => unknown) => fn({ tag: 'voice-ack-tx' }),
 }));
 vi.mock('@/lib/access/user-incident-access', () => ({ userMayActOnIncident: mocks.mayAct }));
 vi.mock('@/lib/audit', () => ({ emitAuditEvent: mocks.audit }));
