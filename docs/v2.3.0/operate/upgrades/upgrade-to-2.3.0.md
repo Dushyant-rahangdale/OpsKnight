@@ -265,7 +265,7 @@ to reopening the resolved incident instead when the alert returns within a chose
 `PATCH /api/v2/services/{id}`); it is **off for every existing service**. Maintenance-held and
 suppressed incidents are never linked or reopened. A manual report with the same dedup key still
 reopens an incident resolved in the last 30 minutes, but no longer one that was held or suppressed.
-The migration adds the `RECURRENCE` relationship type and the nullable
+Two migrations add the `RECURRENCE` relationship type and the nullable
 `Service.autoReopenWindowMinutes` column and needs no downtime. See
 [Create and manage a service](../../guides/services/manage-service.md#recurring-alerts-link-or-reopen).
 
