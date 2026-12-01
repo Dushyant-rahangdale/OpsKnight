@@ -14,7 +14,14 @@ import { notify } from '@/lib/toast';
  *   shows the recovery context; a transient duplicate toast would be noise.
  * - After surfacing, `saved` is stripped from the URL via replace so reload/replay does not re-toast.
  */
-export default function ServiceSettingsFlashToast({ serviceId }: { serviceId: string }) {
+export default function ServiceSettingsFlashToast({
+  serviceId,
+  message = 'Service settings saved',
+}: {
+  /** Any stable id; it keys the toast. */
+  serviceId: string;
+  message?: string;
+}) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -33,7 +40,7 @@ export default function ServiceSettingsFlashToast({ serviceId }: { serviceId: st
     }
 
     firedRef.current = 'saved';
-    notify.success('Service settings saved', { id: `service:${serviceId}:save` });
+    notify.success(message, { id: `service:${serviceId}:save` });
     const next = new URLSearchParams(searchParams.toString());
     next.delete('saved');
     const qs = next.toString();
@@ -42,7 +49,7 @@ export default function ServiceSettingsFlashToast({ serviceId }: { serviceId: st
     // ?error=duplicate-service intentionally does NOT toast — the service page
     // renders a persistent InlineNotice with the same text and recovery guidance;
     // a transient duplicate toast would be noise.
-  }, [searchParams, router, pathname, serviceId]);
+  }, [searchParams, router, pathname, serviceId, message]);
 
   return null;
 }

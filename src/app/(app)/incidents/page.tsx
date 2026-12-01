@@ -360,15 +360,26 @@ export default async function IncidentsPage({
         ]}
       />
 
-      {drilldownScope.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs">
-          <span className="font-semibold text-foreground">Metric drill-down:</span>
-          <span className="text-muted-foreground">{drilldownScope.join(' · ')}</span>
-          <Link href="/incidents" className="ml-auto font-semibold text-primary hover:underline">
-            Clear scope
-          </Link>
-        </div>
-      )}
+      {/* Always rendered, so picking a stat pill does not push the list down. */}
+      <div
+        className={
+          drilldownScope.length > 0
+            ? 'flex min-h-9 flex-wrap items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs'
+            : 'flex min-h-9 flex-wrap items-center gap-2 rounded-lg border border-transparent px-3 py-2 text-xs'
+        }
+      >
+        {drilldownScope.length > 0 ? (
+          <>
+            <span className="font-semibold text-foreground">Metric drill-down:</span>
+            <span className="text-muted-foreground">{drilldownScope.join(' · ')}</span>
+            <Link href="/incidents" className="ml-auto font-semibold text-primary hover:underline">
+              Clear scope
+            </Link>
+          </>
+        ) : (
+          <span className="text-muted-foreground">Showing all incidents in your scope.</span>
+        )}
+      </div>
 
       {/* Single-column layout with inline filters */}
       <div className="space-y-4 md:space-y-5">

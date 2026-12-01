@@ -274,6 +274,7 @@ export async function updatePolicy(policyId: string, formData: FormData) {
 
   revalidatePath('/policies');
   revalidatePath(`/policies/${policyId}`);
+  redirect(`/policies/${policyId}?tab=settings&saved=1`);
 }
 
 export async function deletePolicy(policyId: string) {

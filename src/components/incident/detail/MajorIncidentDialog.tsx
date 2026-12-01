@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
@@ -29,11 +29,23 @@ export default function MajorIncidentDialog({
   isMajor: boolean;
   /** Offered while nobody else holds the commander role and the viewer may take it. */
   canTakeCommand: boolean;
-  onSetMajor: (input: SetMajorIncidentInput) => Promise<{ ok: true; changed: boolean } | { ok: false; error: string }>;
+  onSetMajor: (
+    input: SetMajorIncidentInput
+  ) => Promise<{ ok: true; changed: boolean } | { ok: false; error: string }>;
 }) {
   const router = useRouter();
   const [takeCommand, setTakeCommand] = useState(canTakeCommand);
   const [pending, startTransition] = useTransition();
+  // The confirmation waits for the refreshed page, so the badge and the toast arrive together.
+  const settled = useRef<{ kind: 'success' | 'info'; message: string } | null>(null);
+  useEffect(() => {
+    if (pending || !settled.current) return;
+    const { kind, message } = settled.current;
+    settled.current = null;
+    if (kind === 'success') notify.success(message);
+    else notify.info(message);
+    onOpenChange(false);
+  }, [pending, onOpenChange]);
 
   const confirm = () =>
     startTransition(async () => {
@@ -46,9 +58,13 @@ export default function MajorIncidentDialog({
           notify.error(result.error);
           return;
         }
-        if (!result.changed) notify.info(isMajor ? 'Already stood down' : 'Already a major incident');
-        else notify.success(isMajor ? 'Major incident stood down' : 'Major incident declared');
-        onOpenChange(false);
+        settled.current = result.changed
+          ? {
+              kind: 'success',
+              message: isMajor ? 'Major incident stood down' : 'Major incident declared',
+            }
+          : { kind: 'info', message: isMajor ? 'Already stood down' : 'Already a major incident' };
+        // Inside the transition: `pending` stays true until the refreshed page has rendered.
         router.refresh();
       } catch (error) {
         notify.error(error instanceof Error ? error.message : 'Could not update the incident');

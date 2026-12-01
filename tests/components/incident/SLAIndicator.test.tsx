@@ -53,6 +53,21 @@ describe('SLAIndicator & IncidentSLABadges', () => {
     expect(screen.getByText('· Not acked')).toBeDefined();
   });
 
+  it('says a resolved incident missed its targets instead of calling them overdue', () => {
+    const state = projectIncidentSlaState(
+      {
+        ...base,
+        status: 'RESOLVED' as const,
+        acknowledgedAt: new Date('2025-01-01T00:30:00.000Z'),
+        resolvedAt: new Date('2025-01-01T03:00:00.000Z'),
+      },
+      { now: new Date('2025-01-02T00:00:00.000Z') }
+    );
+    render(<IncidentSLABadges sla={state} />);
+    expect(screen.queryByText(/overdue/)).toBeNull();
+    expect(screen.getAllByText(/^· Missed by /).length).toBe(2);
+  });
+
   it('renders detailed card grid view when showDetails is true', () => {
     const state = projectIncidentSlaState(base, { now: new Date('2025-01-01T00:05:00.000Z') });
     render(<SLAIndicator sla={state} showDetails />);

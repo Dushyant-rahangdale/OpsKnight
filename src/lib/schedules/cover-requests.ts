@@ -6,6 +6,7 @@ import {
   CAPABILITIES,
   assertPageableUser,
   capabilitiesOf,
+  isAppRole,
   type Capability,
 } from '@/lib/authorization';
 import { logAudit } from '@/lib/audit';
@@ -14,6 +15,13 @@ import { createInAppNotifications } from '@/lib/in-app-notifications';
 import { formatDateTime } from '@/lib/timezone';
 import { createScheduleOverrideMutation } from '@/lib/schedules/mutations';
 import { loadScheduleRelation } from '@/lib/schedules/capabilities';
+import {
+  effectiveAccessSelect,
+  resolveEffectiveAccess,
+  type ActiveGrantSource,
+  type CustomRoleSource,
+} from '@/lib/access/effective';
+import { accessPolicySnapshot, getAccessControlSettings } from '@/lib/access/settings';
 
 type Tx = Prisma.TransactionClient;
 
@@ -87,6 +95,30 @@ function isOperator(actor: CoverActor) {
   };
 }
 
+/** Whether a role may take on-call coverage (accepting a cover request creates an override for them). */
+export function canTakeOnCallCover(user: { role: string; capabilities?: readonly Capability[] }) {
+  return isOperator({ id: '', ...user }).operator;
+}
+
+/** Load with a user so `canStoredUserTakeCover` sees custom roles and active grants, as accept does. */
+export const coverAccessSelect = () => ({ role: true, ...effectiveAccessSelect() }) as const;
+
+/**
+ * The same effective capabilities the signed-in actor gets (built-in role + custom role + active
+ * grants), for a user loaded with `coverAccessSelect`. Call `primeCoverAccessPolicy` once first.
+ */
+export function canStoredUserTakeCover(user: {
+  role: string;
+  customRole?: CustomRoleSource;
+  accessGrants?: readonly ActiveGrantSource[];
+}) {
+  if (!isAppRole(user.role)) return false;
+  const access = resolveEffectiveAccess({ ...user, role: user.role }, accessPolicySnapshot());
+  return canTakeOnCallCover({ role: access.role, capabilities: [...access.capabilities] });
+}
+
+export const primeCoverAccessPolicy = () => getAccessControlSettings();
+
 function rangeText(request: Pick<LoadedRequest, 'start' | 'end' | 'schedule'>) {
   const tz = request.schedule.timeZone;
   return `${formatDateTime(request.start, tz, { format: 'short' })} – ${formatDateTime(request.end, tz, { format: 'short', includeTimeZone: true })}`;
@@ -133,10 +165,16 @@ async function scheduleOwnerIds(tx: Tx, scheduleId: string): Promise<string[]> {
 async function scheduleMemberIds(tx: Tx, scheduleId: string): Promise<string[]> {
   const members = await tx.onCallLayerUser.findMany({
     where: { user: { status: 'ACTIVE' }, layer: { scheduleId } },
-    select: { userId: true },
+    select: { userId: true, user: { select: coverAccessSelect() } },
     take: 500,
   });
-  return [...new Set(members.map(member => member.userId))];
+  // Only people who could accept hear about an open request.
+  await primeCoverAccessPolicy();
+  return [
+    ...new Set(
+      members.filter(member => canStoredUserTakeCover(member.user)).map(member => member.userId)
+    ),
+  ];
 }
 
 export type RequestCoverInput = {
@@ -202,7 +240,7 @@ export async function requestScheduleCover(
     if (input.targetUserId) {
       const target = await tx.user.findUnique({
         where: { id: input.targetUserId },
-        select: { id: true, name: true, role: true, status: true },
+        select: { id: true, name: true, status: true, ...coverAccessSelect() },
       });
       if (!target || target.status !== 'ACTIVE') {
         throw new AppError({
@@ -218,6 +256,14 @@ export async function requestScheduleCover(
         });
       }
       assertPageableUser(target);
+      await primeCoverAccessPolicy();
+      if (!canStoredUserTakeCover(target)) {
+        throw new AppError({
+          code: 'VALIDATION_FAILED',
+          userMessage: `${target.name}'s role cannot take on-call coverage. Choose a responder.`,
+          fields: [{ field: 'targetUserId', code: 'role', message: 'Choose a responder.' }],
+        });
+      }
     }
 
     const overlapping = await tx.onCallCoverRequest.findFirst({

@@ -100,11 +100,11 @@ export async function previewIncidentEscalation(input: {
   if (resolved.blockedCount)
     return { ...base, reason: privatePolicySwitchMessage(resolved.blockedCount) };
 
-  // The page skips people who cannot open a private incident; show them, with the reason.
-  const hidden =
-    target.type === 'USER' || target.type === 'TEAM' || target.type === 'SCHEDULE'
-      ? new Set(await privateIncidentNonReaders(incident.id, incident.visibility, resolved.userIds))
-      : new Set<string>();
+  // Pages and policy levels skip people who cannot open a private incident; show them, with the
+  // reason. (A POLICY switch with such people is refused above.)
+  const hidden = new Set(
+    await privateIncidentNonReaders(incident.id, incident.visibility, resolved.userIds)
+  );
   const plan = await planEscalationNotificationIntents({
     incident,
     recipients: resolved.userIds.filter(userId => !hidden.has(userId)),
