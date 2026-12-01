@@ -46,7 +46,7 @@ export interface EscalationPreview {
     detailHidden?: boolean;
   }>;
   /** Resolved people with no reachable channel, no longer active, or unable to see a private incident. */
-  unreachable: Array<{ userId: string; name: string; reason?: string }>;
+  unreachable: Array<{ userId: string; name: string; reason: string }>;
 }
 
 type Resolved =
@@ -160,7 +160,20 @@ export async function previewIncidentEscalation(input: {
     repeatsRemaining: resolved.repeatsRemaining,
     recipients,
     unreachable: [
-      ...plan.unreachableUserIds.map(userId => ({ userId, name: nameOf(userId) })),
+      // Only people no page can reach, each with why. Someone whose channels quiet hours hold back
+      // is a recipient (shown with deferred channels), not unreachable.
+      ...plan.unreachableUserIds
+        .filter(
+          userId =>
+            !plan.intents.some(intent => intent.userId === userId && intent.suppressedReason)
+        )
+        .map(userId => ({
+          userId,
+          name: nameOf(userId),
+          reason: plan.inAppUserIds.includes(userId)
+            ? 'No notification channel enabled; in-app only'
+            : 'Not an active user',
+        })),
       ...[...hidden].map(userId => ({
         userId,
         name: nameOf(userId),
