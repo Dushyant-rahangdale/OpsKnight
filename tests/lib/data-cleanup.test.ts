@@ -271,6 +271,16 @@ describe('USER legal holds and the audit trail', () => {
     expect(mockPrisma.$queryRaw).toHaveBeenCalled();
   });
 
+  it('refuses to delete when the cleanup lease cannot be read', async () => {
+    arrange([{ id: 'a', actorId: 'u-1', entityType: 'USER', entityId: 'u-1' }], [], []);
+    mockPrisma.$queryRaw.mockRejectedValueOnce(new Error('connection reset'));
+
+    await expect(performDataCleanup(false)).rejects.toThrow('connection reset');
+    expect(mockPrisma.auditLog.deleteMany).not.toHaveBeenCalled();
+    // The in-process guard is released, so the next run can proceed.
+    await expect(performDataCleanup(false)).resolves.toBeDefined();
+  });
+
   it('excludes held users from the candidate query and from the dry-run count', async () => {
     arrange([], ['u-held'], ['u-held']);
 

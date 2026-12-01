@@ -172,11 +172,9 @@ export async function performDataCleanup(
         );
       }
     } catch (lockErr) {
-      if (lockErr instanceof CleanupConflictError) {
-        isCleanupInProgress = false;
-        throw lockErr;
-      }
-      // Non-PostgreSQL environments (e.g. unit test mocks) safely fall back to in-process mutex
+      // Fail closed: without the lease another replica could be deleting concurrently.
+      isCleanupInProgress = false;
+      throw lockErr;
     }
   }
 
