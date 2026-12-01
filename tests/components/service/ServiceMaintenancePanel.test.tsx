@@ -49,6 +49,7 @@ const schedule: MaintenanceScheduleView = {
 
 const activeWindow: MaintenanceWindowView = {
   id: 'win-1',
+  revision: 4,
   title: 'Postgres upgrade',
   description: null,
   phase: 'ACTIVE',
@@ -86,6 +87,19 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('ServiceMaintenancePanel', () => {
+  it('extends with the revision it was shown, so a concurrent change is not overwritten', async () => {
+    renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Extend 1h' }));
+    await waitFor(() =>
+      expect(actions.updateMaintenanceWindowAction).toHaveBeenCalledWith(
+        'svc-a',
+        'win-1',
+        { endsAt: new Date('2030-01-01T03:00:00.000Z') },
+        4
+      )
+    );
+  });
+
   it('prefills the edit dialog from the schedule and saves every field', async () => {
     renderPanel();
     fireEvent.click(screen.getByRole('button', { name: 'Edit Weekly patching' }));

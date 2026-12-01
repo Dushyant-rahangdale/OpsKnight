@@ -46,6 +46,8 @@ import {
 
 export type MaintenanceWindowView = {
   id: string;
+  /** Sent back on edits so a change made meanwhile (another editor, an added service) is not overwritten. */
+  revision: number;
   title: string;
   description: string | null;
   phase: 'UPCOMING' | 'ACTIVE' | 'ENDED';
@@ -688,9 +690,12 @@ function WindowRow({
   const extend = () =>
     run(
       () =>
-        updateMaintenanceWindowAction(serviceId, window.id, {
-          endsAt: new Date(new Date(window.endsAt).getTime() + 60 * 60_000),
-        }),
+        updateMaintenanceWindowAction(
+          serviceId,
+          window.id,
+          { endsAt: new Date(new Date(window.endsAt).getTime() + 60 * 60_000) },
+          window.revision
+        ),
       'Maintenance extended by 1 hour'
     );
 
