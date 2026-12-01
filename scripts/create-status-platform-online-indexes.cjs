@@ -25,11 +25,18 @@ const indexes = [
    ON "Notification"("trafficClass", "tenantKey", "status", "nextAttemptAt", "createdAt")`,
   `CREATE INDEX CONCURRENTLY IF NOT EXISTS "StatusPageSubscription_statusPageId_state_idx"
    ON "StatusPageSubscription"("statusPageId", "state")`,
+  // Declared in schema.prisma since #377 but never migrated: the intelligence repair watermark and
+  // the per-service automation mining walk Incident by updatedAt, and scanned the whole table.
+  `CREATE INDEX CONCURRENTLY IF NOT EXISTS "idx_incident_updated_at" ON "Incident"("updatedAt")`,
+  `CREATE INDEX CONCURRENTLY IF NOT EXISTS "idx_incident_service_updated_at"
+   ON "Incident"("serviceId", "updatedAt")`,
 ];
 
 const requiredIndexNames = [
   'idx_notification_tenant_fair_delivery',
   'StatusPageSubscription_statusPageId_state_idx',
+  'idx_incident_updated_at',
+  'idx_incident_service_updated_at',
 ];
 
 async function assertRequiredIndexes() {
