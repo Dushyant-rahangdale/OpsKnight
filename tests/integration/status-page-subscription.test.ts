@@ -89,10 +89,13 @@ describeIfRealDB('Status Page Subscription Integration', () => {
 
     it('should resubscribe an unsubscribed user', async () => {
       const sp = await createTestStatusPage();
+      const firstSubscribedAt = new Date('2024-01-01T00:00:00.000Z');
       const sub = await createTestStatusPageSubscription(sp.id, 'user@example.com', {
         unsubscribedAt: new Date(),
         verified: true,
         state: 'UNSUBSCRIBED',
+        subscribedAt: firstSubscribedAt,
+        preferences: { selectedServiceIds: [], _pendingPreferences: { selectedServiceIds: ['x'] } },
       });
 
       const req = new Request('http://localhost/api/status-page/subscribe', {
@@ -110,6 +113,9 @@ describeIfRealDB('Status Page Subscription Integration', () => {
       expect(updatedSub?.verified).toBe(false);
       expect(updatedSub?.state).toBe('PENDING');
       expect(updatedSub?.suppressionReason).toBeNull();
+      // A re-subscription starts over: its own date and no stale pending change.
+      expect(updatedSub!.subscribedAt.getTime()).toBeGreaterThan(firstSubscribedAt.getTime());
+      expect(updatedSub?.preferences).toEqual({ selectedServiceIds: [] });
     });
 
     it.each(['COMPLAINED', 'SUPPRESSED', 'BOUNCED'] as const)(

@@ -176,8 +176,8 @@ export async function subscribeStatusPageRequest(req: NextRequest) {
       preferences: normalizedPreferences,
       serviceIds: normalizedServiceIds,
     } = selection;
-    const syncSubscriptionServices = (subscriptionId: string) =>
-      syncSubscriptionSelection(subscriptionId, selection);
+    const syncSubscriptionServices = (subscriptionId: string, tx: Prisma.TransactionClient) =>
+      syncSubscriptionSelection(subscriptionId, selection, tx);
 
     const token = randomBytes(32).toString('hex');
     const verificationToken = randomBytes(32).toString('hex');
@@ -254,56 +254,77 @@ export async function subscribeStatusPageRequest(req: NextRequest) {
         return subscriptionAccepted();
       }
 
+      // Each row write commits together with its service picks: an empty join table means
+      // 'all services', so the two must never disagree.
       if (!isActivePendingChange && action === 'REACTIVATE') {
-        const reactivated = await prisma.statusPageSubscription.updateMany({
-          where: { id: existing.id, state: 'UNSUBSCRIBED' },
-          data: {
-            unsubscribedAt: null,
-            state: 'PENDING',
-            suppressionReason: null,
-            token: hashSubscriptionToken(token),
-            verificationToken: hashSubscriptionToken(verificationToken),
-            verificationTokenExpiresAt: verificationExpiresAt,
-            verified: false,
-            timezone: subscriberTimezone,
-            ...(preferencesProvided ? { preferences: normalizedPreferences ?? Prisma.DbNull } : {}),
-          },
+        const reactivated = await prisma.$transaction(async tx => {
+          const result = await tx.statusPageSubscription.updateMany({
+            where: { id: existing.id, state: 'UNSUBSCRIBED' },
+            data: {
+              unsubscribedAt: null,
+              // A re-subscription starts over: its own date, and no change left pending from
+              // the earlier subscription.
+              subscribedAt: new Date(),
+              state: 'PENDING',
+              suppressionReason: null,
+              token: hashSubscriptionToken(token),
+              verificationToken: hashSubscriptionToken(verificationToken),
+              verificationTokenExpiresAt: verificationExpiresAt,
+              verified: false,
+              timezone: subscriberTimezone,
+              preferences: preferencesProvided
+                ? (normalizedPreferences ?? Prisma.DbNull)
+                : (withoutPendingChange(existing.preferences) ?? Prisma.DbNull),
+            },
+          });
+          if (result.count > 0 && preferencesProvided)
+            await syncSubscriptionServices(existing.id, tx);
+          return result;
         });
 
         // A provider callback may have applied a stronger suppression after the
         // initial read. Preserve that state and avoid queueing verification.
         if (reactivated.count === 0) return subscriptionAccepted();
-        if (preferencesProvided) await syncSubscriptionServices(existing.id);
       } else if (!isActivePendingChange) {
-        const refreshed = await prisma.statusPageSubscription.updateMany({
-          where: { id: existing.id, state: 'PENDING' },
-          data: {
-            token: hashSubscriptionToken(token),
-            verificationToken: hashSubscriptionToken(verificationToken),
-            verificationTokenExpiresAt: verificationExpiresAt,
-            timezone: subscriberTimezone,
-            ...(preferencesProvided ? { preferences: normalizedPreferences ?? Prisma.DbNull } : {}),
-          },
+        const refreshed = await prisma.$transaction(async tx => {
+          const result = await tx.statusPageSubscription.updateMany({
+            where: { id: existing.id, state: 'PENDING' },
+            data: {
+              token: hashSubscriptionToken(token),
+              verificationToken: hashSubscriptionToken(verificationToken),
+              verificationTokenExpiresAt: verificationExpiresAt,
+              timezone: subscriberTimezone,
+              ...(preferencesProvided
+                ? { preferences: normalizedPreferences ?? Prisma.DbNull }
+                : {}),
+            },
+          });
+          if (result.count > 0 && preferencesProvided)
+            await syncSubscriptionServices(existing.id, tx);
+          return result;
         });
         if (refreshed.count === 0) return subscriptionAccepted();
-        if (preferencesProvided) await syncSubscriptionServices(existing.id);
       }
     } else {
-      let created: { id: string };
       try {
-        created = await prisma.statusPageSubscription.create({
-          data: {
-            statusPageId,
-            email: normalizedEmail,
-            token: hashSubscriptionToken(token),
-            verificationToken: hashSubscriptionToken(verificationToken),
-            verificationTokenExpiresAt: verificationExpiresAt,
-            verified: false,
-            state: 'PENDING',
-            timezone: subscriberTimezone,
-            ...(preferencesProvided ? { preferences: normalizedPreferences ?? Prisma.DbNull } : {}),
-          },
-          select: { id: true },
+        await prisma.$transaction(async tx => {
+          const created = await tx.statusPageSubscription.create({
+            data: {
+              statusPageId,
+              email: normalizedEmail,
+              token: hashSubscriptionToken(token),
+              verificationToken: hashSubscriptionToken(verificationToken),
+              verificationTokenExpiresAt: verificationExpiresAt,
+              verified: false,
+              state: 'PENDING',
+              timezone: subscriberTimezone,
+              ...(preferencesProvided
+                ? { preferences: normalizedPreferences ?? Prisma.DbNull }
+                : {}),
+            },
+            select: { id: true },
+          });
+          if (preferencesProvided) await syncSubscriptionServices(created.id, tx);
         });
       } catch (error) {
         // A concurrent first subscribe for this address won the race and sends the verification
@@ -313,7 +334,6 @@ export async function subscribeStatusPageRequest(req: NextRequest) {
         }
         throw error;
       }
-      if (preferencesProvided) await syncSubscriptionServices(created.id);
       // The row exists; past the mail limits the address simply does not get a mail now.
       if (!(await verificationMailAllowed(statusPageId, normalizedEmail))) {
         return subscriptionAccepted();
@@ -525,13 +545,29 @@ export async function resolveSubscriptionSelection(
   };
 }
 
+/** The stored preferences without a change that was waiting for confirmation. */
+function withoutPendingChange(value: Prisma.JsonValue | null): Prisma.InputJsonValue | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return (value ?? null) as Prisma.InputJsonValue | null;
+  }
+  const {
+    _pendingPreferences: _droppedPreferences,
+    _pendingServiceIds: _droppedServiceIds,
+    ...rest
+  } = value as Record<string, unknown>;
+  return rest as Prisma.InputJsonValue;
+}
+
 /** Replaces a subscription's service picks with `selection` (no-op when none was provided). */
 export async function syncSubscriptionSelection(
   subscriptionId: string,
-  selection: SubscriptionSelection
+  selection: SubscriptionSelection,
+  outerTx?: Prisma.TransactionClient
 ) {
   if (!selection.provided) return;
-  await prisma.$transaction(async tx => {
+  const run = (fn: (tx: Prisma.TransactionClient) => Promise<void>) =>
+    outerTx ? fn(outerTx) : prisma.$transaction(fn);
+  await run(async tx => {
     await tx.statusPageSubscriptionService.deleteMany({ where: { subscriptionId } });
     await tx.statusPageSubscriptionBusinessService.deleteMany({ where: { subscriptionId } });
     if (selection.serviceIds?.length) {
