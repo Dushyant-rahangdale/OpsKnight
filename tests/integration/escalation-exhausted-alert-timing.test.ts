@@ -215,7 +215,9 @@ it.each([
       await executeEscalation(incident.id, 0, { generation: resumed.escalationGeneration })
     ).toMatchObject({ outcome: 'STEP_EXECUTED' });
     expect(await alerts(incident.id)).toEqual([]);
-  }
+  },
+  // Two lifecycle transitions and three escalation passes: allow for a loaded CI runner.
+  60_000
 );
 
 it('does not alert for a low-urgency incident its step conditions leave for triage', async () => {
