@@ -266,8 +266,24 @@ describe('incident_escalate', () => {
     expect(data(read)).toHaveProperty('sla');
   });
 
-  it('does not escalate an incident that no longer needs a responder', async () => {
+  it('withdraws acknowledgement and pages the next responder', async () => {
     const id = await incident('ACKNOWLEDGED');
+    const result = await call(admin.bearer, 'incident_escalate', {
+      path: { id },
+      idempotencyKey: key(),
+    });
+    expect(result.isError, JSON.stringify(result)).not.toBe(true);
+    expect(data(result)).toMatchObject({
+      requested: true,
+      escalated: true,
+      unacknowledged: true,
+      paged: { targetType: 'USER', targetName: 'Second responder', targetCount: 1 },
+    });
+    expect(await statusOf(id)).toBe('OPEN');
+  });
+
+  it('leaves a snoozed incident alone', async () => {
+    const id = await incident('SNOOZED');
     const result = await call(admin.bearer, 'incident_escalate', {
       path: { id },
       idempotencyKey: key(),
@@ -276,7 +292,7 @@ describe('incident_escalate', () => {
     // Null members are compacted away on the wire; nothing was paged.
     expect(data(result)).toMatchObject({ requested: false, reason: 'INCIDENT_NOT_ESCALATABLE' });
     expect(data(result)).not.toHaveProperty('paged');
-    expect(await statusOf(id)).toBe('ACKNOWLEDGED');
+    expect(await statusOf(id)).toBe('SNOOZED');
   });
 
   it('reports a missing incident as unavailable', async () => {
