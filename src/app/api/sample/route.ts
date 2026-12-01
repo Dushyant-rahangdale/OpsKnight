@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { authenticateApiKey } from '@/lib/api-auth';
 import { jsonOk } from '@/lib/api-response';
 import { getClientIp } from '@/lib/client-ip';
@@ -23,9 +23,10 @@ async function authenticateWithBudget(req: NextRequest) {
   const clientIp = getClientIp(req);
   if (detectAuthMethod(req) !== 'None' && (await isFailedAuthAdmissionBlocked(clientIp))) {
     return {
-      throttled: NextResponse.json(
+      throttled: jsonOk(
         { status: 'throttled', authenticated: false, message: 'Too many failed attempts.' },
-        { status: 429, headers: { 'Retry-After': '60' } }
+        429,
+        { 'Retry-After': '60' }
       ),
     };
   }
