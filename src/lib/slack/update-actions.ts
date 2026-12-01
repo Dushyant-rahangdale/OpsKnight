@@ -281,6 +281,7 @@ async function loadIncidentForWorkspace(incidentId: string, teamId: string, ente
     where: { id: incidentId },
     select: {
       id: true,
+      serviceId: true,
       title: true,
       description: true,
       priority: true,
@@ -298,7 +299,12 @@ async function loadIncidentForWorkspace(incidentId: string, teamId: string, ente
     incident.service.slackWorkspaceId;
   // An Enterprise Grid org-wide install is stored under the enterprise id, so match through it too.
   const { slackWorkspaceMatches } = await import('@/lib/slack/workspace-match');
-  return (await slackWorkspaceMatches({ teamId, enterpriseId, incidentWorkspaceId: workspace }))
+  return (await slackWorkspaceMatches({
+    teamId,
+    enterpriseId,
+    incidentWorkspaceId: workspace,
+    serviceId: incident.serviceId,
+  }))
     ? incident
     : null;
 }

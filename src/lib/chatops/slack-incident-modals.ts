@@ -283,6 +283,7 @@ export async function handleIncidentModalSubmission(payload: IncidentModalSubmis
     const incident = await prisma.incident.findUnique({
       where: { id: payload.incidentId },
       select: {
+        serviceId: true,
         slackWorkspaceId: true,
         service: {
           select: { slackWorkspaceId: true, slackIntegration: { select: { workspaceId: true } } },
@@ -298,6 +299,7 @@ export async function handleIncidentModalSubmission(payload: IncidentModalSubmis
       teamId: payload.team_id,
       enterpriseId: payload.enterprise_id || null,
       incidentWorkspaceId: incidentWorkspace,
+      serviceId: incident?.serviceId,
     });
     if (!incident || !inWorkspace) {
       return ephemeralReply('⚠️ Incident not found.');
