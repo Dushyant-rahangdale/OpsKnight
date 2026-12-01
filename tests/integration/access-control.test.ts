@@ -323,6 +323,23 @@ describe('organization role requests', () => {
     ).toBe(1);
   });
 
+  it('ends every expired grant in one sweep, even past the first page of 200', async () => {
+    const user = await createTestUser({ role: 'USER' });
+    const past = Date.now() - 3600_000;
+    await db.accessGrant.createMany({
+      data: Array.from({ length: 201 }, (_, i) => ({
+        userId: user.id,
+        source: 'ADMIN' as const,
+        role: 'RESPONDER' as const,
+        reason: 'Cover',
+        expiresAt: new Date(past + i),
+      })),
+    });
+
+    expect(await processEndedAccessGrants()).toEqual({ processed: 201, failed: 0 });
+    expect(await db.accessGrant.count({ where: { endProcessedAt: null } })).toBe(0);
+  });
+
   it('refuses role requests for identity-provider managed roles', async () => {
     const user = await createTestUser({ roleSource: 'OIDC' });
     await expect(

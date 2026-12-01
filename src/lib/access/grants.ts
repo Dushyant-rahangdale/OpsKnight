@@ -288,67 +288,75 @@ export async function activateBreakGlass(input: {
  * time. Team grants do, because they are real TeamMember rows that only this sweep removes.
  */
 export async function processEndedAccessGrants(now: Date = new Date(), onlyGrantId?: string) {
-  const ended = await prisma.accessGrant.findMany({
-    where: {
-      endProcessedAt: null,
-      OR: [{ expiresAt: { lte: now } }, { revokedAt: { not: null } }],
-      ...(onlyGrantId ? { id: onlyGrantId } : {}),
-    },
-    take: 200,
-    orderBy: { expiresAt: 'asc' },
-  });
   let processed = 0;
-  for (const grant of ended) {
-    try {
-      await prisma.$transaction(async tx => {
-        let revertNote: string | null = null;
-        if (grant.teamId && grant.teamRole) {
-          revertNote = await revertTeamGrant(tx, grant);
-        }
-        await tx.accessGrant.update({
-          where: { id: grant.id },
-          data: { endProcessedAt: now },
-        });
-        await logAudit(
-          {
-            action: grant.revokedAt ? 'access.grant.ended.revoked' : 'access.grant.ended.expired',
-            entityType: 'ACCESS_GRANT',
-            entityId: grant.id,
-            details: {
-              userId: grant.userId,
-              role: grant.role,
-              teamId: grant.teamId,
-              teamRole: grant.teamRole,
-              ...(revertNote ? { note: revertNote } : {}),
+  const failedIds: string[] = [];
+  // Page past rows that keep failing, so a few poison grants cannot starve every later one.
+  for (;;) {
+    const ended = await prisma.accessGrant.findMany({
+      where: {
+        endProcessedAt: null,
+        OR: [{ expiresAt: { lte: now } }, { revokedAt: { not: null } }],
+        ...(onlyGrantId ? { id: onlyGrantId } : {}),
+        // Ended rows leave this set; rows that failed this run are skipped until the next sweep.
+        ...(failedIds.length ? { NOT: { id: { in: failedIds } } } : {}),
+      },
+      take: 200,
+      orderBy: { expiresAt: 'asc' },
+    });
+    for (const grant of ended) {
+      try {
+        await prisma.$transaction(async tx => {
+          let revertNote: string | null = null;
+          if (grant.teamId && grant.teamRole) {
+            revertNote = await revertTeamGrant(tx, grant);
+          }
+          await tx.accessGrant.update({
+            where: { id: grant.id },
+            data: { endProcessedAt: now },
+          });
+          await logAudit(
+            {
+              action: grant.revokedAt ? 'access.grant.ended.revoked' : 'access.grant.ended.expired',
+              entityType: 'ACCESS_GRANT',
+              entityId: grant.id,
+              details: {
+                userId: grant.userId,
+                role: grant.role,
+                teamId: grant.teamId,
+                teamRole: grant.teamRole,
+                ...(revertNote ? { note: revertNote } : {}),
+              },
             },
-          },
-          tx
-        );
-        await createInAppNotifications(
-          {
-            userIds: [grant.userId],
-            type: 'SECURITY',
-            title: 'Temporary access ended',
-            message: grant.role
-              ? `Your temporary ${roleLabel(grant.role as AppRole)} access has ended.`
-              : 'Your temporary team access has ended.',
-            entityType: 'ACCESS_GRANT_ENDED',
-            entityId: grant.id,
-            dedupeKey: `access-grant-ended:${grant.id}`,
-          },
-          tx
-        );
-      });
-      invalidateSessionSecurityProjection(grant.userId);
-      processed += 1;
-    } catch (error) {
-      logger.warn('[Access] Could not finish ending an access grant', {
-        grantId: grant.id,
-        error,
-      });
+            tx
+          );
+          await createInAppNotifications(
+            {
+              userIds: [grant.userId],
+              type: 'SECURITY',
+              title: 'Temporary access ended',
+              message: grant.role
+                ? `Your temporary ${roleLabel(grant.role as AppRole)} access has ended.`
+                : 'Your temporary team access has ended.',
+              entityType: 'ACCESS_GRANT_ENDED',
+              entityId: grant.id,
+              dedupeKey: `access-grant-ended:${grant.id}`,
+            },
+            tx
+          );
+        });
+        invalidateSessionSecurityProjection(grant.userId);
+        processed += 1;
+      } catch (error) {
+        failedIds.push(grant.id);
+        logger.error('[Access] Could not finish ending an access grant', {
+          grantId: grant.id,
+          error,
+        });
+      }
     }
+    if (ended.length < 200) break;
   }
-  return { processed };
+  return { processed, failed: failedIds.length };
 }
 
 async function revertTeamGrant(
