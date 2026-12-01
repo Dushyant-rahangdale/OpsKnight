@@ -56,7 +56,10 @@ describe('IncidentInspector', () => {
   it('names the real reason escalation halted for a resolved incident', () => {
     render(
       <IncidentInspector
-        incident={{ ...mockIncident, status: 'RESOLVED', escalationLevel: null }}
+        // A realtime update can resolve the incident while the inspector is still open.
+        incident={
+          { ...mockIncident, status: 'RESOLVED', escalationLevel: null } as unknown as LiveIncident
+        }
         now={Date.now()}
         currentUserId="usr-1"
         canAcknowledge={true}

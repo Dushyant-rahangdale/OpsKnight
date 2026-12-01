@@ -2988,7 +2988,7 @@
     "risk": "R2",
     "reason": "Reviewed configuration read: read-only generic dispatch behind the administrator sensitive-reads opt-in, native authorization and recursive redaction.",
     "tool": null,
-    "routeSha256": "347414c20799c637be9a03fd7877d8765f474ca74c29bbfd402ddbe76d7eb567",
+    "routeSha256": "e384b515c95cdb6c041103ffa5b7c70ea6fad6238c9b689adde774818c34bc01",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/integration/mcp-sensitive-reads.test.ts",
     "contractSha256": "dc5297549b1c342ff13756e72db4b160d5c301ecfe4ede1275c5436ac24d2928",
@@ -3082,10 +3082,10 @@
     "risk": "R2",
     "reason": "Not exposed: exports are bound to an API-key row (ReportExport.apiKeyId, NOT NULL foreign key) and MCP principals have none, so an approved export could never be produced or downloaded. Opening report exports needs a non-additive schema change (nullable ReportExport.apiKeyId plus a grant owner). Safe equivalent: queryReportMetrics and getReportMetrics, bounded side-effect-free reads.",
     "tool": null,
-    "routeSha256": "b8ea31b064a3a60b10f397683c85d81f65257ec0b48bb9333f323c65d1555781",
+    "routeSha256": "5e35e38c3c01588135cd82f3ea142a5b0d05771e7e627fa75a023360b99587cb",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "pending final-SHA parity certification",
-    "contractSha256": "da75ec7ae26895bb894926692d5fb6095f32f18f3c31f93ba4a21aec6d21f7b7",
+    "contractSha256": "9bf44cf66d66f1966a5582dc94fc4c54ed27fdd44e1bd0fbc7a2aec10851424d",
     "actions": ["incident.read", "report.read"]
   },
   "getReportExport": {

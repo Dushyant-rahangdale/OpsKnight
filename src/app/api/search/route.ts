@@ -81,6 +81,7 @@ type UserSearchResult = {
   name?: string | null;
   email?: string | null;
   role?: string | null;
+  status?: string | null;
   avatarUrl?: string | null;
 };
 
