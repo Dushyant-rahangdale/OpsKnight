@@ -229,9 +229,24 @@ suite('SCIM PostgreSQL lifecycle certification', () => {
     });
     const page = await scimConnectionPageAction({ query: prefix, page: 5 });
     expect(page).toMatchObject({ total: 101, rows: [{ id: `${prefix}-100` }] });
+    const connectorId = `${prefix}-100`;
+    // A live identity counts as managed; an offboarded tombstone does not.
+    const [live, gone] = await Promise.all(
+      ['live', 'gone'].map(name =>
+        prisma.user.create({ data: { name, email: `${prefix}-${name}@example.test` } })
+      )
+    );
+    await prisma.scimIdentity.createMany({
+      data: [
+        { connectorId, externalId: `${prefix}-live`, userId: live.id },
+        { connectorId, externalId: `${prefix}-gone`, userId: gone.id, deletedAt: new Date() },
+      ],
+    });
     const selected = await scimOverviewAction({ selectedId: `${prefix}-100` });
     expect(Array.isArray(selected) && selected.some(row => row.id === `${prefix}-100`)).toBe(true);
-    const connectorId = `${prefix}-100`;
+    expect(
+      Array.isArray(selected) && selected.find(row => row.id === connectorId)?._count.identities
+    ).toBe(1);
     await prisma.scimCredential.createMany({
       data: Array.from({ length: 26 }, (_, index) => ({
         id: `${prefix}-key-${index}`,
@@ -398,9 +413,9 @@ suite('SCIM PostgreSQL lifecycle certification', () => {
         )
       ).status
     ).toBe(200);
-    expect(
-      (await prisma.user.findUniqueOrThrow({ where: { id: created.id } })).avatarUrl
-    ).toMatch(DEFAULT_AVATAR);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: created.id } })).avatarUrl).toMatch(
+      DEFAULT_AVATAR
+    );
     const photo = 'https://example.test/explicit-avatar.png';
     expect(
       (

@@ -72,7 +72,8 @@ export async function scimOverviewAction(input?: unknown) {
       orderBy: { createdAt: 'asc' },
       take: 100,
       include: {
-        _count: { select: { identities: true, groups: true } },
+        // Offboarded identities stay as tombstones (deletedAt set); they are not managed any more.
+        _count: { select: { identities: { where: { deletedAt: null } }, groups: true } },
         credentials: {
           select: {
             id: true,
