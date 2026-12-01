@@ -1,6 +1,6 @@
 import { promisify } from 'node:util';
-import { RunbookAgentRequestError } from './errors';
 import { gunzip, gzip } from 'node:zlib';
+import { RunbookAgentRequestError } from './agent-errors';
 import { MAX_DECODED_OUTPUT_BYTES, boundOutput } from '../../../agent/src/output-limits';
 import { sanitizeOutputText } from '../../../agent/src/output-safety';
 const unpack = promisify(gunzip);
