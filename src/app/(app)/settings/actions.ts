@@ -15,7 +15,7 @@ import { adminOnlyScopes, disallowedScopesForRole } from '@/lib/api-scope-regist
 import { validatePasswordStrength } from '@/lib/passwords';
 import { getPushConfig } from '@/lib/notification-providers';
 import { logger } from '@/lib/logger';
-import { actionErrorMessage } from '@/lib/errors';
+import { AppError, actionErrorMessage } from '@/lib/errors';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { getDefaultAvatar } from '@/lib/avatar';
 import { logAudit } from '@/lib/audit';
@@ -32,7 +32,6 @@ import { invalidateV2AuthCache } from '@/lib/api-v2/auth';
 import { updateNotificationPreferences as updateSharedNotificationPreferences } from '@/lib/notifications/preferences';
 import { updateNotificationRules } from '@/lib/notifications/rules';
 import { updateIncidentSubscriptions } from '@/lib/notifications/subscriptions';
-import { AppError } from '@/lib/errors';
 import { resetUserNotificationEndpoint } from '@/lib/user-notification-endpoints';
 
 const passwordChangeSchema = z.object({
