@@ -44,6 +44,8 @@ export default function NotificationPreferencesForm({
   const [whatsappChecked, setWhatsappChecked] = useState(whatsappEnabled);
   const [slackChecked, setSlackChecked] = useState(slackEnabled);
   const [phone, setPhone] = useState(initialPhoneNumber || '');
+  // Typing edits a draft; autosave sees the number only on blur, so half-typed numbers are not saved.
+  const [phoneDraft, setPhoneDraft] = useState(phone);
   const [testingChannel, setTestingChannel] = useState<string | null>(null);
 
   const handleAutoSave = useCallback(
@@ -104,7 +106,8 @@ export default function NotificationPreferencesForm({
     enabled: true,
   });
 
-  const testBlocked = hasPendingChanges || isSaving || saveStatus === 'error';
+  const testBlocked =
+    hasPendingChanges || isSaving || saveStatus === 'error' || phoneDraft.trim() !== phone;
 
   const handleSendTest = async (channel: 'EMAIL' | 'SMS' | 'VOICE' | 'WHATSAPP' | 'PUSH') => {
     if (testBlocked) {
@@ -139,8 +142,9 @@ export default function NotificationPreferencesForm({
         aria-describedby={settingsRowDescribedBy('notify-phone', { description: true })}
         type="tel"
         autoComplete="tel"
-        value={phone}
-        onChange={e => setPhone(e.target.value)}
+        value={phoneDraft}
+        onChange={e => setPhoneDraft(e.target.value)}
+        onBlur={() => setPhone(phoneDraft.trim())}
         placeholder="+1234567890"
         className="max-w-64"
       />
