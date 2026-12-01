@@ -240,6 +240,30 @@ describe('OIDC discovery provider matrix', () => {
     );
   });
 
+  it('does not hand a new issuer the in-flight metadata fetch of the previous one', async () => {
+    safeOutboundFetchMock.mockImplementation(async (url: string) => {
+      const issuer = new URL(url).origin;
+      return {
+        ok: true,
+        status: 200,
+        json: vi.fn().mockResolvedValue(
+          url.endsWith('/jwks')
+            ? { keys: [{ kid: 'key-1', kty: 'RSA', use: 'sig', n: 'modulus', e: 'AQAB' }] }
+            : makeMetadata(issuer)
+        ),
+        headers: { get: vi.fn().mockReturnValue(null) },
+      } as unknown as Response;
+    });
+
+    const [oldIssuer, newIssuer] = await Promise.all([
+      getValidatedOidcRuntimeMetadata('https://old-idp.example.com'),
+      getValidatedOidcRuntimeMetadata('https://new-idp.example.com'),
+    ]);
+
+    expect(oldIssuer.metadata?.tokenEndpoint).toBe('https://old-idp.example.com/token');
+    expect(newIssuer.metadata?.tokenEndpoint).toBe('https://new-idp.example.com/token');
+  });
+
   it('pins validated runtime metadata without refetching it for every session', async () => {
     setupValidFetch(200, makeMetadata('https://identity.example.com'));
 

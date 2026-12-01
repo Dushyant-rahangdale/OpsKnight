@@ -559,7 +559,8 @@ type CachedMetadata = {
 };
 
 let runtimeMetadataCache: CachedMetadata | undefined;
-let revalidationInFlight: Promise<OidcValidationResult> | undefined;
+// Keyed by issuer: right after an issuer switch, a caller must not join the old issuer's fetch.
+let revalidationInFlight: { key: string; promise: Promise<OidcValidationResult> } | undefined;
 let negativeMetadataCache:
   { key: string; result: OidcValidationResult; expiresAt: number } | undefined;
 
@@ -605,41 +606,49 @@ export async function getValidatedOidcRuntimeMetadata(
     // Trigger asynchronous background revalidation if backoff has elapsed
     if (!revalidationInFlight && now >= nextRetry) {
       const currentCache = runtimeMetadataCache;
-      revalidationInFlight = (async () => {
-        try {
-          const freshResult = await validateOidcConnection(normalizedIssuer, options);
-          if (freshResult.isValid && freshResult.metadata) {
-            runtimeMetadataCache = {
-              key: cacheKey,
-              result: freshResult,
-              expiresAt: Date.now() + RUNTIME_METADATA_TTL_MS,
-              staleUntil: Date.now() + STALE_METADATA_MAX_MS,
-            };
-            negativeMetadataCache = undefined;
-            return freshResult;
-          } else {
+      const flight = {
+        key: cacheKey,
+        promise: (async () => {
+          try {
+            const freshResult = await validateOidcConnection(normalizedIssuer, options);
+            if (
+              freshResult.isValid &&
+              freshResult.metadata &&
+              runtimeMetadataCache === currentCache
+            ) {
+              runtimeMetadataCache = {
+                key: cacheKey,
+                result: freshResult,
+                expiresAt: Date.now() + RUNTIME_METADATA_TTL_MS,
+                staleUntil: Date.now() + STALE_METADATA_MAX_MS,
+              };
+              negativeMetadataCache = undefined;
+              return freshResult;
+            } else {
+              currentCache.nextRetryAt = Date.now() + SWR_BACKOFF_MS;
+              logger.warn(
+                '[OIDC] Background revalidation failed; backing off and continuing with stale metadata',
+                {
+                  error: freshResult.error,
+                }
+              );
+              return staleResult;
+            }
+          } catch (error) {
             currentCache.nextRetryAt = Date.now() + SWR_BACKOFF_MS;
             logger.warn(
-              '[OIDC] Background revalidation failed; backing off and continuing with stale metadata',
+              '[OIDC] Background revalidation threw; backing off and continuing with stale metadata',
               {
-                error: freshResult.error,
+                error: error instanceof Error ? error.message : 'Unknown error',
               }
             );
             return staleResult;
+          } finally {
+            if (revalidationInFlight === flight) revalidationInFlight = undefined;
           }
-        } catch (error) {
-          currentCache.nextRetryAt = Date.now() + SWR_BACKOFF_MS;
-          logger.warn(
-            '[OIDC] Background revalidation threw; backing off and continuing with stale metadata',
-            {
-              error: error instanceof Error ? error.message : 'Unknown error',
-            }
-          );
-          return staleResult;
-        } finally {
-          revalidationInFlight = undefined;
-        }
-      })();
+        })(),
+      };
+      revalidationInFlight = flight;
     }
 
     return staleResult;
@@ -651,47 +660,51 @@ export async function getValidatedOidcRuntimeMetadata(
   }
 
   // 4. Cold start or fully expired: synchronous single-flight fetch
-  if (revalidationInFlight) {
-    return revalidationInFlight;
+  if (revalidationInFlight?.key === cacheKey) {
+    return revalidationInFlight.promise;
   }
 
-  revalidationInFlight = (async () => {
-    try {
-      const result = await validateOidcConnection(normalizedIssuer, options);
-      if (result.isValid && result.metadata) {
-        runtimeMetadataCache = {
+  const flight = {
+    key: cacheKey,
+    promise: (async () => {
+      try {
+        const result = await validateOidcConnection(normalizedIssuer, options);
+        if (result.isValid && result.metadata) {
+          runtimeMetadataCache = {
+            key: cacheKey,
+            result,
+            expiresAt: Date.now() + RUNTIME_METADATA_TTL_MS,
+            staleUntil: Date.now() + STALE_METADATA_MAX_MS,
+          };
+          negativeMetadataCache = undefined;
+          return result;
+        }
+
+        negativeMetadataCache = {
           key: cacheKey,
           result,
-          expiresAt: Date.now() + RUNTIME_METADATA_TTL_MS,
-          staleUntil: Date.now() + STALE_METADATA_MAX_MS,
+          expiresAt: Date.now() + NEGATIVE_CACHE_TTL_MS,
         };
-        negativeMetadataCache = undefined;
         return result;
+      } catch (error) {
+        const failResult: OidcValidationResult = {
+          isValid: false,
+          error:
+            error instanceof Error ? error.message : 'Validation failed due to unexpected error',
+        };
+        negativeMetadataCache = {
+          key: cacheKey,
+          result: failResult,
+          expiresAt: Date.now() + NEGATIVE_CACHE_TTL_MS,
+        };
+        return failResult;
+      } finally {
+        if (revalidationInFlight === flight) revalidationInFlight = undefined;
       }
-
-      negativeMetadataCache = {
-        key: cacheKey,
-        result,
-        expiresAt: Date.now() + NEGATIVE_CACHE_TTL_MS,
-      };
-      return result;
-    } catch (error) {
-      const failResult: OidcValidationResult = {
-        isValid: false,
-        error: error instanceof Error ? error.message : 'Validation failed due to unexpected error',
-      };
-      negativeMetadataCache = {
-        key: cacheKey,
-        result: failResult,
-        expiresAt: Date.now() + NEGATIVE_CACHE_TTL_MS,
-      };
-      return failResult;
-    } finally {
-      revalidationInFlight = undefined;
-    }
-  })();
-
-  return revalidationInFlight;
+    })(),
+  };
+  revalidationInFlight = flight;
+  return flight.promise;
 }
 
 export function resetOidcRuntimeMetadataCache() {
