@@ -9,14 +9,24 @@ const m = vi.hoisted(() => ({
   renewUserInvitation: vi.fn(),
   checkRateLimit: vi.fn(),
   targetRole: { value: 'RESPONDER' },
-  invitation: { value: { linkingApprovalRevision: null as string | null, revision: 3 } as Record<string, unknown> },
+  invitation: {
+    value: { linkingApprovalRevision: null as string | null, revision: 3 } as Record<
+      string,
+      unknown
+    >,
+  },
 }));
 
 vi.mock('@/lib/prisma', () => ({
   default: {
     $transaction: vi.fn(async (fn: (tx: unknown) => unknown) =>
       fn({
-        user: { findUniqueOrThrow: async () => ({ email: 'target@example.com', role: m.targetRole.value }) },
+        user: {
+          findUniqueOrThrow: async () => ({
+            email: 'target@example.com',
+            role: m.targetRole.value,
+          }),
+        },
       })
     ),
   },
@@ -32,7 +42,9 @@ vi.mock('@/lib/rbac', () => ({
   assertPermanentAdminForAdminTargets: m.assertPermanentAdminForAdminTargets,
   getCurrentUser: vi.fn(),
 }));
-vi.mock('@/lib/access/step-up', () => ({ assertRecentAuthentication: m.assertRecentAuthentication }));
+vi.mock('@/lib/access/step-up', () => ({
+  assertRecentAuthentication: m.assertRecentAuthentication,
+}));
 vi.mock('@/lib/auth-control/actor', () => ({
   getControlActor: async () => ({ kind: 'admin', id: 'admin-1' }),
   lockControlActor: vi.fn(),
@@ -40,10 +52,19 @@ vi.mock('@/lib/auth-control/actor', () => ({
 vi.mock('@/lib/users/invitations', () => ({
   issueUserInvitation: m.issueUserInvitation,
   renewUserInvitation: m.renewUserInvitation,
-  prepareUserInvitation: async () => ({ emailProviders: [], appUrl: 'https://opsknight.example.com' }),
+  prepareUserInvitation: async () => ({
+    emailProviders: [],
+    appUrl: 'https://opsknight.example.com',
+  }),
 }));
-vi.mock('@/lib/users/invitation-policy', () => ({
-  readInvitationPolicy: async () => ({ mode: 'PASSWORD', policyVersion: 1, oidcConfigVersion: null }),
+vi.mock('@/lib/users/invitation-policy', async importOriginal => ({
+  invitationCreateInput: (await importOriginal<typeof import('@/lib/users/invitation-policy')>())
+    .invitationCreateInput,
+  readInvitationPolicy: async () => ({
+    mode: 'PASSWORD',
+    policyVersion: 1,
+    oidcConfigVersion: null,
+  }),
   readUserInvitation: async () => m.invitation.value,
 }));
 vi.mock('@/lib/users/administration', () => ({ administerUser: vi.fn() }));
@@ -90,6 +111,17 @@ describe('inviting or re-inviting an administrator in the console needs an assig
 
     const refusedResult: UserFormState = await addUser({}, newUser('ADMIN'));
     expect(refusedResult).toEqual({ error: staleSignIn.message });
+    expect(m.checkRateLimit).not.toHaveBeenCalled();
+    expect(m.issueUserInvitation).not.toHaveBeenCalled();
+  });
+
+  it('rejects a mistyped email before it uses up the invite rate limit', async () => {
+    const result = await addUser(
+      {},
+      form({ name: 'Person', email: 'not-an-email', role: 'RESPONDER' })
+    );
+
+    expect(result).toEqual({ error: 'Enter a name and a valid email address.' });
     expect(m.checkRateLimit).not.toHaveBeenCalled();
     expect(m.issueUserInvitation).not.toHaveBeenCalled();
   });

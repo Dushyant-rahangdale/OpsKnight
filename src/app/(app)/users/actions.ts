@@ -5,14 +5,22 @@ import {
   renewUserInvitation,
   prepareUserInvitation,
 } from '@/lib/users/invitations';
-import { readInvitationPolicy, readUserInvitation } from '@/lib/users/invitation-policy';
+import {
+  invitationCreateInput,
+  readInvitationPolicy,
+  readUserInvitation,
+} from '@/lib/users/invitation-policy';
 import { getControlActor, lockControlActor } from '@/lib/auth-control/actor';
 import { administerUser } from '@/lib/users/administration';
 import { setTeamMembership, teamMemberInput } from '@/lib/teams/administration';
 
 import prisma from '@/lib/prisma';
+import { getClientIp } from '@/lib/client-ip';
 import { z } from 'zod';
-import { previewRotationChange, type RotationImpact } from '@/lib/schedules/rotation-change-preview';
+import {
+  previewRotationChange,
+  type RotationImpact,
+} from '@/lib/schedules/rotation-change-preview';
 import { revalidatePath } from 'next/cache';
 import { logAudit } from '@/lib/audit';
 import {
@@ -187,17 +195,16 @@ export async function addUser(
       .toLowerCase();
     const role = formData.get('role');
     if (!isAssignableRole(role)) return { error: 'Select a valid user role.' };
+    // Validate before the rate limit so a typo does not use up the hourly invite budget.
+    if (!invitationCreateInput.pick({ name: true, email: true }).safeParse({ name, email }).success)
+      return { error: 'Enter a name and a valid email address.' };
     // Inviting an administrator grants ADMIN: same assigned-admin and recent sign-in rule as a role change.
     await assertPermanentAdminForAdminTargets(admin, [], role);
     await assertRoleChangeStepUp(admin, role);
     const { headers } = await import('next/headers');
     const headerList = await headers();
     const { checkRateLimit } = await import('@/lib/password-reset');
-    await checkRateLimit(
-      email,
-      headerList.get('x-forwarded-for') || headerList.get('x-real-ip') || 'unknown',
-      'user.invited'
-    );
+    await checkRateLimit(email, getClientIp(headerList), 'user.invited');
     const [policy, prepared] = await Promise.all([
       prisma.$transaction(tx => readInvitationPolicy(tx, actor)),
       prepareUserInvitation(),
@@ -432,11 +439,7 @@ export async function generateInvite(
     const { headers } = await import('next/headers');
     const headerList = await headers();
     const { checkRateLimit } = await import('@/lib/password-reset');
-    await checkRateLimit(
-      snapshot.user.email,
-      headerList.get('x-forwarded-for') || headerList.get('x-real-ip') || 'unknown',
-      'user.invite.resent'
-    );
+    await checkRateLimit(snapshot.user.email, getClientIp(headerList), 'user.invite.resent');
     const result = await renewUserInvitation(
       userId,
       {
