@@ -465,6 +465,17 @@ suite('independent emergency authentication with signed WebAuthn responses and P
       });
     }
   });
+  it('never records an unknown, caller-supplied identity id as the failure principal', async () => {
+    await expect(emergencyLoginOptions('planted-identity-id', '127.0.0.1')).rejects.toThrow(
+      'unavailable'
+    );
+    expect(
+      await prisma.emergencyAccessEvent.count({
+        where: { emergencyAccountId: 'planted-identity-id' },
+      })
+    ).toBe(0);
+    expect(await prisma.auditLog.count({ where: { entityId: 'planted-identity-id' } })).toBe(0);
+  });
   it('does not count a successful drill from another canonical origin', async () => {
     await prisma.emergencyAccount.update({
       where: { id: accountId },

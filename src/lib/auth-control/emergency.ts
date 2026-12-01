@@ -156,7 +156,8 @@ export async function emergencyLoginOptions(accountId: string, ip: string, reaut
     account.status === 'DISABLED' ||
     account.credentials.length === 0
   ) {
-    await recordEmergencyFailure(accountId, 'ACCOUNT_OR_CREDENTIAL_UNAVAILABLE');
+    // Only a real identity is recorded as the principal: an unknown id is attacker-supplied text.
+    await recordEmergencyFailure(account?.id ?? '', 'ACCOUNT_OR_CREDENTIAL_UNAVAILABLE');
     throw new Error('Emergency authentication unavailable. Check the account identifier and key.');
   }
   const session = reauthToken ? await getEmergencySession(reauthToken) : null;
