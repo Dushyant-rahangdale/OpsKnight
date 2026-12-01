@@ -133,8 +133,9 @@ export default async function AutoInvestigationSection({ canManage }: { canManag
             data.workspace.mode !== 'OFF' &&
             data.workspace.definition.rules.length === 0 && (
               <p role="status" className="text-sm text-amber-600 dark:text-amber-400">
-                {data.workspace.mode === 'ON' ? 'On' : 'Shadow'} with no rules: no incident matches,
-                so nothing is investigated. Add a rule or start from a template.
+                {data.workspace.mode === 'ON' ? 'On' : 'Shadow'} with no workspace rules: incidents
+                not matched by a service or team policy below are not investigated. Add a rule or
+                start from a template.
               </p>
             )}
 
