@@ -3,7 +3,7 @@
  * window, is fenced by the incident's lifecycle and escalation generation, is written once however
  * often (or concurrently) the terminal check runs, and never falls back to the org admins.
  */
-import { afterAll, beforeEach, expect, it } from 'vitest';
+import { afterAll, beforeEach, expect, it, vi } from 'vitest';
 import {
   testPrisma as db,
   resetDatabase,
@@ -18,6 +18,10 @@ import { executeEscalation } from '@/lib/escalation';
 import { executeIncidentLifecycleCommand } from '@/lib/incidents/lifecycle';
 import { loadIncidentResponders } from '@/lib/incidents/responders';
 import { syncUserNotificationEndpoint } from '@/lib/user-notification-endpoints';
+
+// Each test runs several escalation passes and lifecycle transitions against Postgres; a loaded
+// runner needs more than the defaults (a timed-out test also leaves the next reset racing it).
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 beforeEach(async () => {
   await resetDatabase();
@@ -215,9 +219,7 @@ it.each([
       await executeEscalation(incident.id, 0, { generation: resumed.escalationGeneration })
     ).toMatchObject({ outcome: 'STEP_EXECUTED' });
     expect(await alerts(incident.id)).toEqual([]);
-  },
-  // Two lifecycle transitions and three escalation passes: allow for a loaded CI runner.
-  60_000
+  }
 );
 
 it('does not alert for a low-urgency incident its step conditions leave for triage', async () => {

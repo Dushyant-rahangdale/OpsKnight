@@ -62,6 +62,11 @@ export interface EscalationPlanInput {
   nextStepDelayMinutes: number | null;
   stepDelayMinutes: number;
   now: Date;
+  /**
+   * Minutes until the last level's first page is actually sent (a personal notification rule can
+   * hold every page back); the acknowledgement window starts then.
+   */
+  firstPageDelayMinutes?: number;
   /** False when typed policy conditions do not match the incident context. */
   applicable?: boolean;
   /** True when an earlier step of this generation already paged someone. */
@@ -104,7 +109,9 @@ function planAwaitAcknowledgement(
   input: EscalationPlanInput,
   base: Pick<EscalationPlan, 'outcome' | 'assignment' | 'notificationRecipients' | 'timelineEvents'>
 ): EscalationPlan {
-  const windowMinutes = escalationFinalAckWindowMinutes(input.stepDelayMinutes);
+  const windowMinutes =
+    Math.max(input.firstPageDelayMinutes ?? 0, 0) +
+    escalationFinalAckWindowMinutes(input.stepDelayMinutes);
   const dueAt = escalationDueAt(input.now, windowMinutes);
   return {
     ...base,

@@ -53,7 +53,7 @@ On the policy page, **Repeat policy** (0 to 9, default 0) restarts the policy at
 
 ## When nobody acknowledges
 
-After the last level of the last repeat pages, the run is not over yet: it waits out that level's acknowledgement window, which is the last level's own delay, or 5 minutes when that delay is shorter. The timeline reads "Final escalation level reached. Waiting for acknowledgement until …".
+After the last level of the last repeat pages, the run is not over yet: it waits out that level's acknowledgement window, which is the last level's own delay, or 5 minutes when that delay is shorter. It starts when the last level's first page is actually sent, so a responder whose personal notification rule holds the page back (for example email after 60 minutes) gets that time first. The timeline reads "Final escalation level reached. Waiting for acknowledgement until …".
 
 - If the incident is still open and nobody acknowledged when the window ends, OpsKnight alerts the service team's lead, owners and admins once for that run (in the app and by email, at most 50 people) and records who was alerted on the timeline ("Escalation policy exhausted with nobody acknowledging. Alerted …"). Private incidents alert only the people who can open them.
 - The service needs a team for the email. With no team (or a team with no lead, owner or admin), nobody is emailed and workspace admins are never alerted instead: the incident's assignee gets an in-app notice, and the timeline reads "Escalation ran out with nobody acknowledging. No team lead or owner to alert — assign this service to a team."

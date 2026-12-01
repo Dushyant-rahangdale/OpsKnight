@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   planIntents: vi.fn(),
   deliver: vi.fn(),
   resolveTarget: vi.fn(),
+  nonReaders: vi.fn(),
 }));
 
 vi.mock('@/lib/prisma', () => ({
@@ -45,6 +46,9 @@ vi.mock('@/lib/escalation/exhausted-alert', async importOriginal => ({
 vi.mock('@/lib/escalation/notification-intents', () => ({
   planEscalationNotificationIntents: mocks.planIntents,
   deliverEscalationNotificationIntents: mocks.deliver,
+}));
+vi.mock('@/lib/escalation/responder-page', () => ({
+  privateIncidentNonReaders: mocks.nonReaders,
 }));
 vi.mock('@/lib/escalation/target-resolution', () => ({
   EscalationInfrastructureError: class extends Error {},
@@ -110,6 +114,7 @@ beforeEach(() => {
     targetName: 'Alice',
   });
   mocks.attemptFindFirst.mockResolvedValue({ stepIndex: 0 });
+  mocks.nonReaders.mockResolvedValue([]);
 });
 
 describe('the final level pages', () => {
@@ -127,6 +132,40 @@ describe('the final level pages', () => {
     const dueAt = commit.plan.nextJob.scheduledAt.getTime();
     expect(dueAt - before).toBeGreaterThanOrEqual(5 * 60_000);
     expect(dueAt - before).toBeLessThan(5 * 60_000 + 5_000);
+  });
+
+  it("starts the window when the last level's first page is sent (a delayed personal rule)", async () => {
+    mocks.incidentFindUnique.mockResolvedValue(incident());
+    mocks.planIntents.mockResolvedValue({
+      intents: [
+        {
+          userId: 'user-1',
+          channel: 'EMAIL',
+          scheduledAt: new Date(Date.now() + 60 * 60_000),
+          ruleDelayMinutes: 60,
+        },
+      ],
+      unreachableUserIds: [],
+    });
+    const before = Date.now();
+
+    await executeEscalation('inc-1', 0, { generation: 4 });
+
+    const dueAt = mocks.commit.mock.calls[0][0].plan.nextJob.scheduledAt.getTime();
+    // 60 minutes until the email goes out, then the 5-minute window.
+    expect(dueAt - before).toBeGreaterThanOrEqual(65 * 60_000);
+    expect(dueAt - before).toBeLessThan(65 * 60_000 + 5_000);
+  });
+
+  it('records a private-incident step whose people cannot read it as not reached', async () => {
+    mocks.incidentFindUnique.mockResolvedValue(incident({ visibility: 'PRIVATE' }));
+    mocks.nonReaders.mockResolvedValue(['user-1']);
+
+    await executeEscalation('inc-1', 0, { generation: 4 });
+
+    const commit = mocks.commit.mock.calls[0][0];
+    expect(commit.notifications).toBeUndefined();
+    expect(commit.attempt).toMatchObject({ outcome: 'FAILED', skipReason: 'NO_CONTACT_METHOD' });
   });
 
   it('alerts at once when the run could reach nobody at all (FAILED)', async () => {

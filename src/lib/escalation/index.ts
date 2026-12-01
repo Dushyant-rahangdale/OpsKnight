@@ -13,7 +13,7 @@ import {
   resolveEscalationTargetDetailed,
   type EscalationTargetResolution,
 } from './target-resolution';
-import { planEscalationStep, type EscalationPlan } from './planner';
+import { planEscalationStep, type EscalationPlan, type EscalationPlanInput } from './planner';
 import {
   escalationRunPaged,
   escalationRunTriedToPage,
@@ -335,7 +335,7 @@ export async function executeEscalation(
           )
         : false;
 
-    const plan: EscalationPlan = planEscalationStep({
+    const planInput: EscalationPlanInput = {
       incidentId,
       generation,
       stepIndex: currentStepIndex,
@@ -358,14 +358,16 @@ export async function executeEscalation(
         // A restart waits at least as long as the policy's spacing before its last level.
         restartDelayMinutes: Math.max(policySteps[0]?.delayMinutes ?? 0, stepDelayMinutes),
       },
-    });
+    };
+    let plan: EscalationPlan = planEscalationStep(planInput);
 
     const targetName = resolution.outcome === 'INVALID_TARGET' ? 'Unknown' : resolution.targetName;
     let recipients = plan.notificationRecipients;
     // Team members and on-call occupants resolve now, not when the policy was chosen: a private
     // incident is still never pushed to someone who cannot open it.
+    let blocked = new Set<string>();
     if (incident.visibility === 'PRIVATE' && recipients.length > 0) {
-      const blocked = new Set(
+      blocked = new Set(
         await privateIncidentNonReaders(incidentId, incident.visibility, recipients)
       );
       if (blocked.size > 0) {
@@ -419,6 +421,20 @@ export async function executeEscalation(
       });
     }
 
+    // The acknowledgement window starts when the last level's first page actually goes out: a
+    // personal rule may hold every page back (e.g. email after 60 minutes).
+    const firstPageDelayMinutes = Math.min(
+      ...(notificationPlan?.intents ?? [])
+        .filter(intent => !intent.suppressedReason)
+        .map(intent => intent.ruleDelayMinutes ?? 0)
+    );
+    if (
+      plan.nextJob?.stepIndex === policySteps.length &&
+      Number.isFinite(firstPageDelayMinutes) &&
+      firstPageDelayMinutes > 0
+    )
+      plan = planEscalationStep({ ...planInput, firstPageDelayMinutes });
+
     // A run that paged someone waits out its last level instead of ending here (see above); only a
     // run that could reach nobody ends now. One whose steps were all skipped by their conditions
     // (a low-urgency incident left for triage) failed by design and alerts nobody.
@@ -457,7 +473,8 @@ export async function executeEscalation(
         targetId,
         applicable,
         resolution,
-        unreachableUserIds: notificationPlan?.unreachableUserIds,
+        // People a private incident's page skipped were not reached either.
+        unreachableUserIds: [...(notificationPlan?.unreachableUserIds ?? []), ...blocked],
         now,
       }),
     });
