@@ -50,4 +50,26 @@ describe('MCP activity log writes', () => {
     await flushMcpCallLog();
     expect(written(2)).toEqual(['b']);
   });
+
+  it('runs waiting flushes one after another, so concurrent failures do not lose a batch', async () => {
+    let release!: () => void;
+    createMany
+      .mockImplementationOnce(
+        () => new Promise((_, reject) => (release = () => reject(new Error('down'))))
+      )
+      .mockResolvedValue({ count: 1 });
+    recordMcpCallLog(row('first'));
+    const inFlight = flushMcpCallLog();
+    recordMcpCallLog(row('second'));
+    const waiterA = flushMcpCallLog();
+    const waiterB = flushMcpCallLog();
+    release();
+    await Promise.all([inFlight, waiterA, waiterB]);
+    // Never two writes at once: after the failure, the retry carries both rows in one batch.
+    expect(createMany.mock.calls.map((_, call) => written(call))).toEqual([
+      ['first'],
+      ['first', 'second'],
+    ]);
+    expect(queuedMcpCallLogForTests()).toBe(0);
+  });
 });
