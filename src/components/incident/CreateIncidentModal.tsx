@@ -132,6 +132,14 @@ type CustomField = {
   options?: unknown;
 };
 
+/** An untouched checkbox is a deliberate "No", so a BOOLEAN field without a value submits 'false'. */
+function effectiveCustomFieldValue(
+  field: { type: string; defaultValue?: string | null },
+  entered: string | undefined
+): string {
+  return (entered ?? field.defaultValue ?? (field.type === 'BOOLEAN' ? 'false' : '')).trim();
+}
+
 type ContextData = {
   canCreateIncident: boolean;
   services: Service[];
@@ -604,8 +612,7 @@ function CreateIncidentModalContent({
       if (submitInFlightRef.current) return;
       const missingCustomFields = customFields.filter(field => {
         if (!field.required) return false;
-        const effectiveValue = (customFieldValues[field.id] ?? field.defaultValue ?? '').trim();
-        return !effectiveValue;
+        return !effectiveCustomFieldValue(field, customFieldValues[field.id]);
       });
       if (missingCustomFields.length > 0) {
         const names = missingCustomFields.map(f => f.name).join(', ');
@@ -638,7 +645,7 @@ function CreateIncidentModalContent({
 
       customFields.forEach(field => {
         const entered = customFieldValues[field.id];
-        const effectiveValue = (entered ?? field.defaultValue ?? '').trim();
+        const effectiveValue = effectiveCustomFieldValue(field, entered);
         // A cleared field is sent empty on purpose; leaving it out would apply its default.
         if (effectiveValue || entered !== undefined) {
           formData.append(`customField_${field.id}`, effectiveValue);

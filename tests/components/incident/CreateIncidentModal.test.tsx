@@ -447,6 +447,28 @@ describe('CreateIncidentModal', () => {
     });
   });
 
+  it('submits an untouched required checkbox as No instead of blocking creation', async () => {
+    mockOpenOptions = { serviceId: 'srv-checkout' };
+    mockGetIncidentCreationContext.mockResolvedValueOnce({
+      ...mockContextData,
+      customFields: [
+        { id: 'cf-ack', name: 'Customer impact', key: 'impact', type: 'BOOLEAN', required: true, defaultValue: null },
+      ],
+    });
+
+    render(<CreateIncidentModal />);
+    fireEvent.change(await screen.findByPlaceholderText(/Primary database connection pool exhausted/i), {
+      target: { value: 'Checkout is down' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /^create incident$/i }));
+
+    await waitFor(() => {
+      expect(mockCreateIncident).toHaveBeenCalled();
+      const formData = mockCreateIncident.mock.calls[0][0] as FormData;
+      expect(formData.get('customField_cf-ack')).toBe('false');
+    });
+  });
+
   it('tells the user when the report merged into an existing incident', async () => {
     mockOpenOptions = { serviceId: 'srv-checkout' };
     mockCreateIncident.mockResolvedValueOnce({ id: 'inc-old', outcome: 'MERGED' });
