@@ -5,7 +5,7 @@ const reassign = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/hooks/use-product-notification', () => ({ useToast: () => ({ showToast: vi.fn() }) }));
 vi.mock('@/app/(app)/incidents/actions', () => ({
-  reassignIncident: (...args: unknown[]) => reassign(...args),
+  reassignIncidentFromPicker: (...args: unknown[]) => reassign(...args),
 }));
 
 import AssigneeSection from '@/components/incident/AssigneeSection';
@@ -13,7 +13,9 @@ import AssigneeSection from '@/components/incident/AssigneeSection';
 describe('AssigneeSection', () => {
   it('ignores a second pick while the first reassignment is in flight', async () => {
     let finish: () => void = () => {};
-    reassign.mockImplementation(() => new Promise<void>(resolve => (finish = resolve)));
+    reassign.mockImplementation(
+      () => new Promise(resolve => (finish = () => resolve({ ok: true })))
+    );
     globalThis.ResizeObserver ??= class {
       observe() {}
       unobserve() {}
