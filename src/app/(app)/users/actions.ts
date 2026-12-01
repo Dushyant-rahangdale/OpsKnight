@@ -94,7 +94,7 @@ export async function assertNotLastAdmin(userId: string) {
   });
 
   if (adminCount <= 1) {
-    throw new Error('Cannot delete the last admin user. Create another admin first.');
+    throw new Error('This is the last active admin. Make another user an admin first.');
   }
 }
 

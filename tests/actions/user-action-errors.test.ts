@@ -10,7 +10,12 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/prisma', () => ({
-  default: { user: { findUnique: vi.fn().mockResolvedValue({ role: 'USER', status: 'ACTIVE' }) } },
+  default: {
+    user: {
+      findUnique: vi.fn().mockResolvedValue({ role: 'USER', status: 'ACTIVE' }),
+      count: vi.fn().mockResolvedValue(1),
+    },
+  },
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/lib/audit', () => ({ logAudit: vi.fn() }));
@@ -21,7 +26,9 @@ vi.mock('@/lib/rbac', () => ({
   assertPermanentAdminForAdminTargets: vi.fn(),
   getCurrentUser: vi.fn(),
 }));
-vi.mock('@/lib/access/step-up', () => ({ assertRecentAuthentication: m.assertRecentAuthentication }));
+vi.mock('@/lib/access/step-up', () => ({
+  assertRecentAuthentication: m.assertRecentAuthentication,
+}));
 vi.mock('@/lib/users/administration', () => ({ administerUser: m.administerUser }));
 vi.mock('@/lib/teams/administration', () => ({
   setTeamMembership: m.setTeamMembership,
@@ -39,7 +46,9 @@ vi.mock('@/lib/users/admin-invariants', () => ({}));
 vi.mock('@/lib/notifications/preferences', () => ({}));
 
 import { AppError } from '@/lib/errors';
+import prisma from '@/lib/prisma';
 import {
+  assertNotLastAdmin,
   addUserToTeam,
   bulkUpdateUsers,
   deactivateUser,
@@ -125,5 +134,16 @@ describe('user administration actions report failures instead of throwing', () =
     await expect(
       bulkUpdateUsers({}, form({ bulkAction: 'setRole', role: 'RESPONDER', userIds: 'user-2' }))
     ).resolves.toEqual({ error: 'For your security, sign in again before changing a role.' });
+  });
+
+  it('words the last-admin refusal so it fits a demotion or deactivation, not only a delete', async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValueOnce({
+      role: 'ADMIN',
+      status: 'ACTIVE',
+    } as never);
+
+    await expect(assertNotLastAdmin('admin-1')).rejects.toThrow(
+      'This is the last active admin. Make another user an admin first.'
+    );
   });
 });
