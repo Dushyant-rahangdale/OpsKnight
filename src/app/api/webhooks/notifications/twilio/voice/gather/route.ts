@@ -13,6 +13,11 @@ import { validateTwilioRequest } from '@/lib/twilio/signature';
 import { verifyVoiceCallbackToken } from '@/lib/voice/token';
 import { voiceCallbackTwiml } from '@/lib/voice/twiml';
 
+const STALE_CALL = 'This alert is no longer active.';
+const PROCESSING_FAILED = 'We could not process that. Please acknowledge in OpsKnight.';
+
+// Only a bad signature gets a non-2xx: for anything else Twilio would play its generic
+// "application error" instead of our message.
 function xml(message: string, status = 200) {
   return new NextResponse(voiceCallbackTwiml(message), {
     status,
@@ -39,9 +44,9 @@ export async function POST(request: NextRequest) {
       return xml('This request could not be verified.', 401);
     }
     const claims = verifyVoiceCallbackToken(request.nextUrl.searchParams.get('token') || '');
-    if (!claims) return xml('This acknowledgement link has expired or is invalid.', 401);
+    if (!claims) return xml(STALE_CALL);
     const callSid = params.get('CallSid');
-    if (!callSid) return xml('The call could not be identified.', 400);
+    if (!callSid) return xml(PROCESSING_FAILED);
 
     // 1. Look up notification and attempt.
     let notification: {
@@ -111,7 +116,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (!notification?.user || !notification.incident) {
-      return xml('This call is no longer actionable.', 404);
+      return xml(STALE_CALL);
     }
 
     // 2. Validate lifecycle state BEFORE mutating any state.
@@ -139,7 +144,7 @@ export async function POST(request: NextRequest) {
     if (attemptRecord) {
       // Attempt-level correlation: verify the Call SID belongs to this attempt.
       if (attemptRecord.providerMessageId && attemptRecord.providerMessageId !== callSid) {
-        return xml('This call is no longer actionable.', 409);
+        return xml(STALE_CALL);
       }
       if (!attemptRecord.providerMessageId) {
         await prisma.notificationDeliveryAttempt.updateMany({
@@ -151,7 +156,7 @@ export async function POST(request: NextRequest) {
     } else {
       // Legacy path: notification-level verification.
       if (notification.providerMessageId && notification.providerMessageId !== callSid) {
-        return xml('This call is no longer actionable.', 409);
+        return xml(STALE_CALL);
       }
     }
 
@@ -170,7 +175,6 @@ export async function POST(request: NextRequest) {
         AUTHORIZATION_ACTIONS.INCIDENT_ACKNOWLEDGE
       ))
     ) {
-      // 200 so Twilio speaks the refusal; a non-2xx plays its generic application error instead.
       return xml('You are not allowed to acknowledge this incident. Please use OpsKnight.');
     }
 
@@ -240,6 +244,6 @@ export async function POST(request: NextRequest) {
     return xml('Thank you. The incident has been acknowledged.');
   } catch (error) {
     logger.error('voice.twilio_gather_failed', { error });
-    return xml('The acknowledgement could not be processed. Please use OpsKnight.', 500);
+    return xml(PROCESSING_FAILED);
   }
 }

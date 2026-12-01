@@ -132,6 +132,27 @@ describe('Twilio voice DTMF acknowledgement', () => {
     expect(mocks.executeLifecycle).not.toHaveBeenCalled();
   });
 
+  it('speaks a stale-call message with 200 for an expired link or an unknown page', async () => {
+    const expired = await POST(requestFor('not-a-token', 'CallSid=CA123&Digits=1'));
+    expect(expired.status).toBe(200);
+    expect(await expired.text()).toContain('This alert is no longer active.');
+
+    mocks.notificationFindFirst.mockResolvedValue(null);
+    const unknown = await POST(requestFor(token(), 'CallSid=CA123&Digits=1'));
+    expect(unknown.status).toBe(200);
+    expect(await unknown.text()).toContain('This alert is no longer active.');
+    expect(mocks.executeLifecycle).not.toHaveBeenCalled();
+  });
+
+  it('speaks a failure message with 200 when processing throws', async () => {
+    mocks.notificationFindFirst.mockRejectedValue(new Error('db down'));
+    const response = await POST(requestFor(token(), 'CallSid=CA123&Digits=1'));
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain(
+      'We could not process that. Please acknowledge in OpsKnight.'
+    );
+  });
+
   it('does not acknowledge a superseded escalation generation', async () => {
     mocks.notificationFindFirst.mockResolvedValue({
       id: 'notification-1',
