@@ -35,6 +35,8 @@ export interface EscalationPlan {
     status: EscalationStatus;
     currentStep: number | null;
     nextEscalationAt: Date | null;
+    /** True when the policy restarts at level 1 for another repeat (a new generation). */
+    repeat?: boolean;
   };
   nextJob: { stepIndex: number; scheduledAt: Date } | null;
 }
@@ -64,6 +66,33 @@ export interface EscalationPlanInput {
   applicable?: boolean;
   /** True when an earlier step of this generation already paged someone. */
   earlierStepPaged?: boolean;
+  /**
+   * Policy repeat state. When the last level ran and `completed < total`, the
+   * policy restarts at level 1 after `restartDelayMinutes` instead of completing.
+   */
+  repeat?: { completed: number; total: number; restartDelayMinutes: number };
+}
+
+/** The restart plan when the policy finished a cycle that reached someone and has repeats left. */
+function planRepeat(
+  input: EscalationPlanInput,
+  base: Pick<EscalationPlan, 'outcome' | 'assignment' | 'notificationRecipients' | 'timelineEvents'>
+): EscalationPlan | null {
+  const repeat = input.repeat;
+  if (!repeat || repeat.completed >= repeat.total) return null;
+  const dueAt = escalationDueAt(input.now, repeat.restartDelayMinutes);
+  return {
+    ...base,
+    timelineEvents: [
+      ...base.timelineEvents,
+      {
+        type: 'ESCALATED',
+        message: `Repeating escalation policy (${repeat.completed + 1} of ${repeat.total}): level 1 scheduled for [[scheduledAt=${dueAt.toISOString()}]]`,
+      },
+    ],
+    nextState: { status: 'ESCALATING', currentStep: 0, nextEscalationAt: dueAt, repeat: true },
+    nextJob: { stepIndex: 0, scheduledAt: dueAt },
+  };
 }
 
 function stepLabel(stepIndex: number): string {
@@ -97,6 +126,16 @@ function planUnreachedStep(
   const nextStepIndex = nextEscalationStepIndex(input.stepIndex, input.stepCount);
 
   if (nextStepIndex === null) {
+    const repeated =
+      detail.completed === true
+        ? planRepeat(input, {
+            outcome: detail.outcome,
+            assignment: null,
+            notificationRecipients: [],
+            timelineEvents: [{ message: detail.message }],
+          })
+        : null;
+    if (repeated) return repeated;
     return {
       outcome: detail.outcome,
       assignment: null,
@@ -198,7 +237,14 @@ export function planEscalationStep(input: EscalationPlanInput): EscalationPlan {
   const nextStepIndex = nextEscalationStepIndex(input.stepIndex, input.stepCount);
 
   if (nextStepIndex === null) {
-    // The policy ran to its end. It completes; it does not loop.
+    // The policy ran to its end: it restarts while repeats remain, then completes.
+    const repeated = planRepeat(input, {
+      outcome: 'STEP_EXECUTED',
+      assignment,
+      notificationRecipients: recipients,
+      timelineEvents,
+    });
+    if (repeated) return repeated;
     return {
       outcome: 'STEP_EXECUTED',
       assignment,

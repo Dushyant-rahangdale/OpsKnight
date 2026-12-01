@@ -9,6 +9,8 @@ export interface IncidentListItem {
   nextEscalationAt: Date | null;
   priority: string | null;
   urgency: IncidentUrgency;
+  /** Set while the incident is a declared major incident. */
+  majorDeclaredAt?: Date | null;
   createdAt: Date;
   updatedAt?: Date | null;
   acknowledgedAt?: Date | null;

@@ -7,6 +7,10 @@ import { getBaseUrl } from './env-validation';
 import { generateShiftReminderEmailHTML, generateShiftHandoffEmailHTML } from './email';
 import { enqueueCentralNotification } from './notification-control-plane';
 import { sendHandoffSummaries } from './intelligence/handoff/dispatch';
+import { runSerializableTransaction } from './db-utils';
+import { assignIncidentDomainCommand } from './incidents/assignment';
+import { isAppError } from './errors';
+import { warnIfIncomingResponderUnreachable } from './oncall-readiness';
 
 export interface ShiftHandoffResult {
   remindersSent: number;
@@ -25,6 +29,10 @@ function shiftsBySchedule(shifts: Awaited<ReturnType<typeof getActiveOnCallShift
 }
 
 const SHIFT_REMINDER_TITLE = 'Upcoming On-Call Shift';
+/** One rotation hands off at most this many incidents per run; the rest move on the next run. */
+const MAX_HANDOFF_INCIDENTS = 200;
+/** Per schedule rotation: batches keep draining until this elapses. */
+const HANDOFF_TIME_BUDGET_MS = 20_000;
 
 /**
  * Dispatches advance reminders to incoming responders (e.g. 60m and 15m prior to shift start)
@@ -69,8 +77,8 @@ export async function processUpcomingShiftReminders(
             : null;
 
         if (!recentNotification) {
-          // Send Shift Reminder Email if user has an email
-          if (shift.user.email) {
+          // Email only for people who have not turned email notifications off.
+          if (shift.user.email && shift.user.emailNotificationsEnabled !== false) {
             try {
               const baseUrl = getBaseUrl();
               const scheduleUrl = `${baseUrl}/schedules/${shift.scheduleId}`;
@@ -128,6 +136,16 @@ export async function processUpcomingShiftReminders(
             entityId: shift.scheduleId,
           });
           remindersSent++;
+          // Readiness rides on the reminder (at most every 45 min); warnings dedupe per shift start.
+          try {
+            await warnIfIncomingResponderUnreachable(shift);
+          } catch (error) {
+            logger.warn('[OnCall Handoff] Readiness check failed', {
+              error,
+              userId: shift.userId,
+              scheduleId: shift.scheduleId,
+            });
+          }
         }
       }
     }
@@ -140,12 +158,20 @@ export async function processUpcomingShiftReminders(
 /**
  * Detects completed shift rotations, re-assigns unacknowledged incidents, and logs timeline handoff events
  */
-export async function processShiftRotations(now: Date = new Date()): Promise<ShiftHandoffResult> {
+export async function processShiftRotations(
+  now: Date = new Date(),
+  /** A continuation replays one recorded rotation (same instant, so the same shifts) and skips its digests. */
+  continuation?: { scheduleId: string }
+): Promise<ShiftHandoffResult> {
   const result: ShiftHandoffResult = {
     remindersSent: 0,
     rotationsProcessed: 0,
     incidentsReassigned: 0,
   };
+  if (!continuation)
+    await continueUnfinishedHandoffs(result).catch(error =>
+      logger.error('[OnCall Handoff] Could not continue an unfinished handoff', { error })
+    );
 
   try {
     const pastTime = new Date(now.getTime() - 5 * 60 * 1000); // 5m lookback
@@ -156,6 +182,7 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
     const currentBySchedule = shiftsBySchedule(currentShifts);
 
     for (const [scheduleId, scheduleCurrentShifts] of currentBySchedule) {
+      if (continuation && continuation.scheduleId !== scheduleId) continue;
       const schedulePastShifts = pastBySchedule.get(scheduleId) ?? [];
       const pastUserIds = new Set(schedulePastShifts.map(shift => shift.userId));
       const currentUserIds = new Set(scheduleCurrentShifts.map(shift => shift.userId));
@@ -193,88 +220,134 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
         const serviceIds = policies.flatMap(p => p.services.map(s => s.id));
         // Optional Intelligence handoff summary (open and recently resolved incidents, overdue follow-ups)
         // for everyone coming on; independent of whether anything was reassigned.
-        await sendHandoffSummaries({
-          scheduleId,
-          scheduleName: incomingShift.schedule.name,
-          serviceIds,
-          recipients: incomingShifts.map(shift => ({
-            userId: shift.userId,
-            email: shift.user.email ?? null,
-            shiftStart: shift.start,
-          })),
-          now,
-        });
-        if (serviceIds.length > 0) {
-          // Only unacknowledged incidents move: an ACKNOWLEDGED incident has a
-          // responder actively working it and must not be taken from them.
-          const activeIncidents = await prisma.incident.findMany({
-            where: {
-              serviceId: { in: serviceIds },
-              status: 'OPEN',
-            },
-            select: {
-              id: true,
-              title: true,
-              status: true,
-              assigneeId: true,
-              assignee: { select: { name: true } },
-            },
+        if (!continuation)
+          await sendHandoffSummaries({
+            scheduleId,
+            scheduleName: incomingShift.schedule.name,
+            serviceIds,
+            recipients: incomingShifts.map(shift => ({
+              userId: shift.userId,
+              email: shift.user.email ?? null,
+              shiftStart: shift.start,
+            })),
+            now,
           });
+        if (serviceIds.length > 0) {
+          // Only unacknowledged incidents owned by responders who left this schedule move: an
+          // ACKNOWLEDGED incident has someone actively working it and must not be taken from them.
+          // Keyset paging: handed-off rows leave the filter, so a Prisma cursor + skip would skip a row.
+          const findBatch = (after?: { createdAt: Date; id: string }) =>
+            prisma.incident.findMany({
+              where: {
+                serviceId: { in: serviceIds },
+                status: 'OPEN',
+                assigneeId: { in: [...outgoingUserIds] },
+                ...(after
+                  ? {
+                      OR: [
+                        { createdAt: { gt: after.createdAt } },
+                        { createdAt: after.createdAt, id: { gt: after.id } },
+                      ],
+                    }
+                  : {}),
+              },
+              select: {
+                id: true,
+                title: true,
+                status: true,
+                assigneeId: true,
+                createdAt: true,
+              },
+              orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+              take: MAX_HANDOFF_INCIDENTS,
+            });
 
-          // Only hand off incidents owned by responders who actually left this schedule.
-          const incidentsToReassign = activeIncidents.filter(
-            incident => incident.assigneeId && outgoingUserIds.has(incident.assigneeId)
-          );
           // Only reassign to someone who is really coming on, not whoever sorts first.
           incomingShifts.sort((a, b) => a.userId.localeCompare(b.userId));
 
+          // Drain in batches within a time budget. Anything left still belongs to an outgoing
+          // owner, so the next tick (the rotation stays visible for the lookback) picks it up.
+          const incidentsToReassign: Awaited<ReturnType<typeof findBatch>> = [];
+          const deadline = Date.now() + HANDOFF_TIME_BUDGET_MS;
           const reassigned: typeof incidentsToReassign = [];
-          for (const incident of incidentsToReassign) {
-            const outgoingUserId = incident.assigneeId as string;
-            const incoming = incomingFor(outgoingUserId, schedulePastShifts, incomingShifts);
-            const fromName = incident.assignee?.name || incident.assigneeId;
-            const toName = incoming.user.name || incoming.userId;
-            const reason = `shift handoff on schedule "${incoming.schedule.name}"`;
-            // The move, its timeline entry and its audit row commit together: a failed write leaves the incident
-            // with its owner, so a retry sees it again and the audit trail never lacks a reassignment.
-            const moved = await prisma.$transaction(async tx => {
-              // Compare-and-set: skip if acknowledged or manually reassigned since the read.
-              const { count } = await tx.incident.updateMany({
-                where: { id: incident.id, status: 'OPEN', assigneeId: outgoingUserId },
-                data: { assigneeId: incoming.userId },
-              });
-              if (count === 0) return false;
-              await tx.incidentEvent.create({
-                data: {
-                  incidentId: incident.id,
-                  type: 'ASSIGNMENT',
-                  message: `Reassigned from ${fromName} to ${toName}: ${reason}. Acknowledged incidents are never moved.`,
-                },
-              });
-              await logAudit(
-                {
-                  action: 'incident.reassigned_on_handoff',
-                  entityType: 'INCIDENT',
-                  entityId: incident.id,
-                  source: 'SYSTEM',
-                  actorId: null,
-                  oldValue: { assigneeId: outgoingUserId },
-                  newValue: { assigneeId: incoming.userId },
-                  details: {
-                    reason: 'shift_handoff',
+          const handOffBatch = async (batch: typeof incidentsToReassign) => {
+            for (const incident of batch) {
+              const outgoingUserId = incident.assigneeId as string;
+              const incoming = incomingFor(outgoingUserId, schedulePastShifts, incomingShifts);
+              // The move (canonical assignment command: compare-and-set on the outgoing owner, timeline
+              // entry, escalation re-arm) and its audit row commit together, so a failed write leaves the
+              // incident with its owner and a retry sees it again.
+              let moved = false;
+              try {
+                moved = await runSerializableTransaction(async tx => {
+                  const current = await tx.incident.findUnique({
+                    where: { id: incident.id },
+                    select: { status: true },
+                  });
+                  // Skip if acknowledged since the read; a manual reassignment fails the expected owner.
+                  if (current?.status !== 'OPEN') return false;
+                  const assignment = await assignIncidentDomainCommand(
+                    {
+                      incidentId: incident.id,
+                      assigneeId: incoming.userId,
+                      expectedAssigneeId: outgoingUserId,
+                      actor: { name: `Shift rotation ("${incoming.schedule.name}")` },
+                      // The handoff digest below tells both people; no per-incident pings.
+                      notify: false,
+                    },
+                    tx
+                  );
+                  if (!assignment.changed) return false;
+                  await logAudit(
+                    {
+                      action: 'incident.reassigned_on_handoff',
+                      entityType: 'INCIDENT',
+                      entityId: incident.id,
+                      source: 'SYSTEM',
+                      actorId: null,
+                      oldValue: { assigneeId: outgoingUserId },
+                      newValue: { assigneeId: incoming.userId },
+                      details: {
+                        reason: 'shift_handoff',
+                        scheduleId,
+                        scheduleName: incoming.schedule.name,
+                        fromUserId: outgoingUserId,
+                        toUserId: incoming.userId,
+                      },
+                    },
+                    tx
+                  );
+                  return true;
+                });
+              } catch (error) {
+                if (!(isAppError(error) && error.code === 'INCIDENT_STATE_CONFLICT')) {
+                  logger.warn('[OnCall Handoff] Failed to hand off incident', {
+                    error,
+                    incidentId: incident.id,
                     scheduleId,
-                    scheduleName: incoming.schedule.name,
-                    fromUserId: outgoingUserId,
-                    toUserId: incoming.userId,
-                  },
-                },
-                tx
-              );
-              return true;
-            });
-            if (!moved) continue;
-            reassigned.push({ ...incident, assigneeId: incoming.userId });
-            result.incidentsReassigned++;
+                  });
+                }
+              }
+              if (!moved) continue;
+              reassigned.push({ ...incident, assigneeId: incoming.userId });
+              result.incidentsReassigned++;
+            }
+          };
+
+          for (let batch = await findBatch(); batch.length > 0;) {
+            incidentsToReassign.push(...batch);
+            await handOffBatch(batch);
+            if (batch.length < MAX_HANDOFF_INCIDENTS) break;
+            if (Date.now() >= deadline) {
+              logger.warn('[OnCall Handoff] Time budget reached with incidents left to hand off', {
+                scheduleId,
+                handled: incidentsToReassign.length,
+              });
+              // Durable, so a restart or a slow tick past the rotation lookback still finishes it.
+              await recordUnfinishedHandoff(scheduleId, now);
+              break;
+            }
+            batch = await findBatch(batch.at(-1));
           }
 
           // The outgoing responder hears that their unacknowledged incidents moved, and to whom.
@@ -315,7 +388,7 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
               });
 
               // Send Shift Handoff Summary Email to incoming responder
-              if (targetShift.user.email) {
+              if (targetShift.user.email && targetShift.user.emailNotificationsEnabled !== false) {
                 try {
                   const baseUrl = getBaseUrl();
                   const scheduleUrl = `${baseUrl}/schedules/${scheduleId}`;
@@ -376,6 +449,53 @@ export async function processShiftRotations(now: Date = new Date()): Promise<Shi
   }
 
   return result;
+}
+
+const UNFINISHED_HANDOFF_PREFIX = 'oncall-handoff-continuation:';
+const unfinishedHandoffId = (scheduleId: string, at: Date) =>
+  `${UNFINISHED_HANDOFF_PREFIX}${scheduleId}:${at.getTime()}`;
+
+/**
+ * A rotation that ran out of time is recorded as an inert receipt row (COMPLETED, so no worker
+ * runs it); every later tick replays it at its own instant until its incidents are drained.
+ */
+async function recordUnfinishedHandoff(scheduleId: string, at: Date): Promise<void> {
+  const id = unfinishedHandoffId(scheduleId, at);
+  await prisma.backgroundJob.upsert({
+    where: { id },
+    update: {},
+    create: {
+      id,
+      type: 'SCHEDULED_TASK',
+      status: 'COMPLETED',
+      scheduledAt: at,
+      completedAt: at,
+      maxAttempts: 1,
+      payload: { task: 'ONCALL_HANDOFF_CONTINUATION', scheduleId, at: at.toISOString() },
+    },
+  });
+}
+
+async function clearUnfinishedHandoff(scheduleId: string, at: Date): Promise<void> {
+  await prisma.backgroundJob.deleteMany({ where: { id: unfinishedHandoffId(scheduleId, at) } });
+}
+
+async function continueUnfinishedHandoffs(result: ShiftHandoffResult): Promise<void> {
+  const pending = await prisma.backgroundJob.findMany({
+    where: { id: { startsWith: UNFINISHED_HANDOFF_PREFIX } },
+    select: { payload: true },
+    orderBy: { scheduledAt: 'asc' },
+    take: 5,
+  });
+  for (const row of pending) {
+    const payload = row.payload as { scheduleId?: unknown; at?: unknown } | null;
+    if (typeof payload?.scheduleId !== 'string' || typeof payload.at !== 'string') continue;
+    const at = new Date(payload.at);
+    // Cleared first; a replay that runs out of time again records it again.
+    await clearUnfinishedHandoff(payload.scheduleId, at);
+    const replay = await processShiftRotations(at, { scheduleId: payload.scheduleId });
+    result.incidentsReassigned += replay.incidentsReassigned;
+  }
 }
 
 type HandoffShift = Awaited<ReturnType<typeof getActiveOnCallShifts>>[number];

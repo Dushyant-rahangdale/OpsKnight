@@ -48,6 +48,16 @@ describe('user notification endpoints', () => {
     }
   );
 
+  it('hashes a phone number in the E.164 form sent to providers, so a reply From matches', () => {
+    const from = notificationEndpointAddressHash('SMS', '+447911123456');
+    // As people type them on their profile: spaces, an international 00 prefix without "+",
+    // and a marked trunk zero.
+    for (const stored of ['+44 7911 123456', '0044 7911 123456', '+44 (0) 7911 123-456'])
+      expect(notificationEndpointAddressHash('SMS', stored), stored).toBe(from);
+    // A number with no country code is never sent to, so it keeps its own digest.
+    expect(notificationEndpointAddressHash('SMS', '07911 123456')).not.toBe(from);
+  });
+
   it('updates feedback only while the endpoint address hash still matches', async () => {
     endpoint.findUnique.mockResolvedValue({ id: 'endpoint-1', addressHash: 'current-address' });
     endpoint.updateMany.mockResolvedValue({ count: 1 });

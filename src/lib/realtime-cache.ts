@@ -424,6 +424,7 @@ export async function getCachedRecentIncidents(
         nextEscalationAt: true,
         acknowledgedAt: true,
         resolvedAt: true,
+        majorDeclaredAt: true,
         slaAckTargetMs: true,
         slaResolveTargetMs: true,
         slaTargetSource: true,

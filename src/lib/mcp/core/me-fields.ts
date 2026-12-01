@@ -6,6 +6,7 @@
 export const MCP_ME_BODY_FIELDS: ReadonlyMap<string, readonly string[]> = new Map([
   ['setIncidentWatcher', ['userId']],
   ['assignIncident', ['assigneeId']],
+  ['reopenIncident', ['assigneeId']],
   ['createIncident', ['assigneeId']],
 ]);
 

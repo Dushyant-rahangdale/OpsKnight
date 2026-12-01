@@ -350,6 +350,29 @@ export default async function PolicyDetailPage({
                   placeholder="Describe the operational purpose of this escalation policy..."
                 />
               </div>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="policy-repeat-count"
+                  className="text-xs font-semibold text-foreground"
+                >
+                  Repeat policy
+                </label>
+                <Input
+                  id="policy-repeat-count"
+                  name="repeatCount"
+                  type="number"
+                  min={0}
+                  max={9}
+                  step={1}
+                  defaultValue={policy.repeatCount}
+                  aria-describedby="policy-repeat-count-help"
+                  className="text-xs h-9 w-24"
+                />
+                <p id="policy-repeat-count-help" className="text-xs text-muted-foreground">
+                  If nobody acknowledges after the last level, start again at level 1 this many
+                  times (0 to 9). 0 stops after the last level.
+                </p>
+              </div>
               <div className="flex justify-end pt-2">
                 <Button type="submit" size="sm" className="text-xs font-medium shadow-2xs">
                   Save Policy Changes
@@ -440,6 +463,11 @@ export default async function PolicyDetailPage({
             <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-xs font-medium flex items-center gap-2 dark:bg-red-500/10 dark:border-red-500/30 dark:text-red-300">
               <AlertTriangle className="h-4 w-4" />
               An escalation policy with this name already exists.
+            </div>
+          ) : errorCode === 'invalid-repeat' ? (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-xs font-medium flex items-center gap-2 dark:bg-red-500/10 dark:border-red-500/30 dark:text-red-300">
+              <AlertTriangle className="h-4 w-4" />
+              Repeat policy must be a whole number from 0 to 9.
             </div>
           ) : undefined
         }

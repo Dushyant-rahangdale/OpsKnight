@@ -1,4 +1,9 @@
 import { z } from 'zod/v3';
+import {
+  autoResolveAfterMinutesSchema,
+  autoReopenWindowMinutesSchema,
+  updateReminderMinutesSchema,
+} from '@/lib/incidents/service-hygiene';
 import { STATUS_ANNOUNCEMENT_TYPES, isStatusPageSlug } from '@/lib/validation';
 import { APP_ROLES, isApiScope } from '@/lib/authorization';
 import { INTEGRATION_TYPES } from '@/lib/integrations/catalog';
@@ -61,6 +66,8 @@ export const IncidentListQuerySchema = PaginationQuerySchema.extend({
   assigneeId: z.string().trim().min(1).optional(),
   teamId: z.string().trim().min(1).optional(),
   search: z.string().trim().max(100).optional(),
+  /** `true` lists only declared major incidents; `false` (or absent) applies no filter. */
+  major: z.enum(['true', 'false']).optional(),
 });
 
 export const IncidentCreateV2Schema = z
@@ -113,6 +120,9 @@ export const IncidentAssignV2Schema = z
   .object({
     assigneeId: z.string().trim().nullable().optional(),
     teamId: z.string().trim().nullable().optional(),
+    /** Compare-and-set on the owner: with either field, 409 unless assignee AND team still match (null/absent = none). */
+    expectedAssigneeId: z.string().trim().max(100).nullable().optional(),
+    expectedTeamId: z.string().trim().max(100).nullable().optional(),
   })
   .refine(data => !(data.assigneeId && data.teamId), {
     message: 'Assign an incident to either a user or a team, not both.',
@@ -142,12 +152,19 @@ export const ServiceListQuerySchema = PaginationQuerySchema.extend({
   search: z.string().trim().max(100).optional(),
 });
 
+/** Minutes an acknowledged incident may sit idle before it reverts to OPEN; null turns it off. */
+export const AckTimeoutMinutesSchema = z.number().int().min(1).max(1440).nullable();
+
 export const ServiceCreateV2Schema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
   description: z.string().trim().max(1000).optional().nullable(),
   teamId: z.string().trim().min(1, 'Team ID is required'),
   escalationPolicyId: z.string().trim().min(1, 'Escalation policy ID is required'),
   status: z.enum(SERVICE_STATUS_VALUES).default('OPERATIONAL'),
+  ackTimeoutMinutes: AckTimeoutMinutesSchema.optional(),
+  autoResolveAfterMinutes: autoResolveAfterMinutesSchema.optional(),
+  updateReminderMinutes: updateReminderMinutesSchema.optional(),
+  autoReopenWindowMinutes: autoReopenWindowMinutesSchema.optional(),
 });
 
 export const ServiceUpdateV2Schema = z.object({
@@ -156,6 +173,10 @@ export const ServiceUpdateV2Schema = z.object({
   teamId: z.string().trim().min(1).optional(),
   escalationPolicyId: z.string().trim().min(1).optional(),
   status: z.enum(SERVICE_STATUS_VALUES).optional(),
+  ackTimeoutMinutes: AckTimeoutMinutesSchema.optional(),
+  autoResolveAfterMinutes: autoResolveAfterMinutesSchema.optional(),
+  updateReminderMinutes: updateReminderMinutesSchema.optional(),
+  autoReopenWindowMinutes: autoReopenWindowMinutesSchema.optional(),
 });
 
 export const TeamCreateV2Schema = z.object({
@@ -215,12 +236,15 @@ const EscalationStepsSchema = z
 export const EscalationPolicyCreateV2Schema = z.object({
   name: z.string().trim().min(2).max(100),
   description: z.string().trim().max(1000).optional().nullable(),
+  /** Times the policy restarts at level 1 after its last level while nobody acknowledged. */
+  repeatCount: z.number().int().min(0).max(9).optional(),
   steps: EscalationStepsSchema,
 });
 
 export const EscalationPolicyUpdateV2Schema = z.object({
   name: z.string().trim().min(2).max(100).optional(),
   description: z.string().trim().max(1000).optional().nullable(),
+  repeatCount: z.number().int().min(0).max(9).optional(),
   steps: EscalationStepsSchema.optional(),
 });
 

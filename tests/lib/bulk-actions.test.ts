@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   bulkAcknowledge,
   bulkReassign,
+  bulkReopen,
   bulkResolve,
   bulkSnooze,
   bulkUnsnooze,
@@ -16,9 +17,12 @@ import { applyIncidentPriorityChange } from '@/lib/incidents/priority-command';
 import { assertResponderOrAbove, getCurrentAuthorizationActor, getCurrentUser } from '@/lib/rbac';
 import { incidentReadWhere } from '@/lib/authorization-filters';
 import {
+  applyIncidentLifecycleTargetStatus,
   executeIncidentLifecycleBatch,
   executeIncidentLifecycleTargetBatch,
 } from '@/lib/incidents/lifecycle';
+import { applyIncidentReopen } from '@/lib/incidents/reopen';
+import { emitAuditEvent } from '@/lib/audit';
 
 vi.mock('@/lib/prisma', () => {
   const incident = {
@@ -35,8 +39,12 @@ vi.mock('@/lib/prisma', () => {
     incident,
     incidentEvent,
     $transaction: vi.fn(
-      async (callback: (tx: { incident: typeof incident; incidentEvent: typeof incidentEvent }) => unknown) =>
-        callback({ incident, incidentEvent })
+      async (
+        callback: (tx: {
+          incident: typeof incident;
+          incidentEvent: typeof incidentEvent;
+        }) => unknown
+      ) => callback({ incident, incidentEvent })
     ),
     user: { findFirst: vi.fn() },
     auditLog: { create: vi.fn() },
@@ -64,9 +72,17 @@ vi.mock('@/lib/incidents/assignment', () => ({
 }));
 
 vi.mock('@/lib/incidents/lifecycle', () => ({
+  applyIncidentLifecycleTargetStatus: vi.fn(),
   executeIncidentLifecycleBatch: vi.fn(),
   executeIncidentLifecycleTargetBatch: vi.fn(),
 }));
+
+vi.mock('@/lib/incidents/reopen', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/incidents/reopen')>()),
+  applyIncidentReopen: vi.fn(),
+}));
+
+vi.mock('@/lib/audit', () => ({ emitAuditEvent: vi.fn() }));
 
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
@@ -254,11 +270,35 @@ describe('Bulk Actions', () => {
 
   describe('bulkReassign', () => {
     beforeEach(() => {
-      vi.mocked(prisma.user.findFirst).mockResolvedValue({ id: 'user-2', role: 'RESPONDER' } as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+      vi.mocked(prisma.user.findFirst).mockResolvedValue({
+        id: 'user-2',
+        role: 'RESPONDER',
+      } as any); // eslint-disable-line @typescript-eslint/no-explicit-any
     });
 
     it('reassigns each open incident through the canonical assignment command', async () => {
-      vi.mocked(prisma.incident.findMany).mockResolvedValue([{ id: 'open-1' }, { id: 'open-2' }] as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+      vi.mocked(prisma.incident.findMany).mockResolvedValue([
+        { id: 'open-1' },
+        { id: 'open-2' },
+      ] as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+      // open-2 already belongs to user-2: a no-op, not counted and not audited.
+      vi.mocked(assignIncidentDomainCommand)
+        .mockResolvedValueOnce({
+          incidentId: 'open-1',
+          assigneeId: 'user-2',
+          teamId: null,
+          changed: true,
+          previousAssigneeId: 'user-9',
+          previousTeamId: null,
+        })
+        .mockResolvedValueOnce({
+          incidentId: 'open-2',
+          assigneeId: 'user-2',
+          teamId: null,
+          changed: false,
+          previousAssigneeId: 'user-2',
+          previousTeamId: null,
+        });
 
       const result = await bulkReassign(['open-1', 'open-2', 'done-1', 'open-1'], 'user-2');
 
@@ -271,8 +311,19 @@ describe('Bulk Actions', () => {
         { incidentId: 'open-1', assigneeId: 'user-2', actor: { id: 'user-1', name: 'Test User' } },
         expect.anything()
       );
-      expect(result).toEqual({ success: true, count: 2 });
+      expect(result).toEqual({ success: true, count: 1 });
       expect(prisma.incident.updateMany).not.toHaveBeenCalled();
+      expect(emitAuditEvent).toHaveBeenCalledTimes(1);
+      expect(emitAuditEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'incident.reassigned',
+          target: { type: 'INCIDENT', id: 'open-1' },
+          oldValue: { assigneeId: 'user-9', teamId: null },
+          newValue: { assigneeId: 'user-2', teamId: null },
+          metadata: { channel: 'BULK' },
+        }),
+        expect.anything()
+      );
     });
 
     it('refuses more incidents than one transaction should carry', async () => {
@@ -358,48 +409,108 @@ describe('Bulk Actions', () => {
       expect(executeIncidentLifecycleTargetBatch).not.toHaveBeenCalled();
     });
 
-    it('delegates OPEN to target-status translation so source state selects the semantic command', async () => {
-      vi.mocked(executeIncidentLifecycleTargetBatch).mockResolvedValue([
-        {
-          incidentId: 'incident-1',
-          command: 'REOPEN',
-          source: 'BULK',
-          previousStatus: 'RESOLVED',
-          status: 'OPEN',
-          changed: true,
-        },
-      ]);
+    const lifecycleResult = (
+      incidentId: string,
+      command: string,
+      previousStatus: string,
+      status: string
+    ) => ({ incidentId, command, source: 'BULK', previousStatus, status, changed: true }) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-      const result = await bulkUpdateStatus(['incident-1'], 'OPEN');
+    it('sets OPEN through target-status translation but skips resolved incidents', async () => {
+      // The transaction's read of resolved incidents in the selection.
+      vi.mocked(prisma.incident.findMany).mockResolvedValue([{ id: 'resolved-1' }] as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+      vi.mocked(applyIncidentLifecycleTargetStatus).mockResolvedValue(
+        lifecycleResult('acked-1', 'UNACKNOWLEDGE', 'ACKNOWLEDGED', 'OPEN')
+      );
 
-      expect(result).toEqual({ success: true, count: 1 });
-      expect(executeIncidentLifecycleTargetBatch).toHaveBeenCalledWith([
+      const result = await bulkUpdateStatus(['acked-1', 'resolved-1'], 'OPEN');
+
+      expect(result).toEqual({ success: true, count: 1, skipped: 1 });
+      expect(prisma.incident.findMany).toHaveBeenCalledWith({
+        where: { id: { in: ['acked-1', 'resolved-1'] }, status: 'RESOLVED' },
+        select: { id: true },
+      });
+      expect(applyIncidentLifecycleTargetStatus).toHaveBeenCalledTimes(1);
+      expect(applyIncidentLifecycleTargetStatus).toHaveBeenCalledWith(
+        expect.anything(),
         expect.objectContaining({
-          incidentId: 'incident-1',
+          incidentId: 'acked-1',
           status: 'OPEN',
           source: 'BULK',
           actor: { id: 'user-1', name: 'Test User' },
+        })
+      );
+      expect(emitAuditEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'incident.unacknowledged',
+          target: { type: 'INCIDENT', id: 'acked-1' },
+          metadata: { channel: 'BULK' },
         }),
-      ]);
+        expect.anything()
+      );
       expect(prisma.incident.updateMany).not.toHaveBeenCalled();
     });
 
-    it('does not write acknowledgement timestamps directly for generic status updates', async () => {
-      vi.mocked(executeIncidentLifecycleTargetBatch).mockResolvedValue([
-        {
-          incidentId: 'incident-1',
-          command: 'ACKNOWLEDGE',
-          source: 'BULK',
-          previousStatus: 'OPEN',
-          status: 'ACKNOWLEDGED',
-          changed: true,
-        },
-      ]);
+    it('does not read resolved incidents for statuses other than OPEN', async () => {
+      vi.mocked(applyIncidentLifecycleTargetStatus).mockResolvedValue(
+        lifecycleResult('incident-1', 'ACKNOWLEDGE', 'OPEN', 'ACKNOWLEDGED')
+      );
 
-      await bulkUpdateStatus(['incident-1'], 'ACKNOWLEDGED');
+      const result = await bulkUpdateStatus(['incident-1'], 'ACKNOWLEDGED');
 
-      expect(executeIncidentLifecycleTargetBatch).toHaveBeenCalled();
+      expect(result).toEqual({ success: true, count: 1, skipped: 0 });
+      expect(prisma.incident.findMany).not.toHaveBeenCalled();
       expect(prisma.incident.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('bulkReopen', () => {
+    it('reopens only the resolved incidents, with the reason, and audits each', async () => {
+      vi.mocked(prisma.incident.findMany).mockResolvedValue([{ id: 'resolved-1' }] as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+      vi.mocked(applyIncidentReopen).mockResolvedValue({
+        incidentId: 'resolved-1',
+        command: 'REOPEN',
+        source: 'BULK',
+        previousStatus: 'RESOLVED',
+        status: 'OPEN',
+        changed: true,
+        assignment: null,
+      });
+
+      const result = await bulkReopen(['resolved-1', 'open-1'], '  Errors are back  ');
+
+      expect(result).toEqual({ success: true, count: 1, skipped: 1 });
+      expect(applyIncidentReopen).toHaveBeenCalledTimes(1);
+      expect(applyIncidentReopen).toHaveBeenCalledWith(expect.anything(), {
+        incidentId: 'resolved-1',
+        source: 'BULK',
+        actor: { id: 'user-1', name: 'Test User' },
+        reason: 'Errors are back',
+      });
+      expect(emitAuditEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'incident.reopened',
+          newValue: { status: 'OPEN', reason: 'Errors are back' },
+        }),
+        expect.anything()
+      );
+    });
+
+    it('rejects a reason longer than 500 characters before changing anything', async () => {
+      const result = await bulkReopen(['resolved-1'], 'x'.repeat(501));
+
+      expect(result.success).toBe(false);
+      expect(applyIncidentReopen).not.toHaveBeenCalled();
+    });
+
+    it('refuses a selection outside the read scope', async () => {
+      vi.mocked(incidentReadWhere).mockReturnValue({ OR: [{ assigneeId: 'user-1' }] });
+      vi.mocked(prisma.incident.count).mockResolvedValue(0);
+
+      const result = await bulkReopen(['someone-elses']);
+
+      expect(result.success).toBe(false);
+      expect(applyIncidentReopen).not.toHaveBeenCalled();
     });
   });
 

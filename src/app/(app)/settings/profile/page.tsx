@@ -24,6 +24,18 @@ import { getCurrentAuthorizationActor } from '@/lib/rbac';
 import { Users, Calendar, Flame, ShieldCheck } from 'lucide-react';
 import ConnectedChatOpsAccounts from '@/components/settings/ConnectedChatOpsAccounts';
 import { requirePageAccess } from '@/lib/access/server';
+import AlertsContactCard from '@/components/settings/AlertsContactCard';
+import NotificationRulesForm from '@/components/settings/NotificationRulesForm';
+import { readNotificationRules } from '@/lib/notifications/rules';
+import IncidentSubscriptionsForm from '@/components/settings/IncidentSubscriptionsForm';
+import { readIncidentSubscriptions } from '@/lib/notifications/subscriptions';
+import { serviceReadWhere } from '@/lib/authorization-filters';
+import { getAppUrl } from '@/lib/app-url';
+import {
+  alertsContactHash,
+  createAlertsContactToken,
+  getAlertsContactNumbers,
+} from '@/lib/notifications/alerts-contact';
 
 export const revalidate = 0;
 
@@ -75,6 +87,7 @@ export default async function ProfileSettingsPage({ searchParams }: ProfileSetti
           pushNotificationsEnabled: true,
           whatsappNotificationsEnabled: true,
           slackNotificationsEnabled: true,
+          alertsContact: { select: { numbersHash: true } },
           analyticsDigest: { select: { optedOut: true } },
           squireSettings: { select: { headsUpEnabled: true, headsUpLeadMinutes: true } },
           phoneNumber: true,
@@ -154,8 +167,39 @@ export default async function ProfileSettingsPage({ searchParams }: ProfileSetti
 
   const localTimeStr = formatLocalTimeInTz(timeZone);
 
+  // "OpsKnight Alerts" contact card: hidden when no provider has a sender number.
+  const alertsContactNumbers = user?.id ? await getAlertsContactNumbers() : [];
+  const alertsContact =
+    user?.id && alertsContactNumbers.length > 0
+      ? {
+          numbers: alertsContactNumbers,
+          phoneUrl: `${await getAppUrl()}/api/alerts-contact?t=${encodeURIComponent(
+            await createAlertsContactToken(user.id)
+          )}`,
+          outdated:
+            Boolean(user.alertsContact) &&
+            user.alertsContact?.numbersHash !== alertsContactHash(alertsContactNumbers),
+        }
+      : null;
+
+  const notificationRules = user?.id ? await readNotificationRules(user.id) : null;
+
   // Centralized SLA Metrics Calculation for Current User (Last 30 Days)
   const actor = user?.id ? await getCurrentAuthorizationActor() : null;
+  const incidentSubscriptions = user?.id ? await readIncidentSubscriptions(user.id) : null;
+  let followableServices: Array<{ id: string; name: string }> = [];
+  try {
+    followableServices = actor
+      ? await prisma.service.findMany({
+          where: serviceReadWhere(actor),
+          orderBy: { name: 'asc' },
+          select: { id: true, name: true },
+          take: 500,
+        })
+      : [];
+  } catch {
+    // No service read access: the editor still shows existing subscriptions.
+  }
   const slaMetrics =
     user?.id && actor
       ? await calculateActorSLAMetrics(actor, {
@@ -274,6 +318,16 @@ export default async function ProfileSettingsPage({ searchParams }: ProfileSetti
               slackEnabled={user?.slackNotificationsEnabled ?? false}
               slackDm={slackDm}
             />
+            {notificationRules && <NotificationRulesForm view={notificationRules} />}
+            {incidentSubscriptions && (
+              <IncidentSubscriptionsForm
+                view={incidentSubscriptions}
+                services={followableServices}
+              />
+            )}
+            {alertsContact && (
+              <AlertsContactCard {...alertsContact} downloadUrl="/api/alerts-contact" />
+            )}
             {user?.id && <NoiseSettings viewer={{ id: user.id }} />}
             <WeeklyDigestToggle
               scope="me"

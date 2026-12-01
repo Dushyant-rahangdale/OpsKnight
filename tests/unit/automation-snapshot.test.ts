@@ -41,6 +41,25 @@ describe('responderSnapshotSchema and captureResponderSnapshot bounds', () => {
     expect(parsed.success).toBe(true);
   });
 
+  it('reads a snapshot pinned before repeats existed as never repeating, and keeps a pinned count', () => {
+    const legacy = responderSnapshotSchema.parse({
+      id: 'pol-1',
+      name: 'Old',
+      steps: [validStep(0)],
+    });
+    expect(legacy.repeatCount).toBe(0);
+    const pinned = responderSnapshotSchema.parse({
+      id: 'pol-1',
+      name: 'New',
+      repeatCount: 2,
+      steps: [validStep(0)],
+    });
+    expect(pinned.repeatCount).toBe(2);
+    expect(
+      responderSnapshotSchema.safeParse({ id: 'p', name: 'n', repeatCount: 10, steps: [] }).success
+    ).toBe(false);
+  });
+
   it('rejects policy exceeding MAX_ESCALATION_STEPS (50 steps)', () => {
     const steps = Array.from({ length: 51 }, (_, i) => validStep(i));
     const policy = {

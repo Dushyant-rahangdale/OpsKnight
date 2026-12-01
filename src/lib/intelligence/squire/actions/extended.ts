@@ -87,12 +87,6 @@ export async function clockFor(userId: string, date: Date): Promise<string> {
   }
 }
 
-const TARGET_LABEL: Record<string, string> = {
-  USER: 'person',
-  TEAM: 'team',
-  SCHEDULE: 'on-call schedule',
-};
-
 /** The card for an extended action, or null when this person cannot do it here and now. */
 export async function describeExtended(
   actor: AuthorizationActor,
@@ -104,58 +98,27 @@ export async function describeExtended(
   const subject = quoted(incident.title);
   switch (name) {
     case 'escalate_incident': {
-      if (incident.status !== 'OPEN') return null;
+      if (incident.status !== 'OPEN' && incident.status !== 'ACKNOWLEDGED') return null;
+      // The same preview the incident page shows: the pinned policy, its pending level, and who
+      // that level reaches now. Nothing to page (exhausted, no policy) means no proposal.
+      const { previewIncidentEscalation } = await import('@/lib/escalation/preview');
+      let preview;
       try {
-        await authorizeIncidentEscalation({ actorId: actor.id, incidentId: incident.id });
+        preview = await previewIncidentEscalation({ incidentId: incident.id, actorId: actor.id });
       } catch {
         return null;
       }
-      const row = await prisma.incident.findUnique({
-        where: { id: incident.id },
-        select: {
-          currentEscalationStep: true,
-          escalationStatus: true,
-          service: {
-            select: {
-              policy: {
-                select: {
-                  name: true,
-                  steps: {
-                    orderBy: { stepOrder: 'asc' },
-                    select: {
-                      targetType: true,
-                      targetUser: { select: { name: true } },
-                      targetTeam: { select: { name: true } },
-                      targetSchedule: { select: { name: true } },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      });
-      const steps = row?.service.policy?.steps ?? [];
-      const next = row?.currentEscalationStep ?? 0;
-      if (
-        !row ||
-        steps.length === 0 ||
-        next >= steps.length ||
-        row.escalationStatus === 'COMPLETED'
-      )
-        return null;
-      // eslint-disable-next-line security/detect-object-injection -- bounded index into the ordered steps
-      const step = steps[next];
-      const target =
-        step.targetSchedule?.name ?? step.targetTeam?.name ?? step.targetUser?.name ?? 'unnamed';
+      if (!preview.eligible) return null;
       return {
         title: 'Escalate now',
-        detail: `Page escalation level ${next + 1} of ${steps.length} for ${subject} now, instead of waiting for the policy timer. People are notified immediately.`,
+        detail: `Page ${preview.stepLabel ?? 'the next escalation level'} for ${subject} now, instead of waiting for the policy timer.${
+          preview.willUnacknowledge ? ' The acknowledgement is withdrawn first.' : ''
+        } People are notified immediately.`,
         preview: [
-          { label: 'Policy', value: short(row.service.policy?.name ?? 'Escalation policy', 80) },
+          { label: 'Level', value: short(preview.stepLabel ?? 'Next level', 80) },
           {
             label: 'Pages',
-            value: `${TARGET_LABEL[step.targetType] ?? 'target'} ${quoted(target, 60)}`,
+            value: short(preview.recipients.map(person => person.name).join(', '), 120),
           },
         ],
         confirmLabel: 'Escalate',
@@ -207,6 +170,44 @@ export async function describeExtended(
     }
     case 'add_responder': {
       const { userId, role } = input as Input<'add_responder'>;
+      if (userId !== actor.id && role === 'FOLLOWER') {
+        // Another person as a responder is paged (escalate permission), not silently subscribed.
+        if (incident.status === 'RESOLVED') return null;
+        try {
+          // Paging someone else needs incident.manage (they become a follower), not just escalate.
+          await authorizeIncidentEscalation({
+            actorId: actor.id,
+            incidentId: incident.id,
+            manage: true,
+          });
+        } catch {
+          return null;
+        }
+        const { previewIncidentEscalation } = await import('@/lib/escalation/preview');
+        const preview = await previewIncidentEscalation({
+          incidentId: incident.id,
+          actorId: actor.id,
+          target: { type: 'USER', userId },
+        });
+        const person = preview.recipients.at(0);
+        if (!preview.eligible || !person) return null;
+        const who = short(person.name, 80);
+        return {
+          title: 'Page a responder',
+          detail: `Page ${who} for ${subject} now. Ownership does not change; they follow the incident's updates.`,
+          preview: [
+            { label: 'Person', value: who },
+            {
+              label: 'Channels',
+              value: person.detailHidden
+                ? 'not shown (outside your teams)'
+                : short(person.channels.join(', ') || 'in-app only', 80),
+            },
+          ],
+          confirmLabel: 'Page',
+          impact: 'PAGES_PEOPLE',
+        };
+      }
       const canManage = can(actor, CAPABILITIES.OPERATIONS_MANAGE);
       // Same rule as the incident page: without operations access you may only follow it yourself.
       if (!canManage && (userId !== actor.id || role !== 'FOLLOWER')) return null;

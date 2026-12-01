@@ -23,6 +23,9 @@ export const CHATOPS_ACTION_KINDS = [
   'TAKE_COMMAND',
   'VIEW_RESPONDERS',
   'REFRESH',
+  'REOPEN',
+  'DECLARE_MAJOR',
+  'STAND_DOWN_MAJOR',
 ] as const;
 
 export type ChatOpsActionKind = (typeof CHATOPS_ACTION_KINDS)[number];
@@ -37,6 +40,8 @@ export type ChatOpsCapabilityKey =
   | 'canEscalate'
   | 'canJoinResponder'
   | 'canTakeCommand'
+  | 'canReopen'
+  | 'canDeclareMajor'
   | 'canRead';
 
 export type ChatOpsActionMeta = {
@@ -44,11 +49,11 @@ export type ChatOpsActionMeta = {
   /** Capability gate for this action; null means always allowed when card is interactive. */
   capability: ChatOpsCapabilityKey | null;
   /** Phases in which the action is offered. 'all' means every non-terminal view. */
-  phases: ReadonlyArray<'TRIGGERED' | 'ACKNOWLEDGED'> | 'all' | 'terminal_none';
+  phases: ReadonlyArray<'TRIGGERED' | 'ACKNOWLEDGED' | 'RESOLVED'> | 'all' | 'terminal_none';
   /** Whether invoking this action mutates incident domain state. */
   mutates: boolean;
   /** Input required from the card. */
-  requiresInput?: 'note' | 'priority' | 'snooze' | 'resolutionNote';
+  requiresInput?: 'note' | 'priority' | 'snooze' | 'resolutionNote' | 'reopenReason';
   /** Human title rendered on the card. */
   title: string;
   /** Adaptive Cards `mode` hint. */
@@ -62,7 +67,7 @@ export type ChatOpsActionMeta = {
  * Phase policy (P1-8):
  *  TRIGGERED    → ACK / Assign / Escalate / Note / Priority / Snooze
  *  ACKNOWLEDGED → Resolve / Assign / Note / Priority / Snooze
- *  RESOLVED     → (none)
+ *  RESOLVED     → Reopen
  *  REFRESH + VIEW_RESPONDERS → 'all' (non-terminal)
  */
 export const CHATOPS_ACTIONS: Record<ChatOpsActionKind, ChatOpsActionMeta> = {
@@ -91,7 +96,8 @@ export const CHATOPS_ACTIONS: Record<ChatOpsActionKind, ChatOpsActionMeta> = {
   ESCALATE: {
     kind: 'ESCALATE',
     capability: 'canEscalate',
-    phases: ['TRIGGERED'],
+    // From ACKNOWLEDGED the acknowledgement is withdrawn first (escalation/authorization.ts).
+    phases: ['TRIGGERED', 'ACKNOWLEDGED'],
     mutates: true,
     title: 'Escalate',
   },
@@ -154,6 +160,31 @@ export const CHATOPS_ACTIONS: Record<ChatOpsActionKind, ChatOpsActionMeta> = {
     title: 'Refresh',
     mode: 'secondary',
   },
+  REOPEN: {
+    kind: 'REOPEN',
+    capability: 'canReopen',
+    phases: ['RESOLVED'],
+    mutates: true,
+    requiresInput: 'reopenReason',
+    title: 'Reopen',
+  },
+  DECLARE_MAJOR: {
+    kind: 'DECLARE_MAJOR',
+    capability: 'canDeclareMajor',
+    phases: ['TRIGGERED', 'ACKNOWLEDGED'],
+    mutates: true,
+    title: 'Declare major incident',
+    mode: 'secondary',
+  },
+  // Cards offer one of the two, by whether the incident is already major.
+  STAND_DOWN_MAJOR: {
+    kind: 'STAND_DOWN_MAJOR',
+    capability: 'canDeclareMajor',
+    phases: ['TRIGGERED', 'ACKNOWLEDGED'],
+    mutates: true,
+    title: 'Stand down major incident',
+    mode: 'secondary',
+  },
 } as const;
 
 export function isChatOpsActionKind(value: string): value is ChatOpsActionKind {
@@ -176,6 +207,8 @@ export function chatOpsCommandKindForActionKind(
   | 'ESCALATE'
   | 'JOIN_RESPONDER'
   | 'SET_ROLE'
+  | 'REOPEN'
+  | 'MAJOR'
   | 'READ'
   | null {
   switch (kind) {
@@ -201,6 +234,11 @@ export function chatOpsCommandKindForActionKind(
       return 'READ';
     case 'REFRESH':
       return 'READ';
+    case 'REOPEN':
+      return 'REOPEN';
+    case 'DECLARE_MAJOR':
+    case 'STAND_DOWN_MAJOR':
+      return 'MAJOR';
     default:
       return null;
   }

@@ -179,6 +179,12 @@ async function describe(
         title: 'Resolve incident',
         detail: `Resolve ${subject} with the note: ${short(String(input.resolution), 300)}`,
       };
+    case 'reopen_incident':
+      if (incident.status !== 'RESOLVED') return null;
+      return {
+        title: 'Reopen incident',
+        detail: `Reopen ${subject}${input.reason ? ` because: ${short(String(input.reason), 300)}` : ''}. Escalation starts again from the first level.`,
+      };
     case 'add_incident_note':
       return {
         title: 'Add a note',

@@ -20,6 +20,11 @@ import {
 } from '@/lib/incidents/lifecycle';
 import { enqueueIncidentUpdateSideEffects, enqueueWarRoomSideEffects } from '@/lib/event-outbox';
 import { clipEventMessage } from '@/lib/incidents/event-message';
+import { applyIncidentReopen, type ReopenIncidentResult } from '@/lib/incidents/reopen';
+import { setMajorIncident, type SetMajorIncidentResult } from '@/lib/incidents/major';
+import { assignIncidentDomainCommand, type AssignIncidentResult } from '@/lib/incidents/assignment';
+import { emitAuditEvent } from '@/lib/audit';
+import type { ManualEscalationResult } from '@/lib/escalation/manual-target';
 import { normalizeIncidentPriority } from '@/lib/incidents/priority';
 import { authorizationActorFromUser } from '@/lib/authorization-actors';
 import { effectiveAccessSelect } from '@/lib/access/effective';
@@ -40,7 +45,7 @@ import {
 
 export type ChatOpsLifecycleCommand = Extract<
   IncidentLifecycleCommand,
-  'ACKNOWLEDGE' | 'RESOLVE' | 'SNOOZE'
+  'ACKNOWLEDGE' | 'RESOLVE' | 'SNOOZE' | 'UNACKNOWLEDGE' | 'UNSNOOZE'
 >;
 
 export type ChatOpsLifecycleActor = {
@@ -71,7 +76,7 @@ async function withOnCallRelation(
   actor: AuthorizationActor,
   action: (typeof AUTHORIZATION_ACTIONS)[keyof typeof AUTHORIZATION_ACTIONS],
   base: Extract<AuthorizationResource, { type: 'incident' }>,
-  escalationPolicyId: string | null,
+  incident: { id: string; serviceId: string },
   db?: Prisma.TransactionClient
 ) {
   const needsRelation =
@@ -80,7 +85,7 @@ async function withOnCallRelation(
   // The actor's own incident roles, read only when nothing cheaper already decides.
   const resource = await withActorIncidentRoles(actor, action, base, db);
   if (incidentOperatorRelation(actor, resource)) return resource;
-  return (await isPagedForIncident(actor, escalationPolicyId))
+  return (await isPagedForIncident(actor, incident))
     ? { ...resource, onCallUserIds: [actor.id] }
     : resource;
 }
@@ -122,7 +127,8 @@ export async function authorizeChatOpsIncidentInTransaction(
         teamId: true,
         visibility: true,
         watchers: { select: { userId: true } },
-        service: { select: { teamId: true, escalationPolicyId: true } },
+        serviceId: true,
+        service: { select: { teamId: true } },
       },
     }),
   ]);
@@ -154,7 +160,7 @@ export async function authorizeChatOpsIncidentInTransaction(
       actor,
       action,
       incidentResource(incident),
-      incident.service.escalationPolicyId,
+      { id: incident.id, serviceId: incident.serviceId },
       tx
     ),
   });
@@ -222,58 +228,61 @@ export async function executeChatOpsAssignment(input: {
 }): Promise<{ changed: boolean }> {
   return runSerializableTransaction(async tx => {
     await authorizeChatOpsIncidentInTransaction(tx, input.incidentId, input.actor.id, 'MANAGE');
-    const [target, incident] = await Promise.all([
-      tx.user.findUnique({
-        where: { id: input.targetUserId },
-        select: { id: true, name: true, status: true },
-      }),
-      tx.incident.findUnique({
-        where: { id: input.incidentId },
-        select: { assigneeId: true, teamId: true },
-      }),
-    ]);
-    if (!target || target.status !== 'ACTIVE' || !incident)
-      throw new AppError({
-        code: 'INCIDENT_NOT_FOUND',
-        userMessage: 'Incident or assignee was not found.',
-      });
     const execution = await executeIdempotentOperation(tx, {
       scope: 'chatops-assignment',
       context: input.idempotency,
       payload: { incidentId: input.incidentId, targetUserId: input.targetUserId },
       execute: async () => {
-        if (incident.assigneeId === target.id && incident.teamId === null)
-          return { changed: false };
-        await tx.incident.update({
-          where: { id: input.incidentId },
-          data: { assigneeId: target.id, teamId: null },
-        });
-        const label = chatOpsProviderDisplayLabel(input.provider);
-        // Reassigning to someone else names them, not the person who clicked.
-        const targetName = target.id === input.actor.id ? input.actor.name : target.name;
-        await tx.incidentEvent.create({
-          data: {
-            incidentId: input.incidentId,
-            type: 'ASSIGNMENT',
-            message: `Assigned to ${targetName} via ${label} ChatOps${targetName === input.actor.name ? '' : ` (by ${input.actor.name})`}`,
-          },
-        });
-        await enqueueIncidentUpdateSideEffects(tx, input.incidentId, [
-          'INCIDENT_ASSIGNED_TO_USER_NOTIFICATION',
-        ]);
-        await enqueueWarRoomSideEffects(tx, input.incidentId, [
+        const result = await assignIncidentDomainCommand(
           {
-            effect: 'WAR_ROOM_MESSAGE',
-            message: `👤 *Incident reassigned to ${targetName}*`,
+            incidentId: input.incidentId,
+            assigneeId: input.targetUserId,
+            actor: chatOpsAssignmentActor(input),
           },
-          { effect: 'WAR_ROOM_INVITE_USER', userId: target.id },
-          { effect: 'WAR_ROOM_TOPIC' },
-        ]);
-        return { changed: true };
+          tx
+        );
+        await auditChatOpsAssignment(tx, input, result);
+        return { changed: result.changed };
       },
     });
     return execution.value;
   });
+}
+
+function chatOpsAssignmentActor(input: {
+  actor: ChatOpsLifecycleActor;
+  provider?: 'SLACK' | 'MICROSOFT_TEAMS';
+}) {
+  return {
+    id: input.actor.id,
+    name: `${input.actor.name} via ${chatOpsProviderDisplayLabel(input.provider)}`,
+  };
+}
+
+/** One audit row per ChatOps assignment that changed the owner. */
+async function auditChatOpsAssignment(
+  tx: Prisma.TransactionClient,
+  input: {
+    incidentId: string;
+    actor: ChatOpsLifecycleActor;
+    provider?: 'SLACK' | 'MICROSOFT_TEAMS';
+  },
+  result: AssignIncidentResult
+): Promise<void> {
+  // Teams writes its own audit row for every card action (microsoft-teams/invoke.ts).
+  if (!result.changed || input.provider === 'MICROSOFT_TEAMS') return;
+  await emitAuditEvent(
+    {
+      action: 'incident.reassigned',
+      source: 'INTEGRATION',
+      target: { type: 'INCIDENT', id: input.incidentId },
+      actor: { type: 'USER', id: input.actor.id, name: input.actor.name },
+      oldValue: { assigneeId: result.previousAssigneeId, teamId: result.previousTeamId },
+      newValue: { assigneeId: result.assigneeId, teamId: result.teamId },
+      metadata: { provider: 'SLACK', command: 'assign' },
+    },
+    tx
+  );
 }
 
 /** `/incident role …` and "Take command": set or clear one role, authorized like the web UI. */
@@ -306,7 +315,8 @@ export async function executeChatOpsRole(input: {
           visibility: true,
           watchers: { select: { userId: true } },
           roleAssignments: INCIDENT_ROLE_RELATION_SELECT,
-          service: { select: { teamId: true, escalationPolicyId: true } },
+          serviceId: true,
+          service: { select: { teamId: true } },
         },
       }),
     ]);
@@ -321,7 +331,7 @@ export async function executeChatOpsRole(input: {
       actor,
       AUTHORIZATION_ACTIONS.INCIDENT_ACKNOWLEDGE,
       incidentResource(incident),
-      incident.service.escalationPolicyId
+      { id: incident.id, serviceId: incident.serviceId }
     );
     const holderOf = (key: string) =>
       incident.roleAssignments.find(a => a.roleKey === key)?.userId ?? null;
@@ -508,8 +518,9 @@ export type ChatOpsPageTarget =
   | { kind: 'schedule'; scheduleId: string };
 
 /**
- * `/incident page`: hands the incident to a person, a team or whoever is on call now, through the
- * normal assignment paths (so the assignee/team is notified and the war room invited).
+ * `/incident page`: pages a person, a team or whoever is on call now through the manual escalation
+ * command, without changing the owner (`/incident assign` owns that). The paged people follow the
+ * incident; the result says who was paged or why nobody was.
  */
 export async function executeChatOpsPage(input: {
   incidentId: string;
@@ -517,38 +528,21 @@ export async function executeChatOpsPage(input: {
   target: ChatOpsPageTarget;
   provider?: 'SLACK' | 'MICROSOFT_TEAMS';
   idempotency?: IdempotencyContext;
-}): Promise<{ changed: boolean; targetName: string }> {
-  const { default: prisma } = await import('@/lib/prisma');
+}): Promise<ManualEscalationResult> {
+  const { requestIncidentEscalation } = await import('@/lib/escalation/authorization');
   const { target } = input;
-  if (target.kind === 'team') {
-    await authorizeChatOpsIncident(input.incidentId, input.actor.id, 'MANAGE');
-    const { assignIncidentDomainCommand } = await import('@/lib/incidents/assignment');
-    const result = await assignIncidentDomainCommand({
-      incidentId: input.incidentId,
-      teamId: target.teamId,
-      actor: input.actor,
-    });
-    return { changed: true, targetName: result.teamName ?? 'the team' };
-  }
-  let userId = target.kind === 'user' ? target.userId : '';
-  if (target.kind === 'schedule') {
-    const { resolveEscalationTarget } = await import('@/lib/escalation');
-    [userId = ''] = await resolveEscalationTarget('SCHEDULE', target.scheduleId, new Date());
-    if (!userId)
-      throw new AppError({
-        code: 'VALIDATION_FAILED',
-        userMessage: 'Nobody is on call for that schedule right now.',
-      });
-  }
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
-  const result = await executeChatOpsAssignment({
+  return requestIncidentEscalation({
     incidentId: input.incidentId,
-    actor: input.actor,
-    targetUserId: userId,
-    provider: input.provider,
-    idempotency: input.idempotency,
+    actor: { userId: input.actor.id, name: input.actor.name },
+    source: input.provider === 'MICROSOFT_TEAMS' ? 'MICROSOFT_TEAMS' : 'SLACK',
+    target:
+      target.kind === 'user'
+        ? { type: 'USER', userId: target.userId }
+        : target.kind === 'team'
+          ? { type: 'TEAM', teamId: target.teamId }
+          : { type: 'SCHEDULE', scheduleId: target.scheduleId },
+    ...(input.idempotency ? { idempotency: input.idempotency } : {}),
   });
-  return { changed: result.changed, targetName: user?.name ?? 'the on-call responder' };
 }
 
 function actionForCommand(command: ChatOpsLifecycleCommand) {
@@ -611,7 +605,8 @@ export async function executeChatOpsLifecycleCommand(
           teamId: true,
           visibility: true,
           watchers: { select: { userId: true } },
-          service: { select: { teamId: true, escalationPolicyId: true } },
+          serviceId: true,
+          service: { select: { teamId: true } },
         },
       }),
     ]);
@@ -645,7 +640,7 @@ export async function executeChatOpsLifecycleCommand(
         actor,
         action,
         incidentResource(incident),
-        incident.service.escalationPolicyId,
+        { id: incident.id, serviceId: incident.serviceId },
         tx
       ),
     });
@@ -685,6 +680,82 @@ export async function executeChatOpsLifecycleCommand(
           snoozedUntil: input.snoozedUntil,
           snoozeReason: input.snoozeReason,
           eventMessage: input.eventMessage,
+        }),
+    });
+    return execution.value;
+  });
+}
+
+/**
+ * Slack and Teams reopen: incident.manage on this incident, checked in the reopen's own transaction.
+ * `changed: false` with status OPEN means it was already reopened (a second click or another surface).
+ */
+export async function executeChatOpsReopen(input: {
+  incidentId: string;
+  actor: ChatOpsLifecycleActor;
+  reason?: string;
+  eventMessage?: string;
+  idempotency?: IdempotencyContext;
+  provider?: 'SLACK' | 'MICROSOFT_TEAMS';
+}): Promise<ReopenIncidentResult> {
+  return runSerializableTransaction(async tx => {
+    await authorizeChatOpsIncidentInTransaction(tx, input.incidentId, input.actor.id, 'MANAGE');
+    const execution = await executeIdempotentOperation(tx, {
+      scope: 'chatops-lifecycle:reopen',
+      context: input.idempotency,
+      payload: { incidentId: input.incidentId, reason: input.reason ?? null },
+      execute: async () => {
+        const result = await applyIncidentReopen(tx, {
+          incidentId: input.incidentId,
+          source: 'CHATOPS',
+          actor: input.actor,
+          reason: input.reason,
+          ...(input.eventMessage ? { eventMessage: clipEventMessage(input.eventMessage) } : {}),
+        });
+        // Teams writes its own audit row for every card action (microsoft-teams/invoke.ts).
+        if (result.changed && input.provider !== 'MICROSOFT_TEAMS')
+          await emitAuditEvent(
+            {
+              action: 'incident.reopen',
+              source: 'INTEGRATION',
+              target: { type: 'INCIDENT', id: input.incidentId },
+              actor: { type: 'USER', id: input.actor.id, name: input.actor.name },
+              oldValue: { status: result.previousStatus },
+              newValue: { status: result.status },
+              metadata: { provider: 'SLACK', command: 'reopen' },
+            },
+            tx
+          );
+        return result;
+      },
+    });
+    return execution.value;
+  });
+}
+
+/** Declare or stand down a major incident from Slack or Teams (same incident.manage rule as reopen). */
+export async function executeChatOpsMajor(input: {
+  incidentId: string;
+  actor: ChatOpsLifecycleActor;
+  major: boolean;
+  provider: 'SLACK' | 'MICROSOFT_TEAMS';
+  idempotency?: IdempotencyContext;
+}): Promise<SetMajorIncidentResult> {
+  return runSerializableTransaction(async tx => {
+    await authorizeChatOpsIncidentInTransaction(tx, input.incidentId, input.actor.id, 'MANAGE');
+    const execution = await executeIdempotentOperation(tx, {
+      scope: 'chatops-major',
+      context: input.idempotency,
+      payload: { incidentId: input.incidentId, major: input.major },
+      execute: () =>
+        setMajorIncident(tx, {
+          incidentId: input.incidentId,
+          major: input.major,
+          actor: { id: input.actor.id, name: input.actor.name },
+          source: 'INTEGRATION',
+          via: `via ${chatOpsProviderDisplayLabel(input.provider)}`,
+          // Teams writes one audit record for every card action (microsoft-teams/invoke.ts).
+          skipAudit: input.provider === 'MICROSOFT_TEAMS',
         }),
     });
     return execution.value;

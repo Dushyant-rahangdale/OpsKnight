@@ -15,6 +15,7 @@ import {
   type ChatOpsActor,
 } from '@/lib/chatops/types';
 import type { IdempotencyContext } from '@/lib/idempotency';
+import type { ManualEscalationTarget } from '@/lib/escalation/manual-target';
 
 function providerEventMessage(
   provider: string,
@@ -51,6 +52,46 @@ export async function executeChatOpsCommand(input: ChatOpsCommandInput): Promise
         idempotency,
         input.eventMessage
       );
+    case 'REOPEN': {
+      const { executeChatOpsReopen } = await import('@/lib/incidents/chatops-lifecycle');
+      const reason = command.reason?.trim() || undefined;
+      return executeChatOpsReopen({
+        incidentId: command.incidentId,
+        actor,
+        ...(reason ? { reason } : {}),
+        ...(idempotency ? { idempotency } : {}),
+        provider: provider === 'MICROSOFT_TEAMS' ? 'MICROSOFT_TEAMS' : 'SLACK',
+        eventMessage:
+          input.eventMessage ?? providerEventMessage(provider, actor.name, 'Reopened', reason),
+      });
+    }
+    case 'MAJOR': {
+      const { executeChatOpsMajor } = await import('@/lib/incidents/chatops-lifecycle');
+      return executeChatOpsMajor({
+        incidentId: command.incidentId,
+        actor,
+        major: command.major,
+        provider: provider === 'MICROSOFT_TEAMS' ? 'MICROSOFT_TEAMS' : 'SLACK',
+        ...(idempotency ? { idempotency } : {}),
+      });
+    }
+    case 'UNACKNOWLEDGE':
+    case 'UNSNOOZE': {
+      const { executeChatOpsLifecycleCommand } = await import('@/lib/incidents/chatops-lifecycle');
+      return executeChatOpsLifecycleCommand({
+        incidentId: command.incidentId,
+        command: command.kind,
+        actor,
+        ...(idempotency ? { idempotency } : {}),
+        eventMessage:
+          input.eventMessage ??
+          providerEventMessage(
+            provider,
+            actor.name,
+            command.kind === 'UNACKNOWLEDGE' ? 'Unacknowledged' : 'Unsnoozed'
+          ),
+      });
+    }
     case 'ASSIGN':
       return executeAssign(provider, actor, command.incidentId, command.targetUserId, idempotency);
     case 'NOTE':
@@ -71,7 +112,7 @@ export async function executeChatOpsCommand(input: ChatOpsCommandInput): Promise
       });
     }
     case 'ESCALATE':
-      return executeEscalate(provider, actor, command.incidentId, idempotency);
+      return executeEscalate(provider, actor, command.incidentId, command.target, idempotency);
     case 'POSTMORTEM':
       return executePostmortem(
         provider,
@@ -187,6 +228,7 @@ async function executeEscalate(
   provider: string,
   actor: ChatOpsActor,
   incidentId: string,
+  target: ManualEscalationTarget | undefined,
   idempotency: IdempotencyContext | undefined
 ) {
   const { requestIncidentEscalation } = await import('@/lib/escalation/authorization');
@@ -195,6 +237,7 @@ async function executeEscalate(
     incidentId,
     actor: { userId: actor.id, name: actor.name },
     source,
+    ...(target ? { target } : {}),
     ...(idempotency ? { idempotency } : {}),
   });
 }

@@ -156,6 +156,7 @@ const decisions: readonly ApiCapability[] = [
     operationIds: [
       'reopenIncident',
       'escalateIncident',
+      'getIncidentEscalationPreview',
       'snoozeIncident',
       'unsnoozeIncident',
       'suppressIncident',
@@ -168,6 +169,8 @@ const decisions: readonly ApiCapability[] = [
       'listIncidentRoles',
       'setIncidentRole',
       'clearIncidentRole',
+      'declareMajorIncident',
+      'standDownMajorIncident',
     ],
   },
   {
@@ -415,6 +418,11 @@ const decisions: readonly ApiCapability[] = [
     operationIds: [
       'getMyNotificationPreferences',
       'updateMyNotificationPreferences',
+      'getMyNotificationRules',
+      'updateMyNotificationRules',
+      'getMyIncidentSubscriptions',
+      'updateMyIncidentSubscriptions',
+      'listMyNotifications',
       'listNotificationProviders',
       'getNotificationProvider',
       'configureNotificationProvider',

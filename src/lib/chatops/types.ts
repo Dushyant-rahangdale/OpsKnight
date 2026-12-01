@@ -1,3 +1,4 @@
+import type { ManualEscalationTarget } from '@/lib/escalation/manual-target';
 /**
  * Provider-neutral ChatOps command types.
  *
@@ -26,7 +27,9 @@ export type ChatOpsCommand =
   | { kind: 'ACKNOWLEDGE'; incidentId: string }
   | { kind: 'RESOLVE'; incidentId: string; resolutionNote?: string }
   | { kind: 'SNOOZE'; incidentId: string; snoozedUntil: Date; snoozeReason?: string | null }
-  | { kind: 'REOPEN'; incidentId: string }
+  | { kind: 'REOPEN'; incidentId: string; reason?: string }
+  /** `major: false` stands a major incident down. */
+  | { kind: 'MAJOR'; incidentId: string; major: boolean }
   | { kind: 'UNACKNOWLEDGE'; incidentId: string }
   | { kind: 'UNSNOOZE'; incidentId: string }
   | { kind: 'ASSIGN'; incidentId: string; targetUserId: string }
@@ -35,7 +38,7 @@ export type ChatOpsCommand =
   | { kind: 'JOIN_RESPONDER'; incidentId: string }
   /** `targetUserId: null` clears the role. */
   | { kind: 'SET_ROLE'; incidentId: string; roleKey: IncidentRoleKey; targetUserId: string | null }
-  | { kind: 'ESCALATE'; incidentId: string }
+  | { kind: 'ESCALATE'; incidentId: string; target?: ManualEscalationTarget }
   | { kind: 'POSTMORTEM'; incidentId: string; channelName: string }
   | { kind: 'READ'; incidentId: string };
 

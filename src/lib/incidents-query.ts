@@ -68,6 +68,7 @@ export function buildIncidentWhere({
   status,
   createdAfter,
   createdBefore,
+  major,
 }: {
   filter: IncidentListFilter;
   search?: string;
@@ -79,8 +80,11 @@ export function buildIncidentWhere({
   status?: IncidentStatus;
   createdAfter?: Date;
   createdBefore?: Date;
+  /** Only declared major incidents. */
+  major?: boolean;
 }): Prisma.IncidentWhereInput {
   const where: Prisma.IncidentWhereInput = {};
+  if (major) where.majorDeclaredAt = { not: null };
 
   if (filter === 'mine') {
     where.assigneeId = assigneeId ?? undefined;
@@ -182,6 +186,7 @@ export const incidentListSelect = {
   nextEscalationAt: true,
   priority: true,
   urgency: true,
+  majorDeclaredAt: true,
   createdAt: true,
   acknowledgedAt: true,
   resolvedAt: true,

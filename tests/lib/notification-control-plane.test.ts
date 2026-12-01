@@ -15,6 +15,7 @@ import {
   resolveNotificationExpiry,
   notificationRetryBlockedReason,
   requeueCentralNotification,
+  triggeredPageRevocation,
 } from '@/lib/notification-control-plane';
 import prisma from '@/lib/prisma';
 import { sendSlackNotification } from '@/lib/slack';
@@ -1477,5 +1478,88 @@ describe('central notification control plane', () => {
     expect(maskedNotificationRecipient('WEBHOOK', 'https://hooks.example.com/secret/token')).toBe(
       'https://hooks.example.com'
     );
+  });
+});
+
+describe('triggeredPageRevocation', () => {
+  const open = { status: 'OPEN', escalationGeneration: 3 };
+
+  it('keeps a hand-made responder page through acknowledgement and new generations', () => {
+    const page = { responderPage: true, escalationGeneration: 1 };
+    expect(
+      triggeredPageRevocation(page, { status: 'ACKNOWLEDGED', escalationGeneration: 3 })
+    ).toBeNull();
+    expect(
+      triggeredPageRevocation(page, { status: 'SNOOZED', escalationGeneration: 9 })
+    ).toBeNull();
+    expect(triggeredPageRevocation(page, open)).toBeNull();
+  });
+
+  it('revokes a responder page only once the incident is resolved', () => {
+    expect(
+      triggeredPageRevocation(
+        { responderPage: true },
+        { status: 'RESOLVED', escalationGeneration: 3 }
+      )
+    ).toBe('Incident is now RESOLVED');
+  });
+
+  it("stops a responder page's delayed rule steps once the incident leaves OPEN", () => {
+    const delayed = { responderPage: true, escalationGeneration: 1, ruleDelayMinutes: 5 };
+    for (const status of ['ACKNOWLEDGED', 'SNOOZED', 'SUPPRESSED', 'RESOLVED'])
+      expect(triggeredPageRevocation(delayed, { status, escalationGeneration: 3 })).toBe(
+        `Incident is now ${status}`
+      );
+    expect(triggeredPageRevocation(delayed, open)).toBeNull();
+  });
+
+  it('keeps the delayed steps of a page sent on an acknowledged incident until it moves on', () => {
+    const pagedAt = '2026-12-01T10:00:00.000Z';
+    const onAck = {
+      responderPage: true,
+      ruleDelayMinutes: 5,
+      statusAtPage: 'ACKNOWLEDGED',
+      pagedAt,
+    };
+    const ackedBefore = {
+      status: 'ACKNOWLEDGED',
+      escalationGeneration: 3,
+      acknowledgedAt: new Date('2026-12-01T09:55:00.000Z'),
+    };
+    expect(triggeredPageRevocation(onAck, ackedBefore)).toBeNull();
+    // Unacknowledged then acknowledged again after the page: someone acted.
+    expect(
+      triggeredPageRevocation(onAck, {
+        ...ackedBefore,
+        acknowledgedAt: new Date('2026-12-01T10:02:00.000Z'),
+      })
+    ).toBe('Incident was acknowledged after the page');
+    expect(triggeredPageRevocation(onAck, { status: 'SNOOZED', escalationGeneration: 3 })).toBe(
+      'Incident is now SNOOZED'
+    );
+    expect(triggeredPageRevocation(onAck, { status: 'RESOLVED', escalationGeneration: 3 })).toBe(
+      'Incident is now RESOLVED'
+    );
+    // Paged on OPEN, then acknowledged: revoked.
+    expect(
+      triggeredPageRevocation(
+        { ...onAck, statusAtPage: 'OPEN' },
+        { ...ackedBefore, acknowledgedAt: new Date('2026-12-01T10:02:00.000Z') }
+      )
+    ).toBe('Incident is now ACKNOWLEDGED');
+  });
+
+  it('revokes a policy page when the incident leaves OPEN or its generation moves on', () => {
+    expect(
+      triggeredPageRevocation(
+        { escalationGeneration: 3 },
+        { status: 'ACKNOWLEDGED', escalationGeneration: 3 }
+      )
+    ).toBe('Incident is now ACKNOWLEDGED');
+    expect(triggeredPageRevocation({ escalationGeneration: 2 }, open)).toBe(
+      'Escalation generation was superseded'
+    );
+    expect(triggeredPageRevocation({ escalationGeneration: 3 }, open)).toBeNull();
+    expect(triggeredPageRevocation({}, open)).toBeNull();
   });
 });

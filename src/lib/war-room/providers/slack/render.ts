@@ -160,8 +160,8 @@ export function renderSlackWarRoomProjection(
   const elements = isActive
     ? [
         ...actionButtons,
-        // Only an OPEN incident can escalate; the handler re-checks permission and status anyway.
-        ...(incident.status === 'OPEN'
+        // OPEN or ACKNOWLEDGED (the acknowledgement is withdrawn first); the handler re-checks.
+        ...(incident.status === 'OPEN' || incident.status === 'ACKNOWLEDGED'
           ? [
               button('escalate_incident', 'Escalate', incidentValue('escalate'), {
                 style: 'danger',

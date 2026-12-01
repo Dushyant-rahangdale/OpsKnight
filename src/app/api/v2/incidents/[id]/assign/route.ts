@@ -77,6 +77,12 @@ export const POST = withV2Observability(async function POST(
             incidentId: id,
             assigneeId: validated.assigneeId,
             teamId: validated.teamId,
+            ...(validated.expectedAssigneeId !== undefined
+              ? { expectedAssigneeId: validated.expectedAssigneeId }
+              : {}),
+            ...(validated.expectedTeamId !== undefined
+              ? { expectedTeamId: validated.expectedTeamId }
+              : {}),
             actor: { id: actor.id, name: apiKey.name },
           },
           tx
@@ -96,18 +102,21 @@ export const POST = withV2Observability(async function POST(
           },
         });
 
-        await logV2Audit({
-          action: 'incident.assigned',
-          entityType: 'INCIDENT',
-          entityId: id,
-          actorId: actor.id,
-          apiKeyId: apiKey.id,
-          details: {
-            assigneeId: result.assigneeId,
-            teamId: result.teamId,
-          },
-          tx,
-        });
+        if (result.changed)
+          await logV2Audit({
+            action: 'incident.assigned',
+            entityType: 'INCIDENT',
+            entityId: id,
+            actorId: actor.id,
+            apiKeyId: apiKey.id,
+            details: {
+              assigneeId: result.assigneeId,
+              teamId: result.teamId,
+              previousAssigneeId: result.previousAssigneeId,
+              previousTeamId: result.previousTeamId,
+            },
+            tx,
+          });
 
         return { updated, result };
       }

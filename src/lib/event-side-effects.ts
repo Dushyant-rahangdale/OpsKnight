@@ -116,6 +116,17 @@ async function runTriggerEscalationAndNotifications(incidentId: string): Promise
     const { sendIncidentNotifications } = await import('./user-notifications');
     requireDelivery(await sendIncidentNotifications(incidentId, 'triggered'), 'user notification');
   }
+  // Best effort: service subscribers must never fail or replay the page itself.
+  try {
+    const { notifyIncidentSubscribers } = await import('./notifications/subscriptions');
+    await notifyIncidentSubscribers({
+      incidentId,
+      event: 'TRIGGERED',
+      pagedStepIndex: escalationResult?.stepIndex,
+    });
+  } catch (error) {
+    logger.error('event.outbox.subscribers_failed', { incidentId, error });
+  }
   logger.info('event.outbox.notifications_planned', {
     incidentId,
     route,
@@ -183,6 +194,9 @@ async function createJiraIssueForIncident(incidentId: string): Promise<void> {
 function lifecycleContext(payload: EventSideEffectPayload): LifecycleSideEffectContext {
   if (!payload.lifecycle) throw new Error(`Lifecycle context missing for ${payload.effect}`);
   return payload.lifecycle;
+}
+function actorExclusion(payload: EventSideEffectPayload): string[] {
+  return payload.actorId ? [payload.actorId] : [];
 }
 function lifecycleNotificationEvent(
   lifecycle: LifecycleSideEffectContext
@@ -505,13 +519,19 @@ export async function processEventSideEffect(
       if (!(await sideEffectSnapshotStillCurrent(payload))) return;
       const { sendIncidentNotifications } = await import('./user-notifications');
       const lifecycle = lifecycleContext(payload);
+      const reopened = lifecycleSlackSubEvent(lifecycle) === 'reopened';
       requireDelivery(
         await sendIncidentNotifications(
           payload.incidentId,
           lifecycleNotificationEvent(lifecycle),
-          [],
+          // The person who reopened it already knows.
+          reopened && lifecycle.actorId ? [lifecycle.actorId] : [],
           undefined,
-          { eventAt: new Date(lifecycle.transitionAt), status: lifecycle.status }
+          {
+            eventAt: new Date(lifecycle.transitionAt),
+            status: lifecycle.status,
+            ...(reopened ? { intent: 'INCIDENT_REOPENED' as const } : {}),
+          }
         ),
         'lifecycle user notification'
       );
@@ -568,11 +588,18 @@ export async function processEventSideEffect(
       if (!(await sideEffectSnapshotStillCurrent(payload))) return;
       const { sendIncidentNotifications } = await import('./user-notifications');
       requireDelivery(
-        await sendIncidentNotifications(payload.incidentId, 'updated', [], undefined, {
-          intent: 'ASSIGNED_TO_USER',
-          eventAt: new Date(payload.eventOrderAt),
-          status: payload.incidentStatus,
-        }),
+        // The person who made the assignment already knows (including assigning themselves).
+        await sendIncidentNotifications(
+          payload.incidentId,
+          'updated',
+          actorExclusion(payload),
+          undefined,
+          {
+            intent: 'ASSIGNED_TO_USER',
+            eventAt: new Date(payload.eventOrderAt),
+            status: payload.incidentStatus,
+          }
+        ),
         'incident assignment notification'
       );
       // Refresh the service channel's Slack card (edit + "Assigned to @x" reply). Idempotent by
@@ -593,13 +620,57 @@ export async function processEventSideEffect(
       if (!(await sideEffectSnapshotStillCurrent(payload))) return;
       const { sendIncidentNotifications } = await import('./user-notifications');
       requireDelivery(
-        await sendIncidentNotifications(payload.incidentId, 'updated', [], undefined, {
-          intent: 'ASSIGNED_TO_TEAM',
-          eventAt: new Date(payload.eventOrderAt),
-          status: payload.incidentStatus,
-        }),
+        await sendIncidentNotifications(
+          payload.incidentId,
+          'updated',
+          actorExclusion(payload),
+          undefined,
+          {
+            intent: 'ASSIGNED_TO_TEAM',
+            eventAt: new Date(payload.eventOrderAt),
+            status: payload.incidentStatus,
+          }
+        ),
         'team assignment notification'
       );
+      return;
+    }
+    case 'MAJOR_INCIDENT_DECLARED_NOTIFICATION': {
+      // Stood down or resolved before delivery: nobody needs the declaration any more.
+      const incident = await prisma.incident.findUnique({
+        where: { id: payload.incidentId },
+        select: { majorDeclaredAt: true, status: true },
+      });
+      if (!incident?.majorDeclaredAt || incident.status === 'RESOLVED') return;
+      const { sendIncidentNotifications } = await import('./user-notifications');
+      requireDelivery(
+        await sendIncidentNotifications(
+          payload.incidentId,
+          'updated',
+          actorExclusion(payload),
+          undefined,
+          {
+            intent: 'MAJOR_DECLARED',
+            eventAt: new Date(payload.eventOrderAt),
+            status: incident.status,
+          }
+        ),
+        'major incident notification'
+      );
+      return;
+    }
+    case 'MAJOR_INCIDENT_WAR_ROOM_ENSURE': {
+      const incident = await prisma.incident.findUnique({
+        where: { id: payload.incidentId },
+        select: { majorDeclaredAt: true, status: true },
+      });
+      if (!incident?.majorDeclaredAt || incident.status === 'RESOLVED') return;
+      const { handleIncidentWarRoomEvent } = await import('./war-room/engine');
+      await handleIncidentWarRoomEvent({
+        kind: 'ENSURE',
+        incidentId: payload.incidentId,
+        incidentEventId: payload.sourceEventId,
+      });
       return;
     }
     case 'INCIDENT_UPDATE_SERVICE_NOTIFICATION': {

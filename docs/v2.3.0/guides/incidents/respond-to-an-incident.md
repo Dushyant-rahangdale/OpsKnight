@@ -176,9 +176,9 @@ Use the service runbook and observability evidence to bound impact, time, affect
 
 Use routine Slack/Teams destination cards for distributed awareness. Create a [war room](../chatops/create-war-room) when the response needs an incident-scoped coordination space. Keep authoritative status in OpsKnight; provider chat history is collaboration evidence, not the lifecycle source of truth.
 
-## 5. Escalate from a supported Teams card when needed
+## 5. Escalate when needed
 
-Escalate when the current response requires broader/faster attention and the next policy step is appropriate. In 2.0, manual escalation is available only from a capability-enabled Microsoft Teams Adaptive Card—the Web incident page has no manual **Escalate** control and standard Slack actions do not expose manual escalation. Outside Teams, assign or reassign the incident for immediate handoff. Inspect the current target/step before acting and do not repeatedly escalate after an ambiguous response.
+Escalate when the current response needs broader or faster attention. **Escalate** on the incident page (web and mobile), the Slack and Teams cards, the API and MCP can fire the next level of the policy now (also from **Acknowledged**, which withdraws the acknowledgement), page a person, team or on-call schedule without reassigning, or switch the escalation policy. The dialog previews who will be paged before you confirm. Reassign when ownership should change.
 
 Follow [Escalate an incident](./escalate) and verify the timeline plus notification delivery.
 

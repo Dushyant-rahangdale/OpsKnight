@@ -438,6 +438,7 @@ describe('sendIncidentSMS', () => {
       )
     );
 
+    process.env.NOTIFICATION_ACTION_SIGNING_SECRET = 'reply-code-secret-'.padEnd(40, 'x');
     await expect(
       sendIncidentSMS('user-1', 'inc-1', 'triggered', 'notification-1', durableMessage)
     ).resolves.toMatchObject({ success: true, messageSid: 'SM123' });
@@ -451,6 +452,10 @@ describe('sendIncidentSMS', () => {
     expect(twilioCreate.mock.calls[0]?.[0]?.body).toContain('Payments');
     expect(twilioCreate.mock.calls[0]?.[0]?.body).not.toContain('Mutated incident title');
     expect(twilioCreate.mock.calls[0]?.[0]?.body).not.toContain('Renamed Service');
+    // Pages tell the responder how to acknowledge or resolve by replying.
+    const body = twilioCreate.mock.calls[0]?.[0]?.body as string;
+    expect(body.split('\n')[2]).toMatch(/^Reply 4 (\d{6}) to ack, 6 \1 to resolve$/);
+    expect(body.length).toBeLessThanOrEqual(160);
   });
 });
 

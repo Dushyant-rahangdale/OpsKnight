@@ -7,6 +7,7 @@ import {
   isMcpSensitiveRead,
 } from '../catalog';
 import { resolveDisabledMcpCapabilities } from '../catalog/capabilities';
+import { mcpScopesUsableByRole } from './role-scopes';
 import { missingConsentScopes } from '../core/execution';
 import { POSTMORTEM_CONTEXT_OPERATIONS } from '../core/postmortem';
 
@@ -85,6 +86,9 @@ export function stepUpScopes(
   }
   if (!missing.size || ![...missing].every(scope => input.clientScopes.includes(scope)))
     return null;
+  // Never challenge for a scope the consent page will not offer this role (it would loop).
+  const usable = mcpScopesUsableByRole(actor.role);
+  if (![...missing].every(scope => usable.has(scope))) return null;
   const granted = actor.apiKey?.scopes ?? [];
   return [...new Set([...granted, ...missing])];
 }

@@ -8,6 +8,7 @@ import {
   assertResponderOrAbove,
   assertCanCreateIncidentForService,
   assertCanAddIncidentNote,
+  assertCanReassignIncident,
   assertCanViewIncident,
 } from '@/lib/rbac';
 import {
@@ -18,7 +19,7 @@ import {
   isAdministratorRole,
   type AppRole,
 } from '@/lib/authorization';
-import { AppError } from '@/lib/errors';
+import { AppError, toPublicAppError } from '@/lib/errors';
 import { emitAuditEvent } from '@/lib/audit';
 import {
   updateIncidentStatus as updateIncidentStatusWithLifecycle,
@@ -225,25 +226,54 @@ export async function addNote(incidentId: string, content: string) {
   revalidatePath(`/incidents/${incidentId}`);
 }
 
-export async function reassignIncident(incidentId: string, assigneeId: string, teamId?: string) {
-  const actor = await assertResponderOrAbove();
+export async function reassignIncident(
+  incidentId: string,
+  assigneeId: string,
+  teamId?: string,
+  /** The owner the caller last saw (nulls = unassigned); omit to skip the conflict check. */
+  expectedOwner?: { assigneeId: string | null; teamId: string | null }
+) {
+  const actor = await assertCanReassignIncident(incidentId);
 
   const result = await assignIncidentDomainCommand({
     incidentId,
     assigneeId,
     teamId,
-    actor: { id: actor.id, name: actor.name },
+    ...(expectedOwner
+      ? { expectedAssigneeId: expectedOwner.assigneeId, expectedTeamId: expectedOwner.teamId }
+      : {}),
+    actor: { id: actor.id, name: actor.name ?? undefined },
   });
-  await emitAuditEvent({
-    action: 'incident.reassigned',
-    source: 'UI',
-    target: { type: 'INCIDENT', id: incidentId },
-    actor: { type: 'USER', id: actor.id, name: actor.name ?? null },
-    newValue: { assigneeId: result.assigneeId, teamId: result.teamId },
-  }).catch(() => undefined);
+  if (result.changed)
+    await emitAuditEvent({
+      action: 'incident.reassigned',
+      source: 'UI',
+      target: { type: 'INCIDENT', id: incidentId },
+      actor: { type: 'USER', id: actor.id, name: actor.name ?? null },
+      oldValue: { assigneeId: result.previousAssigneeId, teamId: result.previousTeamId },
+      newValue: { assigneeId: result.assigneeId, teamId: result.teamId },
+    }).catch(() => undefined);
 
   revalidatePath(`/incidents/${incidentId}`);
   revalidatePath('/incidents');
+}
+
+/**
+ * The assignee picker. The conflict ("someone changed the owner") and permission messages come back
+ * as data, because production redacts errors thrown from server actions.
+ */
+export async function reassignIncidentFromPicker(
+  incidentId: string,
+  assigneeId: string,
+  teamId: string,
+  expectedOwner: { assigneeId: string | null; teamId: string | null }
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await reassignIncident(incidentId, assigneeId, teamId, expectedOwner);
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: toPublicAppError(error).message };
+  }
 }
 
 export async function addWatcher(incidentId: string, userId: string, role: string) {

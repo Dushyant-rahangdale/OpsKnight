@@ -163,7 +163,7 @@ describe('Slack war-room status card', () => {
     expect(fallback).toContain('*Assignee:* Ada &lt;x&gt;');
   });
 
-  it('offers Escalate only while the incident is open, since escalation refuses anything else', () => {
+  it('offers Escalate while the incident is open or acknowledged, as escalation allows', () => {
     const ids = (status: string) =>
       (
         renderSlackWarRoomProjection(buildWarRoomProjection({ ...incident, status })).blocks.find(
@@ -172,7 +172,7 @@ describe('Slack war-room status card', () => {
       ).elements.map(e => e.action_id);
     expect(ids('OPEN')).toContain('escalate_incident');
     expect(ids('SNOOZED')).not.toContain('escalate_incident');
-    expect(ids('ACKNOWLEDGED')).not.toContain('escalate_incident');
+    expect(ids('ACKNOWLEDGED')).toContain('escalate_incident');
   });
 
   it('shows the incident description under the facts, escaped and capped', () => {

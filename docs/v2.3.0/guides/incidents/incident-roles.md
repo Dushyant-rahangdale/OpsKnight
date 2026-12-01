@@ -36,6 +36,10 @@ who is made commander still cannot acknowledge.
 Assignment and roles are separate. The assignee is who the incident is routed to; the commander
 is who runs the response. They are often the same person.
 
+The commander is also who OpsKnight reminds when a P1 or P2 incident on a service with update
+reminders turned on goes quiet; see
+[Remind the commander to post updates](../services/manage-service.md#remind-the-commander-to-post-updates).
+
 ## Who can change roles
 
 - **Responders and Admins** can set or clear any role.
@@ -81,6 +85,8 @@ active OpsKnight account.
 
 Incident cards in Slack and Teams show the role holders and offer **Take command** until someone
 is commander. In Teams, **Current responders** lists the roles too.
+
+Declaring a [major incident](./major-incidents) can make you commander in the same step.
 
 ## Default roles on templates
 

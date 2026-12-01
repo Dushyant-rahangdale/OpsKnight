@@ -30,6 +30,9 @@ import { WarRoomLauncher } from '@/components/incident/war-room/WarRoomLauncher'
 import type { IncidentCollaborationView } from '@/lib/incident-collaboration/types';
 import ResolveIncidentModal, { type ResolvingIncidentData } from '../ResolveIncidentModal';
 import SnoozeDurationDialog from './SnoozeDurationDialog';
+import ReopenIncidentDialog, { type ReopenIncidentInput } from './ReopenIncidentDialog';
+import EscalateIncidentDialog from './EscalateIncidentDialog';
+import MajorIncidentDialog, { type SetMajorIncidentInput } from './MajorIncidentDialog';
 import IncidentTags from './IncidentTags';
 import StatusUpdateAction, { type IncidentStatusUpdateView } from './StatusUpdateAction';
 import { snoozeIncidentWithDuration } from '@/app/(app)/incidents/snooze-actions';
@@ -59,6 +62,9 @@ import {
   Flag,
   Settings2,
   ChevronDown,
+  RotateCcw,
+  ArrowUpCircle,
+  Siren,
 } from 'lucide-react';
 import { notify } from '@/lib/toast';
 
@@ -104,6 +110,24 @@ type IncidentCommandBarProps = {
   onUnsnooze: () => void | Promise<void>;
   onSuppress: () => void | Promise<void>;
   onUnsuppress: () => void | Promise<void>;
+  /** Reopen a RESOLVED incident (shown to people who may manage it). */
+  onReopen?: (
+    input: ReopenIncidentInput
+  ) => Promise<{ ok: true; changed: boolean } | { ok: false; error: string }>;
+  /** Declared a major incident; with `onSetMajor`, managers can declare or stand it down. */
+  isMajor?: boolean;
+  onSetMajor?: (
+    input: SetMajorIncidentInput
+  ) => Promise<{ ok: true; changed: boolean } | { ok: false; error: string }>;
+  /** Owner choices in the reopen dialog; empty hides the picker. */
+  reopenAssignees?: {
+    users: Array<{ id: string; name: string; email: string; avatarUrl?: string | null }>;
+    teams: Array<{ id: string; name: string }>;
+  };
+  /** Offers Escalate on an open or acknowledged incident. */
+  canEscalate?: boolean;
+  /** People the Escalate dialog can page (the assignee picker's list). */
+  escalationUsers?: Array<{ id: string; name: string }>;
   resolvingIncident: ResolvingIncidentData;
   postmortemHref: string;
   postmortemExists: boolean;
@@ -158,6 +182,12 @@ export default function IncidentCommandBar({
   onUnsnooze,
   onSuppress,
   onUnsuppress,
+  onReopen,
+  isMajor = false,
+  onSetMajor,
+  reopenAssignees,
+  canEscalate = false,
+  escalationUsers = [],
   resolvingIncident,
   postmortemHref,
   postmortemExists,
@@ -170,6 +200,9 @@ export default function IncidentCommandBar({
   const router = useRouter();
   const [showSnoozeDialog, setShowSnoozeDialog] = useState(false);
   const [showResolveModal, setShowResolveModal] = useState(false);
+  const [showReopenDialog, setShowReopenDialog] = useState(false);
+  const [showEscalateDialog, setShowEscalateDialog] = useState(false);
+  const [showMajorDialog, setShowMajorDialog] = useState(false);
   const [showMobileMore, setShowMobileMore] = useState(false);
   const [showJiraDialog, setShowJiraDialog] = useState(false);
   const [jiraLinkKey, setJiraLinkKey] = useState('');
@@ -201,6 +234,8 @@ export default function IncidentCommandBar({
     !isAcknowledged && canAcknowledge && ((!isSuppressed && !isSnoozed) || isSnoozed);
   const showUnsnooze = canManage && isSnoozed;
   const showResolve = canResolve && !isResolved;
+  const showReopen = canManage && isResolved && Boolean(onReopen);
+  const showEscalate = canEscalate && (currentStatus === 'OPEN' || isAcknowledged);
 
   const hasVisibleWarRoom = Boolean(collaboration?.visible);
 
@@ -313,9 +348,19 @@ export default function IncidentCommandBar({
         run: guarded(onSuppress),
       });
     }
+    if (onSetMajor) {
+      items.push({
+        key: 'major',
+        label: isMajor ? 'Stand down major incident' : 'Declare major incident',
+        icon: <Siren className="h-4 w-4" />,
+        run: () => setShowMajorDialog(true),
+      });
+    }
     return items;
   }, [
     canManage,
+    isMajor,
+    onSetMajor,
     isAcknowledged,
     isSnoozed,
     isSuppressed,
@@ -537,18 +582,33 @@ export default function IncidentCommandBar({
         {canAct && (
           <div className="flex items-center gap-2 shrink-0">
             {isResolved ? (
-              <Link href={postmortemHref}>
-                <Button size="sm" className="h-8 gap-1.5 px-3.5 shadow-2xs text-xs font-semibold">
-                  <FileText className="h-3.5 w-3.5" />
-                  <span>
-                    {postmortemExists
-                      ? 'View Postmortem'
-                      : canManage
-                        ? 'Create Postmortem'
-                        : 'View Postmortem'}
-                  </span>
-                </Button>
-              </Link>
+              <>
+                {showReopen && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-incident-action="reopen"
+                    className="h-8 gap-1.5 px-3.5 font-medium shadow-2xs border-border/80 bg-background hover:bg-muted/40 text-foreground text-xs"
+                    onClick={() => setShowReopenDialog(true)}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Reopen</span>
+                  </Button>
+                )}
+                <Link href={postmortemHref}>
+                  <Button size="sm" className="h-8 gap-1.5 px-3.5 shadow-2xs text-xs font-semibold">
+                    <FileText className="h-3.5 w-3.5" />
+                    <span>
+                      {postmortemExists
+                        ? 'View Postmortem'
+                        : canManage
+                          ? 'Create Postmortem'
+                          : 'View Postmortem'}
+                    </span>
+                  </Button>
+                </Link>
+              </>
             ) : (
               <>
                 {showAcknowledge && (
@@ -592,6 +652,19 @@ export default function IncidentCommandBar({
                     </span>
                   </Button>
                 )}
+                {showEscalate && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-incident-action="escalate"
+                    className="h-8 gap-1.5 px-3.5 font-medium shadow-2xs border-border/80 bg-background hover:bg-muted/40 text-foreground text-xs"
+                    onClick={() => setShowEscalateDialog(true)}
+                  >
+                    <ArrowUpCircle className="h-3.5 w-3.5" />
+                    <span>Escalate</span>
+                  </Button>
+                )}
                 {showTakeCommand && (
                   <Button
                     type="button"
@@ -617,14 +690,30 @@ export default function IncidentCommandBar({
       </div>
 
       {canAct && (
-        <div className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border bg-card/95 backdrop-blur-md px-3 py-2.5 flex items-center gap-2 pb-[calc(0.625rem+env(safe-area-inset-bottom))] text-card-foreground shadow-lg">
+        <div
+          data-mobile-command-bar
+          className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border bg-card/95 backdrop-blur-md px-3 py-2.5 flex items-center gap-2 pb-[calc(0.625rem+env(safe-area-inset-bottom))] text-card-foreground shadow-lg"
+        >
           {isResolved ? (
-            <Link href={postmortemHref} className="flex-1">
-              <Button className="w-full h-11 gap-2 text-sm font-semibold">
-                <FileText className="h-4 w-4" />
-                <span>{postmortemExists ? 'View Postmortem' : 'Postmortem'}</span>
-              </Button>
-            </Link>
+            <>
+              {showReopen && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="flex-1 min-w-0 h-11 gap-2 text-sm font-semibold truncate"
+                  onClick={() => setShowReopenDialog(true)}
+                >
+                  <RotateCcw className="h-4 w-4 shrink-0" />
+                  <span className="truncate">Reopen</span>
+                </Button>
+              )}
+              <Link href={postmortemHref} className="flex-1 min-w-0">
+                <Button className="w-full h-11 gap-2 text-sm font-semibold">
+                  <FileText className="h-4 w-4" />
+                  <span>{postmortemExists ? 'View Postmortem' : 'Postmortem'}</span>
+                </Button>
+              </Link>
+            </>
           ) : (
             <>
               {showAcknowledge && (
@@ -646,7 +735,19 @@ export default function IncidentCommandBar({
                   onClick={() => setShowResolveModal(true)}
                 >
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span className="truncate">Resolve incident</span>
+                  <span className="truncate">Resolve</span>
+                </Button>
+              )}
+              {/* With a war room button too, Escalate moves to the More sheet so labels never truncate. */}
+              {showEscalate && !collaboration?.visible && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="shrink-0 h-11 gap-2 px-3 text-sm font-semibold"
+                  onClick={() => setShowEscalateDialog(true)}
+                >
+                  <ArrowUpCircle className="h-4 w-4 shrink-0" />
+                  <span className="truncate">Escalate</span>
                 </Button>
               )}
               {collaboration?.visible && (
@@ -724,6 +825,20 @@ export default function IncidentCommandBar({
               >
                 <Flag className="h-4 w-4" aria-hidden />
                 <span>Take command</span>
+              </Button>
+            )}
+            {showEscalate && collaboration?.visible && !isResolved && (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full h-11 justify-start gap-2 text-sm font-medium"
+                onClick={() => {
+                  setShowMobileMore(false);
+                  setShowEscalateDialog(true);
+                }}
+              >
+                <ArrowUpCircle className="h-4 w-4" aria-hidden />
+                <span>Escalate</span>
               </Button>
             )}
             {showUnsnooze && (
@@ -939,6 +1054,42 @@ export default function IncidentCommandBar({
             </DialogFooter>
           </DialogContent>
         </Dialog>
+      )}
+
+      {/* Stay mounted while open: a live refresh after someone else reopens must not drop the form. */}
+      {(showReopen || showReopenDialog) && onReopen && (
+        <ReopenIncidentDialog
+          incident={{
+            id: incidentId,
+            title: resolvingIncident.title,
+            serviceName: resolvingIncident.service?.name ?? null,
+          }}
+          open={showReopenDialog}
+          onOpenChange={setShowReopenDialog}
+          onReopen={onReopen}
+          users={reopenAssignees?.users ?? []}
+          teams={reopenAssignees?.teams ?? []}
+        />
+      )}
+
+      {(showEscalate || showEscalateDialog) && (
+        <EscalateIncidentDialog
+          incidentId={incidentId}
+          open={showEscalateDialog}
+          onOpenChange={setShowEscalateDialog}
+          users={escalationUsers}
+        />
+      )}
+
+      {onSetMajor && canManage && (
+        <MajorIncidentDialog
+          key={`major-${isMajor}`}
+          open={showMajorDialog}
+          onOpenChange={setShowMajorDialog}
+          isMajor={isMajor}
+          canTakeCommand={showTakeCommand}
+          onSetMajor={onSetMajor}
+        />
       )}
 
       {showSnoozeDialog && (

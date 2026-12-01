@@ -11,6 +11,7 @@ import { randomBytes } from 'crypto';
 import { encrypt } from '@/lib/encryption';
 import { integrationKeyFingerprint } from '@/lib/integrations/credentials';
 import { logAudit } from '@/lib/audit';
+import { ServiceIncidentHygieneSchema } from '@/lib/incidents/service-hygiene';
 import { isAdministratorRole } from '@/lib/authorization';
 import { storeSlackWebhookUrl } from '@/lib/slack-webhook-secret';
 import { assertAdmin, assertCanModifyService } from '@/lib/rbac';
@@ -812,4 +813,81 @@ export async function updateServiceDefaultVisibility(
   revalidatePath(`/services/${serviceId}/settings`);
   revalidatePath('/services');
   return { success: true, visibility };
+}
+
+/** Acknowledgement timeout: minutes an idle acknowledgement lasts before the incident reverts to OPEN. */
+export async function updateServiceAckTimeout(
+  serviceId: string,
+  minutes: number | null
+): Promise<{ ok: true; ackTimeoutMinutes: number | null } | { ok: false; error: string }> {
+  let currentUser: { id: string };
+  try {
+    currentUser = await assertCanModifyService(serviceId);
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Unauthorized' };
+  }
+  const parsed = z.number().int().min(1).max(1440).nullable().safeParse(minutes);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: 'Acknowledgement timeout must be off or a whole number of minutes from 1 to 1440.',
+    };
+  }
+
+  // The setting and its audit row commit together.
+  await prisma.$transaction(async tx => {
+    await tx.service.update({
+      where: { id: serviceId },
+      data: { ackTimeoutMinutes: parsed.data },
+    });
+    await logAudit(
+      {
+        action: 'service.updated',
+        entityType: 'SERVICE',
+        entityId: serviceId,
+        actorId: currentUser.id,
+        details: { ackTimeoutMinutes: parsed.data },
+      },
+      tx
+    );
+  });
+
+  revalidatePath(`/services/${serviceId}`);
+  revalidatePath(`/services/${serviceId}/settings`);
+  return { ok: true, ackTimeoutMinutes: parsed.data };
+}
+
+/** Service incident hygiene: auto-resolve and update reminders. Omitted fields stay as they are; null turns one off. */
+export async function updateServiceIncidentHygiene(
+  serviceId: string,
+  input: unknown
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  let currentUser: { id: string };
+  try {
+    currentUser = await assertCanModifyService(serviceId);
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Unauthorized' };
+  }
+  const parsed = ServiceIncidentHygieneSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid settings.' };
+  }
+
+  // The settings and their audit row commit together.
+  await prisma.$transaction(async tx => {
+    await tx.service.update({ where: { id: serviceId }, data: parsed.data });
+    await logAudit(
+      {
+        action: 'service.updated',
+        entityType: 'SERVICE',
+        entityId: serviceId,
+        actorId: currentUser.id,
+        details: parsed.data,
+      },
+      tx
+    );
+  });
+
+  revalidatePath(`/services/${serviceId}`);
+  return { ok: true };
 }

@@ -6,8 +6,12 @@ import prisma from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { getBaseUrl } from '@/lib/env-validation';
-import { normalizeError, toPublicAppError } from '@/lib/errors';
+import { isAppError, normalizeError, toPublicAppError } from '@/lib/errors';
 import { emitAuditEvent } from '@/lib/audit';
+import {
+  describeManualEscalation,
+  type ManualEscalationResult,
+} from '@/lib/escalation/manual-target';
 import { addOperationalMetric } from '@/lib/metrics/operational/registry';
 import {
   enqueueChatOpsIntent,
@@ -419,6 +423,8 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
                 canEscalate: true,
                 canJoinResponder: true,
                 canTakeCommand: true,
+                canReopen: true,
+                canDeclareMajor: true,
               };
           const eventType =
             current.status === 'RESOLVED'
@@ -458,6 +464,7 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
                 acknowledgedAt: current.acknowledgedAt,
                 resolvedAt: current.resolvedAt,
                 snoozedUntil: current.snoozedUntil ?? null,
+                majorDeclaredAt: current.majorDeclaredAt ?? null,
                 acknowledgedBy: people.acknowledgedBy,
                 resolvedBy: people.resolvedBy,
                 escalation: people.escalation,
@@ -465,8 +472,8 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
               eventType,
             },
             {
-              disableActions:
-                current.status === 'RESOLVED' || Boolean(warRoom && warRoom.state !== 'READY'),
+              // A resolved card offers only Reopen (cards.ts); an archived war room offers nothing.
+              disableActions: Boolean(warRoom && warRoom.state !== 'READY'),
               meeting: meetingProjection,
               interactive: {
                 destinationId,
@@ -501,152 +508,211 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
           if (!activeLink) {
             throw new Error('Unlinked identity cannot perform mutating actions');
           }
-          switch (semanticKind) {
-            case 'ACKNOWLEDGE':
-              await executeChatOpsCommand({
-                provider: 'MICROSOFT_TEAMS',
-                actor: { id: activeLink.userId, name: activeLink.displayName },
-                command: { kind: 'ACKNOWLEDGE', incidentId },
-                idempotency,
-              });
-              result = await updatedCardOr('Incident acknowledged.');
-              break;
-            case 'RESOLVE':
-              await executeChatOpsCommand({
-                provider: 'MICROSOFT_TEAMS',
-                actor: { id: activeLink.userId, name: activeLink.displayName },
-                command: { kind: 'RESOLVE', incidentId, resolutionNote: actionData.resolutionNote },
-                idempotency,
-              });
-              result = await updatedCardOr('Incident resolved.');
-              break;
-            case 'ASSIGN_SELF':
-              await executeChatOpsCommand({
-                provider: 'MICROSOFT_TEAMS',
-                actor: { id: activeLink.userId, name: activeLink.displayName },
-                command: { kind: 'ASSIGN', incidentId, targetUserId: activeLink.userId },
-                idempotency,
-              });
-              result = await updatedCardOr('Incident assigned to you.');
-              break;
-            case 'ADD_NOTE':
-              await executeChatOpsCommand({
-                provider: 'MICROSOFT_TEAMS',
-                actor: { id: activeLink.userId, name: activeLink.displayName },
-                command: { kind: 'NOTE', incidentId, content: actionData.note! },
-                idempotency,
-              });
-              result = teamsActionSuccess('Note added.');
-              break;
-            case 'SET_PRIORITY':
-              await executeChatOpsCommand({
-                provider: 'MICROSOFT_TEAMS',
-                actor: { id: activeLink.userId, name: activeLink.displayName },
-                command: { kind: 'SET_PRIORITY', incidentId, priority: actionData.priority! },
-                idempotency,
-              });
-              result = await updatedCardOr(`Priority changed to ${actionData.priority}.`);
-              break;
-            case 'SNOOZE':
-              await executeChatOpsCommand({
-                provider: 'MICROSOFT_TEAMS',
-                actor: { id: activeLink.userId, name: activeLink.displayName },
-                command: {
-                  kind: 'SNOOZE',
-                  incidentId,
-                  snoozedUntil: new Date(String(persistedPayload.snoozedUntil)),
-                  snoozeReason: actionData.reason,
-                },
-                idempotency,
-              });
-              result = await updatedCardOr(`Incident snoozed for ${actionData.minutes} minutes.`);
-              break;
-            case 'ESCALATE':
-              await executeChatOpsCommand({
-                provider: 'MICROSOFT_TEAMS',
-                actor: { id: activeLink.userId, name: activeLink.displayName },
-                command: { kind: 'ESCALATE', incidentId },
-                idempotency,
-              });
-              result = await updatedCardOr('Escalation requested.');
-              break;
-            case 'JOIN_RESPONDER':
-              await executeChatOpsCommand({
-                provider: 'MICROSOFT_TEAMS',
-                actor: { id: activeLink.userId, name: activeLink.displayName },
-                command: { kind: 'JOIN_RESPONDER', incidentId },
-                idempotency,
-              });
-              result = await updatedCardOr('You joined as a responder.');
-              break;
-            case 'TAKE_COMMAND': {
-              const role = (await executeChatOpsCommand({
-                provider: 'MICROSOFT_TEAMS',
-                actor: { id: activeLink.userId, name: activeLink.displayName },
-                command: {
-                  kind: 'SET_ROLE',
-                  incidentId,
-                  roleKey: 'COMMANDER',
-                  targetUserId: activeLink.userId,
-                },
-                idempotency,
-              })) as { changed: boolean };
-              result = await updatedCardOr(
-                role.changed
-                  ? 'You are now the incident commander.'
-                  : 'You are already the incident commander.'
-              );
-              break;
+          try {
+            switch (semanticKind) {
+              case 'ACKNOWLEDGE':
+                await executeChatOpsCommand({
+                  provider: 'MICROSOFT_TEAMS',
+                  actor: { id: activeLink.userId, name: activeLink.displayName },
+                  command: { kind: 'ACKNOWLEDGE', incidentId },
+                  idempotency,
+                });
+                result = await updatedCardOr('Incident acknowledged.');
+                break;
+              case 'RESOLVE':
+                await executeChatOpsCommand({
+                  provider: 'MICROSOFT_TEAMS',
+                  actor: { id: activeLink.userId, name: activeLink.displayName },
+                  command: {
+                    kind: 'RESOLVE',
+                    incidentId,
+                    resolutionNote: actionData.resolutionNote,
+                  },
+                  idempotency,
+                });
+                result = await updatedCardOr('Incident resolved.');
+                break;
+              case 'ASSIGN_SELF':
+                await executeChatOpsCommand({
+                  provider: 'MICROSOFT_TEAMS',
+                  actor: { id: activeLink.userId, name: activeLink.displayName },
+                  command: { kind: 'ASSIGN', incidentId, targetUserId: activeLink.userId },
+                  idempotency,
+                });
+                result = await updatedCardOr('Incident assigned to you.');
+                break;
+              case 'ADD_NOTE':
+                await executeChatOpsCommand({
+                  provider: 'MICROSOFT_TEAMS',
+                  actor: { id: activeLink.userId, name: activeLink.displayName },
+                  command: { kind: 'NOTE', incidentId, content: actionData.note! },
+                  idempotency,
+                });
+                result = teamsActionSuccess('Note added.');
+                break;
+              case 'SET_PRIORITY':
+                await executeChatOpsCommand({
+                  provider: 'MICROSOFT_TEAMS',
+                  actor: { id: activeLink.userId, name: activeLink.displayName },
+                  command: { kind: 'SET_PRIORITY', incidentId, priority: actionData.priority! },
+                  idempotency,
+                });
+                result = await updatedCardOr(`Priority changed to ${actionData.priority}.`);
+                break;
+              case 'SNOOZE':
+                await executeChatOpsCommand({
+                  provider: 'MICROSOFT_TEAMS',
+                  actor: { id: activeLink.userId, name: activeLink.displayName },
+                  command: {
+                    kind: 'SNOOZE',
+                    incidentId,
+                    snoozedUntil: new Date(String(persistedPayload.snoozedUntil)),
+                    snoozeReason: actionData.reason,
+                  },
+                  idempotency,
+                });
+                result = await updatedCardOr(`Incident snoozed for ${actionData.minutes} minutes.`);
+                break;
+              case 'ESCALATE': {
+                const escalation = (await executeChatOpsCommand({
+                  provider: 'MICROSOFT_TEAMS',
+                  actor: { id: activeLink.userId, name: activeLink.displayName },
+                  command: { kind: 'ESCALATE', incidentId },
+                  idempotency,
+                })) as ManualEscalationResult;
+                // The real outcome, not "requested": the escalation refreshes the cards itself.
+                result = teamsActionSuccess(describeManualEscalation(escalation));
+                break;
+              }
+              case 'JOIN_RESPONDER':
+                await executeChatOpsCommand({
+                  provider: 'MICROSOFT_TEAMS',
+                  actor: { id: activeLink.userId, name: activeLink.displayName },
+                  command: { kind: 'JOIN_RESPONDER', incidentId },
+                  idempotency,
+                });
+                result = await updatedCardOr('You joined as a responder.');
+                break;
+              case 'TAKE_COMMAND': {
+                const role = (await executeChatOpsCommand({
+                  provider: 'MICROSOFT_TEAMS',
+                  actor: { id: activeLink.userId, name: activeLink.displayName },
+                  command: {
+                    kind: 'SET_ROLE',
+                    incidentId,
+                    roleKey: 'COMMANDER',
+                    targetUserId: activeLink.userId,
+                  },
+                  idempotency,
+                })) as { changed: boolean };
+                result = await updatedCardOr(
+                  role.changed
+                    ? 'You are now the incident commander.'
+                    : 'You are already the incident commander.'
+                );
+                break;
+              }
+              case 'DECLARE_MAJOR': {
+                const declared = (await executeChatOpsCommand({
+                  provider: 'MICROSOFT_TEAMS',
+                  actor: { id: activeLink.userId, name: activeLink.displayName },
+                  command: { kind: 'MAJOR', incidentId, major: true },
+                  idempotency,
+                })) as { changed: boolean };
+                result = await updatedCardOr(
+                  declared.changed
+                    ? 'Major incident declared.'
+                    : 'This is already a major incident.'
+                );
+                break;
+              }
+              case 'STAND_DOWN_MAJOR': {
+                const stood = (await executeChatOpsCommand({
+                  provider: 'MICROSOFT_TEAMS',
+                  actor: { id: activeLink.userId, name: activeLink.displayName },
+                  command: { kind: 'MAJOR', incidentId, major: false },
+                  idempotency,
+                })) as { changed: boolean };
+                result = await updatedCardOr(
+                  stood.changed ? 'Major incident stood down.' : 'This is not a major incident.'
+                );
+                break;
+              }
+              case 'REOPEN': {
+                const reopened = (await executeChatOpsCommand({
+                  provider: 'MICROSOFT_TEAMS',
+                  actor: { id: activeLink.userId, name: activeLink.displayName },
+                  command: { kind: 'REOPEN', incidentId, reason: actionData.reason },
+                  idempotency,
+                })) as { changed: boolean; status: string };
+                result = await updatedCardOr(
+                  reopened.changed
+                    ? 'Incident reopened.'
+                    : `Incident is already ${reopened.status.toLowerCase()}: it was reopened already.`
+                );
+                break;
+              }
+              case 'VIEW_RESPONDERS': {
+                await executeChatOpsCommand({
+                  provider: 'MICROSOFT_TEAMS',
+                  actor: { id: activeLink.userId, name: activeLink.displayName },
+                  command: { kind: 'READ', incidentId },
+                  idempotency,
+                });
+                const responders = await prisma.incident.findUnique({
+                  where: { id: incidentId },
+                  select: {
+                    assignee: { select: { name: true } },
+                    roleAssignments: INCIDENT_ROLE_SUMMARY_SELECT,
+                    watchers: { select: { user: { select: { name: true } } }, take: 20 },
+                  },
+                });
+                const names = [
+                  responders?.assignee?.name,
+                  ...(responders?.watchers.map(w => w.user.name) ?? []),
+                ].filter(Boolean);
+                const roles = summarizeIncidentRoles(responders?.roleAssignments)
+                  .map(role => `${role.shortLabel}: ${role.name}`)
+                  .join(' · ');
+                const people = names.length
+                  ? `Current responders: ${[...new Set(names)].join(', ')}`
+                  : 'No responder is currently assigned.';
+                result = teamsActionSuccess(roles ? `${roles}. ${people}` : people);
+                break;
+              }
+              default:
+                throw new Error(`Unhandled ChatOps kind: ${semanticKind}`);
             }
-            case 'VIEW_RESPONDERS': {
-              await executeChatOpsCommand({
-                provider: 'MICROSOFT_TEAMS',
-                actor: { id: activeLink.userId, name: activeLink.displayName },
-                command: { kind: 'READ', incidentId },
-                idempotency,
-              });
-              const responders = await prisma.incident.findUnique({
-                where: { id: incidentId },
-                select: {
-                  assignee: { select: { name: true } },
-                  roleAssignments: INCIDENT_ROLE_SUMMARY_SELECT,
-                  watchers: { select: { user: { select: { name: true } } }, take: 20 },
-                },
-              });
-              const names = [
-                responders?.assignee?.name,
-                ...(responders?.watchers.map(w => w.user.name) ?? []),
-              ].filter(Boolean);
-              const roles = summarizeIncidentRoles(responders?.roleAssignments)
-                .map(role => `${role.shortLabel}: ${role.name}`)
-                .join(' · ');
-              const people = names.length
-                ? `Current responders: ${[...new Set(names)].join(', ')}`
-                : 'No responder is currently assigned.';
-              result = teamsActionSuccess(roles ? `${roles}. ${people}` : people);
-              break;
+          } catch (error) {
+            // Someone else moved the incident first: show the card as it is now, with the reason.
+            if (
+              !isAppError(error) ||
+              !['INCIDENT_TRANSITION_CONFLICT', 'INCIDENT_INVALID_TRANSITION'].includes(error.code)
+            ) {
+              throw error;
             }
-            default:
-              throw new Error(`Unhandled ChatOps kind: ${semanticKind}`);
+            return (await updatedCardOr(error.userMessage)) as unknown as Prisma.InputJsonValue;
           }
         }
-        await emitAuditEvent({
-          action: `microsoftTeams.chatops.${action.action.verb.split('.').pop()}`,
-          source: 'INTEGRATION',
-          target: { type: 'INCIDENT', id: incidentId },
-          actor: { type: 'USER', id: linked?.userId ?? providerUserId },
-          metadata: {
-            provider: 'MICROSOFT_TEAMS',
-            tenantId,
-            teamId,
-            channelId,
-            destinationId,
-            providerUserId,
-            verb: action.action.verb,
-            semanticKind,
-            intentId,
-          },
-        }).catch(() => undefined);
+        // Escalation audits itself (incident.escalation.requested); one audit row per command.
+        if (semanticKind !== 'ESCALATE')
+          await emitAuditEvent({
+            action: `microsoftTeams.chatops.${action.action.verb.split('.').pop()}`,
+            source: 'INTEGRATION',
+            target: { type: 'INCIDENT', id: incidentId },
+            actor: { type: 'USER', id: linked?.userId ?? providerUserId },
+            metadata: {
+              provider: 'MICROSOFT_TEAMS',
+              tenantId,
+              teamId,
+              channelId,
+              destinationId,
+              providerUserId,
+              verb: action.action.verb,
+              semanticKind,
+              intentId,
+            },
+          }).catch(() => undefined);
         return result as unknown as Prisma.InputJsonValue;
       }
     );

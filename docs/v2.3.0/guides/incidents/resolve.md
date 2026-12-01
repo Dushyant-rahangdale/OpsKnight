@@ -1,14 +1,18 @@
 ---
 title: Resolve an incident
 order: 7
-description: Close active response with an auditable resolution record and understand how correlated recurrence reopens work.
+description: Close active response with an auditable resolution record, and reopen the incident when the problem comes back.
 type: how-to
 product_area: incidents
 audience: [responder, administrator]
 reader:
   status: READER_COMPLETE
-  task: Resolve an incident with evidence and handle a later recurrence through supported ingestion or API paths.
-  evidence: [docs/v2.3.0/assets/incident-acknowledged-redesign.png, docs/v2.3.0/assets/incident-timeline-redesign.png]
+  task: Resolve an incident with evidence and reopen it when the condition returns.
+  evidence:
+    [
+      docs/v2.3.0/assets/incident-acknowledged-redesign.png,
+      docs/v2.3.0/assets/incident-timeline-redesign.png,
+    ]
 verification:
   level: test
   verified_at: 2026-09-29
@@ -17,6 +21,9 @@ verification:
     - src/components/incident/detail/actions.ts
     - src/lib/incidents/lifecycle.ts
     - src/lib/incidents/operator-lifecycle.ts
+    - src/lib/incidents/reopen.ts
+    - src/components/incident/detail/ReopenIncidentDialog.tsx
+    - tests/lib/incidents/reopen.test.ts
     - tests/docs/journeys/incident-lifecycle.spec.ts
     - tests/api/incident-patch-lifecycle.test.ts
     - tests/lib/incidents/rest-patch.test.ts
@@ -71,15 +78,30 @@ Do not repeatedly resolve because a provider card is stale. Verify canonical sta
 
 ## When the condition returns
 
-The 2.0 Web incident page has no manual **Reopen** action. Do not look for a button or describe a direct Web reopen procedure.
+Reopen the resolved incident instead of opening a new one when the same problem is back or it was closed too early. Reopening needs the incident manage permission on that incident (Responders and Admins).
 
-If a new manual incident report is created with the same service and explicit deduplication key within the 30-minute reopen window, OpsKnight reopens the recently resolved incident. Normal monitoring and integration alert trigger ingestion does not reopen a resolved incident; it creates a new incident. An authorized API client can also return a resolved incident to active response by setting its status to `OPEN` with `PATCH /api/incidents/{id}`.
+- **Web and mobile:** on a resolved incident, select **Reopen** in the action bar (on a phone, in the bottom bar). Add an optional reason (up to 500 characters) and, optionally, pick a new owner (a person or a team). Leave **Assign to** on **Keep the current owner** to keep the assignment.
+- **Incident list:** select incidents and choose **More** → **Reopen**, add an optional reason and confirm. Only the resolved incidents in the selection are reopened; the others are skipped and counted. **Status** → **Open** in the list no longer reopens resolved incidents: it skips them and says how many it skipped.
+- **Slack:** select **Reopen** on the resolved incident card, or type `/incident reopen [reason]` in the war-room channel.
+- **Microsoft Teams:** select **Reopen** on the resolved incident card and add an optional reason.
+- **REST API and MCP:** `POST /api/v2/incidents/{id}/reopen` (MCP tool `incident_reopen`) with an optional `note` (the reason), and an optional `assigneeId` or `teamId`.
+- **Squire:** ask Squire to reopen it. Squire proposes the reopen as a card, and nothing changes until you confirm.
 
-After a supported reopen, verify status is **Open**, a new escalation generation and next-escalation time are present, and the earlier resolution, timeline, and incident-lifetime SLA history remain intact. Add recurrence evidence through a supported timeline note/comment path.
+A manual incident report with the same service and explicit deduplication key within the 30-minute reopen window also reopens the recently resolved incident. Normal monitoring and integration alert ingestion does not reopen a resolved incident; it creates a new incident.
+
+After a reopen, verify:
+
+1. Status is **Open** and the timeline shows **Incident reopened by** _name_, followed by the reason when one was given.
+2. Escalation starts again from the first level, with a new escalation generation. When the service has no escalation policy, or automation routes the incident to no escalation, the **Escalation** field shows **Completed** and nobody is paged.
+3. The assignee, the assigned team, followers and the service team receive an **Incident Reopened** notification. The person who reopened it does not.
+4. An archived war room is restored, whichever surface reopened the incident.
+5. The earlier resolution, the timeline, the postmortem (and its link) and the first-acknowledgement SLA sample remain intact. The time the incident sat resolved does not count against its resolution SLA.
+
+If two people reopen the same incident at once, it is reopened once. The second person is told it was already reopened. If someone acknowledged, snoozed or suppressed it in between, the second reopen is refused with a conflict; refresh and check the current state.
 
 ## Undo or correct a resolution
 
-There is no Web undo button. If the same condition returned, use a manual creation report with the matching deduplication key within the 30-minute window or an authorized API status update to `OPEN`. If the resolution note is incomplete, preserve the original audit record and add corrective context to the timeline rather than rewriting history. Create a separate incident when the new event has a different operational identity.
+If the incident was resolved too early, reopen it (see [When the condition returns](#when-the-condition-returns)). If the resolution note is incomplete, preserve the original audit record and add corrective context to the timeline rather than rewriting history. Create a separate incident when the new event has a different operational identity.
 
 ## Troubleshooting
 
@@ -97,17 +119,26 @@ Confirm the incident is resolved and its escalation generation completed. Then i
 
 ### There is no Reopen button
 
-This is expected in 2.0. If manual recurrence reporting is needed, create a new manual incident specifying the original service and deduplication key within the 30-minute window, or use an authorized public API status update (`PATCH /api/incidents/{id}` with status `OPEN`). Do not change state by editing a provider message.
+**Reopen** appears only on a resolved incident, and only for people with the incident manage permission on it (Responders and Admins). Others see the postmortem action only. Do not change state by editing a provider message.
+
+### Reopen says the incident changed
+
+Someone acknowledged, snoozed or suppressed the incident after it was reopened elsewhere. Refresh the page and act on the current state.
 
 ### The incident reopened automatically
 
 Compare the service, deduplication key, resolution time, and recent manual creation report. A manual report for the same service and key within the 30-minute reopen window reopens recent context by design. Normal automated alert ingestion creates a new incident instead. Fix an overly broad key rather than repeatedly closing the incident.
+
+### The incident resolved itself
+
+A timeline entry "Auto-resolved after … of inactivity" and resolution kind `AUTO_TIMEOUT` mean the service has auto-resolve on inactivity turned on and nothing happened on the incident for that window. Reopen it if the work is not done, add a note while you investigate (any note restarts the window), or change the window under the service's **Settings → Incident Hygiene**. See [Create and manage a service](../services/manage-service.md#auto-resolve-inactive-incidents).
 
 ## Next steps
 
 Communicate final status, reconcile any public status incident, review delivery failures, and decide whether a postmortem is required. Track remediation through owned action items with due dates.
 
 See [Track incident action items](action-items.md), [Postmortem workflow](../../concepts/postmortem-workflow.md), and the [incident lifecycle](../../concepts/incidents.md).
+
 ## What OpsKnight does
 
 OpsKnight validates required custom fields and current state, records the resolution actor/summary/timing, ends active escalation, and reconciles notifications/ChatOps/status projections while preserving history.

@@ -1,14 +1,30 @@
 import { z } from 'zod/v3';
 import prisma from '@/lib/prisma';
 import { defineV2Route } from '@/lib/api-v2/endpoint';
+import { enforceV2Authorization } from '@/lib/api-v2/rbac';
 import { idempotencyResponseHeaders } from '@/lib/api-v2/idempotency';
 import { internalV2MutationGuard } from '@/lib/api-v2/internal-context';
 import { AUTHORIZATION_ACTIONS } from '@/lib/authorization-policy';
 import { requestIncidentEscalation } from '@/lib/escalation/authorization';
 import { AppError } from '@/lib/errors';
+import {
+  describeManualEscalation,
+  manualEscalationTargetSchema,
+} from '@/lib/escalation/manual-target';
+
+// Only a POLICY target needs it, so it is not one of the route's mandatory (catalog) actions.
+const POLICY_TARGET_ACTION = AUTHORIZATION_ACTIONS.ESCALATION_POLICY_READ;
+
+const EscalateIncidentV2Schema = z
+  .object({
+    /** Omitted: fire the next level of the incident's own policy (the original behaviour). */
+    target: manualEscalationTargetSchema.optional(),
+  })
+  .strict();
 
 /**
- * Page the next escalation tier now, through the same entry point as Slack, Teams and the web UI.
+ * Escalate now (next level, page a person/team/on-call schedule without reassigning, or switch
+ * policy), through the same entry point as Slack, Teams and the web UI.
  * The escalation engine sends notifications, so it never runs inside a database transaction; the
  * Idempotency-Key is honoured by the engine's own manual-escalation receipt instead.
  */
@@ -16,6 +32,7 @@ export const POST = defineV2Route({
   action: AUTHORIZATION_ACTIONS.INCIDENT_ESCALATE,
   paramsSchema: z.object({ id: z.string().trim().min(1).max(100) }).strict(),
   querySchema: z.object({}).strict(),
+  bodySchema: EscalateIncidentV2Schema,
   resourceExtractor: async ({ params }) => {
     const incident = await prisma.incident.findUnique({
       where: { id: params.id },
@@ -38,9 +55,11 @@ export const POST = defineV2Route({
       id: params.id,
     };
   },
-  handler: async ({ req, params, actor, apiKey }) => {
+  handler: async ({ req, params, body, actor, apiKey }) => {
     const key = req.headers.get('idempotency-key')?.trim();
     if (key && key.length > 200) throw new AppError({ code: 'IDEMPOTENCY_KEY_INVALID' });
+    // Switching policy needs escalation-policies:read on the credential, like the web picker.
+    if (body.target?.type === 'POLICY') enforceV2Authorization(actor, POLICY_TARGET_ACTION);
     // An in-process MCP call re-checks live authority on the locked incident before paging anyone.
     const guard = internalV2MutationGuard();
     if (guard) await prisma.$transaction(tx => guard(tx, 'mutation'));
@@ -49,6 +68,7 @@ export const POST = defineV2Route({
       incidentId: params.id,
       actor: { userId: actor.id },
       source: 'REST_API',
+      ...(body.target ? { target: body.target } : {}),
       idempotency: key ? { key, principalId: apiKey.id } : undefined,
       credentialId: apiKey.id,
     });
@@ -70,8 +90,11 @@ export const POST = defineV2Route({
       headers: idempotencyResponseHeaders(outcome.requested && outcome.replayed === true),
       data: {
         requested: outcome.requested,
-        // Only an OPEN incident escalates; acknowledged, snoozed or resolved ones are left alone.
+        // Resolved incidents never escalate; NEXT_LEVEL also skips snoozed and suppressed ones.
         reason: outcome.requested ? null : outcome.reason,
+        target: outcome.requested ? outcome.target : (body.target ?? { type: 'NEXT_LEVEL' }),
+        unacknowledged: outcome.requested ? outcome.unacknowledged === true : false,
+        message: describeManualEscalation(outcome),
         outcome: execution?.outcome ?? null,
         escalated: execution?.escalated ?? false,
         // Who this request paged: the impact a responder needs to confirm.

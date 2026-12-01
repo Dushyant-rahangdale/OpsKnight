@@ -60,6 +60,46 @@ general [upgrade runbook](./upgrade), and keep the [rollback runbook](./rollback
   `PGBOUNCER_IMAGE`, `OPSKNIGHT_PGBOUNCER_IMAGE`, or `pgbouncer.image` must update their override
   to a verified patched image too. Recreate or roll out the pooler containers; restarting the
   application alone does not update PgBouncer. Allow clients to reconnect during the rollout.
+- **Shift cover requests.** Responders can ask a teammate, or everyone on a schedule, to cover
+  part of their shift; accepting creates a normal override. The migration
+  `20261211100000_oncall_cover_requests` only adds the `OnCallCoverRequest` table and its enum.
+  See [Add an on-call override](../../guides/on-call/overrides.md#ask-a-teammate-to-cover-cover-requests).
+- **OpsKnight Alerts contact card.** **Settings → Profile → Notifications** offers a contact card
+  with your Twilio voice, SMS and WhatsApp sender numbers so pages get through Do Not Disturb.
+  The migration `20261211110000_user_alerts_contact` only adds the `UserAlertsContact` table.
+  `/api/alerts-contact` is reachable without a session only with a 10-minute signed link. See
+  [Configure responder notification preferences](../../guides/notifications/user-preferences.md#make-sure-pages-wake-you-up).
+- **Personal notification rules.** Responders can order their paging channels per urgency, for
+  example push at once, SMS after 2 minutes and a call after 5. Later steps stop when the incident
+  is acknowledged, resolved, snoozed, re-escalated or reassigned, and a permanently failed step
+  sends the next one at once. Nothing changes for anyone who has not set rules. The migration
+  `20261212100000_user_notification_rules` only adds the `UserNotificationRule` table. New API
+  operations: `GET`/`PUT /api/v2/users/me/notification-rules`. See
+  [Configure responder notification preferences](../../guides/notifications/user-preferences.md#set-your-notification-rules).
+- **Incident subscriptions.** Responders can follow services ("tell me when a high-urgency
+  incident on Payments is triggered or resolved") and pick the channels for updates on incidents
+  they are involved in. Subscriptions are in-app plus optional email, push or Slack DM; they never
+  page. Nothing changes for anyone who has not set them. The migration
+  `20261213100000_user_incident_subscriptions` only adds the `UserIncidentSubscription` table. New
+  API operations: `GET`/`PUT /api/v2/users/me/incident-subscriptions` and
+  `GET /api/v2/users/me/notifications` (your own notification log). See
+  [Subscribe to incident events](../../guides/notifications/user-preferences.md#subscribe-to-incident-events).
+- **Acknowledge from SMS and email; new SMS layout.** Incident SMS now use only the basic GSM
+  character set and fit one 160-character message (two only for very long links), as
+  `OpsKnight CRITICAL: <title>`, service, link. Twilio pages add
+  `Reply 4 123456 to ack, 6 123456 to resolve` above the link, and page emails carry one-time Acknowledge and
+  Resolve links (one-hour expiry, confirmation page). To accept SMS replies, set the Twilio number's
+  **A message comes in** webhook to `/api/webhooks/notifications/twilio/sms`. A reply must include
+  the page's 6-digit code; after 5 wrong codes in an hour a number is refused for the rest of the
+  hour. Voice acknowledgement
+  now also checks that the callee may still act on the incident and writes an
+  `incident.acknowledged` audit entry. See
+  [Acknowledge from anywhere](../../guides/notifications/user-preferences.md#acknowledge-from-anywhere).
+- **On-call readiness.** Before a shift starts, a responder with no working phone call, SMS or
+  push channel is told so, and so are the owners of the teams paging that schedule. Team owners
+  also get one in-app notice per uncovered day in the next week on schedules an escalation policy
+  pages. No migration. See
+  [Verify on-call handoffs](../../guides/on-call/handoffs.md#readiness-checks).
 
 ## Behaviour changes to prepare for
 
@@ -88,6 +128,159 @@ not UTC (Prisma 5 could miss rows or shift raw-SQL writes by the offset). No act
 
 Every connection failure now carries a code, and a first-connection failure during a database outage is
 classified retryable, like later outages. Escalation steps retry instead of failing permanently.
+
+### Reopen is a first-class action
+
+Resolved incidents can be reopened from the incident page (desktop and mobile), the incident list,
+Slack (card button and `/incident reopen [reason]`), Microsoft Teams, REST v2 and MCP (`note`, and an
+optional `assigneeId` or `teamId`) and Squire. See
+[Resolve an incident](../../guides/incidents/resolve.md#when-the-condition-returns). Prepare for:
+
+- **Bulk Status → Open skips resolved incidents.** It used to reopen them silently. Use the list's
+  **Reopen** action instead; the result says how many incidents were skipped.
+- **`POST /api/v2/incidents/{id}/reopen` keeps the actor.** `note` is now the reopen reason (at most
+  500 characters, was 1,000) and is appended to "Incident reopened by …" instead of replacing that
+  timeline text.
+- **Reopened incidents get their own notification.** Responders receive **Incident Reopened** instead
+  of **Incident Updated**, and the person who reopened it is not notified. An archived war room is
+  restored on every reopen, including one made from Slack or Teams.
+- **MTTR for reopened incidents drops.** The time an incident sat resolved no longer counts toward its
+  resolution time or resolution SLA; resolve, reopen, resolve again measures only the time it was open.
+  Reopen counts in analytics are unchanged.
+
+### Reassignment is consistent everywhere
+
+Every way of changing an incident's owner (incident page, incident list, REST v2 and MCP, Slack,
+Teams, Squire and the on-call shift handoff) now goes through one command. See
+[Assign an incident](../../guides/incidents/assign.md). Prepare for:
+
+- **Resolved incidents can no longer be reassigned.** The change is refused with `409`
+  (`INCIDENT_INVALID_TRANSITION`); reopen the incident first, optionally with the new owner. A REST v2
+  `PATCH` that resolves and reassigns in one request still works: the handoff is applied first.
+- **Re-assigning the current owner is a no-op.** No timeline entry, notification or audit row. The
+  bulk reassign count now counts only incidents whose owner changed.
+- **New timeline wording.** "Reassigned from Alice to Bob by Carol", "Assigned to team Payments by
+  Carol" and "Unassigned (was Bob) by Carol" replace "Incident manually reassigned to …",
+  "Incident assigned to team: …" and the shift-rotation and ChatOps variants. Anything that parses
+  the old text needs updating.
+- **Fewer and more useful notifications.** The person who made an assignment is not notified of it.
+  The previous assignee gets an in-app, non-paging "Incident Unassigned" notice.
+- **Optional conflict check.** `POST /api/v2/incidents/{id}/assign` and the MCP `incident_assign`
+  tool accept `expectedAssigneeId` (`null` = unassigned) and return `409` (`INCIDENT_STATE_CONFLICT`)
+  if the owner changed since you read it. The incident page uses the same check.
+- **Escalation after a handoff.** Reassigning an open incident that is still escalating keeps the
+  current step but waits at least that step's delay before the next page. Acknowledged, snoozed,
+  suppressed and finished escalations are unchanged.
+- **Per-incident permission on the incident page.** Reassigning from the incident page now uses the
+  same per-incident rule as REST v2 and bulk actions instead of the global responder role.
+- **Audit log.** Slack assignments (button, `/incident assign`, the reassign modal) and bulk
+  reassigns now write `incident.reassigned` audit entries with the previous and new
+  owner. Teams keeps its own per-action audit entry.
+- **Shift handoff emails respect email preferences.** Shift reminders and handoff digests are no
+  longer emailed to people who turned email notifications off.
+
+### Manual escalation is available everywhere
+
+**Escalate** is now on the incident page (web and mobile), the Slack and Teams cards, REST v2, MCP and
+Squire, all through one command. See [Escalate an incident](../../guides/incidents/escalate.md).
+Prepare for:
+
+- **`/incident page` no longer reassigns.** It pages the person, team or on-call schedule and adds
+  them as followers; the owner stays the same. Use `/incident assign` to change the owner. The
+  Slack **Add responder** action and the Squire add-responder action now page the person too
+  (adding yourself still only follows). Anything that relied on `/incident page` changing the
+  assignee needs updating.
+- **Escalate works on acknowledged incidents.** The next level withdraws the acknowledgement and
+  pages. Slack and Teams cards show **Escalate** on acknowledged incidents, and
+  `POST /api/v2/incidents/{id}/escalate` no longer answers `INCIDENT_NOT_ESCALATABLE` for them.
+- **New escalate targets.** `POST /api/v2/incidents/{id}/escalate` and the MCP `incident_escalate`
+  tool accept an optional `target` (`NEXT_LEVEL`, `USER`, `TEAM`, `SCHEDULE`, `POLICY`); without one
+  they behave as before. The response adds `target`, `unacknowledged` and `message`.
+- **Preview.** `GET /api/v2/incidents/{id}/escalation-preview` and the MCP
+  `incident_escalation_preview` tool show who would be paged. `available-actions` now lists
+  `escalateIncident`.
+- **Switching policy pins the incident.** A switched incident keeps the chosen policy (recorded like
+  an automation route) and is not moved by later edits to the service's default policy.
+- **Replies state the outcome.** Slack and Teams answer with who was paged, or why nobody was
+  (policy exhausted, no policy, schedule gap), instead of "Escalation requested". The Teams escalate
+  action writes one `incident.escalation.requested` audit entry instead of an extra Teams one.
+- **Paging people and switching policy need manage access.** Escalating to the next level still
+  needs only escalate access. Paging a person, team or schedule, or switching the policy, now also
+  needs manage access to the incident (switching also needs escalation-policy read). Team-scoped
+  users who used these targets before get `403` and see only **Escalate to next level**. Responder
+  pages are limited to 20 per person per 10 minutes (`429`). Paged people become followers only if
+  they can already see the incident, and private incidents never page people who cannot see them.
+  A Slack reopen now writes an `incident.reopen` audit entry.
+
+### Escalation repeats, acknowledgement timeouts and exhausted alerts
+
+Three opt-in escalation settings arrive with a database migration that only adds columns
+(`EscalationPolicy.repeatCount`, `Incident.escalationRepeat`, `Service.ackTimeoutMinutes`).
+Existing policies and services keep today's behaviour until you change them.
+
+- **Repeat policy** (`repeatCount`, 0 to 9, default 0). When nobody acknowledges after the last
+  level, the policy starts again at level 1, up to that many times. Each repeat is a new escalation
+  generation, so level 1 pages again rather than being treated as a duplicate. Set it on the policy
+  page or with `repeatCount` on `POST`/`PATCH /api/v2/escalation-policies` (and the MCP policy
+  tools). The escalation preview reports `repeatsRemaining`. See
+  [Escalation retries and delays](../../guides/escalation/retries-delays.md#repeat-the-policy).
+- **Acknowledgement timeout** (`ackTimeoutMinutes`, 1 to 1440, off by default). An acknowledged
+  incident with no new note for that long goes back to OPEN and escalation resumes. Set it in
+  **Service settings → Acknowledgement Timeout** or with `ackTimeoutMinutes` on
+  `POST`/`PATCH /api/v2/services`. See
+  [Acknowledge an incident](../../guides/incidents/acknowledge.md#acknowledgement-timeout).
+- **Exhausted escalation alert (always on).** When a run ends with nobody acknowledging (the policy
+  ran out after its repeats, or failed to reach anyone) while the incident is still OPEN, the service
+  team's lead, owners and admins (or the workspace admins when the service has no team) get one
+  in-app and email alert per escalation run, and the timeline records who was alerted. Expect these
+  alerts for incidents that used to go quiet after the last level.
+
+### Auto-resolve inactive incidents (opt-in)
+
+Services can now resolve open or acknowledged incidents that had no alert, note or timeline
+activity for a chosen window (30 minutes to 7 days). It is **off for every existing service** after
+the upgrade; nothing is resolved until a service manager turns it on under **Settings → Incident
+Hygiene** or sends `autoResolveAfterMinutes` to `PATCH /api/v2/services/{id}`. The migration adds one
+nullable column (`Service.autoResolveAfterMinutes`) and needs no downtime. These incidents carry
+resolution kind `AUTO_TIMEOUT` (already counted as automatic resolutions in analytics), and their
+resolve time is the sweep time, so the quiet window counts toward resolution SLA and MTTR. See
+[Create and manage a service](../../guides/services/manage-service.md#auto-resolve-inactive-incidents).
+
+### Incident update reminders (opt-in)
+
+Services can remind the incident commander (or the assignee when there is none) to post an update
+when an open P1 or P2 incident has had no status page post or note for a chosen window, in-app and
+in the incident's Slack or Teams war room. It is **off for every existing service**; turn it on
+under **Settings → Incident Hygiene** or with `updateReminderMinutes` on
+`PATCH /api/v2/services/{id}`. The migration adds two nullable columns
+(`Service.updateReminderMinutes`, `Incident.updateReminderSentAt`) and needs no downtime. See
+[Create and manage a service](../../guides/services/manage-service.md#remind-the-commander-to-post-updates).
+
+### Recurring alerts are linked; optional auto-reopen
+
+A new incident whose alert repeats one resolved on the same service within 24 hours is now linked
+to it ("Recurrence of" / "Recurred as" on both incident pages and timelines). Services can opt in
+to reopening the resolved incident instead when the alert returns within a chosen window
+(**Settings → Incident Hygiene → Reopen on a repeat alert**, or `autoReopenWindowMinutes` on
+`PATCH /api/v2/services/{id}`); it is **off for every existing service**. Maintenance-held and
+suppressed incidents are never linked or reopened. A manual report with the same dedup key still
+reopens an incident resolved in the last 30 minutes, but no longer one that was held or suppressed.
+Two migrations add the `RECURRENCE` relationship type and the nullable
+`Service.autoReopenWindowMinutes` column and needs no downtime. See
+[Create and manage a service](../../guides/services/manage-service.md#recurring-alerts-link-or-reopen).
+
+### Major incident declaration
+
+Responders can declare an incident a major incident from the incident page (web and mobile),
+Slack (`/incident major`, `/incident major off`), the Teams incident card, REST v2
+(`POST`/`DELETE /api/v2/incidents/{id}/major`) and MCP. Declaring raises urgency to High and
+priority to P1, opens a war room where your war-room settings allow it, notifies every watcher
+including executives and stakeholders, and can make the declarer incident commander. Major
+incidents are never auto-resolved and always get update reminders. `GET /api/v2/incidents/{id}`
+now returns `majorDeclaredAt`. The Slack app manifest's `/incident` usage hint lists the new
+subcommand; re-apply the manifest if you want the hint to show it. The migration adds two
+nullable columns (`Incident.majorDeclaredAt`, `Incident.majorDeclaredById`) and needs no
+downtime. See [Major incidents](../../guides/incidents/major-incidents.md).
 
 ## Slack and Microsoft Teams ChatOps
 

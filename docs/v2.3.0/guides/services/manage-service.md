@@ -17,6 +17,10 @@ verification:
     - src/app/(app)/services/[id]/settings/page.tsx
     - src/app/(app)/services/[id]/notifications/page.tsx
     - src/app/(app)/services/[id]/integrations/page.tsx
+    - src/components/service/ServiceIncidentHygieneSettings.tsx
+    - src/lib/incidents/auto-resolve.ts
+    - src/lib/incidents/update-reminder.ts
+    - src/lib/incidents/recurrence.ts
 ---
 
 # Create and manage a service
@@ -50,6 +54,91 @@ Open **Services**. Select an existing service or choose **Create service**.
 6. Configure Slack/Teams, Jira, status-page participation, and incident defaults
    where required by the operating model.
 7. Save, reload, and open the service overview.
+
+## Auto-resolve inactive incidents
+
+Under **Settings → Incident Hygiene**, **Auto-resolve after inactivity** closes
+incidents that nobody is working on. It is off by default; choose a window from
+30 minutes to 7 days and select **Save**.
+
+An incident is resolved when it is open or acknowledged and, for the whole
+window, it had no new alert, no note, and no timeline entry (status change,
+assignment, escalation, role change, runbook step and so on; SLA warning and
+breach entries do not count). [Major incidents](../incidents/major-incidents.md),
+incidents that are snoozed, suppressed or held by a maintenance window, and
+incidents with a runbook execution still running, are never touched.
+
+The incident is resolved by the system with resolution kind `AUTO_TIMEOUT` and
+the timeline entry "Auto-resolved after 4 h of inactivity" (with your window).
+Required custom fields do not block it, and the normal resolve notifications go
+out. A background sweep runs every scheduler tick and resolves at most 100
+incidents per tick; an incident that changes while the sweep is deciding is
+left alone. The resolve time is the sweep time, which counts toward the
+resolution SLA (see [Incident SLA](../../concepts/incident-sla.md)).
+
+API v2 `POST /api/v2/services`, `PATCH /api/v2/services/{id}` and the MCP `createService`/`updateService` tools accept
+`autoResolveAfterMinutes` (30 to 10080, or `null` to turn it off), and
+`GET /api/v2/services/{id}` returns it.
+
+## Remind the commander to post updates
+
+**Settings → Incident Hygiene → Remind to post an update** keeps stakeholders
+informed during big incidents. It is off by default; choose a window from 10
+minutes to 4 hours (the API accepts 10 to 1440) and select **Save**.
+
+While an incident on the service is open or acknowledged and has priority P1 or
+P2, or is a [major incident](../incidents/major-incidents.md), OpsKnight checks for an update: a status page post linked to the incident
+(including a draft) or an incident note. When neither has appeared for the
+window (counted from the incident's creation when there is none):
+
+- the incident commander gets an in-app "Incident update due" notification; when
+  no commander is assigned, the assignee gets it instead;
+- the incident's Slack or Microsoft Teams war room, if it has one, gets the
+  message "Update due: no status update or note for 30 min".
+
+It reminds once per window: after a reminder, the next one is due a full window
+later unless an update arrives first, which restarts the clock. Other timeline
+activity (acknowledging, reassigning, escalating) is not an update. The reminder
+writes no timeline entry, so it never keeps an incident from auto-resolving.
+
+This is separate from the workspace-wide Slack **Nudge when there is no update**
+thread reply (see [Slack incident notifications](../../integrations/communication/slack/incident-notifications.md#reminders-in-the-thread)),
+which applies to every incident and counts any human activity.
+
+API v2 `POST /api/v2/services`, `PATCH /api/v2/services/{id}` and the MCP `createService`/`updateService` tools accept
+`updateReminderMinutes` (10 to 1440, or `null` to turn it off).
+
+## Recurring alerts: link or reopen
+
+When an alert fires again after its incident was resolved, OpsKnight opens a
+new incident by default and links it to the earlier one: the new incident shows
+**Recurrence of** the old one under its title, the old one shows **Recurred
+as** the new one, and both timelines record the link. The link is made when the
+earlier incident on the same service and dedup key resolved within the last 24
+hours. Incidents created by hand or through the API with a dedup key are linked
+the same way.
+
+**Settings → Incident Hygiene → Reopen on a repeat alert** switches the service
+to reopening instead. It is off by default; choose a window from 5 minutes to
+24 hours (the API accepts 1 to 1440 minutes) and select **Save**. When the same
+alert fires within that window of the resolve, the resolved incident is
+reopened, the new alert is attached to it, and escalation restarts from the
+first step, so its responders are paged again. Outside the window the default
+link applies.
+
+Neither applies when:
+
+- the service is in a maintenance window, or the new alert is flapping, or a
+  resolve for the same alert is still buffered (the normal rules decide);
+- the earlier incident was held by a maintenance window or by noise or
+  flapping suppression at any point; it paged nobody, so it is not revived or
+  referenced.
+
+A manual report with the same dedup key still reopens an incident resolved in
+the last 30 minutes, whatever this setting says.
+
+API v2 `POST /api/v2/services`, `PATCH /api/v2/services/{id}` and the MCP `createService`/`updateService` tools accept
+`autoReopenWindowMinutes` (1 to 1440, or `null` to turn it off).
 
 ## How service ownership works
 

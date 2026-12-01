@@ -68,6 +68,7 @@ import {
   listMaintenanceSchedules,
 } from '@/lib/service-maintenance/schedules';
 import ServiceSettingsFlashToast from '@/components/service/ServiceSettingsFlashToast';
+import ServiceAckTimeoutSettings from '@/components/service/ServiceAckTimeoutSettings';
 import { InlineNotice } from '@/components/ui/InlineNotice';
 
 // Icons
@@ -114,6 +115,7 @@ import ChatOpsWarRoomSettings from '@/components/service/ChatOpsWarRoomSettings'
 import { SERVICE_ACCOUNT_DOMAIN } from '@/lib/service-account-identity';
 import WarRoomAutoAddCard from '@/components/service/WarRoomAutoAddCard';
 import ServiceVisibilitySettings from '@/components/service/ServiceVisibilitySettings';
+import ServiceIncidentHygieneSettings from '@/components/service/ServiceIncidentHygieneSettings';
 import ServiceResponsePolicyHub from '@/components/service/ServiceResponsePolicyHub';
 import { MissingRunbookSuggestions } from '@/components/service/runbooks/MissingRunbookSuggestions';
 import ServiceRunbooks, {
@@ -1312,21 +1314,39 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
       case 'escalation':
         return escalationContent;
       case 'response':
-        return canManageResponsePolicy ? (
-          <ServiceResponsePolicyHub
-            serviceId={id}
-            incidentSlaPolicy={incidentSlaPolicy}
-            workspaceIncidentSlaPolicy={workspaceIncidentSlaPolicy}
-            incidentClassificationPolicy={incidentClassificationPolicy}
-            responseSupportHoursPolicy={responseSupportHoursPolicy}
-            canManage={canManageService}
-            canManageSla={hasCapability(actor.role, CAPABILITIES.ADMIN_MANAGE)}
-          />
-        ) : (
-          managersOnly(
-            'SLA & response policy',
-            'SLA targets, alert classification and support hours'
-          )
+        return (
+          <>
+            <ServiceAckTimeoutSettings
+              key={`ack-timeout-${id}`}
+              serviceId={id}
+              ackTimeoutMinutes={service.ackTimeoutMinutes}
+              canManage={canManageService}
+            />
+            <ServiceIncidentHygieneSettings
+              key={`hygiene-${id}`}
+              serviceId={id}
+              autoResolveAfterMinutes={service.autoResolveAfterMinutes}
+              updateReminderMinutes={service.updateReminderMinutes}
+              autoReopenWindowMinutes={service.autoReopenWindowMinutes}
+              canManage={canManageService}
+            />
+            {canManageResponsePolicy ? (
+              <ServiceResponsePolicyHub
+                serviceId={id}
+                incidentSlaPolicy={incidentSlaPolicy}
+                workspaceIncidentSlaPolicy={workspaceIncidentSlaPolicy}
+                incidentClassificationPolicy={incidentClassificationPolicy}
+                responseSupportHoursPolicy={responseSupportHoursPolicy}
+                canManage={canManageService}
+                canManageSla={hasCapability(actor.role, CAPABILITIES.ADMIN_MANAGE)}
+              />
+            ) : (
+              managersOnly(
+                'SLA & response policy',
+                'SLA targets, alert classification and support hours'
+              )
+            )}
+          </>
         );
       case 'notifications':
         return canManageService ? (

@@ -18,6 +18,10 @@ export type IncidentChatOpsCapabilities = {
   canJoinResponder: boolean;
   /** Operators may take the commander role while they do not already hold it. */
   canTakeCommand: boolean;
+  /** Same incident.manage rule as every other reopen surface. */
+  canReopen: boolean;
+  /** Same incident.manage rule as every other major-incident surface. */
+  canDeclareMajor: boolean;
 };
 
 async function allowed(
@@ -63,5 +67,7 @@ export async function getIncidentChatOpsCapabilities(input: {
     // Same rule as the role command: operators may only take a vacant commander role.
     canTakeCommand:
       canAcknowledge && commander?.userId !== input.userId && (!commander || canManage),
+    canReopen: canManage,
+    canDeclareMajor: canManage,
   };
 }

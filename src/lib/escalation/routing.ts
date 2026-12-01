@@ -37,6 +37,7 @@ export function buildResponderRoutingFromAutomation(automation: {
         id: snapshot.id,
         name: snapshot.name,
         description: null,
+        repeatCount: snapshot.repeatCount,
         archivedAt: null,
         archivedBy: null,
         revision: 0,
@@ -54,6 +55,26 @@ export function buildResponderRoutingFromAutomation(automation: {
   }
   if (automation.mode !== 'LIVE') return null;
   return { type: 'DEFAULT_FANOUT', policy: null };
+}
+
+/**
+ * The levels this incident actually pages through: its pinned policy when one is pinned, otherwise
+ * the service's current default. Empty when paging is off or the pin fails integrity checks, so
+ * access and timing decisions built on it fail closed.
+ */
+export async function effectiveIncidentPolicySteps(
+  incidentId: string,
+  serviceId: string,
+  client: Prisma.TransactionClient = prisma
+): Promise<Policy['steps']> {
+  try {
+    return (
+      (await resolveIncidentResponderRouting(incidentId, serviceId, client)).policy?.steps ?? []
+    );
+  } catch (error) {
+    if (error instanceof AppError) return [];
+    throw error;
+  }
 }
 
 export async function resolveIncidentResponderRouting(
@@ -88,6 +109,7 @@ export async function resolveIncidentResponderRouting(
           id: snapshot.id,
           name: snapshot.name,
           description: null,
+          repeatCount: snapshot.repeatCount,
           // A pinned definition remains usable independently of today's archive state.
           archivedAt: null,
           archivedBy: null,

@@ -240,6 +240,46 @@ export const V2_OPERATIONS: readonly V2OperationDefinition[] = [
     'item',
     'UserNotificationPreferences'
   ),
+  op(
+    'get',
+    '/users/me/notification-rules',
+    'getMyNotificationRules',
+    'notification-preferences:read',
+    'item',
+    'UserNotificationRules'
+  ),
+  op(
+    'put',
+    '/users/me/notification-rules',
+    'updateMyNotificationRules',
+    'notification-preferences:write',
+    'item',
+    'UserNotificationRules'
+  ),
+  op(
+    'get',
+    '/users/me/incident-subscriptions',
+    'getMyIncidentSubscriptions',
+    'notification-preferences:read',
+    'item',
+    'UserIncidentSubscriptions'
+  ),
+  op(
+    'put',
+    '/users/me/incident-subscriptions',
+    'updateMyIncidentSubscriptions',
+    'notification-preferences:write',
+    'item',
+    'UserIncidentSubscriptions'
+  ),
+  op(
+    'get',
+    '/users/me/notifications',
+    'listMyNotifications',
+    'notification-preferences:read',
+    'list',
+    'MyNotification'
+  ),
   op('get', '/teams/{id}/activity', 'listTeamActivity', 'teams:read', 'list', 'TeamActivity'),
   op('get', '/teams/{id}/services', 'listTeamServices', 'teams:read', 'list', 'TeamManagedService'),
   op(
@@ -1753,6 +1793,22 @@ export const V2_OPERATIONS: readonly V2OperationDefinition[] = [
     'item',
     'IncidentRoleChange'
   ),
+  op(
+    'post',
+    '/incidents/{id}/major',
+    'declareMajorIncident',
+    'incidents:write',
+    'item',
+    'IncidentMajorChange'
+  ),
+  op(
+    'delete',
+    '/incidents/{id}/major',
+    'standDownMajorIncident',
+    'incidents:write',
+    'item',
+    'IncidentMajorChange'
+  ),
   op('get', '/incidents/{id}/tags', 'listIncidentTags', 'incidents:read', 'list', 'IncidentTag'),
   op(
     'get',
@@ -2325,6 +2381,14 @@ export const V2_OPERATIONS: readonly V2OperationDefinition[] = [
     'incidents:read',
     'list',
     'IncidentNotificationAttempt'
+  ),
+  op(
+    'get',
+    '/incidents/{id}/escalation-preview',
+    'getIncidentEscalationPreview',
+    'incidents:write',
+    'item',
+    'IncidentEscalationPreview'
   ),
   op(
     'get',

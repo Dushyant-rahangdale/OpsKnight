@@ -17,7 +17,12 @@ import { CAPABILITIES, hasCapability, type AppRole } from '@/lib/authorization';
 import type { AuthorizationActor } from '@/lib/authorization-policy';
 import { addIncidentNoteDomainCommand } from '@/lib/incidents/notes';
 import { assignIncidentDomainCommand } from '@/lib/incidents/assignment';
-import { resolveIncidentWithNote, updateIncidentStatus } from '@/lib/incidents/operator-lifecycle';
+import {
+  reopenIncidentAsOperator,
+  resolveIncidentWithNote,
+  updateIncidentStatus,
+} from '@/lib/incidents/operator-lifecycle';
+import { reopenIncident } from '@/lib/incidents/reopen';
 import { decideRelationship, linkIncidents } from '../../correlation/commands';
 import { authorizeChatOpsIncidentInTransaction } from '@/lib/incidents/chatops-lifecycle';
 import {
@@ -304,6 +309,17 @@ async function run<N extends WriteAction>(
       );
       return 'Incident resolved.';
     }
+    case 'reopen_incident': {
+      const { incidentId, reason } = input as SquireActionInput<'reopen_incident'>;
+      await reopenIncidentAsOperator(
+        incidentId,
+        { reason },
+        'WEB',
+        { key: `squire:${proposalId}`, principalId: actor.id },
+        { beforeTx, inTx: tx => complete(tx, 'Incident reopened.') }
+      );
+      return 'Incident reopened.';
+    }
     case 'add_incident_note': {
       const { incidentId, content } = input as SquireActionInput<'add_incident_note'>;
       await assertCanAddIncidentNote(incidentId);
@@ -447,13 +463,11 @@ async function runExtended(
         idempotency: { key: `squire:${proposal.id}`, principalId: actor.id },
       });
       if (!outcome.requested)
-        throw rejected('Only an open incident can be escalated. Review the incident first.');
-      const execution = outcome.execution;
-      return finish(
-        execution.escalated
-          ? `Escalated: paged ${execution.targetName ? `“${execution.targetName.slice(0, 80)}”` : 'the next level'}.`
-          : `Escalation requested; nobody new was paged (${(execution.reason ?? execution.outcome).slice(0, 160)}).`
-      );
+        throw rejected(
+          'Only an open or acknowledged incident can be escalated. Review the incident first.'
+        );
+      const { describeManualEscalation } = await import('@/lib/escalation/manual-target');
+      return finish(describeManualEscalation(outcome));
     }
     case 'change_urgency': {
       const { urgency } = input as SquireActionInput<'change_urgency'>;
@@ -512,6 +526,22 @@ async function runExtended(
     case 'add_responder': {
       const { userId, role } = input as SquireActionInput<'add_responder'>;
       const user = await sessionUser(actor);
+      // Adding someone else as a responder pages them through the manual escalation command
+      // (ownership unchanged, they follow); the proposal id keeps a retry from paging twice.
+      if (userId !== user.id && role === 'FOLLOWER') {
+        await serializable(recheck);
+        const { requestIncidentEscalation } = await import('@/lib/escalation/authorization');
+        const { describeManualEscalation } = await import('@/lib/escalation/manual-target');
+        const outcome = await requestIncidentEscalation({
+          incidentId,
+          actor: { userId: actor.id, name: user.name },
+          source: 'WEB',
+          target: { type: 'USER', userId },
+          idempotency: { key: `squire:${proposal.id}`, principalId: actor.id },
+        });
+        if (!outcome.requested) throw rejected('A resolved incident cannot page responders.');
+        return finish(describeManualEscalation(outcome));
+      }
       // Same rule as the incident page's watcher control.
       const canManage = hasCapability(user.role as AppRole, CAPABILITIES.OPERATIONS_MANAGE);
       if (!canManage) {
@@ -677,7 +707,9 @@ async function checkPreconditions(
     });
   if (!current) throw conflict();
   if (
-    (proposal.action === 'acknowledge_incident' || proposal.action === 'resolve_incident') &&
+    (proposal.action === 'acknowledge_incident' ||
+      proposal.action === 'resolve_incident' ||
+      proposal.action === 'reopen_incident') &&
     (current.status !== expected.incident.status ||
       current.escalationGeneration !== expected.incident.escalationGeneration)
   )
@@ -780,6 +812,19 @@ async function runFromChat<N extends WriteAction>(
         authorized('MANAGE')
       );
       return 'Incident resolved.';
+    }
+    case 'reopen_incident': {
+      requireOperator();
+      const { reason } = input as SquireActionInput<'reopen_incident'>;
+      await reopenIncident(
+        { incidentId, source: 'CHATOPS', actor: lifecycleActor, reason },
+        {
+          idempotency,
+          beforeTx: authorized('MANAGE'),
+          inTx: tx => complete(tx, 'Incident reopened.'),
+        }
+      );
+      return 'Incident reopened.';
     }
     case 'add_incident_note': {
       const { content } = input as SquireActionInput<'add_incident_note'>;

@@ -1364,7 +1364,7 @@ export default function SquireLauncher({
           : dock.docked && open
             ? DOCK_WRAPPER_CLASS
             : // Floating, the panel clears the desktop status bar like everything else pinned to the bottom.
-              `fixed z-40 print:hidden ${open ? 'inset-0 sm:inset-auto sm:bottom-[calc(var(--status-bar-height,0px)+1rem)]' : 'bottom-4'} ${side === 'left' ? 'left-0 sm:left-4' : 'right-0 sm:right-4'}`
+              `fixed z-40 print:hidden ${open ? 'inset-0 sm:inset-auto sm:bottom-[calc(var(--status-bar-height,0px)+1rem)]' : 'bottom-4 max-sm:[body:has([data-mobile-command-bar])_&]:bottom-[calc(4.75rem+env(safe-area-inset-bottom))]'} ${side === 'left' ? 'left-0 sm:left-4' : 'right-0 sm:right-4'}`
       }
       data-side={side}
       data-presentation={fullscreen ? 'fullscreen' : dock.docked && open ? 'docked' : 'panel'}

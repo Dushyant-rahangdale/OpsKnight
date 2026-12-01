@@ -9,11 +9,13 @@ import {
   getCurrentUser,
   getUserPermissions,
 } from '@/lib/rbac';
-import { AppError } from '@/lib/errors';
+import { AppError, toPublicAppError } from '@/lib/errors';
 import { AUTHORIZATION_ACTIONS, authorize } from '@/lib/authorization-policy';
 import { INCIDENT_ROLE_KEYS } from '@/lib/incidents/roles';
 import { assertCanChangeIncidentRole } from '@/lib/incidents/role-access';
 import { assignIncidentRoleCommand } from '@/lib/incidents/roles-command';
+import { assertCanChangeMajorIncident, setMajorIncident } from '@/lib/incidents/major';
+import { runSerializableTransaction } from '@/lib/db-utils';
 import { visibleIncidentSource } from '@/lib/automation/presentation/source-visibility';
 import { keepSince, timelineCompleteSince } from '@/lib/incidents/timeline-window';
 import {
@@ -23,6 +25,18 @@ import {
   updateIncidentDescription,
   updateIncidentStatus,
 } from '@/app/(app)/incidents/actions';
+import { reopenIncidentAsOperator } from '@/lib/incidents/operator-lifecycle';
+import { MAX_REOPEN_REASON_LENGTH } from '@/lib/incidents/reopen-reason';
+import {
+  authorizeIncidentEscalation,
+  escalationTargetAccess,
+  requestIncidentEscalation,
+} from '@/lib/escalation/authorization';
+import {
+  describeManualEscalation,
+  manualEscalationTargetSchema,
+} from '@/lib/escalation/manual-target';
+import { previewIncidentEscalation, type EscalationPreview } from '@/lib/escalation/preview';
 
 const incidentIdSchema = z.string().trim().min(1).max(191);
 const noteSchema = z.string().trim().min(1).max(50_000);
@@ -32,6 +46,19 @@ const descriptionSchema = z.string().max(50_000);
 
 function incidentId(value: string) {
   return incidentIdSchema.parse(value);
+}
+
+/** A failed dialog action, with the user-facing message (production redacts thrown server-action errors). */
+export type IncidentActionFailure = { ok: false; error: string };
+
+async function asResult<T extends object>(
+  run: () => Promise<T>
+): Promise<({ ok: true } & T) | IncidentActionFailure> {
+  try {
+    return { ok: true, ...(await run()) };
+  } catch (error) {
+    return { ok: false, error: toPublicAppError(error).message };
+  }
 }
 
 export async function addIncidentDetailNote(incidentIdValue: string, formData: FormData) {
@@ -53,6 +80,31 @@ export async function reopenIncidentDetail(incidentIdValue: string, fromStatus: 
     'OPEN',
     reopenFromSchema.parse(fromStatus)
   );
+}
+
+const reopenResolvedSchema = z
+  .object({
+    reason: z.string().trim().max(MAX_REOPEN_REASON_LENGTH).optional(),
+    assigneeId: z.string().trim().min(1).max(191).optional(),
+    teamId: z.string().trim().min(1).max(191).optional(),
+  })
+  .strict()
+  .refine(value => !(value.assigneeId && value.teamId), {
+    message: 'Reopen to either a person or a team, not both.',
+  });
+
+/** Reopen a RESOLVED incident (the Reopen dialog). `changed: false` means someone already reopened it. */
+export async function reopenResolvedIncidentDetail(
+  incidentIdValue: string,
+  input: z.input<typeof reopenResolvedSchema>
+): Promise<{ ok: true; changed: boolean } | IncidentActionFailure> {
+  return asResult(async () => {
+    const { changed } = await reopenIncidentAsOperator(
+      incidentId(incidentIdValue),
+      reopenResolvedSchema.parse(input)
+    );
+    return { changed };
+  });
 }
 
 export async function suppressIncidentDetail(incidentIdValue: string) {
@@ -327,6 +379,38 @@ export async function setIncidentDetailRole(
   return { changed: result.changed };
 }
 
+const majorSchema = z.object({ major: z.boolean(), takeCommand: z.boolean().optional() }).strict();
+
+/** Declares (optionally taking the commander role) or stands down a major incident from the incident page. */
+export async function setIncidentDetailMajor(
+  incidentIdValue: string,
+  input: z.input<typeof majorSchema>
+): Promise<{ ok: true; changed: boolean } | IncidentActionFailure> {
+  return asResult(() => setMajor(incidentIdValue, input));
+}
+
+async function setMajor(incidentIdValue: string, input: z.input<typeof majorSchema>) {
+  const parsedIncidentId = incidentId(incidentIdValue);
+  const parsed = majorSchema.parse(input);
+  const permissions = await getUserPermissions();
+  if (!permissions.authenticated) throw new AppError({ code: 'AUTHENTICATION_REQUIRED' });
+  const [actor, user] = await Promise.all([getCurrentAuthorizationActor(), getCurrentUser()]);
+  const commanderUserId = parsed.major && parsed.takeCommand ? user.id : undefined;
+  await assertCanChangeMajorIncident(actor, parsedIncidentId, commanderUserId);
+  const result = await runSerializableTransaction(tx =>
+    setMajorIncident(tx, {
+      incidentId: parsedIncidentId,
+      major: parsed.major,
+      actor: { id: user.id, name: user.name },
+      source: 'UI',
+      commanderUserId,
+    })
+  );
+  revalidatePath(`/incidents/${parsedIncidentId}`);
+  revalidatePath(`/m/incidents/${parsedIncidentId}`);
+  return { changed: result.changed };
+}
+
 const businessServiceIdSchema = z.string().trim().min(1).max(100);
 
 /** Marks (MANUAL) or unmarks (kept as an exclusion) a business service as impacted. */
@@ -374,4 +458,85 @@ export async function searchIncidentDetailBusinessServices(query: string) {
     .then(snapshot => snapshot.health)
     .catch(() => null);
   return rows.map(row => ({ ...row, status: health?.get(row.id)?.status ?? null }));
+}
+
+const escalationRequestKeySchema = z.string().trim().min(8).max(100);
+const OPTION_LIMIT = 200;
+
+/** Who the Escalate dialog's choice would page, without paging anyone. */
+export async function previewIncidentEscalationDetail(
+  incidentIdValue: string,
+  target: z.input<typeof manualEscalationTargetSchema>
+): Promise<{ ok: true; preview: EscalationPreview } | IncidentActionFailure> {
+  return asResult(async () => {
+    const user = await getCurrentUser();
+    const preview = await previewIncidentEscalation({
+      incidentId: incidentId(incidentIdValue),
+      actorId: user.id,
+      target: manualEscalationTargetSchema.parse(target),
+    });
+    return { preview };
+  });
+}
+
+/**
+ * The Escalate dialog (web and mobile). `requestKey` is minted once per dialog confirmation, so a
+ * double submit or a retried request replays the first result instead of paging twice.
+ */
+export async function escalateIncidentDetail(
+  incidentIdValue: string,
+  target: z.input<typeof manualEscalationTargetSchema>,
+  requestKey: string
+): Promise<
+  { ok: true; requested: boolean; escalated: boolean; message: string } | IncidentActionFailure
+> {
+  return asResult(async () => {
+    const user = await getCurrentUser();
+    const result = await requestIncidentEscalation({
+      incidentId: incidentId(incidentIdValue),
+      actor: { userId: user.id, name: user.name },
+      source: 'WEB',
+      target: manualEscalationTargetSchema.parse(target),
+      idempotency: { key: escalationRequestKeySchema.parse(requestKey), principalId: user.id },
+    });
+    revalidatePath(`/incidents/${incidentIdValue}`);
+    return {
+      requested: result.requested,
+      escalated: result.requested && result.execution.escalated,
+      message: describeManualEscalation(result),
+    };
+  });
+}
+
+/**
+ * Pickers for the Escalate dialog: bounded, names only. Users come from the assignee picker. Only
+ * someone who may escalate this incident gets an answer; team and schedule names (and the person
+ * picker) need incident manage, policy names also need escalation-policy read.
+ */
+export async function listEscalationTargetOptions(incidentIdValue: string): Promise<{
+  teams: Array<{ id: string; name: string }>;
+  schedules: Array<{ id: string; name: string }>;
+  policies: Array<{ id: string; name: string }>;
+  canPage: boolean;
+  canSwitchPolicy: boolean;
+}> {
+  const user = await getCurrentUser();
+  const scope = { actorId: user.id, incidentId: incidentId(incidentIdValue) };
+  await authorizeIncidentEscalation(scope);
+  const access = await escalationTargetAccess(scope);
+  const byName = { orderBy: { name: 'asc' as const }, take: OPTION_LIMIT };
+  const [teams, schedules, policies] = await Promise.all([
+    access.manage ? prisma.team.findMany({ select: { id: true, name: true }, ...byName }) : [],
+    access.manage
+      ? prisma.onCallSchedule.findMany({ select: { id: true, name: true }, ...byName })
+      : [],
+    access.policies
+      ? prisma.escalationPolicy.findMany({
+          where: { archivedAt: null },
+          select: { id: true, name: true },
+          ...byName,
+        })
+      : [],
+  ]);
+  return { teams, schedules, policies, canPage: access.manage, canSwitchPolicy: access.policies };
 }

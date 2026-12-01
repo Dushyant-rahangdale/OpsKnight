@@ -4,8 +4,10 @@ export const MIN_RESOLUTION_NOTE_LENGTH = 10;
 export const MAX_RESOLUTION_NOTE_LENGTH = 1000;
 
 /**
- * The mandatory resolution note for an operator who resolves an incident. Shared by the web
- * action, bulk resolve and REST PATCH so no surface can resolve without explaining how.
+ * The mandatory resolution note for an operator who resolves an incident from the web page, bulk
+ * resolve or REST PATCH. Other surfaces take an optional note: POST /resolve, Slack/Teams buttons,
+ * and SMS replies and email links (which cannot carry one). There is no org-wide setting that
+ * makes it mandatory everywhere.
  */
 export function requireResolutionNote(resolution: string | null | undefined): string {
   const trimmed = resolution?.trim();

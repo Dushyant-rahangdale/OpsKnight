@@ -11,6 +11,8 @@ export const MAX_RESPONDER_SNAPSHOT_BYTES = 65_536;
 export const responderSnapshotSchema = z.object({
   id: z.string(),
   name: z.string(),
+  // Snapshots pinned before repeats existed carry no count: they never repeated.
+  repeatCount: z.number().int().min(0).max(9).optional().default(0),
   steps: z
     .array(
       z.object({
@@ -35,10 +37,10 @@ export async function captureResponderSnapshot(client: Prisma.TransactionClient,
   // concurrent edit can otherwise pair old steps with new/deleted conditions.
   // One SQL statement captures every level from the same PostgreSQL snapshot.
   const rows = await client.$queryRaw<
-    Array<{ policy: { id: string; name: string; steps: unknown[] } }>
+    Array<{ policy: { id: string; name: string; repeatCount: number; steps: unknown[] } }>
   >`
     SELECT jsonb_build_object(
-      'id', p.id, 'name', p.name,
+      'id', p.id, 'name', p.name, 'repeatCount', p."repeatCount",
       'steps', COALESCE((
         SELECT jsonb_agg(jsonb_build_object(
           'id', r.id, 'policyId', r."policyId", 'delayMinutes', r."delayMinutes",

@@ -5,7 +5,8 @@ description: Configure Microsoft Entra, Azure Bot, the Teams app package, consen
 type: how-to
 product_area: chatops
 audience: [administrator, operator]
-keywords: [connect Teams, Microsoft 365 setup, Azure Bot, Entra app, Teams app package, Teams ChatOps]
+keywords:
+  [connect Teams, Microsoft 365 setup, Azure Bot, Entra app, Teams app package, Teams ChatOps]
 reader:
   status: READER_COMPLETE
   task: Configure and validate Microsoft Teams ChatOps from Microsoft 365 through production incident workflows.
@@ -96,14 +97,14 @@ transport, not Graph `ChannelMessage.Send.Group`.
 
 Optional features add resource-specific consent (RSC):
 
-| Feature | RSC permission |
-| --- | --- |
-| Read team settings | `TeamSettings.Read.Group` |
-| Create war-room channels | `Channel.Create.Group` |
-| Verify app installation consent | `TeamsAppInstallation.Read.Group` |
-| Update/archive channel settings | `ChannelSettings.ReadWrite.Group` |
-| Read team/channel membership | `TeamMember.Read.Group`, `ChannelMember.Read.Group` |
-| Manage war-room membership | `ChannelMember.ReadWrite.Group` |
+| Feature                         | RSC permission                                      |
+| ------------------------------- | --------------------------------------------------- |
+| Read team settings              | `TeamSettings.Read.Group`                           |
+| Create war-room channels        | `Channel.Create.Group`                              |
+| Verify app installation consent | `TeamsAppInstallation.Read.Group`                   |
+| Update/archive channel settings | `ChannelSettings.ReadWrite.Group`                   |
+| Read team/channel membership    | `TeamMember.Read.Group`, `ChannelMember.Read.Group` |
+| Manage war-room membership      | `ChannelMember.ReadWrite.Group`                     |
 
 Server-side Graph access uses the application `.default` scope and the consent
 represented by the installed Teams package. Generate a package for only the
@@ -166,8 +167,9 @@ an ambiguous Graph result.
 
 1. Trigger a synthetic incident on the configured service.
 2. Confirm exactly one Adaptive Card reaches each mapped destination.
-3. Acknowledge, assign/escalate, add a safe note, and resolve from supported
-   surfaces.
+3. Acknowledge, assign, escalate (open or acknowledged card; the reply says who was paged or
+   why nobody was), add a safe note, resolve, and reopen (the resolved card's **Reopen** action)
+   from supported surfaces.
 4. Confirm OpsKnight state, timeline actor, and every Teams card converge.
 5. Create and close a test war room when enabled; verify channel and membership
    state in both Teams and OpsKnight operations.

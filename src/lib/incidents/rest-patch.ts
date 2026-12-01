@@ -73,6 +73,25 @@ export async function applyRestIncidentPatch(input: RestIncidentPatchInput) {
           });
         }
 
+        const assigneeChanged =
+          input.hasAssigneeUpdate && (input.assigneeId ?? null) !== (current.assigneeId ?? null);
+        // Same canonical command as POST /incidents/{id}/assign, so timeline,
+        // notification outbox and war-room effects cannot diverge between paths.
+        const assign = () =>
+          assignIncidentDomainCommand(
+            {
+              incidentId: input.incidentId,
+              assigneeId: input.assigneeId ?? null,
+              teamId: null,
+              actor: input.actor,
+            },
+            tx
+          );
+        // A resolved incident cannot be reassigned, so a PATCH that resolves and reassigns hands
+        // over first; one that reopens and reassigns reopens first.
+        const assignBeforeLifecycle = input.status === 'RESOLVED';
+        if (assigneeChanged && assignBeforeLifecycle) await assign();
+
         let lifecycle: IncidentLifecycleResult | null = null;
         if (input.status) {
           const resolving = input.status === 'RESOLVED' && current.status !== 'RESOLVED';
@@ -90,8 +109,6 @@ export async function applyRestIncidentPatch(input: RestIncidentPatchInput) {
           input.description !== undefined && input.description !== current.description;
         const priorityChanged = input.priority !== undefined && input.priority !== current.priority;
         const urgencyChanged = input.urgency !== undefined && input.urgency !== current.urgency;
-        const assigneeChanged =
-          input.hasAssigneeUpdate && (input.assigneeId ?? null) !== (current.assigneeId ?? null);
 
         if (titleChanged || descriptionChanged || priorityChanged || urgencyChanged) {
           await tx.incident.update({
@@ -137,19 +154,7 @@ export async function applyRestIncidentPatch(input: RestIncidentPatchInput) {
           });
         }
 
-        if (assigneeChanged) {
-          // Same canonical command as POST /incidents/{id}/assign, so timeline,
-          // notification outbox and war-room effects cannot diverge between paths.
-          await assignIncidentDomainCommand(
-            {
-              incidentId: input.incidentId,
-              assigneeId: input.assigneeId ?? null,
-              teamId: null,
-              actor: input.actor,
-            },
-            tx
-          );
-        }
+        if (assigneeChanged && !assignBeforeLifecycle) await assign();
 
         const metadataChanged = titleChanged || descriptionChanged || priorityChanged;
         if (!lifecycle?.changed && (urgencyChanged || metadataChanged)) {

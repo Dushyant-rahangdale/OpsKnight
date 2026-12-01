@@ -305,3 +305,71 @@ describe('plan invariants', () => {
     }
   );
 });
+
+describe('policy repeat', () => {
+  const lastStep = { stepIndex: 2, stepCount: 3, nextStepDelayMinutes: null } as const;
+
+  it('restarts at level 1 after the last level while repeats remain', () => {
+    const plan = planEscalationStep(
+      planInput({ ...lastStep, repeat: { completed: 1, total: 3, restartDelayMinutes: 5 } })
+    );
+
+    const dueAt = new Date('2026-05-01T10:05:00.000Z');
+    expect(plan.outcome).toBe('STEP_EXECUTED');
+    expect(plan.notificationRecipients).toEqual(['user-1']);
+    expect(plan.nextState).toEqual({
+      status: 'ESCALATING',
+      currentStep: 0,
+      nextEscalationAt: dueAt,
+      repeat: true,
+    });
+    expect(plan.nextJob).toEqual({ stepIndex: 0, scheduledAt: dueAt });
+    expect(plan.timelineEvents.at(-1)?.message).toMatch(/^Repeating escalation policy \(2 of 3\)/);
+  });
+
+  it('completes once every repeat has run', () => {
+    const plan = planEscalationStep(
+      planInput({ ...lastStep, repeat: { completed: 3, total: 3, restartDelayMinutes: 5 } })
+    );
+
+    expect(plan.nextState.status).toBe('COMPLETED');
+    expect(plan.nextState.repeat).toBeUndefined();
+    expect(plan.nextJob).toBeNull();
+  });
+
+  it('does not repeat before the last level', () => {
+    const plan = planEscalationStep(
+      planInput({ repeat: { completed: 0, total: 2, restartDelayMinutes: 5 } })
+    );
+
+    expect(plan.nextState).toMatchObject({ currentStep: 1 });
+    expect(plan.nextState.repeat).toBeUndefined();
+  });
+
+  it('does not repeat a cycle that reached nobody: it fails', () => {
+    const plan = planEscalationStep(
+      planInput({
+        ...lastStep,
+        resolution: { outcome: 'NO_ELIGIBLE_RESPONDERS', targetName: 'Alice' },
+        repeat: { completed: 0, total: 2, restartDelayMinutes: 5 },
+      })
+    );
+
+    expect(plan.nextState.status).toBe('FAILED');
+    expect(plan.nextJob).toBeNull();
+  });
+
+  it('repeats when the last level was skipped by its conditions after an earlier page', () => {
+    const plan = planEscalationStep(
+      planInput({
+        ...lastStep,
+        applicable: false,
+        earlierStepPaged: true,
+        repeat: { completed: 0, total: 1, restartDelayMinutes: 0 },
+      })
+    );
+
+    expect(plan.nextState).toMatchObject({ status: 'ESCALATING', currentStep: 0, repeat: true });
+    expect(plan.nextJob).toEqual({ stepIndex: 0, scheduledAt: NOW });
+  });
+});

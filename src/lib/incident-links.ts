@@ -14,6 +14,10 @@ type IncidentListHrefOptions = {
   createdAfter?: string;
   createdBefore?: string;
   search?: string;
+  /** Declared major incidents only (`?major=true`). */
+  major?: boolean;
+  /** Noise-decision filter (`?noise=`), kept as given. */
+  noise?: string;
 };
 
 export function buildIncidentListHref({
@@ -29,6 +33,8 @@ export function buildIncidentListHref({
   createdAfter,
   createdBefore,
   search,
+  major,
+  noise,
 }: IncidentListHrefOptions = {}): string {
   const params = new URLSearchParams();
   if (filter && filter !== 'all') params.set('filter', filter);
@@ -42,6 +48,8 @@ export function buildIncidentListHref({
   if (createdAfter) params.set('createdAfter', createdAfter);
   if (createdBefore) params.set('createdBefore', createdBefore);
   if (search) params.set('search', search);
+  if (major) params.set('major', 'true');
+  if (noise && noise !== 'all') params.set('noise', noise);
 
   const query = params.toString();
   return query ? `${basePath}?${query}` : basePath;

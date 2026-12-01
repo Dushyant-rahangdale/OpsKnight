@@ -186,6 +186,26 @@ export const MCP_HANDLERS = new Map<string, () => Promise<Handler>>([
     async () => (await import('@/app/api/v2/business-services/[id]/error-budget/route')).GET,
   ],
   [
+    'getMyNotificationRules',
+    async () => (await import('@/app/api/v2/users/me/notification-rules/route')).GET,
+  ],
+  [
+    'updateMyNotificationRules',
+    async () => (await import('@/app/api/v2/users/me/notification-rules/route')).PUT,
+  ],
+  [
+    'getMyIncidentSubscriptions',
+    async () => (await import('@/app/api/v2/users/me/incident-subscriptions/route')).GET,
+  ],
+  [
+    'updateMyIncidentSubscriptions',
+    async () => (await import('@/app/api/v2/users/me/incident-subscriptions/route')).PUT,
+  ],
+  [
+    'listMyNotifications',
+    async () => (await import('@/app/api/v2/users/me/notifications/route')).GET,
+  ],
+  [
     'getBusinessServiceImpactTimeline',
     async () => (await import('@/app/api/v2/business-services/[id]/impact-timeline/route')).GET,
   ],
@@ -246,6 +266,14 @@ export const MCP_HANDLERS = new Map<string, () => Promise<Handler>>([
     async () => (await import('@/app/api/v2/incidents/[id]/roles/[roleKey]/route')).DELETE,
   ],
   [
+    'declareMajorIncident',
+    async () => (await import('@/app/api/v2/incidents/[id]/major/route')).POST,
+  ],
+  [
+    'standDownMajorIncident',
+    async () => (await import('@/app/api/v2/incidents/[id]/major/route')).DELETE,
+  ],
+  [
     'getIncidentIntelligence',
     async () => (await import('@/app/api/v2/incidents/[id]/intelligence/route')).GET,
   ],
@@ -286,6 +314,10 @@ export const MCP_HANDLERS = new Map<string, () => Promise<Handler>>([
   [
     'listIncidentRunbookExecutions',
     async () => (await import('@/app/api/v2/incidents/[id]/runbook-executions/route')).GET,
+  ],
+  [
+    'getIncidentEscalationPreview',
+    async () => (await import('@/app/api/v2/incidents/[id]/escalation-preview/route')).GET,
   ],
   [
     'getIncidentAvailableActions',

@@ -126,9 +126,10 @@ describe('POST /api/v2/incidents/{id}/escalate', () => {
     expect((await conflict.json()).code).toBe('IDEMPOTENCY_KEY_CONFLICT');
   });
 
-  it('leaves an incident that is not OPEN alone', async () => {
-    const { id } = await createTestIncident('REST escalate acked', serviceId, {
-      status: 'ACKNOWLEDGED',
+  // An ACKNOWLEDGED incident can be escalated (the ack is withdrawn); a snoozed one cannot.
+  it('leaves a snoozed incident alone', async () => {
+    const { id } = await createTestIncident('REST escalate snoozed', serviceId, {
+      status: 'SNOOZED',
     });
     const response = await post(admin, id, `escalate-${randomUUID()}`);
     expect(response.status).toBe(200);

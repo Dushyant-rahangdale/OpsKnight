@@ -34,6 +34,7 @@ export const GET = withV2Observability(async function GET(
       select: {
         id: true,
         status: true,
+        majorDeclaredAt: true,
         updatedAt: true,
         assigneeId: true,
         visibility: true,
@@ -79,16 +80,36 @@ export const GET = withV2Observability(async function GET(
         stateEligible: incident.status === 'RESOLVED',
       },
       {
+        operationId: 'declareMajorIncident',
+        path: `/incidents/${id}/major`,
+        action: AUTHORIZATION_ACTIONS.INCIDENT_MANAGE,
+        stateEligible: mutable && !incident.majorDeclaredAt,
+      },
+      {
+        operationId: 'standDownMajorIncident',
+        path: `/incidents/${id}/major`,
+        action: AUTHORIZATION_ACTIONS.INCIDENT_MANAGE,
+        stateEligible: Boolean(incident.majorDeclaredAt),
+      },
+      {
         operationId: 'unacknowledgeIncident',
         path: `/incidents/${id}/unacknowledge`,
         action: AUTHORIZATION_ACTIONS.INCIDENT_MANAGE,
         stateEligible: incident.status === 'ACKNOWLEDGED',
       },
       {
+        // Next level pages from OPEN or ACKNOWLEDGED; preview first with escalation-preview.
+        operationId: 'escalateIncident',
+        path: `/incidents/${id}/escalate`,
+        action: AUTHORIZATION_ACTIONS.INCIDENT_ESCALATE,
+        stateEligible: incident.status === 'OPEN' || incident.status === 'ACKNOWLEDGED',
+      },
+      {
+        // Reassigning a resolved incident is refused (reopen first), like every other mutation here.
         operationId: 'assignIncident',
         path: `/incidents/${id}/assign`,
         action: AUTHORIZATION_ACTIONS.INCIDENT_MANAGE,
-        stateEligible: true,
+        stateEligible: mutable,
       },
       {
         operationId: 'addIncidentNote',

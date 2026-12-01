@@ -201,7 +201,7 @@ incident-lifetime deadline by accumulated pause time.
 
 ## Simulate the effective policy
 
-Use **Support & Schedules → Policy simulation** before sending a test:
+Use **Support & Schedules → Effective Policy Simulation** before sending a test:
 
 1. Select the target service.
 2. Select an eligible **Integration Override**, or leave **No integration
@@ -223,15 +223,15 @@ At incident creation, OpsKnight classifies the signal, selects the service or
 workspace priority rule (or base targets), and freezes the result. Both phases
 breach only when elapsed SLA time is strictly greater than the target.
 
-| Incident outcome                                   | ACK result                                        | Resolution result                                                       |
-| -------------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------- |
-| Acknowledged within target, resolved within target | Met                                               | Met                                                                     |
-| Acknowledged after ACK target                      | Breached                                          | Determined independently at resolution                                  |
-| Source recovers before ACK deadline                | Not required                                      | Determined by the resolution clock                                      |
-| Source recovers after ACK deadline without ACK     | Breached                                          | Determined by the resolution clock                                      |
-| Manually resolved without ACK                      | Breached                                          | Determined by the resolution clock                                      |
-| Snoozed or suppressed                              | Clock is paused while the canonical pause is open | Lifetime deadline shifts by accumulated pause time                      |
-| Reopened                                           | First-ACK historical capture is preserved         | Resolution continues from the original creation epoch, including pauses |
+| Incident outcome                                   | ACK result                                        | Resolution result                                                                                             |
+| -------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Acknowledged within target, resolved within target | Met                                               | Met                                                                                                           |
+| Acknowledged after ACK target                      | Breached                                          | Determined independently at resolution                                                                        |
+| Source recovers before ACK deadline                | Not required                                      | Determined by the resolution clock                                                                            |
+| Source recovers after ACK deadline without ACK     | Breached                                          | Determined by the resolution clock                                                                            |
+| Manually resolved without ACK                      | Breached                                          | Determined by the resolution clock                                                                            |
+| Snoozed or suppressed                              | Clock is paused while the canonical pause is open | Lifetime deadline shifts by accumulated pause time                                                            |
+| Reopened                                           | First-ACK historical capture is preserved         | Resolution continues from the original creation epoch, including pauses; the time it sat resolved is excluded |
 
 Unacknowledging or reopening does not erase first-ACK historical truth. Do not
 recompute old compliance from the current policy.

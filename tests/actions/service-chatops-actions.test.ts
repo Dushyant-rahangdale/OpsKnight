@@ -18,15 +18,21 @@ vi.mock('@/lib/incident-collaboration/policy', () => ({
   setServiceWarRoomPolicy: mocks.setServiceWarRoomPolicy,
 }));
 
-vi.mock('@/lib/prisma', () => ({
-  __esModule: true,
-  default: {
-    service: {
-      update: mocks.serviceUpdate,
+// Writes that must commit with their audit run on this transaction client.
+const serviceTx = vi.hoisted(() => ({ tag: 'service-tx' }) as Record<string, unknown>);
+vi.mock('@/lib/prisma', () => {
+  serviceTx.service = { update: mocks.serviceUpdate };
+  return {
+    __esModule: true,
+    default: {
+      service: {
+        update: mocks.serviceUpdate,
+      },
+      user: { findMany: mocks.userFindMany },
+      $transaction: async (work: (tx: unknown) => unknown) => work(serviceTx),
     },
-    user: { findMany: mocks.userFindMany },
-  },
-}));
+  };
+});
 
 vi.mock('@/lib/audit', () => ({
   logAudit: mocks.logAudit,
@@ -42,7 +48,9 @@ vi.mock('next/navigation', () => ({
 
 import {
   searchWarRoomAutoAddPeople,
+  updateServiceAckTimeout,
   updateServiceChatOpsSettings,
+  updateServiceIncidentHygiene,
   updateServiceWarRoomAutoAdd,
 } from '@/app/(app)/services/actions';
 
@@ -211,7 +219,8 @@ describe('updateServiceChatOpsSettings', () => {
         autoCreate: true,
       },
       'user-1',
-      undefined
+      // Inside the settings transaction, as in production.
+      serviceTx
     );
   });
 });
@@ -290,5 +299,118 @@ describe('searchWarRoomAutoAddPeople', () => {
   it('returns nothing for an invalid query', async () => {
     expect(await searchWarRoomAutoAddPeople('svc-1', 'x'.repeat(101))).toEqual([]);
     expect(mocks.userFindMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('updateServiceIncidentHygiene', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.assertCanModifyService.mockResolvedValue({ id: 'user-1' });
+    mocks.serviceUpdate.mockResolvedValue({});
+  });
+
+  it.each([30, 240, 10_080, null])('saves auto-resolve %s and audits it', async minutes => {
+    await expect(
+      updateServiceIncidentHygiene('svc-1', { autoResolveAfterMinutes: minutes })
+    ).resolves.toEqual({ ok: true });
+    expect(mocks.serviceUpdate).toHaveBeenCalledWith({
+      where: { id: 'svc-1' },
+      data: { autoResolveAfterMinutes: minutes },
+    });
+    expect(mocks.logAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'service.updated',
+        entityId: 'svc-1',
+        details: { autoResolveAfterMinutes: minutes },
+      }),
+      serviceTx
+    );
+  });
+
+  it.each([29, 10_081, 45.5, '60', -1])('refuses %s without writing', async minutes => {
+    const result = await updateServiceIncidentHygiene('svc-1', {
+      autoResolveAfterMinutes: minutes,
+    });
+    expect(result.ok).toBe(false);
+    expect(mocks.serviceUpdate).not.toHaveBeenCalled();
+    expect(mocks.logAudit).not.toHaveBeenCalled();
+  });
+
+  it('saves both settings together and leaves omitted ones alone', async () => {
+    await expect(
+      updateServiceIncidentHygiene('svc-1', {
+        autoResolveAfterMinutes: null,
+        updateReminderMinutes: 30,
+      })
+    ).resolves.toEqual({ ok: true });
+    expect(mocks.serviceUpdate).toHaveBeenCalledWith({
+      where: { id: 'svc-1' },
+      data: { autoResolveAfterMinutes: null, updateReminderMinutes: 30 },
+    });
+    await updateServiceIncidentHygiene('svc-1', { updateReminderMinutes: 10 });
+    expect(mocks.serviceUpdate).toHaveBeenLastCalledWith({
+      where: { id: 'svc-1' },
+      data: { updateReminderMinutes: 10 },
+    });
+  });
+
+  it.each([9, 1441])('refuses update reminder %s', async minutes => {
+    const result = await updateServiceIncidentHygiene('svc-1', { updateReminderMinutes: minutes });
+    expect(result.ok).toBe(false);
+    expect(mocks.serviceUpdate).not.toHaveBeenCalled();
+  });
+
+  it('refuses unknown fields', async () => {
+    const result = await updateServiceIncidentHygiene('svc-1', { name: 'renamed' });
+    expect(result.ok).toBe(false);
+    expect(mocks.serviceUpdate).not.toHaveBeenCalled();
+  });
+
+  it('returns the permission error without writing', async () => {
+    mocks.assertCanModifyService.mockRejectedValue(new Error('Unauthorized. No access.'));
+    await expect(
+      updateServiceIncidentHygiene('svc-1', { autoResolveAfterMinutes: 60 })
+    ).resolves.toEqual({ ok: false, error: 'Unauthorized. No access.' });
+    expect(mocks.serviceUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe('updateServiceAckTimeout', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.assertCanModifyService.mockResolvedValue({ id: 'user-1' });
+    mocks.serviceUpdate.mockResolvedValue({});
+  });
+
+  it('saves the timeout and returns it', async () => {
+    await expect(updateServiceAckTimeout('svc-1', 30)).resolves.toEqual({
+      ok: true,
+      ackTimeoutMinutes: 30,
+    });
+    expect(mocks.serviceUpdate).toHaveBeenCalledWith({
+      where: { id: 'svc-1' },
+      data: { ackTimeoutMinutes: 30 },
+    });
+    expect(mocks.logAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ details: { ackTimeoutMinutes: 30 } }),
+      serviceTx
+    );
+  });
+
+  // Server-action throws are redacted in production, so the message has to come back as data.
+  it('returns the validation message instead of throwing', async () => {
+    await expect(updateServiceAckTimeout('svc-1', 0)).resolves.toEqual({
+      ok: false,
+      error: 'Acknowledgement timeout must be off or a whole number of minutes from 1 to 1440.',
+    });
+    expect(mocks.serviceUpdate).not.toHaveBeenCalled();
+  });
+
+  it('returns the permission message instead of throwing', async () => {
+    mocks.assertCanModifyService.mockRejectedValue(new Error('You cannot change this service.'));
+    await expect(updateServiceAckTimeout('svc-1', 30)).resolves.toEqual({
+      ok: false,
+      error: 'You cannot change this service.',
+    });
   });
 });
