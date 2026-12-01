@@ -168,6 +168,8 @@ async function terminalizeRevokedAuthorityAttempt(
   return true;
 }
 
+const SECRET_TRANSPORT_BLOCKED = Symbol('secret-transport-blocked');
+
 export async function claimAgentAttempt(
   agentId: string,
   confidentialTransport = false,
@@ -463,12 +465,9 @@ export async function claimAgentAttempt(
               }))
             )
               blockedSecretTransport = true;
-            if (blockedSecretTransport) {
-              logProxyDiagnosticWarning(agentId);
-              throw new RunbookDefinitionError(
-                'HTTPS required for secret-backed steps. If behind a trusted TLS-terminating reverse proxy that sanitizes forwarding headers, configure TRUST_PROXY_HEADERS=true on the control plane.'
-              );
-            }
+            // Reported after commit: throwing here would roll back the revoked-authority
+            // terminalizations above, and an HTTP agent would then roll them back on every poll.
+            if (blockedSecretTransport) return SECRET_TRANSPORT_BLOCKED;
             return null;
           }
           // Bind primitive IDs directly; bundled SQL-fragment objects can become JSON parameters.
@@ -595,6 +594,12 @@ export async function claimAgentAttempt(
         },
         { isolationLevel: 'ReadCommitted', timeout: 10_000, maxWait: 1000 }
       );
+      if (claimedAttempt === SECRET_TRANSPORT_BLOCKED) {
+        logProxyDiagnosticWarning(agentId);
+        throw new RunbookDefinitionError(
+          'HTTPS required for secret-backed steps. If behind a trusted TLS-terminating reverse proxy that sanitizes forwarding headers, configure TRUST_PROXY_HEADERS=true on the control plane.'
+        );
+      }
       return claimedAttempt ? await signExecutionEnvelope(claimedAttempt) : null;
     } catch (error) {
       if ((error as { code?: string })?.code === 'P2034' && transactionAttempt < 2) continue;

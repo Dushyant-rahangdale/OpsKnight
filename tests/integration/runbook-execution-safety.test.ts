@@ -1562,6 +1562,68 @@ describeIfRealDB('runbook execution safety (real PostgreSQL)', () => {
     expect(secureClaim?.secretInputKeys).toEqual(['unit']);
   });
 
+  it('keeps revoked-authority terminalizations when the claim then reports the HTTPS block', async () => {
+    const target = await createAgentTarget(
+      {
+        description: 'Blocked secret',
+        steps: [
+          {
+            key: 'status',
+            name: 'Status',
+            type: 'SYSTEMD',
+            riskClass: 'READ_ONLY',
+            config: {
+              action: 'status',
+              unit: 'api.service',
+              environment: { TOKEN: '${{ inputs.unit }}' },
+            },
+          },
+        ],
+      },
+      [{ key: 'unit', label: 'Unit', type: 'SECRET_REF', required: true }]
+    );
+    await testPrisma.runbookSecret.create({
+      data: {
+        name: 'unit-secret',
+        valueEncrypted: await encrypt('api.service'),
+        createdById: target.actor.id,
+        grants: { create: { agentPoolId: target.pool.id } },
+      },
+    });
+    await testPrisma.serviceAutomationRule.update({
+      where: { id: target.binding.id },
+      data: { inputValues: { unit: 'secret://unit-secret' } },
+    });
+    const start = () =>
+      startRunbookExecution({
+        runbookId: target.runbook.id,
+        bindingId: target.binding.id,
+        serviceId: target.service.id,
+      });
+    const blocked = await start();
+    await advanceExecution(blocked.id);
+    const revoked = await start();
+    await advanceExecution(revoked.id);
+    await testPrisma.runbookExecution.update({
+      where: { id: revoked.id },
+      data: { targetSelection: { sourcePoolId: 'pool-that-was-deleted' } },
+    });
+    // Visible to a plain-HTTP claim scan, so the scan reaches its revoked source pool.
+    await testPrisma.runbookStepAttempt.updateMany({
+      where: { executionStep: { executionId: revoked.id } },
+      data: { requiresConfidentialTransport: false },
+    });
+
+    await expect(claimAgentAttempt(target.agent.id)).rejects.toThrow(
+      'HTTPS required for secret-backed steps'
+    );
+    const attempt = await testPrisma.runbookStepAttempt.findFirstOrThrow({
+      where: { executionStep: { executionId: revoked.id } },
+      select: { status: true },
+    });
+    expect(attempt.status).not.toBe('PENDING');
+  });
+
   it.each(['membership', 'grant', 'agent', 'pool'] as const)(
     'fences secret disclosure behind a committing %s removal',
     async kind => {
