@@ -39,7 +39,7 @@ import {
 } from '@/lib/rbac';
 import { parseRunbookDefinition } from '@/lib/runbooks/definition';
 import { checkRunbookDeleteEligibility } from '@/lib/runbooks/lifecycle';
-import { RunbookCannotDeleteError } from '@/lib/runbooks/errors';
+import { RunbookCannotDeleteError, RunbookDefinitionError } from '@/lib/runbooks/errors';
 import {
   archiveRunbookAction,
   cloneVersionAction,
@@ -252,7 +252,17 @@ export default async function RunbookDetailPage({
   const formatTimestamp = (value: Date) =>
     formatDateTime(value, userTimeZone, { format: 'datetime', includeTimeZone: true });
 
-  const sourceDefinition = source ? parseRunbookDefinition(source.definition) : null;
+  // A version saved under older validation rules may no longer parse: show a notice, not an error page.
+  let sourceDefinition: ReturnType<typeof parseRunbookDefinition> | null = null;
+  let sourceDefinitionInvalid = false;
+  if (source) {
+    try {
+      sourceDefinition = parseRunbookDefinition(source.definition);
+    } catch (error) {
+      if (!(error instanceof RunbookDefinitionError)) throw error;
+      sourceDefinitionInvalid = true;
+    }
+  }
   const builder =
     source && sourceDefinition ? (
       <div className="space-y-4">
@@ -305,7 +315,11 @@ export default async function RunbookDetailPage({
       <EmptyHint
         icon={FileX}
         title="No definition available"
-        description="This runbook has no saved version yet."
+        description={
+          sourceDefinitionInvalid
+            ? `Version ${source?.version} was saved under older validation rules and cannot be shown in the builder. Export it to inspect the definition.`
+            : 'This runbook has no saved version yet.'
+        }
       />
     );
 
