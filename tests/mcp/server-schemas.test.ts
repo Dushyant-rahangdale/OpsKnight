@@ -144,7 +144,7 @@ describe('curated tool descriptions', () => {
         );
         expect(description).not.toContain('Candidate in-process');
         expect(description).toMatch(operation.risk === 'R0' ? /Read-only/ : /idempotencyKey/);
-        expect(description!.length).toBeLessThan(500);
+        expect(description!.length, operation.operationId).toBeLessThan(500);
       }
     } finally {
       spy.mockRestore();

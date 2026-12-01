@@ -77,8 +77,8 @@ Operation columns count catalog operations that need the permission: plain reads
 | `integrations:read` | View integrations | Services | View | ✓ | ✓ | ✓ | ✓ | ✓ | 1 | 3 | 0 | 1 |
 | `integrations:test` | Send test messages through integrations | Services | Change | ✓ |  |  |  |  | 0 | 2 | 0 | 0 |
 | `integrations:write` | Change integrations (higher-risk changes wait for approval) | Services | Change | ✓ |  |  |  |  | 0 | 0 | 0 | 1 |
-| `notification-preferences:read` | View notification preferences | Other | View | ✓ | ✓ | ✓ | ✓ | ✓ | 3 | 0 | 0 | 0 |
-| `notification-preferences:write` | Change notification preferences (higher-risk changes wait for approval) | Other | Change | ✓ | ✓ | ✓ | ✓ | ✓ | 0 | 0 | 2 | 0 |
+| `notification-preferences:read` | View notification preferences | Schedules and escalation | View | ✓ | ✓ | ✓ | ✓ | ✓ | 3 | 0 | 0 | 0 |
+| `notification-preferences:write` | Change notification preferences (higher-risk changes wait for approval) | Schedules and escalation | Change | ✓ | ✓ |  | ✓ | ✓ | 0 | 0 | 2 | 0 |
 | `notifications:read` | View notifications | Schedules and escalation | View | ✓ | ✓ | ✓ |  |  | 2 | 4 | 0 | 0 |
 | `notifications:write` | Change notifications (higher-risk changes wait for approval) | Schedules and escalation | Change | ✓ | ✓ |  |  |  | 0 | 0 | 0 | 1 |
 | `postmortems:read` | View postmortems | Incidents | View | ✓ | ✓ | ✓ | ✓ |  | 7 | 0 | 0 | 2 |
