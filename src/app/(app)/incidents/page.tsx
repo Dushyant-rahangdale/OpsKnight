@@ -251,6 +251,8 @@ export default async function IncidentsPage({
     assignee: currentAssignee,
     createdAfter: params.createdAfter,
     createdBefore: params.createdBefore,
+    major: majorOnly,
+    noise: currentNoise ?? undefined,
   };
 
   const drilldownScope = [
