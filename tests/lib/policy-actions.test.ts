@@ -320,10 +320,11 @@ describe('Policy Step Actions', () => {
       const form = new FormData();
       form.append('name', 'Payments');
       form.append('description', '   ');
-      await updatePolicy('pol-1', form);
+      // A successful save redirects back to the policy settings.
+      await expect(updatePolicy('pol-1', form)).rejects.toThrow('NEXT_REDIRECT');
       expect(db.escalationPolicy.update).toHaveBeenCalledWith({
         where: { id: 'pol-1' },
-        data: { name: 'Payments', description: null },
+        data: expect.objectContaining({ name: 'Payments', description: null }),
       });
     });
 

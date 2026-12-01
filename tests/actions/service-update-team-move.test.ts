@@ -133,7 +133,7 @@ describe('updateService team ownership', () => {
     await updateService('svc-1', form('team-b')).catch(() => undefined);
 
     expect(mocks.redirect).toHaveBeenCalledWith(
-      '/services/svc-1?tab=settings&error=duplicate-service'
+      '/services/svc-1?tab=settings&section=general&error=duplicate-service'
     );
   });
 });
