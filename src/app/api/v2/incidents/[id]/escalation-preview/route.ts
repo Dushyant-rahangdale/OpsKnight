@@ -7,6 +7,9 @@ import { AppError } from '@/lib/errors';
 import { manualEscalationTargetFrom } from '@/lib/escalation/manual-target';
 import { previewIncidentEscalation } from '@/lib/escalation/preview';
 
+// Only a POLICY target needs it, so it is not one of the route's mandatory (catalog) actions.
+const POLICY_TARGET_ACTION = AUTHORIZATION_ACTIONS.ESCALATION_POLICY_READ;
+
 /** Who POST /escalate would page for the same target, without paging anyone. */
 export const GET = defineV2Route({
   action: AUTHORIZATION_ACTIONS.INCIDENT_ESCALATE,
@@ -49,8 +52,7 @@ export const GET = defineV2Route({
         userMessage: `targetId is required when targetType is ${query.targetType}.`,
       });
     // Naming a policy reveals its level 1: the credential needs escalation-policies:read too.
-    if (target.type === 'POLICY')
-      enforceV2Authorization(actor, AUTHORIZATION_ACTIONS.ESCALATION_POLICY_READ);
+    if (target.type === 'POLICY') enforceV2Authorization(actor, POLICY_TARGET_ACTION);
     return {
       data: await previewIncidentEscalation({ incidentId: params.id, actorId: actor.id, target }),
     };

@@ -12,6 +12,9 @@ import {
   manualEscalationTargetSchema,
 } from '@/lib/escalation/manual-target';
 
+// Only a POLICY target needs it, so it is not one of the route's mandatory (catalog) actions.
+const POLICY_TARGET_ACTION = AUTHORIZATION_ACTIONS.ESCALATION_POLICY_READ;
+
 const EscalateIncidentV2Schema = z
   .object({
     /** Omitted: fire the next level of the incident's own policy (the original behaviour). */
@@ -56,8 +59,7 @@ export const POST = defineV2Route({
     const key = req.headers.get('idempotency-key')?.trim();
     if (key && key.length > 200) throw new AppError({ code: 'IDEMPOTENCY_KEY_INVALID' });
     // Switching policy needs escalation-policies:read on the credential, like the web picker.
-    if (body.target?.type === 'POLICY')
-      enforceV2Authorization(actor, AUTHORIZATION_ACTIONS.ESCALATION_POLICY_READ);
+    if (body.target?.type === 'POLICY') enforceV2Authorization(actor, POLICY_TARGET_ACTION);
     // An in-process MCP call re-checks live authority on the locked incident before paging anyone.
     const guard = internalV2MutationGuard();
     if (guard) await prisma.$transaction(tx => guard(tx, 'mutation'));
