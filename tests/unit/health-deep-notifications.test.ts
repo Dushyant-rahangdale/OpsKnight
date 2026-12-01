@@ -12,7 +12,8 @@ vi.mock('@/lib/prisma', () => ({ default: prismaMock }));
 vi.mock('next-auth', () => ({ getServerSession: vi.fn().mockResolvedValue(null) }));
 vi.mock('@/lib/auth', () => ({ getAuthOptions: vi.fn().mockResolvedValue({}) }));
 vi.mock('@/lib/job-worker', () => ({ getJobWorkerStatus: () => ({ running: true }) }));
-vi.mock('@/lib/cron-scheduler', () => ({ getCronSchedulerStatus: async () => ({}) }));
+const schedulerStatus = vi.hoisted(() => vi.fn(async () => ({})));
+vi.mock('@/lib/cron-scheduler', () => ({ getCronSchedulerStatus: schedulerStatus }));
 vi.mock('@/lib/realtime-change-control-plane', () => ({
   getRealtimeControlPlaneStatus: () => ({}),
 }));
@@ -58,5 +59,20 @@ describe('GET /api/health/deep notifications', () => {
     expect(notifications.pending).toBe(2);
     expect(notifications.failed).toBe(5);
     expect(notifications.oldestPendingAgeSeconds).toBeLessThan(120);
+  });
+  it('reports degraded instead of failing when the scheduler status throws', async () => {
+    prismaMock.notification.groupBy.mockResolvedValue([]);
+    schedulerStatus.mockRejectedValueOnce(new Error('lease table unavailable'));
+
+    const response = await GET(
+      new Request('http://localhost/api/health/deep', {
+        headers: { authorization: 'Bearer deep-health-token' },
+      })
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect((body.data ?? body).status).toBe('degraded');
+    expect((body.data ?? body).scheduler).toEqual({ status: 'unavailable' });
   });
 });

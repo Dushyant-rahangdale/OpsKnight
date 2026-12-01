@@ -69,7 +69,9 @@ Responses disable caching.
 Deep health is an operator diagnostic endpoint. It requires either:
 
 - `Authorization: Bearer <PROMETHEUS_SCRAPE_TOKEN>` when the token is configured, or
-- an authenticated OpsKnight administrator session.
+- an authenticated OpsKnight administrator session. The administrator role and the individual session are checked against the database on each request, so a demoted account or a revoked session is refused at once.
+
+If one of the probes (including the scheduler status) fails, the response is still `200` with `status: "degraded"` and that section marked `unavailable`.
 
 ```bash
 curl --fail-with-body \

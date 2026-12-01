@@ -20,7 +20,9 @@ served at `GET /metrics`, the path most scrapers expect by default; both paths
 use the same authorization. A request is authorized by
 either an authenticated OpsKnight `ADMIN` session or the single value in
 `PROMETHEUS_SCRAPE_TOKEN`, supplied as an exact Bearer token. Missing, malformed,
-or incorrect credentials return `401 Unauthorized`.
+or incorrect credentials return `401 Unauthorized`. An administrator session is checked
+against the database each time, so a demoted account or a revoked session gets
+`401` even while its browser token has not expired.
 
 ## Before you begin
 

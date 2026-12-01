@@ -1,8 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
 import prisma from '@/lib/prisma';
-import { getAuthOptions } from '@/lib/auth';
-import { tokensMatch } from '@/lib/metrics/scrape';
+import { authorizeOperationalRead } from '@/lib/metrics/scrape';
 import { getJobWorkerStatus } from '@/lib/job-worker';
 import { getCronSchedulerStatus } from '@/lib/cron-scheduler';
 import { jsonApiOk } from '@/lib/api-response';
@@ -51,18 +49,12 @@ async function mcpHealth() {
   }
 }
 
-async function authorized(request: Request): Promise<boolean> {
-  const token = process.env.PROMETHEUS_SCRAPE_TOKEN;
-  if (token && tokensMatch(request.headers.get('authorization'), token)) return true;
-  const session = await getServerSession(await getAuthOptions());
-  return session?.user?.role === 'ADMIN';
-}
-
 export async function GET(request: Request) {
-  if (!(await authorized(request))) return new NextResponse('Unauthorized', { status: 401 });
+  if (!(await authorizeOperationalRead(request)))
+    return new NextResponse('Unauthorized', { status: 401 });
 
   const now = Date.now();
-  const [queue, notifications, rollup, mcp] = await Promise.allSettled([
+  const [queue, notifications, rollup, mcp, scheduler] = await Promise.allSettled([
     prisma.backgroundJob.aggregate({
       where: { status: 'PENDING' },
       _count: { id: true },
@@ -80,18 +72,21 @@ export async function GET(request: Request) {
       select: { date: true, updatedAt: true },
     }),
     mcpHealth(),
+    getCronSchedulerStatus(),
   ]);
 
   const ageSeconds = (date: Date | null | undefined) =>
     date ? Math.max(0, (now - date.getTime()) / 1000) : null;
   return jsonApiOk(
     {
-      status: [queue, notifications, rollup, mcp].every(result => result.status === 'fulfilled')
+      status: [queue, notifications, rollup, mcp, scheduler].every(
+        result => result.status === 'fulfilled'
+      )
         ? 'healthy'
         : 'degraded',
       timestamp: new Date(now).toISOString(),
       worker: getJobWorkerStatus(),
-      scheduler: await getCronSchedulerStatus(),
+      scheduler: scheduler.status === 'fulfilled' ? scheduler.value : { status: 'unavailable' },
       realtime: getRealtimeControlPlaneStatus(),
       dashboardAnalytics: getDashboardAnalyticsHealth(),
       jobs:
