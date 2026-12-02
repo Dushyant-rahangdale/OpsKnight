@@ -5,7 +5,6 @@ import { AppError, isAppError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { getPushConfig } from '@/lib/notification-providers';
 import prisma from '@/lib/prisma';
-import { notificationProviderUnavailable } from '@/lib/provider-errors';
 import { enqueueCentralNotification } from '@/lib/notification-control-plane';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { webPushDeviceKey } from '@/lib/web-push-subscription';

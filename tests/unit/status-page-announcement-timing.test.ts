@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { resolveLocalDateTimeInTimeZone, formatDateTime } from '@/lib/timezone';
+import { formatDateTime } from '@/lib/timezone';
 import { StatusAnnouncementCreateSchema } from '@/lib/validation';
-import {
-  parseLocalInputsToDate,
-  parseLocalInputsToEndDate,
-} from '@/components/status-page/StatusPageAnnouncementManager';
+import { parseLocalInputsToDate } from '@/components/status-page/StatusPageAnnouncementManager';
 
 describe('Enterprise Announcement Timing & Timezone Flow', () => {
   describe('DST-safe timezone resolver via parseLocalInputsToDate', () => {
@@ -115,7 +112,9 @@ describe('Enterprise Announcement Timing & Timezone Flow', () => {
       });
       expect(parsed.success).toBe(false);
       if (!parsed.success) {
-        expect(parsed.error.issues[0].message).toContain('startDate must be a valid ISO date string');
+        expect(parsed.error.issues[0].message).toContain(
+          'startDate must be a valid ISO date string'
+        );
       }
     });
 

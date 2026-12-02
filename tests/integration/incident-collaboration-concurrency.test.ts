@@ -273,7 +273,7 @@ describeIfRealDB('Phase 6 Concurrency, Fencing, and Lifecycle Races (Postgres)',
 
     // Run 50 concurrent claims across Slack and Teams
     await Promise.all(
-      Array.from({ length: 25 }, (_, i) => [
+      Array.from({ length: 25 }, () => [
         runSerializableTransaction(tx =>
           claimWarRoomProvisioning(tx, {
             incidentId: incident.id,

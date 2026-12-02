@@ -88,7 +88,7 @@ async function initializeSentry(): Promise<SentryHub | null> {
     });
 
     return sentryHub;
-  } catch (error) {
+  } catch {
     // Sentry package not installed - this is expected
     logger.debug('Sentry package not installed, error tracking disabled', {
       component: 'sentry',

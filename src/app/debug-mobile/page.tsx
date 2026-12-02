@@ -1,28 +1,38 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
+
+const emptySubscribe = () => () => {};
 
 export default function DebugPage() {
-  const [userAgent, setUserAgent] = useState('Loading...');
-  const [isMobile, setIsMobile] = useState<boolean | null>(null);
-  const [currentPath, setCurrentPath] = useState('');
-  const [cookies, setCookies] = useState<string[]>([]);
+  // Browser-only values: null on the server, read once on the client.
+  const ua = useSyncExternalStore(
+    emptySubscribe,
+    () => navigator.userAgent,
+    () => null
+  );
+  const currentPath = useSyncExternalStore(
+    emptySubscribe,
+    () => window.location.pathname,
+    () => ''
+  );
+  const cookieString = useSyncExternalStore(
+    emptySubscribe,
+    () => document.cookie,
+    () => ''
+  );
 
-  useEffect(() => {
-    setUserAgent(navigator.userAgent);
-    const mobile =
-      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|mobile|CriOS/i.test(
-        navigator.userAgent
-      );
-    setIsMobile(mobile);
-    setCurrentPath(window.location.pathname);
-    setCookies(
-      document.cookie
-        .split(';')
-        .map(c => c.trim())
-        .filter(Boolean)
-    );
-  }, []);
+  const userAgent = ua ?? 'Loading...';
+  const isMobile =
+    ua === null
+      ? null
+      : /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|mobile|CriOS/i.test(
+          ua
+        );
+  const cookies = cookieString
+    .split(';')
+    .map(c => c.trim())
+    .filter(Boolean);
 
   return (
     <div style={{ padding: '2rem', fontFamily: 'monospace', maxWidth: '800px', margin: '0 auto' }}>
@@ -92,8 +102,8 @@ export default function DebugPage() {
           fontSize: '0.9rem',
         }}
       >
-        <strong>💡 Tip:</strong> If you're on mobile but it shows "NO", try clearing your browser
-        cache and cookies, then revisit this page.
+        <strong>💡 Tip:</strong> If you&apos;re on mobile but it shows &quot;NO&quot;, try clearing
+        your browser cache and cookies, then revisit this page.
       </div>
     </div>
   );

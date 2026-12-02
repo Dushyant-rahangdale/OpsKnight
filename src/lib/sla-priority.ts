@@ -1,4 +1,4 @@
-import { Incident, Service } from '@prisma/client';
+import { Incident } from '@prisma/client';
 import { resolveLegacySlaTarget } from './metrics/domain/sla-target';
 import { effectiveMaterializedElapsedMs } from './metrics/domain/sla-clock';
 

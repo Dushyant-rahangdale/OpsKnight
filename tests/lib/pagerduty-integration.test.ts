@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { PagerDutyEventSchema, validatePayload } from '@/lib/integrations/schemas';
 
 // We just test validation here since the route handler does the transformation directly
