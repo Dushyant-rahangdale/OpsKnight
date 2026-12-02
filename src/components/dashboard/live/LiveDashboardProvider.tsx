@@ -19,6 +19,7 @@ import {
   LIVE_MAX_PINS,
   LIVE_URL_PARAMS,
   coerceLiveQuery,
+  compareNewestFirst,
   countLiveFeedChanges,
   diffLiveIncidents,
   isActiveStatus,
@@ -96,18 +97,21 @@ function useRealtimeBridge(snapshot: LiveSnapshot | null) {
     // bridge then rather than announcing an empty critical set.
     if (!Array.isArray(snapshot.alerts)) return;
     const present = new Set(snapshot.alerts.map(item => item.id));
-    // A full alerts list may have pushed an older critical out while it is still active. Then only
-    // an incident the snapshot shows as closed is announced; the rest stay known until clear.
+    // A full alerts list (newest first) may have pushed an older critical out while it is still
+    // active. A missing incident newer than the oldest one listed cannot have been pushed out, so
+    // it left the critical set; an older one is announced only when the snapshot shows it closed.
+    // shortcut: an older critical that closes after being pushed out stays known until the list is
+    // no longer full; a closed-ID signal from the server would clear it at once.
     const full = snapshot.alerts.length >= LIVE_ALERT_LIMIT;
+    const oldestListed = snapshot.alerts[snapshot.alerts.length - 1];
     const missing = [...known.current.values()].filter(item => !present.has(item.id));
     const confirmedGone = (item: LiveIncident) => {
-      if (!full) return true;
+      if (!full || !oldestListed) return true;
+      if (compareNewestFirst(item, oldestListed) < 0) return true;
       const seen = snapshot.incidents.find(row => row.id === item.id);
       return Boolean(seen && !isActiveStatus(seen.status));
     };
-    const departed = missing
-      .filter(confirmedGone)
-      .map(item => ({ ...item, status: 'RESOLVED' }));
+    const departed = missing.filter(confirmedGone).map(item => ({ ...item, status: 'RESOLVED' }));
     known.current = new Map(
       [...snapshot.alerts, ...missing.filter(item => !confirmedGone(item))].map(item => [
         item.id,
