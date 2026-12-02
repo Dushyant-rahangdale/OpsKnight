@@ -17,6 +17,7 @@ import {
   mergeFilterQuery,
   normalizeWidget,
   widgetInputSchema,
+  widgetPeriodLabel,
 } from '@/lib/reports/dashboard-model';
 import { DASHBOARD_TEMPLATES } from '@/lib/reports/dashboard-templates';
 import { dashboardCsv, summarizeDashboard } from '@/lib/reports/summary';
@@ -101,6 +102,19 @@ describe('dashboard model', () => {
         position: { x: 11, y: 0, w: 3, h: 2 },
       }).success
     ).toBe(false);
+  });
+
+  it('labels a widget period the way the resolver reads it', () => {
+    expect(widgetPeriodLabel({})).toBeNull();
+    expect(widgetPeriodLabel({ filters: 'team=t1' })).toBeNull();
+    expect(widgetPeriodLabel({ filters: 'range=7d' })).toBe('Last 7 days');
+    // Legacy day counts and bad values normalise exactly as the data does.
+    expect(widgetPeriodLabel({ filters: 'range=30' })).toBe('Last 30 days');
+    expect(widgetPeriodLabel({ filters: 'range=bogus' })).toBe('Last 30 days');
+    expect(widgetPeriodLabel({ filters: 'from=2026-11-01' })).toBe('Last 30 days');
+    expect(widgetPeriodLabel({ filters: 'from=2026-11-01&to=2026-11-07' })).toBe(
+      '2026-11-01 – 2026-11-07'
+    );
   });
 
   it('accepts duration targets in milliseconds (a 30-minute MTTR gauge)', () => {

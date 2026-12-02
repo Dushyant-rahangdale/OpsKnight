@@ -1,3 +1,4 @@
+import { parseAnalyticsParams } from '@/lib/analytics/params';
 import { z } from 'zod';
 import type { AnalyticsBucket } from '@/lib/analytics/window';
 import {
@@ -319,14 +320,25 @@ export function periodLabel(range: string): string {
   return WIDGET_PERIOD_LABELS.get(range) ?? range;
 }
 
+/**
+ * The period a filter string actually resolves to, normalised exactly as the resolver does
+ * (legacy `range=30`, `window=`, invalid values and half-set custom dates fall back the same way).
+ */
+export function filtersPeriodLabel(query: string): string {
+  const params = parseAnalyticsParams(new URLSearchParams(query));
+  if (params.range === 'custom' && params.from && params.to) {
+    const day = (date: Date) => date.toISOString().slice(0, 10);
+    // `to` is exclusive; show the inclusive last day the person picked.
+    return `${day(params.from)} – ${day(new Date(params.to.getTime() - 86_400_000))}`;
+  }
+  return periodLabel(params.range);
+}
+
 /** The widget's own period ("Last 7 days"), or null when it follows the dashboard. */
 export function widgetPeriodLabel(config: WidgetConfig): string | null {
   const own = new URLSearchParams(config.filters ?? '');
-  const range = own.get('range');
-  if (range) return periodLabel(range);
-  const from = own.get('from');
-  const to = own.get('to');
-  return from || to ? `${from ?? '…'} – ${to ?? 'today'}` : null;
+  const setsPeriod = ['range', 'window', 'from', 'to'].some(key => own.has(key));
+  return setsPeriod ? filtersPeriodLabel(own.toString()) : null;
 }
 
 export function mergeFilterQuery(dashboardQuery: string, widgetQuery?: string): string {

@@ -1,9 +1,8 @@
-import { DEFAULT_ANALYTICS_RANGE } from '@/lib/analytics/params';
 import { describeDelta } from '@/components/analytics/format';
 import { formatReportValue } from '@/components/reports/widgets/format';
 import { getCatalogEntry } from './catalog';
 import {
-  periodLabel,
+  filtersPeriodLabel,
   widgetPeriodLabel,
   widgetTitle,
   type DashboardWidgetView,
@@ -171,15 +170,8 @@ export function dashboardCsv(
   filters: string
 ): string {
   const query = new URLSearchParams(filters);
-  const range = query.get('range');
-  const from = query.get('from');
-  const to = query.get('to');
-  for (const key of ['range', 'from', 'to', 'compare']) query.delete(key);
-  const period = range
-    ? periodLabel(range)
-    : from || to
-      ? `${from ?? '…'} – ${to ?? 'today'}`
-      : periodLabel(DEFAULT_ANALYTICS_RANGE);
+  const period = filtersPeriodLabel(filters);
+  for (const key of ['range', 'window', 'from', 'to', 'compare']) query.delete(key);
   const lines: string[][] = [
     [name],
     ['Period', period],
