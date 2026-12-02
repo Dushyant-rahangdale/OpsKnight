@@ -50,6 +50,7 @@ import { buildKnowledgeTools, KNOWLEDGE_TOOL_DATA_CLASS } from './tools-knowledg
 import { buildDocsTool } from './docs';
 import { AUTOMATION_TOOL_DATA_CLASS, buildAutomationTools } from './tools-automation';
 import { readEvidencePackForActor } from '../auto-investigation/view';
+import { connectionGaps, gapLines } from '../auto-investigation/evidence';
 
 const NOT_FOUND = { error: 'Not found, or you do not have access to it.' };
 const MAX_ROWS = 10;
@@ -477,12 +478,7 @@ export function buildSquireTools(
               ? { connectionId: section.connection.id, connectionName: section.connection.name }
               : {}),
           })),
-          gaps: pack.sections
-            .filter(section => section.status !== 'ok')
-            .map(
-              section =>
-                `${section.label}: ${section.status}${section.reason ? ` (${section.reason})` : ''}`
-            ),
+          gaps: [...gapLines(pack.sections), ...connectionGaps(pack)],
         };
       }
     ),

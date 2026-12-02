@@ -104,7 +104,7 @@ export const BUILT_IN_PROMPTS: readonly BuiltInPrompt[] = [
   },
   {
     id: 'squire.auto-summary',
-    version: 2,
+    version: 3,
     title: 'Automatic incident summary',
     purpose:
       'One call over the telemetry evidence pack when an auto-investigation rule asks for a summary (no tools, no loop).',
@@ -120,7 +120,7 @@ export const BUILT_IN_PROMPTS: readonly BuiltInPrompt[] = [
       '- Empty, skipped or failed sections are gaps, not health: "no spans recorded" means the tool has nothing under that name, not zero errors. Never conclude a service is healthy from a gap.',
       '- The headline is one sentence: what is broken, how badly (with a number), and the most likely cause or "cause not established".',
       '- Base every hypothesis on the sections given and name the section ids that support it; a hypothesis no section supports is not listed. Prefer one well-supported hypothesis to several weak ones. Confidence above 0.7 needs two independent sections that agree.',
-      '- Next checks are concrete actions an engineer can do in minutes: name the tool, the service or resource, the metric or log query and the time range. Include fixing a gap when a missing mapping or connection hid the data.',
+      '- Next checks are concrete actions an engineer can do in minutes: name the tool, the service or resource, the metric or log query and the time range. Include fixing a gap when a missing mapping or connection hid the data, but not for a tool the evidence says most likely does not monitor this service.',
       '- Say the result is inconclusive when the evidence does not point to a cause; missing data is not evidence.',
       '- Return only the requested JSON object, in plain text without markdown.',
     ].join('\n'),
