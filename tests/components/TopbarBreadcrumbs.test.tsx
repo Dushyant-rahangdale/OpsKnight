@@ -10,7 +10,17 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('next/link', () => ({
-  default: ({ children, href, className, title }: any) => (
+  default: ({
+    children,
+    href,
+    className,
+    title,
+  }: {
+    children?: React.ReactNode;
+    href: string;
+    className?: string;
+    title?: string;
+  }) => (
     <a href={href} className={className} title={title}>
       {children}
     </a>
@@ -35,6 +45,13 @@ describe('TopbarBreadcrumbs', () => {
     expect(screen.getByText('Toggle menu')).toBeInTheDocument();
     expect(screen.getByText('Status Pages')).toBeInTheDocument();
     expect(screen.getByText('cmkk2vriy0005nxa3bzkz05cx')).toBeInTheDocument();
+  });
+
+  it('labels the /reports hub Analytics', () => {
+    currentPathname = '/reports/dashboards';
+    render(<TopbarBreadcrumbs />);
+    expect(screen.getByText('Analytics')).toBeInTheDocument();
+    expect(screen.queryByText('Reports')).toBeNull();
   });
 
   it('renders standard breadcrumbs for 2-segment routes without ellipsis', () => {
