@@ -130,7 +130,14 @@ export function briefCard(input: DeliveryInput): SquireBriefCard {
     const current = seen.get(label);
     // A source counts as read when any of its reads worked.
     if (!current || (current.status !== 'ok' && section.status === 'ok'))
-      seen.set(label, { label: label.slice(0, 80), status: section.status });
+      seen.set(label, {
+        label: label.slice(0, 80),
+        status: section.status,
+        // The source's own deep link (vendor view, commit or pull request); https only.
+        ...(section.link && /^https:\/\//.test(section.link)
+          ? { link: section.link.slice(0, 500) }
+          : {}),
+      });
   }
   return {
     headline: input.answer

@@ -753,10 +753,15 @@ async function runRecipe(
           };
         const lines: string[] = [];
         for (const repo of repositories.slice(0, 2)) {
+          // One repository this connection cannot read must not hide the others.
           const result = await cached(
             `${connection.connection.id}|pipelines|${repo.repository}|${bucket(windows.current.end)}`,
             () => adapter.pipelines!(context, { repository: repo.repository })
-          );
+          ).catch(() => null);
+          if (!result) {
+            lines.push(`${clip(repo.repository, 80)}: could not be read with this connection`);
+            continue;
+          }
           const inWindow = result.runs.filter(run => {
             const at = run.startedAt ? Date.parse(run.startedAt) : NaN;
             return (
@@ -964,7 +969,8 @@ async function windowChanges(
 ): Promise<{ changes: WindowChange[]; code: CodeContext }> {
   const rows = await prisma.changeEvent.findMany({
     where: {
-      OR: [{ serviceId: request.serviceId }, { serviceId: null }],
+      // Workspace-wide changes only: an unmapped change from a multi-service integration is never global.
+      OR: [{ serviceId: request.serviceId }, { serviceId: null, unmappedIntegrationId: null }],
       occurredAt: { gte: window.start, lte: window.end },
     },
     orderBy: { occurredAt: 'desc' },

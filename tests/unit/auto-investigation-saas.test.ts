@@ -136,6 +136,7 @@ const pack: EvidencePack = {
       status: 'ok',
       metric: { mean: 20, last: 22, max: 30, baselineMean: 5, deltaPct: 300 },
       summary: 'mean 20',
+      link: 'https://app.datadoghq.com/apm/services/checkout',
     },
     {
       recipeId: 'error-logs',
@@ -192,7 +193,11 @@ describe('chat brief card', () => {
     expect(card.headline).toBe('Release 42 broke payment calls');
     expect(card.signals.join(' ')).toContain('+300');
     expect(card.sources).toEqual([
-      { label: 'datadog-prod', status: 'ok' },
+      {
+        label: 'datadog-prod',
+        status: 'ok',
+        link: 'https://app.datadoghq.com/apm/services/checkout',
+      },
       { label: 'github', status: 'empty' },
     ]);
     expect(JSON.stringify(card)).not.toMatch(/alice@example\.com|timeout calling/);

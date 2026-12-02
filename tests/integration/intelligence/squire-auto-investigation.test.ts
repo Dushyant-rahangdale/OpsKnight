@@ -408,6 +408,20 @@ describe('squire auto-investigation', () => {
         occurredAt: past(7 * MIN),
       },
     });
+    // An unmapped change from a multi-service integration is not workspace-wide either.
+    const integration = await db.integration.create({
+      data: { name: 'Deploys', key: 'deploys-unmapped-key', serviceId: service.id },
+    });
+    await db.changeEvent.create({
+      data: {
+        source: 'webhook',
+        kind: 'DEPLOY',
+        summary: 'Another team deploy',
+        unmappedIntegrationId: integration.id,
+        url: 'https://github.com/acme/billing/commit/3333333333333333333333333333333333333333',
+        occurredAt: past(7 * MIN),
+      },
+    });
     // Another service's change in another org: excluded by the connection's org allowlist too.
     await db.changeEvent.create({
       data: {
@@ -472,6 +486,7 @@ describe('squire auto-investigation', () => {
     expect(code).toMatchObject({ status: 'ok' });
     expect(code!.summary).toContain('src/payments/client.ts');
     expect(JSON.stringify(pack)).not.toContain('SECRET PATCH TEXT');
+    expect(JSON.stringify(pack)).not.toContain('Another team deploy');
   });
 
   it('queues a signed webhook through the notification control plane, never chat text from logs', async () => {
