@@ -180,6 +180,15 @@ describe('buildRespondersView people', () => {
     expect(view.people[1].via).toBe('Step 3 · Platform');
   });
 
+  it('lists a targeted person no channel could reach, with the reason', () => {
+    const view = buildRespondersView(
+      input({ stepAttempts: [{ stepIndex: 0, resolvedUserIds: ['u2'], outcome: 'FAILED' }] })
+    );
+    expect(view.people.map(p => [p.name, p.summary, p.tone])).toEqual([
+      ['Raj Patel', 'Not reachable: no contact method enabled', 'critical'],
+    ]);
+  });
+
   it('keeps non-person destinations as their own rows', () => {
     const view = buildRespondersView(
       input({

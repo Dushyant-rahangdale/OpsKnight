@@ -289,10 +289,13 @@ function buildPeople(input: RespondersInput): ResponderView[] {
     }
   }
   // A step can resolve someone the delivery layer then sent nothing to: still part of the answer.
+  // A FAILED step resolved people none of whose channels could reach them: show them, with why.
   const firstStepFor = new Map<string, number>();
+  const unreachable = new Set<string>();
   for (const attempt of [...input.stepAttempts].sort((a, b) => a.stepIndex - b.stepIndex)) {
-    if (attempt.outcome !== 'NOTIFIED') continue;
+    if (attempt.outcome !== 'NOTIFIED' && attempt.outcome !== 'FAILED') continue;
     for (const userId of attempt.resolvedUserIds) {
+      if (attempt.outcome === 'FAILED') unreachable.add(userId);
       if (!firstStepFor.has(userId)) firstStepFor.set(userId, attempt.stepIndex);
       group(`user:${userId}`, 'user', userId);
     }
@@ -343,8 +346,9 @@ function buildPeople(input: RespondersInput): ResponderView[] {
       firstPagedAgo: firstPaged ? ago(now, firstPaged.createdAt) : null,
       channels,
       ack,
-      tone: responderTone(ack, channels),
-      summary: responderSummary(ack, channels),
+      ...(!ack && channels.length === 0 && unreachable.has(id)
+        ? { tone: 'critical' as const, summary: 'Not reachable: no contact method enabled' }
+        : { tone: responderTone(ack, channels), summary: responderSummary(ack, channels) }),
     };
   });
 

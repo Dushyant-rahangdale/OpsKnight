@@ -156,9 +156,11 @@ export async function getEscalationExecutionHealth(
     logger.warn('escalation.health.routing_unavailable', { incidentId, error });
   }
 
+  // With the policy known, its levels are the steps: the cursor parked one past the last level is
+  // the acknowledgement-window check, not another level.
   const stepCount = Math.min(
     MAX_STEPS,
-    Math.max(labels.length, (incident.currentEscalationStep ?? 0) + 1, 1)
+    labels.length || Math.max((incident.currentEscalationStep ?? 0) + 1, 1)
   );
   const keys = Array.from(
     { length: stepCount },

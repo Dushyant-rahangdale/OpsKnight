@@ -181,7 +181,7 @@ export async function executeEscalation(
     const alert =
       incident.status === 'OPEN' &&
       incident.escalationStatus === 'ESCALATING' &&
-      (await escalationRunPaged(incidentId, generation))
+      (await escalationRunPaged(incidentId, generation, incident.urgency))
         ? await planEscalationExhaustedAlert({
             incident,
             generation,
