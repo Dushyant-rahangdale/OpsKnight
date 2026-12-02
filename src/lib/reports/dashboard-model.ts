@@ -28,7 +28,8 @@ export const widgetConfigSchema = z
     /** Analytics query string; overrides the dashboard filters for this widget only. */
     filters: z.string().max(2000).optional(),
     compare: z.boolean().optional(),
-    target: z.number().min(0).max(100_000).optional(),
+    // Durations are stored in milliseconds, so a 30-minute MTTR target is 1,800,000; allow ~3 years.
+    target: z.number().min(0).max(100_000_000_000).optional(),
     /** Colour bands for numbers and gauges. */
     warnAt: z.number().optional(),
     badAt: z.number().optional(),

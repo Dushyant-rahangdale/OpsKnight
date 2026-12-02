@@ -96,6 +96,14 @@ function draftKey(dashboard: WorkspaceDashboard) {
   return dashboard.id ? `opsknight:dashboard-draft:${dashboard.id}` : null;
 }
 
+/** Leaving edit mode: drop ?edit=1 so a reload or a shared URL opens the dashboard to view. */
+function dropEditFromUrl() {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has('edit')) return;
+  url.searchParams.delete('edit');
+  window.history.replaceState(window.history.state, '', url);
+}
+
 export default function DashboardWorkspace({
   dashboard,
   filters,
@@ -302,6 +310,7 @@ export default function DashboardWorkspace({
     setHistory([]);
     setRestorable(null);
     setEditing(false);
+    dropEditFromUrl();
     try {
       const storageKey = draftKey(dashboard);
       if (storageKey) localStorage.removeItem(storageKey);
@@ -344,6 +353,7 @@ export default function DashboardWorkspace({
       setSaved(widgets);
       setHistory([]);
       setEditing(false);
+      dropEditFromUrl();
       setRestorable(null);
       setLoadedKey(`${dashboard.id}:${result.revision}`);
       try {
@@ -875,7 +885,7 @@ export default function DashboardWorkspace({
             : `${loadingCount} loading`}
           {' · '}
           <a href="/reports" className="underline underline-offset-2">
-            Definitions on the Reports overview
+            Definitions on the Analytics overview
           </a>
         </p>
       )}

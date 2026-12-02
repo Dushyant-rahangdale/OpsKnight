@@ -103,6 +103,15 @@ describe('dashboard model', () => {
     ).toBe(false);
   });
 
+  it('accepts duration targets in milliseconds (a 30-minute MTTR gauge)', () => {
+    const widget = {
+      metricKey: 'mttrP50',
+      position: { x: 0, y: 0, w: 3, h: 2 },
+      config: { viz: 'gauge', target: 30 * 60_000 },
+    };
+    expect(widgetInputSchema.safeParse(widget).success).toBe(true);
+  });
+
   it('normalizes stored widgets: legacy keys, clamped positions, invalid viz dropped', () => {
     const widget = normalizeWidget({
       id: 'w1',

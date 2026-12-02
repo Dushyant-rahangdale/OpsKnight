@@ -166,7 +166,11 @@ export default function WidgetCard({
       )}
     >
       <header
-        className={cn('flex items-start gap-1 px-3 pt-2.5 sm:px-4', isNote && !editing && 'hidden')}
+        // print-include: the global print sheet hides every <header> not marked to keep.
+        className={cn(
+          'print-include flex items-start gap-1 px-3 pt-2.5 sm:px-4',
+          isNote && !editing && 'hidden'
+        )}
       >
         {dragHandle}
         <div className="min-w-0 flex-1 pt-1">

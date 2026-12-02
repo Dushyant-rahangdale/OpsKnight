@@ -207,7 +207,7 @@ function GaugeView({
     <div className="flex h-full min-h-0 items-center gap-3">
       <svg
         viewBox="0 0 100 82"
-        className="aspect-[100/82] h-full max-h-32 min-h-12 shrink-0"
+        className="aspect-[100/82] h-full max-h-32 min-h-12 max-w-[45%] shrink-0"
         aria-hidden
       >
         <path

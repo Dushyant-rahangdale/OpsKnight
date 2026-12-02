@@ -5,23 +5,24 @@ import { CAPABILITIES } from '@/lib/authorization';
 import { logger } from '@/lib/logger';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { assertCapability, getCurrentAuthorizationActor } from '@/lib/rbac';
-import { MAX_WIDGETS, widgetConfigSchema } from '@/lib/reports/dashboard-model';
+import { MAX_WIDGETS, widgetConfigSchema, type WidgetResult } from '@/lib/reports/dashboard-model';
 import { resolveWidgets } from '@/lib/reports/resolve';
 import { getUserTimeZone } from '@/lib/timezone';
 
 export const dynamic = 'force-dynamic';
 
+const widgetSchema = z.object({
+  id: z.string().min(1).max(64),
+  metricKey: z.string().min(1).max(64),
+  config: widgetConfigSchema.default({}),
+});
+
 const bodySchema = z.object({
   /** Dashboard-wide filters as an analytics query string. */
   filters: z.string().max(2000).default(''),
+  // Each widget is checked on its own below, so one bad widget cannot blank the others.
   widgets: z
-    .array(
-      z.object({
-        id: z.string().min(1).max(64),
-        metricKey: z.string().min(1).max(64),
-        config: widgetConfigSchema.default({}),
-      })
-    )
+    .array(z.object({ id: z.string().min(1).max(64) }).passthrough())
     .min(1)
     .max(MAX_WIDGETS),
 });
@@ -51,13 +52,25 @@ export async function POST(request: NextRequest) {
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError('Invalid widget request', 400);
 
+  const valid: Array<z.infer<typeof widgetSchema>> = [];
+  // Null prototype: widget ids come from the client and become keys here.
+  const invalid: Record<string, WidgetResult> = Object.create(null);
+  for (const raw of parsed.data.widgets) {
+    const widget = widgetSchema.safeParse(raw);
+    if (widget.success) valid.push(widget.data);
+    else
+      invalid[raw.id] = {
+        ok: false,
+        error: 'This widget has a setting out of range.',
+        code: 'failed',
+      };
+  }
+
   try {
-    const results = await resolveWidgets(
-      actor,
-      parsed.data.filters,
-      parsed.data.widgets,
-      getUserTimeZone(user)
-    );
+    const resolved = valid.length
+      ? await resolveWidgets(actor, parsed.data.filters, valid, getUserTimeZone(user))
+      : {};
+    const results = { ...invalid, ...resolved };
     return jsonApiOk({ results }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     logger.error('reports.widget_data_failed', { error });
