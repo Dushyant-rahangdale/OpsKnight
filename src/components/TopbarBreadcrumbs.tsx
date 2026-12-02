@@ -21,6 +21,8 @@ import {
 import { cn } from '@/lib/utils';
 
 const ACRONYMS = new Set(['ai', 'api', 'sso', 'mcp', 'scim', 'sla', 'slo']);
+/** Segments whose page has a different name from its URL (the /reports hub is labelled Analytics). */
+const SEGMENT_LABELS = new Map([['reports', 'Analytics']]);
 
 export default function TopbarBreadcrumbs() {
   const pathname = usePathname();
@@ -43,7 +45,7 @@ export default function TopbarBreadcrumbs() {
 
     const label = isId
       ? segment
-      : segment
+      : (SEGMENT_LABELS.get(segment) ?? segment)
           .split('-')
           .map(word =>
             ACRONYMS.has(word) ? word.toUpperCase() : word.charAt(0).toUpperCase() + word.slice(1)

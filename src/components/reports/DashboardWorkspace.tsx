@@ -96,12 +96,17 @@ function draftKey(dashboard: WorkspaceDashboard) {
   return dashboard.id ? `opsknight:dashboard-draft:${dashboard.id}` : null;
 }
 
-/** Leaving edit mode: drop ?edit=1 so a reload or a shared URL opens the dashboard to view. */
-function dropEditFromUrl() {
+/** The current URL without ?edit=1, so a reload or a shared link opens the dashboard to view. */
+function urlWithoutEdit(): string {
   const url = new URL(window.location.href);
-  if (!url.searchParams.has('edit')) return;
   url.searchParams.delete('edit');
-  window.history.replaceState(window.history.state, '', url);
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+/** Leaving edit mode without a server round trip (cancel). */
+function dropEditFromUrl() {
+  if (!new URL(window.location.href).searchParams.has('edit')) return;
+  window.history.replaceState(window.history.state, '', urlWithoutEdit());
 }
 
 export default function DashboardWorkspace({
@@ -357,7 +362,6 @@ export default function DashboardWorkspace({
       setSaved(widgets);
       setHistory([]);
       setEditing(false);
-      dropEditFromUrl();
       setRestorable(null);
       setLoadedKey(`${dashboard.id}:${result.revision}`);
       try {
@@ -366,7 +370,8 @@ export default function DashboardWorkspace({
         // ignore
       }
       notify.success('Dashboard saved');
-      router.refresh();
+      // replace, not refresh + replaceState: a refresh restores the router's own URL (?edit=1).
+      router.replace(urlWithoutEdit(), { scroll: false });
     });
 
   const adoptTemplate = () =>
