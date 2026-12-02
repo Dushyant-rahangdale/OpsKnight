@@ -146,6 +146,7 @@ export async function loadSlackCardIncident(
       resolvedAt: true,
       snoozedUntil: true,
       currentEscalationStep: true,
+      majorDeclaredAt: true,
       acknowledgedById: true,
       service: { select: { name: true } },
       assignee: { select: { name: true, email: true } },
@@ -181,6 +182,7 @@ export async function loadSlackCardIncident(
       resolvedAt: row.resolvedAt,
       snoozedUntil: row.snoozedUntil,
       escalationStep: row.currentEscalationStep,
+      majorDeclaredAt: row.majorDeclaredAt,
       assigneeName: row.assignee?.name ?? null,
       assigneeSlackId,
       meeting:

@@ -14,7 +14,10 @@ import {
   chatOpsLifecycleErrorMessage,
   executeChatOpsLifecycleCommand,
 } from '@/lib/incidents/chatops-lifecycle';
-import { SLACK_MORE_ACTIONS_ACTION_ID } from '@/lib/chatops/slack-action-map';
+import {
+  SLACK_MORE_ACTIONS_ACTION_ID,
+  SLACK_REOPEN_ACTION_ID,
+} from '@/lib/chatops/slack-action-map';
 import { isOpsKnightIncidentCard } from '@/lib/slack/incident-card';
 
 /**
@@ -91,7 +94,7 @@ type SlackActionPayload = {
   }>;
   user?: { id?: string; name?: string; username?: string };
   response_url?: string;
-  container?: { channel_id?: string; message_ts?: string };
+  container?: { channel_id?: string; message_ts?: string; thread_ts?: string };
   message?: unknown;
   channel?: { id?: string };
   team?: { id?: string };
@@ -265,6 +268,11 @@ export async function handleSlackActionRequest(payload: SlackActionPayload) {
             serviceId: incident.serviceId,
             message: payload.message,
             channelId: payload.channel?.id || payload.container?.channel_id,
+            // A card inside a thread: confirm in that thread, or the clicker never sees it.
+            ...(payload.container?.thread_ts &&
+            payload.container.thread_ts !== payload.container.message_ts
+              ? { threadTs: payload.container.thread_ts }
+              : {}),
             slackUserId,
             confirmation: text,
           });
@@ -333,15 +341,20 @@ export async function handleSlackActionRequest(payload: SlackActionPayload) {
 
         responseMessage = `✅ Incident resolved by <@${slackUserId || 'responder'}>`;
       } else if (actionType === 'reopen') {
+        // From the Reopen modal; the domain command enforces the 500-character cap.
+        const reason =
+          typeof actionValue.reason === 'string'
+            ? actionValue.reason.trim() || undefined
+            : undefined;
         let result;
         try {
           const { executeChatOpsCommand } = await import('@/lib/chatops/commands');
           result = (await executeChatOpsCommand({
             provider: 'SLACK',
             actor: { id: actorUser.id, name: actorName },
-            command: { kind: 'REOPEN', incidentId },
+            command: { kind: 'REOPEN', incidentId, ...(reason ? { reason } : {}) },
             ...(idempotency ? { idempotency } : {}),
-            eventMessage: `Reopened via Slack button by ${actorName}`,
+            eventMessage: `Reopened via Slack button by ${actorName}${reason ? `: ${reason}` : ''}`,
           })) as { changed: boolean; status: string };
         } catch (error) {
           logger.warn('[Slack Actions] Reopen rejected', {
@@ -359,6 +372,36 @@ export async function handleSlackActionRequest(payload: SlackActionPayload) {
         }
 
         responseMessage = `🔁 Incident reopened by <@${slackUserId || 'responder'}>`;
+      } else if (actionType === 'declare_major' || actionType === 'stand_down_major') {
+        // From the card's More actions modal; incident.manage is checked as on Teams and the web.
+        const major = actionType === 'declare_major';
+        let result;
+        try {
+          const { executeChatOpsCommand } = await import('@/lib/chatops/commands');
+          result = (await executeChatOpsCommand({
+            provider: 'SLACK',
+            actor: { id: actorUser.id, name: actorName },
+            command: { kind: 'MAJOR', incidentId, major },
+            ...(idempotency ? { idempotency } : {}),
+          })) as { changed: boolean };
+        } catch (error) {
+          logger.warn('[Slack Actions] Major incident change rejected', {
+            incidentId,
+            userId: actorUser.id,
+            error,
+          });
+          rethrowIfTransient(error, payload);
+          return lifecycleFailureResponse(error);
+        }
+        if (!result.changed) {
+          const text = major
+            ? 'ℹ️ Incident is already a major incident'
+            : 'ℹ️ Incident is not a major incident';
+          return reply(text, () => ephemeral(text));
+        }
+        responseMessage = major
+          ? `🚨 Major incident declared by <@${slackUserId || 'responder'}>`
+          : `✅ Major incident stood down by <@${slackUserId || 'responder'}>`;
       } else if (actionType === 'assign_me') {
         if (slackUserId) {
           try {
@@ -573,17 +616,20 @@ export async function POST(request: NextRequest) {
     const { acceptSlackDeclareSubmission } = await import('@/lib/chatops/slash-commands');
     return acceptSlackDeclareSubmission(payload, signature);
   }
-  // Both modals of the card's More actions menu: validated inline, then queued.
+  // The card's modals (More actions, Reopen, Declare / Stand down major): validated inline, then queued.
   if (payload.type === 'view_submission') {
-    const { incidentModalActionForCallback, acceptIncidentModalSubmission } =
-      await import('@/lib/chatops/slack-incident-modals');
-    const modalAction = incidentModalActionForCallback(payload.view?.callback_id);
-    if (modalAction) return acceptIncidentModalSubmission(modalAction, payload, signature);
+    const modals = await import('@/lib/chatops/slack-incident-modals');
+    const modalAction = modals.incidentModalActionForCallback(payload.view?.callback_id);
+    if (modalAction) return modals.acceptIncidentModalSubmission(modalAction, payload, signature);
+    const confirmAction = modals.incidentConfirmActionForCallback(payload.view?.callback_id);
+    if (confirmAction)
+      return modals.acceptIncidentConfirmSubmission(confirmAction, payload, signature);
   }
-  // The More actions menu opens a modal right away: trigger_id expires in three seconds.
+  // The More actions menu and Reopen open a modal right away: trigger_id expires in three seconds.
   if (
     payload.type === 'block_actions' &&
-    payload.actions?.[0]?.action_id === SLACK_MORE_ACTIONS_ACTION_ID
+    (payload.actions?.[0]?.action_id === SLACK_MORE_ACTIONS_ACTION_ID ||
+      payload.actions?.[0]?.action_id === SLACK_REOPEN_ACTION_ID)
   ) {
     const { openIncidentActionModal } = await import('@/lib/chatops/slack-incident-modals');
     return openIncidentActionModal(payload);

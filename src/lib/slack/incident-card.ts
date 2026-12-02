@@ -7,7 +7,7 @@
  * incoming webhooks and response_url replacements.
  */
 import { escapeSlack } from '@/lib/chatops/squire/render';
-import { moreActionsOverflow } from '@/lib/chatops/slack-action-map';
+import { moreActionsOverflow, SLACK_REOPEN_ACTION_ID } from '@/lib/chatops/slack-action-map';
 
 /** Marks a message as an OpsKnight incident card, so a button click can safely replace it. */
 export const SLACK_INCIDENT_CARD_BLOCK_ID = 'opsknight_incident_card';
@@ -64,6 +64,8 @@ export type SlackCardIncident = {
   assigneeSlackId?: string | null;
   /** Provisioned meeting bridge (READY only); the button is shown for https join URLs. */
   meeting?: { provider: string; joinUrl: string } | null;
+  /** Set while declared a major incident: the card says so and offers Stand down instead of Declare. */
+  majorDeclaredAt?: Date | null;
 };
 
 export type SlackCardMessage = {
@@ -233,7 +235,9 @@ export function bridgeActionElements(
 export function cardActionElements(
   incidentId: string,
   state: SlackCardState,
-  incidentUrl: string
+  incidentUrl: string,
+  /** Major state, when the caller loaded it; unknown leaves Declare/Stand down off the menu. */
+  major?: boolean
 ): SlackBlock[] {
   const elements: SlackBlock[] = [];
   if (state === 'triggered' || state === 'snoozed') {
@@ -288,17 +292,10 @@ export function cardActionElements(
   }
   if (state !== 'resolved') {
     elements.push(button('Assign to me', 'assign_me_incident', incidentId, 'assign_me'));
-    elements.push(moreActionsOverflow(incidentId));
+    elements.push(moreActionsOverflow(incidentId, major));
   } else {
-    elements.push(
-      button('Reopen', 'reopen_incident', incidentId, 'reopen', {
-        confirm: confirm(
-          'Reopen this incident?',
-          'Escalation starts again from the first level and responders are notified.',
-          'Reopen'
-        ),
-      })
-    );
+    // Opens a modal (optional reason) that also serves as the confirmation.
+    elements.push(button('Reopen', SLACK_REOPEN_ACTION_ID, incidentId, 'reopen'));
   }
   elements.push({
     type: 'button',
@@ -334,6 +331,7 @@ export function buildIncidentCard(
       : `*${style(state).label}*`;
   const context = [
     statusPart,
+    ...(incident.majorDeclaredAt && state !== 'resolved' ? ['🚨 *Major incident*'] : []),
     urgencyLabel(incident.urgency),
     ...(incident.createdAt ? [`Opened ${slackDate(incident.createdAt)}`] : []),
     // No "open for Xm": the card is not re-rendered as time passes, so it would go stale.
@@ -397,7 +395,12 @@ export function buildIncidentCard(
     block_id: SLACK_INCIDENT_ACTIONS_BLOCK_ID,
     elements: options.interactive
       ? [
-          ...cardActionElements(incident.id, state, incidentUrl),
+          ...cardActionElements(
+            incident.id,
+            state,
+            incidentUrl,
+            incident.majorDeclaredAt === undefined ? undefined : incident.majorDeclaredAt !== null
+          ),
           ...bridgeActionElements(incident, state),
         ].slice(0, 25)
       : [

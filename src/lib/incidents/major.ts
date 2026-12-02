@@ -158,13 +158,16 @@ export async function setMajorIncident(
     await enqueueIncidentUpdateSideEffects(
       tx,
       input.incidentId,
-      input.major
-        ? [
-            'MAJOR_INCIDENT_DECLARED_NOTIFICATION',
-            'MAJOR_INCIDENT_WAR_ROOM_ENSURE',
-            'INCIDENT_UPDATE_WEBHOOK',
-          ]
-        : ['INCIDENT_UPDATE_WEBHOOK'],
+      [
+        ...(input.major
+          ? (['MAJOR_INCIDENT_DECLARED_NOTIFICATION', 'MAJOR_INCIDENT_WAR_ROOM_ENSURE'] as const)
+          : []),
+        'INCIDENT_UPDATE_WEBHOOK',
+        // Re-render the Slack and Teams cards (major badge, menu). A P1 raise above already queued it.
+        ...(input.major && incident.priority !== 'P1'
+          ? []
+          : (['INCIDENT_UPDATE_SERVICE_NOTIFICATION'] as const)),
+      ],
       { actorId: input.actor.id }
     );
     await enqueueWarRoomSideEffects(tx, input.incidentId, [

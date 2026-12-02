@@ -114,12 +114,33 @@ describe('Slack incident card', () => {
     const reopen = cardActionElements('inc-1', 'resolved', 'https://x/incidents/inc-1').find(
       e => e.action_id === 'reopen_incident'
     ) as Record<string, any> | undefined; // eslint-disable-line @typescript-eslint/no-explicit-any
-    expect(reopen?.confirm).toBeDefined();
+    // Reopen opens a modal (optional reason) that is its confirmation, so no confirm dialog first.
+    expect(reopen?.confirm).toBeUndefined();
     expect(JSON.parse(String(reopen?.value))).toEqual({ action: 'reopen', incidentId: 'inc-1' });
     const options = byId.get('snooze_incident')?.options as Array<{ value: string }>;
     expect(options.map(o => JSON.parse(o.value).minutes)).toEqual([15, 60, 240]);
     expect(JSON.parse(options[0].value)).toMatchObject({ action: 'snooze', incidentId: 'inc-1' });
     for (const option of options) expect(option.value.length).toBeLessThanOrEqual(150);
+  });
+
+  it('offers Declare major or Stand down in More actions only when the major state is known', () => {
+    const menuOf = (incident: SlackCardIncident) => {
+      const elements = blocksOf(incident).find(b => b.type === 'actions')?.elements as SlackBlock[];
+      const overflow = elements.find(e => e.action_id === 'incident_more_actions') as unknown as {
+        options: Array<{ value: string }>;
+      };
+      return overflow.options.map(o => JSON.parse(o.value).action);
+    };
+    const contextOf = (incident: SlackCardIncident) =>
+      JSON.stringify(blocksOf(incident).find(b => b.type === 'context'));
+
+    expect(menuOf(base)).not.toContain('declare_major');
+    expect(menuOf({ ...base, majorDeclaredAt: null })).toContain('declare_major');
+    const major = { ...base, majorDeclaredAt: new Date('2026-11-01T10:05:00Z') };
+    expect(menuOf(major)).toContain('stand_down_major');
+    expect(menuOf(major)).toHaveLength(5); // Slack's overflow limit
+    expect(contextOf(major)).toContain('Major incident');
+    expect(contextOf({ ...base, majorDeclaredAt: null })).not.toContain('Major incident');
   });
 
   it('maps statuses and labels without leaking raw enums', () => {
