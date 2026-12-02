@@ -36,7 +36,7 @@ export default function PrintView({
           '@page { size: A4 landscape; margin: 12mm; } @media print { [data-print-hide] { display: none !important; } section { break-inside: avoid; } }'
         }
       </style>
-      <header className="flex items-start justify-between gap-4 border-b pb-3">
+      <header className="print-include flex items-start justify-between gap-4 border-b pb-3">
         <div>
           <h1 className="font-display text-2xl font-semibold">{name}</h1>
           <p className="text-sm text-muted-foreground">{subtitle}</p>

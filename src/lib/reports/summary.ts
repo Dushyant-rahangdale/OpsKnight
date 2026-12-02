@@ -2,6 +2,8 @@ import { describeDelta } from '@/components/analytics/format';
 import { formatReportValue } from '@/components/reports/widgets/format';
 import { getCatalogEntry } from './catalog';
 import {
+  filtersPeriodLabel,
+  widgetPeriodLabel,
   widgetTitle,
   type DashboardWidgetView,
   type TableData,
@@ -167,9 +169,13 @@ export function dashboardCsv(
   results: Record<string, WidgetResult | undefined>,
   filters: string
 ): string {
+  const query = new URLSearchParams(filters);
+  const period = filtersPeriodLabel(filters);
+  for (const key of ['range', 'window', 'from', 'to', 'compare']) query.delete(key);
   const lines: string[][] = [
     [name],
-    ['Filters', filters || 'defaults'],
+    ['Period', period],
+    ['Filters', query.toString() || 'none'],
     ['Exported', new Date().toISOString()],
     [],
   ];
@@ -177,7 +183,12 @@ export function dashboardCsv(
     const entry = getCatalogEntry(widget.metricKey);
     const result = results[widget.id];
     if (!entry || entry.shape === 'note') continue;
-    lines.push([widgetTitle(widget), `unit: ${entry.unit}`]);
+    const ownPeriod = widgetPeriodLabel(widget.config);
+    lines.push([
+      widgetTitle(widget),
+      `unit: ${entry.unit}`,
+      ...(ownPeriod ? [`period: ${ownPeriod}`] : []),
+    ]);
     if (!result?.ok) {
       lines.push(['Not available', result && !result.ok ? result.error : 'Not loaded']);
     } else if (result.data.kind === 'number') {

@@ -40,8 +40,11 @@ export default function IncidentDrillSheet({
   className,
   children,
   query,
+  scopeNote = 'same filters as the page',
 }: {
   drill: DrillKind;
+  /** How the list relates to the page, shown after the count. */
+  scopeNote?: string;
   /** Filters as an analytics query string; defaults to the page's own search params. */
   query?: string;
   serviceId?: string;
@@ -142,7 +145,7 @@ export default function IncidentDrillSheet({
           <SheetTitle>{title}</SheetTitle>
           <SheetDescription>
             {state.status === 'ready'
-              ? `${formatMetric(state.total, 'count')} incident${state.total === 1 ? '' : 's'} · same filters as the page`
+              ? `${formatMetric(state.total, 'count')} incident${state.total === 1 ? '' : 's'} · ${scopeNote}`
               : 'Same filters as the page'}
           </SheetDescription>
         </SheetHeader>

@@ -103,7 +103,13 @@ export function SeriesChart({
     <div className="flex h-full min-h-0 flex-col gap-2">
       <div className="min-h-0 flex-1" aria-hidden>
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={rows} margin={{ top: 4, right: 8, bottom: 0, left: 0 }} barGap={2}>
+          <ComposedChart
+            data={rows}
+            margin={{ top: 4, right: 8, bottom: 0, left: 0 }}
+            barGap={2}
+            // The wrapper is aria-hidden (the Table view carries the data), so the SVG must not take focus.
+            accessibilityLayer={false}
+          >
             <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
             <XAxis
               dataKey="bucket"
@@ -323,7 +329,7 @@ export function Donut({
     <div className="flex h-full min-h-0 flex-col items-center gap-3 sm:flex-row">
       <div className="relative aspect-square h-full max-h-48 min-h-28" aria-hidden>
         <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
+          <PieChart accessibilityLayer={false}>
             <Pie
               data={slices}
               dataKey="value"

@@ -1,3 +1,4 @@
+import { parseAnalyticsParams } from '@/lib/analytics/params';
 import { z } from 'zod';
 import type { AnalyticsBucket } from '@/lib/analytics/window';
 import {
@@ -28,7 +29,8 @@ export const widgetConfigSchema = z
     /** Analytics query string; overrides the dashboard filters for this widget only. */
     filters: z.string().max(2000).optional(),
     compare: z.boolean().optional(),
-    target: z.number().min(0).max(100_000).optional(),
+    // Durations are stored in milliseconds, so a 30-minute MTTR target is 1,800,000; allow ~3 years.
+    target: z.number().min(0).max(100_000_000_000).optional(),
     /** Colour bands for numbers and gauges. */
     warnAt: z.number().optional(),
     badAt: z.number().optional(),
@@ -301,13 +303,53 @@ export type WidgetResult =
  * Dashboard filters with the widget's own filters laid over them (widget keys win). A widget
  * that sets its own period replaces the dashboard's period entirely.
  */
+/** Labels for the period presets a widget or dashboard can use. */
+export const WIDGET_PERIOD_LABELS: ReadonlyMap<string, string> = new Map([
+  ['24h', 'Last 24 hours'],
+  ['7d', 'Last 7 days'],
+  ['30d', 'Last 30 days'],
+  ['90d', 'Last 90 days'],
+  ['180d', 'Last 6 months'],
+  ['365d', 'Last year'],
+  ['730d', 'Last 2 years'],
+  ['1095d', 'Last 3 years'],
+]);
+
+/** "Last 7 days" for a range preset; unknown values are shown as given. */
+export function periodLabel(range: string): string {
+  return WIDGET_PERIOD_LABELS.get(range) ?? range;
+}
+
+/**
+ * The period a filter string actually resolves to, normalised exactly as the resolver does
+ * (legacy `range=30`, `window=`, invalid values and half-set custom dates fall back the same way).
+ */
+export function filtersPeriodLabel(query: string): string {
+  const params = parseAnalyticsParams(new URLSearchParams(query));
+  if (params.range === 'custom' && params.from && params.to) {
+    const day = (date: Date) => date.toISOString().slice(0, 10);
+    // `to` is exclusive; show the inclusive last day the person picked.
+    return `${day(params.from)} – ${day(new Date(params.to.getTime() - 86_400_000))}`;
+  }
+  return periodLabel(params.range);
+}
+
+/** The widget's own period ("Last 7 days"), or null when it follows the dashboard. */
+export function widgetPeriodLabel(config: WidgetConfig): string | null {
+  const own = new URLSearchParams(config.filters ?? '');
+  const setsPeriod = ['range', 'window', 'from', 'to'].some(key => own.has(key));
+  return setsPeriod ? filtersPeriodLabel(own.toString()) : null;
+}
+
 export function mergeFilterQuery(dashboardQuery: string, widgetQuery?: string): string {
   if (!widgetQuery) return dashboardQuery;
   const merged = new URLSearchParams(dashboardQuery);
   const override = new URLSearchParams(widgetQuery);
   const keys = new Set(override.keys());
-  if (keys.has('range')) keys.add('from').add('to');
-  if (keys.has('from') || keys.has('to')) keys.add('range');
+  // Any period key in the widget (including legacy `window=`) replaces every period key from the
+  // dashboard; otherwise `range` would win over the widget's `window` when the params are parsed.
+  const PERIOD_KEYS = ['range', 'window', 'from', 'to'];
+  if (PERIOD_KEYS.some(key => keys.has(key))) for (const key of PERIOD_KEYS) keys.add(key);
   for (const key of keys) {
     merged.delete(key);
     for (const value of override.getAll(key)) merged.append(key, value);

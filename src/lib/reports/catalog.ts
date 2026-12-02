@@ -242,7 +242,7 @@ export const CATALOG: CatalogEntry[] = [
   },
   {
     id: 'interruptionsTrend',
-    label: 'Off-hours interruptions',
+    label: 'Off-hours interruptions over time',
     description: 'Incidents that reached a responder in the evening or overnight, per period.',
     unit: 'count',
     better: 'down',

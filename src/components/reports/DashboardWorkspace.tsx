@@ -96,6 +96,14 @@ function draftKey(dashboard: WorkspaceDashboard) {
   return dashboard.id ? `opsknight:dashboard-draft:${dashboard.id}` : null;
 }
 
+/** Leaving edit mode: drop ?edit=1 so a reload or a shared URL opens the dashboard to view. */
+function dropEditFromUrl() {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has('edit')) return;
+  url.searchParams.delete('edit');
+  window.history.replaceState(window.history.state, '', url);
+}
+
 export default function DashboardWorkspace({
   dashboard,
   filters,
@@ -134,6 +142,10 @@ export default function DashboardWorkspace({
   const [widgets, setWidgets] = useState(dashboard.widgets);
   const [saved, setSaved] = useState(dashboard.widgets);
   const [name, setName] = useState(dashboard.name);
+  // Name the browser tab after the saved dashboard (the route's metadata cannot know it).
+  useEffect(() => {
+    if (dashboard.id) document.title = `${dashboard.name} | OpsKnight`;
+  }, [dashboard.id, dashboard.name]);
   const [revision, setRevision] = useState(dashboard.revision);
   const [editing, setEditing] = useState(startEditing && dashboard.canEdit);
   const [history, setHistory] = useState<DashboardWidgetView[][]>([]);
@@ -302,6 +314,7 @@ export default function DashboardWorkspace({
     setHistory([]);
     setRestorable(null);
     setEditing(false);
+    dropEditFromUrl();
     try {
       const storageKey = draftKey(dashboard);
       if (storageKey) localStorage.removeItem(storageKey);
@@ -344,6 +357,7 @@ export default function DashboardWorkspace({
       setSaved(widgets);
       setHistory([]);
       setEditing(false);
+      dropEditFromUrl();
       setRestorable(null);
       setLoadedKey(`${dashboard.id}:${result.revision}`);
       try {
@@ -427,7 +441,9 @@ export default function DashboardWorkspace({
   const present = async () => {
     setPresenting(true);
     try {
-      await root.current?.requestFullscreen?.();
+      // The document, not this component's wrapper: React swaps the wrapper for the
+      // presentation layout, and fullscreen ends when its element leaves the DOM.
+      await document.documentElement.requestFullscreen?.();
     } catch {
       // Fullscreen refused (iframe, browser setting): the presentation layout still applies.
     }
@@ -644,7 +660,12 @@ export default function DashboardWorkspace({
 
   if (presenting) {
     return (
-      <div ref={root} className="min-h-screen overflow-auto bg-background p-4 sm:p-6">
+      // Fixed overlay on the shared z-fixed layer: above the app frame (user menu is z-user-menu),
+      // below sheets and menus, so drill-downs still open on top. Covers it all when fullscreen is refused.
+      <div
+        ref={root}
+        className="fixed inset-0 z-[var(--z-fixed)] overflow-auto bg-background p-4 sm:p-6"
+      >
         <div className="mb-4 flex items-center justify-between gap-4">
           <h1 className="font-display text-2xl font-semibold">{name}</h1>
           <div className="flex items-center gap-3 text-sm text-muted-foreground">
@@ -687,7 +708,7 @@ export default function DashboardWorkspace({
         <InlineNotice tone="info">
           <span className="flex flex-wrap items-center justify-between gap-2">
             <span>
-              This dashboard now uses the same metrics as the Reports overview. MTTA and MTTR are
+              This dashboard now uses the same metrics as the Analytics overview. MTTA and MTTR are
               medians (they were averages), so some numbers changed.
             </span>
             <button
@@ -875,7 +896,7 @@ export default function DashboardWorkspace({
             : `${loadingCount} loading`}
           {' · '}
           <a href="/reports" className="underline underline-offset-2">
-            Definitions on the Reports overview
+            Definitions on the Analytics overview
           </a>
         </p>
       )}
