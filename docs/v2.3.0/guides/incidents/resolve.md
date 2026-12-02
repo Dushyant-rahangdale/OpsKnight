@@ -87,7 +87,7 @@ Reopen the resolved incident instead of opening a new one when the same problem 
 - **REST API and MCP:** `POST /api/v2/incidents/{id}/reopen` (MCP tool `incident_reopen`) with an optional `note` (the reason), and an optional `assigneeId` or `teamId`.
 - **Squire:** ask Squire to reopen it. Squire proposes the reopen as a card, and nothing changes until you confirm.
 
-Manual incident reports follow the service's reopen rule (**Settings → Incident Hygiene → Reopen on a repeat alert**, `autoReopenWindowMinutes`), the same rule as alert ingestion. With the rule on, a manual report with the same service and explicit deduplication key within that window reopens the recently resolved incident. With it off (the default), the report creates a new incident linked to the resolved one as a recurrence.
+Manual incident reports follow the service's reopen rule (**Settings → Incident lifecycle → Reopen on a repeat alert**, `autoReopenWindowMinutes`), the same rule as alert ingestion. With the rule on, a manual report with the same service and explicit deduplication key within that window reopens the recently resolved incident. With it off (the default), the report creates a new incident linked to the resolved one as a recurrence.
 
 After a reopen, verify:
 
@@ -131,7 +131,7 @@ Compare the service, deduplication key, resolution time, and recent manual creat
 
 ### The incident resolved itself
 
-A timeline entry "Auto-resolved after … of inactivity" and resolution kind `AUTO_TIMEOUT` mean the service has auto-resolve on inactivity turned on and nothing happened on the incident for that window. Reopen it if the work is not done, add a note while you investigate (any note restarts the window), or change the window under the service's **Settings → Incident Hygiene**. See [Create and manage a service](../services/manage-service.md#auto-resolve-inactive-incidents).
+A timeline entry "Auto-resolved after … of inactivity" and resolution kind `AUTO_TIMEOUT` mean the service has auto-resolve on inactivity turned on and nothing happened on the incident for that window. Reopen it if the work is not done, add a note while you investigate (any note restarts the window), or change the window under the service's **Settings → Incident lifecycle → Incident hygiene**. See [Create and manage a service](../services/manage-service.md#auto-resolve-inactive-incidents).
 
 ## Next steps
 

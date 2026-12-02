@@ -50,7 +50,8 @@ function appError(
   return new AppError({ code, userMessage, details });
 }
 
-export async function getCurrentUser() {
+/** Deduplicated per server render: page guards, permission checks and loaders share one lookup. */
+export const getCurrentUser = cache(async function getCurrentUser() {
   const session = await getServerSession(await getAuthOptions());
   if (!session?.user?.id && !session?.user?.email) {
     throw appError('AUTHENTICATION_REQUIRED', 'Unauthorized');
@@ -129,7 +130,7 @@ export async function getCurrentUser() {
   }
 
   return user;
-}
+});
 
 export { capabilitiesOf };
 

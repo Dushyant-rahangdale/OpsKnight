@@ -116,11 +116,12 @@ between **Runbooks** and **Automation rules**), **Intelligence** when it is on,
 
 Open the service and select the **Settings** tab. The menu on the left groups
 every service setting into sections: **General** and **Access & visibility**,
-**Escalation & on-call** and **SLA & response policy**, **Notifications** and
-**War room & ChatOps**, **Ingest integrations**, **Outbound webhooks** and
-**Jira**, then **Danger zone**. A dot marks a section that needs attention, such
-as a service with no escalation policy or no alert source; the Settings tab
-shows how many. People who can view the service but not manage it see General,
+**Escalation & on-call**, **SLA & response policy** and **Incident lifecycle**
+(acknowledgement timeout and incident hygiene), **Notifications** and **War room
+& ChatOps**, **Ingest integrations**, **Outbound webhooks** and **Jira**, then
+**Danger zone**. A **Set up** label marks a section that needs attention, such as
+a service with no escalation policy or no alert source; the Settings tab shows
+how many. On a phone the menu is a picker above the section. People who can view the service but not manage it see General,
 escalation and integrations read-only and a note on the other sections.
 
 In **General**, configure:
