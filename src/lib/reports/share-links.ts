@@ -133,7 +133,7 @@ export async function createShareLink(
     throw new AppError({
       code: 'RESOURCE_CONFLICT',
       userMessage:
-        'Public dashboard links are turned off. An administrator can turn them on in Reports settings.',
+        'Public dashboard links are turned off. An administrator can turn them on under Analytics → Scheduled.',
     });
   }
   await ownedDashboard(actor, dashboardId);

@@ -302,6 +302,33 @@ export type WidgetResult =
  * Dashboard filters with the widget's own filters laid over them (widget keys win). A widget
  * that sets its own period replaces the dashboard's period entirely.
  */
+/** Labels for the period presets a widget or dashboard can use. */
+export const WIDGET_PERIOD_LABELS: ReadonlyMap<string, string> = new Map([
+  ['24h', 'Last 24 hours'],
+  ['7d', 'Last 7 days'],
+  ['30d', 'Last 30 days'],
+  ['90d', 'Last 90 days'],
+  ['180d', 'Last 6 months'],
+  ['365d', 'Last year'],
+  ['730d', 'Last 2 years'],
+  ['1095d', 'Last 3 years'],
+]);
+
+/** "Last 7 days" for a range preset; unknown values are shown as given. */
+export function periodLabel(range: string): string {
+  return WIDGET_PERIOD_LABELS.get(range) ?? range;
+}
+
+/** The widget's own period ("Last 7 days"), or null when it follows the dashboard. */
+export function widgetPeriodLabel(config: WidgetConfig): string | null {
+  const own = new URLSearchParams(config.filters ?? '');
+  const range = own.get('range');
+  if (range) return periodLabel(range);
+  const from = own.get('from');
+  const to = own.get('to');
+  return from || to ? `${from ?? '…'} – ${to ?? 'today'}` : null;
+}
+
 export function mergeFilterQuery(dashboardQuery: string, widgetQuery?: string): string {
   if (!widgetQuery) return dashboardQuery;
   const merged = new URLSearchParams(dashboardQuery);

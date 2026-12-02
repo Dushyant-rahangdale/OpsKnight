@@ -1,7 +1,10 @@
+import { DEFAULT_ANALYTICS_RANGE } from '@/lib/analytics/params';
 import { describeDelta } from '@/components/analytics/format';
 import { formatReportValue } from '@/components/reports/widgets/format';
 import { getCatalogEntry } from './catalog';
 import {
+  periodLabel,
+  widgetPeriodLabel,
   widgetTitle,
   type DashboardWidgetView,
   type TableData,
@@ -167,9 +170,20 @@ export function dashboardCsv(
   results: Record<string, WidgetResult | undefined>,
   filters: string
 ): string {
+  const query = new URLSearchParams(filters);
+  const range = query.get('range');
+  const from = query.get('from');
+  const to = query.get('to');
+  for (const key of ['range', 'from', 'to', 'compare']) query.delete(key);
+  const period = range
+    ? periodLabel(range)
+    : from || to
+      ? `${from ?? '…'} – ${to ?? 'today'}`
+      : periodLabel(DEFAULT_ANALYTICS_RANGE);
   const lines: string[][] = [
     [name],
-    ['Filters', filters || 'defaults'],
+    ['Period', period],
+    ['Filters', query.toString() || 'none'],
     ['Exported', new Date().toISOString()],
     [],
   ];
@@ -177,7 +191,12 @@ export function dashboardCsv(
     const entry = getCatalogEntry(widget.metricKey);
     const result = results[widget.id];
     if (!entry || entry.shape === 'note') continue;
-    lines.push([widgetTitle(widget), `unit: ${entry.unit}`]);
+    const ownPeriod = widgetPeriodLabel(widget.config);
+    lines.push([
+      widgetTitle(widget),
+      `unit: ${entry.unit}`,
+      ...(ownPeriod ? [`period: ${ownPeriod}`] : []),
+    ]);
     if (!result?.ok) {
       lines.push(['Not available', result && !result.ok ? result.error : 'Not loaded']);
     } else if (result.data.kind === 'number') {

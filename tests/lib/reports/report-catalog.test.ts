@@ -223,5 +223,7 @@ describe('summaries and CSV', () => {
     const csv = dashboardCsv('Ops', widgets, results, 'range=7d');
     expect(csv).toContain(`"'=HYPERLINK(""http://evil"")"`);
     expect(csv).not.toMatch(/(^|,)=HYPERLINK/m);
+    expect(csv).toContain('Period,Last 7 days');
+    expect(csv).toContain('Filters,none');
   });
 });

@@ -139,8 +139,12 @@ function NumberView({
         <p
           className={cn(
             'font-display font-semibold tabular-nums leading-none tracking-tight',
-            rows >= 3 ? 'text-4xl sm:text-5xl' : 'text-3xl',
-            data.value === null && 'text-muted-foreground'
+            // "No data" is a state, not a figure: smaller and muted so it does not read as a value.
+            data.value === null
+              ? 'text-xl text-muted-foreground'
+              : rows >= 3
+                ? 'text-4xl sm:text-5xl'
+                : 'text-3xl'
           )}
         >
           {data.value === null ? 'No data' : formatReportValue(data.value, entry.unit, currency)}
@@ -153,7 +157,11 @@ function NumberView({
               Target {formatReportValue(target, entry.unit, currency)}
             </span>
           )}
-          {data.caption && <span className="truncate">{data.caption}</span>}
+          {data.caption ? (
+            <span className="truncate">{data.caption}</span>
+          ) : (
+            data.value === null && <span>Nothing to measure for these filters yet.</span>
+          )}
         </div>
       </div>
       {data.why && <MetricChangeWhy {...data.why} />}

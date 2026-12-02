@@ -12,7 +12,15 @@ import { filterQuery, loadWorkspaceContext, redirectToSavedFilters } from '../..
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = { title: 'Ready-made dashboard | OpsKnight' };
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ templateId: string }>;
+}): Promise<Metadata> {
+  // Ready-made dashboards are static, so naming the tab needs no data or access check.
+  const template = getTemplate((await params).templateId);
+  return { title: `${template?.name ?? 'Ready-made dashboard'} | OpsKnight` };
+}
 
 /** A ready-made dashboard with the viewer's own data; "Use this dashboard" copies it. */
 export default async function TemplatePage({

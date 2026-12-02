@@ -142,6 +142,10 @@ export default function DashboardWorkspace({
   const [widgets, setWidgets] = useState(dashboard.widgets);
   const [saved, setSaved] = useState(dashboard.widgets);
   const [name, setName] = useState(dashboard.name);
+  // Name the browser tab after the saved dashboard (the route's metadata cannot know it).
+  useEffect(() => {
+    if (dashboard.id) document.title = `${dashboard.name} | OpsKnight`;
+  }, [dashboard.id, dashboard.name]);
   const [revision, setRevision] = useState(dashboard.revision);
   const [editing, setEditing] = useState(startEditing && dashboard.canEdit);
   const [history, setHistory] = useState<DashboardWidgetView[][]>([]);
@@ -437,7 +441,9 @@ export default function DashboardWorkspace({
   const present = async () => {
     setPresenting(true);
     try {
-      await root.current?.requestFullscreen?.();
+      // The document, not this component's wrapper: React swaps the wrapper for the
+      // presentation layout, and fullscreen ends when its element leaves the DOM.
+      await document.documentElement.requestFullscreen?.();
     } catch {
       // Fullscreen refused (iframe, browser setting): the presentation layout still applies.
     }
@@ -654,7 +660,8 @@ export default function DashboardWorkspace({
 
   if (presenting) {
     return (
-      <div ref={root} className="min-h-screen overflow-auto bg-background p-4 sm:p-6">
+      // Fixed overlay: covers the sidebar, top bar and status bar even when fullscreen is refused.
+      <div ref={root} className="fixed inset-0 z-[100] overflow-auto bg-background p-4 sm:p-6">
         <div className="mb-4 flex items-center justify-between gap-4">
           <h1 className="font-display text-2xl font-semibold">{name}</h1>
           <div className="flex items-center gap-3 text-sm text-muted-foreground">
@@ -697,7 +704,7 @@ export default function DashboardWorkspace({
         <InlineNotice tone="info">
           <span className="flex flex-wrap items-center justify-between gap-2">
             <span>
-              This dashboard now uses the same metrics as the Reports overview. MTTA and MTTR are
+              This dashboard now uses the same metrics as the Analytics overview. MTTA and MTTR are
               medians (they were averages), so some numbers changed.
             </span>
             <button

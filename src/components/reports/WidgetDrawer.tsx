@@ -28,21 +28,14 @@ import {
   type ReportAccess,
   type ReportViz,
 } from '@/lib/reports/catalog';
-import { type DashboardWidgetView, type WidgetConfig } from '@/lib/reports/dashboard-model';
+import {
+  type DashboardWidgetView,
+  periodLabel,
+  type WidgetConfig,
+} from '@/lib/reports/dashboard-model';
 import { cn } from '@/lib/utils';
 import { useWidgetData } from './useWidgetData';
 import WidgetCard from './WidgetCard';
-
-const RANGE_LABELS: Record<string, string> = {
-  '24h': 'Last 24 hours',
-  '7d': 'Last 7 days',
-  '30d': 'Last 30 days',
-  '90d': 'Last 90 days',
-  '180d': 'Last 6 months',
-  '365d': 'Last year',
-  '730d': 'Last 2 years',
-  '1095d': 'Last 3 years',
-};
 
 type Draft = { metricKey: string; title: string; config: WidgetConfig };
 
@@ -137,6 +130,7 @@ export default function WidgetDrawer({
         : null
     );
     setQuery('');
+    setFamily('all');
   }
   if (!open && lastEditing !== undefined) setLastEditing(undefined);
 
@@ -241,9 +235,21 @@ export default function WidgetDrawer({
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
               {results.length === 0 ? (
-                <p className="py-10 text-center text-sm text-muted-foreground">
-                  No metric matches “{query}”.
-                </p>
+                <div className="space-y-2 py-10 text-center text-sm text-muted-foreground">
+                  <p>
+                    No metric matches “{query}”{family !== 'all' ? ' in this group' : ''}.
+                  </p>
+                  {family !== 'all' && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setFamily('all')}
+                    >
+                      Search all metrics
+                    </Button>
+                  )}
+                </div>
               ) : (
                 FAMILIES.filter(f => results.some(e => e.family === f.id)).map(group => (
                   <section key={group.id} className="mb-5">
@@ -348,8 +354,7 @@ export default function WidgetDrawer({
                       <option value="">Same as dashboard</option>
                       {ANALYTICS_RANGES.map(range => (
                         <option key={range} value={range}>
-                          {/* eslint-disable-next-line security/detect-object-injection -- range comes from ANALYTICS_RANGES */}
-                          {RANGE_LABELS[range] ?? range}
+                          {periodLabel(range)}
                         </option>
                       ))}
                     </select>

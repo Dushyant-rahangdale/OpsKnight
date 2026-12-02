@@ -29,6 +29,7 @@ import { getCatalogEntry } from '@/lib/reports/catalog';
 import {
   mergeFilterQuery,
   widgetTitle,
+  widgetPeriodLabel,
   widgetViz,
   type DashboardWidgetView,
 } from '@/lib/reports/dashboard-model';
@@ -100,6 +101,7 @@ export default function WidgetCard({
         : undefined;
   const ready = result?.ok ? result : null;
   const drillQuery = mergeFilterQuery(filters, widget.config.filters);
+  const ownPeriod = widgetPeriodLabel(widget.config);
   const tableForm =
     ready && entry.shape !== 'number' && entry.shape !== 'table'
       ? asTable(ready.data, entry.unit)
@@ -174,8 +176,17 @@ export default function WidgetCard({
       >
         {dragHandle}
         <div className="min-w-0 flex-1 pt-1">
-          <h3 className="flex items-center gap-1 text-sm font-medium">
+          {/* h2: widget titles sit directly under the page's h1. */}
+          <h2 className="flex items-center gap-1 text-sm font-medium">
             <span className="truncate">{title}</span>
+            {ownPeriod && (
+              <span
+                className="shrink-0 rounded border px-1 text-2xs font-normal text-muted-foreground"
+                title="This widget uses its own period, not the dashboard's"
+              >
+                {ownPeriod}
+              </span>
+            )}
             {!isNote && !publicView && (
               <MetricInfo
                 definitions={[
@@ -188,7 +199,7 @@ export default function WidgetCard({
                 ]}
               />
             )}
-          </h3>
+          </h2>
         </div>
         <div className="flex shrink-0 items-center">
           {refreshing && (
@@ -203,6 +214,9 @@ export default function WidgetCard({
               query={drillQuery}
               title={`Incidents behind “${title}”`}
               label={`Show the incidents behind ${title}`}
+              scopeNote={
+                ownPeriod ? `${ownPeriod.toLowerCase()}, other filters as the page` : undefined
+              }
               className={ICON_BUTTON}
             >
               <ListTree className="h-4 w-4" aria-hidden />

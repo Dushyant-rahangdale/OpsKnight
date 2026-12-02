@@ -24,7 +24,7 @@ import prisma from '@/lib/prisma';
 import { getCurrentAuthorizationActor } from '@/lib/rbac';
 import { cn } from '@/lib/utils';
 
-export const metadata: Metadata = { title: 'Business impact' };
+export const metadata: Metadata = { title: 'Business impact | OpsKnight' };
 export const dynamic = 'force-dynamic';
 
 const TIER_LABEL = { TIER_0: 'Tier 0', TIER_1: 'Tier 1', TIER_2: 'Tier 2', TIER_3: 'Tier 3' };
