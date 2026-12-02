@@ -1,18 +1,12 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/shadcn/card';
+import { SettingsRow, settingsRowDescribedBy } from '@/components/settings/layout/SettingsRow';
+import { SettingsSection } from '@/components/settings/layout/SettingsSection';
+import { Badge } from '@/components/ui/shadcn/badge';
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
-import { Label } from '@/components/ui/shadcn/label';
 import { Switch } from '@/components/ui/shadcn/switch';
-import { Loader2, TimerReset } from 'lucide-react';
 import { updateServiceAckTimeout } from '@/app/(app)/services/actions';
 import { notify } from '@/lib/toast';
 
@@ -62,81 +56,71 @@ export default function ServiceAckTimeoutSettings({
     });
   };
 
+  const switchId = `ack-timeout-enabled-${serviceId}`;
+  const minutesId = `ack-timeout-minutes-${serviceId}`;
   return (
-    <Card className="rounded-xl border border-border/80 bg-card/90 shadow-2xs">
-      <CardHeader className="px-3.5 py-2.5 border-b border-border/60 bg-muted/20">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary shrink-0 border border-primary/20">
-            <TimerReset className="h-3.5 w-3.5" />
-          </div>
-          <div>
-            <CardTitle className="text-xs sm:text-sm font-bold">Acknowledgement Timeout</CardTitle>
-            <CardDescription className="text-[11px] leading-tight">
-              Reopen an acknowledged incident and resume escalation when nobody adds a note in time.
-            </CardDescription>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="p-3.5 space-y-3">
-        <div className="flex items-center gap-2">
-          <Switch
-            id={`ack-timeout-enabled-${serviceId}`}
-            checked={enabled}
-            onCheckedChange={setEnabled}
-            disabled={!canManage || isPending}
-          />
-          <Label htmlFor={`ack-timeout-enabled-${serviceId}`} className="text-xs">
-            {enabled ? 'On' : 'Off'}
-          </Label>
-        </div>
-        {enabled && (
-          <div className="space-y-1">
-            <Label htmlFor={`ack-timeout-minutes-${serviceId}`} className="text-xs font-semibold">
-              Minutes without activity
-            </Label>
-            <Input
-              id={`ack-timeout-minutes-${serviceId}`}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={1440}
-              step={1}
-              value={minutes}
-              onChange={event => setMinutes(event.target.value)}
-              disabled={!canManage || isPending}
-              aria-invalid={!valid}
-              aria-describedby={`ack-timeout-help-${serviceId}`}
-              className="h-8 w-28 text-xs"
-            />
-            {valid ? (
-              <p id={`ack-timeout-help-${serviceId}`} className="text-[11px] text-muted-foreground">
-                1 to 1440. The clock restarts on every acknowledgement and every note.
-              </p>
-            ) : (
-              <p
-                id={`ack-timeout-help-${serviceId}`}
-                role="alert"
-                className="text-[11px] text-destructive"
-              >
-                Enter a whole number of minutes from 1 to 1440.
-              </p>
-            )}
-          </div>
-        )}
-        {canManage && (
+    <SettingsSection
+      title="Acknowledgement timeout"
+      description="Reopen an acknowledged incident and resume escalation when nobody adds a note in time."
+      action={
+        <Badge variant="secondary" size="sm">
+          {saved === null ? 'Off' : `On · ${saved} min`}
+        </Badge>
+      }
+      footer={
+        canManage && isDirty ? (
           <div className="flex justify-end">
             <Button
               size="sm"
-              className="h-8 text-xs"
               onClick={handleSave}
+              loading={isPending}
               disabled={!valid || !isDirty || isPending}
             >
-              {isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
               Save
             </Button>
           </div>
-        )}
-      </CardContent>
-    </Card>
+        ) : undefined
+      }
+    >
+      <SettingsRow
+        label="Reopen when there is no activity"
+        description="The clock restarts on every acknowledgement and every note."
+        htmlFor={switchId}
+      >
+        <Switch
+          id={switchId}
+          checked={enabled}
+          onCheckedChange={setEnabled}
+          disabled={!canManage || isPending}
+          aria-describedby={`${switchId}-description`}
+        />
+      </SettingsRow>
+      {enabled && (
+        <SettingsRow
+          label="Minutes without activity"
+          description="1 to 1440."
+          htmlFor={minutesId}
+          error={valid ? undefined : 'Enter a whole number of minutes from 1 to 1440.'}
+        >
+          <Input
+            id={minutesId}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={1440}
+            step={1}
+            value={minutes}
+            onChange={event => setMinutes(event.target.value)}
+            disabled={!canManage || isPending}
+            aria-invalid={!valid}
+            aria-describedby={settingsRowDescribedBy(minutesId, {
+              description: true,
+              error: !valid,
+            })}
+            className="w-32 tabular-nums"
+          />
+        </SettingsRow>
+      )}
+    </SettingsSection>
   );
 }

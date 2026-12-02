@@ -226,7 +226,7 @@ Existing policies and services keep today's behaviour until you change them.
   [Escalation retries and delays](../../guides/escalation/retries-delays.md#repeat-the-policy).
 - **Acknowledgement timeout** (`ackTimeoutMinutes`, 1 to 1440, off by default). An acknowledged
   incident with no new note for that long goes back to OPEN and escalation resumes. Set it in
-  **Service settings → Acknowledgement Timeout** or with `ackTimeoutMinutes` on
+  **Settings → Incident lifecycle → Acknowledgement timeout** or with `ackTimeoutMinutes` on
   `POST`/`PATCH /api/v2/services`. See
   [Acknowledge an incident](../../guides/incidents/acknowledge.md#acknowledgement-timeout).
 - **Exhausted escalation alert (always on).** When a run ends with nobody acknowledging while the
@@ -256,7 +256,7 @@ resolve time is the sweep time, so the quiet window counts toward resolution SLA
 Services can remind the incident commander (or the assignee when there is none) to post an update
 when an open P1 or P2 incident has had no status page post or note for a chosen window, in-app and
 in the incident's Slack or Teams war room. It is **off for every existing service**; turn it on
-under **Settings → Incident Hygiene** or with `updateReminderMinutes` on
+under **Settings → Incident lifecycle → Incident hygiene** or with `updateReminderMinutes` on
 `PATCH /api/v2/services/{id}`. The migration adds two nullable columns
 (`Service.updateReminderMinutes`, `Incident.updateReminderSentAt`) and needs no downtime. See
 [Create and manage a service](../../guides/services/manage-service.md#remind-the-commander-to-post-updates).
@@ -266,7 +266,7 @@ under **Settings → Incident Hygiene** or with `updateReminderMinutes` on
 A new incident whose alert repeats one resolved on the same service within 24 hours is now linked
 to it ("Recurrence of" / "Recurred as" on both incident pages and timelines). Services can opt in
 to reopening the resolved incident instead when the alert returns within a chosen window
-(**Settings → Incident Hygiene → Reopen on a repeat alert**, or `autoReopenWindowMinutes` on
+(**Settings → Incident lifecycle → Reopen on a repeat alert**, or `autoReopenWindowMinutes` on
 `PATCH /api/v2/services/{id}`); it is **off for every existing service**. Maintenance-held and
 suppressed incidents are never linked or reopened. Manual reports with the same dedup key follow the
 same service rule: they reopen a resolved incident only inside the service's window (no longer a

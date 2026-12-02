@@ -1,37 +1,52 @@
+import {
+  Bell,
+  Lock,
+  MessagesSquare,
+  Plug,
+  RefreshCcw,
+  Siren,
+  SlidersHorizontal,
+  Ticket,
+  Timer,
+  TriangleAlert,
+  Webhook,
+} from 'lucide-react';
+
 /** The service Settings tab: one section at a time, picked by `?section=`. */
 export const SERVICE_SETTINGS_GROUPS = [
   {
     label: 'Service',
     sections: [
-      { id: 'general', label: 'General' },
-      { id: 'access', label: 'Access & visibility' },
+      { id: 'general', label: 'General', icon: SlidersHorizontal },
+      { id: 'access', label: 'Access & visibility', icon: Lock },
     ],
   },
   {
     label: 'Response',
     sections: [
-      { id: 'escalation', label: 'Escalation & on-call' },
-      { id: 'response', label: 'SLA & response policy' },
+      { id: 'escalation', label: 'Escalation & on-call', icon: Siren },
+      { id: 'response', label: 'SLA & response policy', icon: Timer },
+      { id: 'lifecycle', label: 'Incident lifecycle', icon: RefreshCcw },
     ],
   },
   {
     label: 'Communication',
     sections: [
-      { id: 'notifications', label: 'Notifications' },
-      { id: 'war-room', label: 'War room & ChatOps' },
+      { id: 'notifications', label: 'Notifications', icon: Bell },
+      { id: 'war-room', label: 'War room & ChatOps', icon: MessagesSquare },
     ],
   },
   {
     label: 'Connections',
     sections: [
-      { id: 'integrations', label: 'Ingest integrations' },
-      { id: 'webhooks', label: 'Outbound webhooks' },
-      { id: 'jira', label: 'Jira' },
+      { id: 'integrations', label: 'Ingest integrations', icon: Plug },
+      { id: 'webhooks', label: 'Outbound webhooks', icon: Webhook },
+      { id: 'jira', label: 'Jira', icon: Ticket },
     ],
   },
   {
     label: 'Advanced',
-    sections: [{ id: 'danger', label: 'Danger zone' }],
+    sections: [{ id: 'danger', label: 'Danger zone', icon: TriangleAlert }],
   },
 ] as const;
 

@@ -57,7 +57,7 @@ Open **Services**. Select an existing service or choose **Create service**.
 
 ## Auto-resolve inactive incidents
 
-Under **Settings → Incident Hygiene**, **Auto-resolve after inactivity** closes
+Under **Settings → Incident lifecycle → Incident hygiene**, **Auto-resolve after inactivity** closes
 incidents that nobody is working on. It is off by default; choose a window from
 30 minutes to 7 days and select **Save**.
 
@@ -82,7 +82,7 @@ API v2 `POST /api/v2/services`, `PATCH /api/v2/services/{id}` and the MCP `creat
 
 ## Remind the commander to post updates
 
-**Settings → Incident Hygiene → Remind to post an update** keeps stakeholders
+**Settings → Incident lifecycle → Remind to post an update** keeps stakeholders
 informed during big incidents. It is off by default; choose a window from 10
 minutes to 4 hours (the API accepts 10 to 1440) and select **Save**.
 
@@ -118,7 +118,7 @@ earlier incident on the same service and dedup key resolved within the last 24
 hours. Incidents created by hand or through the API with a dedup key are linked
 the same way.
 
-**Settings → Incident Hygiene → Reopen on a repeat alert** switches the service
+**Settings → Incident lifecycle → Reopen on a repeat alert** switches the service
 to reopening instead. It is off by default; choose a window from 5 minutes to
 24 hours (the API accepts 1 to 1440 minutes) and select **Save**. When the same
 alert fires within that window of the resolve, the resolved incident is
