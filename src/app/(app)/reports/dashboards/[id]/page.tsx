@@ -24,11 +24,16 @@ export async function generateMetadata({
 }: {
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
-  const { actor, dashboard } = await loadDashboard((await params).id);
-  // The name only for someone who may read reports and this dashboard; the page itself still gates access.
-  const name =
-    dashboard && actorHasCapability(actor, CAPABILITIES.REPORT_READ) ? dashboard.name : 'Dashboard';
-  return { title: `${name} | OpsKnight` };
+  try {
+    const { actor, dashboard } = await loadDashboard((await params).id);
+    // The name only for someone who may read reports and this dashboard; the page itself still gates access.
+    if (dashboard && actorHasCapability(actor, CAPABILITIES.REPORT_READ)) {
+      return { title: `${dashboard.name} | OpsKnight` };
+    }
+  } catch {
+    // Signed out (or no actor): the generic title, so the page's own guard can redirect to /login.
+  }
+  return { title: 'Dashboard | OpsKnight' };
 }
 
 export default async function DashboardPage({
