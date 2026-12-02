@@ -12,8 +12,6 @@ export type ServiceHeroFigures = {
   slaCompliance: string;
 };
 
-export type ServiceHeroFigure = Exclude<keyof ServiceHeroFigures, 'status'>;
-
 /** Holds the stat's line while its figure loads. */
 export function HeroFigureSkeleton() {
   return (
@@ -24,14 +22,8 @@ export function HeroFigureSkeleton() {
   );
 }
 
-export async function HeroFigure({
-  figures,
-  name,
-}: {
-  figures: Promise<ServiceHeroFigures>;
-  name: ServiceHeroFigure;
-}) {
-  return (await figures)[name];
+export async function HeroFigure({ value }: { value: Promise<string> }) {
+  return await value;
 }
 
 const STATUS_BADGE = {

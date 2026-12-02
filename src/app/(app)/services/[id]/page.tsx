@@ -160,7 +160,10 @@ function toHeroFigures(
     logger.warn('[Service Detail] Failed to calculate service uptime', { error: uptime.reason });
   }
   const metrics = sla.status === 'fulfilled' && sla.value ? sla.value : null;
-  const serviceUptime = uptime.status === 'fulfilled' ? uptime.value?.[serviceId] : undefined;
+  const serviceUptime =
+    uptime.status === 'fulfilled'
+      ? new Map(Object.entries(uptime.value ?? {})).get(serviceId)
+      : undefined;
   const mttrHours = metrics?.mttr ? metrics.mttr / 60 : undefined;
   const windowDays = metrics
     ? (metrics.effectiveEnd.getTime() - metrics.effectiveStart.getTime()) / 86_400_000
@@ -1795,17 +1798,17 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
         }
         stats={(
           [
-            ['Availability', 'availability', Activity],
-            ['MTTR', 'mttr', Clock],
-            ['Incidents/mo', 'incidentsPerMonth', Flame],
-            ['SLA Compliance', 'slaCompliance', ShieldCheck],
+            ['Availability', Activity, heroFigures.then(f => f.availability)],
+            ['MTTR', Clock, heroFigures.then(f => f.mttr)],
+            ['Incidents/mo', Flame, heroFigures.then(f => f.incidentsPerMonth)],
+            ['SLA Compliance', ShieldCheck, heroFigures.then(f => f.slaCompliance)],
           ] as const
-        ).map(([label, name, Icon]) => ({
+        ).map(([label, Icon, figure]) => ({
           label,
           icon: <Icon className="h-3.5 w-3.5" />,
           value: (
             <Suspense fallback={<HeroFigureSkeleton />}>
-              <HeroFigure figures={heroFigures} name={name} />
+              <HeroFigure value={figure} />
             </Suspense>
           ),
         }))}
