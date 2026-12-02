@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { reassignIncidentFromPicker } from '@/app/(app)/incidents/actions';
 import { useToast } from '@/hooks/use-product-notification';
@@ -60,9 +60,13 @@ export default function AssigneeSection({
   const { showToast } = useToast();
   const [open, setOpen] = useState(false);
   const [_isPending, startTransition] = useTransition();
+  // A ref, not isPending: a double click fires twice before the pending render lands.
+  const inFlightRef = useRef(false);
 
   const handleReassign = async (value: string) => {
     // Value format: "user:id", "team:id", or ""
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     startTransition(async () => {
       try {
         let newAssigneeId = '';
@@ -91,6 +95,8 @@ export default function AssigneeSection({
         router.refresh();
       } catch (error) {
         showToast(error instanceof Error ? error.message : 'Failed to reassign', 'error');
+      } finally {
+        inFlightRef.current = false;
       }
     });
   };

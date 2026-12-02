@@ -63,7 +63,7 @@ Disable the page before risky routing/privacy changes. Preserve the old domain u
 ## Troubleshooting
 
 - **Cannot create another page:** two pages are supported; delete a page you no longer need first.
-- **Page unavailable:** confirm enabled state, route resolution, DNS/TLS, and access mode.
+- **Page unavailable:** check the badge on the page card. **Published** means the public page is being served; **Publishing** means the latest change is still being built; **Publish failed** means the last build failed and visitors may see the unavailable page; **Draft** means the page is disabled. Then confirm route resolution, DNS/TLS, and access mode.
 - **Service missing:** map it and enable **Show on page**.
 - **Private data visible:** disable the page, correct allowed fields/privacy, rebuild snapshot, and retest signed out.
 

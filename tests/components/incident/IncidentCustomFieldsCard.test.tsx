@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import IncidentCustomFieldsCard from '@/components/incident/detail/IncidentCustomFieldsCard';
+import { notify } from '@/lib/toast';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
@@ -55,6 +56,41 @@ describe('IncidentCustomFieldsCard', () => {
       customFieldId: 'cf-ticket',
       value: 'INC-42',
     });
+  });
+
+  it('shows the server validation message when a save is refused', async () => {
+    fetchMock.mockResolvedValue({
+      ok: false,
+      json: async () => ({ success: false, error: 'Ticket is required.' }),
+    });
+    render(
+      <IncidentCustomFieldsCard
+        incidentId="inc-1"
+        customFieldValues={[]}
+        allCustomFields={[textField]}
+        canManage
+      />
+    );
+    const input = screen.getByPlaceholderText('Enter value...');
+    fireEvent.change(input, { target: { value: 'x' } });
+    fireEvent.blur(input, { target: { value: 'x' } });
+    await waitFor(() => expect(notify.error).toHaveBeenCalledWith('Ticket is required.'));
+  });
+
+  it('shows a stored date on its calendar day, whatever the viewer time zone', () => {
+    render(
+      <IncidentCustomFieldsCard
+        incidentId="inc-1"
+        customFieldValues={[
+          { id: 'v1', value: '2026-11-18T00:00:00.000Z', customField: dateField },
+        ]}
+        allCustomFields={[dateField]}
+        canManage={false}
+      />
+    );
+    expect(
+      screen.getByText(new Date(Date.UTC(2026, 10, 18, 12)).toLocaleDateString())
+    ).toBeDefined();
   });
 
   it('shows a stored ISO date in the date input and does not erase it on blur', () => {

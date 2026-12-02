@@ -10,7 +10,7 @@ import {
 } from '@/lib/auth-cookies';
 import { relativeToAppOrigin, safeInternalCallbackUrl } from '@/lib/auth-redirect';
 import { recoveryOriginPin } from '@/lib/recovery-origin-pin';
-import { toMobilePath } from '@/lib/app-routes';
+import { isMobileRoute, toMobilePath } from '@/lib/app-routes';
 import { statusDomainRequestHeaders } from '@/lib/status-pages/internal-request';
 import {
   PRIVATE_STATUS_CACHE_CONTROL,
@@ -53,6 +53,8 @@ const PUBLIC_PATH_PREFIXES = [
   '/api/status-page',
   '/api/graph-embed',
   '/graph-embed',
+  // Token-authenticated, read-only dashboard links (off unless an admin enables them).
+  '/dashboard-share',
   '/api/system/vapid-public-key',
   '/api/slack/actions',
   '/api/slack/oauth/callback',
@@ -1157,7 +1159,7 @@ export default async function middleware(req: NextRequest) {
     isMobile &&
     !preferDesktop &&
     Boolean(mobileDestination) &&
-    !pathname.startsWith('/m') &&
+    !isMobileRoute(pathname) &&
     !pathname.startsWith('/api') &&
     !pathname.startsWith('/setup') &&
     !pathname.startsWith('/set-password') &&
@@ -1201,8 +1203,11 @@ export default async function middleware(req: NextRequest) {
     if (originAllowed) {
       const corsHeaders = {
         'Access-Control-Allow-Origin': origin,
-        'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS',
-        'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-API-Key',
+        'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
+        'Access-Control-Allow-Headers':
+          'Authorization, Content-Type, X-API-Key, Idempotency-Key, If-Match',
+        'Access-Control-Expose-Headers':
+          'ETag, Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, Idempotency-Replayed, x-request-id',
         'Access-Control-Allow-Credentials': 'true',
         Vary: 'Origin',
       };
@@ -1264,7 +1269,7 @@ export default async function middleware(req: NextRequest) {
     usedConfiguredForwardedHost
   );
   const loginPath =
-    pathname.startsWith('/m') || (isMobile && !preferDesktop) ? '/m/login' : '/login';
+    isMobileRoute(pathname) || (isMobile && !preferDesktop) ? '/m/login' : '/login';
   const url = new URL(loginPath, authoritativeOrigin);
   url.searchParams.set('callbackUrl', req.nextUrl.pathname + req.nextUrl.search);
   // Tell the person why their session ended. Only allow-listed reasons are forwarded.

@@ -6,6 +6,7 @@ import { assertResponderOrAbove, getCurrentAuthorizationActor } from '@/lib/rbac
 import { postmortemReadWhere } from '@/lib/authorization-filters';
 import { ActionItemStatus, Prisma } from '@prisma/client';
 import { logger } from '@/lib/logger';
+import { actionErrorMessage } from '@/lib/errors';
 
 export type UpdateActionItemStatusResult = {
   success: boolean;
@@ -30,7 +31,7 @@ export async function updateActionItemStatus(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Unauthorized',
+      error: actionErrorMessage(error, 'Unauthorized'),
     };
   }
 
@@ -120,7 +121,7 @@ export async function updateActionItemStatus(
     logger.error('[ActionItems] Failed to update action item status', { error, itemId, newStatus });
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Internal error updating status',
+      error: actionErrorMessage(error, 'Internal error updating status'),
     };
   }
 }

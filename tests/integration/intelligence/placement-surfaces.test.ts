@@ -613,8 +613,9 @@ describe('service list badges', () => {
       { now: s.now },
       large.client
     );
-    // Readable services, then one query per badge kind (SLO needs objectives and incidents).
-    expect(small.ops).toHaveLength(5);
+    // Readable services, then one query per badge kind (SLO needs objectives, incidents and the
+    // maintenance windows its availability rule leaves out).
+    expect(small.ops).toHaveLength(6);
     expect(large.ops).toEqual(small.ops);
   });
 

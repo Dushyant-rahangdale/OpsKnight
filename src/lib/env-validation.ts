@@ -61,8 +61,10 @@ export function getBaseUrl(): string {
  * Call this early in application startup
  */
 export function validateProductionEnv(): void {
-  if (process.env.NODE_ENV !== 'production' || process.env.SKIP_ENV_VALIDATION) {
-    if (process.env.SKIP_ENV_VALIDATION) {
+  // Only an explicit opt-out skips: "false" or "0" must not disable fail-closed secret checks.
+  const skip = ['true', '1'].includes(process.env.SKIP_ENV_VALIDATION?.trim().toLowerCase() ?? '');
+  if (process.env.NODE_ENV !== 'production' || skip) {
+    if (skip) {
       logger.warn('⚠️  Skipping environment validation due to SKIP_ENV_VALIDATION flag');
     }
     return;
@@ -214,7 +216,10 @@ export function validateProductionEnv(): void {
     const checkDbUrl = (urlStr: string | undefined, label: string) => {
       if (!urlStr) return;
       for (const placeholder of KNOWN_PLACEHOLDER_POSTGRES_PASSWORDS) {
-        if (urlStr.includes(`:${placeholder}@`) || urlStr.includes(`:${encodeURIComponent(placeholder)}@`)) {
+        if (
+          urlStr.includes(`:${placeholder}@`) ||
+          urlStr.includes(`:${encodeURIComponent(placeholder)}@`)
+        ) {
           insecureSecrets.push(
             `${label} contains the default PostgreSQL password placeholder. Configure a secure database password in production.`
           );

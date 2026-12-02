@@ -100,14 +100,12 @@ export default function TopbarUserMenu({
             <Link href="/settings/profile">
               <User />
               <span className="flex-1">My Profile</span>
-              <DropdownMenuShortcut>⇧⌘P</DropdownMenuShortcut>
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <Link href="/settings">
               <Settings />
               <span className="flex-1">Settings</span>
-              <DropdownMenuShortcut>⌘S</DropdownMenuShortcut>
             </Link>
           </DropdownMenuItem>
         </DropdownMenuGroup>
@@ -136,7 +134,6 @@ export default function TopbarUserMenu({
         <DropdownMenuItem onClick={() => router.push('/auth/signout')}>
           <LogOut />
           <span className="flex-1">Sign Out</span>
-          <DropdownMenuShortcut>⇧⌘Q</DropdownMenuShortcut>
         </DropdownMenuItem>
         {legalNotice && (
           <>

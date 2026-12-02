@@ -146,7 +146,7 @@ export const AUTO_INVESTIGATION_OPERATIONS: {
     path: '/settings/auto-investigation/policies',
     summary: 'Create or replace one scope’s auto-investigation policy',
     description:
-      'Compare-and-set on expectedRevision (0 = new). Turning a scope ON requires a recent shadow run unless skipShadowCheck is true. Audited; every revision is kept.',
+      'Compare-and-set on expectedRevision (0 = new). skipShadowCheck is accepted and ignored. Audited; every revision is kept.',
     body: policyBody,
   },
   {

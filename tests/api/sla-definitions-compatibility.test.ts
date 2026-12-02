@@ -42,4 +42,21 @@ describe('legacy SLA definition compatibility list', () => {
     expect(await response.json()).toEqual([]);
     expect(mocks.objectiveFindMany.mock.calls[1][0].where).not.toHaveProperty('activeTo');
   });
+
+  it('keeps workspace definitions (no service) for global readers', async () => {
+    const workspace = {
+      id: 'legacy-ws',
+      serviceId: null,
+      activeFrom: new Date('2026-01-01T00:00:00Z'),
+      activeTo: null,
+      service: null,
+    };
+    mocks.legacyFindMany.mockResolvedValue([workspace]);
+    mocks.objectiveFindMany.mockResolvedValue([]);
+
+    const response = await GET(new NextRequest('http://localhost/api/sla-definitions'));
+
+    expect(mocks.legacyFindMany.mock.calls[0][0].where).not.toHaveProperty('service');
+    expect(await response.json()).toHaveLength(1);
+  });
 });

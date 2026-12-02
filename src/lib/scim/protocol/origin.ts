@@ -7,9 +7,13 @@ import { ScimFailure } from './validation';
 let cachedOrigin: { origin: string; expiresAt: number } | null = null;
 let inFlightLookup: Promise<string> | null = null;
 const CACHE_TTL_MS = 60_000;
+// A misconfigured production origin is remembered briefly so each request does not re-query and re-log.
+let cachedFailure: { error: unknown; expiresAt: number } | null = null;
+const FAILURE_TTL_MS = 15_000;
 
 export function clearScimOriginCache(): void {
   cachedOrigin = null;
+  cachedFailure = null;
   inFlightLookup = null;
 }
 
@@ -124,34 +128,43 @@ async function performOriginLookup(): Promise<string> {
   const resolved = dbOrigin ?? envPublic ?? envAuth;
 
   if (process.env.NODE_ENV === 'production') {
-    if (!resolved) {
-      logger.error(
-        'SCIM public origin resolution failed: no public URL configured in SystemSettings, NEXT_PUBLIC_APP_URL, or NEXTAUTH_URL.'
-      );
-      throw new ScimFailure(
-        500,
-        'An internal error occurred resolving the SCIM service configuration.'
-      );
-    }
-
     try {
-      validateProductionOrigin(resolved);
-    } catch (err) {
-      logger.error('SCIM public origin validation failed in production', {
-        resolved,
-        error: err instanceof Error ? err.message : String(err),
-      });
-      throw err;
+      return resolveProductionOrigin(resolved);
+    } catch (error) {
+      cachedFailure = { error, expiresAt: Date.now() + FAILURE_TTL_MS };
+      throw error;
     }
-
-    cachedOrigin = { origin: resolved, expiresAt: Date.now() + CACHE_TTL_MS };
-    return resolved;
   }
 
   // Non-production fallback (local dev & testing)
   const fallback = resolved ?? 'http://localhost:3000';
   cachedOrigin = { origin: fallback, expiresAt: Date.now() + CACHE_TTL_MS };
   return fallback;
+}
+
+function resolveProductionOrigin(resolved: string | null): string {
+  if (!resolved) {
+    logger.error(
+      'SCIM public origin resolution failed: no public URL configured in SystemSettings, NEXT_PUBLIC_APP_URL, or NEXTAUTH_URL.'
+    );
+    throw new ScimFailure(
+      500,
+      'An internal error occurred resolving the SCIM service configuration.'
+    );
+  }
+
+  try {
+    validateProductionOrigin(resolved);
+  } catch (err) {
+    logger.error('SCIM public origin validation failed in production', {
+      resolved,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    throw err;
+  }
+
+  cachedOrigin = { origin: resolved, expiresAt: Date.now() + CACHE_TTL_MS };
+  return resolved;
 }
 
 /**
@@ -166,6 +179,9 @@ export async function resolveScimPublicOrigin(): Promise<string> {
   const now = Date.now();
   if (cachedOrigin && now < cachedOrigin.expiresAt) {
     return cachedOrigin.origin;
+  }
+  if (cachedFailure && now < cachedFailure.expiresAt) {
+    throw cachedFailure.error;
   }
 
   if (inFlightLookup) {

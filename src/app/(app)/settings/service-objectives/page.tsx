@@ -3,6 +3,7 @@ import { z } from 'zod/v3';
 import prisma from '@/lib/prisma';
 import { getCurrentAuthorizationActor } from '@/lib/rbac';
 import { CAPABILITIES, hasCapability } from '@/lib/authorization';
+import { actorHasCapability } from '@/lib/authorization-policy';
 import { serviceObjectiveReadWhere } from '@/lib/slo/authorization';
 import { SERVICE_OBJECTIVE_CONTRACT } from '@/lib/slo/contract';
 import { requirePageAccess } from '@/lib/access/server';
@@ -34,10 +35,11 @@ export default async function ServiceObjectivesPage({
     })
     .parse(await searchParams);
   const canReadHistory = hasCapability(actor.role, CAPABILITIES.METRICS_READ_ALL);
+  const activeWhere = { ...serviceObjectiveReadWhere(actor), activeTo: null };
+  const totalCount = await prisma.serviceObjective.count({ where: activeWhere });
   const rows = await prisma.serviceObjective.findMany({
     where: {
-      ...serviceObjectiveReadWhere(actor),
-      activeTo: null,
+      ...activeWhere,
       ...(query.after ? { id: { gt: query.after } } : {}),
     },
     include: {
@@ -52,7 +54,8 @@ export default async function ServiceObjectivesPage({
     orderBy: { id: 'asc' },
     take: 26,
   });
-  const admin = hasCapability(actor.role, CAPABILITIES.ADMIN_MANAGE);
+  // Same capability set the save action checks (custom roles and grants included).
+  const admin = actorHasCapability(actor, CAPABILITIES.ADMIN_MANAGE);
   const forecasts = await getObjectiveForecasts(actor, rows.slice(0, 25));
   const items: ServiceObjectiveItem[] = rows.slice(0, 25).map(row => {
     const forecast = forecasts.get(row.id);
@@ -78,7 +81,7 @@ export default async function ServiceObjectivesPage({
       forecast: forecast ? <ObjectiveBudgetForecast forecast={forecast} /> : undefined,
     };
   });
-  const total = rows.length > 25 ? '25+' : String(rows.length);
+  const total = String(totalCount);
   const count = (health: ServiceObjectiveItem['health']) =>
     items.filter(item => item.health === health).length;
   const healthStat = (
@@ -94,8 +97,8 @@ export default async function ServiceObjectivesPage({
       icon,
       valueClassName: canReadHistory && value > 0 ? activeClass : undefined,
       subtext: canReadHistory
-        ? rows.length > 25
-          ? 'Of the first 25'
+        ? rows.length > 25 || query.after
+          ? 'On this page'
           : 'Latest snapshot'
         : 'Needs global metrics',
     };
@@ -141,6 +144,7 @@ export default async function ServiceObjectivesPage({
         items={items}
         admin={admin}
         total={total}
+        firstHref={query.after ? '/settings/service-objectives' : null}
         nextHref={
           rows.length > 25
             ? `/settings/service-objectives?after=${encodeURIComponent(rows[24].id)}`

@@ -313,3 +313,6 @@ export class RunbookPreExecutionFenceError extends RunbookError {
     this.name = 'RunbookPreExecutionFenceError';
   }
 }
+
+// Agent API transport errors live in an alias-free module so plain ts-node scripts can load them.
+export { RunbookAgentAuthenticationError, RunbookAgentRequestError } from './agent-errors';

@@ -223,7 +223,9 @@ Reopen sends an **Incident Reopened** notification to the assignee, the
 assigned team, followers and the service team, never to the person who reopened
 it, and restores an archived war room. If a new manual incident report is
 created with the same service and explicit deduplication key within the
-30-minute reopen window, OpsKnight also reopens the recently resolved incident.
+service's reopen window (when it is on), OpsKnight also reopens the recently
+resolved incident; with the window off, the report becomes a new incident
+linked as a recurrence.
 Monitoring and integration alert ingestion creates a new incident and links it
 as a **recurrence** of the incident on the same service and dedup key that
 resolved in the last 24 hours. A service can opt in to reopening that incident

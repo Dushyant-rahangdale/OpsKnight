@@ -53,6 +53,8 @@ npm run prisma:migrate:safe
 
 That command validates migrations, checks database health, runs `prisma migrate deploy`, and verifies the separately managed status-platform, SLA-scheduler, and voice-attempt indexes.
 
+The status-platform step also builds two Incident indexes, `idx_incident_updated_at` and `idx_incident_service_updated_at`, with `CREATE INDEX CONCURRENTLY`. Without them, the intelligence repair loop and automation mining scan the whole incident table. On a large table the first build can take several minutes, but it does not block writes.
+
 ### SLA scheduler index boundary
 
 The SLA scheduler index is optional while the scheduler remains in `LEGACY` or

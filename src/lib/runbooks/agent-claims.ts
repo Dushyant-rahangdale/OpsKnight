@@ -36,6 +36,7 @@ import {
   RunbookAgentLeaseTokenMismatchError,
   RunbookAgentNotFoundError,
   RunbookPreExecutionFenceError,
+  RunbookAgentRequestError,
 } from './errors';
 
 const PROXY_DIAGNOSTIC_COOLDOWN_MS = 60_000;
@@ -92,13 +93,21 @@ export async function recordAgentHeartbeat(input: {
   activeAttemptCount?: number;
   lastError?: string | null;
 }) {
+  // A spooled result is often just in transit: degrade only when the spool is still not empty on
+  // a second consecutive heartbeat, so tiles do not flap on every upload.
+  const previous =
+    (input.spoolDepth ?? 0) > 0
+      ? await prisma.runbookAgent.findUnique({
+          where: { id: input.agentId },
+          select: { spoolDepth: true },
+        })
+      : null;
+  const spoolStuck = (input.spoolDepth ?? 0) > 0 && (previous?.spoolDepth ?? 0) > 0;
   const result = await prisma.runbookAgent.updateMany({
     where: { id: input.agentId, status: { not: 'REVOKED' } },
     data: {
       status:
-        input.lastError || (input.spoolDepth ?? 0) > 0 || (input.deadLetterDepth ?? 0) > 0
-          ? 'DEGRADED'
-          : 'ONLINE',
+        input.lastError || spoolStuck || (input.deadLetterDepth ?? 0) > 0 ? 'DEGRADED' : 'ONLINE',
       lastHeartbeatAt: new Date(),
       hostname: input.hostname,
       version: input.version,
@@ -167,6 +176,8 @@ async function terminalizeRevokedAuthorityAttempt(
   }
   return true;
 }
+
+const SECRET_TRANSPORT_BLOCKED = Symbol('secret-transport-blocked');
 
 export async function claimAgentAttempt(
   agentId: string,
@@ -463,12 +474,9 @@ export async function claimAgentAttempt(
               }))
             )
               blockedSecretTransport = true;
-            if (blockedSecretTransport) {
-              logProxyDiagnosticWarning(agentId);
-              throw new RunbookDefinitionError(
-                'HTTPS required for secret-backed steps. If behind a trusted TLS-terminating reverse proxy that sanitizes forwarding headers, configure TRUST_PROXY_HEADERS=true on the control plane.'
-              );
-            }
+            // Reported after commit: throwing here would roll back the revoked-authority
+            // terminalizations above, and an HTTP agent would then roll them back on every poll.
+            if (blockedSecretTransport) return SECRET_TRANSPORT_BLOCKED;
             return null;
           }
           // Bind primitive IDs directly; bundled SQL-fragment objects can become JSON parameters.
@@ -595,7 +603,35 @@ export async function claimAgentAttempt(
         },
         { isolationLevel: 'ReadCommitted', timeout: 10_000, maxWait: 1000 }
       );
-      return claimedAttempt ? await signExecutionEnvelope(claimedAttempt) : null;
+      if (claimedAttempt === SECRET_TRANSPORT_BLOCKED) {
+        logProxyDiagnosticWarning(agentId);
+        throw new RunbookDefinitionError(
+          'HTTPS required for secret-backed steps. If behind a trusted TLS-terminating reverse proxy that sanitizes forwarding headers, configure TRUST_PROXY_HEADERS=true on the control plane.'
+        );
+      }
+      if (!claimedAttempt) return null;
+      try {
+        return await signExecutionEnvelope(claimedAttempt);
+      } catch (signingError) {
+        // The claim already committed: hand the attempt back now rather than leaving it
+        // CLAIMED (and the step stalled) until the reconciler's lease expiry reset.
+        await prisma.runbookStepAttempt
+          .updateMany({
+            where: {
+              id: claimedAttempt.attemptId,
+              status: 'CLAIMED',
+              leaseToken: sha256(claimedAttempt.leaseToken),
+            },
+            data: {
+              status: 'PENDING',
+              claimedAgentId: null,
+              leaseToken: null,
+              leaseExpiresAt: null,
+            },
+          })
+          .catch(() => undefined);
+        throw signingError;
+      }
     } catch (error) {
       if ((error as { code?: string })?.code === 'P2034' && transactionAttempt < 2) continue;
       throw error;
@@ -837,8 +873,12 @@ export async function submitAgentResult(agentId: string, raw: AgentJobResultInpu
         executionStep: { include: { execution: true } },
       },
     });
+    // The agent exists; it is the attempt that is not (or no longer) this agent's: a fence, not 404.
     if (!attempt || attempt.claimedAgentId !== agentId)
-      throw new RunbookAgentNotFoundError(agentId);
+      throw new RunbookPreExecutionFenceError(
+        input.attemptId,
+        'attempt is not claimed by this agent'
+      );
     // Older Agents may report a started write as FAILED even though its effect is unknown.
     if (
       input.status === 'FAILED' &&
@@ -1204,9 +1244,10 @@ export async function storeAgentArtifact(agentId: string, raw: AgentArtifactInpu
   const input = agentArtifactSchema.parse(raw);
   let content = Buffer.from(input.contentBase64, 'base64');
   if (content.length === 0 || content.length > 10 * 1024 * 1024) {
-    throw new Error('Compressed artifact must be between 1 byte and 10 MiB.');
+    throw new RunbookAgentRequestError('Compressed artifact must be between 1 byte and 10 MiB.');
   }
-  if (sha256(content) !== input.sha256) throw new Error('Artifact checksum does not match.');
+  if (sha256(content) !== input.sha256)
+    throw new RunbookAgentRequestError('Artifact checksum does not match.');
   const sanitized = await sanitizeCompressedArtifact(content);
   content = sanitized.content;
   input.sha256 = sha256(content);
@@ -1288,12 +1329,14 @@ export async function storeAgentArtifact(agentId: string, raw: AgentArtifactInpu
       _sum: { sizeBytes: true },
     });
     if ((attemptArtifacts._count.id ?? 0) >= MAX_ARTIFACTS_PER_ATTEMPT) {
-      throw new Error(
+      throw new RunbookAgentRequestError(
         `Artifact quota exceeded: maximum of ${MAX_ARTIFACTS_PER_ATTEMPT} artifacts allowed per attempt.`
       );
     }
     if ((attemptArtifacts._sum.sizeBytes ?? 0) + content.length > MAX_BYTES_PER_ATTEMPT) {
-      throw new Error('Artifact quota exceeded: maximum of 10 MiB allowed per attempt.');
+      throw new RunbookAgentRequestError(
+        'Artifact quota exceeded: maximum of 10 MiB allowed per attempt.'
+      );
     }
 
     const executionArtifacts = await tx.runbookArtifact.aggregate({
@@ -1307,7 +1350,9 @@ export async function storeAgentArtifact(agentId: string, raw: AgentArtifactInpu
       _sum: { sizeBytes: true },
     });
     if ((executionArtifacts._sum.sizeBytes ?? 0) + content.length > MAX_BYTES_PER_EXECUTION) {
-      throw new Error('Artifact quota exceeded: maximum of 25 MiB allowed per execution.');
+      throw new RunbookAgentRequestError(
+        'Artifact quota exceeded: maximum of 25 MiB allowed per execution.'
+      );
     }
 
     return tx.runbookArtifact.create({

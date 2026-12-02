@@ -1,313 +1,264 @@
-import prisma from '@/lib/prisma';
-import { DashboardVisibility } from '@prisma/client';
-import Link from 'next/link';
-import { Metadata } from 'next';
-import { getServerSession } from 'next-auth';
-import { getAuthOptions } from '@/lib/auth';
+import { Suspense } from 'react';
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { getServerSession } from 'next-auth';
+import Link from 'next/link';
+import { BarChart3, Boxes, Download } from 'lucide-react';
+import AnalyticsAsk from '@/components/analytics/AnalyticsAsk';
+import AnalyticsFilters from '@/components/analytics/AnalyticsFilters';
+import AnalyticsFreshness from '@/components/analytics/AnalyticsFreshness';
+import AnalyticsViews from '@/components/analytics/AnalyticsViews';
+import { AvailabilitySection } from '@/components/analytics/AvailabilitySection';
+import { BreakdownSection } from '@/components/analytics/BreakdownSection';
+import { KpiGridSkeleton } from '@/components/analytics/KpiCard';
+import { SectionSkeleton } from '@/components/analytics/SectionCard';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/shadcn/card';
-import { Button } from '@/components/ui/shadcn/button';
-import DetailHeroBanner from '@/components/ui/DetailHeroBanner';
-import EmptyState from '@/components/ui/EmptyState';
-import {
-  LayoutDashboard,
-  Plus,
-  Sparkles,
-  Terminal,
-  Shield,
-  Users,
-  Minus,
-  ArrowRight,
-  type LucideIcon,
-} from 'lucide-react';
-import { DASHBOARD_TEMPLATES } from '@/lib/reports/dashboard-templates';
-import { formatDateTime, getUserTimeZone } from '@/lib/timezone';
-import DashboardCard from '@/components/reports/DashboardCard';
+  FollowThroughSection,
+  KpiSection,
+  NoiseSection,
+  RespondersSection,
+  ServicesSection,
+  TimingSection,
+  TrendSection,
+} from '@/components/analytics/sections';
+import { PageHeader } from '@/components/patterns';
+import { pageHeaderActionClass } from '@/components/patterns/PageHeader';
+import { InlineNotice } from '@/components/ui/InlineNotice';
 import { requirePageAccess } from '@/lib/access/server';
-import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
+import { resolveAccessContext } from '@/lib/access-context';
+import {
+  analyticsParamsKey,
+  createAnalyticsContext,
+  parseAnalyticsParams,
+  toAnalyticsSearchParams,
+} from '@/lib/analytics';
+import { getDefaultAnalyticsViewQuery, listAnalyticsViews } from '@/lib/analytics/views';
+import { getAuthOptions } from '@/lib/auth';
+import { readableBusinessServices } from '@/lib/reports/filter-options';
 import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
-import { actorHasCapability } from '@/lib/authorization-policy';
-import { CAPABILITIES } from '@/lib/authorization';
-import { getCurrentAuthorizationActor } from '@/lib/rbac';
+import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
 import { weeklyNarrativeAction } from './helper-actions';
+import { CAPABILITIES } from '@/lib/authorization';
+import { actorHasCapability } from '@/lib/authorization-policy';
+import {
+  dashboardUserReadWhere,
+  serviceReadWhere,
+  teamReadWhere,
+} from '@/lib/authorization-filters';
+import prisma from '@/lib/prisma';
+import { getCurrentAuthorizationActor } from '@/lib/rbac';
+import { formatDateKeyInTimeZone, getUserTimeZone } from '@/lib/timezone';
+import { cn } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Reports & Dashboards | OpsKnight',
-  description: 'Customizable executive reports and operational dashboards',
+  title: 'Reports | OpsKnight',
+  description:
+    'Incident volume, response times, SLA, responder load and noise across your services.',
 };
 
-const TEMPLATE_ICONS: Record<string, LucideIcon> = {
-  'executive-summary': LayoutDashboard,
-  'sre-operations': Terminal,
-  'sla-performance': Shield,
-  'team-performance': Users,
-  minimal: Minus,
-};
+// Bounded option lists; the comboboxes search within them.
+const OPTION_LIMIT = 500;
+const PRIORITIES = ['P1', 'P2', 'P3', 'P4', 'P5'];
 
-export default async function ReportsPage() {
+export default async function ReportsOverviewPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await requirePageAccess('/reports');
-  const session = await getServerSession(await getAuthOptions());
-  if (!session?.user?.email) {
-    redirect('/login?callbackUrl=/reports');
-  }
-
-  const user = await prisma.user.findUnique({
-    where: { email: session.user.email },
-    select: {
-      id: true,
-      timeZone: true,
-      teamMemberships: { select: { teamId: true } },
-    },
-  });
-
-  if (!user) {
-    redirect('/login?callbackUrl=/reports');
-  }
-
-  const userTimeZone = getUserTimeZone(user);
-  // The weekly paragraph: behind the small-helpers switch and for people who may read intelligence.
-  const actor = await getCurrentAuthorizationActor();
-  const showNarrative =
-    (await opsHelpersOn().catch(() => false)) &&
-    actorHasCapability(actor, CAPABILITIES.INTELLIGENCE_READ);
-  // Same capability the dashboard APIs enforce: read-only roles see dashboards but cannot change them.
-  const canManage = actorHasCapability(actor, CAPABILITIES.REPORT_MANAGE);
-  const userTeamIds = user.teamMemberships.map(m => m.teamId);
-
-  // Fetch user's dashboards and shared team/public dashboards
-  const [dashboards, sharedDashboards] = await Promise.all([
-    prisma.dashboard.findMany({
-      where: { userId: user.id, isTemplate: false },
-      include: { _count: { select: { widgets: true } } },
-      orderBy: { updatedAt: 'desc' },
-    }),
-    prisma.dashboard.findMany({
-      where: {
-        userId: { not: user.id },
-        isTemplate: false,
-        OR: [
-          { visibility: DashboardVisibility.PUBLIC },
-          ...(userTeamIds.length > 0
-            ? [{ visibility: DashboardVisibility.TEAM, teamId: { in: userTeamIds } }]
-            : []),
-        ],
-      },
-      include: {
-        _count: { select: { widgets: true } },
-        user: { select: { id: true, name: true, email: true, avatarUrl: true, gender: true } },
-      },
-      orderBy: { updatedAt: 'desc' },
-    }),
+  const [actor, session, raw] = await Promise.all([
+    getCurrentAuthorizationActor(),
+    getAuthOptions().then(options => getServerSession(options)),
+    searchParams,
   ]);
+  if (Object.keys(raw ?? {}).length === 0) {
+    const defaultQuery = await getDefaultAnalyticsViewQuery(actor.id);
+    if (defaultQuery) redirect(`/reports?${defaultQuery}`);
+  }
+  const params = parseAnalyticsParams(raw);
+  const email = session?.user?.email ?? null;
+
+  const [user, accessContext, teams, services, users, views, helpersOn, businessServices] =
+    await Promise.all([
+      email ? prisma.user.findUnique({ where: { email }, select: { timeZone: true } }) : null,
+      resolveAccessContext(actor),
+      prisma.team.findMany({
+        where: teamReadWhere(actor),
+        select: { id: true, name: true },
+        orderBy: { name: 'asc' },
+        take: OPTION_LIMIT,
+      }),
+      prisma.service.findMany({
+        where: {
+          AND: [
+            serviceReadWhere(actor),
+            params.teams.length ? { teamId: { in: params.teams } } : {},
+          ],
+        },
+        select: { id: true, name: true },
+        orderBy: { name: 'asc' },
+        take: OPTION_LIMIT,
+      }),
+      prisma.user.findMany({
+        where: dashboardUserReadWhere(actor),
+        select: { id: true, name: true, email: true },
+        orderBy: { name: 'asc' },
+        take: OPTION_LIMIT,
+      }),
+      listAnalyticsViews(actor),
+      // The plain-words box sits behind the small-helpers switch (off by default).
+      opsHelpersOn().catch(() => false),
+      readableBusinessServices(actor),
+    ]);
+
+  const context = await createAnalyticsContext(actor, params, getUserTimeZone(user ?? undefined));
+  const key = analyticsParamsKey(params);
+  const exportQuery = toAnalyticsSearchParams(params).toString();
+  // The effective capabilities (custom role and grants included), as the export route checks.
+  const canExport = actorHasCapability(actor, CAPABILITIES.REPORT_EXPORT);
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
-      {/* Centralized Hero Header */}
-      <DetailHeroBanner
-        tag="Operational Analytics"
-        title="Reports & Dashboards"
-        icon={
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15 text-primary-foreground ring-1 ring-inset ring-primary-foreground/20">
-            <LayoutDashboard className="h-6 w-6" aria-hidden="true" />
-          </div>
+    <div className="space-y-4 sm:space-y-6">
+      <PageHeader
+        eyebrow="Reliability insights"
+        title="Reports"
+        description="How your services and responders are performing, and where to improve."
+        icon={BarChart3}
+        secondaryActions={
+          <Link
+            href="/reports/business-impact"
+            className={cn(
+              'inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors',
+              pageHeaderActionClass
+            )}
+          >
+            <Boxes className="h-4 w-4" aria-hidden />
+            Business impact
+          </Link>
         }
-        subtitle={
-          <p className="text-xs text-primary-foreground/85 leading-relaxed">
-            Build customizable executive dashboards, track reliability metrics, and visualize
-            operational performance widgets.
-          </p>
-        }
-        statsPlacement="bottom"
-        actions={
-          canManage ? (
-            <Button
-              asChild
-              className="gap-2 shadow-xs font-semibold bg-background text-foreground hover:bg-background/90"
+        primaryAction={
+          canExport ? (
+            <a
+              href={`/api/insights/export${exportQuery ? `?${exportQuery}` : ''}`}
+              className={cn(
+                'inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors',
+                pageHeaderActionClass
+              )}
             >
-              <Link href="/reports/executive/new">
-                <Plus className="h-4 w-4" />
-                Create Dashboard
-              </Link>
-            </Button>
+              <Download className="h-4 w-4" aria-hidden />
+              Export CSV
+            </a>
           ) : undefined
         }
-        stats={[
-          {
-            label: 'Dashboards',
-            value: dashboards.length + sharedDashboards.length,
-            icon: <LayoutDashboard className="h-3.5 w-3.5" />,
-          },
-          {
-            label: 'Templates',
-            value: DASHBOARD_TEMPLATES.length,
-            icon: <Sparkles className="h-3.5 w-3.5 text-amber-200" />,
-          },
-          {
-            label: 'Widget Types',
-            value: '30+',
-            icon: <Terminal className="h-3.5 w-3.5 text-emerald-200" />,
-          },
-          {
-            label: 'Customizations',
-            value: '∞',
-            icon: <Shield className="h-3.5 w-3.5 text-blue-200" />,
-          },
-        ]}
       />
 
-      {showNarrative && (
-        <OnDemandExplain label="Summarise this week" load={weeklyNarrativeAction} />
-      )}
-
-      {/* Templates Section */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-bold text-foreground">Dashboard Templates</h2>
-          </div>
-          <span className="text-xs text-muted-foreground">
-            {canManage ? 'Click to preview or clone' : 'Click to preview'}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-          {DASHBOARD_TEMPLATES.map(template => {
-            const Icon = TEMPLATE_ICONS[template.id] || LayoutDashboard;
-            return (
-              <Link key={template.id} href={`/reports/executive?template=${template.id}`}>
-                <Card className="h-full hover:shadow-md hover:border-primary/50 transition-all cursor-pointer group bg-card">
-                  <CardHeader className="pb-3">
-                    <div
-                      className="w-10 h-10 rounded-lg flex items-center justify-center mb-2"
-                      style={{ backgroundColor: `${template.color}20` }}
-                    >
-                      <Icon className="h-5 w-5" style={{ color: template.color }} />
-                    </div>
-                    <CardTitle className="text-sm font-bold group-hover:text-primary transition-colors">
-                      {template.name}
-                    </CardTitle>
-                    <CardDescription className="text-xs line-clamp-2">
-                      {template.description}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="pt-0">
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <span>{template.widgets.length} widgets</span>
-                      <ArrowRight className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" />
-                    </div>
-                  </CardContent>
-                </Card>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* My Dashboards Section */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-foreground">My Dashboards</h2>
-          {canManage && dashboards.length > 0 && (
-            <Link href="/reports/executive/new">
-              <Button variant="outline" size="sm" className="gap-1">
-                <Plus className="h-4 w-4" />
-                New Dashboard
-              </Button>
-            </Link>
+      {helpersOn && (
+        <div className="space-y-3">
+          <AnalyticsAsk />
+          {actorHasCapability(actor, CAPABILITIES.INTELLIGENCE_READ) && (
+            <OnDemandExplain label="Summarise this week" load={weeklyNarrativeAction} />
           )}
         </div>
-
-        {dashboards.length === 0 ? (
-          <EmptyState
-            icon={<LayoutDashboard className="h-6 w-6 text-muted-foreground/60" />}
-            title="No custom dashboards yet"
-            description={
-              canManage
-                ? 'Create your first custom operational dashboard or start from an executive template.'
-                : 'Dashboards you own appear here. Your role can view dashboards but not create them.'
-            }
-            action={
-              canManage ? (
-                <div className="flex flex-wrap items-center justify-center gap-3">
-                  <Button asChild size="sm">
-                    <Link href="/reports/executive/new">
-                      <Plus className="mr-1.5 h-4 w-4" />
-                      Create from scratch
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline" size="sm">
-                    <Link href={`/reports/executive?template=executive-summary`}>
-                      <Sparkles className="mr-1.5 h-4 w-4" />
-                      Use template
-                    </Link>
-                  </Button>
-                </div>
-              ) : undefined
-            }
-          />
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {dashboards.map(dashboard => (
-              <DashboardCard
-                key={dashboard.id}
-                id={dashboard.id}
-                name={dashboard.name}
-                description={dashboard.description}
-                widgetCount={dashboard._count.widgets}
-                isDefault={dashboard.isDefault}
-                canDelete={canManage}
-                updatedAt={formatDateTime(dashboard.updatedAt, userTimeZone, {
-                  format: 'relative',
-                })}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Team & Shared Dashboards Section */}
-      {sharedDashboards.length > 0 && (
-        <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-blue-500" />
-              <h2 className="text-lg font-bold text-foreground">Team & Shared Dashboards</h2>
-            </div>
-            <span className="text-xs text-muted-foreground">
-              Dashboards shared with your team or organization
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {sharedDashboards.map(dashboard => (
-              <DashboardCard
-                key={dashboard.id}
-                id={dashboard.id}
-                name={dashboard.name}
-                description={dashboard.description}
-                widgetCount={dashboard._count.widgets}
-                isDefault={dashboard.isDefault}
-                ownerName={dashboard.user?.name || dashboard.user?.email || 'Team member'}
-                owner={dashboard.user}
-                visibility={dashboard.visibility}
-                canDelete={false}
-                updatedAt={formatDateTime(dashboard.updatedAt, userTimeZone, {
-                  format: 'relative',
-                })}
-              />
-            ))}
-          </div>
-        </section>
       )}
+
+      <AnalyticsFilters
+        teams={teams}
+        services={services}
+        users={users.map(u => ({ id: u.id, name: u.name || u.email }))}
+        priorities={PRIORITIES}
+        businessServices={businessServices}
+        actions={
+          <AnalyticsViews
+            views={views}
+            teams={teams.filter(t => actor.teamIds.includes(t.id))}
+            canManage={actorHasCapability(actor, CAPABILITIES.REPORT_MANAGE)}
+          />
+        }
+      />
+      <Suspense key={`fresh-${key}`} fallback={<div className="h-11 sm:h-5" aria-hidden />}>
+        <AnalyticsFreshness context={context} />
+      </Suspense>
+
+      {accessContext.mode !== 'GLOBAL' && (
+        <InlineNotice tone={accessContext.mode === 'NONE' ? 'warning' : 'info'}>
+          {accessContext.mode === 'NONE'
+            ? 'Nothing is in your access scope yet. Ask an administrator to add you to a team.'
+            : `You see incidents from ${accessContext.serviceCount} service${accessContext.serviceCount === 1 ? '' : 's'} you can access, plus incidents assigned to you or that you watch.`}
+        </InlineNotice>
+      )}
+      {context.window.isClipped && (
+        <InlineNotice tone="info">
+          The range starts at{' '}
+          {formatDateKeyInTimeZone(context.window.start, context.window.timeZone)} because older
+          incident data is past the retention period.
+        </InlineNotice>
+      )}
+
+      {/* Each section streams on its own; keyed so a filter change shows fresh skeletons. */}
+      <Suspense key={`kpis-${key}`} fallback={<KpiGridSkeleton count={8} />}>
+        <KpiSection context={context} />
+      </Suspense>
+
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-12">
+        <Suspense
+          key={`trend-${key}`}
+          fallback={
+            <>
+              <SectionSkeleton title="incident volume" className="xl:col-span-12" />
+              <SectionSkeleton title="time to acknowledge" className="xl:col-span-6" />
+              <SectionSkeleton title="time to resolve" className="xl:col-span-6" />
+            </>
+          }
+        >
+          <TrendSection context={context} />
+        </Suspense>
+        <Suspense
+          key={`services-${key}`}
+          fallback={<SectionSkeleton title="services" className="xl:col-span-12" />}
+        >
+          <ServicesSection context={context} />
+        </Suspense>
+        <Suspense
+          key={`breakdown-${key}`}
+          fallback={<SectionSkeleton title="breakdown" className="xl:col-span-12" />}
+        >
+          <BreakdownSection context={context} />
+        </Suspense>
+        <Suspense
+          key={`availability-${key}`}
+          fallback={<SectionSkeleton title="availability" className="xl:col-span-12" />}
+        >
+          <AvailabilitySection context={context} />
+        </Suspense>
+        <Suspense
+          key={`responders-${key}`}
+          fallback={<SectionSkeleton title="responder load" className="xl:col-span-7" />}
+        >
+          <RespondersSection context={context} />
+        </Suspense>
+        <Suspense
+          key={`timing-${key}`}
+          fallback={<SectionSkeleton title="incident timing" className="xl:col-span-5" />}
+        >
+          <TimingSection context={context} />
+        </Suspense>
+        <Suspense
+          key={`noise-${key}`}
+          fallback={<SectionSkeleton title="noise" className="xl:col-span-7" />}
+        >
+          <NoiseSection context={context} />
+        </Suspense>
+        <Suspense
+          key={`follow-${key}`}
+          fallback={
+            <SectionSkeleton title="follow-through" height="h-40" className="xl:col-span-5" />
+          }
+        >
+          <FollowThroughSection context={context} />
+        </Suspense>
+      </div>
     </div>
   );
 }

@@ -14,6 +14,10 @@ import type { StatusAnnouncementType } from '@/lib/validation';
 import { requirePageAccess } from '@/lib/access/server';
 import { getBaseUrl } from '@/lib/env-validation';
 import { getStatusPagePublicBaseUrl } from '@/lib/status-page-url';
+import {
+  publicationBadge,
+  readStatusPagePublicationState,
+} from '@/lib/status-pages/publish-configuration';
 
 function normalizeAnnouncementType(value: string): StatusAnnouncementType {
   switch (value) {
@@ -49,7 +53,7 @@ export default async function StatusPageWorkspacePage({
   const { announce } = await searchParams;
   const draftIncidentId =
     typeof announce === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(announce) ? announce : undefined;
-  const [statusPage, allServices, liveSnapshotResult] = await Promise.all([
+  const [statusPage, allServices, liveSnapshotResult, publication] = await Promise.all([
     prisma.statusPage.findUnique({
       where: { id: pageId },
       include: {
@@ -66,16 +70,20 @@ export default async function StatusPageWorkspacePage({
           },
         },
         announcements: { orderBy: { startDate: 'desc' }, take: 20 },
-        apiTokens: { orderBy: { createdAt: 'desc' }, take: 50 },
+        // The token hash never leaves the server: this payload is sent to a client component.
+        apiTokens: { omit: { tokenHash: true }, orderBy: { createdAt: 'desc' }, take: 50 },
         _count: {
           select: {
             subscriptions: { where: { verified: true, unsubscribedAt: null } },
+            announcements: true,
+            apiTokens: { where: { revokedAt: null } },
           },
         },
       },
     }),
     prisma.service.findMany({ orderBy: { name: 'asc' } }),
     getStatusPageSnapshot(pageId).catch(() => null),
+    readStatusPagePublicationState(pageId).catch(() => null),
   ]);
   const allBusinessServices = (
     await prisma.businessService.findMany({
@@ -143,8 +151,9 @@ export default async function StatusPageWorkspacePage({
           <>
             <IntegrationStatusBadge
               onDark
-              state={statusPage.enabled ? 'connected' : 'not_connected'}
-              label={statusPage.enabled ? 'Published' : 'Draft'}
+              {...publicationBadge(
+                publication?.status ?? (statusPage.enabled ? 'PUBLISHING' : 'DISABLED')
+              )}
             />
             {statusPage.isDefault && <span className={pageHeaderBadgeClass}>Default page</span>}
             <span className={pageHeaderBadgeClass}>
@@ -178,15 +187,15 @@ export default async function StatusPageWorkspacePage({
           },
           {
             label: 'Announcements',
-            value: `${statusPage.announcements.length}`,
+            value: `${statusPage._count.announcements}`,
             icon: <Megaphone className="h-3.5 w-3.5" />,
-            subtext: 'Published notices',
+            subtext: 'All notices',
           },
           {
             label: 'API Tokens',
-            value: `${statusPage.apiTokens.length}`,
+            value: `${statusPage._count.apiTokens}`,
             icon: <Key className="h-3.5 w-3.5" />,
-            subtext: 'Configured credentials',
+            subtext: 'Active credentials',
           },
         ]}
       />

@@ -139,6 +139,12 @@ export async function POST(req: NextRequest) {
     const normalizedAffectedServiceIds = normalizeAffectedServiceIds(affectedServiceIds);
     const normalizedBusinessServiceIds = normalizeAffectedServiceIds(affectedBusinessServiceIds);
 
+    // A stale page id (the page was deleted in another tab) is a 404, not a failed insert.
+    if (
+      !(await prisma.statusPage.findUnique({ where: { id: statusPageId }, select: { id: true } }))
+    ) {
+      return jsonError('Status page not found.', 404);
+    }
     if (!(await affectedServicesBelongToPage(statusPageId, normalizedAffectedServiceIds))) {
       return jsonError('Affected services must belong to this status page.', 400);
     }

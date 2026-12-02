@@ -31,14 +31,14 @@ export const POST = defineV2Route({
       actor,
       existing.services.map(s => s.serviceId)
     );
-    const now = new Date();
     const row = await prisma.$transaction(async tx => {
       // MCP approval recheck inside the end's own transaction; a no-op for REST callers.
       await internalV2MutationGuard()?.(tx);
-      return endMaintenanceWindowNow(params.id, { id: actor.id, source: 'API' }, { tx, now });
+      // No `now`: the command reads the clock after taking the window lock.
+      return endMaintenanceWindowNow(params.id, { id: actor.id, source: 'API' }, { tx });
     });
     // Best effort: the scheduler sweep is the durable backstop if this fails.
-    await processEndedMaintenanceWindow(params.id, now).catch(error =>
+    await processEndedMaintenanceWindow(params.id).catch(error =>
       logger.warn('maintenance_window.inline_release_failed', {
         maintenanceWindowId: params.id,
         error: error instanceof Error ? error.message : String(error),

@@ -405,6 +405,16 @@ async function notifyBreachWarning(
                 webhook.channel || undefined
               ),
               secret: webhook.secret ? await decryptStoredSecret(webhook.secret) : undefined,
+              // Lets disabling, removing or retargeting the webhook revoke queued SLA deliveries.
+              lifecyclePolicy: {
+                incidentId: warning.incidentId,
+                eventType: 'sla',
+                serviceId: warning.serviceId,
+                targetKind: 'WEBHOOK_INTEGRATION',
+                targetId: webhook.id,
+                targetAddress: webhook.url,
+                targetType: webhook.type,
+              },
             },
           });
           durableIntentCount++;

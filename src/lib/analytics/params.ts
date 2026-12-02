@@ -42,6 +42,8 @@ export type AnalyticsParams = {
   compare: boolean;
   teams: string[];
   services: string[];
+  /** Business services: incidents on any of their member services (expanded per request). */
+  businessServices: string[];
   priorities: string[];
   urgency?: (typeof ANALYTICS_URGENCIES)[number];
   status?: (typeof ANALYTICS_STATUSES)[number];
@@ -127,6 +129,7 @@ export function parseAnalyticsParams(raw: RawParams): AnalyticsParams {
     compare: first(raw, 'compare') !== '0',
     teams: ids(raw, 'team'),
     services: ids(raw, 'service'),
+    businessServices: ids(raw, 'bs'),
     priorities: ids(raw, 'priority'),
     urgency: oneOf(ANALYTICS_URGENCIES, first(raw, 'urgency')),
     status: oneOf(ANALYTICS_STATUSES, first(raw, 'status')),
@@ -148,6 +151,7 @@ export function toAnalyticsSearchParams(params: AnalyticsParams): URLSearchParam
   if (!params.compare) out.set('compare', '0');
   for (const team of params.teams) out.append('team', team);
   for (const service of params.services) out.append('service', service);
+  for (const businessService of params.businessServices) out.append('bs', businessService);
   for (const priority of params.priorities) out.append('priority', priority);
   if (params.urgency) out.set('urgency', params.urgency);
   if (params.status) out.set('status', params.status);
@@ -164,6 +168,7 @@ export function hasActiveAnalyticsFilters(params: AnalyticsParams): boolean {
   return Boolean(
     params.teams.length ||
     params.services.length ||
+    params.businessServices.length ||
     params.priorities.length ||
     params.urgency ||
     params.status ||

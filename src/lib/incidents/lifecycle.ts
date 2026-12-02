@@ -351,6 +351,15 @@ function escalationDelayMinutes(incident: IncidentLifecycleSnapshot, stepIndex: 
 }
 
 /**
+ * The step a resumed run continues from. A cursor parked past the last level (the run was waiting
+ * for an acknowledgement) restarts the policy, as a finished run always has.
+ */
+function resumeStepIndex(incident: IncidentLifecycleSnapshot): number {
+  const stepIndex = incident.currentEscalationStep ?? 0;
+  return stepIndex >= (incident.service.policy?.steps.length ?? 0) ? 0 : stepIndex;
+}
+
+/**
  * The caller's resume level, unless the run moved on (another unack/ack cycle) or the policy was
  * edited or switched since it was computed.
  */
@@ -564,9 +573,9 @@ export function updateDataForCommand(
     }
 
     case 'UNACKNOWLEDGE': {
-      const resumed = validResumeStep(incident, input.resume);
-      const stepIndex = resumed ?? incident.currentEscalationStep ?? 0;
-      if (resumed !== undefined) data.currentEscalationStep = resumed;
+      const stepIndex = validResumeStep(incident, input.resume) ?? resumeStepIndex(incident);
+      if (stepIndex !== (incident.currentEscalationStep ?? 0))
+        data.currentEscalationStep = stepIndex;
       data.acknowledgedAt = null;
       data.acknowledgedById = null;
       data.acknowledgedVia = null;
@@ -594,7 +603,9 @@ export function updateDataForCommand(
       break;
 
     case 'UNSNOOZE': {
-      const stepIndex = incident.currentEscalationStep ?? 0;
+      const stepIndex = resumeStepIndex(incident);
+      if (stepIndex !== (incident.currentEscalationStep ?? 0))
+        data.currentEscalationStep = stepIndex;
       data.escalationStatus = 'ESCALATING';
       data.nextEscalationAt = atDelay(now, escalationDelayMinutes(incident, stepIndex));
       data.snoozedUntil = null;
@@ -611,6 +622,8 @@ export function updateDataForCommand(
       break;
 
     case 'UNSUPPRESS':
+      if (resumeStepIndex(incident) !== (incident.currentEscalationStep ?? 0))
+        data.currentEscalationStep = 0;
       data.escalationStatus = 'ESCALATING';
       data.nextEscalationAt = now;
       data.snoozedUntil = null;

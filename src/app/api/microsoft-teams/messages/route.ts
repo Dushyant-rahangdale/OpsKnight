@@ -1,3 +1,4 @@
+import { readJsonBodyWithLimit, RequestBodyTooLargeError } from '@/lib/request-body';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { logger } from '@/lib/logger';
@@ -179,14 +180,14 @@ async function handleTeamsBotMessage(activity: TeamsActivity, tenantId: string):
 }
 
 export async function POST(request: NextRequest) {
-  const contentLength = Number(request.headers.get('content-length') ?? '0');
-  if (Number.isFinite(contentLength) && contentLength > 64 * 1024) {
-    return NextResponse.json({ error: 'Teams activity payload is too large' }, { status: 413 });
-  }
   let body: unknown;
   try {
-    body = await request.json();
+    // Counted as the stream is read, so a missing or false Content-Length cannot get past the cap.
+    body = await readJsonBodyWithLimit(request, 64 * 1024);
   } catch (e) {
+    if (e instanceof RequestBodyTooLargeError) {
+      return NextResponse.json({ error: 'Teams activity payload is too large' }, { status: 413 });
+    }
     return jsonError(new AppError({ code: 'INVALID_JSON', cause: e as Error }));
   }
 
@@ -196,10 +197,22 @@ export async function POST(request: NextRequest) {
 
   // Verify the request is genuinely from Bot Framework / Teams via JWT.
   // Pass Activity.serviceUrl for token claim binding (prevents token replay across serviceUrl boundaries).
-  const verifiedIdentity = await assertMicrosoftTeamsActivityAuth(request, {
-    expectedServiceUrl: activityServiceUrl,
-    expectedChannelId: activity.channelId ?? null,
-  });
+  let verifiedIdentity: Awaited<ReturnType<typeof assertMicrosoftTeamsActivityAuth>>;
+  try {
+    verifiedIdentity = await assertMicrosoftTeamsActivityAuth(request, {
+      expectedServiceUrl: activityServiceUrl,
+      expectedChannelId: activity.channelId ?? null,
+    });
+  } catch (error) {
+    // No cached Bot Framework keys and the key endpoint is unreachable: ask Teams to retry later.
+    logger.warn('[MicrosoftTeams] Could not verify Teams activity', {
+      error: error instanceof Error ? error.message.slice(0, 200) : String(error).slice(0, 200),
+    });
+    return NextResponse.json(
+      { error: 'Teams activity verification is temporarily unavailable' },
+      { status: 503, headers: { 'Retry-After': '30' } }
+    );
+  }
   if (!verifiedIdentity) {
     // In production without a valid Bearer token, reject with 401.
     // In non-production, allow through only if test header is set (handled inside assertMicrosoftTeamsActivityAuth).

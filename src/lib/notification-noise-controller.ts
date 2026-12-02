@@ -8,7 +8,7 @@ export const BUNDLE_WINDOW_MS = 5 * 60_000;
 
 export type NoiseDecision =
   | { action: 'DELIVER' }
-  | { action: 'GROUP'; groupKey: string }
+  | { action: 'GROUP' }
   | { action: 'DEFER'; until: Date }
   /** Held until the window closes, then sent once on behalf of every page suppressed behind it. */
   | { action: 'BUNDLE'; until: Date }
@@ -104,21 +104,18 @@ export function decideNotificationNoise(
   now: Date = new Date()
 ): NoiseDecision {
   if (input.rollUpParentId) {
-    const groupKey = [input.recipientId, input.sourceType, input.sourceId, input.eventType].join(
-      ':'
-    );
     return relatedCount > 0
       ? { action: 'SUPPRESS', reason: `Rolled up under parent incident ${input.rollUpParentId}` }
-      : { action: 'GROUP', groupKey };
+      : { action: 'GROUP' };
   }
   if (input.trafficClass === 'CRITICAL' || input.trafficClass === 'TRANSACTIONAL') {
     return { action: 'DELIVER' };
   }
-  const groupKey = [input.recipientId, input.sourceType, input.sourceId, input.eventType].join(':');
+  // No internal ids in the reason: it is stored on the notification row and shown in logs.
   if (relatedCount > 15) {
-    return { action: 'SUPPRESS', reason: `Grouped under ${groupKey}` };
+    return { action: 'SUPPRESS', reason: 'Grouped with related notifications' };
   }
-  if (relatedCount === 15) return { action: 'GROUP', groupKey };
+  if (relatedCount === 15) return { action: 'GROUP' };
   if (relatedCount >= 5) return { action: 'DEFER', until: new Date(now.getTime() + 60_000) };
   return { action: 'DELIVER' };
 }
@@ -153,6 +150,8 @@ export async function countRelatedNotifications(
       sourceId: input.sourceId,
       eventType: input.eventType,
       createdAt: { gte: new Date(now.getTime() - 60_000) },
+      // Suppressed rows must not count, or a sustained storm stays suppressed with no digest.
+      status: { not: 'SKIPPED' },
     },
   });
 }
@@ -192,6 +191,7 @@ export async function countRelatedNotificationGroups(
   const rows = await store.notification.findMany({
     where: {
       createdAt: { gte: new Date(now.getTime() - 60_000) },
+      status: { not: 'SKIPPED' },
       OR: [...groupedBySource.values()].map(group => ({
         sourceType: group.sourceType,
         sourceId: group.sourceId,

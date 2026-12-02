@@ -101,7 +101,7 @@ describe('createScheduleOverride', () => {
     const url = `/api/v2/schedules/${schedule.id}/overrides`;
     const body = { userId: user.id, ...window };
     const audits = () =>
-      db.auditLog.count({ where: { action: 'schedule_override.created', entityId: schedule.id } });
+      db.auditLog.count({ where: { action: 'schedule.override.created', entityId: schedule.id } });
     const overrides = () => db.onCallOverride.count({ where: { scheduleId: schedule.id } });
     return { token, schedule, url, body, audits, overrides };
   }

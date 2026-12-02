@@ -1,6 +1,6 @@
 import { render, fireEvent } from '@testing-library/react';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
 vi.mock('next/navigation', () => ({
@@ -110,5 +110,33 @@ describe('PullToRefresh', () => {
 
     expect(await findByText(/server is busy refreshing/i)).toBeTruthy();
     expect(refreshMock).not.toHaveBeenCalled();
+  });
+
+  it('clears a refresh error when the user navigates to another page', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+      json: async () => ({ error: 'REFRESH_BUSY' }),
+    }) as unknown as typeof fetch;
+    const { container, findByText, queryByText, rerender } = render(
+      <PullToRefresh>
+        <div>Test Content</div>
+      </PullToRefresh>
+    );
+    const ptrDiv = container.firstChild as HTMLElement;
+    ptrDiv.closest = vi.fn().mockReturnValue({ scrollTop: 0 });
+    fireEvent.touchStart(ptrDiv, { targetTouches: [{ clientY: 100 }] });
+    fireEvent.touchMove(ptrDiv, { targetTouches: [{ clientY: 300 }] });
+    fireEvent.touchEnd(ptrDiv);
+    expect(await findByText(/server is busy refreshing/i)).toBeTruthy();
+
+    vi.mocked(usePathname).mockReturnValue('/m/incidents');
+    rerender(
+      <PullToRefresh>
+        <div>Test Content</div>
+      </PullToRefresh>
+    );
+    expect(queryByText(/server is busy refreshing/i)).toBeNull();
+    vi.mocked(usePathname).mockReturnValue('/m');
   });
 });

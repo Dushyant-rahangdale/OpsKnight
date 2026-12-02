@@ -58,10 +58,24 @@ if [ ${#SERVICES[@]} -eq 0 ]; then
 fi
 
 echo "🔄 Initiating rolling rollback on services..."
+FAILED=()
 for svc in "${SERVICES[@]}"; do
+  # Only a service without a previous spec is skippable; any other rollback error is a failure.
+  if [ -z "$(docker service inspect --format '{{if .PreviousSpec}}yes{{end}}' "${svc}")" ]; then
+    echo "  [WARN] Service ${svc} has no prior version to roll back to."
+    continue
+  fi
   echo "  Rolling back service: ${svc}..."
-  docker service rollback "${svc}" || echo "  [WARN] Service ${svc} has no prior version to roll back to."
+  if ! docker service rollback "${svc}"; then
+    echo "  ❌ [ERROR] Rollback of ${svc} failed."
+    FAILED+=("${svc}")
+  fi
 done
+
+if [ ${#FAILED[@]} -gt 0 ]; then
+  echo "❌ [ERROR] Rollback failed for: ${FAILED[*]}. Inspect with: docker service ps <service>"
+  exit 1
+fi
 
 echo ""
 echo "⏳ Waiting 15s for rolling rollback convergence..."

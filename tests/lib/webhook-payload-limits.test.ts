@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatGoogleChatPayload,
+  formatMicrosoftTeamsPayload,
   formatSlackPayload,
   formatTelegramPayload,
   generateIncidentWebhookPayload,
@@ -30,5 +32,27 @@ describe('webhook payload provider limits', () => {
 
   it('labels SLA breaches distinctly from new incidents', () => {
     expect(generateIncidentWebhookPayload(incident, 'breached').event.type).toBe('breached');
+  });
+
+  it("stamps the Teams card in UTC for Teams to render in each viewer's zone", () => {
+    const json = JSON.stringify(
+      formatMicrosoftTeamsPayload(incident, 'triggered', 'https://ops.example.com')
+    );
+    expect(json).toMatch(/Updated: \{\{DATE\(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z, SHORT\)\}\}/);
+  });
+
+  it('escapes mentions and markup from incident text in Slack and Google Chat', () => {
+    const hostile = { ...incident, title: '<i>x</i>', description: 'ping <!channel> & <b>' };
+    const slack = JSON.stringify(
+      formatSlackPayload(hostile, 'triggered', 'https://ops.example.com')
+    );
+    expect(slack).not.toContain('<!channel>');
+    expect(slack).toContain('&lt;!channel&gt; &amp; &lt;b&gt;');
+
+    const chat = JSON.stringify(
+      formatGoogleChatPayload(hostile, 'triggered', 'https://ops.example.com')
+    );
+    expect(chat).not.toContain('<i>x</i>');
+    expect(chat).toContain('&lt;b&gt;');
   });
 });

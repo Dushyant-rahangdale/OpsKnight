@@ -523,6 +523,72 @@ describe('Control Plane Email Provider Failover', () => {
       // Clean up circuit breaker
       resendBreaker.reset();
     });
+
+    it('does not spend attempt budget on a provider skipped by its open circuit', async () => {
+      const resendBreaker = CircuitBreakers.email('resend');
+      for (let i = 0; i < 6; i++) {
+        await resendBreaker
+          .execute(async () => {
+            throw new Error('connect ECONNREFUSED 127.0.0.1:443');
+          })
+          .catch(() => undefined);
+      }
+      const payload = {
+        kind: 'EMAIL' as const,
+        to: 'user@example.com',
+        subject: 'Budget',
+        html: '<p>Budget</p>',
+        emailRoute: ['resend', 'ses', 'smtp'],
+      };
+      vi.mocked(prisma.notification.findUnique).mockResolvedValue({
+        id: 'notif-circuit-budget',
+        status: 'PENDING',
+        category: 'INCIDENT',
+        trafficClass: 'CRITICAL',
+        attempts: 0,
+        maxAttempts: 2,
+        scheduledAt: new Date(Date.now() - 1000),
+        nextAttemptAt: new Date(Date.now() - 1000),
+        expiresAt: new Date(Date.now() + 60000),
+        createdAt: new Date(),
+        payloadEncrypted: `encrypted:${JSON.stringify(payload)}`,
+        sourceType: 'incident',
+        sourceId: 'inc-1',
+        recipientId: 'user-1',
+        templateKey: 'incident-alert',
+        claimToken: null,
+        fanoutId: null,
+      } as never);
+      vi.mocked(notificationProviders.getAllConfiguredEmailProviders).mockResolvedValue([
+        { provider: 'resend', enabled: true, apiKey: 're_key', fromEmail: 'ops@example.com' },
+        {
+          provider: 'ses',
+          enabled: true,
+          apiKey: 'ses_key',
+          host: 'us-east-1',
+          fromEmail: 'ops@example.com',
+        },
+        {
+          provider: 'smtp',
+          enabled: true,
+          host: 'smtp.example.com',
+          port: 587,
+          user: 'u',
+          password: 'p',
+          fromEmail: 'ops@example.com',
+        },
+      ]);
+      mocks.sendEmail
+        .mockResolvedValueOnce({ success: false, statusCode: 429, error: 'SES rate limited' })
+        .mockResolvedValueOnce({ success: true, providerMessageId: 'smtp-after-ses' });
+
+      const result = await deliverCentralNotification('notif-circuit-budget');
+
+      // Only SES counted against the budget of 2, so SMTP still gets its turn.
+      expect(result.success).toBe(true);
+      expect(mocks.sendEmail).toHaveBeenCalledTimes(2);
+      resendBreaker.reset();
+    });
   });
 
   describe('Fallback attempts appear in durable history', () => {

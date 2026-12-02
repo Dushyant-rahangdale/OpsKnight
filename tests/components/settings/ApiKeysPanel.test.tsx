@@ -179,7 +179,7 @@ describe('ApiKeysPanel Component', () => {
 
 
   it('uses the standard confirmation dialog and revokes the selected key', async () => {
-    vi.mocked(revokeApiKey).mockResolvedValue(undefined);
+    vi.mocked(revokeApiKey).mockResolvedValue({});
 
     render(<ApiKeysPanel keys={mockKeys} canCreateWriteKeys={true} />);
 

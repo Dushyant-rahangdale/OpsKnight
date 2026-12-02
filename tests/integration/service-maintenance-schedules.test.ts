@@ -62,7 +62,9 @@ describeIfRealDB('recurring maintenance schedules', { timeout: 120000 }, () => {
 
   it('creates the next two occurrences at once; the scheduler fills 14 days idempotently', async () => {
     const service = await createTestService('Sched Idempotent');
+    // Midday UTC, so the 03:00-05:00 window is never in progress (that case holds the remainder instead).
     const now = new Date();
+    now.setUTCHours(12, 0, 0, 0);
     const schedule = await createMaintenanceSchedule(
       {
         title: 'Weekly patching',
@@ -364,5 +366,29 @@ describeIfRealDB('recurring maintenance schedules', { timeout: 120000 }, () => {
       )
     ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
     expect(await testPrisma.maintenanceSchedule.count()).toBe(0);
+  });
+
+  it('holds the rest of an occurrence already in progress when the schedule is created', async () => {
+    const service = await createTestService('Sched In Progress');
+    const now = new Date();
+    const start = new Date(Math.floor((now.getTime() - 30 * MINUTE) / MINUTE) * MINUTE);
+    const schedule = await createMaintenanceSchedule(
+      {
+        title: 'Nightly reindex',
+        serviceIds: [service.id],
+        frequency: 'DAILY',
+        timeZone: 'UTC',
+        startTime: hhmm(start),
+        durationMinutes: 120,
+        startsOn: dateKey(new Date(start.getTime() - DAY)),
+      },
+      actor,
+      { now }
+    );
+
+    const rows = await occurrences(schedule.id);
+    const active = rows.filter(w => w.startsAt <= now && w.endsAt > now);
+    expect(active).toHaveLength(1);
+    expect(active[0].endsAt.getTime()).toBe(start.getTime() + 120 * MINUTE);
   });
 });

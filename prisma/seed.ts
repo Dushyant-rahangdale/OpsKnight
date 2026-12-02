@@ -887,7 +887,8 @@ async function clearDatabase() {
     prisma.statusPageService.deleteMany(),
     prisma.statusPage.deleteMany(),
     prisma.serviceObjectiveSnapshot.deleteMany(),
-    prisma.serviceObjective.deleteMany(),
+    // Revisions are immutable: a DELETE trigger raises, and TRUNCATE does not fire it.
+    prisma.$executeRaw`TRUNCATE TABLE "ServiceObjective" CASCADE`,
     prisma.sLASnapshot.deleteMany(),
     prisma.sLADefinition.deleteMany(),
     prisma.sLAPerformanceLog.deleteMany(),

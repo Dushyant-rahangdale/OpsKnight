@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { formatToE164 } from '@/lib/sms';
 import { buildIncidentVoiceMessage } from './message';
 import { sendVoiceCall } from './twilio';
 import type { VoiceCallResult } from './types';
@@ -18,6 +19,11 @@ export async function sendIncidentVoice(
   if (!user?.phoneNumber) {
     return { success: false, retryable: false, error: 'User has no phone number' };
   }
+  // Same normalisation as SMS, so '+1 555-123-4567' dials instead of failing at Twilio.
+  const to = formatToE164(user.phoneNumber);
+  if (!to) {
+    return { success: false, retryable: false, error: 'User phone number is not valid E.164' };
+  }
   // Load config once and pass it through to sendVoiceCall to avoid TOCTOU.
   const config = await import('@/lib/notification-providers').then(module =>
     module.getVoiceConfig()
@@ -31,7 +37,7 @@ export async function sendIncidentVoice(
   }
   return sendVoiceCall(
     {
-      to: user.phoneNumber,
+      to,
       from: config.fromNumber,
       message: buildIncidentVoiceMessage(durableMessage),
       notificationId,

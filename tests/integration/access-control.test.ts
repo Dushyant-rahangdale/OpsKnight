@@ -6,7 +6,11 @@ import { createTestUser, resetDatabase, testPrisma as db } from '../helpers/test
 import { resolveUserActor } from '@/lib/authorization-actors';
 import { AUTHORIZATION_ACTIONS, authorize } from '@/lib/authorization-policy';
 import { CAPABILITIES } from '@/lib/authorization';
-import { createAccessRequest, decideAccessRequest } from '@/lib/access/requests';
+import {
+  createAccessRequest,
+  decideAccessRequest,
+  listDecidableAccessRequests,
+} from '@/lib/access/requests';
 import {
   activateBreakGlass,
   processEndedAccessGrants,
@@ -142,6 +146,13 @@ describe('time-bound team access through a request', () => {
       reason: 'Taking over ownership of infra',
       durationMinutes: null,
     });
+    // Only the owner, who can decide it, sees the ownership request in their inbox.
+    expect(
+      (await listDecidableAccessRequests(approver(teamAdmin.id, false))).map(r => r.id)
+    ).toEqual([]);
+    expect((await listDecidableAccessRequests(approver(owner.id, false))).map(r => r.id)).toEqual([
+      request.id,
+    ]);
     await expect(
       decideAccessRequest(approver(member.id, false), request.id, { approve: true })
     ).rejects.toMatchObject({
@@ -289,6 +300,57 @@ describe('organization role requests', () => {
     });
   });
 
+  it('lets only one of two concurrent revokes record who ended the grant', async () => {
+    const user = await createTestUser({ role: 'USER' });
+    const [first, second] = [
+      await createTestUser({ role: 'ADMIN' }),
+      await createTestUser({ role: 'ADMIN' }),
+    ];
+    const grant = await db.accessGrant.create({
+      data: {
+        userId: user.id,
+        source: 'ADMIN',
+        role: 'RESPONDER',
+        reason: 'On-call cover',
+        expiresAt: new Date(Date.now() + 3600_000),
+      },
+    });
+    const results = await Promise.allSettled(
+      [first, second].map(admin =>
+        revokeAccessGrant({
+          grantId: grant.id,
+          actorId: admin.id,
+          reason: `by ${admin.id}`,
+          isAdmin: true,
+        })
+      )
+    );
+
+    expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+    const ended = await db.accessGrant.findUniqueOrThrow({ where: { id: grant.id } });
+    expect(ended.revokeReason).toBe(`by ${ended.revokedById}`);
+    expect(
+      await db.auditLog.count({ where: { action: 'access.grant.revoked', entityId: grant.id } })
+    ).toBe(1);
+  });
+
+  it('ends every expired grant in one sweep, even past the first page of 200', async () => {
+    const user = await createTestUser({ role: 'USER' });
+    const past = Date.now() - 3600_000;
+    await db.accessGrant.createMany({
+      data: Array.from({ length: 201 }, (_, i) => ({
+        userId: user.id,
+        source: 'ADMIN' as const,
+        role: 'RESPONDER' as const,
+        reason: 'Cover',
+        expiresAt: new Date(past + i),
+      })),
+    });
+
+    expect(await processEndedAccessGrants()).toEqual({ processed: 201, failed: 0 });
+    expect(await db.accessGrant.count({ where: { endProcessedAt: null } })).toBe(0);
+  });
+
   it('refuses role requests for identity-provider managed roles', async () => {
     const user = await createTestUser({ roleSource: 'OIDC' });
     await expect(
@@ -323,6 +385,15 @@ describe('organization role requests', () => {
 });
 
 describe('break-glass access', () => {
+  it('never grants less than the documented 15-minute minimum', async () => {
+    const user = await createTestUser();
+    const before = Date.now();
+    await activateBreakGlass({ userId: user.id, reason: 'Checkout is down right now', minutes: 5 });
+
+    const grant = await db.accessGrant.findFirstOrThrow({ where: { userId: user.id } });
+    expect(grant.expiresAt.getTime() - before).toBeGreaterThanOrEqual(15 * 60_000);
+  });
+
   it('elevates for one incident, alerts admins, and is rate limited', async () => {
     const admin = await createTestUser({ role: 'ADMIN' });
     const user = await createTestUser();

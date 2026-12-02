@@ -50,7 +50,11 @@ describe('two status pages', () => {
     const first = await createStatusPage({ name: 'Community', slug: 'community' });
     const second = await createStatusPage({ name: 'Partners', slug: 'partners' });
     await db.statusPage.update({ where: { id: second.id }, data: { enabled: true } });
-    await deleteStatusPage(first.id);
+    const admin = await db.user.create({ data: { name: 'Admin', email: 'admin@example.com' } });
+    await deleteStatusPage(first.id, undefined, admin);
+    expect(
+      await db.auditLog.findFirst({ where: { action: 'STATUS_PAGE_DELETED', entityId: first.id } })
+    ).toMatchObject({ actorId: admin.id });
     const left = await db.statusPage.findMany();
     expect(left).toHaveLength(1);
     expect(left[0]).toMatchObject({ id: second.id, isDefault: true });

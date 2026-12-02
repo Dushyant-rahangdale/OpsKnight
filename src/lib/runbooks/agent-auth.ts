@@ -8,7 +8,7 @@ import {
   type RunbookCommandClient,
 } from './command-context';
 import { getExecutionSigningKey } from './execution-signing';
-import { RunbookAgentNotFoundError, RunbookAgentRevokedError } from './errors';
+import { RunbookAgentAuthenticationError, RunbookAgentRequestError } from './errors';
 
 import { AGENT_SIGNATURE_WINDOW_MS as SIGNATURE_WINDOW_MS } from './agent-request-window';
 
@@ -112,7 +112,7 @@ export async function consumeEnrollmentToken(input: {
     }
     publicKey = parsedKey.export({ type: 'spki', format: 'pem' }).toString();
   } catch {
-    throw new Error('A PEM public signing key is required.');
+    throw new RunbookAgentRequestError('A PEM public signing key is required.');
   }
   const tokenHash = sha256(input.token);
   return prisma.$transaction(async tx => {
@@ -123,7 +123,10 @@ export async function consumeEnrollmentToken(input: {
         enrollmentExpiresAt: { gt: new Date() },
       },
     });
-    if (!candidate) throw new Error('Enrollment token is invalid, expired, or already consumed.');
+    if (!candidate)
+      throw new RunbookAgentAuthenticationError(
+        'Enrollment token is invalid, expired, or already consumed.'
+      );
     const updated = await tx.runbookAgent.updateMany({
       where: { id: candidate.id, enrollmentTokenHash: tokenHash, status: 'ENROLLING' },
       data: {
@@ -138,7 +141,8 @@ export async function consumeEnrollmentToken(input: {
         platform: input.platform,
       },
     });
-    if (updated.count !== 1) throw new Error('Enrollment token has already been consumed.');
+    if (updated.count !== 1)
+      throw new RunbookAgentAuthenticationError('Enrollment token has already been consumed.');
     return tx.runbookAgent.findUniqueOrThrow({
       where: { id: candidate.id },
       select: { id: true, name: true, status: true },
@@ -156,19 +160,23 @@ export async function preauthenticateAgentRequest(request: Request) {
   const nonce = request.headers.get('x-opsknight-nonce') ?? '';
   const signature = request.headers.get('x-opsknight-signature') ?? '';
   if (!agentId || !timestamp || !nonce || !signature || nonce.length > 200) {
-    throw new Error('Missing agent authentication headers.');
+    throw new RunbookAgentAuthenticationError('Missing agent authentication headers.');
   }
   const timestampMs = Date.parse(timestamp);
   if (!Number.isFinite(timestampMs) || Math.abs(Date.now() - timestampMs) > SIGNATURE_WINDOW_MS) {
-    throw new Error('Agent request timestamp is outside the allowed window.');
+    throw new RunbookAgentAuthenticationError(
+      'Agent request timestamp is outside the allowed window.'
+    );
   }
   const agent = await prisma.runbookAgent.findUnique({
     where: { id: agentId },
     select: { id: true, status: true, publicKey: true },
   });
-  if (!agent) throw new RunbookAgentNotFoundError(agentId);
-  if (agent.status === 'REVOKED') throw new RunbookAgentRevokedError(agentId);
-  if (!agent.publicKey) throw new Error('Agent has not completed enrollment.');
+  // Unknown, revoked and unenrolled identities get the same answer before the signature check,
+  // so an unsigned caller cannot tell which agent IDs exist. The agent treats 401 and 403 alike.
+  if (!agent || agent.status === 'REVOKED' || !agent.publicKey) {
+    throw new RunbookAgentAuthenticationError('Agent authentication failed.');
+  }
   return { agent: { ...agent, publicKey: agent.publicKey }, timestamp, nonce, signature };
 }
 
@@ -191,12 +199,12 @@ export async function verifyAgentRequestSignature(
     agent.publicKey,
     Buffer.from(signature, 'base64')
   );
-  if (!valid) throw new Error('Agent request signature is invalid.');
+  if (!valid) throw new RunbookAgentAuthenticationError('Agent request signature is invalid.');
   await prisma.runbookAgentRequestNonce
     .create({ data: { agentId: agent.id, nonceHash: sha256(nonce) } })
     .catch(error => {
       if ((error as { code?: string }).code === 'P2002') {
-        throw new Error('Agent request replay detected.');
+        throw new RunbookAgentAuthenticationError('Agent request replay detected.');
       }
       throw error;
     });

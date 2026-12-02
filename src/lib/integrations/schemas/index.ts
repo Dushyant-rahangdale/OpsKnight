@@ -142,8 +142,20 @@ export const DatadogSingleEventSchema = z.object({
   title: z.string().optional(),
   text: z.string().optional(),
   alert_type: z.enum(['error', 'warning', 'info', 'success']).optional(),
-  date_happened: z.number().optional(),
-  tags: z.array(z.string()).optional(),
+  // Custom webhook templates often quote $DATE and $TAGS, sending a numeric string and "a:b,c:d".
+  date_happened: z.coerce.number().finite().optional(),
+  tags: z
+    .preprocess(
+      value =>
+        typeof value === 'string'
+          ? value
+              .split(',')
+              .map(tag => tag.trim())
+              .filter(Boolean)
+          : value,
+      z.array(z.string())
+    )
+    .optional(),
   host: z.string().optional(),
   aggregation_key: z.string().optional(),
   source_type_name: z.string().optional(),
@@ -914,16 +926,16 @@ export const IcingaPayloadSchema = z
     hostName: z.string().optional(),
     host: z.string().optional(),
     host_display_name: z.string().optional(),
-    host_state: z.string().optional(),
-    hostState: z.string().optional(),
+    host_state: z.union([z.string(), z.number()]).optional(),
+    hostState: z.union([z.string(), z.number()]).optional(),
     host_output: z.string().optional(),
     hostOutput: z.string().optional(),
     service_name: z.string().optional(),
     serviceName: z.string().optional(),
     service: z.string().optional(),
     service_display_name: z.string().optional(),
-    service_state: z.string().optional(),
-    serviceState: z.string().optional(),
+    service_state: z.union([z.string(), z.number()]).optional(),
+    serviceState: z.union([z.string(), z.number()]).optional(),
     service_output: z.string().optional(),
     serviceOutput: z.string().optional(),
     output: z.string().optional(),
@@ -951,8 +963,8 @@ export const ZabbixPayloadSchema = z
     eventStatus: z.string().optional(),
     event_value: z.union([z.string(), z.number()]).optional(),
     eventValue: z.union([z.string(), z.number()]).optional(),
-    event_severity: z.string().optional(),
-    eventSeverity: z.string().optional(),
+    event_severity: z.union([z.string(), z.number()]).optional(),
+    eventSeverity: z.union([z.string(), z.number()]).optional(),
     event_source: z.union([z.string(), z.number()]).optional(),
     event_object: z.union([z.string(), z.number()]).optional(),
     event_date: z.string().optional(),

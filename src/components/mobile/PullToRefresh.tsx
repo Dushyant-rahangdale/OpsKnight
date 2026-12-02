@@ -19,6 +19,12 @@ export default function PullToRefresh({ children }: { children: ReactNode }) {
   const [pullChange, setPullChange] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
+  // A refresh error belongs to the page it happened on; drop it when the user navigates.
+  const [errorPathname, setErrorPathname] = useState(pathname);
+  if (errorPathname !== pathname) {
+    setErrorPathname(pathname);
+    setRefreshError(null);
+  }
   const containerRef = useRef<HTMLDivElement>(null);
   const startXRef = useRef<number | null>(null);
   const startYRef = useRef<number | null>(null);

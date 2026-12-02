@@ -793,6 +793,17 @@ async function runOnce() {
       logger.warn('[Cron] Weekly analytics digests failed', { error });
     }
 
+    // Scheduled dashboard reports: each run claimed once across replicas; idempotent per run.
+    try {
+      const { runDueSchedules } = await import('./reports/schedules');
+      const schedules = await runDueSchedules(new Date());
+      if (schedules.ran > 0 || schedules.failed > 0) {
+        logger.info('[Cron] Scheduled dashboard reports processed', schedules);
+      }
+    } catch (error) {
+      logger.warn('[Cron] Scheduled dashboard reports failed', { error });
+    }
+
     // Monthly business service reviews: off unless an admin enabled them; idempotent per period.
     try {
       const { runScheduledServiceReviews } = await import('./business-services/reviews/run');

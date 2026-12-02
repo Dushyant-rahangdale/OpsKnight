@@ -69,7 +69,7 @@ export const POST = defineV2Route({
         userId: actor.id,
         teamId,
         templateId: source.templateId ?? (source.isTemplate ? source.id : null),
-        layout: (source.layout ?? { columns: 4, rowHeight: 120 }) as Prisma.InputJsonValue,
+        layout: (source.layout ?? { columns: 12, rowHeight: 80 }) as Prisma.InputJsonValue,
         config: source.config ?? undefined,
         widgets: { create: widgets.map(dashboardWidgetCreate) },
       },

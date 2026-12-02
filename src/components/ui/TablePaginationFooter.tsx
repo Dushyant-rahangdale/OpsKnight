@@ -9,6 +9,8 @@ export type TablePaginationFooterProps = {
   page: number;
   pageSize: number;
   totalCount: number;
+  /** More rows exist beyond `totalCount` (only part of the result is loaded): shows "N+". */
+  totalIsLowerBound?: boolean;
   prevHref?: string;
   nextHref?: string;
   pageHref?: (page: number) => string;
@@ -20,6 +22,7 @@ export default function TablePaginationFooter({
   page,
   pageSize,
   totalCount,
+  totalIsLowerBound = false,
   prevHref,
   nextHref,
   pageHref,
@@ -47,7 +50,11 @@ export default function TablePaginationFooter({
       <div>
         Showing <span className="font-semibold text-foreground">{startItem}</span> to{' '}
         <span className="font-semibold text-foreground">{endItem}</span> of{' '}
-        <span className="font-semibold text-foreground">{totalCount}</span> entries
+        <span className="font-semibold text-foreground">
+          {totalCount}
+          {totalIsLowerBound ? '+' : ''}
+        </span>{' '}
+        entries
       </div>
 
       <div className="flex items-center gap-1.5">

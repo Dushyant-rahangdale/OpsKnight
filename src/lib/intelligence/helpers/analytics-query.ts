@@ -137,5 +137,5 @@ export function toAnalyticsFilters(
 export function analyticsHref(filters: AnalyticsFilterParams): string {
   const params = new URLSearchParams(filters as Record<string, string>);
   const query = params.toString();
-  return query ? `/insights?${query}` : '/insights';
+  return query ? `/reports?${query}` : '/reports';
 }

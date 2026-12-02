@@ -16,7 +16,12 @@ export async function checkIngestionQuota(
   windowMs: number,
   client: Prisma.TransactionClient = prisma
 ) {
-  if (ingestionConfig().mode === 'sync') return checkRateLimit(key, legacyLimit, windowMs);
+  if (ingestionConfig().mode === 'sync') {
+    const result = await checkRateLimit(key, legacyLimit, windowMs);
+    // A store outage is a retryable 503, not throttling (429), same as the async quota path.
+    if (result.unavailable) throw new IngestionUnavailableError('Ingestion rate limit unavailable');
+    return result;
+  }
   // Transaction clients must retain their caller's transaction boundary. Only
   // ordinary independent requests can share a durable quota decision.
   if (client === prisma) return batchQuotaDecision(key, keys => decideQuota(keys, client));

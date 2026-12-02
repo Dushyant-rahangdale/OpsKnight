@@ -22,11 +22,12 @@ export const POST = defineV2Route({
     assertGlobalReportAccess(actor);
     const db = tx ?? prisma;
     const active: Prisma.ReportExportWhereInput = { job: { status: { in: ['PENDING', 'PROCESSING'] } } };
-    const [credentialCount, globalCount] = await Promise.all([
-      db.reportExport.count({ where: { ...active, apiKeyId: apiKey.id } }),
+    // Counted per user, not per key, so one person with several keys cannot fill the global cap.
+    const [userCount, globalCount] = await Promise.all([
+      db.reportExport.count({ where: { ...active, userId: actor.id } }),
       db.reportExport.count({ where: active }),
     ]);
-    if (credentialCount >= 2 || globalCount >= 4) {
+    if (userCount >= 2 || globalCount >= 4) {
       throw new AppError({ code: 'RATE_LIMIT_EXCEEDED', userMessage: 'Too many report exports are in progress.' });
     }
     const job = await db.backgroundJob.create({

@@ -160,7 +160,7 @@ export const PATCH = withV2Observability(async function PATCH(
       if (hasConfigChanges) {
         const configured = await applyStatusPageConfigurationChange({
           pageId: id,
-          actor: { id: actor.id, name: apiKey.name },
+          actor: { id: actor.id, name: apiKey.name, apiClientId: apiKey.id },
           patch: {
             ...(validated.name !== undefined ? { name: validated.name } : {}),
             ...(validated.slug !== undefined ? { slug: validated.slug } : {}),

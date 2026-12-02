@@ -162,29 +162,40 @@ async function handlePost(request: Request, browserOrigin: string | null) {
     if (reused) {
       const grantId = reused;
       logger.warn('mcp.token.refresh_reuse_revoked', { grantId });
-      await prisma.$transaction(async tx => {
-        // The revoked grant names whose session ended and which assistant it belonged to.
-        const grant = await tx.mcpGrant.update({
-          where: { id: grantId },
-          data: { revokedAt: new Date() },
-          select: { userId: true, clientId: true, client: { select: { name: true } } },
-        });
-        await logAudit(
-          {
-            source: 'AUTH',
-            action: 'mcp.grant.reuse_detected',
-            entityType: 'SYSTEM_CONFIG',
-            entityId: grantId,
-            actorId: grant.userId,
-            details: {
-              clientId: grant.clientId,
-              clientName: grant.client.name,
-              reason: 'refresh_token_reuse',
+      const revoke = () =>
+        prisma.$transaction(async tx => {
+          // The revoked grant names whose session ended and which assistant it belonged to.
+          const grant = await tx.mcpGrant.update({
+            where: { id: grantId },
+            data: { revokedAt: new Date() },
+            select: { userId: true, clientId: true, client: { select: { name: true } } },
+          });
+          await logAudit(
+            {
+              source: 'AUTH',
+              action: 'mcp.grant.reuse_detected',
+              entityType: 'SYSTEM_CONFIG',
+              entityId: grantId,
+              actorId: grant.userId,
+              details: {
+                clientId: grant.clientId,
+                clientName: grant.client.name,
+                reason: 'refresh_token_reuse',
+              },
             },
-          },
-          tx
-        );
-      });
+            tx
+          );
+        });
+      // Revocation must not fail open on one database blip: the successor token would stay live.
+      try {
+        await revoke();
+      } catch (revokeError) {
+        logger.error('mcp.token.reuse_revoke_retry', {
+          grantId,
+          error: revokeError instanceof Error ? revokeError.message : String(revokeError),
+        });
+        await revoke();
+      }
     }
     return tokenErrorResponse(error);
   } finally {

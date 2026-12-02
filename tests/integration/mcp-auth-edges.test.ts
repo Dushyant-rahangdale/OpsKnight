@@ -373,6 +373,15 @@ describe('D2: step-up consent', () => {
     }
   });
 
+  it('does not charge quota for a step-up challenge, so a looping client is not rate limited', async () => {
+    await enableStepUp();
+    await db.mcpPolicy.update({ where: { id: 'default' }, data: { requestsPerMinute: 2 } });
+    const { bearer } = await bearerFor(['services:read'], ['services:read', 'incidents:read']);
+    for (let attempt = 0; attempt < 4; attempt++) {
+      expect((await mcp({ authorization: `Bearer ${bearer}` }, getIncident())).status).toBe(403);
+    }
+  });
+
   it('stays a tool error while the switch is off (the default)', async () => {
     const { bearer } = await bearerFor(['services:read'], ['services:read', 'incidents:read']);
     const response = await mcp({ authorization: `Bearer ${bearer}` }, getIncident());

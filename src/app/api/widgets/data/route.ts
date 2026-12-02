@@ -55,15 +55,11 @@ export async function GET(req: NextRequest) {
     const widgetData = await getWidgetData(user.id, user.role, {
       serviceId: serviceParam && serviceParam !== 'all' ? serviceParam : undefined,
       assigneeId: assigneeParam === null ? undefined : assigneeParam === '' ? null : assigneeParam,
-      urgency: (searchParams.get('urgency') as 'HIGH' | 'MEDIUM' | 'LOW' | null) || undefined,
-      status:
-        (searchParams.get('status') as
-          | 'OPEN'
-          | 'ACKNOWLEDGED'
-          | 'SNOOZED'
-          | 'SUPPRESSED'
-          | 'RESOLVED'
-          | null) || undefined,
+      // Unknown values are ignored rather than passed to Prisma as an invalid enum.
+      urgency: (['HIGH', 'MEDIUM', 'LOW'] as const).find(v => v === searchParams.get('urgency')),
+      status: (['OPEN', 'ACKNOWLEDGED', 'SNOOZED', 'SUPPRESSED', 'RESOLVED'] as const).find(
+        v => v === searchParams.get('status')
+      ),
       startDate: dateFilter.window.start,
       endDate: dateFilter.window.end,
       includeAllTime: range === 'all',

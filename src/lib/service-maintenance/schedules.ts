@@ -43,7 +43,15 @@ export const MAINTENANCE_SCHEDULE_LIMITS = {
 // per-tick batch; it resets when scheduler leadership moves, which only costs a retry.
 const failedUntil = new Map<string, number>();
 
-const dateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a YYYY-MM-DD date.');
+const isRealDate = (key: string) => {
+  const at = new Date(`${key}T00:00:00Z`);
+  return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(key);
+};
+const dateKey = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a YYYY-MM-DD date.')
+  // Date.UTC would silently roll 2026-02-31 over into March.
+  .refine(isRealDate, 'Use a real calendar date.');
 
 const fields = {
   title: z.string().trim().min(1).max(200),
@@ -252,6 +260,37 @@ async function materializeLocked(
 
   let created = 0;
   let reached = until;
+  if (fresh && serviceIds.length > 0) {
+    // Created, edited or resumed mid-occurrence: hold the rest of tonight's window too, unless
+    // this schedule already has a window covering now.
+    const rule = scheduleRecurrence(schedule);
+    const lookback = new Date(now.getTime() - rule.durationMinutes * 60_000);
+    const current = occurrencesBetween(rule, lookback, now).find(
+      o => o.startsAt < now && o.endsAt > now
+    );
+    if (
+      current &&
+      !(await tx.maintenanceWindow.findFirst({
+        where: { scheduleId, startsAt: { lte: now }, endsAt: { gt: now } },
+        select: { id: true },
+      }))
+    ) {
+      await createMaintenanceWindow(
+        {
+          title: schedule.title,
+          description: schedule.description,
+          serviceIds,
+          startsAt: now,
+          endsAt: current.endsAt,
+          endBehavior: schedule.endBehavior,
+          publishToStatusPage: schedule.publishToStatusPage,
+        },
+        actor,
+        { tx, now, scheduleId }
+      );
+      created += 1;
+    }
+  }
   if (serviceIds.length > 0 && from <= until) {
     const occurrences = occurrencesBetween(
       scheduleRecurrence(schedule),

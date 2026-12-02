@@ -188,7 +188,11 @@ it('rejects a stale metadata revision in the shared UI command', async () => {
   );
   await expect(
     updateRunbookMetadata(runbook.id, { name: 'Stale editor' }, actor, undefined, current.revision)
-  ).rejects.toMatchObject({ code: 'PRECONDITION_FAILED' });
+  ).rejects.toMatchObject({
+    code: 'PRECONDITION_FAILED',
+    name: 'RunbookError', // so the details sheet shows the message, not an error page
+    userMessage: expect.stringContaining('changed after you opened it'),
+  });
   expect((await db.runbook.findUniqueOrThrow({ where: { id: runbook.id } })).name).toBe(
     'First editor'
   );

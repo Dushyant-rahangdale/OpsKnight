@@ -345,7 +345,7 @@ export function ExecutionStepTimeline({
                       <dd>{targetLabel}</dd>
                       <dt className="text-muted-foreground">Version</dt>
                       <dd>{versionLabel}</dd>
-                      <dt className="text-muted-foreground">Timeout</dt>
+                      <dt className="text-muted-foreground">Run timeout once approved</dt>
                       <dd className="tabular-nums">{step.pendingApproval.timeoutSeconds}s</dd>
                       <dt className="text-muted-foreground">Plan digest</dt>
                       <dd className="break-all font-mono text-muted-foreground">

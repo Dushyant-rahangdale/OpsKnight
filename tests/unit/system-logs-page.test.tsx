@@ -160,6 +160,24 @@ describe('SystemLogsPage & SystemLogsError', () => {
     );
   });
 
+  it('keeps the search and component filters on the level chips', async () => {
+    vi.mocked(rbac.getUserPermissions).mockResolvedValueOnce(permissions('ADMIN'));
+    vi.mocked(loggerModule.getLogBuffer).mockReturnValueOnce([
+      { level: 'error', message: 'db down', timestamp: '2026-10-01T12:00:00.000Z' },
+    ] as unknown as ReturnType<typeof loggerModule.getLogBuffer>);
+
+    const { container } = render(
+      await SystemLogsPage({
+        searchParams: Promise.resolve({ level: 'warn', search: 'db', component: 'api' }),
+      })
+    );
+
+    const hrefs = Array.from(container.querySelectorAll('a')).map(a => a.getAttribute('href'));
+    expect(hrefs).toContain('/system-logs?level=error&search=db&component=api');
+    // Toggling the active level off keeps the other filters.
+    expect(hrefs).toContain('/system-logs?search=db&component=api');
+  });
+
   it('filters by search keyword safely even when error message or component are missing', async () => {
     vi.mocked(rbac.getUserPermissions).mockResolvedValueOnce(permissions('ADMIN'));
 

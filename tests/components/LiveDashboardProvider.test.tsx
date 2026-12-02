@@ -402,6 +402,109 @@ describe('LiveDashboardProvider', () => {
     expect(publisher.publish.mock.calls.at(-1)![0]).toBeNull();
   });
 
+  it('does not announce a critical as resolved when a full alerts list merely pushed it out', async () => {
+    publisher.publish.mockClear();
+    const ids = (from: number) => Array.from({ length: 20 }, (_, i) => `c${from + i}`);
+    // Each critical keeps its own age across snapshots: a higher number is older.
+    const withAlerts = (alertIds: string[]) => ({
+      ...snapshot(['a']),
+      alerts: snapshot(alertIds).incidents.map(item => ({
+        ...item,
+        createdAt: new Date(
+          Date.UTC(2026, 9, 24, 12) - Number(item.id.slice(1)) * 1000
+        ).toISOString(),
+      })),
+    });
+    const view = render(
+      <LiveDashboardProvider initialSnapshot={withAlerts(ids(1))} currentUserId="me">
+        <Probe />
+      </LiveDashboardProvider>
+    );
+
+    // A 21st critical arrives: c20 drops off the capped list but is still open.
+    fetchMock.mockImplementation(() => respond(withAlerts(['c0', ...ids(1).slice(0, 19)])));
+    realtime.value = { ...realtime.value, changeCount: 1, changeGeneration: '5' };
+    view.rerender(
+      <LiveDashboardProvider initialSnapshot={withAlerts(ids(1))} currentUserId="me">
+        <Probe />
+      </LiveDashboardProvider>
+    );
+    await flush(400);
+    const next = publisher.publish.mock.calls.at(-1)![0];
+    expect(
+      next.recentIncidents.filter((item: { status: string }) => item.status === 'RESOLVED')
+    ).toEqual([]);
+    view.unmount();
+  });
+
+  it('announces a critical resolved while the alerts list stays full', async () => {
+    publisher.publish.mockClear();
+    const ids = (from: number) => Array.from({ length: 20 }, (_, i) => `c${from + i}`);
+    const withAlerts = (alertIds: string[]) => ({
+      ...snapshot(['a']),
+      alerts: snapshot(alertIds).incidents.map(item => ({
+        ...item,
+        createdAt: new Date(
+          Date.UTC(2026, 9, 24, 12) - Number(item.id.slice(1)) * 1000
+        ).toISOString(),
+      })),
+    });
+    const view = render(
+      <LiveDashboardProvider initialSnapshot={withAlerts(ids(1))} currentUserId="me">
+        <Probe />
+      </LiveDashboardProvider>
+    );
+
+    // c5 resolves and the older c21 fills the 20th slot: c5 is newer than the oldest listed row,
+    // so it cannot have been pushed out and is announced as RESOLVED.
+    fetchMock.mockImplementation(() =>
+      respond(
+        withAlerts(
+          ids(1)
+            .filter(id => id !== 'c5')
+            .concat('c21')
+        )
+      )
+    );
+    realtime.value = { ...realtime.value, changeCount: 1, changeGeneration: '6' };
+    view.rerender(
+      <LiveDashboardProvider initialSnapshot={withAlerts(ids(1))} currentUserId="me">
+        <Probe />
+      </LiveDashboardProvider>
+    );
+    await flush(400);
+    const next = publisher.publish.mock.calls.at(-1)![0];
+    expect(
+      next.recentIncidents
+        .filter((item: { status: string }) => item.status === 'RESOLVED')
+        .map((item: { id: string }) => item.id)
+    ).toEqual(['c5']);
+    view.unmount();
+  });
+
+  it('keeps a fresh optimistic acknowledge when a racing read still shows the row open', async () => {
+    const view = render(
+      <LiveDashboardProvider initialSnapshot={snapshot(['a', 'b'])} currentUserId="me">
+        <Probe />
+      </LiveDashboardProvider>
+    );
+    act(() => {
+      holder.current!.applyOptimistic('a', { status: 'ACKNOWLEDGED' });
+    });
+
+    fetchMock.mockImplementation(() => respond(snapshot(['a', 'b'])));
+    realtime.value = { ...realtime.value, changeCount: 1, changeGeneration: '5' };
+    view.rerender(
+      <LiveDashboardProvider initialSnapshot={snapshot(['a', 'b'])} currentUserId="me">
+        <Probe />
+      </LiveDashboardProvider>
+    );
+    await flush(400);
+
+    expect(holder.current!.incidents.find(item => item.id === 'a')?.status).toBe('ACKNOWLEDGED');
+    view.unmount();
+  });
+
   describe('consistency and recovery', () => {
     const signal = (view: ReturnType<typeof mount>, count: number, generation: string) => {
       realtime.value = { ...realtime.value, changeCount: count, changeGeneration: generation };

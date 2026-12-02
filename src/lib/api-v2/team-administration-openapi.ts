@@ -50,7 +50,7 @@ export const TEAM_ADMINISTRATION_SCHEMAS: Record<string, Schema> = {
   }),
 };
 const description =
-  'teams:write plus administrator or current team owner. SCIM-managed teams reject manual changes. Required Idempotency-Key and concrete parent Team If-Match. Membership changes by UI, SCIM and older writers invalidate this revision. Last active owner and active-member lead rules are checked transactionally. No-op writes do not audit or increment revisions. Replay rechecks current authority. Membership and role changes invalidate existing sessions. Responses exclude user credentials and email addresses.';
+  'teams:write plus administrator or current team owner. Manual changes are allowed on SCIM-managed teams; removing a directory-granted member drops that grant until the next directory group change for that user. Required Idempotency-Key and concrete parent Team If-Match. Membership changes by UI, SCIM and older writers invalidate this revision. Last active owner and active-member lead rules are checked transactionally. No-op writes do not audit or increment revisions. Replay rechecks current authority. Membership and role changes invalidate existing sessions. Responses exclude user credentials and email addresses.';
 export const TEAM_ADMINISTRATION_OPERATIONS: Array<{
   method: V2OperationDefinition['method'];
   path: string;

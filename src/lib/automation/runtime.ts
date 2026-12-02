@@ -327,6 +327,7 @@ export async function prepareAutomation(
     ].includes(normalizedReason)
       ? normalizedReason
       : 'VERSION_INVALID';
+    logFallbackCause('live', runtime.fallbackReason, error);
     runtime.result = null;
     runtime.normalization = [];
     runtime.observations = [];
@@ -463,6 +464,7 @@ export async function prepareAutomation(
       ].includes(reason)
         ? reason
         : 'VERSION_INVALID';
+      logFallbackCause('candidate', runtime.candidateFallbackReason, candErr);
       runtime.candidateShadowDifferent = true;
       const bucketDate = new Date(runtime.evaluationAt.toISOString().slice(0, 10));
       runtime.candidateShadow = {
@@ -902,9 +904,9 @@ export async function persistAutomation(
           `);
         }
       }
-      const elapsed = performance.now() - rawStarted;
-      runtime.decisionPersistenceMs = elapsed / 2;
-      runtime.tracePersistenceMs = elapsed / 2;
+      // Decision and trace are written by one statement, so only the combined time is real; it is
+      // reported as decision persistence and no separate trace figure is invented.
+      runtime.decisionPersistenceMs = performance.now() - rawStarted;
     } else {
       // SHADOW mode
       const detailJson = JSON.stringify(encodedDetail);
@@ -1016,6 +1018,16 @@ export async function persistAutomation(
     await Promise.all(writes);
   }
 }
+/** Keeps the underlying exception when it is folded into a generic fallback reason. */
+function logFallbackCause(evaluation: 'live' | 'candidate', reason: string | null, error: unknown) {
+  logger.warn('automation.evaluation.fallback_cause', {
+    evaluation,
+    fallbackReason: reason,
+    errorName: error instanceof Error ? error.name : typeof error,
+    error: (error instanceof Error ? error.message : String(error)).slice(0, 300),
+  });
+}
+
 export function recordAutomationMetrics(runtime: RuntimeEvaluation | null) {
   if (!runtime) return;
   if (runtime.decisionPersistenceMs !== undefined)

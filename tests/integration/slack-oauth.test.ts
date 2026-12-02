@@ -205,6 +205,23 @@ describe('Slack OAuth Integration', () => {
       );
     });
 
+    it('exchanges the code with the redirect_uri the authorize step saved', async () => {
+      const req = new NextRequest('http://internal:3000/api/slack/oauth/callback?code=c1&state=s1');
+      req.cookies.set('slack_oauth_state', 's1');
+      req.cookies.set(
+        'slack_oauth_redirect_uri',
+        'https://ops.example.com/api/slack/oauth/callback'
+      );
+      global.fetch = vi.fn().mockResolvedValue({
+        json: async () => ({ ok: false, error: 'invalid_code' }),
+      });
+
+      await callbackHandler(req);
+
+      const body = vi.mocked(global.fetch).mock.calls[0]?.[1]?.body as URLSearchParams;
+      expect(body.get('redirect_uri')).toBe('https://ops.example.com/api/slack/oauth/callback');
+    });
+
     it('should use SystemSettings for absolute URL construction', async () => {
       // Scenario: Env var is missing, but DB has setting
       delete process.env.NEXT_PUBLIC_APP_URL;
@@ -245,9 +262,9 @@ describe('Slack OAuth Integration', () => {
         slackIntegration: { id: 'shared-workspace-x', workspaceId: 'workspace-x' },
       } as unknown as Awaited<ReturnType<typeof prisma.service.findUnique>>);
       vi.mocked(prisma.slackIntegration.findUnique).mockResolvedValue(null);
-      vi.mocked(prisma.slackIntegration.create).mockResolvedValue(
-        { id: 'workspace-y-row' } as unknown as Awaited<ReturnType<typeof prisma.slackIntegration.create>>
-      );
+      vi.mocked(prisma.slackIntegration.create).mockResolvedValue({
+        id: 'workspace-y-row',
+      } as unknown as Awaited<ReturnType<typeof prisma.slackIntegration.create>>);
 
       await callbackHandler(req);
 
@@ -282,9 +299,9 @@ describe('Slack OAuth Integration', () => {
         workspaceId: 'workspace-x',
         enabled: false,
       } as unknown as Awaited<ReturnType<typeof prisma.slackIntegration.findUnique>>);
-      vi.mocked(prisma.slackIntegration.update).mockResolvedValue(
-        { id: 'row-x' } as unknown as Awaited<ReturnType<typeof prisma.slackIntegration.update>>
-      );
+      vi.mocked(prisma.slackIntegration.update).mockResolvedValue({
+        id: 'row-x',
+      } as unknown as Awaited<ReturnType<typeof prisma.slackIntegration.update>>);
       return req;
     }
 

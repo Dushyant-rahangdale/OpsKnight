@@ -9,7 +9,7 @@ reader:
 verification:
   level: source
   verified_at: 2026-10-01
-  evidence: ["src/app/(app)/reports/page.tsx", "src/app/(app)/reports/executive/DashboardViewer.tsx", "src/app/api/dashboards/route.ts", "src/app/api/dashboards/[id]/route.ts"]
+  evidence: ["src/app/(app)/reports/page.tsx", "src/components/reports/DashboardWorkspace.tsx", "src/app/api/dashboards/route.ts", "src/app/api/dashboards/[id]/route.ts"]
 ---
 
 # Reports and dashboards

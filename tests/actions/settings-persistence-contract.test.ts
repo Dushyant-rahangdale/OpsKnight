@@ -218,6 +218,27 @@ describe('settings persistence contracts', () => {
     expect(mocks.topLevelUserAvatarUpsert).not.toHaveBeenCalled();
   });
 
+  it.each(['/api/avatarX', '/avatars/../api/admin', '/api/avatar-evil?x=1'])(
+    'refuses the lookalike avatar path %s',
+    async url => {
+      const formData = new FormData();
+      formData.set('avatarUrl', url);
+
+      expect(await updateProfile({}, formData)).toEqual({ error: 'Invalid avatar URL.' });
+      expect(mocks.transaction).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(['/avatars/avatar-3.svg?auto=1', '/api/avatar?name=Ada'])(
+    'accepts the preset avatar path %s',
+    async url => {
+      const formData = new FormData();
+      formData.set('avatarUrl', url);
+
+      expect(await updateProfile({}, formData)).toEqual({ success: true });
+    }
+  );
+
   it('rejects an invalid submitted profile name instead of silently reporting success', async () => {
     const formData = new FormData();
     formData.set('name', ' ');
@@ -243,6 +264,17 @@ describe('settings persistence contracts', () => {
       }),
       tx
     );
+  });
+
+  it('returns the revoke failure reason instead of throwing it (production masks thrown messages)', async () => {
+    mocks.apiKeyFindUnique.mockResolvedValue(null);
+    const formData = new FormData();
+    formData.set('keyId', 'missing-key');
+
+    await expect(revokeApiKey(formData)).resolves.toEqual({
+      error: 'API key not found or you do not have permission to revoke it.',
+    });
+    expect(mocks.txApiKeyUpdateMany).not.toHaveBeenCalled();
   });
 
   it('does not write a duplicate revoke audit when the key is already revoked', async () => {

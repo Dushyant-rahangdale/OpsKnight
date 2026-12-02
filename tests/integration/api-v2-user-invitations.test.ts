@@ -250,6 +250,48 @@ it('rolls back the user, token and canonical audit if the caller transaction can
   expect(await db.userToken.count()).toBe(0);
   expect(await db.auditLog.count({ where: { action: 'user.invited' } })).toBe(0);
 });
+it('renewing as an SSO invitation retires an outstanding password-reset link', async () => {
+  const admin = await fixture();
+  const first = (await (await create(admin.token, 'password-first')).json()).data;
+  const resetToken = 'stale-reset-token-for-invited-user';
+  await db.userToken.create({
+    data: {
+      identifier: first.userId,
+      userId: first.userId,
+      type: 'PASSWORD_RESET',
+      tokenHash: createHash('sha256').update(resetToken).digest('hex'),
+      expiresAt: new Date(Date.now() + 3600_000),
+    },
+  });
+  await db.oidcConfig.create({
+    data: {
+      issuer: 'https://idp.example.invalid',
+      clientId: 'owned-client',
+      clientSecret: await encrypt('owned-client-secret'),
+      enabled: true,
+      updatedBy: admin.user.id,
+    },
+  });
+  await db.authenticationPolicy.update({
+    where: { id: 'default' },
+    data: { mode: 'SSO_OPTIONAL', oidcConfigVersion: 1 },
+  });
+  const state = await db.$transaction(tx => readUserInvitation(tx, first.userId, admin.user));
+  const renewed = await renew(admin.token, first.userId, state.revision as number, 'to-sso', {
+    authenticationMode: 'SSO',
+    expectedOidcConfigVersion: 1,
+    expectedLinkingApprovalRevision: state.linkingApprovalRevision,
+  });
+  expect(renewed.status).toBe(200);
+  expect(
+    await db.userToken.count({ where: { userId: first.userId, revokedAt: null, usedAt: null } })
+  ).toBe(0);
+  const form = new FormData();
+  form.set('token', resetToken);
+  form.set('password', 'Invitation-river-harbor-482!');
+  form.set('confirmPassword', 'Invitation-river-harbor-482!');
+  expect((await setPassword({}, form)).error).toBeTruthy();
+});
 it('SSO Required creates a bound approval with no password token and canonical API attribution', async () => {
   const admin = await fixture();
   await db.oidcConfig.create({

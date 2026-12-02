@@ -53,6 +53,28 @@ describe('IncidentInspector', () => {
     expect(screen.getAllByText('Not configured').length).toBeGreaterThan(0);
   });
 
+  it('names the real reason escalation halted for a resolved incident', () => {
+    render(
+      <IncidentInspector
+        // A realtime update can resolve the incident while the inspector is still open.
+        incident={
+          { ...mockIncident, status: 'RESOLVED', escalationLevel: null } as unknown as LiveIncident
+        }
+        now={Date.now()}
+        currentUserId="usr-1"
+        canAcknowledge={true}
+        canAssignSelf={true}
+        busy={null}
+        onAcknowledge={vi.fn()}
+        onAssignSelf={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('Halted (incident resolved)')).toBeDefined();
+    expect(screen.queryByText('Halted (incident acknowledged)')).toBeNull();
+  });
+
   it('renders verified automation, runbook execution outcome, and deduplication telemetry when configured', () => {
     const verifiedIncident: LiveIncident = {
       ...mockIncident,

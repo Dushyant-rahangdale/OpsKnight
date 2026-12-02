@@ -196,6 +196,23 @@ describe('enterprise response-policy contract', () => {
     ).toBe(false);
   });
 
+  it('rejects LOW urgency with a typed 400 when no staffed interval lies ahead', () => {
+    expect(() =>
+      resolveIncidentEngagement({
+        urgency: 'LOW',
+        now: new Date('2026-09-11T20:00:00Z'),
+        supportHours: {
+          state: 'OUTSIDE',
+          timezone: 'UTC',
+          scope: 'workspace',
+          policyId: 'p1',
+          policyVersion: 1,
+          nextSupportAt: null,
+        },
+      })
+    ).toThrow(expect.objectContaining({ code: 'INCIDENT_INVALID_ARGUMENT', status: 400 }));
+  });
+
   it('derives the indexed hint from the canonical SLA projector', () => {
     const createdAt = new Date('2026-09-09T00:00:00Z');
     const next = deriveNewIncidentSlaTransition(

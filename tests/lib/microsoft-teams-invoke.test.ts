@@ -343,6 +343,10 @@ describe('Microsoft Teams invoke adapter', () => {
       type: 'application/vnd.microsoft.card.adaptive',
     });
     expect(executeChatOpsCommand).not.toHaveBeenCalled();
+    // An unlinked viewer sees the shared card's controls, not every privileged action.
+    const serialized = JSON.stringify(response);
+    expect(serialized).not.toContain('opsknight.incident.escalate');
+    expect(serialized).not.toContain('opsknight.incident.priority');
   });
 
   it('rejects clicks after destination disablement', async () => {

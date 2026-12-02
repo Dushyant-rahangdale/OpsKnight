@@ -19,6 +19,11 @@ import { summarizeScheduleOnCall } from '@/components/schedules/schedule-oncall-
 import { layerRostersQuery, toLayerRosters } from '@/lib/schedules/layer-rosters';
 import type { LayerRestrictions } from '@/lib/oncall';
 
+// A schedule is configured only when an active user is rostered; disabled members page nobody.
+const STAFFED: Prisma.OnCallLayerListRelationFilter = {
+  some: { users: { some: { user: { status: 'ACTIVE' } } } },
+};
+
 export default async function SchedulesPage({
   searchParams,
 }: {
@@ -65,11 +70,11 @@ export default async function SchedulesPage({
 
   if (statusFilter === 'configured') {
     filterConditions.push({
-      layers: { some: { users: { some: {} } } },
+      layers: STAFFED,
     });
   } else if (statusFilter === 'needs-setup') {
     filterConditions.push({
-      NOT: { layers: { some: { users: { some: {} } } } },
+      NOT: { layers: STAFFED },
     });
   }
 
@@ -93,12 +98,12 @@ export default async function SchedulesPage({
     }),
     prisma.onCallSchedule.count({
       where: {
-        AND: [baseWhere, { layers: { some: { users: { some: {} } } } }],
+        AND: [baseWhere, { layers: STAFFED }],
       },
     }),
     prisma.onCallSchedule.count({
       where: {
-        AND: [baseWhere, { NOT: { layers: { some: { users: { some: {} } } } } }],
+        AND: [baseWhere, { NOT: { layers: STAFFED } }],
       },
     }),
     prisma.onCallSchedule.count({ where }),

@@ -159,7 +159,9 @@ export function formatSyncAge(syncedAt: number | null, now: number): string {
 }
 
 function csvCell(value: string) {
-  const safe = /^[=+\-@]/.test(value) ? `'${value}` : value;
+  // Same formula-injection guard as sanitizeCsvCell in csv.ts, including leading TAB/CR and |, %.
+  const formula = /^[=+\-@\t\r|%]/;
+  const safe = formula.test(value) || formula.test(value.trim()) ? `'${value}` : value;
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
@@ -405,7 +407,8 @@ export default function LiveIncidentsPanel({
       'SLA',
       'Created',
     ];
-    const rows = incidents.map(incident => [
+    // Every loaded row, including those fetched with "load older".
+    const rows = [...incidents, ...olderIncidents].map(incident => [
       incident.id,
       incident.priority ?? '',
       incident.urgency,

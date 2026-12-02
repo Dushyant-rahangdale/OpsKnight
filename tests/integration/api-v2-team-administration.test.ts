@@ -301,6 +301,16 @@ it('uses bounded team-bound cursors and excludes credential/user profile data', 
     { id: other.id }
   );
   expect(cross.status).toBe(400);
+  // A member removed between pages (e.g. by SCIM) must not break the cursor.
+  await db.teamMember.delete({ where: { id: body.data[0].id } });
+  const afterRemoval = await invokeV2(
+    listMembers,
+    owner.token,
+    'GET',
+    `${path}?limit=1&cursor=${body.pagination.nextCursor}`,
+    { id: team.id }
+  );
+  expect(afterRemoval.status).toBe(200);
   const outsider = await createV2Credential(['teams:read'], 'USER');
   expect((await invokeV2(listMembers, outsider.token, 'GET', path, { id: team.id })).status).toBe(
     403
@@ -345,4 +355,21 @@ it('rolls back membership, audit, notification and token version with the outer 
   expect((await db.team.findUniqueOrThrow({ where: { id: team.id } })).revision).toBe(
     team.revision
   );
+});
+it("keeps the actor's own session when they add themselves (or leave), revoking only others'", async () => {
+  const { admin, team, target } = await fixture();
+  const versionOf = async (id: string) =>
+    (await db.user.findUniqueOrThrow({ where: { id } })).tokenVersion;
+  const adminBefore = await versionOf(admin.user.id);
+
+  await setTeamMembership(team.id, admin.user.id, { role: 'OWNER' }, admin.user);
+  await setTeamMembership(team.id, admin.user.id, { role: 'ADMIN' }, admin.user);
+  expect(await versionOf(admin.user.id)).toBe(adminBefore);
+  expect(await db.teamMember.count({ where: { teamId: team.id, userId: admin.user.id } })).toBe(1);
+
+  await setTeamMembership(team.id, target.id, { role: 'MEMBER' }, admin.user);
+  expect(await versionOf(target.id)).toBe(target.tokenVersion + 1);
+
+  await deleteTeamMembership(team.id, admin.user.id, admin.user);
+  expect(await versionOf(admin.user.id)).toBe(adminBefore);
 });

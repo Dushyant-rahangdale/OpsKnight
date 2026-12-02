@@ -64,6 +64,7 @@ vi.mock('next/headers', () => ({
 import { completePasswordReset } from '@/lib/password-reset';
 import { issueUserInviteToken } from '@/lib/invitations';
 import { setPassword } from '@/app/set-password/actions';
+import { consumeAuthRateLimit } from '@/lib/auth-abuse';
 
 describe('Invited User Password Activation and Recovery Flow', () => {
   beforeEach(() => {
@@ -265,6 +266,19 @@ describe('Invited User Password Activation and Recovery Flow', () => {
       const result = await setPassword({ error: null }, formData);
       expect(result.error).toBe('Passwords do not match.');
       expect(mockPrisma.user.updateMany).not.toHaveBeenCalled();
+      // A typo does not spend the invitation's activation attempts.
+      expect(consumeAuthRateLimit).not.toHaveBeenCalled();
+    });
+
+    it('rejects a weak password before spending an activation attempt', async () => {
+      const formData = new FormData();
+      formData.append('token', 'test-action-invite-token-12345678901234567890');
+      formData.append('password', 'short');
+      formData.append('confirmPassword', 'short');
+
+      const result = await setPassword({ error: null }, formData);
+      expect(result.error).toBeTruthy();
+      expect(consumeAuthRateLimit).not.toHaveBeenCalled();
     });
   });
 });

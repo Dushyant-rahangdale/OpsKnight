@@ -10,7 +10,8 @@ export type CsvColumn<T> = {
 export function sanitizeCsvCell(value: unknown): unknown {
   if (typeof value === 'string') {
     const trimmed = value.trim();
-    if (/^[=+\-@\t\r|%]/.test(trimmed)) {
+    // Test the raw value too: trimming would hide a leading TAB or CR.
+    if (/^[=+\-@\t\r|%]/.test(value) || /^[=+\-@\t\r|%]/.test(trimmed)) {
       return `'${value}`;
     }
   }
@@ -21,13 +22,11 @@ export function buildCsv<T extends Record<string, CsvPrimitive>>(
   rows: T[],
   columns: CsvColumn<T>[]
 ): string {
-  const sanitizedRows = rows.map(row => {
-    const sanitized: Record<string, CsvPrimitive> = {};
-    for (const [key, val] of Object.entries(row)) {
-      sanitized[key] = sanitizeCsvCell(val) as CsvPrimitive;
-    }
-    return sanitized;
-  });
+  const sanitizedRows = rows.map(row =>
+    Object.fromEntries(
+      Object.entries(row).map(([key, val]) => [key, sanitizeCsvCell(val) as CsvPrimitive])
+    )
+  );
 
   return (
     '\uFEFF' +

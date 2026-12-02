@@ -148,24 +148,9 @@ export function ProactivePolicyForm({
           </span>
         </span>
       </label>
-      <label htmlFor={`${id}-investigate`} className="flex items-start gap-2 text-sm">
-        <input
-          id={`${id}-investigate`}
-          type="checkbox"
-          name="investigationEnabled"
-          defaultChecked={row.investigationEnabled}
-          disabled={disabled}
-          className="mt-0.5"
-        />
-        <span>
-          <span className="font-medium">Investigate high-urgency incidents automatically</span>
-          <span className="block text-muted-foreground">
-            When a high-urgency incident opens, Squire runs one investigation with only what the
-            service&apos;s team can read, and adds the diagnosis to the incident page. Needs AI
-            turned on.
-          </span>
-        </span>
-      </label>
+      {/* The old per-service switch is replaced by the workspace auto-investigation setting; a service that had
+          it on keeps it (saving this form must not turn it off) until the workspace setting covers it. */}
+      {row.investigationEnabled && <input type="hidden" name="investigationEnabled" value="on" />}
       {canManage && (
         <Button type="submit" size="sm" disabled={pending}>
           {pending ? 'Saving…' : 'Save'}

@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => {
       findMany: artifactFindMany,
     },
     $transaction: vi.fn(async (callback: (tx: unknown) => unknown) => callback(mockPrisma)),
+    $queryRaw: vi.fn(async () => []),
   };
 
   return {
@@ -138,6 +139,7 @@ describe('privacy export artifact lifecycle', () => {
         checksum: 'sha256-abc',
         sizeBytes: 9,
       });
+      mocks.artifactUpdateMany.mockResolvedValue({ count: 0 });
       mocks.artifactCreate.mockResolvedValue(baseArtifact());
 
       const result = await createExportArtifact(REQUEST_ID, ACTOR);
@@ -155,6 +157,29 @@ describe('privacy export artifact lifecycle', () => {
 
       const actions = mocks.auditCreate.mock.calls.map(call => call[0].data.action);
       expect(actions).toEqual(['privacy.export.started', 'privacy.export.completed']);
+    });
+
+    it('retires earlier decryptable exports of the same request when a new one is created', async () => {
+      mocks.privacyRequestFindUnique.mockResolvedValue(baseRequest());
+      mocks.generateSubjectExport.mockResolvedValue({
+        buffer: Buffer.from('zip-bytes'),
+        checksum: 'sha256-abc',
+        sizeBytes: 9,
+      });
+      mocks.artifactUpdateMany.mockResolvedValue({ count: 1 });
+      mocks.artifactCreate.mockResolvedValue(baseArtifact());
+
+      await createExportArtifact(REQUEST_ID, ACTOR);
+
+      expect(mocks.mockPrisma.$queryRaw).toHaveBeenCalled();
+      expect(mocks.artifactUpdateMany).toHaveBeenCalledWith({
+        where: { requestId: REQUEST_ID, status: { in: ['READY', 'DOWNLOADED'] } },
+        data: { status: 'EXPIRED', encryptedPayload: null },
+      });
+      const completed = mocks.auditCreate.mock.calls.find(
+        call => call[0].data.action === 'privacy.export.completed'
+      );
+      expect(JSON.stringify(completed)).toContain('supersededArtifacts');
     });
 
     it('records a FAILED artifact and audits privacy.export.failed when generation throws', async () => {

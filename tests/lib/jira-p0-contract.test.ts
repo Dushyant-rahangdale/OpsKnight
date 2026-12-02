@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
+  const externalIssueDeleteMany = vi.fn();
+  const incidentEventCreate = vi.fn();
   const tx = {
     externalIssueLink: {
       findFirst: vi.fn(),
       deleteMany: vi.fn(),
     },
+    incidentEvent: { create: incidentEventCreate },
   };
 
   return {
@@ -14,8 +17,8 @@ const mocks = vi.hoisted(() => {
     actionItemFindUnique: vi.fn(),
     incidentFindUnique: vi.fn(),
     externalIssueFindFirst: vi.fn(),
-    externalIssueDeleteMany: vi.fn(),
-    incidentEventCreate: vi.fn(),
+    externalIssueDeleteMany,
+    incidentEventCreate,
     createJiraIssueAndLink: vi.fn(),
     linkExistingJiraIssue: vi.fn(),
     syncExternalIssueLink: vi.fn(),
@@ -343,7 +346,8 @@ describe('Jira P0 production action contract', () => {
           incident: { select: { serviceId: true } },
         },
       });
-      expect(mocks.externalIssueDeleteMany).toHaveBeenCalledWith({
+      // The delete and its timeline event now commit in one transaction.
+      expect(mocks.tx.externalIssueLink.deleteMany).toHaveBeenCalledWith({
         where: { id: 'link-2', provider: 'JIRA', incidentId: 'inc-2' },
       });
       expect(mocks.withJiraWorkspaceProviderFence).toHaveBeenCalled();
@@ -354,6 +358,21 @@ describe('Jira P0 production action contract', () => {
           message: 'Jira issue OPS-2 unlinked',
         },
       });
+    });
+
+    it('writes no unlink timeline event when the link was already gone', async () => {
+      mocks.externalIssueFindFirst.mockResolvedValue({
+        id: 'link-2',
+        externalKey: 'OPS-2',
+        incidentId: 'inc-2',
+        incident: { serviceId: 'svc-2' },
+      });
+      mocks.tx.externalIssueLink.deleteMany.mockResolvedValue({ count: 0 });
+
+      const result = await unlinkJiraIssueFromIncident('link-2', 'inc-2');
+
+      expect(result.success).toBe(false);
+      expect(mocks.incidentEventCreate).not.toHaveBeenCalled();
     });
 
     it('denies stale incident sync when service sync was disabled', async () => {

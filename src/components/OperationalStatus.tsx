@@ -23,6 +23,8 @@ type Props = {
   lowCount?: number;
   /** The server could not read incident counts (a transient fault), so `neutral` is not a verdict. */
   countsUnavailable?: boolean;
+  /** The viewer sees only their own scope, so an all-clear speaks for that scope, not the system. */
+  scoped?: boolean;
 };
 
 export default function OperationalStatus({
@@ -33,7 +35,10 @@ export default function OperationalStatus({
   mediumCount = 0,
   lowCount = 0,
   countsUnavailable = false,
+  scoped = false,
 }: Props) {
+  const clearLabel = scoped ? 'Your scope is clear' : 'Green Corridor';
+  const clearDetail = scoped ? 'No active incidents in your operational scope' : 'Systems Normal';
   const realtime = useOptionalRealtime();
   const realtimeMetrics = realtime?.metrics ?? null;
 
@@ -72,21 +77,21 @@ export default function OperationalStatus({
       ? 'Critical Alert'
       : isWarning
         ? 'Yellow Alert'
-        : 'Green Corridor'
-    : initialLabel || (isDanger ? 'Critical Alert' : isWarning ? 'Yellow Alert' : 'Green Corridor');
+        : clearLabel
+    : initialLabel || (isDanger ? 'Critical Alert' : isWarning ? 'Yellow Alert' : clearLabel);
 
   const detail = hasLiveStats
     ? isDanger
       ? `${critical} critical incidents active`
       : isWarning
         ? `${medium} warning signs detected`
-        : 'Systems Normal'
+        : clearDetail
     : initialDetail ||
       (isDanger
         ? `${critical} critical incidents active`
         : isWarning
           ? `${medium} warning signs detected`
-          : 'Systems Normal');
+          : clearDetail);
 
   interface ThemeConfig {
     bg: string;

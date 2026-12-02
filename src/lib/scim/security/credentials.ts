@@ -46,6 +46,14 @@ function preauthenticate(authorization: string | null) {
       throw new ScimFailure(429, 'Credential admission limit exceeded. Retry in one minute.');
   } else localAdmission.set(key, { count: 1, until: now + 60000 });
 }
+/**
+ * A token that matched nothing is refused for 5 s without database work. This covers the legacy
+ * lane too: a seeded install has the legacy connector enabled until a registry credential exists.
+ */
+function rememberInvalid(invalidKey: string) {
+  if (invalidTokens.size >= 4096) invalidTokens.delete(invalidTokens.keys().next().value!);
+  invalidTokens.set(invalidKey, Date.now() + 5000);
+}
 function denied(connectorId: string, reason: string): null {
   recordAuthFailure(connectorId, reason);
   return null;
@@ -105,8 +113,7 @@ async function authenticateDatabase(
   }
   const legacy = await prisma.scimConnector.findUnique({ where: { id: 'legacy' } });
   if (!legacy?.enabled || legacy.credentialAuthority !== 'LEGACY') {
-    if (invalidTokens.size >= 4096) invalidTokens.delete(invalidTokens.keys().next().value!);
-    invalidTokens.set(invalidKey, Date.now() + 5000);
+    rememberInvalid(invalidKey);
     return denied('unknown', 'unknown_credential');
   }
   const record = await prisma.systemConfig.findUnique({ where: { key: 'scim_configuration' } });
@@ -117,12 +124,16 @@ async function authenticateDatabase(
       config.enabled !== true ||
       !config.secretTokenHash ||
       !matches(token, config.secretTokenHash)
-    )
+    ) {
+      rememberInvalid(invalidKey);
       return denied('legacy', 'invalid_database_token');
+    }
   } else {
     const env = process.env.SCIM_BEARER_TOKEN?.trim() ?? '';
-    if (env.length < 32 || !matches(token, hashToken(env)))
+    if (env.length < 32 || !matches(token, hashToken(env))) {
+      rememberInvalid(invalidKey);
       return denied('legacy', 'invalid_environment_token');
+    }
   }
   return { connectorId: 'legacy', credentialId: 'legacy', scopes: [...scopes] };
 }
@@ -141,6 +152,10 @@ export async function authorize(request: Request, scope?: string) {
     requestsPerMinute,
     60000
   );
+  // A counter-store failure still refuses (fail closed) but says so: the IdP must not be told
+  // it exceeded a limit it never reached.
+  if (limit.unavailable)
+    throw new ScimFailure(503, 'Provisioning is temporarily unavailable. Retry the request.');
   if (!limit.allowed)
     throw new ScimFailure(429, 'Connector request limit exceeded. Retry in one minute.');
   return principal;
@@ -165,6 +180,13 @@ export async function recheck(tx: Prisma.TransactionClient, principal: ScimPrinc
   } else if (connector.credentialAuthority !== 'LEGACY')
     throw new ScimFailure(401, 'Legacy authentication retired.');
 }
+/** Decided on the server so a stale settings page cannot retire a live legacy token unacknowledged. */
+async function legacyTokenLive(tx: Prisma.TransactionClient) {
+  const record = await tx.systemConfig.findUnique({ where: { key: 'scim_configuration' } });
+  if (!record) return (process.env.SCIM_BEARER_TOKEN?.trim().length ?? 0) >= 32;
+  const config = record.value as { enabled?: boolean; secretTokenHash?: string } | null;
+  return config?.enabled === true && Boolean(config.secretTokenHash);
+}
 export async function createCredential(input: {
   connectorId: string;
   name: string;
@@ -185,7 +207,8 @@ export async function createCredential(input: {
     if (
       connector.id === 'legacy' &&
       connector.credentialAuthority === 'LEGACY' &&
-      !input.acknowledgeLegacyCutover
+      !input.acknowledgeLegacyCutover &&
+      (await legacyTokenLive(tx))
     )
       throw new Error(
         'Administrator acknowledgement required for immediate retirement of the legacy token before creating a registry credential.'
@@ -249,10 +272,10 @@ export async function revokeCredential(id: string) {
   if (actor.kind !== 'admin') throw new Error('Administrator sign-in required.');
   await runSerializableTransaction(async tx => {
     await lockControlActor(tx, actor);
-    const credential = await tx.scimCredential.update({
-      where: { id },
-      data: { revokedAt: new Date() },
-    });
+    // Revoking twice must not move the original revocation time or add a second event.
+    const credential = await tx.scimCredential.findUniqueOrThrow({ where: { id } });
+    if (credential.revokedAt) return;
+    await tx.scimCredential.update({ where: { id }, data: { revokedAt: new Date() } });
     await tx.scimEvent.create({
       data: {
         connectorId: credential.connectorId,

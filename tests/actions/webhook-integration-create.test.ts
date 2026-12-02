@@ -16,13 +16,19 @@ vi.mock('@/lib/audit', () => ({ logAudit: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
 vi.mock('@/lib/network-security', () => ({ assertSafeOutboundUrl: vi.fn() }));
-vi.mock('@/lib/webhook-url-policy', () => ({ allowsInsecureWebhookUrls: vi.fn(async () => false) }));
+vi.mock('@/lib/webhook-url-policy', () => ({
+  allowsInsecureWebhookUrls: vi.fn(async () => false),
+}));
 vi.mock('@/lib/unique-names', () => ({
   assertWebhookIntegrationNameAvailable: vi.fn(async (name: string) => name),
   UniqueNameConflictError: class extends Error {},
 }));
 
-import { createWebhookIntegration } from '@/app/(app)/services/[id]/webhooks/actions';
+import {
+  createWebhookIntegration,
+  createWebhookIntegrationInline,
+} from '@/app/(app)/services/[id]/webhooks/actions';
+import { redirect } from 'next/navigation';
 
 const form = () => {
   const formData = new FormData();
@@ -48,5 +54,23 @@ describe('createWebhookIntegration', () => {
     mocks.tx.service.findUnique.mockResolvedValue({ serviceNotificationChannels: ['WEBHOOK'] });
     await createWebhookIntegration('svc-1', form());
     expect(mocks.tx.service.update).not.toHaveBeenCalled();
+  });
+
+  it('reports a same-name race as a duplicate instead of a 500', async () => {
+    mocks.tx.webhookIntegration.create.mockRejectedValueOnce(
+      Object.assign(new Error('Unique constraint failed'), {
+        code: 'P2002',
+        meta: { target: ['serviceId', 'name'] },
+      })
+    );
+    await expect(createWebhookIntegrationInline('svc-1', form())).resolves.toEqual({
+      error: 'duplicate-webhook',
+    });
+
+    mocks.tx.webhookIntegration.create.mockRejectedValueOnce(
+      Object.assign(new Error('Unique constraint failed'), { code: 'P2002' })
+    );
+    await createWebhookIntegration('svc-1', form());
+    expect(redirect).toHaveBeenCalledWith('/services/svc-1/webhooks/new?error=duplicate-webhook');
   });
 });

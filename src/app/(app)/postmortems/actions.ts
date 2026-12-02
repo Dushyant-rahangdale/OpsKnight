@@ -17,6 +17,7 @@ import {
 } from '@/lib/action-items';
 import { MAX_POSTMORTEM_ACTION_ITEMS } from '@/lib/postmortems/action-item-commands';
 import { logger } from '@/lib/logger';
+import { isValidTimeZone } from '@/lib/timezone';
 import { applyEvidenceToDraft } from '@/lib/intelligence/postmortems/evidence-draft';
 import {
   evidenceForStoredDraft,
@@ -215,6 +216,17 @@ export async function upsertPostmortem(incidentId: string, input: PostmortemData
     if (!isTeamMember && !isAssignee) {
       throw new Error('Forbidden: You do not have permission to edit this postmortem');
     }
+  }
+
+  // A deleted owner would otherwise fail the save with a raw foreign-key error.
+  const ownerIds = [
+    ...new Set((data.actionItems ?? []).map(item => item.owner).filter(Boolean)),
+  ] as string[];
+  if (
+    ownerIds.length &&
+    (await prisma.user.count({ where: { id: { in: ownerIds } } })) !== ownerIds.length
+  ) {
+    throw new Error('An action item owner no longer exists. Choose another owner and save again.');
   }
 
   const postmortem = await prisma.$transaction(async tx => {
@@ -536,8 +548,10 @@ export async function generatePostmortemDraft(incidentId: string, userTimeZone?:
     where: { id: incidentId },
     include: {
       service: true,
+      // A storm incident must not copy thousands of events into the draft and every version snapshot.
       events: {
         orderBy: { createdAt: 'asc' },
+        take: 100,
       },
       notes: {
         include: {
@@ -554,7 +568,7 @@ export async function generatePostmortemDraft(incidentId: string, userTimeZone?:
 
   // 1. Calculate Duration & Impact
   const start = new Date(incident.createdAt);
-  const tz = userTimeZone || 'UTC';
+  const tz = userTimeZone && isValidTimeZone(userTimeZone) ? userTimeZone : 'UTC';
   const end = incident.resolvedAt ? new Date(incident.resolvedAt) : new Date();
   const durationMs = Math.max(0, end.getTime() - start.getTime());
   const durationMinutes = Math.max(0, Math.floor(durationMs / 60000));

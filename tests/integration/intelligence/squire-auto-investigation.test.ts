@@ -119,6 +119,10 @@ const fakeDatadog: ConnectorAdapter = {
 const deps = { adapters: { DATADOG: fakeDatadog }, admit: async () => true };
 const run = (incidentId: string, generation = 1) =>
   runAutoInvestigation({ subjectKey: incidentId, generation }, budget, undefined, deps);
+const runAutoInvestigationWith = (
+  incidentId: string,
+  with_: Parameters<typeof runAutoInvestigation>[3]
+) => runAutoInvestigation({ subjectKey: incidentId, generation: 1 }, budget, undefined, with_);
 
 async function setup(options: { ai?: boolean; investigationMode?: boolean } = {}) {
   reads.length = 0;
@@ -366,6 +370,125 @@ describe('squire auto-investigation', () => {
     expect(notes?.autoInvestigation?.evidence?.sections.length).toBeGreaterThan(0);
   });
 
+  it('reads every connected tool for a generic alert, including the deployed code from GitHub', async () => {
+    const { audit, service } = await setup();
+    // A generic Events API alert: no vendor source, so nothing points at a tool by itself.
+    const generic = await createTestIncident('Checkout 503s', service.id, {
+      teamId: (await db.service.findUniqueOrThrow({ where: { id: service.id } })).teamId,
+      urgency: 'HIGH',
+      createdAt: past(5 * MIN),
+    });
+    await db.alert.create({
+      data: {
+        serviceId: service.id,
+        incidentId: generic.id,
+        severity: 'critical',
+        payload: { summary: 'checkout 503s', source: 'events-api', severity: 'critical' },
+      },
+    });
+    await db.changeEvent.create({
+      data: {
+        serviceId: service.id,
+        source: 'github',
+        kind: 'DEPLOY',
+        summary: 'GitHub deploy acme/checkout to prod success at 04909f0d',
+        version: '04909f0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b',
+        labels: { repository: 'acme/checkout' },
+        url: 'https://github.com/acme/checkout/actions/runs/1',
+        occurredAt: past(8 * MIN),
+      },
+    });
+    // A workspace-wide change (no service) is listed but never points GitHub at its repository.
+    await db.changeEvent.create({
+      data: {
+        source: 'webhook',
+        kind: 'DEPLOY',
+        summary: 'Unrelated deploy',
+        url: 'https://github.com/acme/payroll-private/commit/1111111111111111111111111111111111111111',
+        occurredAt: past(7 * MIN),
+      },
+    });
+    // An unmapped change from a multi-service integration is not workspace-wide either.
+    const integration = await db.integration.create({
+      data: { name: 'Deploys', key: 'deploys-unmapped-key', serviceId: service.id },
+    });
+    await db.changeEvent.create({
+      data: {
+        source: 'webhook',
+        kind: 'DEPLOY',
+        summary: 'Another team deploy',
+        unmappedIntegrationId: integration.id,
+        url: 'https://github.com/acme/billing/commit/3333333333333333333333333333333333333333',
+        occurredAt: past(7 * MIN),
+      },
+    });
+    // Another service's change in another org: excluded by the connection's org allowlist too.
+    await db.changeEvent.create({
+      data: {
+        serviceId: service.id,
+        source: 'webhook',
+        kind: 'DEPLOY',
+        summary: 'Fork deploy',
+        url: 'https://github.com/evil/fork/commit/2222222222222222222222222222222222222222',
+        occurredAt: past(6 * MIN),
+      },
+    });
+    await db.observabilityConnection.create({
+      data: {
+        name: 'GitHub',
+        kind: 'GITHUB',
+        baseUrl: 'https://api.github.com',
+        org: 'acme',
+        enabled: true,
+      },
+    });
+    const diffs: string[] = [];
+    const fakeGitHub: ConnectorAdapter = {
+      async test() {},
+      async diff(_context, ref) {
+        diffs.push(ref.url);
+        return {
+          kind: 'diff',
+          provider: 'github',
+          ref: ref.id.slice(0, 12),
+          title: 'Retry payments with a shorter timeout',
+          url: ref.url,
+          filesChanged: 2,
+          additions: 40,
+          deletions: 3,
+          files: [
+            { path: 'src/payments/client.ts', status: 'modified', additions: 38, deletions: 3 },
+            { path: 'src/payments/config.ts', status: 'modified', additions: 2, deletions: 0 },
+          ],
+          patch: 'SECRET PATCH TEXT',
+          truncated: false,
+        };
+      },
+    };
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'EVIDENCE' })]);
+    await runAutoInvestigationWith(generic.id, {
+      ...deps,
+      adapters: { DATADOG: fakeDatadog, GITHUB: fakeGitHub },
+    });
+    const pack = (
+      await db.squireProactiveNote.findUniqueOrThrow({
+        where: { incidentId_kind: { incidentId: generic.id, kind: 'EVIDENCE' } },
+      })
+    ).content as {
+      sections: Array<{ recipeId: string; status: string; summary: string; connection: unknown }>;
+    };
+    // Datadog was read with the OpsKnight service's own name although the alert named no tool.
+    expect(reads.some(query => query.includes('service:checkout'))).toBe(true);
+    expect(diffs).toEqual([
+      'https://github.com/acme/checkout/commit/04909f0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b',
+    ]);
+    const code = pack.sections.find(section => section.recipeId === 'code-changes');
+    expect(code).toMatchObject({ status: 'ok' });
+    expect(code!.summary).toContain('src/payments/client.ts');
+    expect(JSON.stringify(pack)).not.toContain('SECRET PATCH TEXT');
+    expect(JSON.stringify(pack)).not.toContain('Another team deploy');
+  });
+
   it('queues a signed webhook through the notification control plane, never chat text from logs', async () => {
     const { audit, high } = await setup();
     await policy(audit, 'ON', [
@@ -559,6 +682,32 @@ describe('squire auto-investigation', () => {
     expect(await scanProactiveWork(budget)).toBe(0);
   });
 
+  it('turns the old per-service switch off, audited, once the workspace setting covers everything', async () => {
+    const { audit, admin, service } = await setup();
+    await updateSquireServicePolicy(
+      service.id,
+      {
+        briefingEnabled: false,
+        nudgeAfterMinutes: null,
+        postmortemDraftEnabled: false,
+        investigationEnabled: true,
+        expectedRevision: 0,
+      },
+      admin.id
+    );
+    const { countLegacyInvestigationSwitches, retireLegacyInvestigationSwitches } =
+      await import('@/lib/intelligence/auto-investigation/policy');
+    expect(await countLegacyInvestigationSwitches()).toBe(1);
+    expect(await retireLegacyInvestigationSwitches(audit)).toBe(1);
+    expect(await countLegacyInvestigationSwitches()).toBe(0);
+    expect(
+      await db.auditLog.count({
+        where: { action: 'intelligence.auto_investigation.legacy_switch.retired' },
+      })
+    ).toBe(1);
+    expect(await retireLegacyInvestigationSwitches(audit)).toBe(0);
+  });
+
   it('hands an incident no ON rule matched back to the old per-service switch', async () => {
     const { audit, admin, service, high } = await setup({ ai: true });
     await updateSquireServicePolicy(
@@ -636,9 +785,9 @@ describe('squire auto-investigation', () => {
     expect(audits).toBe(1);
   });
 
-  it('turns a scope on only after a shadow run, unless confirmed, and keeps every revision', async () => {
-    const { audit, high } = await setup();
-    const save = (mode: 'SHADOW' | 'ON', expectedRevision: number, skipShadowCheck = false) =>
+  it('turns a scope on directly, with no shadow run first, and keeps every revision', async () => {
+    const { audit } = await setup();
+    const save = (mode: 'SHADOW' | 'ON', expectedRevision: number) =>
       savePolicy(
         {
           scopeKey: 'WORKSPACE',
@@ -646,13 +795,10 @@ describe('squire auto-investigation', () => {
           inheritParent: true,
           definition: { rules: [rule('all', {}, { depth: 'EVIDENCE' })] },
           expectedRevision,
-          skipShadowCheck,
         },
         audit
       );
     await save('SHADOW', 0);
-    await expect(save('ON', 1)).rejects.toThrow();
-    await run(high.id);
     const on = await save('ON', 1);
     expect(on.mode).toBe('ON');
     const { listPolicyVersions, rollbackPolicy } =

@@ -17,12 +17,14 @@ let mockOpenOptions: { serviceId?: string; templateId?: string } | null = null;
 const mockToastWarning = vi.fn();
 const mockToastError = vi.fn();
 const mockToastSuccess = vi.fn();
+const mockToastInfo = vi.fn();
 
 vi.mock('@/lib/toast', () => ({
   notify: {
     warning: (...args: unknown[]) => mockToastWarning(...args),
     error: (...args: unknown[]) => mockToastError(...args),
     success: (...args: unknown[]) => mockToastSuccess(...args),
+    info: (...args: unknown[]) => mockToastInfo(...args),
   },
 }));
 
@@ -171,6 +173,49 @@ describe('CreateIncidentModal', () => {
       ) as HTMLInputElement;
       expect(titleInput.value).toBe('Database connection pool high latency');
     });
+  });
+
+  it('submits a template whose title is shorter than five characters', async () => {
+    mockOpenOptions = { templateId: 'tpl-short' };
+    mockGetIncidentCreationContext.mockResolvedValueOnce({
+      ...mockContextData,
+      templates: [{ ...mockContextData.templates[0], id: 'tpl-short', title: 'DB' }],
+    });
+    render(<CreateIncidentModal />);
+    await waitFor(() =>
+      expect(
+        (screen.getByPlaceholderText(/Primary database connection pool exhausted/i) as HTMLInputElement)
+          .value
+      ).toBe('DB')
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /^create incident$/i }));
+    await waitFor(() => {
+      expect(mockCreateIncident).toHaveBeenCalled();
+      expect((mockCreateIncident.mock.calls[0][0] as FormData).get('title')).toBe('DB');
+    });
+  });
+
+  it('leaves the service unset when the template default is outside the user list', async () => {
+    mockOpenOptions = { templateId: 'tpl-hidden' };
+    mockGetIncidentCreationContext.mockResolvedValueOnce({
+      ...mockContextData,
+      templates: [
+        {
+          ...mockContextData.templates[0],
+          id: 'tpl-hidden',
+          defaultService: { id: 'srv-hidden', name: 'Other team service' },
+        },
+      ],
+    });
+    render(<CreateIncidentModal />);
+    fireEvent.click(await screen.findByRole('button', { name: /^create incident$/i }));
+    await waitFor(() =>
+      expect(mockToastWarning).toHaveBeenCalledWith(
+        'Please select an affected service.',
+        expect.anything()
+      )
+    );
+    expect(mockCreateIncident).not.toHaveBeenCalled();
   });
 
   it('allows selecting urgency and priority', async () => {
@@ -399,6 +444,43 @@ describe('CreateIncidentModal', () => {
       expect(mockCreateIncident).toHaveBeenCalled();
       const formData = mockCreateIncident.mock.calls[0][0] as FormData;
       expect(formData.get('customField_cf-env')).toBe('Production');
+    });
+  });
+
+  it('submits an untouched required checkbox as No instead of blocking creation', async () => {
+    mockOpenOptions = { serviceId: 'srv-checkout' };
+    mockGetIncidentCreationContext.mockResolvedValueOnce({
+      ...mockContextData,
+      customFields: [
+        { id: 'cf-ack', name: 'Customer impact', key: 'impact', type: 'BOOLEAN', required: true, defaultValue: null },
+      ],
+    });
+
+    render(<CreateIncidentModal />);
+    fireEvent.change(await screen.findByPlaceholderText(/Primary database connection pool exhausted/i), {
+      target: { value: 'Checkout is down' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /^create incident$/i }));
+
+    await waitFor(() => {
+      expect(mockCreateIncident).toHaveBeenCalled();
+      const formData = mockCreateIncident.mock.calls[0][0] as FormData;
+      expect(formData.get('customField_cf-ack')).toBe('false');
+    });
+  });
+
+  it('tells the user when the report merged into an existing incident', async () => {
+    mockOpenOptions = { serviceId: 'srv-checkout' };
+    mockCreateIncident.mockResolvedValueOnce({ id: 'inc-old', outcome: 'MERGED' });
+    render(<CreateIncidentModal />);
+    const titleInput = await screen.findByPlaceholderText(
+      /Primary database connection pool exhausted/i
+    );
+    fireEvent.change(titleInput, { target: { value: 'Checkout is down' } });
+    fireEvent.click(await screen.findByRole('button', { name: /^create incident$/i }));
+    await waitFor(() => {
+      expect(mockToastInfo).toHaveBeenCalledWith('Report merged into the existing incident');
+      expect(mockPush).toHaveBeenCalledWith('/incidents/inc-old');
     });
   });
 

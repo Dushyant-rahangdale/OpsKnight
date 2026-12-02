@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, Fragment } from 'react';
+import { useState, useEffect, useCallback, useRef, Fragment } from 'react';
 import { logger } from '@/lib/logger';
 import { notify as toast } from '@/lib/toast';
 import { Button } from '@/components/ui/shadcn/button';
@@ -122,8 +122,11 @@ export default function NotificationHistory() {
     return `${seconds}s`;
   };
 
+  // Only the newest request may update the list, so a slow older filter cannot overwrite it.
+  const latestRequest = useRef(0);
   const fetchNotifications = useCallback(
     async (options?: { refresh?: boolean }) => {
+      const requestId = ++latestRequest.current;
       try {
         if (options?.refresh) {
           setRefreshing(true);
@@ -144,12 +147,16 @@ export default function NotificationHistory() {
         if (fromIso) params.set('from', fromIso);
         if (toIso) params.set('to', toIso);
 
-        const response = await fetch(`/api/notifications/history?${params.toString()}`);
+        // no-store: Refresh must not be answered from the 15-second private cache.
+        const response = await fetch(`/api/notifications/history?${params.toString()}`, {
+          cache: 'no-store',
+        });
         if (!response.ok) {
           throw new Error('Failed to fetch notifications');
         }
 
         const data = await response.json();
+        if (requestId !== latestRequest.current) return;
         setNotifications(data.notifications || []);
         setTotal(data.total || 0);
         setStats(
@@ -162,6 +169,7 @@ export default function NotificationHistory() {
           }
         );
       } catch (error) {
+        if (requestId !== latestRequest.current) return;
         setErrorMessage('Unable to load notification history.');
         if (error instanceof Error) {
           logger.error('Error fetching notification history', { error: error.message });
@@ -169,8 +177,10 @@ export default function NotificationHistory() {
           logger.error('Error fetching notification history', { error: String(error) });
         }
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (requestId === latestRequest.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
     [debouncedQuery, filterChannel, filterStatus, fromDate, incidentFilter, limit, offset, toDate]
@@ -205,17 +215,19 @@ export default function NotificationHistory() {
       setOffset(0);
       return;
     }
+    // The range is built at local midnight (resolveDateToIso), so the preset days must be local too.
+    const localDay = (date: Date) => date.toLocaleDateString('en-CA');
     const today = new Date();
-    const toStr = today.toISOString().slice(0, 10);
+    const toStr = localDay(today);
     let fromStr = toStr;
     if (preset === '7d') {
       const d = new Date(today);
       d.setDate(d.getDate() - 6);
-      fromStr = d.toISOString().slice(0, 10);
+      fromStr = localDay(d);
     } else if (preset === '30d') {
       const d = new Date(today);
       d.setDate(d.getDate() - 29);
-      fromStr = d.toISOString().slice(0, 10);
+      fromStr = localDay(d);
     }
     setDatePreset(preset);
     setFromDate(fromStr);
@@ -585,10 +597,11 @@ export default function NotificationHistory() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="SENT">Delivered (SENT)</SelectItem>
+                <SelectItem value="SENT">Sent or delivered</SelectItem>
                 <SelectItem value="PENDING">Pending (PENDING)</SelectItem>
                 <SelectItem value="FAILED">Failed (FAILED)</SelectItem>
                 <SelectItem value="SKIPPED">Skipped (SKIPPED)</SelectItem>
+                <SelectItem value="UNKNOWN">Outcome unknown (UNKNOWN)</SelectItem>
               </SelectContent>
             </Select>
 

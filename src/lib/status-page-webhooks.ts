@@ -305,8 +305,8 @@ export async function triggerStatusPageWebhooks(
               sourceId: webhook.id,
               eventKey: effectiveDeliveryKey,
               displayMessage: `Status-page webhook: ${event}`,
-              trafficClass: 'TRANSACTIONAL',
-              priority: statusNotificationPriority(event.replace(/^incident\./, '')).priority,
+              // Public status traffic, not responder paging: keep it off the urgent lane.
+              ...statusNotificationPriority(event.replace(/^incident\./, '')),
               payload: {
                 kind: 'STATUS_PAGE_WEBHOOK',
                 url: webhook.url,

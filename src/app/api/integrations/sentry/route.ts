@@ -54,7 +54,9 @@ export async function POST(req: NextRequest) {
       }
       const sentrySignature = req.headers.get('sentry-hook-signature');
       const sentryTimestamp = req.headers.get('sentry-hook-timestamp');
+      // Sentry documents Request-ID as the per-delivery identifier.
       const sentryDeliveryId =
+        req.headers.get('request-id') ||
         req.headers.get('sentry-hook-id') ||
         (sentryTimestamp && sentrySignature ? `${sentryTimestamp}:${sentrySignature}` : null);
 
@@ -69,10 +71,6 @@ export async function POST(req: NextRequest) {
           logger.warn('api.integration.sentry_invalid_signature', { integrationId });
           return jsonError('Invalid webhook signature', 401);
         }
-        const claim = await claimInboundDelivery(integration.id, 'SENTRY', sentryDeliveryId);
-        if (claim?.disposition === 'COMPLETED') return jsonOk({ status: 'duplicate' }, 200);
-        if (claim?.disposition === 'BUSY') return jsonError('Webhook delivery is in progress', 503);
-        if (claim?.disposition === 'CLAIMED') deliveryClaim = claim;
       }
 
       let body: any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -89,6 +87,14 @@ export async function POST(req: NextRequest) {
           integrationId,
         });
         return jsonError('Invalid Sentry webhook payload', 400, { errors: validation.errors });
+      }
+
+      // Claim only a well-formed delivery, so an early 400 never leaves the claim PROCESSING.
+      if (VERIFY_SIGNATURES && integration.signatureSecret) {
+        const claim = await claimInboundDelivery(integration.id, 'SENTRY', sentryDeliveryId);
+        if (claim?.disposition === 'COMPLETED') return jsonOk({ status: 'duplicate' }, 200);
+        if (claim?.disposition === 'BUSY') return jsonError('Webhook delivery is in progress', 503);
+        if (claim?.disposition === 'CLAIMED') deliveryClaim = claim;
       }
 
       const event = transformSentryToEvent(validation.data as SentryEvent);

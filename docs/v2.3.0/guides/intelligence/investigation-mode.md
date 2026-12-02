@@ -9,7 +9,7 @@ reader:
   task: Enable investigation mode, configure per-capability model routing, and interpret ranked hypotheses.
 verification:
   level: test
-  verified_at: 2026-11-09
+  verified_at: 2026-12-01
   evidence:
     [
       src/lib/intelligence/squire/investigation,
@@ -97,16 +97,11 @@ Besides the existing tools, the assistant can read, always with your own permiss
 
 ## Automatic investigations
 
-Squire can start one investigation by itself when a high-urgency incident opens, so the diagnosis is
-waiting when responders arrive. For rules on any urgency, priority or severity, telemetry evidence, budgets
-and delivery under the alert, see [Let Squire investigate incidents automatically](auto-investigation.md);
-where such a policy is on, it takes over from this switch. The switch is **off by default** and set per
-service:
-
-1. Open the service's Squire settings (**Settings → Intelligence → Services →** the service **→ Squire**).
-2. Select **Investigate high-urgency incidents automatically**, then **Save**. The change is audited with
-   the service's other proactive settings; if someone saved them since you opened the page, refresh and
-   try again.
+Squire can check every connected tool and investigate by itself when an incident opens, so the diagnosis is
+waiting when responders arrive. Turn it on once for the whole workspace: see
+[Let Squire investigate incidents automatically](auto-investigation.md). The per-service switch that did
+this for high-urgency incidents is no longer offered; services that had it on keep it until the workspace
+setting is on.
 
 It runs only while AI, the assistant and **Investigation mode** (above) are on, and a provider is cleared
 for Personal data; otherwise nothing is written. The first investigation starts within 30 minutes of the

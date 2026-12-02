@@ -138,9 +138,10 @@ export default async function SecuritySettingsPage() {
           },
           {
             label: 'Protection',
-            value: hasPassword ? 'Secured' : 'SSO Only',
+            value: hasPassword ? 'Secured' : isSsoLinked ? 'SSO Only' : 'Not set up',
             icon: <ShieldCheck className="h-3.5 w-3.5" />,
-            subtext: 'Credentials valid',
+            subtext:
+              hasPassword || isSsoLinked ? 'Credentials valid' : 'No password or SSO identity yet',
           },
         ]}
       />

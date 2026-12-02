@@ -87,7 +87,9 @@ export async function flushMcpCallLog(): Promise<void> {
     clearTimeout(timer);
     timer = null;
   }
-  if (flushing) await flushing;
+  // Re-check after waking: another waiter may have started the next flush meanwhile, and two
+  // flushes at once would overwrite each other's retryBatch and lose rows without the metric.
+  while (flushing) await flushing;
   if (!queue.length && !retryBatch.length) return;
   const retried = retryBatch;
   const fresh = queue.splice(0, queue.length);

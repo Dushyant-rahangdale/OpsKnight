@@ -13,3 +13,8 @@ export function isServiceAccountEmail(email: string | null | undefined): boolean
 export function isServiceAccountIdentity(user: { email?: string | null }): boolean {
   return isServiceAccountEmail(user.email);
 }
+
+/** Prisma `User` filter for people only (no machine identities), e.g. escalation target pickers. */
+export const PEOPLE_ONLY_USER_WHERE = {
+  NOT: { email: { endsWith: `@${SERVICE_ACCOUNT_DOMAIN}`, mode: 'insensitive' as const } },
+};

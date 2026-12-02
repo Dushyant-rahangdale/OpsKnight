@@ -559,7 +559,9 @@ type CachedMetadata = {
 };
 
 let runtimeMetadataCache: CachedMetadata | undefined;
-let revalidationInFlight: Promise<OidcValidationResult> | undefined;
+// Keyed by issuer: right after an issuer switch, a caller must not join the old issuer's fetch.
+type MetadataFlight = { key: string; promise: Promise<OidcValidationResult> };
+let revalidationInFlight: MetadataFlight | undefined;
 let negativeMetadataCache:
   { key: string; result: OidcValidationResult; expiresAt: number } | undefined;
 
@@ -605,10 +607,16 @@ export async function getValidatedOidcRuntimeMetadata(
     // Trigger asynchronous background revalidation if backoff has elapsed
     if (!revalidationInFlight && now >= nextRetry) {
       const currentCache = runtimeMetadataCache;
-      revalidationInFlight = (async () => {
+      // Declared first so the promise's cleanup can compare against this exact flight.
+      const flight = { key: cacheKey } as MetadataFlight;
+      flight.promise = (async () => {
         try {
           const freshResult = await validateOidcConnection(normalizedIssuer, options);
-          if (freshResult.isValid && freshResult.metadata) {
+          if (
+            freshResult.isValid &&
+            freshResult.metadata &&
+            runtimeMetadataCache === currentCache
+          ) {
             runtimeMetadataCache = {
               key: cacheKey,
               result: freshResult,
@@ -637,9 +645,10 @@ export async function getValidatedOidcRuntimeMetadata(
           );
           return staleResult;
         } finally {
-          revalidationInFlight = undefined;
+          if (revalidationInFlight === flight) revalidationInFlight = undefined;
         }
       })();
+      revalidationInFlight = flight;
     }
 
     return staleResult;
@@ -651,11 +660,12 @@ export async function getValidatedOidcRuntimeMetadata(
   }
 
   // 4. Cold start or fully expired: synchronous single-flight fetch
-  if (revalidationInFlight) {
-    return revalidationInFlight;
+  if (revalidationInFlight?.key === cacheKey) {
+    return revalidationInFlight.promise;
   }
 
-  revalidationInFlight = (async () => {
+  const flight = { key: cacheKey } as MetadataFlight;
+  flight.promise = (async () => {
     try {
       const result = await validateOidcConnection(normalizedIssuer, options);
       if (result.isValid && result.metadata) {
@@ -687,11 +697,11 @@ export async function getValidatedOidcRuntimeMetadata(
       };
       return failResult;
     } finally {
-      revalidationInFlight = undefined;
+      if (revalidationInFlight === flight) revalidationInFlight = undefined;
     }
   })();
-
-  return revalidationInFlight;
+  revalidationInFlight = flight;
+  return flight.promise;
 }
 
 export function resetOidcRuntimeMetadataCache() {

@@ -803,7 +803,7 @@
       "workflow": "Dashboard configuration, widgets, visibility, data and exports",
       "sources": [
         {
-          "path": "src/lib/reports/widget-registry.ts",
+          "path": "src/lib/reports/catalog.ts",
           "branch": "baseline"
         },
         {

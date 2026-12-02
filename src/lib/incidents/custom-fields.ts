@@ -9,7 +9,9 @@ export async function setIncidentCustomField(
   customFieldId: string,
   value: string | number | boolean | null
 ) {
-  await tx.$queryRaw`SELECT id FROM "Incident" WHERE id = ${incidentId} FOR UPDATE`;
+  // Checked under the row lock, so an incident deleted meanwhile (e.g. by retention) is a 404, not a 500.
+  const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Incident" WHERE id = ${incidentId} FOR UPDATE`;
+  if (!locked.length) throw new AppError({ code: 'RESOURCE_NOT_FOUND', userMessage: 'Incident not found.' });
   const field = await tx.customField.findUnique({ where: { id: customFieldId } });
   if (!field) throw new AppError({ code: 'RESOURCE_NOT_FOUND', userMessage: 'Custom field not found.' });
   const validation = validateCustomFieldValue(field, value);

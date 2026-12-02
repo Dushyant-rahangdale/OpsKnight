@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isAppError } from '@/lib/errors/app-error';
 import { assertAdmin } from '@/lib/rbac';
 import { backfillRollups } from '@/lib/metric-rollup';
 import { logger } from '@/lib/logger';
+import { parseUtcDay, startOfUtcToday } from '@/lib/utc-day';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,9 +22,10 @@ export const dynamic = 'force-dynamic';
  *     "serviceId": "cux..."         // optional; omit for all services
  *   }
  *
- * Response: 202 Accepted with the kicked-off summary. The backfill
- * runs synchronously within the request (bounded by Prisma timeout),
- * so callers should issue narrow ranges or call repeatedly.
+ * Response: 200 with the summary once the backfill finishes. It runs
+ * synchronously within the request (bounded by Prisma timeout), so
+ * callers should issue narrow ranges or call repeatedly. toDate must be
+ * before today (UTC).
  */
 export async function POST(req: NextRequest) {
   try {
@@ -30,7 +33,8 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Unauthorized' },
-      { status: 403 }
+      // 401 when signed out, 403 when signed in without admin access.
+      { status: isAppError(err) ? err.status : 403 }
     );
   }
 
@@ -48,20 +52,26 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const fromDate = new Date(body.fromDate);
-  const toDate = new Date(body.toDate);
-  if (Number.isNaN(fromDate.getTime()) || Number.isNaN(toDate.getTime())) {
+  const fromDate = parseUtcDay(body.fromDate);
+  const toDate = parseUtcDay(body.toDate);
+  if (!fromDate || !toDate) {
     return NextResponse.json({ error: 'Invalid date format; use YYYY-MM-DD' }, { status: 400 });
   }
   if (fromDate > toDate) {
     return NextResponse.json({ error: 'fromDate must be <= toDate' }, { status: 400 });
   }
+  // A day still in progress would get a partial rollup that hides missing earlier days.
+  if (toDate >= startOfUtcToday()) {
+    return NextResponse.json(
+      { error: 'toDate must be before today (UTC); the current day is rolled up after it ends' },
+      { status: 400 }
+    );
+  }
 
   // Cap to a year per call so an accidental decade-long backfill
   // doesn't tie up a single Prisma connection. Caller can chunk.
   const MAX_DAYS_PER_CALL = 366;
-  const dayCount =
-    Math.floor((toDate.getTime() - fromDate.getTime()) / (24 * 60 * 60 * 1000)) + 1;
+  const dayCount = Math.floor((toDate.getTime() - fromDate.getTime()) / (24 * 60 * 60 * 1000)) + 1;
   if (dayCount > MAX_DAYS_PER_CALL) {
     return NextResponse.json(
       {

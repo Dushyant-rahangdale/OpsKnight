@@ -20,7 +20,10 @@ export default function RecoveryActivity() {
         body: JSON.stringify({ action: 'activity' }),
       })
         .then(response => {
-          if (!response.ok) router.replace('/login/emergency');
+          // Only a refused session ends the console; a busy limiter or an outage (429/5xx) must
+          // not throw away a recovery form being filled in.
+          if (response.status === 401 || response.status === 403)
+            router.replace('/login/emergency');
         })
         .catch(() => {});
     };

@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => {
     },
     privacyErasureExecution: { findUnique: vi.fn() },
     privacyExportArtifact: { count: vi.fn() },
+    statusPageSubscription: { findUnique: vi.fn() },
     $transaction: vi.fn(async (callback: (tx: unknown) => unknown) => callback(mockPrisma)),
   };
 
@@ -132,6 +133,17 @@ describe('privacy request lifecycle', () => {
       await expect(
         createPrivacyRequest({ subjectId: 'user-1', requestType: 'BOGUS' }, ACTOR)
       ).rejects.toThrow();
+      expect(mocks.privacyRequestCreate).not.toHaveBeenCalled();
+    });
+
+    it('rejects a STATUS_SUBSCRIBER subject that does not exist', async () => {
+      mocks.mockPrisma.statusPageSubscription.findUnique.mockResolvedValueOnce(null);
+      await expect(
+        createPrivacyRequest(
+          { subjectType: 'STATUS_SUBSCRIBER', subjectId: 'csub000000001', requestType: 'ERASURE' },
+          ACTOR
+        )
+      ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
       expect(mocks.privacyRequestCreate).not.toHaveBeenCalled();
     });
 
@@ -432,6 +444,16 @@ describe('privacy request lifecycle', () => {
       );
     });
 
+    it('refuses to reassign a completed or rejected request', async () => {
+      for (const status of ['COMPLETED', 'REJECTED']) {
+        mocks.privacyRequestFindUnique.mockResolvedValue(baseRequest({ status }));
+        await expect(
+          assignPrivacyRequest({ requestId: 'creq00000001', assignedToId: 'cadmin0000002' }, ACTOR)
+        ).rejects.toMatchObject({ code: 'PRIVACY_REQUEST_INVALID_TRANSITION' });
+      }
+      expect(mocks.privacyRequestUpdate).not.toHaveBeenCalled();
+    });
+
     it('throws PRIVACY_REQUEST_NOT_FOUND when assigning an unknown request', async () => {
       mocks.privacyRequestFindUnique.mockResolvedValue(null);
 
@@ -557,6 +579,28 @@ describe('privacy request lifecycle', () => {
 
       expect(requests).toHaveLength(1);
       expect(nextCursor).toBeNull();
+    });
+
+    it('names each USER subject, not only those in the first page of the user picker', async () => {
+      mocks.privacyRequestFindMany.mockResolvedValue([
+        baseRequest({ id: 'creqsubj00001', subjectId: 'user-far' }),
+        baseRequest({ id: 'creqsubj00002', subjectType: 'STATUS_SUBSCRIBER', subjectId: 'sub-1' }),
+      ]);
+      mocks.userFindMany.mockResolvedValue([
+        { id: 'user-far', name: 'Zed Last', email: 'zed@example.com' },
+      ]);
+
+      const { requests } = await listPrivacyRequests();
+
+      expect(mocks.userFindMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: { in: ['user-far'] } } })
+      );
+      expect(requests[0].subjectUser).toEqual({
+        id: 'user-far',
+        name: 'Zed Last',
+        email: 'zed@example.com',
+      });
+      expect(requests[1].subjectUser).toBeNull();
     });
   });
 });

@@ -50,6 +50,7 @@ type TeamMemberRosterTableProps = {
   members: TeamMember[];
   teamId: string;
   currentTeamLeadId?: string | null;
+  /** Owners whose account is ACTIVE. */
   ownerCount: number;
   canManageMembers: boolean;
   canManageNotifications: boolean;
@@ -73,19 +74,19 @@ function getRoleBadge(role: string) {
   switch (role) {
     case 'OWNER':
       return (
-        <Badge variant="info" size="xs" className="font-semibold text-[10px] px-1.5 py-0.2">
+        <Badge variant="info" size="xs" className="font-semibold text-[10px] px-1.5">
           Owner
         </Badge>
       );
     case 'ADMIN':
       return (
-        <Badge variant="warning" size="xs" className="font-semibold text-[10px] px-1.5 py-0.2">
+        <Badge variant="warning" size="xs" className="font-semibold text-[10px] px-1.5">
           Admin
         </Badge>
       );
     default:
       return (
-        <Badge variant="secondary" size="xs" className="text-[10px] px-1.5 py-0.2">
+        <Badge variant="secondary" size="xs" className="text-[10px] px-1.5">
           Member
         </Badge>
       );
@@ -238,7 +239,9 @@ export default function TeamMemberRosterTable({
       ) : (
         <div className="divide-y divide-border/60 rounded-lg border border-border/70 bg-card overflow-hidden shadow-2xs">
           {filteredMembers.map(member => {
-            const isSoleOwner = member.role === 'OWNER' && ownerCount === 1;
+            // Mirrors the server: an owner can leave only if another active owner remains.
+            const otherActiveOwners = ownerCount - (member.user.status === 'ACTIVE' ? 1 : 0);
+            const isSoleOwner = member.role === 'OWNER' && otherActiveOwners < 1;
             const isLead = currentTeamLeadId === member.userId;
             const canEditRole =
               canManageMembers &&
@@ -282,7 +285,7 @@ export default function TeamMemberRosterTable({
                         </span>
                       )}
                       {isLead && (
-                        <span className="inline-flex items-center gap-0.5 text-[9px] font-bold uppercase tracking-wider text-primary bg-primary/10 px-1 py-0.2 rounded ring-1 ring-inset ring-primary/20">
+                        <span className="inline-flex items-center gap-0.5 text-[9px] font-bold uppercase tracking-wider text-primary bg-primary/10 px-1 rounded ring-1 ring-inset ring-primary/20">
                           <Crown className="h-2.5 w-2.5" />
                           Lead
                         </span>

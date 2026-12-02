@@ -22,11 +22,12 @@ it('creates, lists, updates and deletes an owned dashboard with revision and aud
   for (const widget of [
     { widgetType: 'custom', metricKey: 'totalIncidents' },
     { widgetType: 'metric', metricKey: 'privateMetric' },
-    { widgetType: 'metric', metricKey: 'totalIncidents', widgetDefinitionId: 'mttr' },
+    // A visualisation the metric cannot show (MTTA is a number, not a breakdown).
+    { widgetType: 'donut', metricKey: 'mttaP50' },
   ]) {
     const invalid = await invokeV2(create, owner.token, 'POST', path, {}, {
       name: 'Unsupported', widgets: [widget],
-    }, { 'Idempotency-Key': `invalid-${widget.widgetType}-${widget.metricKey}-${widget.widgetDefinitionId ?? 'none'}` });
+    }, { 'Idempotency-Key': `invalid-${widget.widgetType}-${widget.metricKey}` });
     expect(invalid.status).toBe(400);
   }
   expect(await db.dashboard.count()).toBe(0);

@@ -105,6 +105,19 @@ describeIntegration('Forgot Password Integration', () => {
     ).toBeDefined();
   }, 15000);
 
+  it('issues no token when no channel can deliver it, and records why', async () => {
+    const user = await createTestUser({ email: 'nochannel@example.com' });
+    const result = await initiatePasswordReset(user.email, '127.0.0.1');
+    expect(result.message).toContain('If an account exists');
+    expect(
+      await testPrisma.userToken.count({ where: { userId: user.id, type: 'PASSWORD_RESET' } })
+    ).toBe(0);
+    const audit = await testPrisma.auditLog.findFirst({
+      where: { action: 'auth.password_reset.requested' },
+    });
+    expect(JSON.stringify(audit)).toContain('no_delivery_channel');
+  });
+
   it('does not reveal non-existent users or create reset tokens for them', async () => {
     const result = await initiatePasswordReset('ghost@example.com', '127.0.0.1');
     expect(result.success).toBe(true);

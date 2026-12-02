@@ -60,12 +60,16 @@ vi.mock('@/lib/intelligence/ops-insights/handlers', () => ({ enqueueOpsInsights:
 import {
   archiveRunbookAction,
   cloneVersionAction,
+  createAgentPoolAction,
+  rotateRunbookSecretAction,
+  updateSchedulingLabelsAction,
   duplicateRunbookAction,
   publishDraftAction,
   restoreRunbookAction,
   updateRunbookMetadataAction,
 } from '@/app/(app)/runbooks/actions';
 import { RunbookArchivedError, RunbookError } from '@/lib/runbooks/errors';
+import { AppError } from '@/lib/errors';
 
 const VERSION_ID = 'cjld2cjxh0000qzrmn831i7rn';
 const RUNBOOK_ID = 'cjld2cyuq0000t3rmniod1foy';
@@ -131,5 +135,49 @@ describe('runbook lifecycle actions report rule violations to the form', () => {
       throw new Error('NEXT_REDIRECT');
     });
     await expect(archiveRunbookAction(RUNBOOK_ID)).rejects.toThrow('NEXT_REDIRECT');
+  });
+});
+
+describe('Agent fleet form actions', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.assertCapability.mockResolvedValue({ id: 'user-1' });
+  });
+
+  it('returns a form error for label JSON that does not parse, instead of throwing', async () => {
+    const pool = new FormData();
+    pool.set('name', 'Edge');
+    pool.set('matchLabels', '{env: prod');
+    await expect(createAgentPoolAction(pool)).resolves.toEqual({
+      error: expect.stringContaining('Match labels must be valid JSON'),
+    });
+
+    const labels = new FormData();
+    labels.set('id', RUNBOOK_ID);
+    labels.set('kind', 'agent');
+    labels.set('labels', '[1,');
+    await expect(updateSchedulingLabelsAction(labels)).resolves.toEqual({
+      error: expect.stringContaining('Labels must be valid JSON'),
+    });
+  });
+
+  it('rotates a secret against the revision the form was opened with', async () => {
+    const { rotateRunbookSecret } = await import('@/lib/runbooks/secrets');
+    vi.mocked(rotateRunbookSecret).mockRejectedValueOnce(
+      new AppError({ code: 'PRECONDITION_FAILED' })
+    );
+    const form = new FormData();
+    form.set('value', 'new-secret');
+    form.set('expectedRevision', '4');
+
+    await expect(rotateRunbookSecretAction(RUNBOOK_ID, form)).resolves.toEqual({
+      error: expect.stringContaining('changed after you opened it'),
+    });
+    expect(rotateRunbookSecret).toHaveBeenCalledWith(
+      RUNBOOK_ID,
+      { value: 'new-secret' },
+      'user-1',
+      { expectedRevision: 4 }
+    );
   });
 });

@@ -99,6 +99,9 @@ export default function MobilePwaCoordinator({
   const applyingUpdateRef = useRef(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const lastSessionHeartbeatAt = useRef(0);
+  // The in-flight guard lives in a ref so requestSync stays stable; with `syncing` in its
+  // deps every sync start/finish re-ran the main effect (SW message, session POST, listeners).
+  const syncingRef = useRef(false);
 
   const refreshQueue = useCallback(async () => {
     try {
@@ -136,8 +139,14 @@ export default function MobilePwaCoordinator({
   // The service worker independently owns Background Sync when the page is not
   // active; UI components only enqueue and dispatch queue-changed events.
   const requestSync = useCallback(async () => {
-    if (typeof navigator === 'undefined' || !navigator.onLine || syncing || navigator.webdriver)
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.onLine ||
+      syncingRef.current ||
+      navigator.webdriver
+    )
       return;
+    syncingRef.current = true;
     setSyncing(true);
     setSyncError(null);
     try {
@@ -149,9 +158,10 @@ export default function MobilePwaCoordinator({
       setSyncError('Queued actions could not be synced. They remain stored for retry.');
       await refreshQueue();
     } finally {
+      syncingRef.current = false;
       setSyncing(false);
     }
-  }, [refreshQueue, router, syncing]);
+  }, [refreshQueue, router]);
 
   useEffect(() => {
     let cancelled = false;

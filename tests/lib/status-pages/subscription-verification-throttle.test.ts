@@ -16,6 +16,8 @@ const db = vi.hoisted(() => ({
 const rateLimit = vi.hoisted(() => vi.fn());
 const emailConfig = vi.hoisted(() => vi.fn());
 
+// Transactions run their callback against the same mock client.
+Object.assign(db, { $transaction: vi.fn(async (fn: (tx: typeof db) => unknown) => fn(db)) });
 vi.mock('@/lib/prisma', () => ({ default: db }));
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: rateLimit }));
 vi.mock('@/lib/notification-providers', () => ({ getStatusPageEmailConfig: emailConfig }));

@@ -316,4 +316,47 @@ describe('AutomationOverview Fallback / Error Display & Readiness Certification'
     // Must strictly equal 100% without overflow
     expect(totalWidthPct).toBeCloseTo(100, 1);
   });
+
+  it('filters redacted fallbacks by the trace column and lists LIVE candidate differences', () => {
+    const trace = (id: string, mode: string, fallbackReason: string | null, detail: object) =>
+      ({
+        id,
+        incidentId: `inc-${id}`,
+        mode,
+        fallbackReason,
+        detail,
+        durationMs: 1,
+      }) as unknown as Data['traces'][number];
+    const data: Data = {
+      ...baseData,
+      traces: [
+        trace('t1', 'SHADOW', 'VERSION_INVALID', { redacted: true, shadowDifferent: false }),
+        trace('t2', 'LIVE', null, { redacted: true, candidate: { shadowDifferent: true } }),
+      ],
+    };
+
+    render(
+      <AutomationOverview
+        data={data}
+        counts={{
+          evaluated: 10,
+          same: 10,
+          routes: 0,
+          priorities: 0,
+          skips: 0,
+          errors: 0,
+          fallbacks: 0,
+        }}
+        traceFilter="ERROR"
+        setTraceFilter={vi.fn()}
+        setArea={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('VERSION_INVALID')).toBeInTheDocument();
+    expect(screen.queryByText('No recent evaluations match this filter.')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/No differences in the latest 25 evaluations/)
+    ).not.toBeInTheDocument();
+  });
 });

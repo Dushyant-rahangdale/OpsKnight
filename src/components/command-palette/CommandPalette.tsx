@@ -62,6 +62,8 @@ import {
   questionFromPaletteQuery,
 } from '@/components/squire/palette-question';
 import { useCreateIncidentModal } from '@/contexts/IncidentCreationModalContext';
+import { useAccess } from '@/components/access/AccessProvider';
+import { CAPABILITIES } from '@/lib/authorization';
 import { useThemePreference } from '@/hooks/use-theme-preference';
 import { GLOBAL_NAVIGATION_SHORTCUTS } from '@/lib/keyboard-shortcuts';
 import type { ThemeChoice } from '@/lib/theme-preference';
@@ -177,7 +179,7 @@ const NAVIGATE: Entry[] = [
     BookOpen,
     ['runbook', 'automation', 'playbooks', 'procedures']
   ),
-  nav('nav-analytics', 'Analytics', 'MTTA, MTTR & SLA compliance trends', '/insights', PieChart, [
+  nav('nav-analytics', 'Reports', 'MTTA, MTTR & SLA compliance trends', '/reports', PieChart, [
     'metrics',
     'mtta',
     'mttr',
@@ -188,9 +190,9 @@ const NAVIGATE: Entry[] = [
   ]),
   nav(
     'nav-reports',
-    'Reports & Dashboards',
-    'Executive reports & reliability widgets',
-    '/reports',
+    'Dashboards',
+    'Ready-made and custom dashboards, schedules and TV links',
+    '/reports/dashboards',
     BarChart,
     ['report', 'dashboards', 'executive', 'reliability']
   ),
@@ -436,9 +438,17 @@ export default function CommandPalette({
   const rootRef = useRef<HTMLDivElement>(null);
   const { results, loading, failed, limited, retry } = useEntitySearch(open ? query : '');
 
+  // Same rule as Quick Create: only people who can open incidents are offered "Create incident".
+  // Without an access snapshot the server still refuses, so the action stays listed.
+  const { snapshot: access, capabilities } = useAccess();
+  const canCreateIncident = !access || capabilities.has(CAPABILITIES.OPERATIONS_MANAGE);
   const commands = useMemo<Entry[]>(
-    () => [...ACTIONS, ...(theme.locked ? [] : THEME_ACTIONS), ...NAVIGATE],
-    [theme.locked]
+    () => [
+      ...ACTIONS.filter(entry => canCreateIncident || entry.id !== 'create-incident'),
+      ...(theme.locked ? [] : THEME_ACTIONS),
+      ...NAVIGATE,
+    ],
+    [theme.locked, canCreateIncident]
   );
   const hasQuery = query.trim().length > 0;
   const ranked = useMemo(() => rankCommands(commands, query), [commands, query]);
@@ -561,6 +571,7 @@ export default function CommandPalette({
       <DialogPortal>
         <DialogOverlay />
         <DialogPrimitive.Content
+          data-command-palette=""
           className="fixed left-1/2 top-[12vh] z-50 w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl outline-hidden data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
           onCloseAutoFocus={event => {
             event.preventDefault();

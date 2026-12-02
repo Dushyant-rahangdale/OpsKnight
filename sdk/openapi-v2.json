@@ -10935,9 +10935,106 @@
               }
             },
             "required": ["min", "max", "default"]
+          },
+          "dashboardMetrics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "better": {
+                  "type": "string"
+                },
+                "family": {
+                  "type": "string"
+                },
+                "shape": {
+                  "type": "string"
+                },
+                "visualizations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 16
+                },
+                "defaultSize": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "w": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "h": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": ["w", "h"]
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "unit",
+                "family",
+                "shape",
+                "visualizations",
+                "defaultSize"
+              ]
+            },
+            "maxItems": 200
+          },
+          "families": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "label", "description"]
+            },
+            "maxItems": 32
+          },
+          "grid": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "columns": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rowHeightPx": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": ["columns", "rowHeightPx"]
           }
         },
-        "required": ["metrics", "dimensions", "windowDays"]
+        "required": ["metrics", "dimensions", "windowDays", "dashboardMetrics", "families", "grid"]
       },
       "ReportQueryResult": {
         "type": "object",
@@ -11063,20 +11160,24 @@
           },
           "widgetType": {
             "type": "string",
-            "maxLength": 100
+            "maxLength": 100,
+            "description": "Visualisation (number, gauge, line, area, bar, stacked, donut, hbar, table, heatmap, note) allowed for the metric; pre-catalog types (metric, chart, table, gauge, insights) are still accepted."
           },
           "metricKey": {
             "type": "string",
-            "maxLength": 100
+            "maxLength": 100,
+            "description": "A dashboardMetrics key from GET /reports/catalog. Pre-catalog keys (e.g. totalIncidents, mttd) are accepted and stored as their catalog metric."
           },
           "widgetDefinitionId": {
-            "type": ["string", "null"]
+            "type": ["string", "null"],
+            "description": "Deprecated; ignored."
           },
           "title": {
             "type": ["string", "null"]
           },
           "position": {
-            "type": "object"
+            "type": "object",
+            "description": "Grid cell on a 12-column grid of 80px rows: { x, y, w (1-12), h (1-12) }. A widget sent with a pre-catalog metricKey is treated as a position on the old 4-column grid and scaled."
           },
           "config": {
             "type": "object"
@@ -11269,9 +11370,17 @@
             "type": "string",
             "format": "date-time"
           },
+          "filters": {
+            "type": "string",
+            "description": "Analytics filter query the widgets were resolved with."
+          },
+          "widgets": {
+            "type": "object",
+            "description": "Per-widget values keyed by widget id, from the report metric catalog (same numbers as the dashboard page)."
+          },
           "metrics": {
             "type": "object",
-            "description": "Actor-scoped serialized SLA metrics for the requested window."
+            "description": "Deprecated: actor-scoped serialized SLA metrics (mean MTTA/MTTR). Use widgets instead."
           }
         },
         "required": ["dashboardId", "windowDays", "serviceId", "generatedAt", "metrics"]
@@ -18773,7 +18882,7 @@
       },
       "delete": {
         "tags": ["Teams"],
-        "summary": "Delete team (safely checking associated services and members)",
+        "summary": "Delete team (refused while it has services, unresolved incidents or escalation steps; its memberships are removed)",
         "parameters": [
           {
             "name": "id",
@@ -34608,7 +34717,7 @@
       "put": {
         "tags": ["Teams"],
         "summary": "Add or update a team member",
-        "description": "teams:write plus administrator or current team owner. SCIM-managed teams reject manual changes. Required Idempotency-Key and concrete parent Team If-Match. Membership changes by UI, SCIM and older writers invalidate this revision. Last active owner and active-member lead rules are checked transactionally. No-op writes do not audit or increment revisions. Replay rechecks current authority. Membership and role changes invalidate existing sessions. Responses exclude user credentials and email addresses.\n\nRequires API scope `teams:write` (Teams manage).",
+        "description": "teams:write plus administrator or current team owner. Manual changes are allowed on SCIM-managed teams; removing a directory-granted member drops that grant until the next directory group change for that user. Required Idempotency-Key and concrete parent Team If-Match. Membership changes by UI, SCIM and older writers invalidate this revision. Last active owner and active-member lead rules are checked transactionally. No-op writes do not audit or increment revisions. Replay rechecks current authority. Membership and role changes invalidate existing sessions. Responses exclude user credentials and email addresses.\n\nRequires API scope `teams:write` (Teams manage).",
         "parameters": [
           {
             "name": "id",
@@ -34770,7 +34879,7 @@
       "delete": {
         "tags": ["Teams"],
         "summary": "Remove a team member and revoke sessions",
-        "description": "teams:write plus administrator or current team owner. SCIM-managed teams reject manual changes. Required Idempotency-Key and concrete parent Team If-Match. Membership changes by UI, SCIM and older writers invalidate this revision. Last active owner and active-member lead rules are checked transactionally. No-op writes do not audit or increment revisions. Replay rechecks current authority. Membership and role changes invalidate existing sessions. Responses exclude user credentials and email addresses.\n\nRequires API scope `teams:write` (Teams manage).",
+        "description": "teams:write plus administrator or current team owner. Manual changes are allowed on SCIM-managed teams; removing a directory-granted member drops that grant until the next directory group change for that user. Required Idempotency-Key and concrete parent Team If-Match. Membership changes by UI, SCIM and older writers invalidate this revision. Last active owner and active-member lead rules are checked transactionally. No-op writes do not audit or increment revisions. Replay rechecks current authority. Membership and role changes invalidate existing sessions. Responses exclude user credentials and email addresses.\n\nRequires API scope `teams:write` (Teams manage).",
         "parameters": [
           {
             "name": "id",
@@ -34999,7 +35108,7 @@
       "put": {
         "tags": ["Teams"],
         "summary": "Designate or clear the team lead",
-        "description": "teams:write plus administrator or current team owner. SCIM-managed teams reject manual changes. Required Idempotency-Key and concrete parent Team If-Match. Membership changes by UI, SCIM and older writers invalidate this revision. Last active owner and active-member lead rules are checked transactionally. No-op writes do not audit or increment revisions. Replay rechecks current authority. Membership and role changes invalidate existing sessions. Responses exclude user credentials and email addresses.\n\nRequires API scope `teams:write` (Teams manage).",
+        "description": "teams:write plus administrator or current team owner. Manual changes are allowed on SCIM-managed teams; removing a directory-granted member drops that grant until the next directory group change for that user. Required Idempotency-Key and concrete parent Team If-Match. Membership changes by UI, SCIM and older writers invalidate this revision. Last active owner and active-member lead rules are checked transactionally. No-op writes do not audit or increment revisions. Replay rechecks current authority. Membership and role changes invalidate existing sessions. Responses exclude user credentials and email addresses.\n\nRequires API scope `teams:write` (Teams manage).",
         "parameters": [
           {
             "name": "id",
@@ -44470,7 +44579,7 @@
       "put": {
         "tags": ["Settings"],
         "summary": "Create or replace one scope’s auto-investigation policy",
-        "description": "Compare-and-set on expectedRevision (0 = new). Turning a scope ON requires a recent shadow run unless skipShadowCheck is true. Audited; every revision is kept.\n\nRequires API scope `auto-investigation:write` (Auto-investigation change).",
+        "description": "Compare-and-set on expectedRevision (0 = new). skipShadowCheck is accepted and ignored. Audited; every revision is kept.\n\nRequires API scope `auto-investigation:write` (Auto-investigation change).",
         "parameters": [],
         "requestBody": {
           "required": true,

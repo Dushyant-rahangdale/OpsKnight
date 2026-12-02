@@ -142,6 +142,11 @@ async function verifyRegistrationInternal(
       data: { consumedAt: new Date() },
     });
     if (consumed.count !== 1) throw new Error('Enrollment challenge already used.');
+    // Enrolling stays allowed (a spare key is good practice), but it needs a fresh drill, so a
+    // ready identity stops counting until then: say so as loudly as revoke and disable do.
+    const policy = await tx.authenticationPolicy.findUniqueOrThrow({ where: { id: 'default' } });
+    const ready = await emergencyReadiness(tx);
+    const wasReady = ready.some(value => value.id === account.id);
     await tx.emergencyCredential.create({
       data: {
         emergencyAccountId: account.id,
@@ -166,6 +171,17 @@ async function verifyRegistrationInternal(
       where: { emergencyAccountId: account.id, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    if (policy.mode === 'SSO_REQUIRED' && wasReady && ready.length - 1 < 2) {
+      await tx.authenticationPolicy.update({
+        where: { id: 'default' },
+        data: { recoveryDegradedAt: new Date() },
+      });
+      await securityEvent(tx, 'auth.emergency.recovery.degraded', account.id, {
+        reason: 'credential_enrolled_pending_drill',
+        remainingReadyIdentities: ready.length - 1,
+        urgentRemediation: true,
+      });
+    }
     await securityEvent(tx, 'auth.emergency.credential.enrolled', account.id, {
       authorizedBy: `${actor.kind}:${actor.id}`,
       requiresNewDrill: true,
@@ -215,13 +231,14 @@ export async function revokeEmergencyCredential(
     const policy = await tx.authenticationPolicy.findUniqueOrThrow({ where: { id: 'default' } });
     const ready = await emergencyReadiness(tx);
     const affectedReady = ready.some(account => account.id === credential.emergencyAccountId);
-    if (policy.mode === 'SSO_REQUIRED' && affectedReady && ready.length <= 2 && !compromised)
-      throw new Error(
-        'Enroll and drill a replacement independent identity before reducing recovery readiness. Confirm compromise only for an actual compromised key.'
-      );
+    // The more specific last-identity refusal first; checked second it could never fire.
     if (policy.mode === 'SSO_REQUIRED' && affectedReady && ready.length <= 1 && !compromised)
       throw new Error(
         'Keep another verified emergency identity before revoking the last recovery identity.'
+      );
+    if (policy.mode === 'SSO_REQUIRED' && affectedReady && ready.length <= 2 && !compromised)
+      throw new Error(
+        'Enroll and drill a replacement independent identity before reducing recovery readiness. Confirm compromise only for an actual compromised key.'
       );
     await tx.emergencyCredential.update({
       where: { id: credential.id },
@@ -267,6 +284,13 @@ export async function disableEmergencyAccount(
 ) {
   await prisma.$transaction(async tx => {
     await lockControlActor(tx, actor);
+    const target = await tx.emergencyAccount.findUnique({
+      where: { id: accountId },
+      select: { status: true },
+    });
+    if (!target) throw new Error('Emergency identity not found.');
+    // Already disabled: nothing to change, and no second alert to every administrator.
+    if (target.status === 'DISABLED') return;
     const policy = await tx.authenticationPolicy.findUniqueOrThrow({ where: { id: 'default' } });
     const ready = await emergencyReadiness(tx);
     if (

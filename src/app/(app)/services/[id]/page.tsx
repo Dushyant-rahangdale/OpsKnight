@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { CAPABILITIES, hasCapability } from '@/lib/authorization';
+import { CAPABILITIES, hasCapability, isAdministratorRole } from '@/lib/authorization';
 import { getServiceRulePage } from '@/lib/runbooks/service-rule-page';
 import { getBindingReadiness, type BindingReadiness } from '@/lib/runbooks/binding-readiness';
 import {
@@ -125,6 +125,7 @@ import AutomationShell from '@/components/automation/AutomationShell';
 import { getServiceAutomationContextFields } from '@/lib/automation/context-fields';
 import { summarizeUnattendedWriteEligibility } from '@/lib/runbooks/bindings';
 import IncidentClassificationSettings from '@/components/incident-sla/IncidentClassificationSettings';
+import { quickTestCurlBody } from '@/lib/integrations/test-curl';
 import {
   getGlobalWarRoomPolicy,
   getServiceWarRoomPolicy,
@@ -324,7 +325,15 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
     }),
     calculateActorMultiServiceUptime(actor, [id], thirtyDaysAgo, now),
     canManageService && showsSection('general')
-      ? prisma.team.findMany({ orderBy: { name: 'asc' } })
+      ? prisma.team.findMany({
+          // Offer only teams updateService accepts: a non-admin keeps the current team, or picks one of theirs.
+          where: isAdministratorRole(actor.role)
+            ? {}
+            : serviceRaw.teamId
+              ? { id: serviceRaw.teamId }
+              : { members: { some: { userId: actor.id } } },
+          orderBy: { name: 'asc' },
+        })
       : Promise.resolve([]),
     canManageService && showsSection('general')
       ? prisma.escalationPolicy.findMany({
@@ -1078,11 +1087,11 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                           <div className="space-y-2 border-t border-border bg-muted/40 p-3">
                             <div className="flex justify-end">
                               <CopyButton
-                                text={`curl -X POST ${webhookUrl} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Token token=${displayKey}" \\\n  -d '{\n    "event_action": "trigger",\n    "dedup_key": "test-${id.substring(0, 8)}-001",\n    "payload": {\n      "summary": "${service.name} Alert Test",\n      "source": "api-client",\n      "severity": "critical"\n    }\n  }'`}
+                                text={`curl -X POST ${webhookUrl} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Token token=${displayKey}" \\\n  -d ${quickTestCurlBody(id, service.name)}`}
                               />
                             </div>
                             <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-foreground select-all">
-                              {`curl -X POST ${webhookUrl} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Token token=${displayKey.substring(0, 10)}..." \\\n  -d '{\n    "event_action": "trigger",\n    "dedup_key": "test-${id.substring(0, 8)}-001",\n    "payload": {\n      "summary": "${service.name} Alert Test",\n      "source": "api-client",\n      "severity": "critical"\n    }\n  }'`}
+                              {`curl -X POST ${webhookUrl} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Token token=${displayKey.substring(0, 10)}..." \\\n  -d ${quickTestCurlBody(id, service.name)}`}
                             </pre>
                           </div>
                         </details>
@@ -1580,6 +1589,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
   });
   const maintenanceWindows: MaintenanceWindowView[] = maintenanceRows.map(w => ({
     id: w.id,
+    revision: w.revision,
     title: w.title,
     description: w.description,
     phase: maintenanceWindowPhase(w, now),

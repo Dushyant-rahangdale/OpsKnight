@@ -258,6 +258,22 @@ describe('subscriptions/listen', () => {
     expect(arbitrary.status).toBeGreaterThanOrEqual(400);
   });
 
+  it('takes the baseline at subscribe and pushes a hint when the resource is deleted', async () => {
+    const admin = await principal();
+    const service = await createTestService('Deleted service');
+    const incident = await createTestIncident('Soon gone', service.id);
+    const uri = `opsknight://incidents/${incident.id}`;
+    const response = await listen(admin.bearer, { resourceSubscriptions: [uri] });
+    const reader = response.body!.getReader();
+    await nextEvent(reader, m => m.method === 'notifications/subscriptions/acknowledged');
+    await pollChanges(); // waits for the baseline poll started at subscribe; no explicit seed needed
+    await db.incident.delete({ where: { id: incident.id } });
+    await pollChanges();
+    const updated = await nextEvent(reader, m => m.method === 'notifications/resources/updated');
+    expect(updated?.params).toMatchObject({ uri });
+    await reader.cancel();
+  });
+
   it('delivers a URI-only hint when an authorized resource changes, and releases on cancel', async () => {
     const admin = await principal();
     const service = await createTestService('Watched service');

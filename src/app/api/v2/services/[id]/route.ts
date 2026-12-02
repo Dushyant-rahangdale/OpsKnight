@@ -18,6 +18,7 @@ import { AppError } from '@/lib/errors';
 import { assertServicePolicyAssignableForApi } from '@/lib/automation/service-policy';
 import { withV2Observability } from '@/lib/api-v2/observability';
 import { revokeSubscriptionsLosingLastSelection } from '@/lib/status-pages/subscriber-administration';
+import { deleteServiceWarRoomPolicy } from '@/lib/incident-collaboration/policy';
 
 export const GET = withV2Observability(async function GET(
   req: NextRequest,
@@ -292,6 +293,7 @@ export const DELETE = withV2Observability(async function DELETE(
         serviceId: id,
       });
       await tx.service.delete({ where: { id } });
+      await deleteServiceWarRoomPolicy(tx, id);
       await logV2Audit({
         action: 'service.deleted',
         entityType: 'SERVICE',

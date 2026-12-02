@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import _TimelineEvent from '../TimelineEvent';
 import { useTimezone } from '@/contexts/TimezoneContext';
-import { formatDateTime } from '@/lib/timezone';
+import { formatDateTime, formatScheduledAtTokens } from '@/lib/timezone';
 import TimelineGraph, { type GraphMarker, type GraphMarkerKind } from './TimelineGraph';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { Button } from '@/components/ui/shadcn/button';
@@ -83,6 +83,26 @@ export function findNoteForEvent<T extends { id: string; time: number }>(
 // Best-effort categorization from the free-text event message — there's no
 // structured "category" field on IncidentEvent, so this is a heuristic filter,
 // not an authoritative classification.
+const LIFECYCLE_MATCH_WINDOW_MS = 60_000;
+
+/**
+ * A stored event replaces the synthetic lifecycle row only when its wording matches AND it was
+ * written at the lifecycle moment, so e.g. a later "Jira issue created" does not hide creation.
+ */
+export function hasLifecycleEvent(
+  events: ReadonlyArray<{ message: string; createdAt: Date | string }>,
+  pattern: RegExp,
+  at: Date | null | undefined
+): boolean {
+  if (!at) return false;
+  const target = new Date(at).getTime();
+  return events.some(
+    e =>
+      pattern.test(e.message) &&
+      Math.abs(new Date(e.createdAt).getTime() - target) <= LIFECYCLE_MATCH_WINDOW_MS
+  );
+}
+
 export function categorize(type: string, message: string): TimelineFilter {
   if (type === 'INTELLIGENCE') return 'INTELLIGENCE';
   if (type === 'NOTE' || type === 'COMMENT' || type === 'CHAT_MESSAGE') return 'NOTES';
@@ -307,6 +327,7 @@ export default function IncidentTimeline({
   const [loadedNotifications, setLoadedNotifications] =
     useState<IncidentTimelineNotification[]>(notifications);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [loadOlderError, setLoadOlderError] = useState<string | null>(null);
   const [hasExhaustedOlder, setHasExhaustedOlder] = useState(false);
 
   useEffect(() => {
@@ -402,6 +423,7 @@ export default function IncidentTimeline({
     if (!oldestEventDate && !oldestNoteDate && !oldestNotifDate) return;
 
     setIsLoadingMore(true);
+    setLoadOlderError(null);
     try {
       const older = await loadOlderIncidentTimelineActivity(incidentId, {
         eventCursor:
@@ -461,20 +483,14 @@ export default function IncidentTimeline({
       }
     } catch (err) {
       console.error('Failed to load older activity', err);
+      setLoadOlderError('Older activity could not be loaded. Try again.');
     } finally {
       setIsLoadingMore(false);
     }
   };
 
-  const formatEscalationMessage = (message: string) => {
-    return message.replace(/\[\[scheduledAt=([^\]]+)\]\]/g, (_match, scheduledAtRaw) => {
-      const scheduledAt = new Date(scheduledAtRaw);
-      if (Number.isNaN(scheduledAt.getTime())) {
-        return scheduledAtRaw;
-      }
-      return formatDateTime(scheduledAt, userTimeZone, { format: 'datetime' });
-    });
-  };
+  const formatEscalationMessage = (message: string) =>
+    formatScheduledAtTokens(message, userTimeZone);
 
   // Create a comprehensive timeline with incident lifecycle events and notes
   const timelineEvents = useMemo(() => {
@@ -493,15 +509,9 @@ export default function IncidentTimeline({
       }
     }
 
-    let hasCreatedDbEvent = false;
-    let hasAckDbEvent = false;
-    let hasResolveDbEvent = false;
-
-    for (const e of loadedEvents) {
-      if (!hasCreatedDbEvent && /triggered|created/i.test(e.message)) hasCreatedDbEvent = true;
-      if (!hasAckDbEvent && /acknowledged/i.test(e.message)) hasAckDbEvent = true;
-      if (!hasResolveDbEvent && /resolved/i.test(e.message)) hasResolveDbEvent = true;
-    }
+    const hasCreatedDbEvent = hasLifecycleEvent(loadedEvents, /triggered|created/i, incidentCreatedAt);
+    const hasAckDbEvent = hasLifecycleEvent(loadedEvents, /acknowledged/i, incidentAcknowledgedAt);
+    const hasResolveDbEvent = hasLifecycleEvent(loadedEvents, /resolved/i, incidentResolvedAt);
 
     // Add incident creation
     if (incidentCreatedAt && !hasCreatedDbEvent) {
@@ -1212,6 +1222,11 @@ export default function IncidentTimeline({
               <span>Load older activity</span>
             )}
           </Button>
+          {loadOlderError && (
+            <p role="alert" className="text-destructive">
+              {loadOlderError}
+            </p>
+          )}
         </div>
       )}
     </div>

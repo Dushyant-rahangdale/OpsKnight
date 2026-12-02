@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { GET as getDashboards, POST as createDashboard } from '@/app/api/dashboards/route';
 import {
   GET as getDashboardById,
@@ -119,7 +120,11 @@ describe('Dashboards API CRUD Contract', () => {
     });
 
     it('answers 429 once the per-user limit is exhausted', async () => {
-      mocks.checkRateLimit.mockResolvedValue({ allowed: false, remaining: 0, resetAt: Date.now() + 5000 });
+      mocks.checkRateLimit.mockResolvedValue({
+        allowed: false,
+        remaining: 0,
+        resetAt: Date.now() + 5000,
+      });
 
       const res = await getDashboards();
 
@@ -189,13 +194,23 @@ describe('Dashboards API CRUD Contract', () => {
       expect(body.error).toContain('Invalid dashboard configuration');
     });
 
+    it('answers 400, not 500, to a malformed JSON body', async () => {
+      const req = new NextRequest('http://localhost/api/dashboards', { method: 'POST', body: '{oops' });
+      expect((await createDashboard(req)).status).toBe(400);
+    });
+
     it('creates a dashboard with widgets and sourceTemplate provenance', async () => {
       mocks.prisma.dashboard.create.mockResolvedValue({
         id: 'new-dash',
         name: 'New Custom Dashboard',
         templateId: 'executive-summary',
         widgets: [
-          { id: 'w-1', widgetType: 'metric', metricKey: 'totalIncidents', widgetDefinitionId: 'total-incidents' },
+          {
+            id: 'w-1',
+            widgetType: 'metric',
+            metricKey: 'totalIncidents',
+            widgetDefinitionId: 'total-incidents',
+          },
         ],
       });
 
@@ -230,10 +245,11 @@ describe('Dashboards API CRUD Contract', () => {
             templateId: 'executive-summary',
             widgets: expect.objectContaining({
               create: expect.arrayContaining([
+                // Pre-catalog keys are accepted and stored as their report catalog metric.
                 expect.objectContaining({
                   widgetType: 'metric',
-                  metricKey: 'totalIncidents',
-                  widgetDefinitionId: 'total-incidents',
+                  metricKey: 'incidents',
+                  widgetDefinitionId: null,
                 }),
               ]),
             }),
@@ -268,10 +284,9 @@ describe('Dashboards API CRUD Contract', () => {
         widgets: [],
       });
 
-      const res = await getDashboardById(
-        new NextRequest('http://localhost/api/dashboards/d-1'),
-        { params: Promise.resolve({ id: 'd-1' }) }
-      );
+      const res = await getDashboardById(new NextRequest('http://localhost/api/dashboards/d-1'), {
+        params: Promise.resolve({ id: 'd-1' }),
+      });
       const body = await res.json();
 
       expect(res.status).toBe(200);
@@ -307,7 +322,12 @@ describe('Dashboards API CRUD Contract', () => {
         id: 'd-1',
         name: 'Updated Dashboard',
         widgets: [
-          { id: 'w-new', widgetType: 'chart', metricKey: 'trendSeries', widgetDefinitionId: 'incident-trend' },
+          {
+            id: 'w-new',
+            widgetType: 'chart',
+            metricKey: 'trendSeries',
+            widgetDefinitionId: 'incident-trend',
+          },
         ],
       });
 
@@ -380,6 +400,32 @@ describe('Dashboards API CRUD Contract', () => {
       expect(mocks.prisma.dashboard.update).not.toHaveBeenCalled();
     });
 
+    it('answers 400, not 500, to a malformed JSON body', async () => {
+      mocks.prisma.dashboard.findUnique.mockResolvedValue({ id: 'd-1', userId: 'user-1', visibility: 'PRIVATE' });
+      const req = new NextRequest('http://localhost/api/dashboards/d-1', { method: 'PUT', body: '{oops' });
+      const res = await updateDashboard(req, { params: Promise.resolve({ id: 'd-1' }) });
+      expect(res.status).toBe(400);
+    });
+
+    it('saves only against the version named in If-Match, and answers 412 when it is stale', async () => {
+      mocks.prisma.dashboard.findUnique.mockResolvedValue({ id: 'd-1', userId: mockUser.id, visibility: 'PRIVATE' });
+      mocks.prisma.dashboard.update.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('No record found', { code: 'P2025', clientVersion: 'test' })
+      );
+      const version = '2026-11-01T10:00:00.000Z';
+      const req = new NextRequest('http://localhost/api/dashboards/d-1', {
+        method: 'PUT',
+        headers: { 'If-Match': `"${version}"` },
+        body: JSON.stringify({ name: 'Mine' }),
+      });
+
+      const res = await updateDashboard(req, { params: Promise.resolve({ id: 'd-1' }) });
+      expect(res.status).toBe(412);
+      expect(mocks.prisma.dashboard.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'd-1', updatedAt: new Date(version) } })
+      );
+    });
+
     it('rejects PUT from non-owner with 403', async () => {
       mocks.prisma.dashboard.findUnique.mockResolvedValue({
         id: 'd-1',
@@ -405,10 +451,9 @@ describe('Dashboards API CRUD Contract', () => {
         isTemplate: false,
       });
 
-      const res = await deleteDashboard(
-        new NextRequest('http://localhost/api/dashboards/d-1'),
-        { params: Promise.resolve({ id: 'd-1' }) }
-      );
+      const res = await deleteDashboard(new NextRequest('http://localhost/api/dashboards/d-1'), {
+        params: Promise.resolve({ id: 'd-1' }),
+      });
       expect(res.status).toBe(200);
       expect(mocks.prisma.dashboard.delete).toHaveBeenCalledWith({ where: { id: 'd-1' } });
       expect(mocks.logAudit).toHaveBeenCalledWith(

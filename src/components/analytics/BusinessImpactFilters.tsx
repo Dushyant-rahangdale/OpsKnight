@@ -36,7 +36,7 @@ export default function BusinessImpactFilters({
     if (merged.tier) search.set('tier', merged.tier);
     if (merged.sort === 'cost') search.set('sort', 'cost');
     const query = search.toString();
-    router.replace(`/insights/business-impact${query ? `?${query}` : ''}`);
+    router.replace(`/reports/business-impact${query ? `?${query}` : ''}`);
   };
   return (
     <FilterBar
@@ -114,7 +114,7 @@ export default function BusinessImpactFilters({
       hasActiveFilters={
         params.days !== 30 || !!params.teamId || !!params.tier || params.sort === 'cost'
       }
-      onClearAll={() => router.replace('/insights/business-impact')}
+      onClearAll={() => router.replace('/reports/business-impact')}
     />
   );
 }

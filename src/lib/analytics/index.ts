@@ -1,6 +1,8 @@
 import 'server-only';
 
 import type { AuthorizationActor } from '@/lib/authorization-policy';
+import { businessServiceReadWhere } from '@/lib/business-services/commands';
+import prisma from '@/lib/prisma';
 import { getRetentionPolicy } from '@/lib/retention-policy';
 import { cachedWithTime, invalidateCached, type Cached } from './cache';
 import { analyticsParamsKey, type AnalyticsParams } from './params';
@@ -62,7 +64,7 @@ export async function createAnalyticsContext(
   params: AnalyticsParams,
   userTimeZone?: string | null
 ): Promise<AnalyticsContext> {
-  const scope = buildAnalyticsScope(actor, params);
+  const scope = buildAnalyticsScope(actor, await expandBusinessServices(actor, params));
   const window = resolveAnalyticsWindow({
     params,
     policy: await getRetentionPolicy(),
@@ -76,6 +78,34 @@ export async function createAnalyticsContext(
     window,
     cacheKey: `${filterCacheKey(scope, params)}${window.timeZone}`,
   };
+}
+
+/** A business service matches no service of its own; matches nothing when none are readable. */
+const NO_SERVICE = 'no-matching-service';
+
+/**
+ * Turns the business-service filter into the member services the actor may read, intersected with
+ * any service filter. The scope then filters incidents by service as usual.
+ */
+async function expandBusinessServices(
+  actor: AuthorizationActor,
+  params: AnalyticsParams
+): Promise<AnalyticsParams> {
+  if (!params.businessServices.length) return params;
+  let readable;
+  try {
+    readable = businessServiceReadWhere(actor);
+  } catch {
+    // No service read access: the filter matches nothing rather than failing the page.
+    return { ...params, services: [NO_SERVICE] };
+  }
+  const members = await prisma.businessServiceMember.findMany({
+    where: { businessService: { AND: [{ id: { in: params.businessServices } }, readable] } },
+    select: { serviceId: true },
+  });
+  let services = [...new Set(members.map(member => member.serviceId))];
+  if (params.services.length) services = services.filter(id => params.services.includes(id));
+  return { ...params, services: services.length ? services.sort() : [NO_SERVICE] };
 }
 
 // `|scope|filters|` identifies one actor's view of one filter set, in any timezone.
@@ -112,5 +142,7 @@ export async function invalidateAnalyticsCache(
   actor: AuthorizationActor,
   params: AnalyticsParams
 ): Promise<number> {
-  return invalidateCached(filterCacheKey(buildAnalyticsScope(actor, params), params));
+  // Same expansion as createAnalyticsContext, so the fragment matches the cached keys.
+  const scope = buildAnalyticsScope(actor, await expandBusinessServices(actor, params));
+  return invalidateCached(filterCacheKey(scope, params));
 }

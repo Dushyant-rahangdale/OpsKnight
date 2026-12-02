@@ -13,6 +13,7 @@ import { formatDurationShort } from '@/lib/mobile-time';
 import { INCIDENT_ROLES } from '@/lib/incidents/roles';
 import type { ToneKey } from '@/components/patterns/status-tone';
 import { getCachedOrFetch } from '@/lib/realtime-cache';
+import { ESCALATION_EXHAUSTED_SOURCE_TYPE } from '@/lib/escalation/exhausted-alert';
 
 /**
  * "Is anyone on it?" for the incident page: who was paged and how each page landed, where
@@ -400,6 +401,14 @@ export function describeEscalation(input: RespondersInput): EscalationView {
       incident.nextEscalationAt && incident.nextEscalationAt > now
         ? `in ${formatDurationShort(now, incident.nextEscalationAt)}`
         : 'due now';
+    // Every level paged: the run is waiting out the last level's acknowledgement window.
+    if (stepCount > 0 && step >= stepCount)
+      return {
+        tone: 'elevated',
+        label: 'All levels paged — awaiting acknowledgement',
+        progress,
+        next: `Final acknowledgement check ${when}`,
+      };
     return {
       tone: 'elevated',
       label: 'Escalating',
@@ -532,10 +541,18 @@ export async function loadIncidentResponders(input: {
         where: {
           incidentId,
           category: 'INCIDENT',
-          // Pages only: stakeholder acknowledged/resolved updates are not "paging" someone.
-          OR: [
-            { escalationStepIndex: { not: null } },
-            { eventType: { in: ['triggered', 'incident-triggered'] } },
+          // Pages only: stakeholder acknowledged/resolved updates are not "paging" someone, and
+          // neither is the "nobody acknowledged" alert to the team lead.
+          AND: [
+            {
+              OR: [
+                { escalationStepIndex: { not: null } },
+                { eventType: { in: ['triggered', 'incident-triggered'] } },
+              ],
+            },
+            {
+              OR: [{ sourceType: null }, { sourceType: { not: ESCALATION_EXHAUSTED_SOURCE_TYPE } }],
+            },
           ],
         },
         select: {

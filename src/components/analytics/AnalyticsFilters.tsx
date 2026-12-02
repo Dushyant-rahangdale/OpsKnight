@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition, type ReactNode } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
+  Boxes,
   CalendarRange,
   Check,
   ChevronsUpDown,
@@ -207,9 +208,18 @@ export default function AnalyticsFilters({
   users,
   priorities,
   actions,
+  businessServices = [],
+  keepRange = false,
 }: {
   teams: Option[];
   services: Option[];
+  /** Readable business services; the filter is hidden when there are none. */
+  businessServices?: Option[];
+  /**
+   * Always write the period, even the default: a dashboard opens its own saved filters when the
+   * URL has none, so an explicit default choice must not look like "no filters".
+   */
+  keepRange?: boolean;
   users: Option[];
   priorities: string[];
   actions?: ReactNode;
@@ -221,7 +231,9 @@ export default function AnalyticsFilters({
   const params = useMemo(() => parseAnalyticsParams(searchParams), [searchParams]);
 
   const navigate = (next: AnalyticsParams) => {
-    const query = toAnalyticsSearchParams(next).toString();
+    const params = toAnalyticsSearchParams(next);
+    if (keepRange && !params.has('range') && !params.has('from')) params.set('range', next.range);
+    const query = params.toString();
     if (query === searchParams.toString()) return;
     startTransition(() =>
       router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
@@ -281,6 +293,18 @@ export default function AnalyticsFilters({
           allLabel="All services"
         />
       </FilterField>
+      {businessServices.length > 0 && (
+        <FilterField label="Business services">
+          <MultiSelect
+            label="Business services"
+            icon={<Boxes className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
+            options={businessServices}
+            selected={params.businessServices}
+            onChange={ids => update({ businessServices: ids })}
+            allLabel="All business services"
+          />
+        </FilterField>
+      )}
       <FilterField label="Urgency" htmlFor="analytics-urgency">
         <Select
           value={params.urgency ?? ALL}

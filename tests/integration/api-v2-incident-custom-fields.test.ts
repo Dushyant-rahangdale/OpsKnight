@@ -44,3 +44,11 @@ it('requires write scope and incident visibility', async () => {
   expect(response.status).toBe(403);
   expect(await db.customFieldValue.count()).toBe(0);
 });
+
+it('reports a missing incident as not found from inside the locked transaction', async () => {
+  const { setIncidentCustomField } = await import('@/lib/incidents/custom-fields');
+  const field = await db.customField.create({ data: { name: 'Ticket', key: 'ticket', type: 'TEXT' } });
+  await expect(
+    db.$transaction(tx => setIncidentCustomField(tx, 'missing-incident', field.id, 'INC-1'))
+  ).rejects.toMatchObject({ status: 404, userMessage: 'Incident not found.' });
+});

@@ -68,7 +68,7 @@ The create operation can return one of three valid outcomes:
 
 - **Created** — OpsKnight made a new incident.
 - **Merged** — an active incident already owned the same service and deduplication key, so the event was attached to it.
-- **Reopened** — the same deduplication identity matched a recently resolved incident inside the reopen window (30 minutes).
+- **Reopened** — the same deduplication identity matched a recently resolved incident inside the service's reopen window (only when **Reopen on a repeat alert** is on for the service; otherwise a new incident is created and linked as a recurrence).
 
 For this reason, do not reuse a convenient deduplication key across unrelated tests. A merge or reopen is not a failed submission; open the returned incident and confirm that it represents the event you intended.
 

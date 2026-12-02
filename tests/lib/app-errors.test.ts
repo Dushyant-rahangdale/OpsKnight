@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { AuthorizationError, CAPABILITIES } from '@/lib/authorization';
-import { AppError, ERROR_REGISTRY, normalizeError, toPublicAppError } from '@/lib/errors';
+import {
+  AppError,
+  ERROR_REGISTRY,
+  actionErrorMessage,
+  normalizeError,
+  toPublicAppError,
+} from '@/lib/errors';
 import { getUserFacingErrorMessage } from '@/lib/user-facing-error';
 
 describe('AppError', () => {
@@ -176,5 +182,34 @@ describe('AppError', () => {
     expect(ERROR_REGISTRY.SCHEDULE_NOT_FOUND.status).toBe(404);
     expect(ERROR_REGISTRY.SCHEDULE_ACCESS_DENIED.status).toBe(403);
     expect(ERROR_REGISTRY.SCHEDULE_LAYER_USER_DUPLICATE.status).toBe(409);
+  });
+});
+
+describe('actionErrorMessage', () => {
+  const fallback = 'Unable to save.';
+
+  it('keeps public AppError and deliberate plain Error messages', () => {
+    expect(
+      actionErrorMessage(
+        new AppError({ code: 'VALIDATION_FAILED', userMessage: 'Enter a phone number.' }),
+        fallback
+      )
+    ).toBe('Enter a phone number.');
+    expect(actionErrorMessage(new Error('API key not found.'), fallback)).toBe(
+      'API key not found.'
+    );
+  });
+
+  it('hides database, runtime and non-Error failures behind the fallback', () => {
+    class PrismaClientKnownRequestError extends Error {}
+    expect(
+      actionErrorMessage(
+        new PrismaClientKnownRequestError('Invalid `prisma.user.update()` column "x"'),
+        fallback
+      )
+    ).toBe(fallback);
+    expect(actionErrorMessage(new TypeError('x is undefined'), fallback)).toBe(fallback);
+    expect(actionErrorMessage('boom', fallback)).toBe(fallback);
+    expect(actionErrorMessage(new AppError({ code: 'INTERNAL_ERROR' }), fallback)).toBe(fallback);
   });
 });

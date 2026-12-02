@@ -240,4 +240,13 @@ describe('bootstrap administrator security', () => {
     expect(create).toHaveBeenCalledTimes(1);
     expect(updateConfig).not.toHaveBeenCalled();
   });
+
+  it('ignores a SETUP_SECRET too short to resist guessing, leaving only the one-time code', async () => {
+    process.env.SETUP_SECRET = 'short-secret';
+    const form = bootstrapForm();
+    form.set('setupSecret', 'short-secret');
+    const result = await bootstrapAdmin(form);
+    expect(result).toEqual({ error: 'Invalid, expired, or already-used bootstrap code.' });
+    expect(create).not.toHaveBeenCalled();
+  });
 });

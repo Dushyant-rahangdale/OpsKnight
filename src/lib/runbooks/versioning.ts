@@ -12,6 +12,7 @@ import {
 } from './definition';
 import {
   RunbookDefinitionError,
+  RunbookError,
   RunbookVersionImmutableError,
   RunbookVersionNotFoundError,
 } from './errors';
@@ -130,7 +131,12 @@ export async function updateRunbookMetadata(
     await lockRunbookForUpdate(tx, runbookId, { action: 'update' });
     const current = await tx.runbook.findUniqueOrThrow({ where: { id: runbookId } });
     if (expectedRevision !== undefined && current.revision !== expectedRevision)
-      throw new AppError({ code: 'PRECONDITION_FAILED' });
+      // A RunbookError, so the details sheet shows this message instead of a generic error.
+      throw new RunbookError({
+        code: 'PRECONDITION_FAILED',
+        userMessage:
+          'This runbook changed after you opened it (for example, a version was saved or published). Reload the page and apply your edits again.',
+      });
     const updated = await tx.runbook.update({ where: { id: runbookId }, data });
     await logVersioningAudit(
       actor,
@@ -337,13 +343,20 @@ export async function cloneVersionToDraft(
   return inVersioningTransaction(client, async tx => {
     const source = await tx.runbookVersion.findUnique({
       where: { id: versionId },
-      include: { inputs: { orderBy: { sequence: 'asc' } }, runbook: true },
+      include: { inputs: { orderBy: { sequence: 'asc' } } },
     });
     if (!source) throw new RunbookVersionNotFoundError(versionId);
     await lockRunbookForUpdate(tx, source.runbookId, { action: 'clone draft for' });
-    if (source.runbook.draftVersionId) {
+    // Read the draft pointer under the lock, so a clone that committed meanwhile is seen.
+    const draftVersionId = (
+      await tx.runbook.findUnique({
+        where: { id: source.runbookId },
+        select: { draftVersionId: true },
+      })
+    )?.draftVersionId;
+    if (draftVersionId) {
       const existing = await tx.runbookVersion.findUnique({
-        where: { id: source.runbook.draftVersionId },
+        where: { id: draftVersionId },
       });
       if (existing) {
         // A runbook holds one draft. Repeating the clone that made it returns it; asking for a

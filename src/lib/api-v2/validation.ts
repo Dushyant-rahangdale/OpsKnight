@@ -79,7 +79,8 @@ export const IncidentCreateV2Schema = z
     priority: z.enum(['P1', 'P2', 'P3', 'P4', 'P5']).optional().nullable(),
     assigneeId: z.string().trim().optional().nullable(),
     teamId: z.string().trim().optional().nullable(),
-    dedupKey: z.string().trim().max(255).optional().nullable(),
+    // Same cap as the creation library, so an over-long key fails here with a field error.
+    dedupKey: z.string().trim().max(200).optional().nullable(),
     customFields: z
       .array(
         z.object({
@@ -110,7 +111,8 @@ export const IncidentAcknowledgeV2Schema = z.object({
 });
 
 export const IncidentResolveV2Schema = z.object({
-  resolutionNote: z.string().trim().max(2000).optional(),
+  // The lifecycle engine caps resolution notes at 1000 characters.
+  resolutionNote: z.string().trim().max(1000).optional(),
   resolutionKind: z
     .enum(['MANUAL', 'SOURCE_RECOVERY', 'AUTOMATION', 'AUTO_TIMEOUT', 'UNKNOWN'])
     .optional(),
@@ -205,7 +207,13 @@ export const ScheduleOverrideV2Schema = z.object({
   userId: z.string().trim().min(1),
   startDate: z.string().datetime(),
   endDate: z.string().datetime(),
-  replacesUserId: z.string().trim().optional().nullable(),
+  // "" means "no replacement", as in the UI; passing it through hit the user FK and returned 500.
+  replacesUserId: z
+    .string()
+    .trim()
+    .optional()
+    .nullable()
+    .transform(value => (value === '' ? null : value)),
 });
 
 export const EscalationStepConditionSchema = z.object({

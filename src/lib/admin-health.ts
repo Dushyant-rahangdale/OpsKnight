@@ -230,7 +230,7 @@ function normalizeOrigin(value: string | null | undefined): string | null {
   }
 }
 
-function compareVersions(current: string, latest: string): number {
+export function compareVersions(current: string, latest: string): number {
   const parts = (version: string) =>
     version
       .replace(/^v/, '')
@@ -246,7 +246,14 @@ function compareVersions(current: string, latest: string): number {
     const difference = lVal - rVal;
     if (difference !== 0) return difference;
   }
-  return 0;
+  // Semver: a pre-release (2.2.0-rc.1) is older than its release (2.2.0).
+  const preRelease = (version: string) => version.replace(/^v/, '').split('-').slice(1).join('-');
+  const leftPre = preRelease(current);
+  const rightPre = preRelease(latest);
+  if (leftPre === rightPre) return 0;
+  if (!leftPre) return 1;
+  if (!rightPre) return -1;
+  return leftPre.localeCompare(rightPre, undefined, { numeric: true });
 }
 
 function byteLabel(bytes: number): string {
@@ -802,12 +809,18 @@ async function collectAdminHealthUncached(): Promise<AdminHealthReport> {
         FROM "_prisma_migrations"
         ORDER BY started_at DESC
       `;
-          const failed = rows.filter(row => !row.finished_at && !row.rolled_back_at);
+          const unfinished = rows.filter(row => !row.finished_at && !row.rolled_back_at);
+          // An unfinished record from the last 30 minutes is most likely a deploy still migrating.
+          const inProgress = unfinished.filter(
+            row => new Date(row.started_at).getTime() > now.getTime() - 30 * MINUTE
+          );
+          const failed = unfinished.filter(row => !inProgress.includes(row));
           const applied = new Set(
             rows.filter(row => row.finished_at).map(row => row.migration_name)
           );
           const migrationRoot = path.join(process.cwd(), 'prisma', 'migrations');
-          const packaged = fs.existsSync(migrationRoot)
+          const packagedKnown = fs.existsSync(migrationRoot);
+          const packaged = packagedKnown
             ? fs
                 .readdirSync(migrationRoot, { withFileTypes: true })
                 .filter(entry => entry.isDirectory())
@@ -819,13 +832,24 @@ async function collectAdminHealthUncached(): Promise<AdminHealthReport> {
             id: 'migrations',
             label: 'Database migrations',
             category: 'database',
-            status: failed.length > 0 ? 'unhealthy' : pending.length > 0 ? 'degraded' : 'healthy',
+            status:
+              failed.length > 0
+                ? 'unhealthy'
+                : inProgress.length > 0 || pending.length > 0
+                  ? 'degraded'
+                  : packagedKnown
+                    ? 'healthy'
+                    : 'unknown',
             summary:
               failed.length > 0
                 ? `${failed.length} failed migration record(s).`
-                : pending.length > 0
-                  ? `${pending.length} packaged migration(s) are not applied.`
-                  : 'Packaged migrations match the database history.',
+                : inProgress.length > 0
+                  ? `${inProgress.length} migration(s) are being applied.`
+                  : pending.length > 0
+                    ? `${pending.length} packaged migration(s) are not applied.`
+                    : packagedKnown
+                      ? 'Packaged migrations match the database history.'
+                      : 'No packaged migrations were found to compare with the database history.',
             details: [
               `Applied records: ${applied.size}`,
               `Last applied: ${lastApplied ? ageLabel(lastApplied) : 'none recorded'}`,
@@ -1179,8 +1203,10 @@ async function collectAdminHealthUncached(): Promise<AdminHealthReport> {
         try {
           const overdue = await prisma.incident.count({
             // A timer due since the last scheduler tick is on time; only a missed tick is overdue.
+            // Same incidents as the escalation worker and /api/metrics: open and still escalating.
             where: {
-              status: { in: ['OPEN', 'ACKNOWLEDGED'] },
+              status: 'OPEN',
+              escalationStatus: 'ESCALATING',
               nextEscalationAt: { lt: new Date(now.getTime() - ESCALATION_OVERDUE_GRACE_MS) },
             },
           });

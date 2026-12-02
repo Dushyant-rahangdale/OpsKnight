@@ -181,6 +181,15 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      // A verified unsubscribe notice carries no alarm: acknowledge it instead of rejecting as a bad payload.
+      if (verifiedSns?.Type === 'UnsubscribeConfirmation') {
+        logger.info('api.integration.cloudwatch_unsubscribe_confirmation', {
+          integrationId,
+          topicArn: verifiedSns.TopicArn,
+        });
+        return jsonOk({ status: 'unsubscribe_acknowledged' }, 200);
+      }
+
       // Handle SNS format vs direct CloudWatch format
       let alarmMessage: CloudWatchAlarmMessage;
 

@@ -58,7 +58,13 @@ it('stores only editable fields and rejects unknown status values', async () => 
 
 it('refuses to overwrite action items changed after the editor loaded', async () => {
   const { incident } = await setup();
-  const item = { id: 'a1', title: 'Fix disk alert', description: '', status: 'OPEN', priority: 'HIGH' } as const;
+  const item = {
+    id: 'a1',
+    title: 'Fix disk alert',
+    description: '',
+    status: 'OPEN',
+    priority: 'HIGH',
+  } as const;
   await upsertPostmortem(incident.id, { title: 'PM', actionItems: [item] });
   const loaded = await db.postmortem.findUniqueOrThrow({ where: { incidentId: incident.id } });
   const [row] = await db.actionItem.findMany({ where: { postmortemId: loaded.id } });
@@ -82,4 +88,24 @@ it('refuses to overwrite action items changed after the editor loaded', async ()
   await expect(upsertPostmortem(incident.id, { title: 'Second create' })).rejects.toThrow(
     /already exists/
   );
+});
+
+it('refuses a deleted action-item owner with a clear message instead of a foreign-key error', async () => {
+  const { incident } = await setup();
+  await expect(
+    upsertPostmortem(incident.id, {
+      title: 'PM',
+      actionItems: [
+        {
+          id: 'a1',
+          title: 'Fix',
+          description: '',
+          status: 'OPEN',
+          priority: 'HIGH',
+          owner: 'cl0000000000000000000gone',
+        },
+      ],
+    })
+  ).rejects.toThrow(/owner no longer exists/);
+  expect(await db.postmortem.count({ where: { incidentId: incident.id } })).toBe(0);
 });

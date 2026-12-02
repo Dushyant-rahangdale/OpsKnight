@@ -319,3 +319,48 @@ describe('report verdicts', () => {
     );
   });
 });
+
+describe('migration check', () => {
+  afterEach(() => {
+    m.queryRaw.mockImplementation(async () => []);
+    resetAdminHealthCacheForTests();
+  });
+
+  const migrationRows = (rows: Array<Record<string, unknown>>) =>
+    m.queryRaw.mockImplementation(async (strings: TemplateStringsArray) =>
+      strings.join('?').includes('_prisma_migrations') ? (rows as never) : []
+    );
+
+  it('reports a migration started moments ago as being applied, not failed', async () => {
+    resetAdminHealthCacheForTests();
+    migrationRows([
+      {
+        migration_name: '20990101000000_running',
+        started_at: new Date(),
+        finished_at: null,
+        rolled_back_at: null,
+      },
+    ]);
+    const check = (await collectAdminHealth({ force: true })).checks.find(
+      c => c.id === 'migrations'
+    );
+    expect(check?.status).toBe('degraded');
+    expect(check?.summary).toContain('being applied');
+  });
+
+  it('still reports an old unfinished migration as failed', async () => {
+    resetAdminHealthCacheForTests();
+    migrationRows([
+      {
+        migration_name: '20200101000000_stuck',
+        started_at: new Date(Date.now() - 2 * 60 * 60 * 1000),
+        finished_at: null,
+        rolled_back_at: null,
+      },
+    ]);
+    const check = (await collectAdminHealth({ force: true })).checks.find(
+      c => c.id === 'migrations'
+    );
+    expect(check?.status).toBe('unhealthy');
+  });
+});

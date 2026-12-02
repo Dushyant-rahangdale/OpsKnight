@@ -19,9 +19,12 @@ OpsKnight sends JSON over `POST` by default. Every request includes
 `X-OpsKnight-Delivery-Id` that receivers should store for idempotent processing.
 
 When a signing secret is configured, verify the lowercase hexadecimal HMAC
-SHA-256 in `X-OpsKnight-Signature`. The signed value is the exact
-`X-OpsKnight-Timestamp`, a period, and the unmodified request body. Reject stale
-timestamps before comparing signatures with a constant-time operation.
+SHA-256 in `X-OpsKnight-Signature`. The header value has a `sha256=` prefix
+(`sha256=<hex>`); strip it before comparing. The signed value is the exact
+`X-OpsKnight-Timestamp`, a period, and the unmodified request body.
+`X-OpsKnight-Timestamp` is Unix time in **milliseconds** (for example
+`1767225600000`), not seconds. Reject stale timestamps before comparing
+signatures with a constant-time operation.
 
 The default attempt timeout is 10 seconds and the default maximum is three
 attempts. Retryable HTTP responses and network failures use backoff; `Retry-After`

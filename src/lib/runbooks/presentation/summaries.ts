@@ -31,7 +31,7 @@ export const getRunbookFleetSummary = cache(async (): Promise<FleetSummary> => {
       COUNT(*) FILTER (WHERE status = 'ONLINE' AND "lastHeartbeatAt" >= ${since})::int AS online,
       COUNT(*) FILTER (WHERE status = 'DEGRADED' AND "lastHeartbeatAt" >= ${since})::int AS degraded,
       COUNT(*) FILTER (WHERE status = 'OFFLINE' OR (status IN ('ONLINE', 'DEGRADED') AND ("lastHeartbeatAt" IS NULL OR "lastHeartbeatAt" < ${since})))::int AS offline,
-      COUNT(*) FILTER (WHERE status = 'ENROLLING')::int AS enrolling,
+      COUNT(*) FILTER (WHERE status = 'ENROLLING' AND "enrollmentExpiresAt" > ${now})::int AS enrolling,
       COUNT(*) FILTER (WHERE status != 'ONLINE' OR "lastHeartbeatAt" IS NULL OR "lastHeartbeatAt" < ${since} OR COALESCE("lastError", '') != '' OR "deadLetterDepth" > 0)::int AS unhealthy,
       COALESCE(SUM("spoolDepth"), 0)::int AS "spoolDepth",
       COALESCE(SUM("deadLetterDepth"), 0)::int AS "deadLetterDepth",
@@ -81,14 +81,16 @@ export const getRunbookHealthSummary = cache(async () => {
       select: { availableAt: true },
     }),
     prisma.$queryRaw<
-      Array<{ count: number }>
-    >`SELECT COUNT(*)::int AS count FROM (SELECT "serviceId" FROM "RunbookExecution" WHERE "serviceId" IS NOT NULL AND status IN ('FAILED', 'TIMED_OUT') AND "completedAt" >= ${new Date(now.getTime() - 15 * 60000)} GROUP BY "serviceId" HAVING COUNT(*) >= ${CIRCUIT_BREAKER_FAIL_THRESHOLD}) tripped`,
+      Array<{ count: number; serviceId: string | null }>
+    >`SELECT COUNT(*)::int AS count, MIN("serviceId") AS "serviceId" FROM (SELECT "serviceId" FROM "RunbookExecution" WHERE "serviceId" IS NOT NULL AND status IN ('FAILED', 'TIMED_OUT') AND "completedAt" >= ${new Date(now.getTime() - 15 * 60000)} GROUP BY "serviceId" HAVING COUNT(*) >= ${CIRCUIT_BREAKER_FAIL_THRESHOLD}) tripped`,
     getRunbookWorkerEvidence(now),
   ]);
   const oldest = oldestPending
     ? Math.max(0, Math.round((now.getTime() - oldestPending.availableAt.getTime()) / 1000))
     : 0;
   const circuitCount = circuits[0]?.count ?? 0;
+  // With exactly one tripped service, the health card can link straight to its runs.
+  const circuitServiceId = circuitCount === 1 ? (circuits[0]?.serviceId ?? null) : null;
   const localWorker = getJobWorkerStatus();
   const runbookWorkerError = localWorker.running
     ? localWorker.lane === 'runbook'
@@ -115,6 +117,7 @@ export const getRunbookHealthSummary = cache(async () => {
     expiredLeases,
     oldest,
     circuits: circuitCount,
+    circuitServiceId,
     health,
     workerLastError: runbookWorkerError,
     workers,

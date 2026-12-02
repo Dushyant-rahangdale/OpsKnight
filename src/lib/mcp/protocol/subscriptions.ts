@@ -102,14 +102,21 @@ export function mcpStreamUsage() {
 
 const tracked = new Map<string, number>();
 const lastSeen = new Map<string, number>();
+/** lastSeen marker for a tracked row that no longer exists. */
+const DELETED = -1;
 let policySeen: number | undefined;
 let timer: NodeJS.Timeout | undefined;
-let polling = false;
+/** The poll in progress, so a concurrent caller waits for it instead of skipping. */
+let polling: Promise<void> | undefined;
 
 /** Track URIs for one stream; returns an idempotent release. Polling runs only while streams exist. */
 export function trackSubscription(uris: readonly string[]) {
+  const fresh = uris.some(uri => !lastSeen.has(uri));
   for (const uri of uris) tracked.set(uri, (tracked.get(uri) ?? 0) + 1);
   ensurePolling();
+  // Take the baseline now rather than at the next tick, so a change in the first interval is
+  // reported instead of only seeding lastSeen.
+  if (fresh) void pollChanges();
   let released = false;
   return () => {
     if (released) return;
@@ -141,9 +148,14 @@ function stopPolling() {
  * One short, primary-key query per domain per tick for the tracked ids only. Exported for tests.
  * Each replica polls PostgreSQL itself, so streams on any replica observe changes made on any other.
  */
-export async function pollChanges() {
-  if (polling) return;
-  polling = true;
+export function pollChanges(): Promise<void> {
+  polling ??= pollOnce().finally(() => {
+    polling = undefined;
+  });
+  return polling;
+}
+
+async function pollOnce() {
   try {
     await withMcpDatabase(async () => {
       const byDomain = new Map<Domain, string[]>();
@@ -157,12 +169,23 @@ export async function pollChanges() {
         const table = TABLES[domain].table;
         const rows = await prisma.$queryRaw<{ id: string; updatedAt: Date }[]>`
           SELECT id, "updatedAt" FROM ${table} WHERE id = ANY(${ids}::text[])`;
+        const found = new Set<string>();
         for (const row of rows) {
           const uri = `opsknight://${domain}/${row.id}`;
+          found.add(row.id);
           const at = row.updatedAt.getTime();
           const previous = lastSeen.get(uri);
           lastSeen.set(uri, at);
           if (previous !== undefined && at !== previous)
+            mcpEventBus.publish({ kind: 'resource_updated', uri });
+        }
+        // A row that was seen and is now gone was deleted: tell the client once (its re-read 404s).
+        for (const id of ids) {
+          const uri = `opsknight://${domain}/${id}`;
+          if (found.has(id)) continue;
+          const previous = lastSeen.get(uri);
+          lastSeen.set(uri, DELETED);
+          if (previous !== undefined && previous !== DELETED)
             mcpEventBus.publish({ kind: 'resource_updated', uri });
         }
       }
@@ -182,8 +205,6 @@ export async function pollChanges() {
     logger.warn('mcp.subscription.poll_failed', {
       error: error instanceof Error ? error.message : 'unknown',
     });
-  } finally {
-    polling = false;
   }
 }
 

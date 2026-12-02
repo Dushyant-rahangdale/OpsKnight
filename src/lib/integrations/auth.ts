@@ -17,15 +17,25 @@ export function safeEqual(a: string, b: string): boolean {
  * Every routing-key value the request carries, in precedence order. Senders such as Pub/Sub push
  * (OIDC JWT) or Datadog OAuth put their own token in Authorization, so the query key must still count.
  */
+/** The key from a PagerDuty-style `Token token=<key>` header (any case, optionally quoted), else null. */
+export function parseTokenAuthorization(header: string | null): string | null {
+  const value = header?.trim() ?? '';
+  if (!value.toLowerCase().startsWith('token token=')) return null;
+  return value
+    .slice('token token='.length)
+    .trim()
+    .replace(/^"(.*)"$/, '$1');
+}
+
 export function extractIntegrationKeyCandidates(req: NextRequest): string[] {
   const candidates: string[] = [];
   const authHeader = req.headers.get('authorization') || '';
-  const lower = authHeader.toLowerCase();
+  const tokenKey = parseTokenAuthorization(authHeader);
 
-  if (lower.startsWith('bearer ')) {
+  if (authHeader.toLowerCase().startsWith('bearer ')) {
     candidates.push(authHeader.slice(7).trim());
-  } else if (lower.startsWith('token token=')) {
-    candidates.push(authHeader.slice('token token='.length).trim());
+  } else if (tokenKey !== null) {
+    candidates.push(tokenKey);
   }
 
   const direct = req.headers.get('x-integration-key') || req.headers.get('x-api-key');

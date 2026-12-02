@@ -305,7 +305,7 @@ export default async function IncidentDetailScreen({
     canManageIncident
       ? prisma.team.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } })
       : Promise.resolve([]),
-    prisma.customField.findMany({ orderBy: { order: 'asc' } }),
+    prisma.customField.findMany({ orderBy: [{ order: 'asc' }, { id: 'asc' }] }),
     prisma.incidentEvent.count({ where: { incidentId: id } }),
     prisma.incidentNote.count({ where: { incidentId: id } }),
     prisma.notification.count({ where: { incidentId: id } }),
@@ -521,8 +521,8 @@ export default async function IncidentDetailScreen({
       incidentId={id}
       incidentStatus={incident.status}
       canManage={canManageIncident}
-      eventCount={events.length}
-      noteCount={incident.notes.length}
+      eventCount={totalEventsCount}
+      noteCount={totalNotesCount}
       users={users}
       postmortem={postmortem}
       jiraCapability={incidentJiraCapability}

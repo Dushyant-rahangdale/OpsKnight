@@ -329,7 +329,8 @@ export default function BootstrapSetupForm({ initialAppUrl = '', requiresSecret 
           </div>
           <p id="setup-secret-help" className="text-xs text-muted-foreground mt-1">
             Generate a 30-minute, one-time code with `node scripts/create-bootstrap-code.mjs`. A
-            configured SETUP_SECRET remains accepted for deployment compatibility.
+            configured SETUP_SECRET of at least 32 characters remains accepted for deployment
+            compatibility.
           </p>
         </div>
       )}

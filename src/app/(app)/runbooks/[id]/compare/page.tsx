@@ -5,6 +5,7 @@ import { assertCapability } from '@/lib/rbac';
 import { CAPABILITIES } from '@/lib/authorization';
 import prisma from '@/lib/prisma';
 import { getVersionImpact } from '@/lib/runbooks/version-impact';
+import { RunbookDefinitionError } from '@/lib/runbooks/errors';
 import { redactRunbookDisplayName, redactRunbookConfiguration } from '@/lib/runbooks/display-name';
 import {
   ArrowLeft,
@@ -59,42 +60,57 @@ export default async function VersionComparePage({
 
   if (!runbook) notFound();
 
+  // Defaults are the two newest versions, whichever history page the selector shows.
+  const newest =
+    versionsPage === 1
+      ? runbook.versions
+      : await prisma.runbookVersion.findMany({
+          where: { runbookId: id },
+          orderBy: { version: 'desc' },
+          take: 2,
+          select: { id: true },
+        });
   const selection = z.object({ base: z.string().cuid(), next: z.string().cuid() }).safeParse({
-    base: query.base ?? runbook.versions[1]?.id,
-    next: query.next ?? runbook.versions[0]?.id,
+    base: query.base ?? newest[1]?.id,
+    next: query.next ?? newest[0]?.id,
   });
 
-  if (!selection.success) {
-    return (
-      <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
-        <RunbookPageHeader
-          breadcrumbs={[
-            { label: 'Runbooks', href: '/runbooks' },
-            { label: runbook.name, href: `/runbooks/${id}?tab=versions` },
-            { label: 'Compare' },
-          ]}
-          title={`${runbook.name} · Version comparison`}
+  const emptyState = (title: string, description: string) => (
+    <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
+      <RunbookPageHeader
+        breadcrumbs={[
+          { label: 'Runbooks', href: '/runbooks' },
+          { label: runbook.name, href: `/runbooks/${id}?tab=versions` },
+          { label: 'Compare' },
+        ]}
+        title={`${runbook.name} · Version comparison`}
+      />
+      <div className="rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/50 backdrop-blur-xs p-8 shadow-2xs">
+        <EmptyHint
+          icon={GitCompare}
+          title={title}
+          description={description}
+          action={
+            <Button
+              asChild
+              size="sm"
+              className="h-8 gap-1.5 rounded-xl bg-foreground text-background hover:bg-foreground/90 font-medium shadow-2xs text-xs"
+            >
+              <Link href={`/runbooks/${id}`}>
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Back to runbook
+              </Link>
+            </Button>
+          }
         />
-        <div className="rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/50 backdrop-blur-xs p-8 shadow-2xs">
-          <EmptyHint
-            icon={GitCompare}
-            title="Nothing to compare yet"
-            description="Save or publish at least two versions of this runbook to compare changes."
-            action={
-              <Button
-                asChild
-                size="sm"
-                className="h-8 gap-1.5 rounded-xl bg-foreground text-background hover:bg-foreground/90 font-medium shadow-2xs text-xs"
-              >
-                <Link href={`/runbooks/${id}`}>
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  Back to runbook
-                </Link>
-              </Button>
-            }
-          />
-        </div>
       </div>
+    </div>
+  );
+
+  if (!selection.success) {
+    return emptyState(
+      'Nothing to compare yet',
+      'Save or publish at least two versions of this runbook to compare changes.'
     );
   }
 
@@ -117,7 +133,17 @@ export default async function VersionComparePage({
     ).values(),
   ];
 
-  const impact = await getVersionImpact(id, selection.data.base, selection.data.next);
+  let impact: Awaited<ReturnType<typeof getVersionImpact>>;
+  try {
+    impact = await getVersionImpact(id, selection.data.base, selection.data.next);
+  } catch (error) {
+    // An old version that no longer passes today's validator must not break the page.
+    if (!(error instanceof RunbookDefinitionError)) throw error;
+    return emptyState(
+      'These versions cannot be compared',
+      'One of them was saved under older validation rules and no longer parses. Open it from the version history to export it.'
+    );
+  }
 
   const describeStep = (
     step: (typeof impact.steps)[number]['before'],

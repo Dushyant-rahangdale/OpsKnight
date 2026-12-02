@@ -13,8 +13,9 @@ const LEGACY_UNAUTHORIZED_MESSAGE =
 
 function parseLimit(value: string | null) {
   const limit = Number(value);
-  if (Number.isNaN(limit) || limit <= 0) return 50;
-  return Math.min(limit, 200);
+  if (Number.isNaN(limit) || limit < 1) return 50;
+  // Prisma `take` must be an integer.
+  return Math.min(Math.floor(limit), 200);
 }
 
 export async function GET(req: NextRequest) {

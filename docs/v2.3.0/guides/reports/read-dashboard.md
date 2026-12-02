@@ -1,6 +1,6 @@
 ---
 title: Read and filter a dashboard
-description: Apply report scope correctly and interpret dashboard metrics, charts, tables, and empty states.
+description: Apply dashboard filters, drill into the incidents behind a number, and interpret widgets, empty states and refresh times.
 type: how-to
 product_area: analytics
 audience: [responder, administrator, operator]
@@ -9,88 +9,108 @@ reader:
   task: Filter and interpret an operational dashboard.
 verification:
   level: source
-  verified_at: 2026-10-01
-  evidence: ["src/app/(app)/reports/executive/page.tsx", "src/app/(app)/reports/executive/[id]/page.tsx", "src/components/reports/DashboardGrid.tsx", "src/components/reports/widgets/ChartWidget.tsx", "src/lib/metric-contract.ts"]
+  verified_at: 2026-11-30
+  evidence: ["src/app/(app)/reports/dashboards/[id]/page.tsx", "src/app/(app)/reports/dashboards/load.ts", "src/components/reports/DashboardWorkspace.tsx", "src/components/reports/WidgetCard.tsx", "src/components/analytics/AnalyticsFilters.tsx", "src/lib/reports/catalog.ts", "src/lib/reports/resolve.ts"]
 ---
 
 # Read and filter a dashboard
 
 ## Before you begin
 
-Confirm the reporting question, desired time window, and team or service scope. You need read access to the underlying operational records.
+Decide the question, the period and the team or service scope. You see numbers only for the
+incidents, services and teams you can read, so a colleague may see different values on the same
+dashboard.
 
 ## Open the feature
 
-Open **Reports & Dashboards**, then choose a saved dashboard or select a built-in template to preview it.
+Open **Reports › Dashboards** and select a dashboard under **Your dashboards** or **Shared with
+you**, or open a ready-made dashboard to preview it with your data. A badge next to the name
+shows **Private**, **Team** or **Workspace**, and **By <owner>** on a dashboard someone else owns.
 
-## Configure the reporting scope
+## Configure the filters
 
-At the top of a dashboard, set:
+The filter bar is the same as on the Reports **Overview**: the period (**24 hours** to **3
+years**, or **Custom**), **Teams**, **Services**, **Urgency**, **Status**, **Priority**,
+**Assignee** and **Compare to previous period**. See
+[Use the Reports overview](../analytics/use-analytics) for how ranges, comparison and timezones
+work.
 
-1. **Time range** for the reporting window.
-2. **Team** to restrict calculations to a readable team.
-3. **Service** to restrict calculations to a readable service. When a team is selected, the service list is narrowed to that team.
+Filters apply to every widget except those whose owner fixed a widget-level period. They are kept
+in the address, so you can bookmark or share a filtered view.
 
-The filters are encoded in the URL. Switching between a saved dashboard and a template keeps the current filters. They are not persisted as the dashboard's default configuration.
+A dashboard has **saved filters**. Opening it without filters in the address applies the saved
+ones. Changing filters while viewing does not change the saved dashboard; only the owner saves new
+filters, in edit mode.
 
-## Read each widget family
+## How each widget works
 
-- **Metric cards** show one aggregate for the selected scope. A comparison is meaningful only when both periods contain comparable data.
-- **Gauges** show rates or compliance percentages. Read them with their denominator; a percentage over very few incidents is not a stable trend.
-- **Trend charts** use buckets inside the selected time window. Incident count, MTTA/MTTR, and SLA compliance are different series and should not be treated as interchangeable.
-- **Distribution charts** group incidents by urgency or status.
-- **Incident Heatmap** is a calendar-style incident-volume view, not an hourly latency heatmap. Each day is a calendar day in your profile time zone, so an incident created in your evening is counted on that evening's date.
-- **Tables** rank or break down services, assignees, on-call load, SLA results, and other scoped entities.
-- **On-call load** shows each person's hours on call in the window and the incidents that started while they were on call for a schedule in that incident's service's escalation policy. A person on call for a different schedule is not credited with the incident, and a service whose policy has no schedule step credits no one.
-- **Smart Insights** summarizes notable patterns from the same authorized metrics.
+- **Number** and **Gauge** widgets show one value for the scope. A coloured state means the owner
+  set a target or thresholds. With comparison on, the change against the previous period is
+  shown.
+- **Line**, **Area**, **Bars** and **Stacked bars** show the metric per hour, day, week or month
+  inside the period.
+- **Ranked bars** and **Donut** break the metric down, for example by team, priority or source.
+- **Tables** list services, responders, runbooks or changes. The number of rows is set per
+  widget.
+- **Heatmap** shows incidents by weekday and hour in your timezone.
+- **Text** widgets are headings and notes the owner added.
 
-Use the [metrics reference](../../reference/metrics) for the precise population, unit, labels, and aggregation caveats behind a metric.
+Select the **i** next to a widget title for the metric's definition, or see the
+[metric catalog](./metric-catalog). MTTA and MTTR are medians (with p90 variants), not averages.
 
-## How dashboard calculation works
+The footer of a widget shows when its numbers were computed (**Updated …**). Where the source uses
+fixed windows, it also says so, for example "Uses the nearest of 7, 30 or 90 days to the selected
+period."
 
-The server calculates metrics from records the current authorization actor can read, using the selected window, team, service, and user time zone. Widgets then render different views of that serialized metric set; a similar title does not make two widget definitions semantically identical.
+## See the incidents behind a number
+
+1. Find a widget with a list icon next to its title, such as **Incidents**, **Open now**, **Ack
+   SLA met**, **Resolve SLA met**, **Escalated** or **After hours**.
+2. Select the icon. A panel lists the incidents behind the number, using the dashboard's filters.
+3. Select an incident to open it.
+
+From a widget's **⋯** menu you can also:
+
+- **Show as table** (and **Show chart** to switch back) — read a chart's exact values.
+- **Refresh** — reload just this widget.
+- **Open details** — go to the page the metric comes from, for example **Services**.
+
+## Keep it current
+
+Select **Refresh** at the top to recompute every widget. In the **⋯** menu, **Auto-refresh** can
+be **Off**, **Every minute**, **Every 5 minutes** or **Every 15 minutes**. Refresh pauses while the
+browser tab is hidden and while you edit. The owner's auto-refresh choice is saved with the
+dashboard.
 
 ## Empty and partial results
 
-An empty chart is not automatically a runtime failure. It can mean no matching incidents exist in the selected window, the team/service combination has no matching records, the user cannot read those records, or the metric has no valid samples (for example, no resolved incidents for MTTR). Widen the time range, clear team/service filters, and compare with the incident list before escalating.
+**No data** is not zero. It can mean nothing in the period qualifies (for example no resolved
+incidents for MTTR), the filters exclude everything, or you cannot read the matching records.
+Widen the period, clear filters and compare with the incident list before escalating.
 
-If the query behind the **Incident Heatmap** fails, the widget (and the incident history on the Dashboard) says "Incident history is temporarily unavailable." instead of drawing an empty calendar, so a grey calendar always means no incidents.
+A widget can fail on its own without affecting the others:
 
-The Dashboard's **Trends & insights** are calculated one at a time per server process. A request for a view that is not cached waits its turn (up to 10 seconds, with at most eight others queued) and only then reports "Trends are temporarily unavailable"; a cached view is served at once, marked stale while it refreshes.
-
-With several application replicas, one replica at a time computes a given view (a database advisory lock per view). A replica that finds the lock taken keeps serving its stale copy and refreshes on a later request; a replica with nothing cached waits up to 3 seconds for the lock and then computes for itself, so a lock problem never blocks the Dashboard. Each replica keeps its own cache, so every replica still computes a view once when it expires.
-
-The **Updated** timestamp reports when the server rendered the current view.
-Open **Live** to refresh immediately or select automatic refresh every 30
-seconds, 1 minute, or 5 minutes. The countdown pauses while the browser tab is
-hidden and resumes when it becomes visible. Auto-refresh belongs to the current
-viewer session; it is not saved into the dashboard definition.
-
-## Monitor active incidents
-
-Add or read the **Active Incidents** and **Active Incidents Feed** widgets when
-the dashboard is used for live response. They show current incident state for
-the selected authorized scope, while historical metric widgets continue to use
-the chosen reporting window. Verify a live item against its incident detail
-before using the dashboard as an escalation decision source.
-
-## Switch views safely
-
-Use **Select dashboard** to switch among **My Dashboards**, accessible **Team & Shared** dashboards, and built-in **Templates**. Templates are previews until cloned. A saved dashboard name followed by `Team` or `Public` identifies its visibility; it does not imply edit ownership.
+- **Couldn't load** with **Retry** — a temporary error.
+- **You do not have access to this metric.** — the metric needs runbook, status page or
+  administrator access you do not have.
+- **This metric no longer exists.** — ask the owner to replace the widget.
 
 ## Verify the interpretation
 
-Record the time, team, and service filters with any reported value. Cross-check a count against the incident list for the same scope and confirm a rate's qualifying population in the metrics reference. Success means the scope survives a dashboard switch in the URL and the displayed values match the intended population.
+Record the period and filters with any value you report. Cross-check a count against the incident
+list for the same scope, and check the metric's definition before comparing two widgets.
 
 ## Undo filter changes
 
-Set **Team** and **Service** back to **All**, restore the desired time range, or reopen the dashboard without query parameters. Because filters are not saved defaults, this does not alter the dashboard definition.
+Clear the filters, or reopen the dashboard from **Reports › Dashboards** without filters in the
+address to return to its saved filters.
 
 ## Troubleshooting
 
-If values are empty, contradictory, or stale, follow [Troubleshoot reports](./troubleshooting) and verify authorization, samples, scope, and refresh time.
+If values are empty, unexpected or stale, follow [Troubleshoot reports](./troubleshooting).
 
 ## Next steps
 
 - [Manage a saved dashboard](./manage-dashboard)
+- [Dashboard metric catalog](./metric-catalog)
 - [Metrics reference](../../reference/metrics)

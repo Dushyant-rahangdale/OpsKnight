@@ -13,8 +13,12 @@ import {
   resolveEscalationTargetDetailed,
   type EscalationTargetResolution,
 } from './target-resolution';
-import { planEscalationStep, type EscalationPlan } from './planner';
-import { planEscalationExhaustedAlert } from './exhausted-alert';
+import { planEscalationStep, type EscalationPlan, type EscalationPlanInput } from './planner';
+import {
+  escalationRunPaged,
+  escalationRunTriedToPage,
+  planEscalationExhaustedAlert,
+} from './exhausted-alert';
 import { privateIncidentNonReaders } from './responder-page';
 import { escalationAttemptForStep } from './step-attempts';
 import { escalationDueAt, escalationPolicyExhausted } from './state';
@@ -163,14 +167,40 @@ export async function executeEscalation(
   }
 
   if (escalationPolicyExhausted(currentStepIndex, policySteps.length)) {
+    // The last level's acknowledgement window is still open: nothing to decide yet.
+    if (incident.nextEscalationAt && incident.nextEscalationAt.getTime() > Date.now()) {
+      return {
+        outcome: 'STEP_SCHEDULED',
+        escalated: false,
+        reason: 'Waiting for acknowledgement',
+        nextEscalationAt: incident.nextEscalationAt,
+      };
+    }
+    // Still OPEN and in this generation after the window (the finalize below is fenced on both):
+    // the team lead hears about it, but only if a page actually went out in this run.
+    const alert =
+      incident.status === 'OPEN' &&
+      incident.escalationStatus === 'ESCALATING' &&
+      (await escalationRunPaged(incidentId, generation))
+        ? await planEscalationExhaustedAlert({
+            incident,
+            generation,
+            stepIndex: currentStepIndex,
+            status: 'COMPLETED',
+          })
+        : undefined;
     const finalized = await finalizeEscalationExecution({
       incidentId,
       expectedGeneration: generation,
       expectedStep: currentStepIndex,
       status: 'COMPLETED',
-      timelineMessage: `Escalation policy exhausted: all ${policySteps.length} step(s) completed without acknowledgment.`,
+      timelineMessage:
+        alert?.timelineMessage ??
+        `Escalation policy exhausted: all ${policySteps.length} step(s) completed without acknowledgment.`,
+      alert: alert?.notifications,
     });
     if (!finalized) return supersededEscalationResult();
+    if (alert) await deliverEscalationNotificationIntents(alert.notifications);
     return { outcome: 'COMPLETED', escalated: false, reason: 'All escalation steps exhausted' };
   }
 
@@ -305,7 +335,7 @@ export async function executeEscalation(
           )
         : false;
 
-    const plan: EscalationPlan = planEscalationStep({
+    const planInput: EscalationPlanInput = {
       incidentId,
       generation,
       stepIndex: currentStepIndex,
@@ -328,14 +358,16 @@ export async function executeEscalation(
         // A restart waits at least as long as the policy's spacing before its last level.
         restartDelayMinutes: Math.max(policySteps[0]?.delayMinutes ?? 0, stepDelayMinutes),
       },
-    });
+    };
+    let plan: EscalationPlan = planEscalationStep(planInput);
 
     const targetName = resolution.outcome === 'INVALID_TARGET' ? 'Unknown' : resolution.targetName;
     let recipients = plan.notificationRecipients;
     // Team members and on-call occupants resolve now, not when the policy was chosen: a private
     // incident is still never pushed to someone who cannot open it.
+    let blocked = new Set<string>();
     if (incident.visibility === 'PRIVATE' && recipients.length > 0) {
-      const blocked = new Set(
+      blocked = new Set(
         await privateIncidentNonReaders(incidentId, incident.visibility, recipients)
       );
       if (blocked.size > 0) {
@@ -389,15 +421,33 @@ export async function executeEscalation(
       });
     }
 
-    const terminalStatus = plan.nextState.status;
+    // The acknowledgement window starts when the last level's first page actually goes out: a
+    // personal rule may hold every page back (e.g. email after 60 minutes).
+    const firstPageDelayMinutes = Math.min(
+      ...(notificationPlan?.intents ?? [])
+        .filter(intent => !intent.suppressedReason)
+        .map(intent => intent.ruleDelayMinutes ?? 0)
+    );
+    if (
+      plan.nextJob?.stepIndex === policySteps.length &&
+      Number.isFinite(firstPageDelayMinutes) &&
+      firstPageDelayMinutes > 0
+    )
+      plan = planEscalationStep({ ...planInput, firstPageDelayMinutes });
+
+    // A run that paged someone waits out its last level instead of ending here (see above); only a
+    // run that could reach nobody ends now. One whose steps were all skipped by their conditions
+    // (a low-urgency incident left for triage) failed by design and alerts nobody.
     const exhaustedAlert =
-      incident.status === 'OPEN' && (terminalStatus === 'COMPLETED' || terminalStatus === 'FAILED')
+      incident.status === 'OPEN' &&
+      plan.nextState.status === 'FAILED' &&
+      (applicable || (await escalationRunTriedToPage(incidentId, generation)))
         ? // Best effort: failing to plan the leads' alert must never hold back the step itself.
           await planEscalationExhaustedAlert({
             incident,
             generation,
             stepIndex: currentStepIndex,
-            status: terminalStatus,
+            status: 'FAILED',
           }).catch(error => {
             logger.warn('escalation.exhausted_alert.plan_failed', {
               incidentId,
@@ -423,7 +473,8 @@ export async function executeEscalation(
         targetId,
         applicable,
         resolution,
-        unreachableUserIds: notificationPlan?.unreachableUserIds,
+        // People a private incident's page skipped were not reached either.
+        unreachableUserIds: [...(notificationPlan?.unreachableUserIds ?? []), ...blocked],
         now,
       }),
     });
@@ -461,7 +512,8 @@ export async function executeEscalation(
         targetCount: recipients.length,
         stepIndex: currentStepIndex,
         notifications,
-        nextStepScheduled: plan.nextJob !== null,
+        // The job that ends the final level's acknowledgement window is not a next step.
+        nextStepScheduled: plan.nextJob !== null && plan.nextJob.stepIndex < policySteps.length,
         ...(plan.nextState.nextEscalationAt
           ? { nextEscalationAt: plan.nextState.nextEscalationAt }
           : {}),

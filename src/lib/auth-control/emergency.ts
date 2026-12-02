@@ -8,7 +8,8 @@ import {
 } from '@simplewebauthn/server';
 import prisma from '@/lib/prisma';
 import { getAuthenticationPolicy } from '@/lib/authentication-policy';
-import { consumeAuthRateLimit } from '@/lib/auth-abuse';
+import { consumeAuthRateLimit as consumeSharedAuthRateLimit } from '@/lib/auth-abuse';
+import { AppError, isAppError } from '@/lib/errors';
 import { recoveryOrigin } from './origin';
 import { verifyEmergencyPassword } from './emergency-password';
 import { securityEvent } from './security-events';
@@ -123,6 +124,21 @@ export async function recordEmergencyThrottle(scope: EmergencyThrottleScope) {
   });
 }
 
+/**
+ * The shared auth rate limit, except that a counter-store failure is reported as a retryable
+ * outage: recovery must not tell someone "too many attempts" because PostgreSQL blinked.
+ */
+async function consumeAuthRateLimit(...args: Parameters<typeof consumeSharedAuthRateLimit>) {
+  const result = await consumeSharedAuthRateLimit(...args);
+  if (result.unavailable)
+    throw new AppError({
+      code: 'DATABASE_UNAVAILABLE',
+      userMessage: 'Recovery sign-in is temporarily unavailable. Retry shortly.',
+      details: { retryAfter: 5 },
+    });
+  return result;
+}
+
 export async function emergencyLoginOptions(accountId: string, ip: string, reauthToken?: string) {
   // Per-network admission bounds indexed lookups. Unknown identifiers never consume
   // a real account's ceremony budget or an in-progress ceremony's verification budget.
@@ -140,7 +156,8 @@ export async function emergencyLoginOptions(accountId: string, ip: string, reaut
     account.status === 'DISABLED' ||
     account.credentials.length === 0
   ) {
-    await recordEmergencyFailure(accountId, 'ACCOUNT_OR_CREDENTIAL_UNAVAILABLE');
+    // Only a real identity is recorded as the principal: an unknown id is attacker-supplied text.
+    await recordEmergencyFailure(account?.id ?? '', 'ACCOUNT_OR_CREDENTIAL_UNAVAILABLE');
     throw new Error('Emergency authentication unavailable. Check the account identifier and key.');
   }
   const session = reauthToken ? await getEmergencySession(reauthToken) : null;
@@ -180,7 +197,9 @@ export async function verifyEmergencyLogin(
   challengeId: string,
   browserToken: string,
   response: AuthenticationResponseJSON,
-  ip: string
+  ip: string,
+  /** The current emergency session cookie; required to complete a reauthentication. */
+  sessionToken?: string
 ) {
   const origin = await recoveryOrigin();
   const token = secret();
@@ -296,10 +315,15 @@ export async function verifyEmergencyLogin(
         let expiresAt = new Date(Date.now() + 3600000);
         if (flow.kind === 'REAUTH') {
           const previous = await tx.emergencySession.findUnique({ where: { id: flow.sessionId! } });
+          // The same checks as password reauthentication: the cookie presented now must be the
+          // session's current one, and the credentials must not have changed since sign-in.
           if (
             !previous ||
             previous.revokedAt ||
             previous.emergencyAccountId !== account.id ||
+            !sessionToken ||
+            previous.tokenHash !== digest(sessionToken) ||
+            previous.credentialVersion !== account.credentialVersion ||
             previous.expiresAt.getTime() <= Date.now() ||
             Date.now() - previous.lastActivityAt.getTime() >= 900000
           )
@@ -559,11 +583,24 @@ export async function passwordEmergencyLogin(
       );
       return { token, expiresAt };
     });
-  } catch {
+  } catch (error) {
+    // A busy verification lane or an outage is not a failed sign-in: say "retry", record nothing.
+    if (isAppError(error)) throw error;
     if (throttled) await recordEmergencyThrottle('verification');
-    else await recordEmergencyFailure('', 'PASSWORD_VERIFICATION_FAILED');
+    else if (error instanceof Error && PASSWORD_LOGIN_REFUSALS.has(error.message))
+      await recordEmergencyFailure('', 'PASSWORD_VERIFICATION_FAILED');
+    else throw error;
     throw new Error(
       'Emergency sign-in failed. Verify your recovery credentials or use another custodian.'
     );
   }
 }
+
+/** The refusals passwordEmergencyLogin raises on purpose; anything else is a fault, not a login. */
+const PASSWORD_LOGIN_REFUSALS = new Set([
+  'THROTTLED',
+  'SESSION_INVALID',
+  'INVALID_CREDENTIAL',
+  'CREDENTIAL_CHANGED',
+  'SESSION_EXPIRED',
+]);

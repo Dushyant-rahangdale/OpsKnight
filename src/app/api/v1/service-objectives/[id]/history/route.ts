@@ -36,6 +36,23 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       })
     ).flatMap(version => (version.legacySlaDefinitionId ? [version.legacySlaDefinitionId] : []));
 
+    // A cursor from another lineage would page from an arbitrary position.
+    const [foreignSnapshotCursor, foreignLegacyCursor] = await Promise.all([
+      snapshotCursor
+        ? prisma.serviceObjectiveSnapshot
+            .count({ where: { id: snapshotCursor, objective: lineageWhere } })
+            .then(found => found === 0)
+        : false,
+      legacyCursor
+        ? prisma.sLASnapshot
+            .count({ where: { id: legacyCursor, slaDefinitionId: { in: legacySlaDefinitionIds } } })
+            .then(found => found === 0)
+        : false,
+    ]);
+    if (foreignSnapshotCursor || foreignLegacyCursor) {
+      return jsonError('Invalid pagination cursor', 400);
+    }
+
     const [snapshots, legacySnapshots] = await Promise.all([
       prisma.serviceObjectiveSnapshot.findMany({
         where: { objective: lineageWhere },

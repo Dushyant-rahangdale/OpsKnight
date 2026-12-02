@@ -9,6 +9,7 @@ import { useSecureCookies } from '@/lib/auth-cookies';
 
 import { normalizeHostname, parseHostname } from '@/lib/status-pages/status-route-resolver';
 import { getAppUrl } from '@/lib/app-config';
+import { statusRequestHost } from '@/lib/request-host';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,15 +22,7 @@ export async function GET(req: NextRequest) {
     return new NextResponse('Missing ticket parameter', { status: 400 });
   }
 
-  const host =
-    req.headers
-      .get('x-forwarded-host')
-      ?.split(',')
-      .map(s => s.trim())
-      .filter(Boolean)
-      .at(-1) ||
-    req.headers.get('host') ||
-    '';
+  const host = statusRequestHost(req.headers);
 
   const cleanHost = normalizeHostname(host);
   const canonicalAppUrl = await getAppUrl();

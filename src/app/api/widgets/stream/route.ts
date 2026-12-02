@@ -53,15 +53,11 @@ export async function GET(request: NextRequest) {
     const baseWidgetFilters = {
       serviceId: serviceParam && serviceParam !== 'all' ? serviceParam : undefined,
       assigneeId: assigneeParam === null ? undefined : assigneeParam === '' ? null : assigneeParam,
-      urgency: (searchParams.get('urgency') as 'HIGH' | 'MEDIUM' | 'LOW' | null) || undefined,
-      status:
-        (searchParams.get('status') as
-          | 'OPEN'
-          | 'ACKNOWLEDGED'
-          | 'SNOOZED'
-          | 'SUPPRESSED'
-          | 'RESOLVED'
-          | null) || undefined,
+      // Unknown values are ignored rather than passed to Prisma as an invalid enum.
+      urgency: (['HIGH', 'MEDIUM', 'LOW'] as const).find(v => v === searchParams.get('urgency')),
+      status: (['OPEN', 'ACKNOWLEDGED', 'SNOOZED', 'SUPPRESSED', 'RESOLVED'] as const).find(
+        v => v === searchParams.get('status')
+      ),
       startDate: dateFilter.window.start,
       endDate: dateFilter.window.end,
       includeAllTime: range === 'all',
@@ -141,7 +137,13 @@ export async function GET(request: NextRequest) {
           return;
         }
 
-        const initialGeneration = await getRealtimeChangeGeneration();
+        // A generation-plane outage must not error the stream: start without a baseline instead.
+        const initialGeneration = await getRealtimeChangeGeneration().catch(error => {
+          logger.warn('sse.widgets.generation_unavailable', {
+            error: error instanceof Error ? error.message : String(error),
+          });
+          return null;
+        });
         await refreshProjection(initialGeneration);
         if (isClosed) return;
         unsubscribeChanges = subscribeToRealtimeChanges(

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isAppError } from '@/lib/errors/app-error';
 import { assertAdmin } from '@/lib/rbac';
 import { runSLADriftDetection } from '@/lib/sla-drift-detection';
 import { logger } from '@/lib/logger';
@@ -28,7 +29,8 @@ export async function GET(req: NextRequest) {
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Unauthorized' },
-      { status: 403 }
+      // 401 when signed out, 403 when signed in without admin access.
+      { status: isAppError(err) ? err.status : 403 }
     );
   }
 

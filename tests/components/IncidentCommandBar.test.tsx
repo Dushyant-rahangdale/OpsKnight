@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -275,4 +275,61 @@ it('offers only the next level to someone who may escalate but not manage', asyn
   expect(within(dialog).getByRole('radio', { name: /next level/ })).toBeTruthy();
   expect(within(dialog).queryByRole('radio', { name: /Page a person/ })).toBeNull();
   expect(within(dialog).queryByRole('radio', { name: /Switch escalation policy/ })).toBeNull();
+});
+
+it('keeps the snooze "resumes in" countdown ticking', () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+    renderBar({
+      currentStatus: 'SNOOZED',
+      snoozedUntil: new Date('2026-01-01T00:10:00Z'),
+    });
+    expect(screen.getAllByText(/resumes in 10m/).length).toBeGreaterThan(0);
+    act(() => {
+      vi.advanceTimersByTime(5 * 60_000);
+    });
+    expect(screen.getAllByText(/resumes in 5m/).length).toBeGreaterThan(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('asks for confirmation before unlinking a Jira issue', async () => {
+  const { unlinkJiraIssueFromIncident } = await import('@/app/(app)/incidents/jira/actions');
+  vi.mocked(unlinkJiraIssueFromIncident).mockResolvedValue({ success: true });
+  renderBar({
+    jira: {
+      links: [
+        {
+          id: 'link-1',
+          externalKey: 'OPS-1',
+          externalUrl: 'https://acme.atlassian.net/browse/OPS-1',
+          externalStatus: 'To Do',
+          externalAssignee: null,
+          syncState: 'SYNCED',
+          lastSyncedAt: null,
+        },
+      ],
+      enabled: true,
+      serviceMapped: true,
+      serviceSettingsHref: '/services/svc-1',
+    },
+    jiraCapability: {
+      serviceMapped: true,
+      showOperationalJira: true,
+      canUnlink: true,
+      canSync: false,
+      canCreate: false,
+      canLink: false,
+    } as never,
+  });
+
+  fireEvent.click(screen.getAllByRole('button', { name: /Jira issues: OPS-1/ })[0]);
+  fireEvent.click(await screen.findByRole('button', { name: /Manage/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Unlink Jira issue OPS-1' }));
+  expect(unlinkJiraIssueFromIncident).not.toHaveBeenCalled();
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Unlink' }));
+  await waitFor(() => expect(unlinkJiraIssueFromIncident).toHaveBeenCalledWith('link-1', 'inc-1'));
 });

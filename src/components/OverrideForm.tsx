@@ -28,6 +28,8 @@ type OverrideFormProps = {
     formData: FormData
   ) => Promise<{ error?: string } | undefined>;
   scheduleTimeZone: string;
+  /** Users on this schedule's rotation layers: the only ones a replacement can replace. */
+  memberIds?: readonly string[];
 };
 
 type OverrideMode = 'replacement' | 'additive';
@@ -38,6 +40,7 @@ export default function OverrideForm({
   canCreateOverride,
   createOverride,
   scheduleTimeZone,
+  memberIds,
 }: OverrideFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -49,8 +52,11 @@ export default function OverrideForm({
   const [endTime, setEndTime] = useState('');
 
   const replacementCandidates = useMemo(
-    () => users.filter(user => user.id !== selectedUserId),
-    [selectedUserId, users]
+    () =>
+      users.filter(
+        user => user.id !== selectedUserId && (!memberIds || memberIds.includes(user.id))
+      ),
+    [memberIds, selectedUserId, users]
   );
   const startInstant = useMemo(
     () => parseDateTimeInTimeZone(startTime, scheduleTimeZone),

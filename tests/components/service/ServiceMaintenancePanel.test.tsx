@@ -49,6 +49,7 @@ const schedule: MaintenanceScheduleView = {
 
 const activeWindow: MaintenanceWindowView = {
   id: 'win-1',
+  revision: 4,
   title: 'Postgres upgrade',
   description: null,
   phase: 'ACTIVE',
@@ -86,6 +87,19 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('ServiceMaintenancePanel', () => {
+  it('extends with the revision it was shown, so a concurrent change is not overwritten', async () => {
+    renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Extend 1h' }));
+    await waitFor(() =>
+      expect(actions.updateMaintenanceWindowAction).toHaveBeenCalledWith(
+        'svc-a',
+        'win-1',
+        { endsAt: new Date('2030-01-01T03:00:00.000Z') },
+        4
+      )
+    );
+  });
+
   it('prefills the edit dialog from the schedule and saves every field', async () => {
     renderPanel();
     fireEvent.click(screen.getByRole('button', { name: 'Edit Weekly patching' }));
@@ -167,6 +181,22 @@ describe('ServiceMaintenancePanel', () => {
     });
     await waitFor(() =>
       expect(actions.deleteMaintenanceScheduleAction).toHaveBeenCalledWith('svc-a', 'sched-1')
+    );
+  });
+
+  it('asks before pausing a schedule', async () => {
+    renderPanel();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(await screen.findByText('Pause this recurring schedule?')).toBeTruthy();
+    expect(actions.updateMaintenanceScheduleAction).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Pause' }).at(-1)!);
+    });
+    await waitFor(() =>
+      expect(actions.updateMaintenanceScheduleAction).toHaveBeenCalledWith('svc-a', 'sched-1', {
+        paused: true,
+      })
     );
   });
 

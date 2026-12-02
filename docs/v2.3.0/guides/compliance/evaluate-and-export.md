@@ -40,6 +40,9 @@ means the evidence is relevant; it does not satisfy an entire external standard.
 Trigger a monitoring sweep only when authorized. Wait for the queued run to
 finish, then compare its new evaluations to the earlier baseline. Do not report
 a stale passing observation as current state.
+While a sweep is running or already due, triggering again returns that run
+instead of queueing another. Each queued sweep is audited with the person who
+requested it.
 
 ## Investigate drift
 

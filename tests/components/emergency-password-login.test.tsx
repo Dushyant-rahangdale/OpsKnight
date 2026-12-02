@@ -31,4 +31,15 @@ describe('independent emergency password form', () => {
     await waitFor(() => expect(screen.getByLabelText('Recovery password')).toHaveValue(''));
     expect(screen.getByRole('alert')).toHaveTextContent('Fixture authentication failure');
   });
+
+  it('clears the legacy emergency password after a failed attempt', async () => {
+    render(<EmergencyLogin legacyAvailable />);
+    fireEvent.change(screen.getByLabelText('Emergency administrator email'), {
+      target: { value: 'breakglass@example.com' },
+    });
+    const password = screen.getByLabelText('Emergency password');
+    fireEvent.change(password, { target: { value: 'legacy-fixture-password' } });
+    fireEvent.submit(password.closest('form')!);
+    await waitFor(() => expect(screen.getByLabelText('Emergency password')).toHaveValue(''));
+  });
 });

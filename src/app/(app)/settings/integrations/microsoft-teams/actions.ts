@@ -219,8 +219,8 @@ export async function saveMicrosoftTeamsConfig(
 
   await logAudit({
     action: 'microsoftTeams.config.updated',
-    entityType: 'USER',
-    entityId: user.id,
+    entityType: 'SYSTEM_CONFIG',
+    entityId: 'microsoft_teams',
     actorId,
     details: {
       tenantMode,

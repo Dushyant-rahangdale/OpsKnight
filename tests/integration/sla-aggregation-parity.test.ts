@@ -61,6 +61,35 @@ describeIfRealDB('SLA aggregation threshold parity', { timeout: 60_000 }, () => 
     expect(Math.max(...buckets.map(point => point.count))).toBeLessThanOrEqual(perDay * 2);
   });
 
+  it('keeps incidents from the oldest partial day of the window in the trend', async () => {
+    const service = await testPrisma.service.create({
+      data: { name: `Trend edge ${crypto.randomUUID()}` },
+    });
+    const dayMs = 24 * 60 * 60_000;
+    const now = Date.now();
+    const start = new Date(now - 7 * dayMs);
+    await testPrisma.incident.create({
+      data: {
+        title: 'First hours of the window',
+        serviceId: service.id,
+        status: 'RESOLVED',
+        priority: 'P3',
+        createdAt: new Date(start.getTime() + 30 * 60_000),
+        resolvedAt: new Date(start.getTime() + 40 * 60_000),
+      },
+    });
+
+    const metrics = await calculateSLAMetrics({
+      serviceId: service.id,
+      startDate: start,
+      endDate: new Date(now),
+      userTimeZone: 'UTC',
+    });
+
+    expect(metrics.totalIncidents).toBe(1);
+    expect((metrics.trendSeries ?? []).reduce((sum, point) => sum + point.count, 0)).toBe(1);
+  });
+
   it('buckets escalation and SLA compliance from the whole window, not the sampled rows', async () => {
     const service = await testPrisma.service.create({
       data: { name: `Trend rates ${crypto.randomUUID()}` },
@@ -211,9 +240,10 @@ describeIfRealDB('SLA aggregation threshold parity', { timeout: 60_000 }, () => 
 
     expect(projected.ack.elapsedMs).toBe(5 * 60_000);
     expect(projected.ack.completedAt).toEqual(firstAckAt);
-    expect(projected.resolve.elapsedMs).toBe(10.5 * 60 * 60_000);
+    // Time spent resolved is not on the SLA clock (#1130): 30 minutes before the reopen, 30 after.
+    expect(projected.resolve.elapsedMs).toBe(60 * 60_000);
     expect(live.mttd).toBe(5);
-    expect(live.mttr).toBe(630);
+    expect(live.mttr).toBe(60);
     expect(live.ackRate).toBe(100);
     expect(live.ackCompliance).toBe(100);
 
@@ -229,19 +259,20 @@ describeIfRealDB('SLA aggregation threshold parity', { timeout: 60_000 }, () => 
         resolvedAt: finalResolveAt,
         resolutionKind: 'MANUAL' as const,
         slaAckElapsedMs: BigInt(5 * 60_000),
-        slaResolveElapsedMs: BigInt(10.5 * 60 * 60_000),
+        slaPausedMs: stored.slaPausedMs,
+        slaResolveElapsedMs: BigInt(60 * 60_000),
       })),
     });
     const sql = await calculateSLAMetrics(range);
     expect(sql.mttd).toBe(5);
-    expect(sql.mttr).toBe(630);
+    expect(sql.mttr).toBe(60);
     expect(sql.ackRate).toBe(100);
     expect(sql.ackCompliance).toBe(100);
 
     await generateDailyRollup(createdAt, service.id);
     const rollup = await queryRollupMetrics(createdAt, createdAt, { serviceId: service.id });
     expect(rollup.avgMtta).toBe(5);
-    expect(rollup.avgMttr).toBe(630);
+    expect(rollup.avgMttr).toBe(60);
     expect(rollup.ackCompliance).toBe(100);
   });
 
@@ -276,7 +307,8 @@ describeIfRealDB('SLA aggregation threshold parity', { timeout: 60_000 }, () => 
     const after = projectIncidentSlaState(reopened, { now: reopenAt });
 
     expect(reopened.slaAckElapsedMs).toBeNull();
-    expect(after.valid && after.ack.status).toBe('BREACHED');
+    // Only the 5 minutes before the source recovered count (#1130 pauses the resolved gap).
+    expect(after.valid && after.ack.status).toBe('PENDING');
     expect(after.valid && after.ack.applicability).toBe('REQUIRED');
   });
 

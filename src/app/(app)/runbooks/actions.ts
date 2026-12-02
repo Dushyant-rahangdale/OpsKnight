@@ -13,6 +13,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod/v3';
 import { RunbookError, RunbookDefinitionError } from '@/lib/runbooks/errors';
+import { isAppError } from '@/lib/errors';
 import { assertAuthoringDefinition } from '@/lib/runbooks/authoring-validation';
 import { RUNBOOK_TEMPLATES, runbookTemplate, runbookTemplateInputs } from '@/lib/runbooks/builder';
 import { CAPABILITIES } from '@/lib/authorization';
@@ -81,11 +82,28 @@ function revalidateAgentFleet() {
 
 export async function rotateRunbookSecretAction(secretId: string, formData: FormData) {
   const actor = await assertCapability(CAPABILITIES.RUNBOOK_SECRET_MANAGE);
-  await rotateRunbookSecret(
-    idSchema.parse(secretId),
-    { value: readString(formData, 'value') },
-    actor.id
-  );
+  // The revision the form was rendered with: a concurrent rotation must not be silently overwritten.
+  const expectedRevision = z.coerce
+    .number()
+    .int()
+    .nonnegative()
+    .optional()
+    .parse(readString(formData, 'expectedRevision') || undefined);
+  try {
+    await rotateRunbookSecret(
+      idSchema.parse(secretId),
+      { value: readString(formData, 'value') },
+      actor.id,
+      { expectedRevision }
+    );
+  } catch (error) {
+    if (isAppError(error) && error.code === 'PRECONDITION_FAILED') {
+      return {
+        error: 'This secret was changed after you opened it. Reload the page and rotate it again.',
+      };
+    }
+    throw error;
+  }
   revalidateAgentFleet();
 }
 
@@ -360,15 +378,33 @@ function parseTarget(value: string) {
   throw new Error('Select an Agent or Agent pool.');
 }
 
+/** Scheduling labels from a JSON form field, or a form error (never a thrown SyntaxError). */
+function readLabelsField(
+  formData: FormData,
+  key: string,
+  label: string
+): { labels: z.infer<typeof schedulingLabelsSchema> } | { error: string } {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readString(formData, key) || '{}');
+  } catch {
+    return { error: `${label} must be valid JSON, for example {"env": "prod"}.` };
+  }
+  const parsed = schedulingLabelsSchema.safeParse(raw);
+  return parsed.success
+    ? { labels: parsed.data }
+    : { error: `${label} must be a JSON object of label names to text values.` };
+}
+
 export async function createAgentPoolAction(formData: FormData) {
   const actor = await assertCapability(CAPABILITIES.RUNBOOK_AGENT_MANAGE);
+  const matchLabels = readLabelsField(formData, 'matchLabels', 'Match labels');
+  if ('error' in matchLabels) return matchLabels;
   const input = createRunbookAgentPoolSchema.parse({
     name: readString(formData, 'name'),
     description: readString(formData, 'description'),
     mode: readString(formData, 'mode') || 'SHARED_TARGET',
-    matchLabels: schedulingLabelsSchema.parse(
-      JSON.parse(readString(formData, 'matchLabels') || '{}')
-    ),
+    matchLabels: matchLabels.labels,
   });
   await createRunbookAgentPool(input, actor.id);
   revalidateAgentFleet();
@@ -378,7 +414,9 @@ export async function updateSchedulingLabelsAction(formData: FormData) {
   const actor = await assertCapability(CAPABILITIES.RUNBOOK_AGENT_MANAGE);
   const id = idSchema.parse(readString(formData, 'id'));
   const kind = z.enum(['agent', 'pool']).parse(readString(formData, 'kind'));
-  const labels = schedulingLabelsSchema.parse(JSON.parse(readString(formData, 'labels') || '{}'));
+  const field = readLabelsField(formData, 'labels', 'Labels');
+  if ('error' in field) return field;
+  const { labels } = field;
   const options = {
     allowSecretScopeExpansion: (await getUserPermissions()).capabilities.includes(
       CAPABILITIES.RUNBOOK_SECRET_MANAGE

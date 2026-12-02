@@ -11,6 +11,12 @@ import {
   StatusPageAdminError,
   MAX_STATUS_PAGES,
 } from '@/lib/status-pages/admin';
+import { mapDatabaseError } from '@/lib/api-v2/database-errors';
+import { isAppError } from '@/lib/errors';
+
+// Auth failures keep their 403, database conflicts and outages their 409/503; only an
+// unexpected failure is a 500.
+const errorResponse = (error: unknown) => jsonError(mapDatabaseError(error));
 
 const CreatePageSchema = z.object({
   name: z.string().trim().min(1).max(200),
@@ -26,8 +32,8 @@ export async function GET() {
       orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
     });
     return jsonOk({ pages, canCreate: pages.length < MAX_STATUS_PAGES }, 200);
-  } catch {
-    return jsonError('Unauthorized', 403);
+  } catch (error) {
+    return errorResponse(error);
   }
 }
 
@@ -60,22 +66,24 @@ export async function POST(req: NextRequest) {
     if (error instanceof StatusPageAdminError && error.code === 'STATUS_PAGE_LIMIT_REACHED') {
       return jsonError(error.message, 403, { code: error.code });
     }
-    return jsonError('Failed to create status page.', 500);
+    const mapped = mapDatabaseError(error);
+    if (isAppError(mapped) && mapped.code === 'RESOURCE_CONFLICT') {
+      return jsonError('A status page with this slug already exists.', 409);
+    }
+    return jsonError(mapped);
   }
 }
 
 export async function DELETE(req: NextRequest) {
   try {
-    await assertAdmin();
+    const admin = await assertAdmin();
     const id = new URL(req.url).searchParams.get('id');
     if (!id) return jsonError('Status page id is required.', 400);
     const replacementDefaultId = new URL(req.url).searchParams.get('replacementDefaultId');
-    await deleteStatusPage(id, replacementDefaultId || undefined);
+    await deleteStatusPage(id, replacementDefaultId || undefined, admin);
     return jsonOk({ success: true }, 200);
   } catch (error) {
-    return jsonError(
-      error instanceof StatusPageAdminError ? error.message : 'Failed to delete status page.',
-      error instanceof StatusPageAdminError && error.code === 'STATUS_PAGE_NOT_FOUND' ? 404 : 409
-    );
+    if (!(error instanceof StatusPageAdminError)) return errorResponse(error);
+    return jsonError(error.message, error.code === 'STATUS_PAGE_NOT_FOUND' ? 404 : 409);
   }
 }

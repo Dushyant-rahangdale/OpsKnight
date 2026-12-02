@@ -119,13 +119,18 @@ describe('incidents-query helpers', () => {
   });
 
   it('builds expected sort order', () => {
-    expect(buildIncidentOrderBy('newest')).toEqual([{ createdAt: 'desc' }]);
-    expect(buildIncidentOrderBy('oldest')).toEqual([{ createdAt: 'asc' }]);
-    expect(buildIncidentOrderBy('updated')).toEqual([{ updatedAt: 'desc' }]);
-    expect(buildIncidentOrderBy('status')).toEqual([{ status: 'asc' }]);
+    expect(buildIncidentOrderBy('newest')).toEqual([{ createdAt: 'desc' }, { id: 'desc' }]);
+    expect(buildIncidentOrderBy('oldest')).toEqual([{ createdAt: 'asc' }, { id: 'asc' }]);
+    expect(buildIncidentOrderBy('updated')).toEqual([{ updatedAt: 'desc' }, { id: 'desc' }]);
+    expect(buildIncidentOrderBy('status')).toEqual([
+      { status: 'asc' },
+      { createdAt: 'desc' },
+      { id: 'desc' },
+    ]);
     expect(buildIncidentOrderBy('priority')).toEqual([
       { priority: { sort: 'asc', nulls: 'last' } },
       { createdAt: 'desc' },
+      { id: 'desc' },
     ]);
   });
 

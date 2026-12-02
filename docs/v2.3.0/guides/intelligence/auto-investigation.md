@@ -9,7 +9,7 @@ reader:
   task: Configure auto-investigation policies, telemetry bindings, budgets and delivery, and read the evidence on an incident.
 verification:
   level: test
-  verified_at: 2026-11-30
+  verified_at: 2026-12-01
   evidence:
     [
       src/lib/intelligence/auto-investigation,
@@ -22,49 +22,80 @@ verification:
 
 # Let Squire investigate incidents automatically
 
-When an alert opens an incident, Squire can gather evidence from the right telemetry for that service and
-post a short analysis after the alert notification, without slowing paging. Administrators decide which
-incidents get this, how deeply, at what cost and where the result goes. It is **off by default**.
+Connect your tools once and turn on one setting: when an alert opens an incident, Squire checks every
+connected tool for that service and writes a short brief on the incident, and in Slack or Teams if you want.
+It never slows paging: people are paged first, then Squire looks. It is **off by default**.
 
-Nothing here runs on the paging path: the alert is routed and people are paged first, then the
-intelligence lane picks the incident up.
+## Turn it on
 
-## How a decision is made
+1. Connect your tools under **Settings → Intelligence → Assistant → Connections** (Datadog, Grafana, Prometheus, Loki,
+   Tempo, Base14 Scout, Elastic, Sentry, New Relic, Azure Monitor, CloudWatch, GitHub, GitLab, Azure DevOps,
+   GitHub Actions, GitLab CI, Argo CD, Kubernetes, MCP).
+2. Open **Settings → Intelligence → Assistant → Auto-investigation** and select **Investigate new incidents
+   automatically**.
+3. Choose:
+   - **How deep**: **Evidence only** (no AI cost), **Brief** (evidence plus one AI call that ranks likely
+     causes; recommended) or **Full investigation** (a multi-step AI investigation).
+   - **Which incidents**: every new incident, high-urgency incidents, or P1 and P2 incidents.
+   - **Full investigation for P1 and P2 incidents** (on by default with a brief).
+   - **Post the brief in Slack or Teams**: in the incident's war room and under the alert notification.
+   - An optional **monthly AI spend cap**.
+4. Select **Save**. New incidents are checked from then on.
 
-Rules live in policies at three scopes: a **service**, a **team** and the **workspace**. For an incident,
-Squire looks at the service's policy first, then its team's, then the workspace's. Inside a policy, rules
-are checked in order and **the first enabled rule that matches decides**. A policy whose mode is **Off**
-stops the search; a policy without a matching rule hands over to its parent only when **Fall back to the
-parent scope** is on.
+No per-service setup is needed. Squire matches each service to each tool by name: the service the alert
+names, else a catalog alias, else the OpsKnight service's own name; discovery also matches the names your
+tools list and uses confident matches without review. Add a **name override** on a service's **Squire**
+page only where a tool calls the service something else.
 
-Each rule picks a **depth**:
+## What Squire checks
+
+For each incident, every enabled connection that the incident's team may use (connections limited to other
+teams are skipped) is read with built-in queries, and each read is compared with the same time a week
+earlier:
+
+| Tool                           | What is read                                                            |
+| ------------------------------ | ----------------------------------------------------------------------- |
+| Metrics, logs and traces tools | Request rate, error rate, latency, error logs (grouped), failing traces |
+| Sentry                         | Top issues and releases in the window                                   |
+| GitHub, GitLab, Azure DevOps   | The code deployed in the window: files changed and line counts          |
+| GitHub Actions, GitLab CI      | Failed runs in the window for the repositories those deploys came from  |
+| Argo CD                        | The service's application: sync, health and last sync                   |
+| Kubernetes                     | Workloads in the rollout's namespace that are not ready or stalled      |
+| MCP                            | Only tools you allow-listed on the connection                           |
+
+Code is matched through the deploys and changes recorded for the service itself (workspace-wide changes are
+listed but never read as code): a change's commit or pull
+request link, or its repository and commit (GitHub deployment webhooks). Patch text is never stored in the
+evidence. Set **Org** on a GitHub, GitLab, GitHub Actions or GitLab CI connection (for example `acme`, or
+several separated by commas) to limit it to that organisation's repositories: a change that points elsewhere
+is not read. Every tool appears in the evidence with how its read went (read, no data, not matched, failing,
+rate limited, not allowed), so a missing source is never silent.
+
+When **Full investigation** cannot run (the incident has no owning team, or the investigation fails), the
+brief is written instead and the reason is recorded with the run.
+
+## Depths
 
 | Depth                     | What runs                                                                   | Model calls         |
 | ------------------------- | --------------------------------------------------------------------------- | ------------------- |
 | Nothing                   | Only the decision is recorded                                               | None                |
 | Evidence only             | The telemetry evidence pack (see below)                                     | None                |
-| Summary                   | The evidence pack, then one call that ranks likely causes from it           | One                 |
-| Investigate               | The evidence pack, then a full investigation that starts from it            | Planner and model   |
+| Brief (Summary)           | The evidence pack, then one call that ranks likely causes from it           | One                 |
+| Full investigation        | The evidence pack, then a full investigation that starts from it            | Planner and model   |
 | Summary, then investigate | A summary; a full investigation only if the summary is inconclusive or weak | One, sometimes more |
 
-Every decision is recorded, with the rule, the facts it matched and the cost, and shown under
-**Settings → Intelligence → Assistant → Auto-investigation → Recent decisions** and on the incident.
+Every run is recorded, with the rule, the facts it matched and the cost, under **Recent runs** on the same
+page and on the incident.
 
-### Modes
+## Advanced: rules as code
 
-- **Off**: nothing runs for that scope.
-- **Shadow**: rules are evaluated and recorded as "would have run" with an estimated cost. Nothing is read
-  and no model is called. Use it to tune rules on real traffic.
-- **On**: matching incidents are handled as each rule says.
+Under **Advanced** on the same page, the workspace policy can be edited as ordered rules instead. The simple
+setup above is stored as rules too (ids starting with `quick-`); saving the simple setup replaces hand-written
+rules. Team and service policies are set through the REST API; they take precedence over the workspace policy,
+checked service first, then team, then workspace, and the first enabled matching rule decides. A policy in
+**Off** stops the search.
 
-A scope can be switched **On** only after its rules ran in **Shadow** on at least one incident in the
-last 7 days. **Turn on without a shadow run** skips that check, for example for a policy already proven
-elsewhere.
-
-## Write rules
-
-Open **Settings → Intelligence → Assistant → Auto-investigation** for the workspace policy, or a
-service's **Squire** page for that service's own policy. Rules are edited as JSON or YAML (switch with
+Rules are edited as JSON or YAML (switch with
 the buttons above the editor; **Export** downloads them), which is also the import format, so you can keep
 policies in version control. **Add a rule without writing JSON** builds one rule from choices (urgency,
 priority, severity, source, depth, delay, budget, where to post and a message template with a live
@@ -164,20 +195,22 @@ entity in alerts; CloudWatch alarm dimensions are read with `cwdim:<Name>`), `st
 the whole scope; team and service policies can set one too) and `autoUseSuggestionsAbove` (use discovered
 binding suggestions at or above this confidence before anyone reviews them).
 
-## Bind each service's telemetry
+## Name overrides (optional)
 
 The evidence pack reads telemetry with fixed, vetted queries ("recipes") for each kind of connection, so
-no model ever writes PromQL, Datadog or Scout queries. Squire needs to know which connection holds a
-service's telemetry and what that service is called there.
+no model ever writes PromQL, Datadog or Scout queries. Squire finds each service in each tool by name on its own;
+an override is only for a service a tool calls something else.
 
-On a service's **Squire** page, under **Telemetry bindings**, add a binding: the connection, the
+On a service's **Squire** page, under **Telemetry name overrides**, add one: the connection, the
 environment it applies to (blank for every environment), and the service's name in that tool (OTel
 `service.name`, the Datadog `service` tag), label matchers for Prometheus, Loki and Grafana, or an
 entity id. Leave the recipes blank to use the defaults, or paste your own. **Test bindings now** reads the
 last 30 minutes and shows the result.
 
-Without a binding, Squire still reads the connection the alert's source implies (a Datadog alert, a
-Datadog connection), using the service and environment the alert itself names. A name that could change a
+Without an override, Squire reads every connection the incident's team may use (the alert's own tool
+first), with the service and environment the alert names, else a catalog alias, else the OpsKnight service
+name in lower case with dashes ("Checkout API" → `checkout-api`). An override changes how its one
+connection is queried; the other connections are still read. A name that could change a
 query (quotes, braces, spaces) is never used; the pack reports it as missing instead.
 
 **Suggest bindings** (on the Assistant page, and once a day on its own) proposes bindings from the alerts
@@ -252,6 +285,16 @@ data class.
 
 ## Choose where it posts
 
+With **Post the brief in Slack or Teams** selected, the brief is a card in the incident's war room and under
+the alert notification: the likely causes with their confidence (or "Inconclusive"), the key metric changes,
+every tool checked with how its read went, **Open incident** and **See evidence** buttons, and **Helpful** /
+**Not helpful** buttons. A rating is recorded as the person who clicked (their Slack account must be linked to
+an OpsKnight user who can open the incident) and only they see the reply. It is edited in
+place when Squire re-assesses the incident, and each change of view is a reply in the thread. Explanations,
+next checks and log text stay in OpsKnight, where each reader's access is checked.
+
+In rules as code:
+
 `delivery.targets` takes any of:
 
 - `ALERT_THREAD`: a reply under the original alert notification in the service's Slack or Teams channel.
@@ -291,12 +334,12 @@ Writes use the same revision compare-and-set and audit as the settings page.
 
 ## The old per-service switch
 
-**Investigate high-urgency incidents automatically** on a service's Squire page keeps working as before.
-Where an **On** auto-investigation policy governs the service (its own, its team's or the workspace's),
-the switch waits for the policy's decision on each incident: where an **On** rule matched, the rule owns the
-investigation; where none matched, the switch investigates as before. An incident is never investigated
-twice. The **Same as the old switch**
-template reproduces its behaviour as a rule.
+**Investigate high-urgency incidents automatically** is no longer offered on a service's Squire page; the
+workspace setting above replaces it, and the page says how many services still use it. A service that had
+it on keeps it until the workspace setting covers it: saving the setting **On** for **Every new incident**
+turns the old switch off on every service (audited as
+`intelligence.auto_investigation.legacy_switch.retired`). With a narrower setting, the setting's rules decide
+and the old switch still investigates incidents no rule matched. An incident is never investigated twice.
 
 ## New connections
 

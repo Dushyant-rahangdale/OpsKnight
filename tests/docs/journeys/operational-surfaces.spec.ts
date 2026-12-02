@@ -60,22 +60,27 @@ test.describe.serial('operational documentation surfaces', () => {
     await expect(page.locator('#main-content')).toBeVisible();
     await captureEvidence(page, testInfo, 'response', 'action-items');
 
+    // Analytics moved into Reports › Overview; the old URL redirects.
     await page.goto('/insights');
+    await expect(page).toHaveURL(/\/reports/);
     await expect(page.getByText('Incidents', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Open now', { exact: true }).first()).toBeVisible();
     await captureEvidence(page, testInfo, 'analytics', 'overview');
 
-    await page.goto('/reports');
+    await page.goto('/reports/dashboards');
     await expect(page.locator('#main-content')).toBeVisible();
     await expect(page.getByText('Production Reliability Overview').first()).toBeVisible();
+    await expect(page.getByText('Ready-made dashboards').first()).toBeVisible();
     await captureEvidence(page, testInfo, 'analytics', 'reports');
 
-    await page.goto('/reports/executive?template=sre-operations');
-    await expect(page.getByRole('heading', { name: 'SRE Operations', exact: true })).toBeVisible();
-    await expect(page.getByText('Incident Calendar').first()).toBeVisible();
+    await page.goto('/reports/dashboards/templates/operations');
+    await expect(
+      page.getByRole('heading', { name: 'Operations command', exact: true })
+    ).toBeVisible();
+    await expect(page.getByText('When incidents start').first()).toBeVisible();
     await captureEvidence(page, testInfo, 'analytics', 'dashboard-template');
 
-    await page.goto('/reports/executive/docs-dashboard-executive');
+    await page.goto('/reports/dashboards/docs-dashboard-executive');
     await expect(
       page.getByRole('heading', { name: 'Production Reliability Overview', exact: true })
     ).toBeVisible();
@@ -84,9 +89,8 @@ test.describe.serial('operational documentation surfaces', () => {
     ).toBeVisible();
     await captureEvidence(page, testInfo, 'analytics', 'dashboard-saved');
 
-    await page.getByRole('button', { name: 'Dashboard settings' }).click();
-    await page.getByText('Edit Dashboard', { exact: true }).click();
-    await expect(page.getByText(/Editing mode/)).toBeVisible();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Add widget' }).first()).toBeVisible();
     await captureEvidence(page, testInfo, 'analytics', 'dashboard-edit');
   });
 

@@ -28,20 +28,22 @@ function isForbiddenJiraHost(hostname: string): boolean {
     );
   }
 
-  if (
-    host === '::1' ||
-    host.startsWith('fe80:') ||
-    host === '::' ||
-    host.includes(':')
-  ) {
+  if (host === '::1' || host.startsWith('fe80:') || host === '::' || host.includes(':')) {
     return true;
   }
 
   return false;
 }
 
+/** Trailing slashes removed with a linear scan (a `/\/+$/` regex backtracks on long slash runs). */
+export function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1;
+  return value.slice(0, end);
+}
+
 export function normalizeJiraBaseUrl(value: string): string {
-  let trimmed = value.trim().replace(/\/+$/, '');
+  let trimmed = stripTrailingSlashes(value.trim());
 
   // Auto-prepend https:// when no protocol is provided (e.g. "myteam.atlassian.net")
   if (!/^https?:\/\//i.test(trimmed)) {
@@ -70,13 +72,16 @@ export function normalizeJiraBaseUrl(value: string): string {
     throw new Error('Jira URL points to a forbidden local or metadata address.');
   }
 
-  return url.toString().replace(/\/+$/, '');
+  return stripTrailingSlashes(url.toString());
 }
 
 export function extractJiraKey(value: string): string {
   const trimmed = value.trim();
-  // Match key patterns like SCRUM-123 even inside full URLs
-  const match = trimmed.match(/([A-Za-z][A-Za-z0-9_]+-\d+)/);
+  // Match key patterns like SCRUM-123 even inside full URLs; skip the host so a
+  // site such as acme-2024.atlassian.net is not read as the key ACME-2024.
+  const match = trimmed
+    .replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, '')
+    .match(/([A-Za-z][A-Za-z0-9_]+-\d+)/);
   if (match) {
     return match[1].toUpperCase();
   }

@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { transformZabbixToEvent } from '@/lib/integrations/zabbix';
+
+type ZabbixPayload = Parameters<typeof transformZabbixToEvent>[0];
 import { ZabbixPayloadSchema, validatePayload } from '@/lib/integrations/schemas';
 
 describe('Zabbix Webhooks Integration', () => {
@@ -22,7 +24,7 @@ describe('Zabbix Webhooks Integration', () => {
     const validation = validatePayload(ZabbixPayloadSchema, payload);
     expect(validation.success).toBe(true);
 
-    const event = transformZabbixToEvent(payload as any);
+    const event = transformZabbixToEvent(payload as ZabbixPayload);
     expect(event.event_action).toBe('trigger');
     expect(event.payload.severity).toBe('error'); // High maps to error
     // Dedup key should prioritize event_id (1001) over trigger_id (500)
@@ -44,7 +46,7 @@ describe('Zabbix Webhooks Integration', () => {
       host_name: 'db-server-01',
     };
 
-    const event = transformZabbixToEvent(payload as any);
+    const event = transformZabbixToEvent(payload as ZabbixPayload);
     expect(event.event_action).toBe('resolve');
     expect(event.dedup_key).toBe('zabbix-db-server-01-1001');
   });
@@ -59,7 +61,7 @@ describe('Zabbix Webhooks Integration', () => {
       host_name: 'db-server-01',
     };
 
-    const event = transformZabbixToEvent(payload as any);
+    const event = transformZabbixToEvent(payload as ZabbixPayload);
     expect(event.event_action).toBe('acknowledge');
     expect(event.dedup_key).toBe('zabbix-db-server-01-1001');
     expect(event.payload.custom_details.ackUser).toBe('Admin');
@@ -68,20 +70,30 @@ describe('Zabbix Webhooks Integration', () => {
 
   it('should map all Zabbix severities correctly', () => {
     // 0 = Not classified (info)
-    expect(transformZabbixToEvent({ event_severity: '0' } as any).payload.severity).toBe('info');
+    expect(transformZabbixToEvent({ event_severity: '0' } as ZabbixPayload).payload.severity).toBe('info');
     // 1 = Information (info)
-    expect(transformZabbixToEvent({ event_severity: '1' } as any).payload.severity).toBe('info');
+    expect(transformZabbixToEvent({ event_severity: '1' } as ZabbixPayload).payload.severity).toBe('info');
     // 2 = Warning (warning)
-    expect(transformZabbixToEvent({ event_severity: '2' } as any).payload.severity).toBe('warning');
+    expect(transformZabbixToEvent({ event_severity: '2' } as ZabbixPayload).payload.severity).toBe('warning');
     // 3 = Average (warning)
-    expect(transformZabbixToEvent({ event_severity: '3' } as any).payload.severity).toBe('warning');
+    expect(transformZabbixToEvent({ event_severity: '3' } as ZabbixPayload).payload.severity).toBe('warning');
     // 4 = High (error)
-    expect(transformZabbixToEvent({ event_severity: '4' } as any).payload.severity).toBe('error');
+    expect(transformZabbixToEvent({ event_severity: '4' } as ZabbixPayload).payload.severity).toBe('error');
     // 5 = Disaster (critical)
-    expect(transformZabbixToEvent({ event_severity: '5' } as any).payload.severity).toBe(
+    expect(transformZabbixToEvent({ event_severity: '5' } as ZabbixPayload).payload.severity).toBe(
       'critical'
     );
     // Missing severity should default to warning
-    expect(transformZabbixToEvent({} as any).payload.severity).toBe('warning');
+    expect(transformZabbixToEvent({} as ZabbixPayload).payload.severity).toBe('warning');
+  });
+
+  it('accepts a numeric event_severity and treats blank as missing', () => {
+    const payload = { event_id: 1, event_name: 'Disk full', event_severity: 5 };
+    expect(validatePayload(ZabbixPayloadSchema, payload).success).toBe(true);
+    expect(transformZabbixToEvent(payload).payload.severity).toBe('critical');
+    expect(transformZabbixToEvent({ event_severity: 0 }).payload.severity).toBe('info');
+    expect(transformZabbixToEvent({ event_severity: '', severity: 'High' }).payload.severity).toBe(
+      'error'
+    );
   });
 });

@@ -1,6 +1,6 @@
 ---
 title: Create a dashboard
-description: Create an operational dashboard from a blank canvas or a built-in template and verify its data.
+description: Create a dashboard from a ready-made one, from a sentence describing what you want, or from scratch, and verify it.
 type: how-to
 product_area: analytics
 audience: [responder, administrator, operator]
@@ -9,81 +9,106 @@ reader:
   task: Create and verify a saved dashboard.
 verification:
   level: source
-  verified_at: 2026-10-01
-  evidence: ["src/app/(app)/reports/page.tsx", "src/app/(app)/reports/executive/new/page.tsx", "src/app/(app)/reports/executive/DashboardViewer.tsx", "src/app/(app)/reports/executive/new/CreateBlankDashboardButton.tsx", "src/lib/reports/dashboard-templates.ts"]
+  verified_at: 2026-11-30
+  evidence: ["src/app/(app)/reports/dashboards/page.tsx", "src/components/reports/DashboardsHub.tsx", "src/components/reports/AiDashboardBuilder.tsx", "src/lib/reports/ai-builder.ts", "src/lib/reports/dashboard-templates.ts", "src/app/(app)/reports/dashboards/templates/[templateId]/page.tsx", "src/components/reports/DashboardWorkspace.tsx"]
 ---
 
 # Create a dashboard
 
 ## Before you begin
 
-Sign in and confirm you can read the teams, services, and incidents the dashboard should summarize. Dashboard metrics respect that authorization scope; creating a dashboard does not grant access to additional operational data. Creating a dashboard also needs the `report.manage` capability, which the Auditor role does not have.
+Creating a dashboard needs the `report.manage` capability, which the Auditor role does not have.
+Dashboard numbers follow your access: creating a dashboard does not let you or anyone else see
+more incidents, services or teams than before.
 
 ## Open the feature
 
-Open **Reports & Dashboards**, then select **Create Dashboard**.
+Open **Reports**, then the **Dashboards** tab (or **Dashboards** in the sidebar). The page shows
+**Your dashboards**, **Shared with you**, **Ready-made dashboards**, a **Describe the dashboard
+you want** box and **New dashboard**.
 
-## Configure the starting point
+## Start from a ready-made dashboard
 
-1. Open **Reports & Dashboards**.
-2. Select **Create Dashboard**.
-3. Choose one starting point:
-   - **Blank Dashboard** creates an empty private dashboard for manual widget selection.
-   - **Executive Summary** emphasizes incident volume, active work, MTTR, SLA compliance, trends, insights, and service health.
-   - **SRE Operations** emphasizes active/unassigned incidents, coverage, escalations, response trends, urgency, calendar heatmap, on-call load, and noisy services.
-   - **SLA Performance** emphasizes acknowledgment/resolution compliance and breaches.
-   - **Team Performance** emphasizes team workload, response, resolution, and coverage.
-   - **Minimal** provides a small general-purpose starting set.
+Ten ready-made dashboards cover common audiences:
 
-Selecting a template opens a live preview. It does not create a saved dashboard yet.
+| Dashboard              | For                      | Answers                                                                                |
+| ---------------------- | ------------------------ | -------------------------------------------------------------------------------------- |
+| Executive overview     | Leadership               | Reliability at a glance: volume, speed, SLA, uptime and customer impact.               |
+| Operations command     | SRE & on-call leads      | What needs attention now: open load, escalation depth, hot services and noisy sources. |
+| SLA & SLO              | Service owners           | SLA compliance, error budgets and the services at risk.                                |
+| Business services      | Product & customer teams | Which business services were hurt, for how long, and what it cost.                     |
+| On-call health         | Engineering managers     | Hours on call vs handling, off-hours pages and who carries the load.                   |
+| Noise & AIOps          | Platform & SRE           | How much noise is absorbed before it reaches a person, and where it comes from.        |
+| AI & automation        | Platform owners          | Squire insight coverage and acceptance, and runbook success.                           |
+| Reliability learning   | Engineering leadership   | Postmortems, action items and what keeps coming back.                                  |
+| Customer communication | Support & comms          | Status page reach, updates published and delivery health.                              |
+| Platform usage         | Administrators           | AI assistant traffic over MCP, AI token use and automation volume.                     |
 
-![Populated SRE Operations template preview with operational metric cards and charts](/docs/v2.3.0/assets/dashboard-template.png)
+The gallery shows only the dashboards where most widgets would load for you; for example
+**Platform usage** needs the Administrator role.
 
-## Create from a template
+1. Select a ready-made dashboard. It opens with your own data, marked **Preview**. Nothing is
+   saved yet.
+2. Change the filters to check it answers your question.
+3. Select **Use this dashboard**. OpsKnight saves a private copy owned by you, with the filters
+   you set, and opens it in edit mode.
+4. Rename it and change widgets if you need to (see
+   [Manage a saved dashboard](./manage-dashboard)), then select **Save**.
 
-1. Review the preview with the default seven-day, all-team, all-service scope.
-2. Change **Time range**, **Team**, or **Service** to verify the template answers the intended question.
-3. Select **Clone Dashboard**.
-4. Wait for navigation to the new saved dashboard.
-5. Open the settings menu and select **Edit Dashboard**.
-6. Replace the generated name and description with a purpose that states the audience and decision, for example `Payments weekly reliability review`.
-7. Add, remove, or reorder widgets as described in [Manage a saved dashboard](./manage-dashboard).
-8. Select **Save Changes**.
+## Describe the dashboard you want
 
-Success means the dashboard has a stable `/reports/executive/<id>` URL, appears under **My Dashboards**, and remains after a reload.
+1. In **Describe the dashboard you want**, type a sentence (up to 400 characters), for example
+   `Weekly SLA and error budgets for the payments team`, or select one of the example prompts.
+2. Select **Draft it**. OpsKnight shows a draft: a layout preview, the name, the widgets and any
+   filters it picked (for example a team or a period).
+3. Select **Create and edit** to save it as your dashboard and open it in edit mode, or
+   **Discard** to try again.
 
-![Saved Production Reliability Overview dashboard populated with incident, SLA, trend, and service-health data](/docs/v2.3.0/assets/dashboard-saved.png)
+Nothing is saved until you select **Create and edit**. The draft uses only metrics you are
+allowed to see. When AI is off in the workspace, or the AI draft fails, OpsKnight suggests the
+closest ready-made dashboard instead and labels it **Closest ready-made dashboard**.
 
-## Create from scratch
+## Configure a dashboard from scratch
 
-1. On **Create New Dashboard**, select **Create Blank Dashboard**.
-2. The newly created private dashboard opens with no widgets.
-3. Select **Add Widget**.
-4. Search or filter the widget library by **Metric Cards & Gauges**, **Charts & Graphs**, **Data Tables**, or **Special Widgets**.
-5. Select each required widget once. A check mark means that widget definition is already present and cannot be added again.
-6. Select **Done** in the library, arrange the widgets, set the dashboard name and description, and select **Save Changes**.
-
-## Verify the result
-
-Reload the page, then return to **Reports & Dashboards**. Confirm the card shows the expected name and widget count. Reopen it and verify the title, description, widget order, and widget set persisted. Change one filter and confirm the URL and displayed metrics update together.
-
-If the dashboard is empty or a save fails, use [Troubleshoot reports](./troubleshooting).
+1. Select **New dashboard**. OpsKnight creates an empty private dashboard called **Untitled
+   dashboard** and opens it in edit mode.
+2. Enter a **Dashboard name** that states the audience and decision, for example
+   `Payments weekly reliability review`.
+3. Select **Add widget**, pick metrics and arrange them as described in
+   [Manage a saved dashboard](./manage-dashboard).
+4. Set the filters you want saved with the dashboard.
+5. Select **Save**.
 
 ## What OpsKnight does
 
-OpsKnight creates a dashboard owned by the signed-in user and persists each widget's definition, metric, visual type, position, and configuration. Cloning copies a template into independent saved state; later template changes do not rewrite the clone.
+Every way of creating a dashboard saves a **private** dashboard owned by you, with its widgets,
+layout and filters. A copy of a ready-made dashboard is independent: later changes to the
+ready-made dashboard do not change it. Widgets calculate from the viewer's access each time the
+dashboard loads, so nothing is copied out of OpsKnight.
+
+## Verify the result
+
+Reload the page and confirm the name, widgets, layout and filters are still there. Return to
+**Reports › Dashboards** and confirm the dashboard is listed under **Your dashboards**. A new
+dashboard is **Private** until you [share it](./schedule-and-share).
 
 ## Delete or replace the dashboard
 
-To undo creation, open the saved dashboard, select the gear menu, and choose **Delete Dashboard**. To restart without losing the original immediately, create and verify the replacement first, then delete the obsolete dashboard.
+To undo creation, open the dashboard, open the **⋯** menu and select **Delete**. To start over
+without losing the original, create and check the replacement first, then delete the old one.
 
 ## Troubleshooting
 
-- If cloning does not navigate to a saved URL, do not assume the dashboard exists; return to **Reports** and check **My Dashboards**.
-- If a template is empty, clear filters and widen the time range.
-- If saving is denied, confirm you own the saved dashboard.
+- **New dashboard and the describe box are missing:** you need `report.manage`.
+- **A ready-made dashboard is missing from the gallery:** too many of its metrics need access you
+  do not have.
+- **The draft is a ready-made dashboard, not your description:** AI is off or did not answer;
+  adjust the draft after creating it.
+- **A widget is empty:** clear filters and widen the period, then see
+  [Troubleshoot reports](./troubleshooting).
 
 ## Next steps
 
 - [Read and filter the dashboard](./read-dashboard)
 - [Manage widgets and layout](./manage-dashboard)
+- [Dashboard metric catalog](./metric-catalog)

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { IncidentStatus } from '@prisma/client';
@@ -23,6 +23,17 @@ import {
   DialogFooter,
 } from '@/components/ui/shadcn/dialog';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/shadcn/sheet';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/shadcn/alert-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/shadcn/popover';
 import RelativeTime from '@/components/patterns/RelativeTime';
 import { JiraLogo } from '@/components/common/BrandLogos';
@@ -157,9 +168,9 @@ function guarded(action: () => void | Promise<void>) {
   };
 }
 
-function formatResumeIn(snoozedUntil: Date | null): string | null {
+function formatResumeIn(snoozedUntil: Date | null, now: number): string | null {
   if (!snoozedUntil) return null;
-  const diffMs = new Date(snoozedUntil).getTime() - Date.now();
+  const diffMs = new Date(snoozedUntil).getTime() - now;
   if (diffMs <= 0) return 'resuming shortly';
   const mins = Math.round(diffMs / 60000);
   if (mins < 60) return `resumes in ${mins}m`;
@@ -228,7 +239,14 @@ export default function IncidentCommandBar({
   const isSnoozed = currentStatus === 'SNOOZED';
   const isSuppressed = currentStatus === 'SUPPRESSED';
   const isAcknowledged = currentStatus === 'ACKNOWLEDGED';
-  const resumeText = isSnoozed ? formatResumeIn(snoozedUntil) : null;
+  // Re-render the countdown while snoozed; computing it once at render froze it.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!isSnoozed || !snoozedUntil) return;
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [isSnoozed, snoozedUntil]);
+  const resumeText = isSnoozed ? formatResumeIn(snoozedUntil, now) : null;
   const canAct = canManage || canAcknowledge || canResolve;
   const showAcknowledge =
     !isAcknowledged && canAcknowledge && ((!isSuppressed && !isSnoozed) || isSnoozed);
@@ -955,19 +973,38 @@ export default function IncidentCommandBar({
                               </button>
                             )}
                             {jiraCapability.canUnlink && (
-                              <button
-                                type="button"
-                                onClick={() => handleUnlinkJira(link.id)}
-                                disabled={isJiraPending || unlinkingLinkId === link.id}
-                                title="Unlink Jira Issue"
-                                className="p-1 rounded text-ink-400 hover:text-rose-600 transition-colors cursor-pointer dark:hover:text-rose-400"
-                              >
-                                {unlinkingLinkId === link.id ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin text-rose-600 dark:text-rose-400" />
-                                ) : (
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                )}
-                              </button>
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <button
+                                    type="button"
+                                    disabled={isJiraPending || unlinkingLinkId === link.id}
+                                    title="Unlink Jira Issue"
+                                    aria-label={`Unlink Jira issue ${link.externalKey}`}
+                                    className="p-1 rounded text-ink-400 hover:text-rose-600 transition-colors cursor-pointer dark:hover:text-rose-400"
+                                  >
+                                    {unlinkingLinkId === link.id ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin text-rose-600 dark:text-rose-400" />
+                                    ) : (
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    )}
+                                  </button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle>Unlink {link.externalKey}?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      The Jira issue stays in Jira, but this incident stops syncing
+                                      with it.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => handleUnlinkJira(link.id)}>
+                                      Unlink
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
                             )}
                           </div>
                         )}
@@ -1083,7 +1120,6 @@ export default function IncidentCommandBar({
 
       {onSetMajor && canManage && (
         <MajorIncidentDialog
-          key={`major-${isMajor}`}
           open={showMajorDialog}
           onOpenChange={setShowMajorDialog}
           isMajor={isMajor}

@@ -146,7 +146,7 @@ const FAQS: FAQItem[] = [
     categoryLabel: 'Deduplication',
     question: 'How does alert deduplication prevent notification storms?',
     answer:
-      'OpsKnight extracts or computes a dedup_key from incoming alert payloads. When multiple alerts share the same deduplication key and the incident is already OPEN or ACKNOWLEDGED, OpsKnight appends the subsequent alerts to the existing incident timeline instead of creating duplicate incidents or dispatching duplicate pages.',
+      'OpsKnight extracts or computes a dedup_key from incoming alert payloads. When multiple alerts share the same deduplication key and the incident is still open (OPEN, ACKNOWLEDGED, SNOOZED or SUPPRESSED), OpsKnight appends the subsequent alerts to the existing incident timeline instead of creating duplicate incidents or dispatching duplicate pages.',
     tags: ['deduplication', 'grouping', 'alerts', 'noise'],
   },
   {

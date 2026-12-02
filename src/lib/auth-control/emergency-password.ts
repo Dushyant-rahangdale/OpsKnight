@@ -1,5 +1,6 @@
 import 'server-only';
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { AppError } from '@/lib/errors';
 
 // OWASP's scrypt alternative: 32 MiB, N=2^15, r=8, p=3. No native addon.
 const PREFIX = 'scrypt-32768-8-3';
@@ -9,7 +10,11 @@ const identities = new Set<string>();
 async function derive(password: string, salt: string, lane: Lane, identity?: string) {
   const limit = lane === 'management' || lane === 'login' ? 2 : 1;
   if ((active.get(lane) ?? 0) >= limit || (identity && identities.has(identity)))
-    throw new Error('Emergency authentication temporarily busy. Retry shortly.');
+    throw new AppError({
+      code: 'RATE_LIMIT_EXCEEDED',
+      userMessage: 'Emergency authentication temporarily busy. Retry shortly.',
+      details: { retryAfter: 2 },
+    });
   active.set(lane, (active.get(lane) ?? 0) + 1);
   if (identity) identities.add(identity);
   try {

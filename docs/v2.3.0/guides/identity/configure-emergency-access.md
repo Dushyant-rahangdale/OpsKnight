@@ -113,6 +113,12 @@ recovery access path for volumetric attacks. Application quotas cannot guarantee
 availability when the database, network or host is saturated. Preserve the exact
 WebAuthn origin when providing that access path.
 
+If the rate-limit store (PostgreSQL) cannot be read, recovery sign-in still refuses, but with a
+retryable `503` and a `Retry-After` header, not "too many attempts". When both password
+verification slots for an identity are in use, a further attempt gets `429` and "temporarily
+busy, retry shortly". Neither case is recorded as a failed emergency sign-in. Unexpected server
+faults return `500` with a generic message; the detail stays in the server log.
+
 Security mutations commit mandatory audit evidence and at most 100 immediate
 recipient alerts, plus a durable cursor for remaining administrators. The scheduler
 materializes up to five further batches of 100 per pass; cursor advancement and

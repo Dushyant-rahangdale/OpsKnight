@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   externalIssueFindMany: vi.fn(),
   externalIssueUpdateMany: vi.fn(),
+  externalIssueUpdate: vi.fn(),
   actionItemFindMany: vi.fn(),
   actionItemUpdateMany: vi.fn(),
   incidentEventCreate: vi.fn(),
@@ -18,6 +19,7 @@ vi.mock('@/lib/prisma', () => ({
     externalIssueLink: {
       findMany: mocks.externalIssueFindMany,
       updateMany: mocks.externalIssueUpdateMany,
+      update: mocks.externalIssueUpdate,
     },
     actionItem: { findMany: mocks.actionItemFindMany, updateMany: mocks.actionItemUpdateMany },
     incidentEvent: { create: mocks.incidentEventCreate },
@@ -197,7 +199,32 @@ describe('Jira webhook ordering hardening', () => {
         action: 'jira.issue.remote_deleted',
         entityType: 'INCIDENT',
         entityId: 'inc-1',
-      })
+      }),
+      // written on the webhook's transaction client so it commits with the state change
+      expect.anything()
     );
+  });
+
+  it('follows a moved issue to its new key and URL', async () => {
+    mocks.externalIssueFindMany
+      .mockResolvedValueOnce([link()])
+      .mockResolvedValueOnce([syncEnabledLink()]);
+
+    await processJiraWebhookEvent({
+      webhookEvent: 'jira:issue_updated',
+      issue: {
+        id: 'jira-100',
+        key: 'NEW-7',
+        fields: { updated: '2026-09-11T10:30:00.000Z' },
+      },
+    });
+
+    expect(mocks.externalIssueUpdate).toHaveBeenCalledWith({
+      where: { id: 'link-1' },
+      data: {
+        externalKey: 'NEW-7',
+        externalUrl: 'https://acme.atlassian.net/browse/NEW-7',
+      },
+    });
   });
 });

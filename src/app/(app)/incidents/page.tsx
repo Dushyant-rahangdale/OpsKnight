@@ -25,6 +25,7 @@ import { AlertTriangle, User, AlertCircle, CheckCircle2, Clock, ShieldOff } from
 import { RealtimeProvider } from '@/hooks/useRealtime';
 import { resolveAccessContext } from '@/lib/access-context';
 import { parsePageParam, calculatePaginationBounds } from '@/lib/pagination-parser';
+import { normalizeIncidentPriority } from '@/lib/incidents/priority';
 import { CAPABILITIES, PAGEABLE_USER_WHERE } from '@/lib/authorization';
 import {
   getIncidentListBadges,
@@ -61,7 +62,8 @@ export default async function IncidentsPage({
   const params = await searchParams;
   const currentFilter = normalizeIncidentFilter(params.filter);
   const currentSearch = params.search || '';
-  const currentPriority = params.priority || 'all';
+  // An unknown priority is ignored (like urgency) instead of silently matching nothing.
+  const currentPriority = normalizeIncidentPriority(params.priority) ?? 'all';
   const currentUrgency = params.urgency || 'all';
   const majorOnly = params.major === 'true';
   const currentSort = normalizeIncidentSort(params.sort);
@@ -406,6 +408,7 @@ export default async function IncidentsPage({
             incidents={incidents}
             users={users}
             canManageIncidents={permissions.isResponderOrAbove}
+            showExport={permissions.capabilities.includes(CAPABILITIES.INCIDENT_EXPORT)}
             intelligenceBadges={intelligenceBadges}
             emptyState={
               accessContext.mode === 'NONE'
@@ -438,6 +441,7 @@ export default async function IncidentsPage({
               major: majorOnly,
               priority: currentPriority,
               teamId: currentTeamId,
+              actorTeamIds: userTeamIds,
               search: currentSearch,
               createdAfter: validCreatedAfter?.toISOString(),
               createdBefore: validCreatedBefore?.toISOString(),

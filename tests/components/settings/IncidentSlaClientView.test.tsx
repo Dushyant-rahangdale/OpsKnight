@@ -105,6 +105,22 @@ describe('IncidentSlaClientView', () => {
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
   });
 
+  it('shows sub-hour resolve targets in minutes and only calls INDEXED mode Ready', () => {
+    render(
+      <IncidentSlaClientView
+        {...defaultProps}
+        policy={{
+          ...defaultProps.policy,
+          baseAckTargetMs: 5 * 60_000,
+          baseResolveTargetMs: 90 * 60_000,
+        }}
+        scheduler={{ ...defaultProps.scheduler, mode: 'LEGACY' }}
+      />
+    );
+    expect(screen.getByText('5m ack / 90m res')).toBeInTheDocument();
+    expect(screen.getByText('LEGACY · Pending')).toBeInTheDocument();
+  });
+
   it('allows navigating between sub-tabs', () => {
     render(<IncidentSlaClientView {...defaultProps} />);
 

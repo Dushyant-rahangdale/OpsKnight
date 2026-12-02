@@ -7,6 +7,7 @@ import {
   createTestIncident,
   createTestEscalationPolicy,
   createTestNotificationProvider,
+  createTestTeam,
 } from '../helpers/test-db';
 import { executeEscalation } from '@/lib/escalation';
 import { switchIncidentEscalationPolicy } from '@/lib/escalation/policy-switch';
@@ -26,6 +27,17 @@ async function responder(name: string, role?: 'RESPONDER') {
   });
   await syncUserNotificationEndpoint({ userId: user.id, channel: 'EMAIL', address: user.email });
   return user;
+}
+
+/** Email is only a channel when a provider is configured; nothing listens on this port. */
+function localSmtp() {
+  return createTestNotificationProvider('smtp', {
+    host: '127.0.0.1',
+    port: 2525,
+    user: 'irc-local',
+    password: 'irc-local-only',
+    fromEmail: 'irc@example.com',
+  });
 }
 
 it('switches policy by upserting the pin and restarting at level 1 under a new generation', async () => {
@@ -97,14 +109,7 @@ it('switches policy by upserting the pin and restarting at level 1 under a new g
 });
 
 it('pages a responder without changing the owner, materializing durable intents once', async () => {
-  // Email is only a channel when a provider is configured; nothing listens on this port.
-  await createTestNotificationProvider('smtp', {
-    host: '127.0.0.1',
-    port: 2525,
-    user: 'irc-local',
-    password: 'irc-local-only',
-    fromEmail: 'irc@example.com',
-  });
+  await localSmtp();
   const owner = await responder('Owner');
   // A responder can read the incident, so the page also makes her a follower.
   const carol = await responder('Carol', 'RESPONDER');
@@ -146,15 +151,18 @@ it('pages a responder without changing the owner, materializing durable intents 
   expect(after).toMatchObject({ assigneeId: owner.id, status: 'ACKNOWLEDGED' });
 });
 
-it('repeats a policy after its last level, then completes and alerts the admins once', async () => {
+it('repeats a policy after its last level, waits out the window, then alerts the team lead once', async () => {
+  await localSmtp();
   const alice = await responder('Alice');
-  const admin = await createTestUser({ name: 'Org Admin', role: 'ADMIN' });
+  await createTestUser({ name: 'Org Admin', role: 'ADMIN' });
+  const lead = await createTestUser({ name: 'Team Lead' });
+  const team = await createTestTeam('Payments', { teamLeadId: lead.id });
   const policy = await createTestEscalationPolicy(
     `Repeat ${Date.now()}`,
     [{ stepOrder: 0, delayMinutes: 0, targetType: 'USER', targetUserId: alice.id }],
     { repeatCount: 1 }
   );
-  const service = await createTestService('Repeat', null, { escalationPolicyId: policy.id });
+  const service = await createTestService('Repeat', team.id, { escalationPolicyId: policy.id });
   const incident = await createTestIncident('Nobody acks', service.id, {
     escalationStatus: 'ESCALATING',
     currentEscalationStep: 0,
@@ -171,11 +179,36 @@ it('repeats a policy after its last level, then completes and alerts the admins 
     escalationRepeat: 1,
   });
   const second = await executeEscalation(incident.id);
+  // The last level of the last repeat paged: the run now waits for an acknowledgement.
   expect(second).toMatchObject({ outcome: 'STEP_EXECUTED', nextStepScheduled: false });
-  expect(await db.incident.findUniqueOrThrow({ where: { id: incident.id } })).toMatchObject({
-    escalationStatus: 'COMPLETED',
+  const waiting = await db.incident.findUniqueOrThrow({ where: { id: incident.id } });
+  expect(waiting).toMatchObject({
+    escalationStatus: 'ESCALATING',
+    currentEscalationStep: 1,
     escalationGeneration: 2,
     escalationRepeat: 1,
+  });
+  expect(waiting.nextEscalationAt!.getTime() - Date.now()).toBeGreaterThan(4 * 60_000);
+  const alertsFor = () =>
+    db.inAppNotification.findMany({
+      where: { entityId: incident.id, title: 'Escalation Exhausted' },
+      select: { userId: true },
+    });
+  expect(await alertsFor()).toEqual([]);
+
+  // The window ends with nobody acknowledging.
+  await db.incident.update({
+    where: { id: incident.id },
+    data: { nextEscalationAt: new Date(Date.now() - 1000) },
+  });
+  expect(await executeEscalation(incident.id, 1, { generation: 2 })).toMatchObject({
+    outcome: 'COMPLETED',
+  });
+  // A replay of the same check sends nothing more.
+  await executeEscalation(incident.id, 1, { generation: 2 });
+  expect(await db.incident.findUniqueOrThrow({ where: { id: incident.id } })).toMatchObject({
+    escalationStatus: 'COMPLETED',
+    currentEscalationStep: null,
   });
 
   const attempts = await db.escalationStepAttempt.findMany({
@@ -187,19 +220,19 @@ it('repeats a policy after its last level, then completes and alerts the admins 
     { generation: 1, stepIndex: 0 },
     { generation: 2, stepIndex: 0 },
   ]);
-  const alerts = await db.inAppNotification.findMany({
-    where: { entityId: incident.id, title: 'Escalation Exhausted' },
-    select: { userId: true },
-  });
-  expect(alerts).toEqual([{ userId: admin.id }]);
+  // The team lead, never the org admins.
+  expect(await alertsFor()).toEqual([{ userId: lead.id }]);
   const events = await db.incidentEvent.findMany({
     where: { incidentId: incident.id },
     select: { message: true },
   });
-  expect(events.map(event => event.message)).toEqual(
+  const messages = events.map(event => event.message);
+  expect(messages).toEqual(
     expect.arrayContaining([
       expect.stringMatching(/^Repeating escalation policy \(1 of 1\)/),
-      'Escalation policy exhausted with nobody acknowledging. Alerted Org Admin.',
+      expect.stringMatching(/^Final escalation level reached\. Waiting for acknowledgement until/),
+      'Escalation policy exhausted with nobody acknowledging. Alerted Team Lead.',
     ])
   );
+  expect(messages.filter(message => message.includes('nobody acknowledging'))).toHaveLength(1);
 });

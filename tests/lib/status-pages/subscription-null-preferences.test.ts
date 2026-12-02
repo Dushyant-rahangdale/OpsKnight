@@ -12,6 +12,8 @@ const db = vi.hoisted(() => ({
   statusPageSubscriptionService: { deleteMany: vi.fn() },
 }));
 
+// Transactions run their callback against the same mock client.
+Object.assign(db, { $transaction: vi.fn(async (fn: (tx: typeof db) => unknown) => fn(db)) });
 vi.mock('@/lib/prisma', () => ({ default: db }));
 vi.mock('@/lib/rate-limit', () => ({
   checkRateLimit: vi.fn().mockResolvedValue({ allowed: true, resetAt: Date.now() + 60_000 }),

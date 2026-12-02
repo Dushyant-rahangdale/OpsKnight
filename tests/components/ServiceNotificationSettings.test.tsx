@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import ServiceNotificationSettings from '@/components/service/ServiceNotificationSettings';
 
 vi.mock('next/navigation', () => ({
@@ -94,6 +94,48 @@ describe('ServiceNotificationSettings', () => {
       expect(
         container.querySelector<HTMLInputElement>('input[name="expectedRevision"]')?.value
       ).toBe('9')
+    );
+  });
+
+  it('reports a failed Teams unlink instead of claiming success', async () => {
+    const dest = {
+      id: 'd1',
+      teamId: 't1',
+      channelId: 'c1',
+      teamName: 'Ops',
+      channelName: 'alerts',
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) =>
+        init?.method === 'DELETE'
+          ? new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403 })
+          : new Response(JSON.stringify({ data: { destinations: [dest], teams: [] } }))
+      )
+    );
+    render(
+      <ServiceNotificationSettings {...base} serviceNotificationChannels={['MICROSOFT_TEAMS']} />
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Unlink alerts' }));
+
+    expect(await screen.findByText('Forbidden')).toBeInTheDocument();
+    expect(screen.queryByText('Teams channel unlinked.')).toBeNull();
+  });
+
+  it('blocks saving Slack with no channel or webhook, until a webhook URL is typed', async () => {
+    const { container } = render(<ServiceNotificationSettings {...base} />);
+    const guard = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Slack channel"][required]'
+    );
+    expect(guard).not.toBeNull();
+    expect(guard!.checkValidity()).toBe(false);
+
+    const webhook = container.querySelector<HTMLInputElement>('input[name="slackWebhookUrl"]')!;
+    fireEvent.input(webhook, { target: { value: 'https://hooks.slack.com/services/T/B/x' } });
+
+    await waitFor(() =>
+      expect(container.querySelector('input[aria-label="Slack channel"][required]')).toBeNull()
     );
   });
 });

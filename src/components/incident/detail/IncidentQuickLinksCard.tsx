@@ -81,7 +81,7 @@ export default function IncidentQuickLinksCard({
           {noEscalation && (
             <span className="text-xs text-muted-foreground">No personal escalation</span>
           )}
-          <Link href={`/insights?service=${encodeURIComponent(service.id)}`} className={link}>
+          <Link href={`/reports?service=${encodeURIComponent(service.id)}`} className={link}>
             Analytics
             <ArrowUpRight className="h-3 w-3" aria-hidden />
           </Link>
@@ -138,7 +138,7 @@ export default function IncidentQuickLinksCard({
         )}
 
         <LinkRow
-          href={`/insights?service=${encodeURIComponent(service.id)}`}
+          href={`/reports?service=${encodeURIComponent(service.id)}`}
           icon={BarChart2}
           title="Service analytics"
           subtitle="MTTR & Frequency Metrics"

@@ -7,12 +7,20 @@ const mocks = vi.hoisted(() => ({
     inboundDelivery: { count: vi.fn(), deleteMany: vi.fn() },
   },
   logAudit: vi.fn(),
+  integrationCreate: vi.fn(),
 }));
 
 vi.mock('@/lib/rbac', () => ({ assertCanModifyService: mocks.assertCanModifyService }));
 vi.mock('@/lib/prisma', () => ({
   __esModule: true,
-  default: { $transaction: (fn: (tx: unknown) => unknown) => fn(mocks.tx) },
+  default: {
+    $transaction: (fn: (tx: unknown) => unknown) => fn(mocks.tx),
+    integration: { create: mocks.integrationCreate },
+  },
+}));
+vi.mock('@/lib/encryption', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/encryption')>()),
+  encrypt: async (value: string) => `enc:${value}`,
 }));
 vi.mock('@/lib/audit', () => ({ logAudit: mocks.logAudit }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -58,5 +66,33 @@ describe('createIntegration', () => {
     formData.set('type', 'CLOUDWATCH');
     formData.set('snsTopicArn', 'not-an-arn');
     expect((await createIntegration(formData)).error).toMatch(/SNS Topic ARN/);
+  });
+
+  it('rejects an unknown provider type and an unbounded name, like the v2 API', async () => {
+    mocks.assertCanModifyService.mockClear();
+    const { createIntegration } = await import('@/app/(app)/services/actions');
+    const form = (name: string, type: string) => {
+      const formData = new FormData();
+      formData.set('serviceId', 'svc-1');
+      formData.set('name', name);
+      formData.set('type', type);
+      return formData;
+    };
+    expect((await createIntegration(form('X', 'NOT_A_PROVIDER'))).error).toBeTruthy();
+    expect((await createIntegration(form('x'.repeat(101), 'GRAFANA'))).error).toBeTruthy();
+    expect(mocks.assertCanModifyService).not.toHaveBeenCalled();
+  });
+
+  it('generates a 256-bit routing key, the same format as the v2 API', async () => {
+    mocks.assertCanModifyService.mockResolvedValue({ id: 'u1' });
+    const { createIntegration } = await import('@/app/(app)/services/actions');
+    const formData = new FormData();
+    formData.set('serviceId', 'svc-1');
+    formData.set('name', 'Grafana');
+    formData.set('type', 'GRAFANA');
+    await createIntegration(formData);
+
+    const key = mocks.integrationCreate.mock.calls[0][0].data.key.replace(/^enc:/, '');
+    expect(Buffer.from(key, 'base64url')).toHaveLength(32);
   });
 });

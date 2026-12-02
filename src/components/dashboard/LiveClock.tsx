@@ -36,7 +36,8 @@ const LiveClock = memo(function LiveClock({ timeZone = 'UTC', variant = 'badge' 
   const formatTime = useCallback(() => {
     try {
       return new Date().toLocaleTimeString('en-US', {
-        hour12: false,
+        // hourCycle h23, not hour12:false: some engines render midnight as 24:xx with the latter.
+        hourCycle: 'h23',
         timeZone: validTimeZone,
         hour: '2-digit',
         minute: '2-digit',

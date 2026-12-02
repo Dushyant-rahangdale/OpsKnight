@@ -135,6 +135,8 @@ async function calculate(
             announcements: {
               where: {
                 isActive: true,
+                // Scheduled notices stay hidden until their publish time, as on the public page.
+                publishAt: { lte: now },
                 OR: [{ endDate: null }, { endDate: { gte: now } }],
               },
               orderBy: { startDate: 'desc' },

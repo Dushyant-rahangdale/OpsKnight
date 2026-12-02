@@ -25,6 +25,9 @@ export const dynamic = 'force-dynamic';
  * - urgency: filter by urgency level
  * - status: filter by incident status
  */
+const URGENCIES = ['HIGH', 'MEDIUM', 'LOW'] as const;
+const STATUSES = ['ACTIVE', 'OPEN', 'ACKNOWLEDGED', 'SNOOZED', 'SUPPRESSED', 'RESOLVED'] as const;
+
 export async function GET(request: NextRequest) {
   try {
     const session = await getServerSession(await getAuthOptions());
@@ -39,15 +42,18 @@ export async function GET(request: NextRequest) {
     const teamId = searchParams.get('teamId') || undefined;
     const serviceId = searchParams.get('serviceId') || undefined;
     const assigneeId = searchParams.get('assigneeId') || undefined;
-    const urgency = searchParams.get('urgency') as 'HIGH' | 'MEDIUM' | 'LOW' | undefined;
-    const status = searchParams.get('status') as
-      | 'ACTIVE'
-      | 'OPEN'
-      | 'ACKNOWLEDGED'
-      | 'SNOOZED'
-      | 'SUPPRESSED'
-      | 'RESOLVED'
-      | undefined;
+    const urgencyParam = searchParams.get('urgency') || undefined;
+    const statusParam = searchParams.get('status') || undefined;
+    const urgency = URGENCIES.find(value => value === urgencyParam);
+    const status = STATUSES.find(value => value === statusParam);
+    if ((urgencyParam && !urgency) || (statusParam && !status)) {
+      return jsonError(
+        new AppError({
+          code: 'VALIDATION_FAILED',
+          userMessage: `urgency must be one of ${URGENCIES.join(', ')}; status must be one of ${STATUSES.join(', ')}.`,
+        })
+      );
+    }
     // Description is opt-in (PII). The `?include=description` shape
     // lets us extend with more opt-in fields later (e.g.
     // `?include=description,internal-notes`) without churning the

@@ -1573,7 +1573,7 @@ function buildBaseSpec(): Record<string, unknown> {
         },
         delete: {
           tags: ['Teams'],
-          summary: 'Delete team (safely checking associated services and members)',
+          summary: 'Delete team (refused while it has services, unresolved incidents or escalation steps; its memberships are removed)',
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
           responses: {
             '200': { description: 'Team deleted successfully' },

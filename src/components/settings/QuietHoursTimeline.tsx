@@ -61,7 +61,7 @@ export default function QuietHoursTimeline({
   // Calculate quiet duration in hours
   const quietDurationHours = useMemo(() => {
     let diff = endMinutes - startMinutes;
-    if (diff <= 0) diff += 1440;
+    if (diff < 0) diff += 1440; // start == end means no quiet window, as on the server
     return (diff / 60).toFixed(1);
   }, [startMinutes, endMinutes]);
 

@@ -26,6 +26,7 @@ vi.mock('@/lib/service-maintenance/schedules', () => schedules);
 import {
   createMaintenanceScheduleAction,
   createMaintenanceWindowAction,
+  updateMaintenanceWindowAction,
 } from '@/app/(app)/services/[id]/maintenance-actions';
 
 const input = {
@@ -100,5 +101,23 @@ describe('maintenance server actions with an empty service set', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('updateMaintenanceWindowAction', () => {
+  it('passes the revision the editor saw, so the write fails if the window changed meanwhile', async () => {
+    rbac.getCurrentUser.mockResolvedValue({ id: 'u1', role: 'USER' });
+    windows.getMaintenanceWindow.mockResolvedValue({ services: [{ serviceId: 'svc-a' }] });
+    const endsAt = new Date('2030-01-01T03:00:00Z');
+
+    const result = await updateMaintenanceWindowAction('svc-a', 'win-1', { endsAt }, 4);
+
+    expect(result.ok).toBe(true);
+    expect(windows.updateMaintenanceWindow).toHaveBeenCalledWith(
+      'win-1',
+      { endsAt },
+      { id: 'u1', source: 'UI' },
+      { expectedRevision: 4 }
+    );
   });
 });

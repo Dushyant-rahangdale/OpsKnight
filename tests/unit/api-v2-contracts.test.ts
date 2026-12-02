@@ -31,6 +31,7 @@ import {
   generateServiceAccountTokenRaw,
   RATE_LIMIT_CONFIGS,
   IncidentCreateV2Schema,
+  IncidentResolveV2Schema,
   ServiceCreateV2Schema,
   PostmortemCreateV2Schema,
   ServiceAccountCreateV2Schema,
@@ -68,17 +69,27 @@ describe('API v2 Contracts & Security', () => {
     };
 
     it('allows admin actor with admin:manage scope for any action', () => {
-      expect(() => enforceV2Authorization(adminActor, AUTHORIZATION_ACTIONS.INCIDENT_CREATE)).not.toThrow();
-      expect(() => enforceV2Authorization(adminActor, AUTHORIZATION_ACTIONS.SERVICE_CREATE)).not.toThrow();
-      expect(() => enforceV2Authorization(adminActor, AUTHORIZATION_ACTIONS.POSTMORTEM_MANAGE)).not.toThrow();
+      expect(() =>
+        enforceV2Authorization(adminActor, AUTHORIZATION_ACTIONS.INCIDENT_CREATE)
+      ).not.toThrow();
+      expect(() =>
+        enforceV2Authorization(adminActor, AUTHORIZATION_ACTIONS.SERVICE_CREATE)
+      ).not.toThrow();
+      expect(() =>
+        enforceV2Authorization(adminActor, AUTHORIZATION_ACTIONS.POSTMORTEM_MANAGE)
+      ).not.toThrow();
     });
 
     it('allows responder with incidents:write to create incidents', () => {
-      expect(() => enforceV2Authorization(responderActor, AUTHORIZATION_ACTIONS.INCIDENT_CREATE)).not.toThrow();
+      expect(() =>
+        enforceV2Authorization(responderActor, AUTHORIZATION_ACTIONS.INCIDENT_CREATE)
+      ).not.toThrow();
     });
 
     it('rejects viewer attempting write action with AppError 403', () => {
-      expect(() => enforceV2Authorization(viewerActor, AUTHORIZATION_ACTIONS.INCIDENT_CREATE)).toThrow(AppError);
+      expect(() =>
+        enforceV2Authorization(viewerActor, AUTHORIZATION_ACTIONS.INCIDENT_CREATE)
+      ).toThrow(AppError);
       try {
         enforceV2Authorization(viewerActor, AUTHORIZATION_ACTIONS.INCIDENT_CREATE);
       } catch (err) {
@@ -100,7 +111,9 @@ describe('API v2 Contracts & Security', () => {
       const headers = await enforceV2RateLimit(apiKeyId, 'READ');
 
       expect(headers['X-RateLimit-Limit']).toBe(String(RATE_LIMIT_CONFIGS.READ.limit));
-      expect(Number(headers['X-RateLimit-Remaining'])).toBeLessThanOrEqual(RATE_LIMIT_CONFIGS.READ.limit);
+      expect(Number(headers['X-RateLimit-Remaining'])).toBeLessThanOrEqual(
+        RATE_LIMIT_CONFIGS.READ.limit
+      );
       expect(headers['X-RateLimit-Reset']).toBeTruthy();
     });
   });
@@ -113,7 +126,13 @@ describe('API v2 Contracts & Security', () => {
       });
 
       const spy = vi.fn().mockResolvedValue({ id: 'inc_new' });
-      const execution = await runV2IdempotentMutation(req, 'key_123', 'incidents:create', { title: 'Test' }, spy);
+      const execution = await runV2IdempotentMutation(
+        req,
+        'key_123',
+        'incidents:create',
+        { title: 'Test' },
+        spy
+      );
 
       expect(spy).toHaveBeenCalledTimes(1);
       expect(execution.value).toEqual({ id: 'inc_new' });
@@ -154,6 +173,20 @@ describe('API v2 Contracts & Security', () => {
       expect(valid.priority).toBe('P1');
 
       expect(() => IncidentCreateV2Schema.parse({ title: 'A' })).toThrow();
+      expect(() =>
+        IncidentCreateV2Schema.parse({ title: 'A', serviceId: 's', dedupKey: 'k'.repeat(201) })
+      ).toThrow();
+      expect(() =>
+        IncidentResolveV2Schema.parse({ resolutionNote: 'n'.repeat(1001) })
+      ).toThrow();
+    });
+
+    it('caps dedupKey at 200 characters, matching the Events API and manual creation', () => {
+      const base = { title: 'T', serviceId: 'svc_123' };
+      expect(
+        IncidentCreateV2Schema.parse({ ...base, dedupKey: 'k'.repeat(200) }).dedupKey
+      ).toHaveLength(200);
+      expect(() => IncidentCreateV2Schema.parse({ ...base, dedupKey: 'k'.repeat(201) })).toThrow();
     });
 
     it('validates Service creation schema', () => {
@@ -177,7 +210,9 @@ describe('API v2 Contracts & Security', () => {
       expect(valid.incidentId).toBe('inc_123');
       expect(valid.status).toBe('DRAFT');
 
-      expect(() => PostmortemCreateV2Schema.parse({ incidentId: 'inc_123', summary: 'Too' })).toThrow();
+      expect(() =>
+        PostmortemCreateV2Schema.parse({ incidentId: 'inc_123', summary: 'Too' })
+      ).toThrow();
     });
 
     it('validates Service Account creation and token issuance schemas', () => {

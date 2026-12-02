@@ -101,7 +101,10 @@ the periods that were read.
   sessions, including idle-in-transaction ones, and transactions run by
   `pg_dump` or `pg_basebackup` (matched by `application_name`) are ignored, so a
   backup does not turn the card red.
-- **Migrations** compares committed and recorded migration state. Follow the
+- **Migrations** compares committed and recorded migration state. A migration
+  started in the last 30 minutes and not yet finished shows as being applied
+  (degraded); an older unfinished one shows as failed. If the image has no
+  `prisma/migrations` folder to compare, the check is unknown. Follow the
   database-migration runbook before changing `_prisma_migrations`.
 - **Scheduler** reads the singleton scheduler state and heartbeat. A current
   heartbeat proves only that its owner updated state, not that every job ran.
@@ -150,7 +153,7 @@ the periods that were read.
   GitHub every time. Live refresh reuses the server's 15-second result cache and
   shows a notice only when the overall status changes; **Re-run Diagnostics**
   always collects fresh results and confirms.
-- **Analytics rollups** checks the latest completed daily rollup. To rebuild a range by hand, an administrator calls `POST /api/admin/rollups/backfill` with `fromDate`, `toDate` (`YYYY-MM-DD`, at most 366 days) and an optional `serviceId`. It answers `status: "completed"` only when every service rollup was generated. If some failed it answers HTTP 500 with `status: "partial"`, `failedServiceRollups` and `failedDays`; those days have no complete rollup, so run the range again.
+- **Analytics rollups** checks the latest completed daily rollup. To rebuild a range by hand, an administrator calls `POST /api/admin/rollups/backfill` with `fromDate`, `toDate` (`YYYY-MM-DD`, at most 366 days, ending before today in UTC because the current day is rolled up after it ends) and an optional `serviceId`. `DELETE /api/admin/rollups` takes the same strict dates and the same 366-day limit. It answers `status: "completed"` only when every service rollup was generated. If some failed it answers HTTP 500 with `status: "partial"`, `failedServiceRollups` and `failedDays`; those days have no complete rollup, so run the range again.
 - **Integration delivery control plane** detects stale durable external
   operations and inbound delivery leases plus recent terminal failures.
 - **Local durable-job worker** and **Realtime event control plane** are

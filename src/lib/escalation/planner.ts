@@ -13,8 +13,8 @@ import { selectEscalationAssignment, type EscalationAssignment } from './assigne
 import type { EscalationTargetResolution } from './target-resolution';
 import {
   escalationDueAt,
+  escalationFinalAckWindowMinutes,
   nextEscalationStepIndex,
-  terminalEscalationStatus,
   type EscalationStatus,
 } from './state';
 import type { EscalationOutcome } from './types';
@@ -62,6 +62,11 @@ export interface EscalationPlanInput {
   nextStepDelayMinutes: number | null;
   stepDelayMinutes: number;
   now: Date;
+  /**
+   * Minutes until the last level's first page is actually sent (a personal notification rule can
+   * hold every page back); the acknowledgement window starts then.
+   */
+  firstPageDelayMinutes?: number;
   /** False when typed policy conditions do not match the incident context. */
   applicable?: boolean;
   /** True when an earlier step of this generation already paged someone. */
@@ -95,6 +100,33 @@ function planRepeat(
   };
 }
 
+/**
+ * The last level ran and nobody acknowledged yet. The run is not over: it waits out the final
+ * level's acknowledgement window with the cursor parked past the last step, and the job due then
+ * ends the run (and alerts the team lead) only if the incident is still open in this generation.
+ */
+function planAwaitAcknowledgement(
+  input: EscalationPlanInput,
+  base: Pick<EscalationPlan, 'outcome' | 'assignment' | 'notificationRecipients' | 'timelineEvents'>
+): EscalationPlan {
+  const windowMinutes =
+    Math.max(input.firstPageDelayMinutes ?? 0, 0) +
+    escalationFinalAckWindowMinutes(input.stepDelayMinutes);
+  const dueAt = escalationDueAt(input.now, windowMinutes);
+  return {
+    ...base,
+    timelineEvents: [
+      ...base.timelineEvents,
+      {
+        type: 'ESCALATED',
+        message: `Final escalation level reached. Waiting for acknowledgement until [[scheduledAt=${dueAt.toISOString()}]] (${windowMinutes} minutes)`,
+      },
+    ],
+    nextState: { status: 'ESCALATING', currentStep: input.stepCount, nextEscalationAt: dueAt },
+    nextJob: { stepIndex: input.stepCount, scheduledAt: dueAt },
+  };
+}
+
 function stepLabel(stepIndex: number): string {
   return `Escalation step ${stepIndex + 1}`;
 }
@@ -110,7 +142,7 @@ function targetDescription(
 
 /**
  * A step that reached nobody: advance to the next tier if there is one,
- * otherwise park the execution in FAILED. Either way the plan carries the
+ * otherwise park the execution in FAILED (or, after an earlier page, wait for an acknowledgement). Either way the plan carries the
  * complete next state, so the caller never has to decide.
  */
 function planUnreachedStep(
@@ -119,30 +151,29 @@ function planUnreachedStep(
     message: string;
     terminalSuffix: string;
     outcome: EscalationOutcome;
-    /** The policy still ran its course (an earlier step paged), so ending here is COMPLETED. */
+    /** The policy still ran its course (an earlier step paged), so it waits for an acknowledgement. */
     completed?: boolean;
   }
 ): EscalationPlan {
   const nextStepIndex = nextEscalationStepIndex(input.stepIndex, input.stepCount);
 
   if (nextStepIndex === null) {
-    const repeated =
-      detail.completed === true
-        ? planRepeat(input, {
-            outcome: detail.outcome,
-            assignment: null,
-            notificationRecipients: [],
-            timelineEvents: [{ message: detail.message }],
-          })
-        : null;
-    if (repeated) return repeated;
+    if (detail.completed === true) {
+      const base = {
+        outcome: detail.outcome,
+        assignment: null,
+        notificationRecipients: [],
+        timelineEvents: [{ message: detail.message }],
+      };
+      return planRepeat(input, base) ?? planAwaitAcknowledgement(input, base);
+    }
     return {
       outcome: detail.outcome,
       assignment: null,
       notificationRecipients: [],
       timelineEvents: [{ message: `${detail.message}${detail.terminalSuffix}` }],
       nextState: {
-        status: terminalEscalationStatus(detail.completed === true),
+        status: 'FAILED',
         currentStep: null,
         nextEscalationAt: null,
       },
@@ -174,9 +205,7 @@ export function planEscalationStep(input: EscalationPlanInput): EscalationPlan {
     return planUnreachedStep(input, {
       outcome: 'NO_ELIGIBLE_RESPONDERS',
       message: `${stepLabel(input.stepIndex)} conditions did not match.`,
-      terminalSuffix: completed
-        ? ' Escalation completed: no conditional steps remain.'
-        : ' Escalation failed: no step reached a responder.',
+      terminalSuffix: ' Escalation failed: no step reached a responder.',
       completed,
     });
   }
@@ -237,26 +266,14 @@ export function planEscalationStep(input: EscalationPlanInput): EscalationPlan {
   const nextStepIndex = nextEscalationStepIndex(input.stepIndex, input.stepCount);
 
   if (nextStepIndex === null) {
-    // The policy ran to its end: it restarts while repeats remain, then completes.
-    const repeated = planRepeat(input, {
-      outcome: 'STEP_EXECUTED',
+    // The policy ran to its end: it restarts while repeats remain, then waits for an acknowledgement.
+    const base = {
+      outcome: 'STEP_EXECUTED' as const,
       assignment,
       notificationRecipients: recipients,
       timelineEvents,
-    });
-    if (repeated) return repeated;
-    return {
-      outcome: 'STEP_EXECUTED',
-      assignment,
-      notificationRecipients: recipients,
-      timelineEvents,
-      nextState: {
-        status: terminalEscalationStatus(true),
-        currentStep: null,
-        nextEscalationAt: null,
-      },
-      nextJob: null,
     };
+    return planRepeat(input, base) ?? planAwaitAcknowledgement(input, base);
   }
 
   const nextEscalationAt = escalationDueAt(input.now, input.nextStepDelayMinutes);

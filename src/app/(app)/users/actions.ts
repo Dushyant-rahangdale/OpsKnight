@@ -5,14 +5,22 @@ import {
   renewUserInvitation,
   prepareUserInvitation,
 } from '@/lib/users/invitations';
-import { readInvitationPolicy, readUserInvitation } from '@/lib/users/invitation-policy';
+import {
+  invitationCreateInput,
+  readInvitationPolicy,
+  readUserInvitation,
+} from '@/lib/users/invitation-policy';
 import { getControlActor, lockControlActor } from '@/lib/auth-control/actor';
 import { administerUser } from '@/lib/users/administration';
 import { setTeamMembership, teamMemberInput } from '@/lib/teams/administration';
 
 import prisma from '@/lib/prisma';
+import { getClientIp } from '@/lib/client-ip';
 import { z } from 'zod';
-import { previewRotationChange, type RotationImpact } from '@/lib/schedules/rotation-change-preview';
+import {
+  previewRotationChange,
+  type RotationImpact,
+} from '@/lib/schedules/rotation-change-preview';
 import { revalidatePath } from 'next/cache';
 import { logAudit } from '@/lib/audit';
 import {
@@ -39,7 +47,8 @@ import {
   notificationPreferencesInput,
   prepareNotificationProviderAvailability,
 } from '@/lib/notifications/preferences';
-import { AppError, isAppError } from '@/lib/errors';
+import { AppError, actionErrorMessage, isAppError } from '@/lib/errors';
+import { isPrismaErrorCode } from '@/lib/prisma-errors';
 
 export async function assertUserIsNotSoleOwner(userId: string) {
   const ownedMemberships = await prisma.teamMember.findMany({
@@ -86,7 +95,7 @@ export async function assertNotLastAdmin(userId: string) {
   });
 
   if (adminCount <= 1) {
-    throw new Error('Cannot delete the last admin user. Create another admin first.');
+    throw new Error('This is the last active admin. Make another user an admin first.');
   }
 }
 
@@ -113,7 +122,8 @@ async function assertBatchLeavesActiveAdmin(userIds: string[]) {
   }
 }
 
-async function deleteUserInternal(userId: string) {
+/** `audit`, when given, commits with the delete: no deleted user without its audit row. */
+async function deleteUserInternal(userId: string, audit?: Parameters<typeof logAudit>[0]) {
   await assertUserIsNotSoleOwner(userId);
   await assertNotLastAdmin(userId);
 
@@ -132,17 +142,18 @@ async function deleteUserInternal(userId: string) {
     );
   }
 
-  await prisma.$transaction([
+  await prisma.$transaction(async tx => {
     // Preserve incident notes for audit trail — nullify userId so notes survive user deletion
-    prisma.incidentNote.updateMany({ where: { userId }, data: { userId: null } }),
-    prisma.incidentWatcher.deleteMany({ where: { userId } }),
-    prisma.userToken.deleteMany({
+    await tx.incidentNote.updateMany({ where: { userId }, data: { userId: null } });
+    await tx.incidentWatcher.deleteMany({ where: { userId } });
+    await tx.userToken.deleteMany({
       where: {
         OR: [{ userId }, ...(user.email ? [{ identifier: user.email.toLowerCase() }] : [])],
       },
-    }),
-    prisma.user.delete({ where: { id: userId } }),
-  ]);
+    });
+    await tx.user.delete({ where: { id: userId } });
+    if (audit) await logAudit(audit, tx);
+  });
 }
 
 export type UserFormState = {
@@ -185,17 +196,16 @@ export async function addUser(
       .toLowerCase();
     const role = formData.get('role');
     if (!isAssignableRole(role)) return { error: 'Select a valid user role.' };
+    // Validate before the rate limit so a typo does not use up the hourly invite budget.
+    if (!invitationCreateInput.pick({ name: true, email: true }).safeParse({ name, email }).success)
+      return { error: 'Enter a name and a valid email address.' };
     // Inviting an administrator grants ADMIN: same assigned-admin and recent sign-in rule as a role change.
     await assertPermanentAdminForAdminTargets(admin, [], role);
     await assertRoleChangeStepUp(admin, role);
     const { headers } = await import('next/headers');
     const headerList = await headers();
     const { checkRateLimit } = await import('@/lib/password-reset');
-    await checkRateLimit(
-      email,
-      headerList.get('x-forwarded-for') || headerList.get('x-real-ip') || 'unknown',
-      'user.invited'
-    );
+    await checkRateLimit(email, getClientIp(headerList), 'user.invited');
     const [policy, prepared] = await Promise.all([
       prisma.$transaction(tx => readInvitationPolicy(tx, actor)),
       prepareUserInvitation(),
@@ -430,17 +440,14 @@ export async function generateInvite(
     const { headers } = await import('next/headers');
     const headerList = await headers();
     const { checkRateLimit } = await import('@/lib/password-reset');
-    await checkRateLimit(
-      snapshot.user.email,
-      headerList.get('x-forwarded-for') || headerList.get('x-real-ip') || 'unknown',
-      'user.invite.resent'
-    );
+    await checkRateLimit(snapshot.user.email, getClientIp(headerList), 'user.invite.resent');
     const result = await renewUserInvitation(
       userId,
       {
         authenticationMode:
           snapshot.policy.mode === 'SSO_REQUIRED' ||
-          snapshot.invitation.linkingApprovalRevision ||
+          // A live SSO approval, not any approval row ever written (revoked or consumed ones count as none).
+          snapshot.invitation.authenticationMode === 'SSO' ||
           formData.get('ssoOnly') === 'on'
             ? 'SSO'
             : 'PASSWORD',
@@ -495,9 +502,7 @@ export async function deleteUser(
       select: { email: true, name: true, role: true, status: true },
     });
 
-    await deleteUserInternal(userId);
-
-    await logAudit({
+    await deleteUserInternal(userId, {
       action: userToDelete?.status === 'INVITED' ? 'user.invitation.deleted' : 'user.deleted',
       entityType: 'USER',
       entityId: userId,
@@ -626,16 +631,19 @@ export async function bulkUpdateUsers(
           data: { revokedAt },
         });
         await tx.userDevice.deleteMany({ where: { userId: { in: userIds } } });
+        // Commits with the deactivation.
+        await logAudit(
+          {
+            action: 'user.deactivated.bulk',
+            entityType: 'USER',
+            entityId: 'bulk',
+            actorId: admin?.id || null,
+            details: { userIds, count: userIds.length },
+          },
+          tx
+        );
       }
     );
-
-    await logAudit({
-      action: 'user.deactivated.bulk',
-      entityType: 'USER',
-      entityId: 'bulk',
-      actorId: admin?.id || null,
-      details: { userIds, count: userIds.length },
-    });
 
     revalidatePath('/users');
     return { success: true, message: `Deactivated ${userIds.length} user(s)` };
@@ -659,17 +667,18 @@ export async function bulkUpdateUsers(
       select: { id: true, email: true, name: true, role: true },
     });
 
-    // Cannot use deleteMany due to complex cascade logic (needs deleteUserInternal)
-    const deletionResults = await Promise.allSettled(
-      userIds.map(async id => {
+    // Cannot use deleteMany due to complex cascade logic (needs deleteUserInternal). One at a
+    // time: a large selection must not open a transaction per user at once and drain the pool.
+    const deletedIds: string[] = [];
+    for (const id of new Set(userIds)) {
+      try {
         await deleteUserInternal(id);
-        return id;
-      })
-    );
-    const deletedIds = deletionResults.flatMap(result =>
-      result.status === 'fulfilled' ? [result.value] : []
-    );
-    const failedCount = userIds.length - deletedIds.length;
+        deletedIds.push(id);
+      } catch {
+        // Counted as failed below; the summary audit lists only the deleted users.
+      }
+    }
+    const failedCount = new Set(userIds).size - deletedIds.length;
 
     await logAudit({
       action: 'user.deleted.bulk',
@@ -898,7 +907,8 @@ export async function updateUserProfile(
       email: normalizedEmail,
       department: department?.trim() || null,
       jobTitle: jobTitle?.trim() || null,
-      timeZone: timeZone?.trim() || 'UTC',
+      // A missing or blank time zone leaves the stored one alone instead of resetting it to UTC.
+      ...(timeZone?.trim() ? { timeZone: timeZone.trim() } : {}),
       phoneNumber: phoneNumber?.trim() || null,
       ...(formData.has('emailNotificationsEnabled')
         ? { emailNotificationsEnabled: formData.get('emailNotificationsEnabled') === 'true' }
@@ -961,6 +971,9 @@ export async function updateUserProfile(
     revalidatePath(`/users/${userId}`);
     return { success: true };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Failed to update user profile.' };
+    // A concurrent edit can claim the email between the check above and this write.
+    if (isPrismaErrorCode(error, 'P2002'))
+      return { error: 'A user with this email address already exists.' };
+    return { error: actionErrorMessage(error, 'Failed to update user profile.') };
   }
 }

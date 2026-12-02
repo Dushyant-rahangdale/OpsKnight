@@ -94,13 +94,31 @@ const getCryptoKey = async (context: MobilePrincipalContext): Promise<CryptoKey 
             false,
             ['encrypt', 'decrypt']
           );
+          // add, not put: when another tab stored its key first, keep and use that one, or
+          // each tab overwrites the other's key and their cached entries stop decrypting.
           const write = database
             .transaction(KEY_STORE, 'readwrite')
             .objectStore(KEY_STORE)
-            .put(key, id);
-          write.onerror = () => {
-            database.close();
-            resolve(null);
+            .add(key, id);
+          write.onerror = event => {
+            if (write.error?.name !== 'ConstraintError') {
+              database.close();
+              resolve(null);
+              return;
+            }
+            event.preventDefault();
+            const winner = database
+              .transaction(KEY_STORE, 'readonly')
+              .objectStore(KEY_STORE)
+              .get(id);
+            winner.onsuccess = () => {
+              database.close();
+              resolve(winner.result instanceof CryptoKey ? winner.result : null);
+            };
+            winner.onerror = () => {
+              database.close();
+              resolve(null);
+            };
           };
           write.onsuccess = () => {
             database.close();
@@ -127,7 +145,11 @@ const encryptEnvelope = async <T>(
   if (!key) return null;
   const iv = window.crypto.getRandomValues(new Uint8Array(12));
   const plaintext = textEncoder.encode(JSON.stringify(envelope));
-  const ciphertextBuffer = await window.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext);
+  const ciphertextBuffer = await window.crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv },
+    key,
+    plaintext
+  );
   return {
     schemaVersion: envelope.schemaVersion,
     principalId: envelope.principalId,
@@ -143,7 +165,8 @@ const decryptEnvelope = async <T>(
   value: string | null,
   context: MobilePrincipalContext
 ): Promise<CacheEnvelope<T> | null> => {
-  if (!value || typeof window === 'undefined' || !window.crypto?.subtle || !textDecoder) return null;
+  if (!value || typeof window === 'undefined' || !window.crypto?.subtle || !textDecoder)
+    return null;
   let stored: EncryptedEnvelope;
   try {
     stored = JSON.parse(value) as EncryptedEnvelope;
@@ -183,15 +206,28 @@ const decryptEnvelope = async <T>(
   }
 };
 
+// Bumped when an entry is removed, so a write still encrypting cannot bring it back.
+const writeGenerations = new Map<string, number>();
+
+export function cancelPendingCacheWrites(key: string): void {
+  writeGenerations.set(key, (writeGenerations.get(key) ?? 0) + 1);
+}
+
 export const readCache = async <T>(key: string, maxAgeMs?: number): Promise<T | null> => {
   if (typeof window === 'undefined') return null;
   const context = readMobilePrincipalContext();
   if (!context) return null;
   const scopedKey = storageKey(context, key);
-  const raw = window.localStorage.getItem(scopedKey);
+  let raw: string | null;
+  try {
+    raw = window.localStorage.getItem(scopedKey);
+  } catch {
+    // Storage can be blocked (private mode, site data disabled): behave as a cache miss.
+    return null;
+  }
   const envelope = await decryptEnvelope<T>(raw, context);
   if (!envelope) {
-    if (raw) window.localStorage.removeItem(scopedKey);
+    if (raw) removeQuietly(scopedKey);
     return null;
   }
 
@@ -202,11 +238,17 @@ export const readCache = async <T>(key: string, maxAgeMs?: number): Promise<T | 
     maxAgeMs !== undefined &&
     (Number.isNaN(savedAt) || Date.now() - savedAt > Math.max(0, maxAgeMs));
   if (expiredByContract || expiredByCaller) {
-    window.localStorage.removeItem(scopedKey);
+    removeQuietly(scopedKey);
     return null;
   }
   return envelope.data;
 };
+
+function removeQuietly(scopedKey: string) {
+  try {
+    window.localStorage.removeItem(scopedKey);
+  } catch {}
+}
 
 export const writeCache = async <T>(
   key: string,
@@ -216,6 +258,8 @@ export const writeCache = async <T>(
   if (typeof window === 'undefined') return;
   const context = readMobilePrincipalContext();
   if (!context) return;
+  const generation = writeGenerations.get(key) ?? 0;
+  const removedMeanwhile = () => (writeGenerations.get(key) ?? 0) !== generation;
   const now = Date.now();
   const maxAgeMs = Math.max(1_000, options.maxAgeMs ?? DEFAULT_CACHE_MAX_AGE_MS);
   const payload: CacheEnvelope<T> = {
@@ -229,7 +273,7 @@ export const writeCache = async <T>(
 
   try {
     const encrypted = await encryptEnvelope(payload, context);
-    if (!encrypted) return;
+    if (!encrypted || removedMeanwhile()) return;
     window.localStorage.setItem(storageKey(context, key), JSON.stringify(encrypted));
   } catch (error: unknown) {
     if (!(error instanceof DOMException) || error.name !== 'QuotaExceededError') return;
@@ -251,7 +295,8 @@ export const writeCache = async <T>(
         window.localStorage.removeItem(entry.key);
       }
       const retry = await encryptEnvelope(payload, context);
-      if (retry) window.localStorage.setItem(storageKey(context, key), JSON.stringify(retry));
+      if (retry && !removedMeanwhile())
+        window.localStorage.setItem(storageKey(context, key), JSON.stringify(retry));
     } catch {
       console.warn('Mobile cache is full and scoped eviction failed');
     }

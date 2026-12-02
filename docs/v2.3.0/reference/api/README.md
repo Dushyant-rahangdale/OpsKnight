@@ -165,7 +165,7 @@ public route has a full success/authorization/validation/concurrency matrix.
 - `GET /api/runbooks/[id]/export` — `src/app/api/runbooks/[id]/export/route.ts`
 - `GET /api/runbooks/options` — `src/app/api/runbooks/options/route.ts`
 - `GET /api/runbooks/versions/[id]/configuration` — `src/app/api/runbooks/versions/[id]/configuration/route.ts`
-- `GET, POST, OPTIONS /api/sample` — `src/app/api/sample/route.ts`
+- `GET, POST /api/sample` — `src/app/api/sample/route.ts`
 - `GET /api/schedules/[id]/calendar.ics` — `src/app/api/schedules/[id]/calendar.ics/route.ts`
 - `GET /api/schedules/[id]/oncall` — `src/app/api/schedules/[id]/oncall/route.ts`
 - `GET /api/schedules/[id]` — `src/app/api/schedules/[id]/route.ts`

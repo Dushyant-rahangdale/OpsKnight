@@ -52,6 +52,15 @@ describe('inbound delivery inbox', () => {
     });
   });
 
+  it('asks the sender to retry when the conflicting row vanished before the re-read', async () => {
+    inboundDelivery.create.mockRejectedValueOnce({ code: 'P2002', meta: {} });
+    inboundDelivery.findUnique.mockResolvedValueOnce(null);
+
+    expect(await claimInboundDelivery('integration-1', 'GITHUB', 'delivery-1')).toEqual({
+      disposition: 'BUSY',
+    });
+  });
+
   it('waits and resolves to completed when an in-flight delivery finishes during backoff', async () => {
     inboundDelivery.create.mockRejectedValueOnce({ code: 'P2002', meta: {} });
     // First query: PROCESSING with active lease

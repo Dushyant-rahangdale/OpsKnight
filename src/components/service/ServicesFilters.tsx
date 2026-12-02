@@ -177,7 +177,6 @@ export default function ServicesFilters({
 const SORT_OPTIONS = [
   ['name_asc', 'Name (A-Z)'],
   ['name_desc', 'Name (Z-A)'],
-  ['status', 'Status health'],
   ['incidents_desc', 'Most incidents'],
   ['incidents_asc', 'Least incidents'],
 ] as const;

@@ -1,6 +1,6 @@
 ---
 title: Troubleshoot reports and dashboards
-description: Diagnose missing, empty, inaccessible, or unsaved dashboard state.
+description: Diagnose missing, empty, inaccessible, unsaved, unscheduled or unshareable dashboards.
 type: troubleshooting
 product_area: analytics
 audience: [responder, administrator, operator]
@@ -9,34 +9,74 @@ reader:
   task: Restore a reports or dashboard workflow.
 verification:
   level: source
-  verified_at: 2026-10-01
-  evidence: ["src/app/(app)/reports/executive/[id]/page.tsx", "src/app/(app)/reports/executive/DashboardViewer.tsx", "src/app/api/dashboards/route.ts", "src/app/api/dashboards/[id]/route.ts"]
+  verified_at: 2026-11-30
+  evidence: ["src/lib/reports/dashboards.ts", "src/components/reports/DashboardWorkspace.tsx", "src/lib/reports/resolve.ts", "src/lib/reports/schedules.ts", "src/lib/reports/share-links.ts", "src/app/(app)/insights/page.tsx", "src/app/(app)/reports/executive/page.tsx"]
 ---
 
 # Troubleshoot reports and dashboards
 
+## Analytics or an old dashboard link moved
+
+Analytics is now **Reports › Overview** (`/reports`), and executive dashboards are now
+**Reports › Dashboards** (`/reports/dashboards`). Old `/insights`, `/insights/business-impact`
+and `/reports/executive/...` links redirect automatically. Update bookmarks to the new address.
+
 ## A dashboard is missing
 
-- **Missing from My Dashboards:** that list contains dashboards owned by the signed-in user. Check **Select dashboard** for an accessible team/public dashboard.
-- **Not found when opening a URL:** verify the ID and access. OpsKnight deliberately returns not found for nonexistent dashboards and dashboards that are neither owned, public, nor shared with one of the user's teams.
-- **Created under another account:** private ownership does not follow role or email similarity. Sign in as the owner or recreate the dashboard.
+- **Not under Your dashboards:** that list holds dashboards you own. Dashboards shared with your
+  team or the whole workspace are under **Shared with you**.
+- **Not found when opening a link:** the dashboard was deleted, or it is private or shared with a
+  team you are not in. OpsKnight shows not found in both cases on purpose. Ask the owner to
+  [share it](./schedule-and-share).
+- **Created under another account:** ownership does not follow role or email. Sign in as the
+  owner, or ask them to share it so you can duplicate it.
+
+## Numbers changed after the upgrade
+
+Dashboard MTTA and MTTR are now medians and p90, not averages, so they usually read lower. Older
+widgets were mapped to the closest catalog metric. The one-time note on each migrated dashboard
+says so. See the [metric catalog](./metric-catalog#what-changed-medians-instead-of-averages).
 
 ## Widgets are empty or unexpected
 
-Clear the team and service filters, widen the time range, and confirm matching incidents exist. Then verify the user can read the underlying services/teams. MTTA, MTTR, compliance, and comparison values need qualifying samples; absence is different from zero. Use the [metrics reference](../../reference/metrics) before treating two widgets as the same measure.
+Clear the filters, widen the period and confirm matching incidents exist. **No data** means
+nothing qualifies, which is not the same as zero. Remember that each viewer sees only what they
+can read, so a colleague's dashboard can show different numbers to you.
 
-## A widget cannot be added
+A widget that says **You do not have access to this metric.** needs runbook, status page or
+administrator access. A widget that says **This metric no longer exists.** should be replaced by
+the owner. **Couldn't load** is temporary; select **Retry**.
 
-A checked widget-library tile means that exact widget definition is already present. Remove the existing widget before adding it again. If search returns nothing, clear the search and category filter.
+## A metric is missing from Add widget
+
+The drawer lists only metrics you may see. Clear the search and select **All**. Administrator,
+runbook and status page metrics need that access.
 
 ## Changes did not persist
 
-Confirm the page is a saved `/reports/executive/<id>` dashboard, not a template preview. In edit mode, wait for **Save Changes** to complete and its confirmation to appear. Reload immediately and verify title, description, widget identity, and order. A failed request leaves the unsaved state in the current browser session; do not navigate away before retrying. Only the owner can update the dashboard.
+- Confirm you selected **Save** and saw **Dashboard saved**, then reload.
+- A ready-made dashboard is a preview until you select **Use this dashboard**.
+- Only the owner can save. Otherwise you see "Only the owner can change this dashboard. Duplicate
+  it to make your own copy."
+- If someone else saved while you edited, OpsKnight asks whether to overwrite their changes.
+- If the tab closed before saving, reopen **Edit** and select **Restore them** to recover the
+  local draft.
 
-## Cancel behaved unexpectedly
+## Scheduled delivery did not arrive
 
-**Cancel** restores the most recent saved baseline, not the original template from which the dashboard was cloned. If unwanted changes were already saved, manually restore the widgets or recreate the dashboard from the template.
+- Check the schedule on **Reports › Scheduled**: it may be **Paused**.
+- Each recipient must be able to open the dashboard; otherwise they are skipped. Share it with
+  them first.
+- A schedule stops sending if its owner loses report access.
+- For Slack or Teams, confirm the incoming-webhook URL still works.
+
+## A public link does not work
+
+Every invalid, expired or revoked link shows "Dashboard unavailable", deliberately the same. Check
+that **Public dashboard links** is still on (**Reports › Scheduled**, administrators), that the
+link has not expired, and that its creator still has access. Create a new link if needed.
 
 ## Deletion fails
 
-Only the owner can delete a dashboard. Confirm ownership, retry once after a reload, and inspect application logs for the dashboard API failure. Deletion is permanent and removes associated widgets.
+Only the owner can delete a dashboard, and it needs `report.manage`. Deletion is permanent and
+also removes the dashboard's schedules.

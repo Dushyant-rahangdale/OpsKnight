@@ -9,6 +9,25 @@ type KeyboardHandlerProps = {
   onShortcutsToggle: () => void;
 };
 
+const NON_TEXT_INPUTS = new Set([
+  'checkbox',
+  'radio',
+  'button',
+  'submit',
+  'reset',
+  'range',
+  'color',
+  'file',
+  'image',
+]);
+
+export function isTypingTarget(target: HTMLElement | null): boolean {
+  if (!target) return false;
+  if (target.isContentEditable || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
+    return true;
+  return target.tagName === 'INPUT' && !NON_TEXT_INPUTS.has((target as HTMLInputElement).type);
+}
+
 export default function GlobalKeyboardHandler({ onShortcutsToggle }: KeyboardHandlerProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -40,9 +59,9 @@ export default function GlobalKeyboardHandler({ onShortcutsToggle }: KeyboardHan
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore if typing in input/textarea
+      // Ignore if typing in a text field; checkboxes, radios and buttons keep shortcuts working.
       const target = e.target as HTMLElement;
-      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {
+      if (isTypingTarget(target)) {
         return;
       }
 
@@ -76,7 +95,8 @@ export default function GlobalKeyboardHandler({ onShortcutsToggle }: KeyboardHan
       }
 
       // C or Cmd+C / Ctrl+C for Quick Create Menu
-      if (e.key.toLowerCase() === 'c' && !e.altKey) {
+      // Shift+Cmd/Ctrl+C belongs to the browser (DevTools inspect), not Quick Create.
+      if (e.key.toLowerCase() === 'c' && !e.altKey && !((e.metaKey || e.ctrlKey) && e.shiftKey)) {
         if (e.metaKey || e.ctrlKey) {
           // If Cmd/Ctrl is held, only trigger if no text is currently selected
           const selectedText = window.getSelection()?.toString();

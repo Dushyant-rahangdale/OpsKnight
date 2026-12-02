@@ -492,6 +492,11 @@ describe('personal access tokens on the request path', () => {
     client.set('kind', 'client');
     client.set('id', MCP_PAT_CLIENT_ID);
     await expect(revokeMcpAccess(client)).rejects.toMatchObject({ code: 'MCP_CLIENT_NOT_FOUND' });
+    // A stale row for a client that is already gone refreshes instead of failing with P2025.
+    const gone = new FormData();
+    gone.set('kind', 'client');
+    gone.set('id', 'client-evicted-meanwhile');
+    await expect(revokeMcpAccess(gone)).resolves.toBeUndefined();
   });
 
   it('no OAuth flow can use the internal client or refresh a personal token', async () => {

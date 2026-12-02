@@ -16,7 +16,10 @@ export function exportToCsv<T>(filename: string, columns: CsvColumn<T>[], data: 
     if (val === null || val === undefined) return '""';
     const raw = String(val);
     // Same formula-injection guard as sanitizeCsvCell in csv.ts (not imported: that module pulls in csv-stringify).
-    const str = typeof val === 'string' && /^[=+\-@\t\r|%]/.test(raw.trim()) ? `'${raw}` : raw;
+    const formula = /^[=+\-@\t\r|%]/;
+    // Test the raw value too: trimming would hide a leading TAB or CR.
+    const str =
+      typeof val === 'string' && (formula.test(raw) || formula.test(raw.trim())) ? `'${raw}` : raw;
     // Double-quote wrap and escape existing double quotes
     return `"${str.replace(/"/g, '""')}"`;
   };

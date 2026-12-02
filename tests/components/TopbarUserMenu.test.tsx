@@ -47,6 +47,8 @@ describe('TopbarUserMenu', () => {
     expect(screen.getByText('Keyboard Shortcuts')).toBeInTheDocument();
     expect(screen.getByText('Help & Documentation')).toBeInTheDocument();
     expect(screen.getByText('Sign Out')).toBeInTheDocument();
+    // Only shortcuts that have a handler are advertised.
+    for (const hint of ['⌘S', '⇧⌘P', '⇧⌘Q']) expect(screen.queryByText(hint)).toBeNull();
 
     // Legal notice in footer
     expect(screen.getByText('AGPL-3.0-only')).toBeInTheDocument();

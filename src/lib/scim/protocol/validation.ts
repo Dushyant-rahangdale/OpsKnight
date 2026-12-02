@@ -33,7 +33,8 @@ export const groupSchema = z
     schemas: z.array(z.literal('urn:ietf:params:scim:schemas:core:2.0:Group')).min(1).optional(),
     id: identifier.optional(),
     meta: z.record(z.unknown()).optional(),
-    displayName: z.string().trim().min(1).max(100),
+    // 256: the longest group name the major directories allow (Entra 256, Okta 255).
+    displayName: z.string().trim().min(1).max(256),
     externalId: identifier.optional(),
     members: z.array(memberSchema).max(10000).optional(),
   })

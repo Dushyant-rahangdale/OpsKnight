@@ -2248,6 +2248,19 @@ export type ReportCatalog = {
   }>;
   dimensions: Array<string>;
   windowDays: { min: number; max: number; default: number };
+  dashboardMetrics: Array<{
+    key: string;
+    label: string;
+    description?: string;
+    unit: string;
+    better?: string;
+    family: string;
+    shape: string;
+    visualizations: Array<string>;
+    defaultSize: { w: number; h: number };
+  }>;
+  families: Array<{ id: string; label: string; description: string }>;
+  grid: { columns: number; rowHeightPx: number };
 };
 export type ReportQueryResult = {
   windowDays: number;
@@ -2324,6 +2337,8 @@ export type ReportDashboardData = {
   windowDays: number;
   serviceId: string | null;
   generatedAt: string;
+  filters?: string;
+  widgets?: Record<string, unknown>;
   metrics: Record<string, unknown>;
 };
 export type ReportDashboardWidgets = { dashboardId: string; widgets: Array<ReportDashboardWidget> };

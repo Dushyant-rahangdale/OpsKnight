@@ -8,6 +8,9 @@ vi.mock('@/lib/ingestion/metrics', () => ({ collectIngestionQueueMetrics: vi.fn(
 vi.mock('next-auth', () => ({
   getServerSession: vi.fn(),
 }));
+const authMocks = vi.hoisted(() => ({ assertAdmin: vi.fn(), isSessionActive: vi.fn() }));
+vi.mock('@/lib/rbac', () => ({ assertAdmin: authMocks.assertAdmin }));
+vi.mock('@/lib/session-registry', () => ({ isSessionActive: authMocks.isSessionActive }));
 
 vi.mock('@/lib/auth', () => ({
   getAuthOptions: vi.fn().mockResolvedValue({}),
@@ -25,6 +28,7 @@ vi.mock('@/lib/prisma', () => ({
     incident: {
       count: vi.fn(),
       groupBy: vi.fn(),
+      aggregate: vi.fn(),
     },
     incidentMetricRollup: { findFirst: vi.fn() },
     systemHealthSample: { findFirst: vi.fn() },
@@ -185,9 +189,33 @@ describe('API Route - Prometheus Metrics (/api/metrics)', () => {
     expect(body).not.toMatch(/opsknight_provider_feedback_pending \d/);
     expect(Number(body.match(/opsknight_metrics_collection_errors (\d+)/)?.[1])).toBeGreaterThan(0);
   });
-  it('allows access with authenticated user session', async () => {
+  it('refuses an administrator whose individual session was revoked', async () => {
+    authMocks.assertAdmin.mockResolvedValue({ id: 'admin-1' });
+    vi.mocked(getServerSession).mockResolvedValue({ user: { id: 'admin-1', sessionId: 's-1' } });
+    authMocks.isSessionActive.mockResolvedValue(false);
+
+    const res = await GET(new Request('http://localhost:3000/api/metrics'));
+
+    expect(res.status).toBe(401);
+    expect(authMocks.isSessionActive).toHaveBeenCalledWith('admin-1', 's-1');
+  });
+
+  it('refuses a JWT that still says ADMIN when the database no longer grants it', async () => {
+    authMocks.assertAdmin.mockRejectedValue(new Error('Unauthorized. Admin access required.'));
     vi.mocked(getServerSession).mockResolvedValue({
-      user: { email: 'admin@example.com', role: 'ADMIN' },
+      user: { id: 'admin-1', role: 'ADMIN', sessionId: 's-1' },
+    });
+
+    const res = await GET(new Request('http://localhost:3000/api/metrics'));
+
+    expect(res.status).toBe(401);
+  });
+
+  it('allows access with authenticated user session', async () => {
+    authMocks.assertAdmin.mockResolvedValue({ id: 'admin-1' });
+    authMocks.isSessionActive.mockResolvedValue(true);
+    vi.mocked(getServerSession).mockResolvedValue({
+      user: { id: 'admin-1', email: 'admin@example.com', role: 'ADMIN', sessionId: 's-1' },
     });
 
     vi.mocked(prisma.backgroundJob.groupBy).mockResolvedValue([]);
@@ -268,6 +296,23 @@ describe('API Route - Prometheus Metrics (/api/metrics)', () => {
       .split('\n')
       .find(line => line.startsWith('opsknight_notifications_oldest_undelivered_age_seconds '));
     expect(Number(ageLine?.split(' ').at(1))).toBeGreaterThanOrEqual(90);
+  });
+  it('counts overdue escalations exactly as the escalation worker selects them', async () => {
+    process.env.PROMETHEUS_SCRAPE_TOKEN = 'escalation-backlog-test';
+    vi.mocked(prisma.incident.aggregate).mockResolvedValue({
+      _count: { id: 0 },
+      _min: { nextEscalationAt: null },
+    } as never);
+    await GET(
+      new Request('http://localhost:3000/api/metrics', {
+        headers: { authorization: 'Bearer escalation-backlog-test' },
+      })
+    );
+
+    const [args] = vi.mocked(prisma.incident.aggregate).mock.calls[0] as unknown as [
+      { where: Record<string, unknown> },
+    ];
+    expect(args.where).toMatchObject({ status: 'OPEN', escalationStatus: 'ESCALATING' });
   });
   it('exports Automation maintenance queues separately from other scheduled tasks', async () => {
     process.env.PROMETHEUS_SCRAPE_TOKEN = 'automation-metrics-test';

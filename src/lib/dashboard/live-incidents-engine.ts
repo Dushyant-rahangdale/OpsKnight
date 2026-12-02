@@ -3,6 +3,7 @@ import {
   compareNewestFirst,
   isCriticalIncident,
   LIVE_INCIDENT_VIEWS,
+  LIVE_ALERT_LIMIT,
   LIVE_MAX_PINS,
   type LiveAttentionItem,
   type LiveFacetOption,
@@ -366,8 +367,6 @@ export function deriveTrend(
   return trend;
 }
 
-const ALERT_LIMIT = 20;
-
 export type LiveDerivation = {
   incidents: LiveIncident[];
   alerts: LiveIncident[];
@@ -473,7 +472,7 @@ function deriveCore(
 
   return {
     incidents: matching.slice(0, limit),
-    alerts: all.filter(isCriticalIncident).slice(0, ALERT_LIMIT),
+    alerts: all.filter(isCriticalIncident).slice(0, LIVE_ALERT_LIMIT),
     total: matching.length,
     facets: { views, services, teams, status, urgency, assignment },
     summary,

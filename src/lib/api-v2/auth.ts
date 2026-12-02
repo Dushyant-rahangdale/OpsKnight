@@ -173,7 +173,6 @@ async function verifyTokenAgainstDatabase(
   const activeFilter = {
     revokedAt: null,
     OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
-    user: { status: 'ACTIVE' as const },
   };
 
   const lookupStartedAt = performance.now();
@@ -260,10 +259,12 @@ async function verifyTokenAgainstDatabase(
     }
   }
 
-  if (!apiKeyRecord || !apiKeyRecord.user) {
+  if (!apiKeyRecord || !apiKeyRecord.user || apiKeyRecord.user.status !== 'ACTIVE') {
     forgetVerifiedCredential(v2Hash);
     recordAuthFailure('invalid_token');
-    authCache.set(negativeCacheKey, true, 30_000);
+    // A key whose owner is disabled is not negative-cached: the owner can be reactivated,
+    // and no other replica would learn of it.
+    if (!apiKeyRecord?.user) authCache.set(negativeCacheKey, true, 30_000);
     await recordFailedAuthAttempt(clientIp);
     throw new AppError({
       code: 'API_KEY_INVALID',
@@ -277,7 +278,7 @@ async function verifyTokenAgainstDatabase(
   if (!actor) {
     forgetVerifiedCredential(v2Hash);
     recordAuthFailure('inactive_principal');
-    authCache.set(negativeCacheKey, true, 30_000);
+    // No negative cache here: the owner can be reactivated, and no replica would learn of it.
     await recordFailedAuthAttempt(clientIp);
     throw new AppError({
       code: 'API_KEY_USER_INVALID',

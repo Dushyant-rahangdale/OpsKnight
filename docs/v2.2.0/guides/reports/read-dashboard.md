@@ -10,7 +10,7 @@ reader:
 verification:
   level: source
   verified_at: 2026-10-01
-  evidence: ["src/app/(app)/reports/executive/page.tsx", "src/app/(app)/reports/executive/[id]/page.tsx", "src/components/reports/DashboardGrid.tsx", "src/components/reports/widgets/ChartWidget.tsx", "src/lib/metric-contract.ts"]
+  evidence: ["src/app/(app)/reports/executive/page.tsx", "src/app/(app)/reports/executive/[id]/page.tsx", "src/components/reports/DashboardCanvas.tsx", "src/components/reports/widgets/ReportCharts.tsx", "src/lib/metric-contract.ts"]
 ---
 
 # Read and filter a dashboard

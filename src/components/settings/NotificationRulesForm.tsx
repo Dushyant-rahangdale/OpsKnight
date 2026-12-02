@@ -34,6 +34,38 @@ const LABELS = new Map<NotificationRuleChannel, string>([
 
 type Urgency = 'high' | 'low';
 
+const MAX_DELAY = 60;
+
+/** Why a step's delay cannot be saved, or null. Nothing is clamped or corrected silently. */
+export function ruleDelayError(delayMinutes: number): string | null {
+  if (Number.isNaN(delayMinutes)) return 'Enter a delay in minutes.';
+  if (!Number.isInteger(delayMinutes)) return 'Use whole minutes.';
+  if (delayMinutes < 0) return 'A delay cannot be negative.';
+  if (delayMinutes > MAX_DELAY) return `The longest delay is ${MAX_DELAY} minutes.`;
+  return null;
+}
+
+/** Steps run in delay order: returns them sorted (stable) and whether the order changed. */
+export function sortRuleSteps(steps: NotificationRuleStep[]): {
+  steps: NotificationRuleStep[];
+  reordered: boolean;
+} {
+  const sorted = [...steps].sort((a, b) => a.delayMinutes - b.delayMinutes);
+  return { steps: sorted, reordered: sorted.some((step, index) => step !== steps.at(index)) };
+}
+
+function NoChannelsNotice() {
+  return (
+    <p className="text-sm text-muted-foreground">
+      No notification channel is enabled yet, so there is nothing to add.{' '}
+      <a href="#notification-channels" className="underline underline-offset-2">
+        Enable a contact method
+      </a>{' '}
+      first.
+    </p>
+  );
+}
+
 function StepList({
   urgency,
   steps,
@@ -64,6 +96,7 @@ function StepList({
       <ol className="space-y-2">
         {steps.map((step, index) => {
           const unavailable = !available.includes(step.channel);
+          const delayError = ruleDelayError(step.delayMinutes);
           return (
             <li
               key={index}
@@ -91,17 +124,24 @@ function StepList({
               <Input
                 type="number"
                 min={0}
-                max={60}
+                max={MAX_DELAY}
+                step={1}
                 className="w-20"
                 aria-label="Delay in minutes"
-                value={step.delayMinutes}
+                aria-invalid={delayError ? true : undefined}
+                value={Number.isNaN(step.delayMinutes) ? '' : step.delayMinutes}
                 onChange={event =>
                   update(index, {
-                    delayMinutes: Math.max(0, Math.min(60, Number(event.target.value) || 0)),
+                    delayMinutes: event.target.value === '' ? NaN : Number(event.target.value),
                   })
                 }
               />
               <span>min</span>
+              {delayError && (
+                <span role="alert" className="text-xs text-destructive">
+                  {delayError}
+                </span>
+              )}
               {unavailable && (
                 <span className="text-xs text-destructive">Not currently reachable</span>
               )}
@@ -140,21 +180,29 @@ function StepList({
           );
         })}
       </ol>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={available.length === 0 || steps.length >= MAX_STEPS}
-        onClick={() => {
-          const last = steps.at(-1);
-          onChange([
-            ...steps,
-            { channel: available[0], delayMinutes: last ? Math.min(60, last.delayMinutes + 2) : 0 },
-          ]);
-        }}
-      >
-        <Plus className="mr-1 h-4 w-4" /> Add step
-      </Button>
+      {available.length === 0 ? (
+        <NoChannelsNotice />
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={steps.length >= MAX_STEPS}
+          onClick={() => {
+            const last = steps.at(-1)?.delayMinutes;
+            onChange([
+              ...steps,
+              {
+                channel: available[0],
+                delayMinutes:
+                  last === undefined || ruleDelayError(last) ? 0 : Math.min(MAX_DELAY, last + 2),
+              },
+            ]);
+          }}
+        >
+          <Plus className="mr-1 h-4 w-4" /> Add step
+        </Button>
+      )}
     </fieldset>
   );
 }
@@ -172,13 +220,26 @@ export default function NotificationRulesForm({ view }: { view: NotificationRule
       (channel === 'VOICE' || channel === 'SMS') && view.availableChannels.includes(channel)
   );
 
+  const invalid = [...high, ...low].some(step => ruleDelayError(step.delayMinutes) !== null);
   const save = () =>
     startSaving(async () => {
       try {
-        const result = await saveMyNotificationRules({ high, low }, view.revision);
+        // Steps run in delay order, so a later step with a shorter delay is sorted, and we say so.
+        const sortedHigh = sortRuleSteps(high);
+        const sortedLow = sortRuleSteps(low);
+        const result = await saveMyNotificationRules(
+          { high: sortedHigh.steps, low: sortedLow.steps },
+          view.revision
+        );
         if (result.error) notify.error(result.error);
         else {
-          notify.success('Notification rules saved');
+          setHigh(sortedHigh.steps);
+          setLow(sortedLow.steps);
+          notify.success(
+            sortedHigh.reordered || sortedLow.reordered
+              ? 'Notification rules saved. Steps were sorted by delay, the order they run in.'
+              : 'Notification rules saved'
+          );
           router.refresh();
         }
       } catch (error) {
@@ -210,13 +271,13 @@ export default function NotificationRulesForm({ view }: { view: NotificationRule
         />
         <StepList urgency="low" steps={low} available={view.availableChannels} onChange={setLow} />
         <div className="flex flex-wrap gap-2">
-          <Button type="button" onClick={save} disabled={saving}>
+          <Button type="button" onClick={save} disabled={saving || invalid}>
             {saving ? 'Saving…' : 'Save rules'}
           </Button>
           <Button
             type="button"
             variant="outline"
-            disabled={saving}
+            disabled={saving || view.availableChannels.length === 0}
             onClick={() => {
               setHigh(view.recommended.high);
               setLow(view.recommended.low);
@@ -225,6 +286,7 @@ export default function NotificationRulesForm({ view }: { view: NotificationRule
             Use recommended
           </Button>
         </div>
+        {invalid && <p className="text-xs text-destructive">Fix the highlighted delays to save.</p>}
         <p className="text-xs text-muted-foreground">
           Steps only use channels that are enabled and working above. Use the test buttons there to
           check each one. If a channel fails permanently, the next step is sent straight away. Each

@@ -65,8 +65,10 @@ export default async function UsersPage({ searchParams }: UsersPageProps) {
     typeof awaitedSearchParams?.teamId === 'string' ? awaitedSearchParams.teamId : '';
   const sortBy =
     typeof awaitedSearchParams?.sortBy === 'string' ? awaitedSearchParams.sortBy : 'createdAt';
-  const sortOrder =
-    typeof awaitedSearchParams?.sortOrder === 'string' ? awaitedSearchParams.sortOrder : 'desc';
+  // Only these values reach Prisma; anything else falls back to the default instead of throwing.
+  const sortOrder: 'asc' | 'desc' = awaitedSearchParams?.sortOrder === 'asc' ? 'asc' : 'desc';
+  const sortField =
+    (['name', 'email', 'status', 'role'] as const).find(f => f === sortBy) ?? 'createdAt';
   const requestedPage = parsePageParam(awaitedSearchParams?.page);
 
   // Security & Initialization Checks
@@ -139,14 +141,7 @@ export default async function UsersPage({ searchParams }: UsersPageProps) {
       },
     },
     where,
-    orderBy:
-      sortBy === 'name'
-        ? { name: sortOrder as 'asc' | 'desc' }
-        : sortBy === 'email'
-          ? { email: sortOrder as 'asc' | 'desc' }
-          : sortBy === 'status'
-            ? { status: sortOrder as 'asc' | 'desc' }
-            : { createdAt: sortOrder as 'asc' | 'desc' },
+    orderBy: { [sortField]: sortOrder },
     skip: pagination.skip,
     take: pagination.take,
   });
@@ -196,7 +191,7 @@ export default async function UsersPage({ searchParams }: UsersPageProps) {
   if (statusFilter) baseParams.set('status', statusFilter);
   if (roleFilter) baseParams.set('role', roleFilter);
   if (teamFilter) baseParams.set('teamId', teamFilter);
-  if (sortBy !== 'createdAt') baseParams.set('sortBy', sortBy);
+  if (sortField !== 'createdAt') baseParams.set('sortBy', sortField);
   if (sortOrder !== 'desc') baseParams.set('sortOrder', sortOrder);
 
   return (

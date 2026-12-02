@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { NextRequest } from 'next/server';
 import {
   isValidJiraKey,
+  extractJiraKey,
   normalizeJiraBaseUrl,
   assertJiraProjectKey,
   assertJiraIssueType,
@@ -9,7 +10,7 @@ import {
   isJiraStatusDone,
 } from '@/lib/jira-validation';
 import { extractJiraWebhookStatus, extractJiraWebhookAssignee } from '@/lib/jira-sync';
-import { extractWebhookProvidedSecret } from '@/app/api/jira/webhook/handler';
+import { extractWebhookProvidedSecret, JiraWebhookSchema } from '@/app/api/jira/webhook/handler';
 
 describe('jira validation helpers', () => {
   // -------------------------------------------------------------------------
@@ -30,6 +31,14 @@ describe('jira validation helpers', () => {
       expect(isValidJiraKey('OPS-')).toBe(false); // missing number
       expect(isValidJiraKey('-123')).toBe(false); // missing project
       expect(isValidJiraKey('OPS-abc')).toBe(false); // letters after dash
+    });
+  });
+
+  describe('extractJiraKey', () => {
+    it('reads the issue key from a pasted URL, not from a site name with -<digits>', () => {
+      expect(extractJiraKey('https://acme-2024.atlassian.net/browse/ABC-1')).toBe('ABC-1');
+      expect(extractJiraKey('https://myteam.atlassian.net/browse/ops-42')).toBe('OPS-42');
+      expect(extractJiraKey(' ops-7 ')).toBe('OPS-7');
     });
   });
 
@@ -274,6 +283,17 @@ describe('webhook payload handling', () => {
 
     expect(payload.issue?.id).toBeUndefined();
     expect(payload.issue?.key).toBeUndefined();
+  });
+
+  describe('JiraWebhookSchema changelog items', () => {
+    it('accepts an item that omits toString and leaves it undefined', () => {
+      const parsed = JiraWebhookSchema.safeParse({
+        issue: { id: '1', key: 'OPS-1' },
+        changelog: { items: [{ field: 'assignee', fromString: 'Alice' }] },
+      });
+      expect(parsed.success).toBe(true);
+      expect(parsed.success && parsed.data.changelog?.items?.[0].toString).toBeUndefined();
+    });
   });
 
   describe('extractJiraWebhookStatus', () => {

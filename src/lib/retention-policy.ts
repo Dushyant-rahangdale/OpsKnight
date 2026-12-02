@@ -58,13 +58,14 @@ let cacheTimestamp: number = 0;
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 /**
- * Fetches retention policy from database with caching
+ * Fetches retention policy from database with caching.
+ * `fresh` skips the per-process cache: deletions must not use a value another replica already changed.
  */
-export async function getRetentionPolicy(): Promise<RetentionPolicy> {
+export async function getRetentionPolicy(options?: { fresh?: boolean }): Promise<RetentionPolicy> {
   const now = Date.now();
 
   // Return cached policy if still valid
-  if (cachedPolicy && now - cacheTimestamp < CACHE_TTL_MS) {
+  if (!options?.fresh && cachedPolicy && now - cacheTimestamp < CACHE_TTL_MS) {
     return cachedPolicy;
   }
 

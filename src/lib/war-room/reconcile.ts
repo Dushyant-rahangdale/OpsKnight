@@ -18,7 +18,8 @@ export async function reconcileWarRoomHealth(limit = 40): Promise<{
 }> {
   const rooms = await prisma.incidentWarRoom.findMany({
     where: { state: 'READY' },
-    orderBy: { lastReconciledAt: 'asc' },
+    // Never-reconciled rooms first; Postgres puts NULLs last on ASC, which starved them.
+    orderBy: { lastReconciledAt: { sort: 'asc', nulls: 'first' } },
     take: Math.max(1, Math.min(limit, 100)),
     select: { id: true, provider: true },
   });

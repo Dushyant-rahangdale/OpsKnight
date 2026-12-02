@@ -18,7 +18,8 @@ import { InlineNotice } from '@/components/ui/InlineNotice';
 
 export default function SendTestAlertPage() {
   const [integrationKey, setIntegrationKey] = useState('');
-  const [dedupKey, setDedupKey] = useState(() => 'test_alert_' + Date.now());
+  // Generated on first send, not at render: a Date.now() initial state differs between SSR and hydration.
+  const [dedupKey, setDedupKey] = useState('');
   const [summary, setSummary] = useState('Test Alert from OpsKnight');
   const [severity, setSeverity] = useState<'critical' | 'error' | 'warning' | 'info'>('critical');
   const [eventAction, setEventAction] = useState<'trigger' | 'resolve' | 'acknowledge'>('trigger');
@@ -37,6 +38,8 @@ export default function SendTestAlertPage() {
     setLoading(true);
     setError('');
     setResponse(null);
+    const key = dedupKey.trim() || `test_alert_${Date.now()}`;
+    setDedupKey(key);
 
     try {
       const res = await fetch('/api/events', {
@@ -47,7 +50,7 @@ export default function SendTestAlertPage() {
         },
         body: JSON.stringify({
           event_action: eventAction,
-          dedup_key: dedupKey,
+          dedup_key: key,
           payload: {
             summary,
             source: 'OpsKnight-test-ui',
@@ -60,7 +63,12 @@ export default function SendTestAlertPage() {
         }),
       });
 
-      const data = await res.json();
+      // A proxy error page (HTML 502/504) is not JSON; keep the status and show the raw body.
+      const text = await res.text();
+      let data: unknown = text;
+      try {
+        data = JSON.parse(text);
+      } catch {}
       setResponse({ status: res.status, data });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err));
@@ -154,6 +162,7 @@ export default function SendTestAlertPage() {
             id="test-event-dedup"
             value={dedupKey}
             onChange={e => setDedupKey(e.target.value)}
+            placeholder="Generated when you send"
             spellCheck={false}
             aria-describedby="test-event-dedup-help"
             className="font-mono"

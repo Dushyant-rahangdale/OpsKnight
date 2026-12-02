@@ -251,9 +251,10 @@ continue.
 
 The optional SLA scheduler index has a separate compatibility boundary. It is
 optional in `LEGACY` and `SHADOW` scheduler modes and required before switching
-to `INDEXED`. The normal Swarm migration task does not install that optional
-index. Before setting `SLA_SCHEDULER_MODE=INDEXED`, run this command once against
-the direct database from a compatible image in a controlled job:
+to `INDEXED`. The migration task installs it after the required indexes, but a
+failed build there is only a warning. If the log shows that warning, run this
+command once against the direct database from a compatible image in a controlled
+job before setting `SLA_SCHEDULER_MODE=INDEXED`:
 
 ```bash
 DATABASE_URL="$DIRECT_DATABASE_URL" npm run prisma:indexes:sla-scheduler

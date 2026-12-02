@@ -9,6 +9,7 @@ import { assertWebhookIntegrationNameAvailable, UniqueNameConflictError } from '
 import { assertSafeOutboundUrl } from '@/lib/network-security';
 import { encrypt } from '@/lib/encryption';
 import { allowsInsecureWebhookUrls } from '@/lib/webhook-url-policy';
+import { isPrismaErrorCode } from '@/lib/prisma-errors';
 
 // Returns false for malformed, internal-network or (unless an admin allows it)
 // plaintext URLs so the form can show a readable error instead of a masked
@@ -23,7 +24,14 @@ async function isAcceptableWebhookUrl(url: string): Promise<boolean> {
   }
 }
 
-export async function createWebhookIntegration(serviceId: string, formData: FormData) {
+type WebhookFormError = 'invalid-url' | 'duplicate-webhook';
+
+// Returns a form error code instead of redirecting so both the full-page form
+// and the inline dialog can report it in place.
+async function createWebhookIntegrationRecord(
+  serviceId: string,
+  formData: FormData
+): Promise<WebhookFormError | null> {
   let currentUser: { id: string } | null = null;
   try {
     currentUser = await assertCanModifyService(serviceId);
@@ -40,46 +48,48 @@ export async function createWebhookIntegration(serviceId: string, formData: Form
   if (!name || !type || !url) {
     throw new Error('Name, type, and URL are required');
   }
-  if (!(await isAcceptableWebhookUrl(url))) {
-    redirect(`/services/${serviceId}/webhooks/new?error=invalid-url`);
-  }
+  if (!(await isAcceptableWebhookUrl(url))) return 'invalid-url';
 
   let normalizedName = name;
   try {
     normalizedName = await assertWebhookIntegrationNameAvailable(name, { serviceId });
   } catch (error) {
-    if (error instanceof UniqueNameConflictError) {
-      redirect(`/services/${serviceId}/webhooks/new?error=duplicate-webhook`);
-    }
+    if (error instanceof UniqueNameConflictError) return 'duplicate-webhook';
     throw error;
   }
 
   const encryptedSecret = secret ? await encrypt(secret) : null;
   // Delivery is gated on the service's WEBHOOK channel; enable it with the
   // first webhook (as the Slack/Teams destination routes do for their channels).
-  await prisma.$transaction(async tx => {
-    await tx.webhookIntegration.create({
-      data: {
-        serviceId,
-        name: normalizedName,
-        type,
-        url,
-        secret: encryptedSecret,
-        channel: channel || null,
-        enabled: true,
-      },
-    });
-    const service = await tx.service.findUnique({
-      where: { id: serviceId },
-      select: { serviceNotificationChannels: true },
-    });
-    if (service && !service.serviceNotificationChannels.includes('WEBHOOK')) {
-      await tx.service.update({
-        where: { id: serviceId },
-        data: { serviceNotificationChannels: { push: 'WEBHOOK' } },
+  try {
+    await prisma.$transaction(async tx => {
+      await tx.webhookIntegration.create({
+        data: {
+          serviceId,
+          name: normalizedName,
+          type,
+          url,
+          secret: encryptedSecret,
+          channel: channel || null,
+          enabled: true,
+        },
       });
-    }
-  });
+      const service = await tx.service.findUnique({
+        where: { id: serviceId },
+        select: { serviceNotificationChannels: true },
+      });
+      if (service && !service.serviceNotificationChannels.includes('WEBHOOK')) {
+        await tx.service.update({
+          where: { id: serviceId },
+          data: { serviceNotificationChannels: { push: 'WEBHOOK' } },
+        });
+      }
+    });
+  } catch (error) {
+    // A concurrent create with the same name lost the race to the unique index.
+    if (isPrismaErrorCode(error, 'P2002')) return 'duplicate-webhook';
+    throw error;
+  }
 
   await logAudit({
     action: 'webhook.integration.created',
@@ -91,7 +101,21 @@ export async function createWebhookIntegration(serviceId: string, formData: Form
 
   revalidatePath(`/services/${serviceId}`);
   revalidatePath(`/services/${serviceId}/notifications`);
+  return null;
+}
+
+export async function createWebhookIntegration(serviceId: string, formData: FormData) {
+  const error = await createWebhookIntegrationRecord(serviceId, formData);
+  if (error) redirect(`/services/${serviceId}/webhooks/new?error=${error}`);
   redirect(`/services/${serviceId}?tab=settings&section=webhooks&saved=1`);
+}
+
+/** Dialog variant: reports form errors in place instead of navigating away. */
+export async function createWebhookIntegrationInline(
+  serviceId: string,
+  formData: FormData
+): Promise<{ error: WebhookFormError | null }> {
+  return { error: await createWebhookIntegrationRecord(serviceId, formData) };
 }
 
 export async function updateWebhookIntegration(
@@ -144,17 +168,23 @@ export async function updateWebhookIntegration(
     throw error;
   }
 
-  await prisma.webhookIntegration.update({
-    where: { id: integrationId },
-    data: {
-      name: normalizedName,
-      type,
-      url,
-      secret: secret ? await encrypt(secret) : existing.secret || null,
-      channel: channel || null,
-      enabled,
-    },
-  });
+  const encryptedSecret = secret ? await encrypt(secret) : existing.secret || null;
+  try {
+    await prisma.webhookIntegration.update({
+      where: { id: integrationId },
+      data: {
+        name: normalizedName,
+        type,
+        url,
+        secret: encryptedSecret,
+        channel: channel || null,
+        enabled,
+      },
+    });
+  } catch (error) {
+    if (!isPrismaErrorCode(error, 'P2002')) throw error;
+    redirect(`/services/${ownedServiceId}/webhooks/${integrationId}/edit?error=duplicate-webhook`);
+  }
 
   await logAudit({
     action: 'webhook.integration.updated',

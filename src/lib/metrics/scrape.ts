@@ -4,6 +4,8 @@ import { collectIngestionQueueMetrics } from '@/lib/ingestion/metrics';
 import { collectProviderFeedbackMetrics } from '@/lib/provider-feedback-metrics';
 import { getAuthOptions } from '@/lib/auth';
 import { getServerSession } from 'next-auth';
+import { assertAdmin } from '@/lib/rbac';
+import { isSessionActive } from '@/lib/session-registry';
 import { withRequestContext } from '@/lib/logger';
 import { timingSafeEqual } from 'crypto';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
@@ -200,7 +202,11 @@ async function collectMetricsCached(): Promise<MetricsSnapshot> {
       }),
       collectWithTimeout('escalations', DB_COLLECTOR_TIMEOUT_MS, async () => {
         const value = await prisma.incident.aggregate({
-          where: { escalationStatus: 'ESCALATING', nextEscalationAt: { lt: new Date() } },
+          where: {
+            status: 'OPEN',
+            escalationStatus: 'ESCALATING',
+            nextEscalationAt: { lt: new Date() },
+          },
           _count: { id: true },
           _min: { nextEscalationAt: true },
         });
@@ -528,18 +534,26 @@ export function tokensMatch(actual: string | null, expected: string) {
   );
 }
 
-async function getMetrics(req: Request) {
-  // Allow Prometheus scraping via Bearer token OR admin session
-  const authHeader = req.headers.get('authorization');
+/**
+ * Operational reads (/api/metrics, /api/health/deep): the scrape token, or an administrator whose
+ * account and individual session are still live, checked against the database rather than the JWT.
+ */
+export async function authorizeOperationalRead(req: Request): Promise<boolean> {
   const prometheusToken = process.env.PROMETHEUS_SCRAPE_TOKEN;
-
-  if (prometheusToken && tokensMatch(authHeader, prometheusToken)) {
-    // Prometheus scraper — allow through
-  } else {
+  if (prometheusToken && tokensMatch(req.headers.get('authorization'), prometheusToken)) return true;
+  try {
+    const user = await assertAdmin();
     const session = await getServerSession(await getAuthOptions());
-    if (!session?.user || session.user.role !== 'ADMIN') {
-      return new Response('Unauthorized', { status: 401 });
-    }
+    const sessionId = session?.user?.sessionId || session?.sessionId;
+    return Boolean(sessionId) && (await isSessionActive(user.id, sessionId!));
+  } catch {
+    return false;
+  }
+}
+
+async function getMetrics(req: Request) {
+  if (!(await authorizeOperationalRead(req))) {
+    return new Response('Unauthorized', { status: 401 });
   }
 
   // Collect metrics

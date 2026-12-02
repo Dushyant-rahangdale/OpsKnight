@@ -1,5 +1,3 @@
-'use server';
-
 import { NextRequest } from 'next/server';
 import { assertAdmin } from '@/lib/rbac';
 import prisma from '@/lib/prisma';

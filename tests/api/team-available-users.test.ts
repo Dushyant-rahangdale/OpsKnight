@@ -12,6 +12,9 @@ vi.mock('@/lib/prisma', () => ({
   },
 }));
 
+const rateLimit = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: rateLimit }));
+
 vi.mock('@/lib/rbac', () => ({
   assertTeamManager: vi.fn(),
 }));
@@ -29,6 +32,23 @@ describe('team available-user directory search', () => {
     vi.clearAllMocks();
     vi.mocked(assertTeamManager).mockResolvedValue({ id: 'admin-1' } as never);
     vi.mocked(prisma.team.findUnique).mockResolvedValue({ id: 'team-1' } as never);
+    rateLimit.mockResolvedValue({ allowed: true, remaining: 59, resetAt: Date.now(), count: 1 });
+  });
+
+  it('rate-limits directory searches per manager', async () => {
+    rateLimit.mockResolvedValue({
+      allowed: false,
+      remaining: 0,
+      resetAt: Date.now() + 30_000,
+      count: 61,
+    });
+    const response = await GET(
+      new NextRequest('http://localhost/api/teams/team-1/available-users?q=a'),
+      { params: Promise.resolve({ id: 'team-1' }) }
+    );
+    expect(response.status).toBe(429);
+    expect(rateLimit).toHaveBeenCalledWith('api:team-available-users:admin-1', 60, 60_000);
+    expect(prisma.user.findMany).not.toHaveBeenCalled();
   });
 
   it('searches active non-members in the database with a bounded result set', async () => {

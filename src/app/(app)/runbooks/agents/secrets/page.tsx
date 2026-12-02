@@ -76,6 +76,7 @@ export default async function RunbookSecretsPage({
             description: true,
             createdAt: true,
             updatedAt: true,
+            revision: true,
             _count: { select: { grants: true } },
           },
         })
@@ -373,6 +374,7 @@ export default async function RunbookSecretsPage({
                   className="space-y-3"
                   successMessage="Secret rotated"
                 >
+                  <input type="hidden" name="expectedRevision" value={selected.revision} />
                   <Field label="New secret value">
                     <Input
                       name="value"

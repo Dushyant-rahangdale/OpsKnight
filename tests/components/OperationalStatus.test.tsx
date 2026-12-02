@@ -131,4 +131,28 @@ describe('OperationalStatus', () => {
     expect(screen.getByText(/H 3 · M 4 · L 1/i)).toBeInTheDocument();
     expect(screen.getByText('Critical Alert')).toBeInTheDocument();
   });
+  it('keeps scope wording when live counts clear for a scoped user', () => {
+    mockRealtimeMetrics.current = {
+      open: 0,
+      acknowledged: 0,
+      resolved24h: 4,
+      highUrgency: 0,
+      mediumUrgency: 0,
+      lowUrgency: 0,
+      active: 0,
+    };
+
+    render(
+      <OperationalStatus
+        tone="ok"
+        label="Your scope is clear"
+        detail="No active incidents in your operational scope"
+        criticalCount={0}
+        scoped
+      />
+    );
+
+    expect(screen.getByText('Your scope is clear')).toBeInTheDocument();
+    expect(screen.queryByText('Green Corridor')).toBeNull();
+  });
 });

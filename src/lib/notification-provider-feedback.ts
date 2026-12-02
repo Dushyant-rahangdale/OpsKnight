@@ -253,6 +253,16 @@ async function reconcileFeedback(id: string, now = new Date()) {
           where: { id: subscriptionId },
           data: { lastDeliveredAt: event.occurredAt },
         });
+        // Soft bounces count only while consecutive: a later delivery starts the count over.
+        // A delayed receipt older than the last bounce does not.
+        await tx.statusPageSubscription.updateMany({
+          where: {
+            id: subscriptionId,
+            bounceCount: { gt: 0 },
+            OR: [{ lastBounceAt: null }, { lastBounceAt: { lte: event.occurredAt } }],
+          },
+          data: { bounceCount: 0 },
+        });
       } else if (event.type === 'SOFT_BOUNCE') {
         const subscription = await tx.statusPageSubscription.update({
           where: { id: subscriptionId },

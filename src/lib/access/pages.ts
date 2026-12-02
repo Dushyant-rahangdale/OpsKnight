@@ -127,13 +127,13 @@ export const PAGE_ACCESS: readonly PageAccessRule[] = [
   { pattern: '/users/[id]', label: 'User', anyOf: [C.USER_READ_ALL], resource: 'user' },
 
   { pattern: '/reports', label: 'Reports', anyOf: [C.REPORT_READ] },
-  { pattern: '/reports/executive/new', label: 'New dashboard', anyOf: [C.REPORT_MANAGE] },
   {
-    pattern: '/reports/executive/[id]',
-    label: 'Executive dashboard',
+    pattern: '/reports/dashboards/[id]',
+    label: 'Dashboard',
     anyOf: [C.REPORT_READ],
     resource: 'report',
   },
+  { pattern: '/reports/schedules', label: 'Scheduled reports', anyOf: [C.REPORT_READ] },
 
   { pattern: '/runbooks', label: 'Runbooks', anyOf: [C.RUNBOOK_READ_ALL] },
   {
@@ -211,11 +211,19 @@ function splitPath(path: string): string[] {
   return path.split('?')[0].split('#')[0].split('/').filter(Boolean);
 }
 
+/** A malformed escape (`%E0%A4%A`) stays literal instead of throwing URIError. */
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 function patternMatchesPrefix(pattern: string[], path: string[]): boolean {
   if (pattern.length > path.length) return false;
   return pattern.every(
-    (segment, index) =>
-      segment.startsWith('[') || segment === decodeURIComponent(path.at(index) ?? '')
+    (segment, index) => segment.startsWith('[') || segment === decodeSegment(path.at(index) ?? '')
   );
 }
 

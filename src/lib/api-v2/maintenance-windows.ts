@@ -96,7 +96,10 @@ export function projectMaintenanceWindow(
 export function maintenanceWindowReadWhere(
   actor: AuthorizationActor
 ): Prisma.MaintenanceWindowWhereInput {
-  return { services: { some: { service: serviceReadWhere(actor) } } };
+  const service = serviceReadWhere(actor);
+  // Global readers also see rows whose services were all deleted, so they can still end or delete them.
+  if (Object.keys(service).length === 0) return {};
+  return { services: { some: { service } } };
 }
 
 export async function requireReadableMaintenanceWindow(
@@ -215,7 +218,10 @@ export function projectMaintenanceSchedule(
 export function maintenanceScheduleReadWhere(
   actor: AuthorizationActor
 ): Prisma.MaintenanceScheduleWhereInput {
-  return { services: { some: { service: serviceReadWhere(actor) } } };
+  const service = serviceReadWhere(actor);
+  // Global readers also see rows whose services were all deleted, so they can still end or delete them.
+  if (Object.keys(service).length === 0) return {};
+  return { services: { some: { service } } };
 }
 
 export async function requireReadableMaintenanceSchedule(

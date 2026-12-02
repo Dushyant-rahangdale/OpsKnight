@@ -23,13 +23,10 @@ import {
 } from '@/lib/intelligence/memory/settings';
 import { requirePageAccess } from '@/lib/access/server';
 import {
-  AutoInvestigationPolicyEditor,
-  PolicyHistory,
   TelemetryBindingForm,
   TestBindingsButton,
 } from '@/components/settings/AutoInvestigationForms';
-import { POLICY_TEMPLATES } from '@/lib/intelligence/auto-investigation/contract';
-import { getPolicy, listPolicyVersions } from '@/lib/intelligence/auto-investigation/policy';
+import { getPolicy } from '@/lib/intelligence/auto-investigation/policy';
 import { connectionKindLabel, listBindings } from '@/lib/intelligence/auto-investigation/bindings';
 import type { ObservabilityKind } from '@/lib/intelligence/connectors/contract';
 
@@ -57,21 +54,19 @@ export default async function ServiceSquirePage({
     select: { id: true, name: true },
   });
   if (!service) notFound();
-  const [policy, memory, facts, canCurate, autoPolicy, bindings, connections, versions] =
-    await Promise.all([
-      getSquireServicePolicy(service.id),
-      getSquireMemorySettings(),
-      listServiceFacts(actor, service.id),
-      canCurateServiceKnowledge(actor, service.id),
-      getPolicy(`SERVICE:${service.id}`),
-      listBindings({ serviceId: service.id }),
-      prisma.observabilityConnection.findMany({
-        orderBy: { name: 'asc' },
-        take: 50,
-        select: { id: true, name: true, kind: true, enabled: true },
-      }),
-      listPolicyVersions(`SERVICE:${service.id}`),
-    ]);
+  const [policy, memory, facts, canCurate, autoPolicy, bindings, connections] = await Promise.all([
+    getSquireServicePolicy(service.id),
+    getSquireMemorySettings(),
+    listServiceFacts(actor, service.id),
+    canCurateServiceKnowledge(actor, service.id),
+    getPolicy(`SERVICE:${service.id}`),
+    listBindings({ serviceId: service.id }),
+    prisma.observabilityConnection.findMany({
+      orderBy: { name: 'asc' },
+      take: 50,
+      select: { id: true, name: true, kind: true, enabled: true },
+    }),
+  ]);
   const connectionOptions = connections.map(connection => ({
     id: connection.id,
     label: `${connection.name} (${connectionKindLabel(connection.kind as ObservabilityKind)})${connection.enabled ? '' : ' · disabled'}`,
@@ -102,59 +97,33 @@ export default async function ServiceSquirePage({
         <ProactivePolicyForm row={policy} canManage={canManage} />
       </SettingsSection>
 
-      <SettingsSection
-        title="Auto-investigation for this service"
-        description="Rules here win over the team’s and the workspace’s. Leave empty to use those."
-      >
-        {autoPolicy ? null : (
+      {autoPolicy && (
+        <SettingsSection
+          title="Auto-investigation rules for this service"
+          description="This service has its own rules, written as code. They take precedence over the workspace setting."
+        >
           <p className="pt-3 text-sm text-muted-foreground">
-            No service policy: the team and workspace rules apply.
+            {autoPolicy.mode === 'OFF' ? 'Off' : autoPolicy.mode === 'ON' ? 'On' : 'Shadow'} ·{' '}
+            {autoPolicy.definition.rules.length} rule
+            {autoPolicy.definition.rules.length === 1 ? '' : 's'} · revision {autoPolicy.revision}.
+            Manage them through the REST API (settings/auto-investigation/policies) or remove them
+            to follow{' '}
+            <Link href="/settings/intelligence/ai#auto-investigation" className="underline">
+              the workspace setting
+            </Link>
+            .
           </p>
-        )}
-        <AutoInvestigationPolicyEditor
-          scopeKey={`SERVICE:${service.id}`}
-          canManage={canManage}
-          canInherit
-          templates={POLICY_TEMPLATES.map(template => ({
-            id: template.id,
-            label: template.label,
-            description: template.description,
-            json: JSON.stringify(template.definition, null, 2),
-          }))}
-          value={
-            autoPolicy
-              ? {
-                  mode: autoPolicy.mode,
-                  inheritParent: autoPolicy.inheritParent,
-                  definition: JSON.stringify(autoPolicy.definition, null, 2),
-                  revision: autoPolicy.revision,
-                }
-              : null
-          }
-        />
-        {autoPolicy && (
-          <PolicyHistory
-            scopeKey={`SERVICE:${service.id}`}
-            currentRevision={autoPolicy.revision}
-            canManage={canManage}
-            versions={versions.map(version => ({
-              revision: version.revision,
-              mode: version.mode,
-              rules: version.rules,
-              createdAt: version.createdAt.toISOString(),
-            }))}
-          />
-        )}
-      </SettingsSection>
+        </SettingsSection>
+      )}
 
       <SettingsSection
-        title="Telemetry bindings"
-        description="Where this service’s metrics, logs, traces and errors live, so evidence comes from the right place with vetted queries."
+        title="Telemetry name overrides"
+        description="Optional. Squire checks every connection automatically using this service’s name; add an override only where a tool calls it something else."
       >
         {bindings.length === 0 && (
           <p className="pt-3 text-sm text-muted-foreground">
-            No bindings yet. Without one, Squire reads the connection an alert’s source implies,
-            using the service name the alert carries.
+            None needed so far. Squire reads every connected tool for this service’s incidents,
+            using the name in the alert, else “{service.name}”.
           </p>
         )}
         <ul className="divide-y divide-border">
@@ -195,7 +164,7 @@ export default async function ServiceSquirePage({
         </ul>
         {canManage && connectionOptions.length > 0 && (
           <details className="py-3">
-            <summary className="cursor-pointer text-sm font-medium">Add a binding</summary>
+            <summary className="cursor-pointer text-sm font-medium">Add a name override</summary>
             <TelemetryBindingForm
               serviceId={service.id}
               connections={connectionOptions}

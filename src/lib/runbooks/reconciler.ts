@@ -157,31 +157,37 @@ export async function reconcileRunbooks(limit = 100, connection?: Prisma.Transac
       await lockFleetClaim(tx);
       await failRetiredPoolAttempt(tx, attempt.id, now);
     });
-  const expired = await db.runbookStepAttempt.findMany({
-    where: {
-      OR: [
-        { status: 'PENDING', claimDeadlineAt: { lt: now } },
-        { status: { in: ['CLAIMED', 'RUNNING'] }, leaseExpiresAt: { lt: now } },
-      ],
-    },
-    orderBy: { leaseExpiresAt: 'asc' },
-    take: limit,
-    include: {
-      executionStep: {
-        include: {
-          execution: {
-            select: {
-              cancelRequestedAt: true,
-              status: true,
-              deadlineAt: true,
-              targetSelection: true,
-            },
+  // Claim deadlines and expired leases are read separately: in one query ordered by
+  // leaseExpiresAt, PENDING rows (null lease) sort last and a lease backlog starves them.
+  const expiredInclude = {
+    executionStep: {
+      include: {
+        execution: {
+          select: {
+            cancelRequestedAt: true,
+            status: true,
+            deadlineAt: true,
+            targetSelection: true,
           },
         },
       },
-      targetAgentPool: { select: { mode: true } },
     },
-  });
+    targetAgentPool: { select: { mode: true } },
+  } satisfies Prisma.RunbookStepAttemptInclude;
+  const expired = [
+    ...(await db.runbookStepAttempt.findMany({
+      where: { status: 'PENDING', claimDeadlineAt: { lt: now } },
+      orderBy: { claimDeadlineAt: 'asc' },
+      take: limit,
+      include: expiredInclude,
+    })),
+    ...(await db.runbookStepAttempt.findMany({
+      where: { status: { in: ['CLAIMED', 'RUNNING'] }, leaseExpiresAt: { lt: now } },
+      orderBy: { leaseExpiresAt: 'asc' },
+      take: limit,
+      include: expiredInclude,
+    })),
+  ];
   let reclaimed = 0;
   let unknown = 0;
   for (const attempt of expired) {

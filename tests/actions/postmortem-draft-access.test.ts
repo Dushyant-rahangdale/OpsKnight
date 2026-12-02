@@ -77,6 +77,13 @@ describe('generatePostmortemDraft', () => {
     expect(draft.timeline.map(entry => entry.description)).toContain('Secret internal event');
   });
 
+  it('bounds the copied events and falls back to UTC for an unknown time zone', async () => {
+    mocks.incidentCount.mockResolvedValue(1);
+
+    await expect(generatePostmortemDraft('inc-1', 'Not/AZone')).resolves.toBeDefined();
+    expect(mocks.incidentFindUnique.mock.calls[0][0].include.events).toMatchObject({ take: 100 });
+  });
+
   it('still requires responder access before looking at the incident', async () => {
     mocks.assertResponderOrAbove.mockRejectedValue(new Error('Unauthorized'));
 

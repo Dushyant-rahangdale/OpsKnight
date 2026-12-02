@@ -164,4 +164,19 @@ describe('notification operations authorization', () => {
     expect(response.status).toBe(200);
     expect(requeueCentralNotification).toHaveBeenCalledWith('notif_eo_op12345');
   });
+
+  it('accepts legacy plain cuid notification IDs and still rejects junk', async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(admin as never);
+    vi.mocked(requeueCentralNotification).mockResolvedValue(true);
+    const retry = (id: string) =>
+      POST(
+        new NextRequest(`https://example.com/api/admin/notifications/operations/${id}/retry`, {
+          method: 'POST',
+          headers: { origin: 'https://example.com' },
+        }),
+        { params: Promise.resolve({ id }) }
+      );
+    expect((await retry('clx9a8b7c6d5e4f3g2h1i0jkl')).status).toBe(200);
+    expect((await retry('../etc')).status).toBe(400);
+  });
 });
