@@ -30,11 +30,8 @@ export interface KnowledgeSearchItem {
   source: { kind: KnowledgeCitationKind; id: string; href: string };
   updatedAt: string;
   score: number;
-  /**
-   * Set when other visible candidates carry the same text (a recurring note): how many copies were seen,
-   * this one included. A lower bound, since only the candidate window is counted.
-   */
-  seenAtLeast?: number;
+  /** Set when another visible candidate carries the same text: a recurring note. */
+  recurring?: true;
 }
 
 export interface KnowledgeSearchResult {
@@ -170,15 +167,16 @@ export async function searchKnowledgeForActor(
       SELECT id, kind, "sourceId", "serviceId", "incidentId", "runbookId", title, text, "contentHash",
         "sourceUpdatedAt", "embeddingModel", rank
       FROM (
-        SELECT c.id, c."sourceKind"::text AS kind, c."sourceId", c."serviceId", c."incidentId", c."runbookId",
-          c.title, c.text, c."contentHash", c."sourceUpdatedAt", c."embeddingModel",
-          ts_rank_cd(c."searchVector", q)::float8 AS rank,
-          row_number() OVER (
-            PARTITION BY c."contentHash"
-            ORDER BY ts_rank_cd(c."searchVector", q) DESC, c."sourceUpdatedAt" DESC, c.id
-          ) AS copy
-        FROM "KnowledgeChunk" c, to_tsquery('simple', ${tsquery}) q
-        WHERE c."searchVector" @@ q AND c."sourceKind"::text = ANY(${kinds}::text[]) ${service} ${scope}
+        SELECT scored.*, row_number() OVER (
+          PARTITION BY "contentHash" ORDER BY rank DESC, "sourceUpdatedAt" DESC, id
+        ) AS copy
+        FROM (
+          SELECT c.id, c."sourceKind"::text AS kind, c."sourceId", c."serviceId", c."incidentId", c."runbookId",
+            c.title, c.text, c."contentHash", c."sourceUpdatedAt", c."embeddingModel",
+            ts_rank_cd(c."searchVector", q)::float8 AS rank
+          FROM "KnowledgeChunk" c, to_tsquery('simple', ${tsquery}) q
+          WHERE c."searchVector" @@ q AND c."sourceKind"::text = ANY(${kinds}::text[]) ${service} ${scope}
+        ) scored
       ) ranked
       WHERE copy <= ${KNOWLEDGE_LIMITS.candidatesPerText}
       ORDER BY rank DESC, "sourceUpdatedAt" DESC, id
@@ -191,14 +189,16 @@ export async function searchKnowledgeForActor(
         SELECT id, kind, "sourceId", "serviceId", "incidentId", "runbookId", title, text, "contentHash",
           "sourceUpdatedAt", "embeddingModel", similarity
         FROM (
-          SELECT c.id, c."sourceKind"::text AS kind, c."sourceId", c."serviceId", c."incidentId", c."runbookId",
-            c.title, c.text, c."contentHash", c."sourceUpdatedAt", c."embeddingModel",
-            word_similarity(${query}, c.text)::float8 AS similarity,
-            row_number() OVER (
-              PARTITION BY c."contentHash" ORDER BY word_similarity(${query}, c.text) DESC, c.id
-            ) AS copy
-          FROM "KnowledgeChunk" c
-          WHERE ${query} <% c.text AND c."sourceKind"::text = ANY(${kinds}::text[]) ${service} ${scope}
+          SELECT scored.*, row_number() OVER (
+            PARTITION BY "contentHash" ORDER BY similarity DESC, id
+          ) AS copy
+          FROM (
+            SELECT c.id, c."sourceKind"::text AS kind, c."sourceId", c."serviceId", c."incidentId", c."runbookId",
+              c.title, c.text, c."contentHash", c."sourceUpdatedAt", c."embeddingModel",
+              word_similarity(${query}, c.text)::float8 AS similarity
+            FROM "KnowledgeChunk" c
+            WHERE ${query} <% c.text AND c."sourceKind"::text = ANY(${kinds}::text[]) ${service} ${scope}
+          ) scored
         ) ranked
         WHERE copy <= ${KNOWLEDGE_LIMITS.candidatesPerText}
         ORDER BY similarity DESC, id
@@ -321,9 +321,7 @@ export async function searchKnowledgeForActor(
       source: sourceOf(candidate)!,
       updatedAt: candidate.sourceUpdatedAt.toISOString(),
       score: Math.round(score * 100) / 100,
-      ...(copies.get(candidate.contentHash)! > 1
-        ? { seenAtLeast: copies.get(candidate.contentHash) }
-        : {}),
+      ...(copies.get(candidate.contentHash)! > 1 ? { recurring: true as const } : {}),
     })),
   };
 }

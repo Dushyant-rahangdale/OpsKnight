@@ -489,8 +489,7 @@ describe('knowledge search', () => {
     expect(result.items.map(item => item.source.id)).toContain(postmortem.incidentId);
     const notes = result.items.filter(item => item.kind === 'RESOLUTION_NOTE');
     expect(notes).toHaveLength(1);
-    // Counted within the candidate window only: a lower bound.
-    expect(notes[0].seenAtLeast).toBeGreaterThanOrEqual(KNOWLEDGE_LIMITS.candidatesPerText);
+    expect(notes[0].recurring).toBe(true);
     expect(new Set(result.items.map(item => item.text)).size).toBe(result.items.length);
   });
 
@@ -509,8 +508,8 @@ describe('knowledge search', () => {
       personal: true,
     });
     expect(mine.items.map(item => item.source.id)).toEqual([visible.id]);
-    // Only visible copies are counted.
-    expect(mine.items[0].seenAtLeast).toBeUndefined();
+    // Only visible copies count: one visible copy is not recurring.
+    expect(mine.items[0].recurring).toBeUndefined();
     expect(JSON.stringify(mine)).not.toContain(hidden.id);
 
     const everything = await searchKnowledgeForActor(await actorOf(admin.id), {
@@ -518,7 +517,7 @@ describe('knowledge search', () => {
       personal: true,
     });
     expect(everything.items).toHaveLength(1);
-    expect(everything.items[0]).toMatchObject({ seenAtLeast: 2 });
+    expect(everything.items[0]).toMatchObject({ recurring: true });
     expect(everything.items[0].source.id).toBe(hidden.id);
   });
 
