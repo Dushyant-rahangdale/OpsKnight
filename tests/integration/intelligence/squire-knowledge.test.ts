@@ -30,6 +30,7 @@ import {
   resetSquireMemorySchedule,
   scheduleSquireMemoryWork,
 } from '@/lib/intelligence/memory/handlers';
+import { KNOWLEDGE_LIMITS } from '@/lib/intelligence/memory/contract';
 import { searchKnowledgeForActor } from '@/lib/intelligence/memory/search';
 import { updateSquireMemorySettings } from '@/lib/intelligence/memory/settings';
 import { embedPendingChunks, syncKnowledgePass } from '@/lib/intelligence/memory/sync';
@@ -428,6 +429,97 @@ describe('knowledge search', () => {
       personal: true,
     });
     expect(typo.items.map(item => item.source.id)).toContain(w.incidentA.id);
+  });
+
+  /** A resolved incident whose resolution note has the same title and text as every other copy. */
+  async function recurringResolution(
+    serviceId: string,
+    teamId: string,
+    resolvedAt: Date,
+    overrides: { visibility?: 'PRIVATE' } = {}
+  ) {
+    const incident = await createTestIncident('Checkout 503s after deploy', serviceId, {
+      teamId,
+      status: 'RESOLVED',
+      createdAt: new Date(resolvedAt.getTime() - HOUR),
+      resolvedAt,
+      ...overrides,
+    });
+    await db.incidentEvent.create({
+      data: {
+        incidentId: incident.id,
+        type: 'AUTO_RESOLVED',
+        message: 'Checkout deploy rolled back; checkout 503s stopped',
+        createdAt: resolvedAt,
+      },
+    });
+    return incident;
+  }
+
+  async function syncAll() {
+    for (let pass = 0; pass < 10; pass += 1)
+      if (!(await syncKnowledgePass(await budget(), later())).more) return;
+  }
+
+  it('returns a recurring note once, so copies do not crowd out other knowledge', async () => {
+    const { admin } = await setup();
+    const w = await world();
+    // More identical copies than the candidate window, all ranking above the postmortem.
+    const copies = KNOWLEDGE_LIMITS.candidateLimit + 10;
+    for (let index = 0; index < copies; index += 1)
+      await recurringResolution(w.serviceA.id, w.teamA.id, past(2 * HOUR - index * 1_000));
+    const postmortem = await db.postmortem.create({
+      data: {
+        incidentId: w.incidentA.id,
+        title: 'Payments outage review',
+        summary:
+          'A checkout deploy exhausted the connection pool; we rolled back and resized the pool.',
+        updatedAt: past(HOUR),
+      },
+    });
+    await syncAll();
+    expect(await db.knowledgeChunk.count({ where: { sourceKind: 'RESOLUTION_NOTE' } })).toBe(
+      copies
+    );
+
+    const result = await searchKnowledgeForActor(await actorOf(admin.id), {
+      query: 'checkout deploy rolled back',
+      personal: true,
+    });
+    expect(result.items.map(item => item.source.id)).toContain(postmortem.incidentId);
+    const notes = result.items.filter(item => item.kind === 'RESOLUTION_NOTE');
+    expect(notes).toHaveLength(1);
+    // Counted within the candidate window only: a lower bound.
+    expect(notes[0].seenAtLeast).toBeGreaterThanOrEqual(KNOWLEDGE_LIMITS.candidatesPerText);
+    expect(new Set(result.items.map(item => item.text)).size).toBe(result.items.length);
+  });
+
+  it('keeps a recurring note the reader can see when a newer copy is hidden from them', async () => {
+    const { admin } = await setup();
+    const w = await world();
+    const visible = await recurringResolution(w.serviceA.id, w.teamA.id, past(3 * HOUR));
+    // Same team (so it passes the coarse pre-filter) but private and not theirs: ranks first, then hidden.
+    const hidden = await recurringResolution(w.serviceA.id, w.teamA.id, past(2 * HOUR), {
+      visibility: 'PRIVATE',
+    });
+    await syncAll();
+
+    const mine = await searchKnowledgeForActor(await actorOf(w.memberA.id), {
+      query: 'checkout deploy rolled back',
+      personal: true,
+    });
+    expect(mine.items.map(item => item.source.id)).toEqual([visible.id]);
+    // Only visible copies are counted.
+    expect(mine.items[0].seenAtLeast).toBeUndefined();
+    expect(JSON.stringify(mine)).not.toContain(hidden.id);
+
+    const everything = await searchKnowledgeForActor(await actorOf(admin.id), {
+      query: 'checkout deploy rolled back',
+      personal: true,
+    });
+    expect(everything.items).toHaveLength(1);
+    expect(everything.items[0]).toMatchObject({ seenAtLeast: 2 });
+    expect(everything.items[0].source.id).toBe(hidden.id);
   });
 
   it('re-ranks semantically only when embeddings are configured, and reports off when switched off', async () => {

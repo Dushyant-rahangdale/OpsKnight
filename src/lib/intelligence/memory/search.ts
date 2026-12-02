@@ -30,6 +30,11 @@ export interface KnowledgeSearchItem {
   source: { kind: KnowledgeCitationKind; id: string; href: string };
   updatedAt: string;
   score: number;
+  /**
+   * Set when other visible candidates carry the same text (a recurring note): how many copies were seen,
+   * this one included. A lower bound, since only the candidate window is counted.
+   */
+  seenAtLeast?: number;
 }
 
 export interface KnowledgeSearchResult {
@@ -47,6 +52,7 @@ interface Candidate {
   runbookId: string | null;
   title: string;
   text: string;
+  contentHash: string;
   sourceUpdatedAt: Date;
   embeddingModel: string | null;
   lexical: number;
@@ -159,25 +165,43 @@ export async function searchKnowledgeForActor(
   let semantic: Array<{ id: string; cosine: number }> | null = null;
 
   const candidates = await withDbBudget({ maxDbMs: 1_500 }, async tx => {
+    // At most `candidatesPerText` copies of one text, so a recurring note cannot fill the window.
     const lexical = await tx.$queryRaw<Array<Omit<Candidate, 'lexical'> & { rank: number }>>`
-      SELECT c.id, c."sourceKind"::text AS kind, c."sourceId", c."serviceId", c."incidentId", c."runbookId",
-        c.title, c.text, c."sourceUpdatedAt", c."embeddingModel",
-        ts_rank_cd(c."searchVector", q)::float8 AS rank
-      FROM "KnowledgeChunk" c, to_tsquery('simple', ${tsquery}) q
-      WHERE c."searchVector" @@ q AND c."sourceKind"::text = ANY(${kinds}::text[]) ${service} ${scope}
-      ORDER BY rank DESC, c."sourceUpdatedAt" DESC, c.id
+      SELECT id, kind, "sourceId", "serviceId", "incidentId", "runbookId", title, text, "contentHash",
+        "sourceUpdatedAt", "embeddingModel", rank
+      FROM (
+        SELECT c.id, c."sourceKind"::text AS kind, c."sourceId", c."serviceId", c."incidentId", c."runbookId",
+          c.title, c.text, c."contentHash", c."sourceUpdatedAt", c."embeddingModel",
+          ts_rank_cd(c."searchVector", q)::float8 AS rank,
+          row_number() OVER (
+            PARTITION BY c."contentHash"
+            ORDER BY ts_rank_cd(c."searchVector", q) DESC, c."sourceUpdatedAt" DESC, c.id
+          ) AS copy
+        FROM "KnowledgeChunk" c, to_tsquery('simple', ${tsquery}) q
+        WHERE c."searchVector" @@ q AND c."sourceKind"::text = ANY(${kinds}::text[]) ${service} ${scope}
+      ) ranked
+      WHERE copy <= ${KNOWLEDGE_LIMITS.candidatesPerText}
+      ORDER BY rank DESC, "sourceUpdatedAt" DESC, id
       LIMIT ${KNOWLEDGE_LIMITS.candidateLimit}`;
     const top = Math.max(...lexical.map(row => row.rank), 0) || 1;
     const rows: Candidate[] = lexical.map(({ rank, ...row }) => ({ ...row, lexical: rank / top }));
     if (rows.length < limit && (await hasTrigram(tx))) {
       // Typos and partial words: nearest chunks by word similarity, through the trigram index.
       const fuzzy = await tx.$queryRaw<Array<Omit<Candidate, 'lexical'> & { similarity: number }>>`
-        SELECT c.id, c."sourceKind"::text AS kind, c."sourceId", c."serviceId", c."incidentId", c."runbookId",
-          c.title, c.text, c."sourceUpdatedAt", c."embeddingModel",
-          word_similarity(${query}, c.text)::float8 AS similarity
-        FROM "KnowledgeChunk" c
-        WHERE ${query} <% c.text AND c."sourceKind"::text = ANY(${kinds}::text[]) ${service} ${scope}
-        ORDER BY similarity DESC, c.id
+        SELECT id, kind, "sourceId", "serviceId", "incidentId", "runbookId", title, text, "contentHash",
+          "sourceUpdatedAt", "embeddingModel", similarity
+        FROM (
+          SELECT c.id, c."sourceKind"::text AS kind, c."sourceId", c."serviceId", c."incidentId", c."runbookId",
+            c.title, c.text, c."contentHash", c."sourceUpdatedAt", c."embeddingModel",
+            word_similarity(${query}, c.text)::float8 AS similarity,
+            row_number() OVER (
+              PARTITION BY c."contentHash" ORDER BY word_similarity(${query}, c.text) DESC, c.id
+            ) AS copy
+          FROM "KnowledgeChunk" c
+          WHERE ${query} <% c.text AND c."sourceKind"::text = ANY(${kinds}::text[]) ${service} ${scope}
+        ) ranked
+        WHERE copy <= ${KNOWLEDGE_LIMITS.candidatesPerText}
+        ORDER BY similarity DESC, id
         LIMIT ${KNOWLEDGE_LIMITS.candidateLimit}`;
       const seen = new Set(rows.map(row => row.id));
       for (const { similarity, ...row } of fuzzy)
@@ -195,7 +219,7 @@ export async function searchKnowledgeForActor(
       tx =>
         tx.$queryRaw<Array<Omit<Candidate, 'lexical'> & { cosine: number }>>`
         SELECT c.id, c."sourceKind"::text AS kind, c."sourceId", c."serviceId", c."incidentId", c."runbookId",
-          c.title, c.text, c."sourceUpdatedAt", c."embeddingModel",
+          c.title, c.text, c."contentHash", c."sourceUpdatedAt", c."embeddingModel",
           (1 - (c.embedding::vector(${size}) <=> ${literal}::vector(${size})))::float8 AS cosine
         FROM "KnowledgeChunk" c
         WHERE c."embeddingModel" = ${vectorSearch.model}
@@ -275,12 +299,21 @@ export async function searchKnowledgeForActor(
     }))
     .sort(
       (a, b) => b.score - a.score || +b.candidate.sourceUpdatedAt - +a.candidate.sourceUpdatedAt
+    );
+  // One result per identical text (a recurring note), after visibility so a hidden copy never hides the group.
+  const copies = new Map<string, number>();
+  for (const { candidate } of ranked)
+    copies.set(candidate.contentHash, (copies.get(candidate.contentHash) ?? 0) + 1);
+  const shown = new Set<string>();
+  const best = ranked
+    .filter(
+      ({ candidate }) => !shown.has(candidate.contentHash) && shown.add(candidate.contentHash)
     )
     .slice(0, limit);
 
   return {
     coverage: fused ? 'SEMANTIC' : 'LEXICAL',
-    items: ranked.map(({ candidate, score }) => ({
+    items: best.map(({ candidate, score }) => ({
       chunkId: candidate.id,
       kind: candidate.kind,
       title: redactSecrets(candidate.title).slice(0, KNOWLEDGE_LIMITS.titleChars),
@@ -288,6 +321,9 @@ export async function searchKnowledgeForActor(
       source: sourceOf(candidate)!,
       updatedAt: candidate.sourceUpdatedAt.toISOString(),
       score: Math.round(score * 100) / 100,
+      ...(copies.get(candidate.contentHash)! > 1
+        ? { seenAtLeast: copies.get(candidate.contentHash) }
+        : {}),
     })),
   };
 }

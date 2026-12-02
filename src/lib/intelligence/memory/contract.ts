@@ -53,6 +53,11 @@ export const KNOWLEDGE_LIMITS = {
   settleMs: 30_000,
   /** Lexical candidates fetched before visibility filtering and the optional semantic re-rank. */
   candidateLimit: 60,
+  /**
+   * Lexical candidates kept per identical text (`contentHash`), so copies of one recurring note do not fill the
+   * candidate window. More than one, in case the first copy belongs to a source the reader cannot see.
+   */
+  candidatesPerText: 2,
   /** Results returned to the model. */
   resultLimit: 8,
   /** Characters of one result shown to the model. */
