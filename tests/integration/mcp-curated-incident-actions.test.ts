@@ -266,8 +266,26 @@ describe('incident_escalate', () => {
     expect(data(read)).toHaveProperty('sla');
   });
 
-  it('withdraws acknowledgement and pages the next responder', async () => {
-    const id = await incident('ACKNOWLEDGED');
+  it('after a responder was paged and acknowledged, withdraws the ack and pages the next step', async () => {
+    const id = await incident('OPEN');
+    // Step 0 pages the first responder.
+    const first = await call(admin.bearer, 'incident_escalate', {
+      path: { id },
+      idempotencyKey: key(),
+    });
+    expect(first.isError, JSON.stringify(first)).not.toBe(true);
+    expect(data(first)).toMatchObject({ escalated: true, paged: { stepIndex: 0 } });
+    // The responder acknowledges over MCP.
+    const ack = await call(admin.bearer, 'incident_acknowledge', {
+      path: { id },
+      body: {},
+      idempotencyKey: key(),
+    });
+    expect(ack.isError, JSON.stringify(ack)).not.toBe(true);
+    const acknowledged = await db.incident.findUniqueOrThrow({ where: { id } });
+    expect(acknowledged.status).toBe('ACKNOWLEDGED');
+    expect(acknowledged.acknowledgedAt).not.toBeNull();
+    // Escalating again hands the incident to the next policy step, not step 0 again.
     const result = await call(admin.bearer, 'incident_escalate', {
       path: { id },
       idempotencyKey: key(),
@@ -277,9 +295,11 @@ describe('incident_escalate', () => {
       requested: true,
       escalated: true,
       unacknowledged: true,
-      paged: { targetType: 'USER', targetName: 'Second responder', targetCount: 1 },
+      paged: { stepIndex: 1, targetType: 'USER', targetName: admin.user.name, targetCount: 1 },
     });
-    expect(await statusOf(id)).toBe('OPEN');
+    const reopened = await db.incident.findUniqueOrThrow({ where: { id } });
+    expect(reopened.status).toBe('OPEN');
+    expect(reopened.acknowledgedAt).toBeNull();
   });
 
   it('leaves a snoozed incident alone', async () => {

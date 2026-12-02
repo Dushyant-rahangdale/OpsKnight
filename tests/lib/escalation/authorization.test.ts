@@ -36,6 +36,7 @@ vi.mock('@/lib/prisma', () => ({
     incident: { findUnique: vi.fn() },
     incidentRoleAssignment: { findMany: vi.fn().mockResolvedValue([]) },
     incidentEvent: { create: vi.fn() },
+    escalationStepAttempt: { findFirst: vi.fn() },
     backgroundJob: { create: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn(), delete: vi.fn() },
   },
 }));
@@ -377,12 +378,13 @@ describe('requestIncidentEscalation', () => {
     it('withdraws an acknowledgement, then fires the pending level at the new generation', async () => {
       vi.mocked(prisma.incident.findUnique)
         .mockResolvedValueOnce(incidentResource() as never)
+        // Acknowledging clears the cursor; the run's step attempts say level 1 (index 0) was paged.
         .mockResolvedValueOnce({
           status: 'ACKNOWLEDGED',
           escalationGeneration: 3,
-          currentEscalationStep: 1,
+          currentEscalationStep: null,
         } as never)
-        .mockResolvedValueOnce({ serviceId: 'svc', currentEscalationStep: 1 } as never)
+        .mockResolvedValueOnce({ serviceId: 'svc' } as never)
         .mockResolvedValueOnce({
           status: 'OPEN',
           escalationGeneration: 4,
@@ -390,17 +392,28 @@ describe('requestIncidentEscalation', () => {
         } as never);
       mocks.resolveIncidentResponderRouting.mockResolvedValue({
         type: 'DEFAULT_POLICY',
-        policy: { steps: [{}, {}, {}] },
+        policy: { id: 'pol-1', revision: 4, steps: [{}, {}, {}] },
       });
+      vi.mocked(prisma.escalationStepAttempt.findFirst).mockResolvedValueOnce({
+        stepIndex: 0,
+        policyId: 'pol-1',
+        policyRevision: 4,
+      } as never);
       mocks.executeIncidentLifecycleCommand.mockResolvedValue({ changed: true });
 
       const result = await requestIncidentEscalation(request);
 
+      expect(prisma.escalationStepAttempt.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { incidentId: 'inc-1', generation: 3, outcome: { not: 'SCHEDULED' } },
+        })
+      );
       expect(mocks.executeIncidentLifecycleCommand).toHaveBeenCalledWith(
         expect.objectContaining({
           command: 'UNACKNOWLEDGE',
           expectedStatus: 'ACKNOWLEDGED',
           source: 'CHATOPS',
+          resume: { step: 1, generation: 3, policyId: 'pol-1', policyRevision: 4 },
         })
       );
       expect(mocks.executeEscalation).toHaveBeenCalledWith('inc-1', 1, {
@@ -411,11 +424,51 @@ describe('requestIncidentEscalation', () => {
       expect(mocks.emitAuditEvent).toHaveBeenCalledTimes(1);
     });
 
+    it('restarts at level 1 when the policy changed since the last page', async () => {
+      vi.mocked(prisma.incident.findUnique)
+        .mockResolvedValueOnce(incidentResource() as never)
+        .mockResolvedValueOnce({ status: 'ACKNOWLEDGED', currentEscalationStep: null } as never)
+        .mockResolvedValueOnce({ serviceId: 'svc' } as never)
+        .mockResolvedValueOnce({
+          status: 'OPEN',
+          escalationGeneration: 1,
+          currentEscalationStep: 0,
+        } as never);
+      // Level 1 was deleted after it paged: index 0 now names the old level 2.
+      mocks.resolveIncidentResponderRouting.mockResolvedValue({
+        type: 'DEFAULT_POLICY',
+        policy: { id: 'pol-1', revision: 5, steps: [{}] },
+      });
+      vi.mocked(prisma.escalationStepAttempt.findFirst).mockResolvedValueOnce({
+        stepIndex: 0,
+        policyId: 'pol-1',
+        policyRevision: 4,
+      } as never);
+      mocks.executeIncidentLifecycleCommand.mockResolvedValue({ changed: true });
+
+      const result = await requestIncidentEscalation(request);
+
+      expect(mocks.executeIncidentLifecycleCommand).toHaveBeenCalledWith(
+        expect.objectContaining({
+          command: 'UNACKNOWLEDGE',
+          resume: { step: 0, generation: 0, policyId: 'pol-1', policyRevision: 5 },
+        })
+      );
+      expect(mocks.executeEscalation).toHaveBeenCalledWith('inc-1', 0, {
+        generation: 1,
+        immediate: true,
+      });
+      expect(result).toMatchObject({ requested: true, unacknowledged: true });
+    });
+
     it('keeps the acknowledgement when the policy has no level left', async () => {
       vi.mocked(prisma.incident.findUnique)
         .mockResolvedValueOnce(incidentResource() as never)
-        .mockResolvedValueOnce({ status: 'ACKNOWLEDGED', currentEscalationStep: 2 } as never)
-        .mockResolvedValueOnce({ serviceId: 'svc', currentEscalationStep: 2 } as never);
+        .mockResolvedValueOnce({ status: 'ACKNOWLEDGED', currentEscalationStep: null } as never)
+        .mockResolvedValueOnce({ serviceId: 'svc' } as never);
+      vi.mocked(prisma.escalationStepAttempt.findFirst).mockResolvedValueOnce({
+        stepIndex: 1,
+      } as never);
       mocks.resolveIncidentResponderRouting.mockResolvedValue({
         type: 'DEFAULT_POLICY',
         policy: { steps: [{}, {}] },

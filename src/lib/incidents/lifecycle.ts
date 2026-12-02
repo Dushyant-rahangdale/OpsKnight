@@ -59,6 +59,12 @@ export interface IncidentLifecycleInput {
   /** REOPEN: appended to the default timeline text, which keeps naming the actor. */
   reason?: string;
   /**
+   * UNACKNOWLEDGE: the policy level to resume at, valid only against the escalation generation and
+   * policy revision it was computed from. Acknowledging clears the step cursor (a DB trigger), so without it the run
+   * restarts at level 1; escalate-from-ack passes the next level.
+   */
+  resume?: { step: number; generation: number; policyId: string; policyRevision: number };
+  /**
    * The page this acknowledgement arrived through, when the transport can name it (voice key press, push
    * action). Stamped on that one notification inside the acknowledgement transaction; `userId` keeps a
    * caller from marking somebody else's page.
@@ -94,6 +100,8 @@ export type IncidentLifecycleSnapshot = {
   escalationGeneration: number;
   service: {
     policy: {
+      id?: string;
+      revision?: number;
       steps: Array<{ delayMinutes: number }>;
     } | null;
   };
@@ -351,6 +359,20 @@ function resumeStepIndex(incident: IncidentLifecycleSnapshot): number {
   return stepIndex >= (incident.service.policy?.steps.length ?? 0) ? 0 : stepIndex;
 }
 
+/**
+ * The caller's resume level, unless the run moved on (another unack/ack cycle) or the policy was
+ * edited or switched since it was computed.
+ */
+function validResumeStep(
+  incident: IncidentLifecycleSnapshot,
+  resume: IncidentLifecycleInput['resume']
+): number | undefined {
+  const policy = incident.service.policy;
+  if (!resume || !policy || incident.escalationGeneration !== resume.generation) return undefined;
+  const same = policy.id === resume.policyId && (policy.revision ?? 0) === resume.policyRevision;
+  return same && resume.step < policy.steps.length ? resume.step : undefined;
+}
+
 function atDelay(now: Date, delayMinutes: number): Date {
   return new Date(now.getTime() + delayMinutes * 60_000);
 }
@@ -551,7 +573,7 @@ export function updateDataForCommand(
     }
 
     case 'UNACKNOWLEDGE': {
-      const stepIndex = resumeStepIndex(incident);
+      const stepIndex = validResumeStep(incident, input.resume) ?? resumeStepIndex(incident);
       if (stepIndex !== (incident.currentEscalationStep ?? 0))
         data.currentEscalationStep = stepIndex;
       data.acknowledgedAt = null;
@@ -638,6 +660,8 @@ async function loadSnapshot(
         select: {
           policy: {
             select: {
+              id: true,
+              revision: true,
               steps: {
                 orderBy: { stepOrder: 'asc' },
                 select: { delayMinutes: true },

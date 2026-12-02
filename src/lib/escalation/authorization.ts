@@ -327,8 +327,9 @@ export async function requestIncidentEscalation(input: {
   // has no level left, the acknowledgement stays: there is nothing to hand the incident to.
   let unacknowledged = false;
   if (incident.status === 'ACKNOWLEDGED') {
-    const exhausted = await nextLevelUnavailable(input.incidentId);
-    if (exhausted) return { requested: true, target, execution: exhausted };
+    const next = await nextLevelAfterAck(input.incidentId, incident.escalationGeneration ?? 0);
+    if ('exhausted' in next) return { requested: true, target, execution: next.exhausted };
+    const { resume } = next;
     const actorLabel = input.actor.name?.trim() || 'a responder';
     const { executeIncidentLifecycleCommand } = await import('@/lib/incidents/lifecycle');
     const result = await executeIncidentLifecycleCommand({
@@ -337,6 +338,7 @@ export async function requestIncidentEscalation(input: {
       source: lifecycleSourceFor(input.source),
       actor: { id: input.actor.userId, name: actorLabel },
       expectedStatus: 'ACKNOWLEDGED',
+      resume,
       eventMessage: `Acknowledgement withdrawn by ${actorLabel} to escalate to the next level`,
     });
     unacknowledged = result.changed;
@@ -381,27 +383,75 @@ function lifecycleSourceFor(source: ManualEscalationSource) {
   return source === 'SLACK' || source === 'MICROSOFT_TEAMS' ? ('CHATOPS' as const) : source;
 }
 
-/** The "nothing to escalate to" result for an acknowledged incident, or null when a level is pending. */
-async function nextLevelUnavailable(incidentId: string): Promise<EscalationExecutionResult | null> {
+/**
+ * The level an acknowledged incident escalates to: the one after the last level this run paged, or
+ * the "nothing to escalate to" result. Acknowledging clears the step cursor (a DB trigger), so the
+ * run's step attempts are the record of how far it got; none means level 1.
+ */
+async function nextLevelAfterAck(
+  incidentId: string,
+  generation: number
+): Promise<
+  | { resume: { step: number; generation: number; policyId: string; policyRevision: number } }
+  | { exhausted: EscalationExecutionResult }
+> {
   const row = await prisma.incident.findUnique({
     where: { id: incidentId },
-    select: { serviceId: true, currentEscalationStep: true },
+    select: { serviceId: true },
   });
-  if (!row) return { outcome: 'NO_INCIDENT', escalated: false, reason: 'Incident not found' };
+  if (!row)
+    return {
+      exhausted: { outcome: 'NO_INCIDENT', escalated: false, reason: 'Incident not found' },
+    };
   const { resolveIncidentResponderRouting } = await import('./routing');
   const routing = await resolveIncidentResponderRouting(incidentId, row.serviceId);
   if (routing.type === 'NO_ESCALATION')
     return {
-      outcome: 'RESPONDER_ROUTE_NONE',
-      escalated: false,
-      reason: 'Automation intentionally disables responder paging',
+      exhausted: {
+        outcome: 'RESPONDER_ROUTE_NONE',
+        escalated: false,
+        reason: 'Automation intentionally disables responder paging',
+      },
     };
-  const steps = routing.policy?.steps.length ?? 0;
-  if (steps === 0)
-    return { outcome: 'NO_POLICY', escalated: false, reason: 'No escalation policy configured' };
-  if ((row.currentEscalationStep ?? 0) >= steps)
-    return { outcome: 'COMPLETED', escalated: false, reason: 'All escalation steps exhausted' };
-  return null;
+  const policy = routing.policy;
+  const steps = policy?.steps.length ?? 0;
+  if (!policy || steps === 0)
+    return {
+      exhausted: {
+        outcome: 'NO_POLICY',
+        escalated: false,
+        reason: 'No escalation policy configured',
+      },
+    };
+  const last = await prisma.escalationStepAttempt.findFirst({
+    where: { incidentId, generation, outcome: { not: 'SCHEDULED' } },
+    orderBy: { stepIndex: 'desc' },
+    select: { stepIndex: true, policyId: true, policyRevision: true },
+  });
+  // A step index means nothing once the policy was edited or switched (the cursor remapper skips
+  // acknowledged incidents, whose cursor is cleared), so then restart at level 1: re-paging a level
+  // beats skipping one. Synthetic policies are revision 0, stored as null.
+  const samePolicy =
+    last?.policyId === policy.id && (last.policyRevision ?? 0) === (policy.revision ?? 0);
+  const resumeStep = last && samePolicy ? last.stepIndex + 1 : 0;
+  if (resumeStep >= steps)
+    return {
+      exhausted: {
+        outcome: 'COMPLETED',
+        escalated: false,
+        reason: 'All escalation steps exhausted',
+      },
+    };
+  // The lifecycle command re-checks generation and revision in its transaction: an edit landing in between
+  // must not apply this index to the new step order.
+  return {
+    resume: {
+      step: resumeStep,
+      generation,
+      policyId: policy.id,
+      policyRevision: policy.revision ?? 0,
+    },
+  };
 }
 
 async function saveManualEscalationResult(
