@@ -30,7 +30,15 @@ export async function getCriticalBacklogLagMs(client: typeof prisma = prisma): P
              AND (older."payload"->>'lane' = "BackgroundJob"."payload"->>'lane'
                OR ("BackgroundJob"."payload"->>'lane' <> 'PERSONAL_NOTIFICATION'
                  AND older."payload"->>'lane' = 'ORDINARY_DISPATCH'))
-             AND older."createdAt" < "BackgroundJob"."createdAt")
+             AND older."id" <> "BackgroundJob"."id"
+             AND (
+               (older."payload"->>'eventOrderAt')::timestamptz < ("BackgroundJob"."payload"->>'eventOrderAt')::timestamptz
+               OR ((older."payload"->>'eventOrderAt')::timestamptz = ("BackgroundJob"."payload"->>'eventOrderAt')::timestamptz
+                 AND (older."createdAt" < "BackgroundJob"."createdAt"
+                   OR (older."createdAt" = "BackgroundJob"."createdAt" AND (
+                     COALESCE(older."payload"->>'dispatchOrderId', older."id") < COALESCE("BackgroundJob"."payload"->>'dispatchOrderId', "BackgroundJob"."id")
+                     OR (COALESCE(older."payload"->>'dispatchOrderId', older."id") = COALESCE("BackgroundJob"."payload"->>'dispatchOrderId', "BackgroundJob"."id")
+                       AND older."id" < "BackgroundJob"."id")))))))
        ORDER BY "scheduledAt" LIMIT 1)
     ) SELECT (EXTRACT(EPOCH FROM (now() - min("scheduledAt"))) * 1000)::float8 AS lag_ms FROM oldest
   `);

@@ -369,22 +369,27 @@ describe('PostgreSQL ingestion durability', () => {
         claimToken: token,
         createdAt: hourAgo,
         scheduledAt: new Date(Date.now() + 600_000),
-        payload: { ...base, eventOrderAt: 'not-a-date' },
+        // Malformed: no sourceEventId. Valid eventOrderAt keeps the lag query's ordering cast safe.
+        payload: { ...base, sourceEventId: undefined, eventOrderAt: hourAgo.toISOString() },
       },
     });
     const waiting = await prisma.backgroundJob.create({
       data: {
         type: 'SCHEDULED_TASK',
         status: 'PENDING_V2',
-        createdAt: new Date(hourAgo.getTime() + 1),
+        // Same transaction as the head (equal createdAt); only the event order separates them.
+        createdAt: hourAgo,
         scheduledAt: hourAgo,
-        payload: { ...base, eventOrderAt: hourAgo.toISOString() },
+        payload: { ...base, eventOrderAt: new Date(hourAgo.getTime() + 1).toISOString() },
       },
     });
     try {
       await prisma.backgroundJob.update({ where: { id: head.id }, data: { status: 'PENDING_V2' } });
       expect(await getCriticalBacklogLagMs()).toBeLessThan(1_800_000);
-      await prisma.backgroundJob.update({ where: { id: head.id }, data: { status: 'PROCESSING_V2' } });
+      await prisma.backgroundJob.update({
+        where: { id: head.id },
+        data: { status: 'PROCESSING_V2' },
+      });
       await expect(dispatchIncidentEffects(head.id, 1, token)).rejects.toThrow(
         'Invalid dispatch payload'
       );

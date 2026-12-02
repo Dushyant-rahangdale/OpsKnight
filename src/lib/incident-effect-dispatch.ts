@@ -1,10 +1,12 @@
 import { z } from 'zod/v3';
 import { IncidentStatus, Prisma } from '@prisma/client';
 import { runReadCommittedTransaction } from './db-utils';
-import { getEventSideEffectLane, type EventSideEffect } from './event-outbox';
+import {
+  getEventSideEffectLane,
+  INVALID_DISPATCH_PAYLOAD,
+  type EventSideEffect,
+} from './event-outbox';
 import { listWarRoomProviders } from './war-room/registry';
-
-export const INVALID_DISPATCH_PAYLOAD = 'Invalid dispatch payload';
 
 const dispatchSchema = z
   .object({
@@ -62,7 +64,9 @@ export async function dispatchIncidentEffects(
     const parsed = dispatchSchema.safeParse(parent.payload);
     // Retrying cannot fix a malformed payload, and it would hold the incident's later effects behind it.
     if (!parsed.success)
-      throw new Error(`${INVALID_DISPATCH_PAYLOAD}: ${parsed.error.issues[0]?.message ?? 'unknown'}`);
+      throw new Error(
+        `${INVALID_DISPATCH_PAYLOAD}: ${parsed.error.issues[0]?.message ?? 'unknown'}`
+      );
     const payload = parsed.data;
     const effects = payload.dispatch.effects.map(value => {
       const effect = value as EventSideEffect;
