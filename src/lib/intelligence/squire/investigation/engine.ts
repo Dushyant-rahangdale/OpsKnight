@@ -1,4 +1,6 @@
 import { z } from 'zod/v4';
+import { logger } from '@/lib/logger';
+import { AiGatewayError } from '../../ai/gateway';
 import {
   compactToolSchema,
   type AiDataClass,
@@ -420,6 +422,30 @@ function parseCallInput(raw: string): unknown {
 const UNUSABLE_OUTPUT =
   /NoObjectGenerated|NoOutputGenerated|TypeValidation|JSONParse|OUTPUT_INVALID|did not match the expected format|could not parse/i;
 
+/** A rate limit or budget refusal ends the loop under its own stop; gateway codes first, message only as a fallback. */
+function limitStop(error: unknown): 'rate_limited' | 'budget' | undefined {
+  if (error instanceof AiGatewayError) {
+    if (error.code === 'RATE_LIMITED') return 'rate_limited';
+    if (error.code === 'BUDGET_EXHAUSTED') return 'budget';
+    return undefined;
+  }
+  const reason = error instanceof Error ? error.message : '';
+  return /too many|rate.?limit/i.test(reason)
+    ? 'rate_limited'
+    : /budget|quota/i.test(reason)
+      ? 'budget'
+      : undefined;
+}
+
+function logFailure(phase: 'planner' | 'diagnosis', stop: InvestigationStop, error: unknown) {
+  logger.warn('[Squire] Investigation step failed', {
+    phase,
+    stop,
+    errorName: error instanceof Error ? error.name : 'UnknownError',
+    code: error instanceof AiGatewayError ? error.code : undefined,
+  });
+}
+
 export async function* runInvestigation(
   input: InvestigationInput
 ): AsyncGenerator<{ type: 'investigation'; step: SquireInvestigationStep }, InvestigationOutcome> {
@@ -521,13 +547,10 @@ export async function* runInvestigation(
         // A planning step that came back unusable (cut off, off-schema) after evidence was read: conclude from
         // what was read, as when the planner says it is done, instead of discarding every read so far.
         const name = error instanceof Error ? error.name : '';
-        stop = /too many|rate.?limit/i.test(reason)
-          ? 'rate_limited'
-          : /budget|quota/i.test(reason)
-            ? 'budget'
-            : UNUSABLE_OUTPUT.test(`${name} ${reason}`)
-              ? 'concluded'
-              : 'planner_failed';
+        stop =
+          limitStop(error) ??
+          (UNUSABLE_OUTPUT.test(`${name} ${reason}`) ? 'concluded' : 'planner_failed');
+        logFailure('planner', stop, error);
         break;
       }
     }
@@ -657,11 +680,13 @@ export async function* runInvestigation(
       ...meta,
       diagnosis: rendered.diagnosis,
     };
-  } catch {
+  } catch (error) {
     yield { type: 'investigation', step: { ...conclusion, status: 'failed' } };
+    // Only the person's own cancel is `aborted`; the deadline timeout is a diagnosis failure.
     const stopped: InvestigationStop = input.context.signal?.aborted
       ? 'aborted'
-      : 'diagnosis_failed';
+      : (limitStop(error) ?? 'diagnosis_failed');
+    if (stopped !== 'aborted') logFailure('diagnosis', stopped, error);
     return {
       answer: renderPartial(stopped, steps, ledger, pending),
       partial: true,
