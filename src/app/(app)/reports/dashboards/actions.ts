@@ -41,13 +41,14 @@ async function run<T extends object>(label: string, work: () => Promise<T>): Pro
     if (error instanceof z.ZodError) {
       // Our own checks have readable messages; Zod's built-in ones ("Too big: expected…") do not.
       const issue = error.issues[0];
-      return {
-        ok: false,
-        error:
-          issue?.code === 'custom'
-            ? issue.message
-            : 'A widget setting is out of range. Check its target and thresholds.',
-      };
+      if (issue?.code === 'custom') return { ok: false, error: issue.message };
+      if (issue?.path[0] === 'widgets') {
+        return {
+          ok: false,
+          error: 'A widget setting is out of range. Check its target and thresholds.',
+        };
+      }
+      return { ok: false, error: 'Check the values you entered and try again.' };
     }
     logger.error(`reports.dashboard_${label}_failed`, {
       error: error instanceof Error ? error.message : String(error),
