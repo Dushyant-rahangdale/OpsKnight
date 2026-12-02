@@ -80,11 +80,12 @@ export function validateCustomFieldValue(
       // ISO 8601 only; Date.parse also takes '1' or 'Nov 18' (server-local) and rolls 2026-02-30 over.
       const parts = isoDateParts(val);
       const parsed = parts ? Date.parse(val) : NaN;
-      const dateOnlyRolledOver =
-        !isNaN(parsed) &&
-        !parts?.hasTime &&
-        new Date(parsed).toISOString().slice(0, 10) !== parts?.day;
-      if (isNaN(parsed) || dateOnlyRolledOver) {
+      // Check the written calendar day itself (date-only and date-time alike): Date.parse rolls
+      // 2026-02-30 over to March 2. Comparing the UTC date instead would refuse valid offsets.
+      const [year, month, dayOfMonth] = (parts?.day ?? '').split('-').map(Number);
+      const calendarDay = new Date(Date.UTC(year, month - 1, dayOfMonth));
+      const impossibleDay = !isNaN(parsed) && calendarDay.toISOString().slice(0, 10) !== parts?.day;
+      if (isNaN(parsed) || impossibleDay) {
         return {
           valid: false,
           error: `${field.name} must be a valid date.`,

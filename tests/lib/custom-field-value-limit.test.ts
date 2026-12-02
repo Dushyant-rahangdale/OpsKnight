@@ -92,8 +92,12 @@ describe('validateCustomFieldValue strict parsing', () => {
     expect(validateCustomFieldValue(field('DATE'), '2026-11-18T10:00:00Z').normalizedValue).toBe(
       '2026-11-18T10:00:00.000Z'
     );
-    for (const value of ['1', 'Nov 18 2026', '2026-02-30', '18/11/2026']) {
+    for (const value of ['1', 'Nov 18 2026', '2026-02-30', '18/11/2026', '2026-02-30T10:00:00Z']) {
       expect(validateCustomFieldValue(field('DATE'), value).valid).toBe(false);
     }
+    // An offset that crosses midnight in UTC is still a real calendar day.
+    expect(
+      validateCustomFieldValue(field('DATE'), '2026-03-01T01:00:00+05:00').normalizedValue
+    ).toBe('2026-02-28T20:00:00.000Z');
   });
 });
