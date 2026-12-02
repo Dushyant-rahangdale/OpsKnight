@@ -163,13 +163,13 @@ incidents' titles. A runbook check starts from when the runbook was started, not
 
 Each capability can prefer one provider, and optionally a specific model on it:
 
-| Capability                                | Used for                                              | Typical choice       |
-| ----------------------------------------- | ----------------------------------------------------- | -------------------- |
-| Assistant conversation                    | Ordinary answers                                      | Your default model   |
-| Summaries                                 | Summarising earlier turns of long saved conversations | A small model        |
-| Investigation conclusions                 | Ranked hypotheses                                     | Your strongest model |
-| Postmortem drafts                         | Draft with AI                                         | A strong model       |
-| Classification and investigation planning | Frequent, short planning calls                        | A small, fast model  |
+| Capability                                | Used for                                          | Typical choice       |
+| ----------------------------------------- | ------------------------------------------------- | -------------------- |
+| Assistant conversation                    | Ordinary answers                                  | Your default model   |
+| Summaries and briefings                   | Handoff summaries, team briefs, report narratives | A small model        |
+| Investigation conclusions                 | Ranked hypotheses                                 | Your strongest model |
+| Postmortem drafts                         | Draft with AI                                     | A strong model       |
+| Classification and investigation planning | Frequent, short planning calls                    | A small, fast model  |
 
 Leave a capability on **Priority order** to use the provider list. A routed provider is tried first; if it
 is unavailable, failing, or not cleared for the data in the request, the normal priority order takes
@@ -178,6 +178,7 @@ not otherwise allow it. The model field is sent to the provider exactly as typed
 
 ## Long conversations
 
-With saved history on, the last ten turns are replayed as before. Earlier turns are now summarised (by the
-Summaries route when AI is on, or by a short built-in digest) instead of being dropped. The incident
-briefing always stays first.
+With saved history on, the last ten turns are replayed as before. Earlier turns are summarised by a short
+built-in digest instead of being dropped: each earlier question, the first sentence of each answer, the
+sources it cited or read, and the actions it offered. The digest adds no model call, so it costs no tokens
+or time. The incident briefing always stays first.

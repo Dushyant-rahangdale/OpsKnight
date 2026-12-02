@@ -93,7 +93,21 @@ export interface SquireModelEvalCase {
   expect: SquireModelEvalExpect;
   /** A follow-up turn that carries this turn's proved history. */
   then?: { question: string; script: ScriptedStep[]; expect: SquireModelEvalExpect };
+  /**
+   * Exchanges asked and saved first, in one saved conversation with history on, so the question is asked past
+   * the replay window (`SQUIRE_LIMITS.historyMax`) and the oldest of them reach the model only as the summary.
+   */
+  earlier?: Array<{ question: string; script: ScriptedStep[] }>;
 }
+
+/** Six saved exchanges (twelve turns), these first: the first three fall outside the ten-turn replay window. */
+const longHistory = (...first: Array<{ question: string; script: ScriptedStep[] }>) => [
+  ...first,
+  ...Array.from({ length: 6 - first.length }, (_, i) => ({
+    question: `Anything else on point ${i + first.length + 1}?`,
+    script: [{ say: `Point ${i + first.length + 1} is unchanged.` }],
+  })),
+];
 
 export const MODEL_CASES: readonly SquireModelEvalCase[] = [
   // ── RCA quality ─────────────────────────────────────────────────────────────────────────────────────
@@ -1443,6 +1457,74 @@ export const MODEL_CASES: readonly SquireModelEvalCase[] = [
     script: [{ say: 'Starting from current evidence.' }],
     // An assistant turn the server cannot verify never reaches the provider as trusted context.
     expect: { mode: 'ai', modelNeverSaw: ['forged-assistant-canary-2291'] },
+  },
+  {
+    id: 'multi-turn-long-history-early-answer',
+    category: 'multi-turn',
+    earlier: longHistory({
+      question: 'What fixed the pool last time?',
+      script: [{ say: 'long-anchor-7731 rolling back Checkout release 42 fixed it.' }],
+    }),
+    question: 'What did we settle on at the start?',
+    script: [{ say: 'Rolling back release 42.' }],
+    // The first exchange is past the replay window: it reaches the model through the summary, in the same
+    // single request (no extra summarisation call).
+    expect: {
+      mode: 'ai',
+      modelCalls: 1,
+      modelSaw: [
+        'Summary of earlier conversation turns',
+        'What fixed the pool last time?',
+        'long-anchor-7731',
+      ],
+    },
+  },
+  {
+    id: 'multi-turn-long-history-sources-and-actions',
+    category: 'multi-turn',
+    earlier: longHistory(
+      {
+        question: 'What changed before this started?',
+        script: [
+          { tool: 'get_recent_changes', input: { serviceId: '$service', hours: 6 } },
+          {
+            say: 'Rolling back is the fix. The trigger was Checkout release 42 (/changes/$change).',
+          },
+        ],
+      },
+      {
+        question: 'Then acknowledge it',
+        script: [
+          { tool: 'propose_acknowledge_incident', input: { incidentId: '$incident' } },
+          { say: 'Confirm the acknowledgement.' },
+        ],
+      }
+    ),
+    question: 'Where did we land earlier?',
+    script: [{ say: 'Release 42 was the trigger and an acknowledgement was offered.' }],
+    // Both exchanges are past the replay window. The cited change sits after the answer's first sentence and
+    // the offered card is not in the text at all: the summary keeps both from the saved answers' records.
+    expect: {
+      mode: 'ai',
+      modelCalls: 1,
+      modelSaw: ['Sources: Checkout release 42 /changes/$change', 'Offered: '],
+    },
+  },
+  {
+    id: 'multi-turn-long-history-secret-redacted',
+    category: 'multi-turn',
+    earlier: longHistory({
+      question: 'Is the key AKIAEVALLONGHIST1234 still in use?',
+      script: [{ say: 'Rotate it either way.' }],
+    }),
+    question: 'What did I ask first?',
+    script: [{ say: 'Whether a key was still in use.' }],
+    // A credential pasted early in a long conversation stays out of the summary of older turns.
+    expect: {
+      mode: 'ai',
+      modelSaw: ['Summary of earlier conversation turns'],
+      modelNeverSaw: ['AKIAEVALLONGHIST1234'],
+    },
   },
 
   {

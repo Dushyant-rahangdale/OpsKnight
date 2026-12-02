@@ -20,7 +20,7 @@ export type RoutableCapability = (typeof ROUTABLE_CAPABILITIES)[number];
 
 export const CAPABILITY_ROUTE_LABELS: Readonly<Record<RoutableCapability, string>> = {
   SQUIRE_CHAT: 'Assistant conversation',
-  SUMMARIZE: 'Summaries (earlier conversation turns)',
+  SUMMARIZE: 'Summaries and briefings',
   DIAGNOSE: 'Investigation conclusions',
   POSTMORTEM: 'Postmortem drafts',
   CLASSIFY: 'Classification and investigation planning (cheap, frequent)',
@@ -86,7 +86,7 @@ export type ModelTier = 'small' | 'strong';
 export const CAPABILITY_TIERS: Readonly<Record<RoutableCapability, ModelTier>> = {
   // The conversation's final answer is a synthesis over everything the turn read.
   SQUIRE_CHAT: 'strong',
-  // Phrasing, briefings and summaries of earlier conversation turns.
+  // Handoff summaries, team briefs, report narratives and insight phrasing.
   SUMMARIZE: 'small',
   DIAGNOSE: 'strong',
   POSTMORTEM: 'strong',

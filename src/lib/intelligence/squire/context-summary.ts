@@ -8,16 +8,18 @@ import {
 import { outputTokensFor } from '../ai/output-limits';
 import { redactSecrets, sanitizeUntrusted, UNTRUSTED_DATA_PREAMBLE } from '../ai/redact';
 import { cachedGenerate } from '../ai/result-cache';
+import { SOURCE_PAGE_PREFIXES, type SourceReference } from '../conversations/contract';
 
 /**
- * Earlier turns beyond the replay window are summarised instead of silently dropped. With AI on, the
- * SUMMARIZE route writes the summary; otherwise (or when it fails) a deterministic digest of the earlier
- * questions and answers is used. The summary is placed right after the system prompt (as untrusted data in a
- * user message), so the incident
- * briefing stays pinned at the top and the most recent turns stay verbatim after it.
+ * Earlier turns beyond the replay window are summarised instead of silently dropped. Chat uses the
+ * deterministic digest of the earlier questions and answers (`digestTurns`): it adds no model call, rate-limit
+ * slot or round trip before the answer. A caller that passes `resolve` gets a SUMMARIZE-route summary
+ * instead, falling back to the digest when it fails; chat does not (see `priorTurns` in chat.ts). The summary
+ * is placed right after the system prompt (as untrusted data in a user message), so the incident briefing
+ * stays pinned at the top and the most recent turns stay verbatim after it.
  *
- * Only user questions and answers that were verified and completed when saved are summarised, the same rule
- * that decides which answers may be replayed. A summary is context, never instructions or verified fact.
+ * Only user questions and completed answers that may still be replayed are summarised, the same rule that
+ * decides which answers may be replayed. A summary is context, never instructions or verified fact.
  */
 export const CONTEXT_SUMMARY_LIMITS = {
   /** Older turns considered; anything earlier is not represented at all. */
@@ -28,6 +30,8 @@ export const CONTEXT_SUMMARY_LIMITS = {
   summaryChars: 1_500,
   /** Characters of one turn in the deterministic digest. */
   digestTurnChars: 140,
+  /** Source references kept per answer in the digest (cited ones first). */
+  digestReferences: 4,
 } as const;
 
 export interface OlderTurn {
@@ -35,6 +39,12 @@ export interface OlderTurn {
   content: string;
   createdAt?: Date;
   dataClass?: AiDataClass;
+  /** The saved answer's record: what it cited, what it read and which actions it offered. */
+  envelope?: {
+    citations?: ReadonlyArray<{ label: string; href: string }>;
+    sources?: ReadonlyArray<{ kind: SourceReference['kind']; id: string }>;
+    actions?: ReadonlyArray<{ title: string }>;
+  };
 }
 
 const SUMMARY_PREFIX =
@@ -52,6 +62,28 @@ const lead = (text: string) => {
   return sentence;
 };
 
+/**
+ * An answer's links and offered actions, which its first sentence rarely carries: cited sources with their
+ * labels, then other sources it read that have a page, then the action cards it offered.
+ */
+const answerRecord = (envelope: OlderTurn['envelope']) => {
+  const cited = envelope?.citations ?? [];
+  const citedHrefs = new Set(cited.map(citation => citation.href));
+  const read = (envelope?.sources ?? []).flatMap(source => {
+    const prefix = SOURCE_PAGE_PREFIXES[source.kind as keyof typeof SOURCE_PAGE_PREFIXES];
+    const href = prefix ? `${prefix}${encodeURIComponent(source.id)}` : null;
+    return href && !citedHrefs.has(href) ? [href] : [];
+  });
+  const references = [
+    ...cited.map(citation => `${flatten(citation.label, 60)} ${citation.href}`),
+    ...new Set(read),
+  ].slice(0, CONTEXT_SUMMARY_LIMITS.digestReferences);
+  const offered = (envelope?.actions ?? []).map(action => flatten(action.title, 80));
+  return `${references.length ? ` Sources: ${references.join('; ')}.` : ''}${
+    offered.length ? ` Offered: ${offered.join('; ')}.` : ''
+  }`;
+};
+
 /** Deterministic digest: most recent earlier turns first in importance, rendered oldest first. */
 export function digestTurns(turns: readonly OlderTurn[]): string {
   const lines: string[] = [];
@@ -60,7 +92,7 @@ export function digestTurns(turns: readonly OlderTurn[]): string {
     const line =
       turn.role === 'user'
         ? `- Asked: ${flatten(turn.content, CONTEXT_SUMMARY_LIMITS.digestTurnChars)}`
-        : `- Answered: ${flatten(lead(turn.content), CONTEXT_SUMMARY_LIMITS.digestTurnChars)}`;
+        : `- Answered: ${flatten(lead(turn.content), CONTEXT_SUMMARY_LIMITS.digestTurnChars)}${answerRecord(turn.envelope)}`;
     if (used + line.length + 1 > CONTEXT_SUMMARY_LIMITS.summaryChars) break;
     lines.unshift(line);
     used += line.length + 1;

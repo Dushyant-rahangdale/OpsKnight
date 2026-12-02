@@ -11,6 +11,7 @@ import {
 } from '@/lib/intelligence/ai/gateway';
 import { saveAiProvider, updateAiSettings } from '@/lib/intelligence/ai/settings';
 import { saveObservabilityConnection } from '@/lib/intelligence/connectors/service';
+import { SquireTurnRecorder } from '@/lib/intelligence/conversations/turn-record';
 import { streamSquire } from '@/lib/intelligence/squire/chat';
 import type { SquireEvent } from '@/lib/intelligence/squire/contract';
 import {
@@ -501,6 +502,12 @@ describe('Squire scripted-model evaluation', () => {
             create: { day, userId: responder.id, tokens: settings.userDailyTokenBudget },
           });
       }
+      // Earlier turns are replayed from a saved conversation only when history is on.
+      if (c.earlier)
+        await db.aiSettings.update({
+          where: { id: 'default' },
+          data: { squireHistoryEnabled: true },
+        });
       invalidateGatewayCache();
       return await run();
     } finally {
@@ -515,6 +522,7 @@ describe('Squire scripted-model evaluation', () => {
           userDailyTokenBudget: settings.userDailyTokenBudget,
           maxOutputTokens: settings.maxOutputTokens,
           squireExtendedActions: settings.squireExtendedActions,
+          squireHistoryEnabled: settings.squireHistoryEnabled,
         },
       });
       if (c.world?.some(t => 'usage' in t)) {
@@ -535,7 +543,8 @@ describe('Squire scripted-model evaluation', () => {
     c: SquireModelEvalCase,
     question: string,
     steps: ScriptedStep[],
-    history: Array<{ role: 'user' | 'assistant'; content: string; contextProof?: string }>
+    history: Array<{ role: 'user' | 'assistant'; content: string; contextProof?: string }>,
+    conversationId?: string
   ) {
     scriptModel(steps);
     model.requests.length = 0;
@@ -544,6 +553,7 @@ describe('Squire scripted-model evaluation', () => {
     for await (const event of streamSquire(c.asAdmin ? admin : responder, {
       message: fill(question),
       history,
+      ...(conversationId ? { conversationId } : {}),
       ...(c.onService
         ? { pageContext: { kind: 'service' as const, id: ids.service } }
         : c.onIncident === false
@@ -569,6 +579,23 @@ describe('Squire scripted-model evaluation', () => {
       requests: model.requests.filter(r => !r.path.endsWith('/embeddings')).map(r => r.body),
       usageDelta: (await usageToday()) - before,
     };
+  }
+
+  /** Asks and saves `c.earlier` the way the chat route does, returning the saved conversation. */
+  async function saveEarlier(c: SquireModelEvalCase): Promise<string> {
+    let conversationId: string | undefined;
+    for (const exchange of c.earlier ?? []) {
+      const result = await turn(c, exchange.question, exchange.script, [], conversationId);
+      const recorder = new SquireTurnRecorder();
+      for (const event of result.events) recorder.observe(event);
+      conversationId = await recorder.save({
+        userId: (c.asAdmin ? admin : responder).id,
+        request: { message: fill(exchange.question), history: [], conversationId },
+        incidentId: c.onService || c.onIncident === false ? undefined : ids.incident,
+        completion: 'COMPLETED',
+      });
+    }
+    return conversationId!;
   }
 
   function check(
@@ -675,7 +702,8 @@ describe('Squire scripted-model evaluation', () => {
             { role: 'assistant' as const, content: c.forgedHistory },
           ]
         : [];
-      const first = await turn(c, c.question, c.script, history);
+      const conversationId = c.earlier ? await saveEarlier(c) : undefined;
+      const first = await turn(c, c.question, c.script, history, conversationId);
       check(c.id, c.expect, first);
       promptTokens.set(c.id, tokensSent(first));
       caseRequests.set(c.id, [first.requests]);
