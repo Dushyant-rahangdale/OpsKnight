@@ -660,8 +660,12 @@ export default function DashboardWorkspace({
 
   if (presenting) {
     return (
-      // Fixed overlay: covers the sidebar, top bar and status bar even when fullscreen is refused.
-      <div ref={root} className="fixed inset-0 z-[100] overflow-auto bg-background p-4 sm:p-6">
+      // Fixed overlay on the shared z-fixed layer: above the app frame (user menu is z-user-menu),
+      // below sheets and menus, so drill-downs still open on top. Covers it all when fullscreen is refused.
+      <div
+        ref={root}
+        className="fixed inset-0 z-[var(--z-fixed)] overflow-auto bg-background p-4 sm:p-6"
+      >
         <div className="mb-4 flex items-center justify-between gap-4">
           <h1 className="font-display text-2xl font-semibold">{name}</h1>
           <div className="flex items-center gap-3 text-sm text-muted-foreground">
