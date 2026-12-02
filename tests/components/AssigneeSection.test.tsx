@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 const reassign = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const refresh = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 vi.mock('@/hooks/use-product-notification', () => ({ useToast: () => ({ showToast: vi.fn() }) }));
 vi.mock('@/app/(app)/incidents/actions', () => ({
   reassignIncidentFromPicker: (...args: unknown[]) => reassign(...args),
@@ -41,5 +42,29 @@ describe('AssigneeSection', () => {
     fireEvent.click(option);
     await waitFor(() => expect(reassign).toHaveBeenCalledTimes(1));
     finish();
+  });
+
+  it('refreshes to the current owner after an owner conflict', async () => {
+    refresh.mockClear();
+    reassign.mockResolvedValue({
+      ok: false,
+      error: 'Someone else changed the owner of this incident. Refresh and try again.',
+      code: 'INCIDENT_STATE_CONFLICT',
+    });
+    render(
+      <AssigneeSection
+        assignee={null}
+        team={null}
+        assigneeId={null}
+        teamId={null}
+        users={[{ id: 'u1', name: 'Asha', email: 'a@x.io' }]}
+        teams={[]}
+        incidentId="inc-1"
+        canManage
+      />
+    );
+    fireEvent.click(screen.getByRole('button'));
+    fireEvent.click(await screen.findByText('Asha'));
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   });
 });

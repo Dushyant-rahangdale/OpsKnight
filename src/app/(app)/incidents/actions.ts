@@ -285,12 +285,13 @@ export async function reassignIncidentFromPicker(
   assigneeId: string,
   teamId: string,
   expectedOwner: { assigneeId: string | null; teamId: string | null }
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<{ ok: true } | { ok: false; error: string; code: string }> {
   try {
     await reassignIncident(incidentId, assigneeId, teamId, expectedOwner);
     return { ok: true };
   } catch (error) {
-    return { ok: false, error: toPublicAppError(error).message };
+    const publicError = toPublicAppError(error);
+    return { ok: false, error: publicError.message, code: publicError.code };
   }
 }
 

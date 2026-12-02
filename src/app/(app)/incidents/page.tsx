@@ -379,7 +379,16 @@ export default async function IncidentsPage({
             </Link>
           </>
         ) : (
-          <span className="text-muted-foreground">Showing all incidents in your scope.</span>
+          <span className="text-muted-foreground">
+            {majorOnly ||
+            currentSearch ||
+            currentPriority !== 'all' ||
+            currentUrgency !== 'all' ||
+            currentTeamId !== 'all' ||
+            currentNoise
+              ? `Showing ${majorOnly ? 'major ' : ''}incidents that match the filters below.`
+              : 'Showing all incidents in your scope.'}
+          </span>
         )}
       </div>
 

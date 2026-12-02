@@ -509,7 +509,11 @@ export default function IncidentTimeline({
       }
     }
 
-    const hasCreatedDbEvent = hasLifecycleEvent(loadedEvents, /triggered|created/i, incidentCreatedAt);
+    const hasCreatedDbEvent = hasLifecycleEvent(
+      loadedEvents,
+      /triggered|created/i,
+      incidentCreatedAt
+    );
     const hasAckDbEvent = hasLifecycleEvent(loadedEvents, /acknowledged/i, incidentAcknowledgedAt);
     const hasResolveDbEvent = hasLifecycleEvent(loadedEvents, /resolved/i, incidentResolvedAt);
 
@@ -724,10 +728,13 @@ export default function IncidentTimeline({
       timelineEvents.flatMap((row): GraphMarker[] => {
         const kind = graphMarkerKind(row);
         if (!kind) return [];
-        const label = row.message.split('\n')[0].slice(0, 140);
+        const label = formatScheduledAtTokens(row.message.split('\n')[0], userTimeZone).slice(
+          0,
+          140
+        );
         return [{ id: row.id, at: new Date(row.createdAt), kind, label }];
       }),
-    [timelineEvents]
+    [timelineEvents, userTimeZone]
   );
 
   const jumpToRow = (rowId: string) => {

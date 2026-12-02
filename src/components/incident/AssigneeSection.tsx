@@ -85,6 +85,8 @@ export default function AssigneeSection({
         });
         if (!result.ok) {
           showToast(result.error, 'error');
+          // Someone else changed the owner: show who owns it now.
+          if (result.code === 'INCIDENT_STATE_CONFLICT') router.refresh();
           return;
         }
         showToast(
