@@ -26,6 +26,13 @@ describe('format layer', () => {
     expect(parseAny('the disk is full').format).toBe('text');
   });
 
+  it('strips XML comments that a single removal would splice back together', () => {
+    expect(parseAny('<alert><!<!--x-->--y--><host>db-1</host></alert>')).toEqual({
+      format: 'xml',
+      data: { alert: { host: 'db-1' } },
+    });
+  });
+
   it('keeps free text in "Key: value" payloads', () => {
     expect(
       parseAny(

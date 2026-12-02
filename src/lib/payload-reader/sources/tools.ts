@@ -1496,7 +1496,7 @@ export const argocd: SourceReader = {
     if (!isObj(data)) return false;
     const app = argoApp(data);
     return (
-      String(at(app, 'apiVersion') ?? '').startsWith('argoproj.io') ||
+      String(at(app, 'apiVersion') ?? '').split('/')[0] === 'argoproj.io' ||
       (has(app, 'metadata.name', 'spec.destination') &&
         (has(app, 'status.sync.status') || has(app, 'status.health.status')))
     );
