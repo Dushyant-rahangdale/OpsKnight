@@ -79,7 +79,7 @@ export function renderDigestEmail(content: DigestContent): {
     recurring.length > 0 ? 'Recurring problems:' : 'No recurring problems this week.',
     ...recurring.map(
       row =>
-        `- ${row.serviceName}: "${row.template}" x${row.occurrences}${row.hasRunbook ? '' : ' (no runbook)'}`
+        `- ${row.serviceName}: "${row.title ?? row.template}" x${row.occurrences}${row.hasRunbook ? '' : ' (no runbook)'}`
     ),
     '',
     anomalies.length > 0 ? 'Unusual incident rates:' : 'No unusual incident rates.',
@@ -131,7 +131,7 @@ export function renderDigestEmail(content: DigestContent): {
 ${list(
   recurring.map(
     row =>
-      `<li><strong>${escapeHtml(row.serviceName)}</strong>: “${escapeHtml(row.template)}” × ${row.occurrences}${row.hasRunbook ? '' : ' <em>(no runbook)</em>'}</li>`
+      `<li><strong>${escapeHtml(row.serviceName)}</strong>: “${escapeHtml(row.title ?? row.template)}” × ${row.occurrences}${row.hasRunbook ? '' : ' <em>(no runbook)</em>'}</li>`
   ),
   'No recurring problems this week.'
 )}

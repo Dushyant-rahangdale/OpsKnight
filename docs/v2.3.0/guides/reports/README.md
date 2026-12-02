@@ -14,7 +14,7 @@ verification:
 
 # Reports and dashboards
 
-**Reports** is where you look at how incidents, responders and services are doing. It has three
+**Analytics** is where you look at how incidents, responders and services are doing. It has three
 tabs:
 
 - **Overview** (`/reports`) — the reliability overview with filters, comparison, metric

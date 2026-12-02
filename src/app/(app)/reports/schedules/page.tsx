@@ -28,7 +28,7 @@ export default async function SchedulesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Reports"
+        eyebrow="Analytics"
         title="Scheduled"
         description="Dashboards and views delivered by email, Slack and Teams."
         icon={CalendarClock}

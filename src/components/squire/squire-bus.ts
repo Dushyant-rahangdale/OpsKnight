@@ -179,6 +179,11 @@ export function parseSquireOpenDetail(detail: unknown): SquireOpenRequest {
 let queuedOpen: SquireOpenRequest | null = null;
 let listeners = 0;
 
+/** True once a Squire launcher is mounted; false when Squire is switched off for this workspace or user. */
+export function squireAvailable(): boolean {
+  return listeners > 0;
+}
+
 export function openSquire(request?: string | SquireOpenRequest) {
   if (typeof window === 'undefined') return;
   const detail: SquireOpenRequest =

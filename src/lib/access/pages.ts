@@ -126,7 +126,7 @@ export const PAGE_ACCESS: readonly PageAccessRule[] = [
   { pattern: '/users', label: 'Users', anyOf: [C.USER_READ_ALL] },
   { pattern: '/users/[id]', label: 'User', anyOf: [C.USER_READ_ALL], resource: 'user' },
 
-  { pattern: '/reports', label: 'Reports', anyOf: [C.REPORT_READ] },
+  { pattern: '/reports', label: 'Analytics', anyOf: [C.REPORT_READ] },
   {
     pattern: '/reports/dashboards/[id]',
     label: 'Dashboard',

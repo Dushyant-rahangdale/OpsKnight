@@ -9,7 +9,8 @@ describe('OnDemandExplain', () => {
     expect(load).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Explain this failure' }));
     expect(await screen.findByText('It timed out.')).toBeInTheDocument();
-    expect(screen.getByText('Step “Probe” failed.')).toBeInTheDocument();
+    // The same facts are folded under the phrasing, not shown twice.
+    expect(screen.getByText('Step “Probe” failed.').closest('details')).not.toBeNull();
     expect(load).toHaveBeenCalledTimes(1);
   });
 

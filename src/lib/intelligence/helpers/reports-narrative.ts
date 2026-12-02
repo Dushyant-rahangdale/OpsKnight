@@ -56,7 +56,7 @@ export function weeklyNarrativeFacts(
     parts.push(
       `${plural(view.recurring.length, 'recurring problem')}: ${view.recurring
         .slice(0, LISTED)
-        .map(row => `${row.serviceName} “${row.template}” (${row.occurrences}×)`)
+        .map(row => `${row.serviceName} “${row.title ?? row.template}” (${row.occurrences}×)`)
         .join('; ')}.`
     );
   if (view.anomalies.length)

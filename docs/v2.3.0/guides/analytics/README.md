@@ -20,7 +20,7 @@ verification:
 # Reports overview (Analytics)
 
 **Analytics** answers "how are we doing, and where should we improve?" for the incidents you can
-see. It is the **Overview** tab of **Reports** (`/reports`); old `/insights` and `/analytics` links
+see. It is the **Overview** tab of **Analytics** (`/reports`); old `/insights` and `/analytics` links
 redirect there with their filters. Every number is computed in the database over every matching
 incident (no sampling), each section loads on its own, and the page works on phones — there is no
 separate mobile Analytics screen; **More → Analytics** on a phone opens the same page.

@@ -239,7 +239,7 @@ export default function DashboardsHub({
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Reports"
+        eyebrow="Analytics"
         title="Dashboards"
         description="Ready-made views for every audience, and your own, built from 70+ metrics across the platform."
         icon={LayoutDashboard}

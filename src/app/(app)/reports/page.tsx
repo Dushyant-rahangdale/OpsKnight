@@ -53,7 +53,7 @@ import { cn } from '@/lib/utils';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Reports | OpsKnight',
+  title: 'Analytics | OpsKnight',
   description:
     'Incident volume, response times, SLA, responder load and noise across your services.',
 };
@@ -123,7 +123,7 @@ export default async function ReportsOverviewPage({
     <div className="space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Reliability insights"
-        title="Reports"
+        title="Analytics"
         description="How your services and responders are performing, and where to improve."
         icon={BarChart3}
         secondaryActions={
