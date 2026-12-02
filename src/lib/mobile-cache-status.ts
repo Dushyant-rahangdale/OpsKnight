@@ -1,6 +1,6 @@
 'use client';
 
-import { MOBILE_CACHE_PREFIX } from '@/lib/mobile-cache';
+import { cancelPendingCacheWrites, MOBILE_CACHE_PREFIX } from '@/lib/mobile-cache';
 import { principalStorageSegment, readMobilePrincipalContext } from '@/lib/mobile-principal';
 
 export type MobileCacheStatus = {
@@ -34,6 +34,7 @@ export function readMobileCacheStatus(key: string): MobileCacheStatus | null {
 
 export function removeMobileCacheEntry(key: string): void {
   if (typeof window === 'undefined') return;
+  cancelPendingCacheWrites(key);
   const storageKey = cacheStorageKey(key);
   if (!storageKey) return;
   try {

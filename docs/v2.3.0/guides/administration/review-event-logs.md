@@ -23,7 +23,7 @@ Event Logs are administrator-only incident telemetry. Open **Event Logs** to see
 newest-first lifecycle events across services. The header reports matching
 events, incidents and services on the current page, and pagination state.
 
-1. Search by event message, incident ID, incident title, or service name.
+1. Search by event message, incident ID (the short `#ABCDE` form shown in the table also works), incident title, or service name.
 2. Select a service to constrain results.
 3. Open the linked incident and compare the event time/message with its timeline.
 4. Move through pages when the expected event is older than the current 50-row

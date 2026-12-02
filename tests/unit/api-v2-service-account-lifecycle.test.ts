@@ -49,7 +49,14 @@ describe('service account token lifecycle', () => {
   };
 
   it('revokes a live token once, then treats a retried revoke as a no-op', async () => {
-    const key = { id: 'tok_1', name: 'deploy', prefix: 'ok_', tokenHash: 'h', revokedAt: null };
+    const key = {
+      id: 'tok_1',
+      name: 'deploy',
+      prefix: 'ok_',
+      tokenHash: 'h',
+      revokedAt: null,
+      user: { email: `sa_1@${SERVICE_ACCOUNT_DOMAIN}` },
+    };
     vi.mocked(prisma.apiKey.findFirst as any).mockResolvedValueOnce(key);
     tx.apiKey.updateMany.mockResolvedValue({ count: 1 });
     await expect(revokeServiceAccountToken('sa_1', 'tok_1', 'admin_1')).resolves.toEqual({
@@ -69,6 +76,38 @@ describe('service account token lifecycle', () => {
     });
     expect(tx.apiKey.updateMany).toHaveBeenCalledTimes(1);
     expect(auditMocks.logAudit).toHaveBeenCalledTimes(1);
+  });
+
+  it('stamps a console revocation as UI, without the API-gateway marker', async () => {
+    vi.mocked(prisma.apiKey.findFirst as any).mockResolvedValueOnce({
+      id: 'tok_1',
+      name: 'deploy',
+      prefix: 'ok_',
+      tokenHash: 'h',
+      revokedAt: null,
+      user: { email: `sa_1@${SERVICE_ACCOUNT_DOMAIN}` },
+    });
+    tx.apiKey.updateMany.mockResolvedValue({ count: 1 });
+    await revokeServiceAccountToken('sa_1', 'tok_1', 'admin_1', { auditSource: 'UI' });
+    const [entry] = auditMocks.logAudit.mock.calls.at(-1)!;
+    expect(entry).toMatchObject({ source: 'UI' });
+    expect(entry.details).not.toHaveProperty('apiGateway');
+  });
+
+  it("refuses to revoke a person's personal key through the service-account route", async () => {
+    vi.mocked(prisma.apiKey.findFirst as any).mockResolvedValueOnce({
+      id: 'tok_h',
+      name: 'laptop',
+      prefix: 'ok_',
+      tokenHash: 'h',
+      revokedAt: null,
+      user: { email: 'person@example.com' },
+    });
+    await expect(revokeServiceAccountToken('human_1', 'tok_h', 'admin_1')).rejects.toMatchObject({
+      code: 'TOKEN_NOT_FOUND',
+    });
+    expect(tx.apiKey.updateMany).not.toHaveBeenCalled();
+    expect(auditMocks.logAudit).not.toHaveBeenCalled();
   });
 
   it('refuses to issue a token for a disabled service account, generating no secret', async () => {

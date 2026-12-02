@@ -116,6 +116,18 @@ export async function createPrivacyRequest(input: unknown, actor: PrivacyRequest
         fields: [{ field: 'subjectId', message: 'No user exists with this ID.' }],
       });
     }
+  } else {
+    const subscriber = await prisma.statusPageSubscription.findUnique({
+      where: { id: parsed.subjectId },
+      select: { id: true },
+    });
+    if (!subscriber) {
+      throw new AppError({
+        code: 'VALIDATION_FAILED',
+        userMessage: 'The specified status-page subscriber could not be found.',
+        fields: [{ field: 'subjectId', message: 'No status-page subscriber exists with this ID.' }],
+      });
+    }
   }
 
   return prisma.$transaction(async tx => {
@@ -337,6 +349,13 @@ export async function assignPrivacyRequest(input: unknown, actor: PrivacyRequest
     if (!current) {
       throw new AppError({ code: 'PRIVACY_REQUEST_NOT_FOUND' });
     }
+    if (current.status === 'COMPLETED' || current.status === 'REJECTED') {
+      throw new AppError({
+        code: 'PRIVACY_REQUEST_INVALID_TRANSITION',
+        userMessage: 'A completed or rejected privacy request cannot be reassigned.',
+        details: { status: current.status },
+      });
+    }
 
     const updated = await tx.privacyRequest.update({
       where: { id: parsed.requestId },
@@ -416,5 +435,23 @@ export async function listPrivacyRequests(filters?: {
 
   const hasMore = requests.length > limit;
   const page = hasMore ? requests.slice(0, limit) : requests;
-  return { requests: page, nextCursor: hasMore ? page[page.length - 1].id : null };
+  // subjectId has no relation, so resolve USER subjects here; the board names them on every page.
+  const subjectIds = [
+    ...new Set(page.filter(r => r.subjectType === 'USER').map(r => r.subjectId)),
+  ];
+  const subjects = subjectIds.length
+    ? await prisma.user.findMany({
+        where: { id: { in: subjectIds } },
+        select: { id: true, name: true, email: true },
+      })
+    : [];
+  const subjectById = new Map(subjects.map(user => [user.id, user]));
+  return {
+    requests: page.map(request => ({
+      ...request,
+      subjectUser:
+        request.subjectType === 'USER' ? (subjectById.get(request.subjectId) ?? null) : null,
+    })),
+    nextCursor: hasMore ? page[page.length - 1].id : null,
+  };
 }

@@ -26,7 +26,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   }
 
   const { id } = await context.params;
-  if (!/^(notification|notif_eo)_[A-Za-z0-9_-]{1,64}$/.test(id)) {
+  // Prefixed ids and the plain cuid() default that older rows carry.
+  if (!/^(?:(?:notification|notif_eo)_[A-Za-z0-9_-]{1,64}|c[a-z0-9]{20,32})$/.test(id)) {
     return jsonError('Invalid notification ID', 400);
   }
 

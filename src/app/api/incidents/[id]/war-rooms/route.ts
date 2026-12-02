@@ -108,6 +108,15 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     // 1. CREATE ACTION
     if (parsed.data.action === 'CREATE') {
       const { provider } = parsed.data;
+      // Providers only create standard channels today; refuse rather than silently downgrade.
+      if (parsed.data.options?.membershipType === 'PRIVATE') {
+        return jsonError(
+          new AppError({
+            code: 'VALIDATION_FAILED',
+            userMessage: 'Private war-room channels are not supported; use a standard channel.',
+          })
+        );
+      }
 
       // Check authoritative server-side capability resolver
       const { getIncidentCollaborationCapabilities } =

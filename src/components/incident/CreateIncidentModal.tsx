@@ -132,6 +132,14 @@ type CustomField = {
   options?: unknown;
 };
 
+/** An untouched checkbox is a deliberate "No", so a BOOLEAN field without a value submits 'false'. */
+function effectiveCustomFieldValue(
+  field: { type: string; defaultValue?: string | null },
+  entered: string | undefined
+): string {
+  return (entered ?? field.defaultValue ?? (field.type === 'BOOLEAN' ? 'false' : '')).trim();
+}
+
 type ContextData = {
   canCreateIncident: boolean;
   services: Service[];
@@ -142,7 +150,8 @@ type ContextData = {
 };
 
 const formSchema = z.object({
-  title: z.string().min(5, { message: 'Title must be at least 5 characters.' }).max(255),
+  // Same lower bound as templates and the API, so a short template title can still be submitted.
+  title: z.string().trim().min(1, { message: 'Please enter an incident title.' }).max(255),
   description: z.string().optional(),
   serviceId: z
     .string({ required_error: 'Please select an affected service.' })
@@ -448,6 +457,7 @@ function CreateIncidentModalContent({
 
   const resetForm = useCallback(() => {
     userOverrodeVisibility.current = false;
+    setCustomFieldValues({});
     form.reset({
       title: '',
       description: '',
@@ -463,14 +473,20 @@ function CreateIncidentModalContent({
   const applyTemplate = useCallback(
     (template: Template) => {
       userOverrodeVisibility.current = false;
+      setCustomFieldValues({});
+      // A default service outside this user's list cannot be submitted; leave it unset (as mobile does).
+      const templateServiceId = template.defaultService?.id || '';
+      const serviceId = contextServicesRef.current.some(s => s.id === templateServiceId)
+        ? templateServiceId
+        : '';
       form.reset({
         title: template.title,
         description: template.descriptionText || '',
-        serviceId: template.defaultService?.id || '',
+        serviceId,
         urgency: template.defaultUrgency,
         priority: template.defaultPriority || '',
         assigneeId: 'unassigned',
-        visibility: serviceDefaultVisibility(template.defaultService?.id || ''),
+        visibility: serviceDefaultVisibility(serviceId),
         dedupKey: '',
       });
     },
@@ -526,7 +542,10 @@ function CreateIncidentModalContent({
   const submitInFlightRef = useRef(false);
   const submitKeyRef = useRef(newSubmitKey());
   const [state, formAction, isPending] = useActionState(
-    async (_prevState: { id: string } | null, formData: FormData) => {
+    async (
+      _prevState: { id: string; outcome?: 'CREATED' | 'MERGED' | 'REOPENED' } | null,
+      formData: FormData
+    ) => {
       try {
         return await createIncident(formData);
       } catch (err) {
@@ -544,6 +563,9 @@ function CreateIncidentModalContent({
     if (state?.id) {
       submitInFlightRef.current = false;
       submitKeyRef.current = newSubmitKey();
+      // Dedup can land the report on an existing incident; say so instead of a silent jump.
+      if (state.outcome === 'MERGED') toast.info('Report merged into the existing incident');
+      else if (state.outcome === 'REOPENED') toast.info('Incident reopened from your report');
       onClose();
       router.push(`/incidents/${state.id}`);
     }
@@ -590,8 +612,7 @@ function CreateIncidentModalContent({
       if (submitInFlightRef.current) return;
       const missingCustomFields = customFields.filter(field => {
         if (!field.required) return false;
-        const effectiveValue = (customFieldValues[field.id] ?? field.defaultValue ?? '').trim();
-        return !effectiveValue;
+        return !effectiveCustomFieldValue(field, customFieldValues[field.id]);
       });
       if (missingCustomFields.length > 0) {
         const names = missingCustomFields.map(f => f.name).join(', ');
@@ -624,7 +645,7 @@ function CreateIncidentModalContent({
 
       customFields.forEach(field => {
         const entered = customFieldValues[field.id];
-        const effectiveValue = (entered ?? field.defaultValue ?? '').trim();
+        const effectiveValue = effectiveCustomFieldValue(field, entered);
         // A cleared field is sent empty on purpose; leaving it out would apply its default.
         if (effectiveValue || entered !== undefined) {
           formData.append(`customField_${field.id}`, effectiveValue);
@@ -1555,7 +1576,7 @@ function CreateIncidentModalContent({
                                 ? '⚡ Urgent: Primary on-call will be paged immediately via their configured notification preferences (Push, SMS, WhatsApp, Email).'
                                 : watchedUrgency === 'MEDIUM'
                                   ? '📣 Standard: Pages on-call responders via their configured notification preferences.'
-                                  : '📋 Non-urgent: Queued for triage backlog without active paging alerts.'}
+                                  : '📋 Non-urgent: Pages on-call during support hours; outside them, paging waits until support hours start.'}
                             </p>
                           </div>
                         ) : (

@@ -20,11 +20,13 @@ export const GET = defineV2Route({
         const team = await requireTeamAccess(tx, context.params.id, teamActor(context), false);
         if (context.pagination.cursor) {
           const cursor = decodeCursor(context.pagination.cursor);
+          // Reject a cursor minted for another team, but keep paging when its row was removed
+          // between pages (for example by SCIM): the keyset still orders correctly.
           if (
-            !(await tx.teamMember.findFirst({
-              where: { id: cursor.id, teamId: team.id, createdAt: new Date(cursor.createdAt) },
+            await tx.teamMember.findFirst({
+              where: { id: cursor.id, NOT: { teamId: team.id } },
               select: { id: true },
-            }))
+            })
           )
             throw new AppError({ code: 'INVALID_PAGINATION_CURSOR' });
         }

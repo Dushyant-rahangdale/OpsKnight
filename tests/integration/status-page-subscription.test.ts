@@ -4,6 +4,8 @@ import type { User } from '@prisma/client';
 import { POST } from '@/app/api/status-page/subscribe/route';
 import { GET, DELETE } from '@/app/api/status-page/subscribers/route';
 import VerifyPage from '@/app/(public)/status/verify/[token]/page';
+import { POST as verifyPOST } from '@/app/api/status/subscriptions/verify/route';
+import { renderToStaticMarkup } from 'react-dom/server';
 import UnsubscribePage from '@/app/(public)/status/unsubscribe/[token]/page';
 import { notifyStatusPageSubscribers } from '@/lib/status-page-notifications';
 import { hashSubscriptionToken } from '@/lib/status-pages/subscription-tokens';
@@ -89,10 +91,13 @@ describeIfRealDB('Status Page Subscription Integration', () => {
 
     it('should resubscribe an unsubscribed user', async () => {
       const sp = await createTestStatusPage();
+      const firstSubscribedAt = new Date('2024-01-01T00:00:00.000Z');
       const sub = await createTestStatusPageSubscription(sp.id, 'user@example.com', {
         unsubscribedAt: new Date(),
         verified: true,
         state: 'UNSUBSCRIBED',
+        subscribedAt: firstSubscribedAt,
+        preferences: { selectedServiceIds: [], _pendingPreferences: { selectedServiceIds: ['x'] } },
       });
 
       const req = new Request('http://localhost/api/status-page/subscribe', {
@@ -110,6 +115,9 @@ describeIfRealDB('Status Page Subscription Integration', () => {
       expect(updatedSub?.verified).toBe(false);
       expect(updatedSub?.state).toBe('PENDING');
       expect(updatedSub?.suppressionReason).toBeNull();
+      // A re-subscription starts over: its own date and no stale pending change.
+      expect(updatedSub!.subscribedAt.getTime()).toBeGreaterThan(firstSubscribedAt.getTime());
+      expect(updatedSub?.preferences).toEqual({ selectedServiceIds: [] });
     });
 
     it.each(['COMPLAINED', 'SUPPRESSED', 'BOUNCED'] as const)(
@@ -218,6 +226,56 @@ describeIfRealDB('Status Page Subscription Integration', () => {
       ).toBe(0);
     });
 
+    it('starts the soft-bounce count over after a later delivery, not after a delayed earlier one', async () => {
+      const sp = await createTestStatusPage();
+      const lastBounceAt = new Date('2026-09-09T09:00:00.000Z');
+      const sub = await createTestStatusPageSubscription(sp.id, 'bouncy@example.com', {
+        bounceCount: 2,
+        lastBounceAt,
+      });
+      const notification = await createCentralNotificationIntent({
+        category: 'STATUS_PAGE',
+        channel: 'EMAIL',
+        recipientType: 'SUBSCRIBER',
+        recipientId: sub.id,
+        recipientAddress: 'bouncy@example.com',
+        templateKey: 'status-page-update',
+        sourceType: 'STATUS_PAGE',
+        sourceId: sp.id,
+        eventKey: 'bounce-reset',
+        displayMessage: 'Status page update',
+        payload: {
+          kind: 'EMAIL',
+          to: 'bouncy@example.com',
+          subject: 'Status page update',
+          html: '<p>Status page update</p>',
+        },
+      });
+      await testPrisma.notification.update({
+        where: { id: notification.id },
+        data: {
+          providerMessageId: 'provider-message-bounce-reset',
+          deliveryProvider: 'test-provider',
+        },
+      });
+      const deliver = (providerEventId: string, occurredAt: Date) =>
+        ingestNotificationProviderFeedback({
+          provider: 'test-provider',
+          providerEventId,
+          providerMessageId: 'provider-message-bounce-reset',
+          type: 'DELIVERED',
+          occurredAt,
+        });
+      const bounceCount = async () =>
+        (await testPrisma.statusPageSubscription.findUniqueOrThrow({ where: { id: sub.id } }))
+          .bounceCount;
+
+      await deliver('delayed-delivery', new Date('2026-09-09T08:00:00.000Z'));
+      expect(await bounceCount()).toBe(2);
+      await deliver('later-delivery', new Date('2026-09-09T10:00:00.000Z'));
+      expect(await bounceCount()).toBe(0);
+    });
+
     it('keeps an active subscriber active without queueing verification', async () => {
       const sp = await createTestStatusPage();
       const sub = await createTestStatusPageSubscription(sp.id, 'active@example.com', {
@@ -312,6 +370,63 @@ describeIfRealDB('Status Page Subscription Integration', () => {
       });
       expect(updatedSub?.verified).toBe(false);
       expect(updatedSub?.verificationToken).toBe(hashSubscriptionToken('valid-token'));
+    });
+  });
+
+  describe('Confirmation (POST /api/status/subscriptions/verify)', () => {
+    const confirm = (token: string) =>
+      verifyPOST(
+        new Request('http://localhost/api/status/subscriptions/verify', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ token }),
+        }) as NextRequest
+      );
+
+    it('shows "Already Verified" when the link is opened again after confirming', async () => {
+      const sp = await createTestStatusPage();
+      await createTestStatusPageSubscription(sp.id, 'again@example.com', {
+        verified: false,
+        state: 'PENDING',
+        verificationToken: hashSubscriptionToken('again-token'),
+        verificationTokenExpiresAt: new Date(Date.now() + 60_000),
+      });
+      expect((await confirm('again-token')).status).toBe(303);
+      const html = renderToStaticMarkup(
+        await VerifyPage({ params: Promise.resolve({ token: 'again-token' }) })
+      );
+      expect(html).toContain('Already Verified');
+    });
+
+    it('installs only the picked services that are still on the page', async () => {
+      const sp = await createTestStatusPage();
+      const [kept, hidden] = await Promise.all([
+        createTestService('Kept'),
+        createTestService('Hidden'),
+      ]);
+      await linkServiceToStatusPage(sp.id, kept.id);
+      await linkServiceToStatusPage(sp.id, hidden.id, { showOnPage: false });
+      const sub = await createTestStatusPageSubscription(sp.id, 'change@example.com', {
+        verified: true,
+        state: 'ACTIVE',
+        verificationToken: hashSubscriptionToken('change-token'),
+        verificationTokenExpiresAt: new Date(Date.now() + 60_000),
+        preferences: {
+          _pendingPreferences: { selectedServiceIds: [kept.id, hidden.id] },
+          _pendingServiceIds: [kept.id, hidden.id],
+        },
+      });
+
+      expect((await confirm('change-token')).status).toBe(303);
+
+      const picks = await testPrisma.statusPageSubscriptionService.findMany({
+        where: { subscriptionId: sub.id },
+      });
+      expect(picks.map(p => p.serviceId)).toEqual([kept.id]);
+      expect(
+        (await testPrisma.statusPageSubscription.findUniqueOrThrow({ where: { id: sub.id } }))
+          .preferences
+      ).toEqual({ selectedServiceIds: [kept.id] });
     });
   });
 

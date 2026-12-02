@@ -15,8 +15,8 @@ const mocks = vi.hoisted(() => ({
   smsAvailable: vi.fn(),
   sync: vi.fn(),
 }));
-vi.mock('@/lib/prisma', () => ({
-  default: {
+vi.mock('@/lib/prisma', () => {
+  const client = {
     statusPage: { findUnique: mocks.page },
     statusPageSubscription: {
       findUnique: mocks.findSub,
@@ -25,8 +25,10 @@ vi.mock('@/lib/prisma', () => ({
       updateMany: mocks.updateMany,
       count: mocks.count,
     },
-  },
-}));
+    $transaction: async (fn: (tx: unknown) => unknown) => fn(client),
+  };
+  return { default: client };
+});
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/encryption', () => ({ encrypt: async (v: string) => `enc(${v})` }));
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: mocks.rate }));
@@ -123,7 +125,7 @@ describe('chat subscriber requests', () => {
     });
     expect(data.email).toMatch(/^slack:[0-9a-f]{40}$/);
     expect(data.email).not.toContain('hooks.slack.com');
-    expect(mocks.sync).toHaveBeenCalledWith('sub1', expect.anything());
+    expect(mocks.sync).toHaveBeenCalledWith('sub1', expect.anything(), expect.anything());
   });
 
   it('answers the same for an active subscription without re-sending', async () => {

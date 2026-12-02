@@ -303,4 +303,20 @@ describe('SCIM Discovery Metadata Endpoints', () => {
     expect(body.detail).not.toContain('NEXT_PUBLIC_APP_URL');
     expect(body.detail).not.toContain('PostgreSQL');
   });
+  it('remembers a production origin failure briefly instead of re-querying every request', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    delete process.env.NEXT_PUBLIC_APP_URL;
+    delete process.env.NEXTAUTH_URL;
+    const findUniqueSpy = vi
+      .spyOn(prisma.systemSettings, 'findUnique')
+      .mockResolvedValue(null as never);
+
+    await expect(resolveScimPublicOrigin()).rejects.toThrow();
+    await expect(resolveScimPublicOrigin()).rejects.toThrow();
+    expect(findUniqueSpy).toHaveBeenCalledTimes(1);
+
+    clearScimOriginCache();
+    await expect(resolveScimPublicOrigin()).rejects.toThrow();
+    expect(findUniqueSpy).toHaveBeenCalledTimes(2);
+  });
 });

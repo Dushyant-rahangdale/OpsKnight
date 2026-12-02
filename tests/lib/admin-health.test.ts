@@ -8,10 +8,19 @@ import {
   recordHealthSample,
   healthDurationLabel,
   CHECK_WEIGHTS,
+  compareVersions,
   type AdminHealthCheck,
 } from '@/lib/admin-health';
 
 describe('health duration labels', () => {
+  it('treats a pre-release as older than its stable release', () => {
+    expect(compareVersions('2.2.0-rc.1', '2.2.0')).toBeLessThan(0);
+    expect(compareVersions('v2.2.0', '2.2.0-rc.1')).toBeGreaterThan(0);
+    expect(compareVersions('2.2.0-rc.2', '2.2.0-rc.10')).toBeLessThan(0);
+    expect(compareVersions('2.2.0', 'v2.2.0')).toBe(0);
+    expect(compareVersions('2.3.0-rc.1', '2.2.0')).toBeGreaterThan(0);
+  });
+
   it('distinguishes missing evidence from a real zero-duration sample', () => {
     expect(healthDurationLabel(null)).toBe('no samples');
     expect(healthDurationLabel(undefined)).toBe('no samples');

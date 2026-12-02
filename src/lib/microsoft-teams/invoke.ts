@@ -412,20 +412,8 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
                 incidentId,
                 userId: activeLink.userId,
               })
-            : {
-                canRead: true,
-                canAcknowledge: true,
-                canResolve: true,
-                canAssignSelf: true,
-                canAddNote: true,
-                canSetPriority: true,
-                canSnooze: true,
-                canEscalate: true,
-                canJoinResponder: true,
-                canTakeCommand: true,
-                canReopen: true,
-                canDeclareMajor: true,
-              };
+            : // Unlinked viewer: the shared card's controls (Ack/Resolve), not every privileged one.
+              undefined;
           const eventType =
             current.status === 'RESOLVED'
               ? 'resolved'

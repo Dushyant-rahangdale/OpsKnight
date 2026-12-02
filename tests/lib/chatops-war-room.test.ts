@@ -171,7 +171,7 @@ describe('ChatOps War-Room Engine', () => {
       expect(unconfiguredUrl).toBeNull();
     });
 
-    it('should generate Google Meet URL with custom template or fallback', () => {
+    it('should generate Google Meet URL only from a configured template', () => {
       const customUrl = generateBridgeUrl(
         'inc-9999',
         'GOOGLE_MEET',
@@ -179,8 +179,8 @@ describe('ChatOps War-Room Engine', () => {
       );
       expect(customUrl).toBe('https://meet.google.com/abc-defg-hij');
 
-      const fallbackUrl = generateBridgeUrl('inc-12345678', 'GOOGLE_MEET');
-      expect(fallbackUrl).toBe('https://meet.google.com/lookup/opsknight-inc-12345678');
+      // Without a template there is no real Meet room, so no URL (was a fabricated lookup link).
+      expect(generateBridgeUrl('inc-12345678', 'GOOGLE_MEET')).toBeNull();
     });
 
     it('should return null for unknown provider without custom template', () => {

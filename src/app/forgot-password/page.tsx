@@ -39,6 +39,14 @@ export default function ForgotPasswordPage() {
         },
         12_000
       );
+      if (response.status === 403) {
+        // Local passwords are off (single sign-on required): retrying cannot help, so say why.
+        const data = (await response.json().catch(() => ({}))) as { message?: string };
+        setError(
+          `${data.message || 'Local password authentication is disabled.'} Sign in with single sign-on instead.`
+        );
+        return;
+      }
       if (!response.ok) throw new Error('request_failed');
       setIsSent(true);
     } catch {

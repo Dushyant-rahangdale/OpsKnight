@@ -72,6 +72,24 @@ it('only an administrator can move a service from another team', async () => {
     200
   );
 });
+it('an administrator by access grant can move a service from another team', async () => {
+  const { owner, team, service } = await fixture();
+  const other = await db.team.create({ data: { name: 'Existing owner' } });
+  await db.service.update({ where: { id: service.id }, data: { teamId: other.id } });
+  await db.accessGrant.create({
+    data: {
+      userId: owner.user.id,
+      source: 'ADMIN',
+      role: 'ADMIN',
+      reason: 'Reorganisation',
+      expiresAt: new Date(Date.now() + 3_600_000),
+    },
+  });
+  await assignTeamServices(team.id, { serviceIds: [service.id] }, owner.user);
+  expect(await db.service.findUniqueOrThrow({ where: { id: service.id } })).toMatchObject({
+    teamId: team.id,
+  });
+});
 it('conflicting owners cannot both claim an unassigned service', async () => {
   const { owner, team, service } = await fixture();
   const second = await createV2Credential(['teams:write'], 'USER');

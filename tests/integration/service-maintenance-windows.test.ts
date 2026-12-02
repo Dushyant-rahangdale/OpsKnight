@@ -185,6 +185,34 @@ describeIfRealDB('service maintenance windows', { timeout: 60000 }, () => {
     expect((await incidentFor(service.id, 'pre')).status).toBe('OPEN');
   });
 
+  it('acknowledges a held incident from a monitor without notifying responders', async () => {
+    const service = await createTestService('Maint Ack');
+    await openWindow([service.id]);
+    await trigger(service.id, 'acked');
+    const sideEffectJobs = () =>
+      testPrisma.backgroundJob.findMany({
+        where: { payload: { path: ['task'], equals: 'EVENT_SIDE_EFFECT' } },
+        select: { payload: true },
+      });
+    const jobsBefore = (await sideEffectJobs()).length;
+
+    await processEvent(
+      {
+        event_action: 'acknowledge',
+        dedup_key: 'acked',
+        payload: { summary: 'Alert acked', source: 'maintenance-test', severity: 'critical' },
+      },
+      service.id,
+      'maint'
+    );
+
+    expect((await incidentFor(service.id, 'acked')).status).toBe('ACKNOWLEDGED');
+    const after = await sideEffectJobs();
+    expect(
+      after.slice(jobsBefore).map(j => (j.payload as { effect: string }).effect)
+    ).not.toContain('LIFECYCLE_USER_NOTIFICATION');
+  });
+
   it('lets a resolve during the window close the held incident', async () => {
     const service = await createTestService('Maint Resolve');
     await openWindow([service.id]);

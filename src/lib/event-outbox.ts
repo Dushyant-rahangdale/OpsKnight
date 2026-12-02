@@ -147,8 +147,14 @@ export function getLifecycleSideEffects(
   // A suppressed incident (maintenance hold, flapping) never paged anyone, so its
   // resolution is not news to responders; integrations still get the full lifecycle.
   const quietResolve = input.previousStatus === 'SUPPRESSED' && input.status === 'RESOLVED';
+  // Same for a monitor acknowledging a held incident: nobody was paged, so nobody is told.
+  const quietAck =
+    input.previousStatus === 'SUPPRESSED' &&
+    input.status === 'ACKNOWLEDGED' &&
+    input.source === 'EVENT';
   const responderLifecycle =
     !quietResolve &&
+    !quietAck &&
     (input.status === 'ACKNOWLEDGED' || input.status === 'RESOLVED' || input.status === 'OPEN');
   if (responderLifecycle) {
     effects.add('LIFECYCLE_USER_NOTIFICATION');

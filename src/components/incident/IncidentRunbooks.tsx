@@ -819,7 +819,9 @@ export default async function IncidentRunbooks({
                                       v{execution.runbookVersion.version} ·{' '}
                                       <span>{execution.definitionChecksum.slice(0, 12)}…</span>
                                     </dd>
-                                    <dt className="text-muted-foreground">Timeout</dt>
+                                    <dt className="text-muted-foreground">
+                                      Run timeout once approved
+                                    </dt>
                                     <dd className="tabular-nums font-medium">
                                       {step.timeoutSeconds ?? 300}s
                                     </dd>

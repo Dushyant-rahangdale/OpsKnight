@@ -57,6 +57,8 @@ export type LiveScope = (typeof LIVE_SCOPES)[number];
 export const LIVE_SORTS = ['newest', 'attention'] as const;
 export type LiveSort = (typeof LIVE_SORTS)[number];
 export const LIVE_MAX_PINS = 5;
+/** Most critical incidents a snapshot's `alerts` list carries. */
+export const LIVE_ALERT_LIMIT = 20;
 
 export const LIVE_STATUS_OPTIONS = ['all', 'OPEN', 'ACKNOWLEDGED'] as const;
 export const LIVE_URGENCY_OPTIONS = ['all', 'HIGH', 'MEDIUM', 'LOW'] as const;

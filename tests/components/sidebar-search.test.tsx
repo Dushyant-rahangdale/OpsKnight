@@ -4,6 +4,8 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import SidebarSearch from '@/components/SidebarSearch';
 import CommandPalette from '@/components/command-palette/CommandPalette';
 import { RECENTS_KEY } from '@/components/command-palette/palette-model';
+import { AccessProvider } from '@/components/access/AccessProvider';
+import type { AccessSnapshot } from '@/lib/access/server';
 
 const push = vi.fn();
 const openCreateIncident = vi.fn();
@@ -35,6 +37,20 @@ describe('SidebarSearch trigger', () => {
   });
 });
 
+describe('SidebarSearch with another dialog open', () => {
+  it('does not open the palette over an open modal', () => {
+    render(
+      <>
+        <div role="dialog" aria-label="Edit rule" />
+        <SidebarSearch />
+      </>
+    );
+    fireEvent.keyDown(document, { key: 'k', metaKey: true });
+    const trigger = screen.getByRole('button', { name: /search or jump to/i });
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  });
+});
+
 describe('CommandPalette', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -53,6 +69,17 @@ describe('CommandPalette', () => {
     expect(screen.getByText('Create incident')).toBeDefined();
     expect(screen.getByText('Dashboard')).toBeDefined();
     expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('does not offer Create incident to someone who cannot open incidents', () => {
+    const trigger = createRef<HTMLElement>();
+    render(
+      <AccessProvider snapshot={{ capabilities: [] } as unknown as AccessSnapshot}>
+        <CommandPalette open onOpenChange={vi.fn()} returnFocusTo={trigger} modKey="⌘" />
+      </AccessProvider>
+    );
+    expect(screen.queryByText('Create incident')).toBeNull();
+    expect(screen.getByText('Dashboard')).toBeDefined();
   });
 
   it('filters static commands as you type and shows go-to shortcut hints', () => {

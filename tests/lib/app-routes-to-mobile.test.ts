@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toMobilePath } from '@/lib/app-routes';
+import { isMobileRoute, toMobilePath } from '@/lib/app-routes';
 
 describe('toMobilePath', () => {
   it('maps lists, records and the deeper pages the mobile app has', () => {
@@ -19,5 +19,14 @@ describe('toMobilePath', () => {
     expect(toMobilePath('/services/business')).toBeNull();
     expect(toMobilePath('/services/business/bs-1')).toBeNull();
     expect(toMobilePath('/settings/intelligence')).toBeNull();
+  });
+});
+
+describe('isMobileRoute', () => {
+  it('matches the /m route family only, not routes that merely start with m', () => {
+    expect(isMobileRoute('/m')).toBe(true);
+    expect(isMobileRoute('/m/incidents')).toBe(true);
+    expect(isMobileRoute('/mcp')).toBe(false);
+    expect(isMobileRoute('/manifest.webmanifest')).toBe(false);
   });
 });

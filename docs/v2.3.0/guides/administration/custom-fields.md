@@ -48,8 +48,8 @@ Keys are unique across the workspace. Treat a key as an integration contract: th
 ## Validation and stored values
 
 - `TEXT`: leading and trailing whitespace is removed; the remaining text is stored.
-- `NUMBER`: the value must be a finite JavaScript number. It is normalized with `String(number)`, so `01.50` becomes `1.5`; `NaN` and infinity are rejected.
-- `DATE`: the value must be accepted by `Date.parse`. OpsKnight stores the normalized UTC ISO timestamp.
+- `NUMBER`: the value must be a plain decimal number, optionally with an exponent (`12.5`, `-3e2`). It is normalized with `String(number)`, so `01.50` becomes `1.5`; hex, binary and octal forms such as `0x1F`, `NaN` and infinity are rejected.
+- `DATE`: the value must be an ISO 8601 date (`2026-11-18`) or date-time (`2026-11-18T10:00:00Z`) on a day that exists. OpsKnight stores the normalized UTC ISO timestamp and shows a date-only value on the same calendar day in every time zone.
 - `SELECT`: when options exist, the value must exactly equal one configured option, including case.
 - `BOOLEAN`: accepts `true` or `false` case-insensitively and stores lowercase `true` or `false`.
 - `URL`: must begin with `http://` or `https://`.
@@ -57,7 +57,7 @@ Keys are unique across the workspace. Treat a key as an integration contract: th
 
 Every type has a size limit: a value (after whitespace is removed) can be at most 2,000 bytes of UTF-8 text, which is about 2,000 English characters and fewer for characters outside ASCII. A longer value is rejected with `<field name> is too long: the limit is 2,000 bytes of text.` (HTTP 400 from the API) because incident values are indexed for search.
 
-Empty input becomes no value. An empty required field is rejected with `<field name> is required.` Required custom fields also block human/operator incident resolution (web, bulk, REST API, runbooks) until completed. Fields added after an incident was opened do not block it. Automated upstream resolution and surfaces that cannot fill fields (Slack/Teams, voice, mobile) are not subject to that gate.
+Empty or whitespace-only input becomes no value. An empty required field is rejected with `<field name> is required.` Required custom fields also block human/operator incident resolution (web, bulk, REST API, runbooks) until completed. Fields added after an incident was opened do not block it. Automated upstream resolution and surfaces that cannot fill fields (Slack/Teams, voice, mobile) are not subject to that gate.
 
 When an incident is created without a value for a field, its default is used. On the New incident form a field starts with its default; clear an optional field to leave it empty and the empty value is kept (the default is not applied again). Clearing a required field shows `Required field missing` and the incident is not created. API clients can do the same by sending the field with an empty value.
 

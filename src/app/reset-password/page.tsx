@@ -11,6 +11,7 @@ import Spinner from '@/components/ui/Spinner';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { PASSWORD_TRANSPORT_MAX_CODE_UNITS } from '@/lib/passwords';
+import { fetchWithTimeout } from '@/lib/client-timeout';
 import { cn } from '@/lib/utils';
 
 const passwordFieldClass =
@@ -59,12 +60,16 @@ function ResetPasswordForm() {
       return setError('Password does not meet the security requirements.');
     setIsSubmitting(true);
     try {
-      const response = await fetch('/api/auth/reset-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        cache: 'no-store',
-        body: JSON.stringify({ token, password }),
-      });
+      const response = await fetchWithTimeout(
+        '/api/auth/reset-password',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          cache: 'no-store',
+          body: JSON.stringify({ token, password }),
+        },
+        12_000
+      );
       const data = (await response.json()) as { error?: string };
       if (!response.ok) setError(data.error || 'Unable to reset password.');
       else {
@@ -91,7 +96,7 @@ function ResetPasswordForm() {
           </p>
         </div>
         <Link
-          href="/login?passwordReset=1"
+          href="/login?password=1"
           className="flex w-full items-center justify-center rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
           Continue to sign in

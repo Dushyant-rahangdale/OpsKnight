@@ -60,3 +60,29 @@ describe('NotificationHistory CSV export', () => {
     expect(csv).not.toMatch(/(^|,)"=HYPERLINK/m);
   });
 });
+
+describe('NotificationHistory loading', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('bypasses the HTTP cache and keeps the Today preset on the local calendar day', async () => {
+    // 23:30 local on 1 March: in any zone west of UTC the UTC date is already 2 March.
+    vi.useFakeTimers({ now: new Date(2026, 2, 1, 23, 30), toFake: ['Date'] });
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ notifications: [], total: 0 }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<NotificationHistory />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(fetchMock.mock.calls[0][1]).toEqual({ cache: 'no-store' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+
+    await waitFor(() =>
+      expect(screen.getAllByDisplayValue('2026-03-01').length).toBeGreaterThanOrEqual(2)
+    );
+  });
+});

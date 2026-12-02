@@ -39,11 +39,11 @@ function configureTransaction(config?: {
       $queryRaw: vi.fn().mockResolvedValue([{ ready: config?.ready ?? false }]),
       incident: { findMany: vi.fn().mockResolvedValue(config?.unhinted ?? []) },
       systemConfig: {
-        findUnique: vi.fn().mockResolvedValue(
-          config?.current === null
-            ? null
-            : { value: config?.current ?? { mode: 'LEGACY' } }
-        ),
+        findUnique: vi
+          .fn()
+          .mockResolvedValue(
+            config?.current === null ? null : { value: config?.current ?? { mode: 'LEGACY' } }
+          ),
         upsert,
       },
     });
@@ -75,6 +75,24 @@ describe('SLA scheduler mode action', () => {
     expect(upsert).toHaveBeenCalled();
     expect(mocks.acquireAdvisoryLock).toHaveBeenCalled();
     expect(mocks.invalidate).toHaveBeenCalled();
+  });
+
+  it('keeps clean-check progress when SHADOW is re-selected', async () => {
+    const current = { mode: 'SHADOW', consecutiveCleanChecks: 2, lastShadowMismatchCount: 0 };
+    const { upsert } = configureTransaction({ current });
+    await expect(saveSlaSchedulerModeAction('SHADOW')).resolves.toEqual({
+      ok: true,
+      mode: 'SHADOW',
+    });
+    expect(upsert.mock.calls[0][0].update.value).toEqual(current);
+  });
+
+  it('resets clean-check progress when entering SHADOW from another mode', async () => {
+    const { upsert } = configureTransaction({
+      current: { mode: 'INDEXED', consecutiveCleanChecks: 9, lastShadowMismatchCount: 0 },
+    });
+    await saveSlaSchedulerModeAction('SHADOW');
+    expect(upsert.mock.calls[0][0].update.value).toMatchObject({ consecutiveCleanChecks: 0 });
   });
 
   it('rejects INDEXED with a controlled message when the index is missing', async () => {

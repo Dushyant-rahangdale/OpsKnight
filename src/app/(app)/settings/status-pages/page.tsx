@@ -1,4 +1,8 @@
 import Link from 'next/link';
+import {
+  publicationBadge,
+  readStatusPagePublicationState,
+} from '@/lib/status-pages/publish-configuration';
 import { redirect } from 'next/navigation';
 import { getServerSession } from 'next-auth';
 import { getAuthOptions } from '@/lib/auth';
@@ -47,6 +51,13 @@ export default async function StatusPagesControlCenter() {
     orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
   });
 
+  const publications = new Map(
+    await Promise.all(
+      pages.map(
+        async p => [p.id, await readStatusPagePublicationState(p.id).catch(() => null)] as const
+      )
+    )
+  );
   const totalPages = pages.length;
   const enabledCount = pages.filter(p => p.enabled).length;
   const totalServices = pages.reduce((acc, p) => acc + p._count.services, 0);
@@ -146,8 +157,10 @@ export default async function StatusPagesControlCenter() {
                         </span>
                       )}
                       <IntegrationStatusBadge
-                        state={page.enabled ? 'connected' : 'not_connected'}
-                        label={page.enabled ? 'Published' : 'Draft'}
+                        {...publicationBadge(
+                          publications.get(page.id)?.status ??
+                            (page.enabled ? 'PUBLISHING' : 'DISABLED')
+                        )}
                       />
                     </div>
                   </div>

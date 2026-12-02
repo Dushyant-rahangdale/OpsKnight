@@ -1,8 +1,8 @@
 'use server';
 
 import prisma from '@/lib/prisma';
-import { getAuthOptions } from '@/lib/auth';
-import { getServerSession } from 'next-auth';
+import { actionErrorMessage } from '@/lib/errors';
+import { getCurrentUser } from '@/lib/rbac';
 import { revalidatePath } from 'next/cache';
 
 type QuietHoursActionState = {
@@ -21,19 +21,11 @@ export async function updateQuietHoursPreferences(
   formData: FormData
 ): Promise<QuietHoursActionState> {
   try {
-    const session = await getServerSession(await getAuthOptions());
-    const email = session?.user?.email;
-    if (!email) return { error: 'Unauthorized' };
-
-    const user = await prisma.user.findUnique({
-      where: { email },
-      select: { id: true },
-    });
-    if (!user) return { error: 'User not found' };
+    // Rejects disabled users and revoked sessions, not just a missing session.
+    const user = await getCurrentUser();
 
     const enabled =
-      formData.get('quietHoursEnabled') === 'on' ||
-      formData.get('quietHoursEnabled') === 'true';
+      formData.get('quietHoursEnabled') === 'on' || formData.get('quietHoursEnabled') === 'true';
     const weekendAllDay =
       formData.get('quietHoursWeekendAllDay') === 'on' ||
       formData.get('quietHoursWeekendAllDay') === 'true';
@@ -64,8 +56,6 @@ export async function updateQuietHoursPreferences(
     revalidatePath('/settings/profile');
     return { success: true };
   } catch (error) {
-    return {
-      error: error instanceof Error ? error.message : 'Unable to update quiet-hours preferences.',
-    };
+    return { error: actionErrorMessage(error, 'Unable to update quiet-hours preferences.') };
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeEventAction } from '@/lib/integrations/normalization';
+import { normalizeEventAction, normalizeSeverity } from '@/lib/integrations/normalization';
 import { transformDynatraceToEvent } from '@/lib/integrations/dynatrace';
 import { transformAppDynamicsToEvent } from '@/lib/integrations/appdynamics';
 import { transformSplunkObservabilityToEvent } from '@/lib/integrations/splunk-observability';
@@ -9,6 +9,7 @@ import { transformSentryToEvent } from '@/lib/integrations/sentry';
 import { transformNewRelicToEvent, type NewRelicEvent } from '@/lib/integrations/newrelic';
 import {
   AzureAlertSchema,
+  DatadogEventSchema,
   GoogleCloudMonitoringSchema,
   NewRelicEventSchema,
   SentryEventSchema,
@@ -18,7 +19,7 @@ import { transformGrafanaToEvents } from '@/lib/integrations/grafana';
 import { transformDatadogToEvent } from '@/lib/integrations/datadog';
 import { transformCloudWatchToEvent } from '@/lib/integrations/cloudwatch';
 import { ingestionDeliveryKey } from '@/lib/ingestion/admission';
-import { isIntegrationAuthorized } from '@/lib/integrations/auth';
+import { isIntegrationAuthorized, parseTokenAuthorization } from '@/lib/integrations/auth';
 import { encrypt } from '@/lib/encryption';
 import { NextRequest } from 'next/server';
 
@@ -43,6 +44,21 @@ describe('normalizeEventAction negation', () => {
     expect(normalizeEventAction('unacknowledged')).toBe('trigger');
     expect(normalizeEventAction('Recovered')).toBe('resolve');
     expect(normalizeEventAction('incident.resolved')).toBe('resolve');
+  });
+
+  it('matches lifecycle words at a word start, not inside other words', () => {
+    expect(normalizeEventAction('disclosed')).toBe('trigger');
+    expect(normalizeEventAction('[RECOVERY]')).toBe('resolve');
+  });
+});
+
+describe('normalizeSeverity whole words', () => {
+  it('does not read severity keywords out of other words', () => {
+    expect(normalizeSeverity('homepage-latency')).toBe('warning');
+    expect(normalizeSeverity('downstream-lag')).toBe('warning');
+    expect(normalizeSeverity('service down')).toBe('critical');
+    expect(normalizeSeverity('[CRITICAL]')).toBe('critical');
+    expect(normalizeSeverity('errors')).toBe('error');
   });
 });
 
@@ -207,6 +223,14 @@ describe('gen-1 provider parsing', () => {
     expect(resolved[0]).toMatchObject({ event_action: 'resolve', dedup_key: 'grafana-fp-a' });
   });
 
+  it('Grafana legacy pending and paused states open nothing', () => {
+    expect(transformGrafanaToEvents({ ruleId: 7, ruleName: 'cpu', state: 'pending' })).toEqual([]);
+    expect(transformGrafanaToEvents({ ruleId: 7, ruleName: 'cpu', state: 'paused' })).toEqual([]);
+    expect(
+      transformGrafanaToEvents({ ruleId: 7, ruleName: 'cpu', state: 'alerting' })
+    ).toHaveLength(1);
+  });
+
   it('Grafana simple webhook: title, grouping and severity come from the message text', () => {
     // Real payload shape: no title/ruleName/ruleId, everything inside `message`.
     const message = (alertname: string, status: string) =>
@@ -239,6 +263,20 @@ describe('gen-1 provider parsing', () => {
       message: message('OpsKnightDemoAlert', 'Resolved'),
     });
     expect(resolved).toMatchObject({ event_action: 'resolve', dedup_key: firing.dedup_key });
+  });
+
+  it('Datadog accepts quoted $DATE and comma-separated $TAGS from custom templates', () => {
+    const result = validatePayload(DatadogEventSchema, {
+      title: 'CPU high',
+      date_happened: '1767225600',
+      tags: 'env:prod, service:api',
+    });
+    expect(result.success).toBe(true);
+    expect(result.success && result.data).toMatchObject({
+      date_happened: 1767225600,
+      tags: ['env:prod', 'service:api'],
+    });
+    expect(validatePayload(DatadogEventSchema, { date_happened: 'soon' }).success).toBe(false);
   });
 
   it('Datadog $ALERT_TRANSITION Recovered and multi-alert titles resolve the same key', () => {
@@ -278,6 +316,11 @@ describe('gen-1 provider parsing', () => {
     const headers = new Headers({ 'x-amz-sns-message-id': 'msg-1' });
     expect(ingestionDeliveryKey(headers, 'CLOUDWATCH')).toBe('msg-1');
   });
+
+  it('Sentry deliveries key on the documented Request-ID header', () => {
+    const headers = new Headers({ 'request-id': 'req-1' });
+    expect(ingestionDeliveryKey(headers, 'SENTRY')).toBe('req-1');
+  });
 });
 
 describe('integration key extraction', () => {
@@ -292,5 +335,13 @@ describe('integration key extraction', () => {
       headers: { authorization: 'Bearer also-wrong' },
     });
     expect(await isIntegrationAuthorized(wrong, stored)).toBe(false);
+  });
+
+  it('parses a Token header in any case, padded or quoted, as /api/events does', () => {
+    expect(parseTokenAuthorization('Token token=abc')).toBe('abc');
+    expect(parseTokenAuthorization('token TOKEN=abc ')).toBe('abc');
+    expect(parseTokenAuthorization('Token token="abc"')).toBe('abc');
+    expect(parseTokenAuthorization('Bearer abc')).toBeNull();
+    expect(parseTokenAuthorization(null)).toBeNull();
   });
 });

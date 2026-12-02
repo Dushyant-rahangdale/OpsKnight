@@ -136,7 +136,7 @@ export async function GET() {
     }
 
     const customFields = await prisma.customField.findMany({
-      orderBy: { order: 'asc' },
+      orderBy: [{ order: 'asc' }, { id: 'asc' }],
       include: {
         _count: {
           select: { values: true },

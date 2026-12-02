@@ -158,19 +158,20 @@ export function buildIncidentWhere({
 export function buildIncidentOrderBy(
   sort: IncidentListSort
 ): Prisma.IncidentOrderByWithRelationInput[] {
+  // `id` is the unique tiebreaker so offset pages never duplicate or skip rows.
   if (sort === 'oldest') {
-    return [{ createdAt: 'asc' }];
+    return [{ createdAt: 'asc' }, { id: 'asc' }];
   }
   if (sort === 'updated') {
-    return [{ updatedAt: 'desc' }];
+    return [{ updatedAt: 'desc' }, { id: 'desc' }];
   }
   if (sort === 'status') {
-    return [{ status: 'asc' }];
+    return [{ status: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }];
   }
   if (sort === 'priority') {
-    return [{ priority: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }];
+    return [{ priority: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'desc' }];
   }
-  return [{ createdAt: 'desc' }];
+  return [{ createdAt: 'desc' }, { id: 'desc' }];
 }
 
 export const incidentListSelect = {

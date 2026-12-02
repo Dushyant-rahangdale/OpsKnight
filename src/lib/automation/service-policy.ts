@@ -47,12 +47,16 @@ export async function assertServicePolicyAssignableForApi(
   }
 }
 
+/** `afterUpdate` runs in the same transaction (e.g. the audit row), so both commit or neither does. */
 export async function updateServiceWithAutomationPolicyGuard(
   serviceId: string,
-  data: Prisma.ServiceUncheckedUpdateInput & { escalationPolicyId: string | null }
+  data: Prisma.ServiceUncheckedUpdateInput & { escalationPolicyId?: string | null },
+  afterUpdate?: (tx: Prisma.TransactionClient) => Promise<void>
 ) {
   return runSerializableTransaction(async tx => {
     await assertServicePolicyAssignable(tx, serviceId, data.escalationPolicyId);
-    return tx.service.update({ where: { id: serviceId }, data });
+    const updated = await tx.service.update({ where: { id: serviceId }, data });
+    await afterUpdate?.(tx);
+    return updated;
   });
 }

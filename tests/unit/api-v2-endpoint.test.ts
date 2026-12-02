@@ -197,6 +197,36 @@ describe('defineV2Route Endpoint Factory', () => {
     expect(body.requestId).toBeTruthy();
   });
 
+  it('keeps the quota headers on an error raised after rate-limit admission', async () => {
+    const route = defineV2Route({
+      action: AUTHORIZATION_ACTIONS.TEAM_MANAGE,
+      handler: async () => ({ data: {} }),
+    });
+    const res = await route(
+      new NextRequest('http://localhost/api/v2/teams', {
+        headers: { authorization: 'Bearer viewer-token' },
+      })
+    );
+    expect(res.status).toBe(403);
+    expect(res.headers.get('X-RateLimit-Limit')).toBe('120');
+    expect(res.headers.get('X-RateLimit-Reset')).toBeTruthy();
+  });
+
+  it('sends X-RateLimit-Reset on a 429', async () => {
+    const { AppError } = await import('@/lib/errors');
+    const { apiV2Error } = await import('@/lib/api-v2/response');
+    const res = apiV2Error(
+      new AppError({
+        code: 'RATE_LIMIT_EXCEEDED',
+        details: { limit: 120, remaining: 0, retryAfter: 30, resetAt: '2026-01-01T00:01:00.000Z' },
+      })
+    );
+    expect(res.status).toBe(429);
+    expect(res.headers.get('X-RateLimit-Reset')).toBe(
+      String(Date.parse('2026-01-01T00:01:00.000Z') / 1000)
+    );
+  });
+
   it('validates request body schema and returns 201 Created on success', async () => {
     const route = defineV2Route({
       action: AUTHORIZATION_ACTIONS.INCIDENT_CREATE,

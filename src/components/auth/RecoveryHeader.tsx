@@ -15,14 +15,18 @@ export type RecoveryHeaderProps = {
 export default function RecoveryHeader({ accountName, expiresAtIso }: RecoveryHeaderProps) {
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
 
   const formattedExpiry = (() => {
     try {
       const date = new Date(expiresAtIso);
+      // A fixed zone, so the server render and the browser agree (no hydration mismatch).
       return new Intl.DateTimeFormat('en-US', {
         hour: 'numeric',
         minute: '2-digit',
         hour12: true,
+        timeZone: 'UTC',
+        timeZoneName: 'short',
       }).format(date);
     } catch {
       return expiresAtIso;
@@ -31,17 +35,24 @@ export default function RecoveryHeader({ accountName, expiresAtIso }: RecoveryHe
 
   const handleSignout = async () => {
     setLoggingOut(true);
+    setSignOutError(null);
     try {
-      await fetch('/api/auth/emergency', {
+      const response = await fetch('/api/auth/emergency', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'logout' }),
       });
+      // An expired session (401/403) is already signed out.
+      if (response.ok || response.status === 401 || response.status === 403) {
+        router.replace('/login/emergency');
+        return;
+      }
     } catch {
-      // Ignore network failures and redirect to login
-    } finally {
-      router.replace('/login/emergency');
+      // Falls through: the session may still be live, so do not pretend it ended.
     }
+    // On a shared machine, leaving the page would hide a still-valid session.
+    setSignOutError('Sign-out did not complete. Try again before leaving this computer.');
+    setLoggingOut(false);
   };
 
   return (
@@ -94,6 +105,11 @@ export default function RecoveryHeader({ accountName, expiresAtIso }: RecoveryHe
             )}
             Sign out
           </Button>
+          {signOutError && (
+            <p role="alert" className="w-full text-xs font-medium text-destructive">
+              {signOutError}
+            </p>
+          )}
         </div>
       </div>
     </header>

@@ -46,6 +46,8 @@ import {
 
 export type MaintenanceWindowView = {
   id: string;
+  /** Sent back on edits so a change made meanwhile (another editor, an added service) is not overwritten. */
+  revision: number;
   title: string;
   description: string | null;
   phase: 'UPCOMING' | 'ACTIVE' | 'ENDED';
@@ -688,9 +690,12 @@ function WindowRow({
   const extend = () =>
     run(
       () =>
-        updateMaintenanceWindowAction(serviceId, window.id, {
-          endsAt: new Date(new Date(window.endsAt).getTime() + 60 * 60_000),
-        }),
+        updateMaintenanceWindowAction(
+          serviceId,
+          window.id,
+          { endsAt: new Date(new Date(window.endsAt).getTime() + 60 * 60_000) },
+          window.revision
+        ),
       'Maintenance extended by 1 hour'
     );
 
@@ -821,22 +826,35 @@ function ScheduleRow({
               </Button>
             }
           />
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={isPending}
-            onClick={() =>
-              run(
-                () =>
-                  updateMaintenanceScheduleAction(serviceId, schedule.id, {
-                    paused: !schedule.paused,
-                  }),
-                schedule.paused ? 'Schedule resumed' : 'Schedule paused'
-              )
-            }
-          >
-            {schedule.paused ? 'Resume' : 'Pause'}
-          </Button>
+          {schedule.paused ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isPending}
+              onClick={() =>
+                run(
+                  () => updateMaintenanceScheduleAction(serviceId, schedule.id, { paused: false }),
+                  'Schedule resumed'
+                )
+              }
+            >
+              Resume
+            </Button>
+          ) : (
+            <ConfirmButton
+              label="Pause"
+              title="Pause this recurring schedule?"
+              description="Upcoming occurrences are removed and their status-page notices are withdrawn until you resume. An occurrence in progress keeps running."
+              confirmLabel="Pause"
+              disabled={isPending}
+              onConfirm={() =>
+                run(
+                  () => updateMaintenanceScheduleAction(serviceId, schedule.id, { paused: true }),
+                  'Schedule paused'
+                )
+              }
+            />
+          )}
           <ConfirmButton
             label="Delete"
             title="Delete this recurring schedule?"

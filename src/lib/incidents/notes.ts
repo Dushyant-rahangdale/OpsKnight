@@ -1,7 +1,7 @@
 import 'server-only';
 
 import type { Prisma } from '@prisma/client';
-import prisma from '@/lib/prisma';
+import { runSerializableTransaction } from '@/lib/db-utils';
 import { AppError } from '@/lib/errors';
 import { enqueueWarRoomSideEffects } from '@/lib/event-outbox';
 
@@ -104,5 +104,6 @@ export async function addIncidentNoteDomainCommand(
   if (externalTx) {
     return runner(externalTx);
   }
-  return prisma.$transaction(runner, { isolationLevel: 'Serializable' });
+  // Retries P2034/deadlocks like the watcher and ChatOps note paths do.
+  return runSerializableTransaction(runner);
 }

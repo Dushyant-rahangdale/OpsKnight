@@ -18,6 +18,7 @@ import {
 } from '@/lib/runbooks/presentation/summaries';
 import { GET as optionsRouteHandler } from '@/app/api/runbooks/options/route';
 import { CAPABILITIES } from '@/lib/authorization';
+import { AppError } from '@/lib/errors/app-error';
 
 const { mockPrisma, mockAssertCapability } = vi.hoisted(() => {
   const mockPrisma = {
@@ -282,6 +283,22 @@ describe('Runbook Presentation Summaries', () => {
     expect(summary.successRate).toEqual({ total: 20, percent: 90 });
   });
 
+  it('getRunbookHealthSummary names the service when exactly one circuit is tripped', async () => {
+    mockPrisma.$queryRaw.mockImplementation(async (strings: unknown) => {
+      const sql = Array.isArray(strings) ? strings.join(' ') : String(strings);
+      if (sql.includes('SELECT NOW()')) return [{ now: dbNow }];
+      if (sql.includes('RunbookAgent')) return [{ enrolled: 0, unhealthy: 0 }];
+      if (sql.includes('tripped')) return [{ count: 1, serviceId: 'svc-1' }];
+      return [{ count: 0 }];
+    });
+    mockPrisma.runbookStepAttempt.count.mockResolvedValueOnce(0).mockResolvedValueOnce(0);
+    mockPrisma.runbookStepAttempt.findFirst.mockResolvedValueOnce(null);
+
+    const health = await getRunbookHealthSummary();
+    expect(health.circuits).toBe(1);
+    expect(health.circuitServiceId).toBe('svc-1');
+  });
+
   it('getRunbookHealthSummary evaluates DEGRADED when unhealthy agents exist', async () => {
     const mockFleet = {
       enrolled: 5,
@@ -388,11 +405,14 @@ describe('/api/runbooks/options route handler', () => {
     vi.clearAllMocks();
   });
 
-  it('requires RUNBOOK_READ_ALL capability', async () => {
-    mockAssertCapability.mockRejectedValueOnce(new Error('Forbidden'));
+  it('requires RUNBOOK_READ_ALL capability and answers 403 without it', async () => {
+    mockAssertCapability.mockRejectedValueOnce(
+      new AppError({ code: 'AUTHORIZATION_DENIED', userMessage: 'Forbidden' })
+    );
     const req = new NextRequest('http://localhost/api/runbooks/options?kind=pool');
 
-    await expect(optionsRouteHandler(req)).rejects.toThrow('Forbidden');
+    const response = await optionsRouteHandler(req);
+    expect(response.status).toBe(403);
     expect(mockAssertCapability).toHaveBeenCalledWith(CAPABILITIES.RUNBOOK_READ_ALL);
   });
 

@@ -991,8 +991,8 @@ export default function ScimSettingsSection({
                       scopes: form.getAll('scope'),
                       lifetimeDays: Number(form.get('days')),
                       overlapMinutes: Number(form.get('overlap')),
-                      // With no legacy token there is nothing to retire, so nothing to acknowledge.
-                      acknowledgeLegacyCutover: legacyCutoverAcknowledged || !legacyTokenExists,
+                      // The server skips the requirement itself when no legacy token is live.
+                      acknowledgeLegacyCutover: legacyCutoverAcknowledged,
                     })
                   ).then(value => setSecret(value.token)),
                 'Credential created. Copy it now and verify the provider before retiring its predecessor.'

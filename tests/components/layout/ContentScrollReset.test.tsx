@@ -29,4 +29,22 @@ describe('ContentScrollReset', () => {
 
     expect(contentShell.scrollTop).toBe(0);
   });
+  it('restores the previous position when the user goes Back', () => {
+    currentPathname = '/services';
+    const contentShell = document.createElement('div');
+    contentShell.className = 'content-shell';
+    document.body.appendChild(contentShell);
+    const { rerender } = render(<ContentScrollReset />);
+
+    contentShell.scrollTop = 420;
+    contentShell.dispatchEvent(new Event('scroll'));
+    currentPathname = '/services/svc-1';
+    rerender(<ContentScrollReset />);
+    expect(contentShell.scrollTop).toBe(0);
+
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    currentPathname = '/services';
+    rerender(<ContentScrollReset />);
+    expect(contentShell.scrollTop).toBe(420);
+  });
 });

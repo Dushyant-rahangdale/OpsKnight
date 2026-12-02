@@ -50,7 +50,8 @@ export async function getSlackSigningSecret(): Promise<string | null> {
 
   try {
     const config = await prisma.slackOAuthConfig.findFirst({
-      where: { NOT: { signingSecret: null } },
+      // A disabled Slack config must stop inbound processing too, not just new installs.
+      where: { enabled: true, NOT: { signingSecret: null } },
       orderBy: { updatedAt: 'desc' },
       select: { signingSecret: true },
     });
@@ -85,6 +86,7 @@ export async function getSlackSigningSecret(): Promise<string | null> {
 const SLACK_RESPONSE_ORIGIN = 'https://hooks.slack.com';
 
 /** /actions/<team>/<request>/<token> — alphanumeric segments only. */
+// eslint-disable-next-line security/detect-unsafe-regex -- each repeated segment starts with a literal '/', so matching is linear
 const SLACK_RESPONSE_PATH = /^\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+){1,5}$/;
 
 export function isTrustedSlackResponseUrl(value: unknown): value is string {

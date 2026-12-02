@@ -23,7 +23,7 @@ export default async function CustomFieldsPage() {
   }
 
   const customFields = await prisma.customField.findMany({
-    orderBy: { order: 'asc' },
+    orderBy: [{ order: 'asc' }, { id: 'asc' }],
     include: {
       _count: {
         select: {

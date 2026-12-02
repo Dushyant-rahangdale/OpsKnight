@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   BUNDLE_WINDOW_MS,
   decideBundle,
+  countRelatedNotifications,
   decideNotificationNoise,
   isBundleCandidate,
   notificationNoiseDecision,
@@ -32,13 +33,11 @@ describe('notification noise controller', () => {
       action: 'DEFER',
       until: new Date('2026-09-20T00:01:00.000Z'),
     });
-    expect(decideNotificationNoise(base, 15, now)).toEqual({
-      action: 'GROUP',
-      groupKey: 'responder-1:SERVICE:payments:incident-updated',
-    });
+    expect(decideNotificationNoise(base, 15, now)).toEqual({ action: 'GROUP' });
+    // No recipient or source ids leak into the stored reason.
     expect(decideNotificationNoise(base, 10_000, now)).toEqual({
       action: 'SUPPRESS',
-      reason: 'Grouped under responder-1:SERVICE:payments:incident-updated',
+      reason: 'Grouped with related notifications',
     });
   });
 
@@ -47,10 +46,7 @@ describe('notification noise controller', () => {
     trafficClass => {
       const child = { ...base, trafficClass, rollUpParentId: 'parent-1' };
       // Nothing posted for the parent recently: one grouped post for the storm.
-      expect(decideNotificationNoise(child, 0)).toEqual({
-        action: 'GROUP',
-        groupKey: 'responder-1:SERVICE:payments:incident-updated',
-      });
+      expect(decideNotificationNoise(child, 0)).toEqual({ action: 'GROUP' });
       // The parent (or an earlier child) already posted: the child is suppressed.
       expect(decideNotificationNoise(child, 1)).toEqual({
         action: 'SUPPRESS',
@@ -120,5 +116,11 @@ describe('notification noise controller', () => {
         createdAt: { gte: new Date(now.getTime() - BUNDLE_WINDOW_MS) },
       });
     });
+  });
+
+  it('does not count suppressed rows, so a sustained storm still gets a periodic digest', async () => {
+    const count = vi.fn().mockResolvedValue(0);
+    await countRelatedNotifications({ notification: { count } } as never, base);
+    expect(count.mock.calls[0][0].where).toMatchObject({ status: { not: 'SKIPPED' } });
   });
 });

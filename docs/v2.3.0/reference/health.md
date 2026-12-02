@@ -69,7 +69,9 @@ Responses disable caching.
 Deep health is an operator diagnostic endpoint. It requires either:
 
 - `Authorization: Bearer <PROMETHEUS_SCRAPE_TOKEN>` when the token is configured, or
-- an authenticated OpsKnight administrator session.
+- an authenticated OpsKnight administrator session. The administrator role and the individual session are checked against the database on each request, so a demoted account or a revoked session is refused at once.
+
+If one of the probes (including the scheduler status) fails, the response is still `200` with `status: "degraded"` and that section marked `unavailable`.
 
 ```bash
 curl --fail-with-body \
@@ -79,7 +81,7 @@ curl --fail-with-body \
 
 An unauthorized request returns HTTP `401`. Do not expose this endpoint through an unauthenticated public ingress.
 
-Deep health reports worker, scheduler, realtime control plane, dashboard analytics, pending jobs and oldest age, pending/failed notifications and oldest age, and the latest daily metric rollup. Its top-level status is `degraded` when any of the three database diagnostic queries fails; individual runtime objects contain additional state.
+Deep health reports worker, scheduler, realtime control plane, dashboard analytics, pending jobs and oldest age, pending notifications and the oldest pending age (`notifications.failed` counts retained failures separately), and the latest daily metric rollup. Its top-level status is `degraded` when any of the three database diagnostic queries fails; individual runtime objects contain additional state.
 
 Deep health is more expensive than liveness and should be polled at an operator cadence, not on every load-balancer probe.
 

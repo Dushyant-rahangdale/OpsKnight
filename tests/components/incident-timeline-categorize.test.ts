@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { categorize, findNoteForEvent } from '@/components/incident/detail/IncidentTimeline';
+import {
+  categorize,
+  findNoteForEvent,
+  hasLifecycleEvent,
+} from '@/components/incident/detail/IncidentTimeline';
 
 describe('IncidentTimeline categorize filter heuristic', () => {
   it('categorizes NOTIFICATION type directly into NOTIFICATIONS', () => {
@@ -66,5 +70,17 @@ describe('IncidentTimeline findNoteForEvent', () => {
   it('skips notes already paired and notes more than 15 seconds away', () => {
     expect(findNoteForEvent('Note added by Alex', 5_000, notes, new Set(['near']))?.id).toBe('far');
     expect(findNoteForEvent('Note added by Alex', 60_000, notes, new Set())).toBeUndefined();
+  });
+});
+
+describe('hasLifecycleEvent', () => {
+  const createdAt = new Date('2026-01-01T00:00:00Z');
+  it('ignores a matching word written long after the lifecycle moment', () => {
+    const events = [{ message: 'Jira issue created', createdAt: new Date('2026-01-01T02:00:00Z') }];
+    expect(hasLifecycleEvent(events, /triggered|created/i, createdAt)).toBe(false);
+  });
+  it('matches the real lifecycle event written at that moment', () => {
+    const events = [{ message: 'Incident triggered', createdAt: new Date('2026-01-01T00:00:01Z') }];
+    expect(hasLifecycleEvent(events, /triggered|created/i, createdAt)).toBe(true);
   });
 });

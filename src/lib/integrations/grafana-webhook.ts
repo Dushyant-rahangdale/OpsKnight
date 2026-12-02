@@ -70,14 +70,6 @@ export async function handleGrafanaWebhook(
           logger.warn('api.integration.grafana_invalid_signature', { integrationId });
           return jsonError('Invalid webhook signature', 401);
         }
-        const claim = await claimInboundDelivery(
-          integration.id,
-          integrationType,
-          req.headers.get('x-request-id') || req.headers.get('x-grafana-delivery')
-        );
-        if (claim?.disposition === 'COMPLETED') return jsonOk({ status: 'duplicate' }, 200);
-        if (claim?.disposition === 'BUSY') return jsonError('Webhook delivery is in progress', 503);
-        if (claim?.disposition === 'CLAIMED') deliveryClaim = claim;
       }
 
       let body: any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -94,6 +86,18 @@ export async function handleGrafanaWebhook(
           integrationId,
         });
         return jsonError('Invalid Grafana webhook payload', 400, { errors: validation.errors });
+      }
+
+      // Claim only a well-formed delivery: an early 400 would otherwise hold the lease for 5 minutes.
+      if (VERIFY_SIGNATURES && integration.signatureSecret) {
+        const claim = await claimInboundDelivery(
+          integration.id,
+          integrationType,
+          req.headers.get('x-request-id') || req.headers.get('x-grafana-delivery')
+        );
+        if (claim?.disposition === 'COMPLETED') return jsonOk({ status: 'duplicate' }, 200);
+        if (claim?.disposition === 'BUSY') return jsonError('Webhook delivery is in progress', 503);
+        if (claim?.disposition === 'CLAIMED') deliveryClaim = claim;
       }
 
       const events = transformGrafanaToEvents(validation.data as GrafanaAlert).map(event => ({

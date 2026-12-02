@@ -866,7 +866,13 @@ export async function createOverride(
   const endDate = parseDateTimeInTimeZone(end, schedule.timeZone);
 
   if (!startDate || !endDate) {
-    return scheduleValidationError('Invalid date format.');
+    // A well-formed value that still fails falls in a DST change (skipped or repeated hour).
+    const wellFormed = (value: string) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value);
+    return scheduleValidationError(
+      wellFormed(start) && wellFormed(end)
+        ? `That time is skipped or occurs twice in ${schedule.timeZone} because of a daylight-saving change. Choose a time outside that hour.`
+        : 'Invalid date format.'
+    );
   }
   if (endDate <= startDate) {
     return scheduleValidationError('End date must be after start date.');

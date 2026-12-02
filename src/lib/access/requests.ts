@@ -600,11 +600,20 @@ async function reviewableWhere(approver: {
   if (approver.canManageTeams === false) return { id: { in: [] } };
   const managed = await prisma.teamMember.findMany({
     where: { userId: approver.id, role: { in: ['OWNER', 'ADMIN'] } },
-    select: { teamId: true },
+    select: { teamId: true, role: true },
   });
+  const teamsWhere = (role: 'OWNER' | 'ADMIN') =>
+    managed.filter(membership => membership.role === role).map(membership => membership.teamId);
   return {
     kind: { in: ['TEAM_MEMBERSHIP', 'TEAM_ROLE'] },
-    teamId: { in: managed.map(membership => membership.teamId) },
+    OR: [
+      { teamId: { in: teamsWhere('OWNER') } },
+      // Team admins cannot approve becoming an owner, so those requests stay out of their view.
+      {
+        teamId: { in: teamsWhere('ADMIN') },
+        OR: [{ requestedTeamRole: null }, { requestedTeamRole: { not: 'OWNER' } }],
+      },
+    ],
   };
 }
 

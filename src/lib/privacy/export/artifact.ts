@@ -86,6 +86,12 @@ export async function createExportArtifact(requestId: string, actor: ExportActor
   const expiresAt = new Date(Date.now() + EXPORT_ARTIFACT_TTL_HOURS * 60 * 60 * 1000);
 
   const artifact = await prisma.$transaction(async tx => {
+    // One decryptable export per request: serialise on the request row and retire earlier copies.
+    await tx.$queryRaw`SELECT id FROM "PrivacyRequest" WHERE id = ${requestId} FOR UPDATE`;
+    const superseded = await tx.privacyExportArtifact.updateMany({
+      where: { requestId, status: { in: ['READY', 'DOWNLOADED'] } },
+      data: { status: 'EXPIRED', encryptedPayload: null },
+    });
     const created = await tx.privacyExportArtifact.create({
       data: {
         requestId,
@@ -103,7 +109,12 @@ export async function createExportArtifact(requestId: string, actor: ExportActor
         source: 'UI',
         target: { type: 'PRIVACY_EXPORT_ARTIFACT', id: created.id },
         actor: { type: 'USER', id: actor.id },
-        metadata: { requestId, checksum: generated.checksum, sizeBytes: generated.sizeBytes },
+        metadata: {
+          requestId,
+          checksum: generated.checksum,
+          sizeBytes: generated.sizeBytes,
+          supersededArtifacts: superseded.count,
+        },
       },
       tx
     );

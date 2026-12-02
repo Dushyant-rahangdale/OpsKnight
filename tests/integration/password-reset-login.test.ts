@@ -86,7 +86,11 @@ describeIntegration('Password Reset -> Login Flow', () => {
       email: 'token-test@example.com',
       passwordHash: await hashPassword('Password123!'),
     });
-    await createTestNotificationProvider('resend', {}, { enabled: true });
+    await createTestNotificationProvider(
+      'resend',
+      { apiKey: 'test-key', fromEmail: 'test@example.com' },
+      { enabled: true }
+    );
     await initiatePasswordReset(user.email, '127.0.0.1');
     const { token, tokenRecord } = await installDeterministicToken(user.id);
 
@@ -105,7 +109,11 @@ describeIntegration('Password Reset -> Login Flow', () => {
       email: 'race@example.com',
       passwordHash: await hashPassword('Password123!'),
     });
-    await createTestNotificationProvider('resend', {}, { enabled: true });
+    await createTestNotificationProvider(
+      'resend',
+      { apiKey: 'test-key', fromEmail: 'test@example.com' },
+      { enabled: true }
+    );
     await initiatePasswordReset(user.email, '127.0.0.1');
     const { token } = await installDeterministicToken(user.id);
 

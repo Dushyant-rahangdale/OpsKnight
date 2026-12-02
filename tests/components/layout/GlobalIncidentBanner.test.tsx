@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
-import GlobalIncidentBanner from '@/components/layout/GlobalIncidentBanner';
+import GlobalIncidentBanner, { formatElapsed } from '@/components/layout/GlobalIncidentBanner';
 import type { CriticalIncidentSummary } from '@/contexts/IncidentAlertContext';
 
 const mockContextValue = {
@@ -139,6 +139,29 @@ describe('GlobalIncidentBanner', () => {
     expect(mockContextValue.nextIncident).toHaveBeenCalledTimes(1);
   });
 
+  it('announces itself and pauses auto-dismiss while keyboard focus is inside', () => {
+    mockContextValue.isBannerVisible = true;
+    mockContextValue.totalCount = 1;
+    mockContextValue.currentIncident = {
+      id: 'inc-p1-123',
+      title: 'Payment Gateway Down',
+      status: 'OPEN',
+      priority: 'P1',
+      urgency: 'HIGH',
+      createdAt: new Date().toISOString(),
+      service: { id: 'svc-payments', name: 'Payments API' },
+    };
+
+    render(<GlobalIncidentBanner />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Critical incident: Payment Gateway Down');
+    const dismissBtn = screen.getByRole('button', { name: /dismiss banner/i });
+    fireEvent.focus(dismissBtn);
+    expect(mockContextValue.pauseAutoDismiss).toHaveBeenCalled();
+    fireEvent.blur(dismissBtn);
+    expect(mockContextValue.resumeAutoDismiss).toHaveBeenCalled();
+  });
+
   it('calls dismissBanner when clicking the dismiss X button', () => {
     mockContextValue.isBannerVisible = true;
     mockContextValue.totalCount = 1;
@@ -206,5 +229,10 @@ describe('GlobalIncidentBanner', () => {
     // Should have amber styling
     const aside = screen.getByRole('complementary');
     expect(aside.className).toContain('bg-amber-600');
+  });
+  it('shows days once an incident is older than a day', () => {
+    const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+    expect(formatElapsed(ago(72 * 3_600_000 + 5 * 60_000))).toBe('3d 0h');
+    expect(formatElapsed(ago(5 * 3_600_000 + 7 * 60_000))).toBe('5h 7m');
   });
 });

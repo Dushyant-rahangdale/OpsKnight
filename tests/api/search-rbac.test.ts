@@ -107,6 +107,35 @@ describe('global search RBAC', () => {
     expect(mocks.findMany.mock.calls[0][0].where.AND[0]).toEqual({});
   });
 
+  it('shows disabled and invited people only to administrators, and labels them', async () => {
+    mocks.userFindUnique.mockResolvedValue({
+      id: 'responder-1',
+      role: 'RESPONDER',
+      status: 'ACTIVE',
+      teamMemberships: [],
+    });
+    await GET(new NextRequest('http://localhost/api/search?q=alex'));
+    expect(JSON.stringify(mocks.userFindMany.mock.calls[0][0].where)).toContain(
+      '{"status":"ACTIVE"}'
+    );
+
+    mocks.userFindMany.mockClear();
+    mocks.userFindUnique.mockResolvedValue({
+      id: 'admin-1',
+      role: 'ADMIN',
+      status: 'ACTIVE',
+      teamMemberships: [],
+    });
+    mocks.userFindMany.mockResolvedValue([
+      { id: 'u-2', name: 'Alex Old', email: 'alex@example.com', role: 'USER', status: 'DISABLED' },
+    ]);
+    const response = await GET(new NextRequest('http://localhost/api/search?q=alex'));
+    expect(JSON.stringify(mocks.userFindMany.mock.calls[0][0].where)).not.toContain(
+      '"status":"ACTIVE"'
+    );
+    expect(JSON.stringify(await response.json())).toContain('alex@example.com · Disabled');
+  });
+
   it('redacts restricted automation-source incidents for actors without sensitive read', async () => {
     mocks.userFindUnique.mockResolvedValue({
       id: 'auditor-1',

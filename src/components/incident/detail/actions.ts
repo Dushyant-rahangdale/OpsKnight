@@ -61,6 +61,21 @@ async function asResult<T extends object>(
   }
 }
 
+const DEFAULT_OLDER_PAGE = 100;
+
+function pageSize(limit: unknown) {
+  const value = typeof limit === 'number' && Number.isFinite(limit) ? Math.trunc(limit) : NaN;
+  return Number.isNaN(value) ? DEFAULT_OLDER_PAGE : Math.min(Math.max(1, value), 200);
+}
+
+function cursorDate(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new AppError({ code: 'VALIDATION_FAILED', userMessage: 'Invalid pagination cursor.' });
+  }
+  return date;
+}
+
 export async function addIncidentDetailNote(incidentIdValue: string, formData: FormData) {
   const parsedIncidentId = incidentId(incidentIdValue);
   const content = noteSchema.parse(formData.get('content'));
@@ -143,18 +158,18 @@ export async function loadOlderIncidentNotes(
 ) {
   const parsedIncidentId = incidentId(incidentIdValue);
   await assertCanViewIncident(parsedIncidentId);
-  const cursorDate = new Date(beforeDateISO);
+  const before = cursorDate(beforeDateISO);
   const notes = await prisma.incidentNote.findMany({
     where: {
       incidentId: parsedIncidentId,
       ...(beforeId
         ? {
             OR: [
-              { createdAt: { lt: cursorDate } },
-              { createdAt: cursorDate, id: { lt: beforeId } },
+              { createdAt: { lt: before } },
+              { createdAt: before, id: { lt: beforeId } },
             ],
           }
-        : { createdAt: { lt: cursorDate } }),
+        : { createdAt: { lt: before } }),
     },
     include: {
       user: {
@@ -168,7 +183,7 @@ export async function loadOlderIncidentNotes(
       },
     },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    take: Math.min(Math.max(1, limit), 200),
+    take: pageSize(limit),
   });
   return notes.map(n => ({
     id: n.id,
@@ -191,9 +206,9 @@ export type TimelineActivityCursors = {
 
 function buildTableCursorFilter(cursor?: TableCursor) {
   if (!cursor) return {};
-  const cursorDate = new Date(cursor.createdAt);
+  const before = cursorDate(cursor.createdAt);
   return {
-    OR: [{ createdAt: { lt: cursorDate } }, { createdAt: cursorDate, id: { lt: cursor.id } }],
+    OR: [{ createdAt: { lt: before } }, { createdAt: before, id: { lt: cursor.id } }],
   };
 }
 
@@ -219,22 +234,22 @@ export async function loadOlderIncidentTimelineActivity(
       limit = beforeIdOrLimit;
     }
   } else {
-    const cursorDate = new Date(cursorsOrBeforeDateISO);
+    const before = cursorDate(cursorsOrBeforeDateISO);
     const cursorFilter =
       typeof beforeIdOrLimit === 'string' && beforeIdOrLimit
         ? {
             OR: [
-              { createdAt: { lt: cursorDate } },
-              { createdAt: cursorDate, id: { lt: beforeIdOrLimit } },
+              { createdAt: { lt: before } },
+              { createdAt: before, id: { lt: beforeIdOrLimit } },
             ],
           }
-        : { createdAt: { lt: cursorDate } };
+        : { createdAt: { lt: before } };
     eventFilter = cursorFilter;
     noteFilter = cursorFilter;
     notifFilter = cursorFilter;
   }
 
-  const take = Math.min(Math.max(1, limit), 200);
+  const take = pageSize(limit);
   const [fetchedEvents, fetchedNotes, fetchedNotifications] = await Promise.all([
     prisma.incidentEvent.findMany({
       where: {
@@ -323,6 +338,7 @@ export async function loadOlderIncidentTimelineActivity(
       id: e.id,
       message: e.message,
       type: e.type,
+      channel: e.channel,
       createdAt: e.createdAt,
     })),
     notes: notes.map(n => ({

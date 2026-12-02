@@ -78,4 +78,25 @@ describe('postmortem status page visibility', () => {
     );
     expect(screen.getByText('Internal Only')).toBeInTheDocument();
   });
+
+  it('shows the incident title as plain text on the public view instead of a dead # link', () => {
+    render(
+      <PostmortemDetailView
+        postmortem={{
+          id: 'pm-1',
+          title: 'DB outage',
+          status: 'PUBLISHED',
+          isPublic: true,
+          createdAt: new Date('2026-01-01T00:00:00Z'),
+          createdBy: null,
+          incident: { id: 'inc-1', title: 'DB down' },
+        }}
+        canEdit={false}
+        incidentId="inc-1"
+        isPublicView
+        jiraCapability={jiraCapability}
+      />
+    );
+    expect(screen.getByText('DB down').closest('a')).toBeNull();
+  });
 });

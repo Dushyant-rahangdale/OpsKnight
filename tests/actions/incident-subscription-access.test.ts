@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   watcherDeleteMany: vi.fn(),
   eventCreate: vi.fn(),
   transaction: vi.fn(),
+  emitAuditEvent: vi.fn(),
 }));
 
 vi.mock('@/lib/rbac', () => ({
@@ -21,8 +22,13 @@ vi.mock('@/lib/rbac', () => ({
 }));
 
 vi.mock('@/lib/prisma', () => ({
-  default: { $transaction: mocks.transaction },
+  default: {
+    $transaction: mocks.transaction,
+    incidentWatcher: { findFirst: mocks.watcherFindFirst },
+  },
 }));
+
+vi.mock('@/lib/audit', () => ({ emitAuditEvent: mocks.emitAuditEvent }));
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
@@ -38,6 +44,7 @@ describe('incident self-subscription actions', () => {
     mocks.userFindFirst.mockResolvedValue({ id: 'user-1', name: 'User' });
     mocks.watcherDeleteMany.mockResolvedValue({ count: 1 });
     mocks.eventCreate.mockResolvedValue({ id: 'event-1' });
+    mocks.emitAuditEvent.mockResolvedValue(undefined);
     mocks.transaction.mockImplementation(async callback =>
       callback({
         user: { findFirst: mocks.userFindFirst },
@@ -132,5 +139,24 @@ describe('incident self-subscription actions', () => {
     expect(mocks.watcherDeleteMany).toHaveBeenCalledWith({
       where: { id: 'watcher-2', incidentId: 'inc-1', userId: 'user-2' },
     });
+  });
+
+  it('audits UI watcher changes with who was removed', async () => {
+    mocks.getCurrentUser.mockResolvedValue({ id: 'responder-1', role: 'RESPONDER' });
+    mocks.watcherFindFirst.mockResolvedValue({ id: 'watcher-2', userId: 'user-2', role: 'EXEC' });
+
+    await addWatcher('inc-1', 'user-2', 'EXEC');
+    await removeWatcher('inc-1', 'watcher-2');
+
+    expect(mocks.emitAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'incident.watcher.updated', source: 'UI' })
+    );
+    expect(mocks.emitAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'incident.watcher.removed',
+        actor: expect.objectContaining({ id: 'responder-1' }),
+        oldValue: expect.objectContaining({ userId: 'user-2', role: 'EXEC' }),
+      })
+    );
   });
 });

@@ -60,21 +60,14 @@ export default async function PostmortemsPage({
   ]);
   const canCreate = permissions.isResponderOrAbove;
 
-  // Get resolved incidents without postmortems for quick create
-  const resolvedIncidentsWithoutPostmortems = canCreate
-    ? await prisma.incident.findMany({
+  // Badge count of resolved incidents still missing a postmortem (a count, so it is never capped).
+  const incidentsWithoutPostmortem = canCreate
+    ? await prisma.incident.count({
         where: {
           AND: [incidentReadWhere(actor), { status: 'RESOLVED', postmortem: null }],
         },
-        select: {
-          id: true,
-          title: true,
-          resolvedAt: true,
-        },
-        orderBy: { resolvedAt: 'desc' },
-        take: 10,
       })
-    : [];
+    : 0;
 
   // Fetch counts for metrics
   const postmortemAccess = postmortemReadWhere(actor);
@@ -104,7 +97,7 @@ export default async function PostmortemsPage({
         }
         statsPlacement="bottom"
         actions={
-          canCreate && resolvedIncidentsWithoutPostmortems.length > 0 ? (
+          canCreate && incidentsWithoutPostmortem > 0 ? (
             <Button
               asChild
               className="gap-2 shadow-xs font-semibold bg-white text-zinc-950 hover:bg-zinc-100"
@@ -113,7 +106,7 @@ export default async function PostmortemsPage({
                 <Plus className="h-4 w-4" />
                 Create Postmortem
                 <span className="ml-1 rounded bg-zinc-950/10 px-1.5 py-0.5 text-xs font-bold text-zinc-950 tabular-nums">
-                  {resolvedIncidentsWithoutPostmortems.length}
+                  {incidentsWithoutPostmortem}
                 </span>
               </Link>
             </Button>

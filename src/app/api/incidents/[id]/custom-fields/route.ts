@@ -36,15 +36,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     }
     const { customFieldId, value } = parsed.data;
 
-    // Verify incident exists
-    const incident = await prisma.incident.findUnique({
-      where: { id: incidentId },
-    });
-
-    if (!incident) {
-      return jsonError('Incident not found', 404);
-    }
-
     await prisma.$transaction(tx => setIncidentCustomField(tx, incidentId, customFieldId, value ?? null));
 
     logger.info('api.incident.custom_field.updated', { incidentId, customFieldId });

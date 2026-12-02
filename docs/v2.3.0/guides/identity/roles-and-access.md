@@ -103,7 +103,8 @@ owning team and "Ask an administrator or the owning team, or send a request belo
 From the Access denied page or **Settings → My Access**, ask for a different role or to join a team.
 Choose how long you need it (1 hour to 7 days, or permanently) and say why.
 
-- Team requests go to that team's owners and admins; role requests go to administrators.
+- Team requests go to that team's owners and admins; a request to become an owner goes only to the
+  owners, who alone can approve it. Role requests go to administrators.
 - Approvers review requests in **Settings → Access Requests**. They can change the duration,
   approve or decline, and add a note. You get a notification with a link back to where you were.
 - You cannot approve your own request unless an administrator has allowed it in the access policy.

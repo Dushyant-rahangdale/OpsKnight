@@ -50,4 +50,18 @@ describe('updateActionItemStatus', () => {
     expect(result).toEqual({ success: false, error: 'Action item not found' });
     expect(db.actionItem.update).not.toHaveBeenCalled();
   });
+
+  it('keeps database error text out of the response', async () => {
+    class PrismaClientKnownRequestError extends Error {}
+    db.actionItem.findUnique.mockRejectedValue(
+      new PrismaClientKnownRequestError(
+        'Invalid `prisma.actionItem.findUnique()` on table "ActionItem"'
+      )
+    );
+
+    expect(await updateActionItemStatus('item-1', ActionItemStatus.COMPLETED)).toEqual({
+      success: false,
+      error: 'Internal error updating status',
+    });
+  });
 });

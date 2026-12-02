@@ -9,7 +9,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   DropdownMenuSeparator,
-  DropdownMenuShortcut,
   DropdownMenuLabel,
 } from '@/components/ui/shadcn/dropdown-menu';
 import { Button } from '@/components/ui/shadcn/button';
@@ -32,7 +31,6 @@ type QuickAction = {
   icon: React.ReactElement;
   description?: string;
   badge?: string;
-  shortcut?: string;
 };
 
 type QuickActionsProps = {
@@ -60,7 +58,6 @@ export default function QuickActions({ canCreate = true }: QuickActionsProps) {
       href: '/incidents/create',
       description: 'Trigger a new incident response',
       icon: <Zap />,
-      shortcut: 'I',
     },
     {
       label: 'New Template',
@@ -79,7 +76,6 @@ export default function QuickActions({ canCreate = true }: QuickActionsProps) {
       href: '/services',
       description: 'Register a new microservice',
       icon: <Server />,
-      shortcut: 'S',
     },
     {
       label: 'New Team',
@@ -144,7 +140,6 @@ export default function QuickActions({ canCreate = true }: QuickActionsProps) {
                   </span>
                 )}
               </span>
-              {action.shortcut && <DropdownMenuShortcut>⌘{action.shortcut}</DropdownMenuShortcut>}
             </DropdownMenuItem>
           </React.Fragment>
         ))}

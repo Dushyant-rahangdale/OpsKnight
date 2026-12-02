@@ -208,7 +208,11 @@ export default function ApiKeysPanel({
     try {
       const formData = new FormData();
       formData.append('keyId', keyId);
-      await revokeApiKey(formData);
+      const result = await revokeApiKey(formData);
+      if (result.error) {
+        setRevokeError(result.error);
+        return;
+      }
       setRevokeKeyId(null);
       router.refresh();
     } catch (error) {

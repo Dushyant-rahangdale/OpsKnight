@@ -2,7 +2,7 @@ import prisma from '@/lib/prisma';
 import { decrypt } from '@/lib/encryption';
 import { AppError } from '@/lib/errors';
 import { integrationProviderError } from '@/lib/provider-errors';
-import { normalizeJiraBaseUrl } from '@/lib/jira-validation';
+import { normalizeJiraBaseUrl, stripTrailingSlashes } from '@/lib/jira-validation';
 import { logger } from '@/lib/logger';
 
 export type JiraIssueSummary = {
@@ -64,22 +64,46 @@ function authHeader(config: JiraConfigForRequest) {
 }
 
 function jiraIssueUrl(baseUrl: string, key: string) {
-  return `${baseUrl.replace(/\/+$/, '')}/browse/${encodeURIComponent(key)}`;
+  return `${stripTrailingSlashes(baseUrl)}/browse/${encodeURIComponent(key)}`;
 }
 
-function toADF(text: string) {
-  // Jira rejects paragraphs with an empty content array as invalid ADF.
-  // Always provide at least a single text node.
-  const safeText = text || '\u00a0';
+type AdfInline =
+  | { type: 'text'; text: string; marks?: Array<{ type: 'link'; attrs: { href: string } }> }
+  | { type: 'hardBreak' };
+
+function adfLine(line: string): AdfInline[] {
+  // Bare http(s) URLs become link marks; everything else stays plain text.
+  return line
+    .split(/(https?:\/\/[^\s<>"]+)/)
+    .filter(Boolean)
+    .map((part): AdfInline =>
+      /^https?:\/\//.test(part)
+        ? { type: 'text', text: part, marks: [{ type: 'link', attrs: { href: part } }] }
+        : { type: 'text', text: part }
+    );
+}
+
+/** Plain text to ADF: blank lines split paragraphs, single newlines become hard breaks. */
+export function toADF(text: string) {
+  const paragraphs = text
+    .replace(/\r\n?/g, '\n')
+    .split(/\n\s*\n/)
+    .map(paragraph =>
+      paragraph
+        .split('\n')
+        .flatMap((line, index): AdfInline[] => [
+          ...(index > 0 ? [{ type: 'hardBreak' as const }] : []),
+          ...adfLine(line),
+        ])
+    )
+    .filter(content => content.some(node => node.type === 'text'));
   return {
     type: 'doc',
     version: 1,
-    content: [
-      {
-        type: 'paragraph',
-        content: [{ type: 'text', text: safeText }],
-      },
-    ],
+    // Jira rejects paragraphs with an empty content array as invalid ADF.
+    content: (paragraphs.length ? paragraphs : [[{ type: 'text', text: '\u00a0' }]]).map(
+      content => ({ type: 'paragraph', content })
+    ),
   };
 }
 

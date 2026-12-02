@@ -1246,6 +1246,64 @@ describeIfRealDB('runbook execution safety (real PostgreSQL)', () => {
     ).resolves.toHaveProperty('defaultAgentId', target.agent.id);
   });
 
+  it('answers a result for an attempt this Agent did not claim as a fence failure, not a missing Agent', async () => {
+    const target = await createAgentTarget({
+      steps: [
+        {
+          key: 'status',
+          name: 'Status',
+          type: 'SYSTEMD',
+          riskClass: 'READ_ONLY',
+          config: { action: 'status', unit: 'api.service' },
+        },
+      ],
+    });
+    const execution = await startRunbookExecution({
+      runbookId: target.runbook.id,
+      bindingId: target.binding.id,
+      serviceId: target.service.id,
+    });
+    await advanceExecution(execution.id);
+    const attempt = await testPrisma.runbookStepAttempt.findFirstOrThrow({
+      where: { executionStep: { executionId: execution.id } },
+    });
+    await expect(
+      submitAgentResult(target.agent.id, {
+        attemptId: attempt.id,
+        leaseToken: 'x'.repeat(43),
+        producedAt: new Date().toISOString(),
+        status: 'SUCCEEDED',
+        exitCode: 0,
+        outputPreview: 'ok',
+      })
+    ).rejects.toMatchObject({ name: 'RunbookPreExecutionFenceError' });
+  });
+
+  it('stops counting an expired enrollment as awaiting handshake', async () => {
+    const { getRunbookFleetSummary } = await import('@/lib/runbooks/presentation/summaries');
+    await testPrisma.runbookAgent.createMany({
+      data: [
+        { name: 'Fresh', status: 'ENROLLING', enrollmentExpiresAt: new Date(Date.now() + 600_000) },
+        { name: 'Abandoned', status: 'ENROLLING', enrollmentExpiresAt: new Date(Date.now() - 600_000) },
+      ],
+    });
+    expect((await getRunbookFleetSummary()).enrolling).toBe(1);
+  });
+
+  it('degrades an Agent only when its result spool stays non-empty across heartbeats', async () => {
+    const agent = await testPrisma.runbookAgent.create({ data: { name: 'Spool', status: 'ONLINE' } });
+    const beat = (spoolDepth: number) =>
+      recordAgentHeartbeat({ agentId: agent.id, version: '2.0.0', platform: 'linux', spoolDepth });
+    const status = async () =>
+      (await testPrisma.runbookAgent.findUniqueOrThrow({ where: { id: agent.id } })).status;
+    await beat(1);
+    expect(await status()).toBe('ONLINE');
+    await beat(2);
+    expect(await status()).toBe('DEGRADED');
+    await beat(0);
+    expect(await status()).toBe('ONLINE');
+  });
+
   it('keeps quarantined Agents degraded and rejects invalid enrollment keys before consuming tokens', async () => {
     const agent = await testPrisma.runbookAgent.create({
       data: { name: 'Quarantine', status: 'ONLINE' },
@@ -1560,6 +1618,99 @@ describeIfRealDB('runbook execution safety (real PostgreSQL)', () => {
     const secureClaim = await claimAgentAttempt(target.agent.id, true);
     expect(secureClaim?.inputValues).toEqual({ unit: 'api.service' });
     expect(secureClaim?.secretInputKeys).toEqual(['unit']);
+  });
+
+  it('hands a claimed attempt back when its envelope cannot be signed', async () => {
+    const target = await createAgentTarget({
+      steps: [
+        {
+          key: 'status',
+          name: 'Status',
+          type: 'SYSTEMD',
+          riskClass: 'READ_ONLY',
+          config: { action: 'status', unit: 'api.service' },
+        },
+      ],
+    });
+    const execution = await startRunbookExecution({
+      runbookId: target.runbook.id,
+      bindingId: target.binding.id,
+      serviceId: target.service.id,
+    });
+    await advanceExecution(execution.id);
+    await signExecutionEnvelope({ warm: true }); // creates the signing key row
+    await testPrisma.runbookExecutionSigningKey.updateMany({
+      data: { privateKeyEncrypted: 'not-a-ciphertext' },
+    });
+
+    await expect(claimAgentAttempt(target.agent.id)).rejects.toThrow();
+    const attempt = await testPrisma.runbookStepAttempt.findFirstOrThrow({
+      where: { executionStep: { executionId: execution.id } },
+      select: { status: true, claimedAgentId: true, leaseToken: true },
+    });
+    expect(attempt).toEqual({ status: 'PENDING', claimedAgentId: null, leaseToken: null });
+  });
+
+  it('keeps revoked-authority terminalizations when the claim then reports the HTTPS block', async () => {
+    const target = await createAgentTarget(
+      {
+        description: 'Blocked secret',
+        steps: [
+          {
+            key: 'status',
+            name: 'Status',
+            type: 'SYSTEMD',
+            riskClass: 'READ_ONLY',
+            config: {
+              action: 'status',
+              unit: 'api.service',
+              environment: { TOKEN: '${{ inputs.unit }}' },
+            },
+          },
+        ],
+      },
+      [{ key: 'unit', label: 'Unit', type: 'SECRET_REF', required: true }]
+    );
+    await testPrisma.runbookSecret.create({
+      data: {
+        name: 'unit-secret',
+        valueEncrypted: await encrypt('api.service'),
+        createdById: target.actor.id,
+        grants: { create: { agentPoolId: target.pool.id } },
+      },
+    });
+    await testPrisma.serviceAutomationRule.update({
+      where: { id: target.binding.id },
+      data: { inputValues: { unit: 'secret://unit-secret' } },
+    });
+    const start = () =>
+      startRunbookExecution({
+        runbookId: target.runbook.id,
+        bindingId: target.binding.id,
+        serviceId: target.service.id,
+      });
+    const blocked = await start();
+    await advanceExecution(blocked.id);
+    const revoked = await start();
+    await advanceExecution(revoked.id);
+    await testPrisma.runbookExecution.update({
+      where: { id: revoked.id },
+      data: { targetSelection: { sourcePoolId: 'pool-that-was-deleted' } },
+    });
+    // Visible to a plain-HTTP claim scan, so the scan reaches its revoked source pool.
+    await testPrisma.runbookStepAttempt.updateMany({
+      where: { executionStep: { executionId: revoked.id } },
+      data: { requiresConfidentialTransport: false },
+    });
+
+    await expect(claimAgentAttempt(target.agent.id)).rejects.toThrow(
+      'HTTPS required for secret-backed steps'
+    );
+    const attempt = await testPrisma.runbookStepAttempt.findFirstOrThrow({
+      where: { executionStep: { executionId: revoked.id } },
+      select: { status: true },
+    });
+    expect(attempt.status).not.toBe('PENDING');
   });
 
   it.each(['membership', 'grant', 'agent', 'pool'] as const)(

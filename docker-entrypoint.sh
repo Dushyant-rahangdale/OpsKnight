@@ -70,6 +70,10 @@ RUNTIME_DATABASE_URL=${DATABASE_URL:-}
 if [ -n "${DIRECT_DATABASE_URL:-}" ]; then
     export DATABASE_URL="$DIRECT_DATABASE_URL"
     echo "🔐 Using direct database connection for schema management"
+elif echo "${DATABASE_URL:-}" | grep -q "pgbouncer"; then
+    # Nothing is synthesised for a pooler URL, so migrations and CONCURRENTLY index builds would run
+    # through PgBouncer, where transaction pooling can break them.
+    echo "⚠️  DATABASE_URL targets PgBouncer and DIRECT_DATABASE_URL is not set; schema management will run through the pooler. Set DIRECT_DATABASE_URL to the database itself."
 fi
 
 if [ "${OPSKNIGHT_SKIP_MIGRATIONS:-}" = "true" ] || [ "${SKIP_MIGRATIONS:-}" = "true" ]; then
@@ -211,6 +215,13 @@ if ! install_voice_attempt_indexes; then
 fi
 
 echo "✅ Voice attempt indexes are ready."
+
+# The SLA scheduler index is optional until INDEXED mode (which refuses to enable without it), so a
+# failed build is a warning, matching the Helm migration Job that also installs it.
+echo "🔄 Installing SLA scheduler index..."
+if ! install_sla_scheduler_index; then
+    echo "⚠️  SLA scheduler index was not installed; continuing. Run npm run prisma:indexes:sla-scheduler before enabling INDEXED mode."
+fi
 
 echo "🔄 Backfilling automation source classification..."
 if ! node scripts/backfill-automation-source-classification.cjs; then

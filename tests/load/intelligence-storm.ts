@@ -169,7 +169,9 @@ async function seed(options: Options) {
     await prisma.$executeRawUnsafe(`
       INSERT INTO "Incident" ("id", "title", "serviceId", "status", "urgency", "createdAt", "updatedAt", "resolvedAt")
       SELECT 'hist-' || g, ${vocabulary('g')}, 'storm-' || (1 + g % ${options.services}), 'RESOLVED', 'LOW',
-             now() - ((g % 259200) || ' minutes')::interval - interval '1 day', now(),
+             now() - ((g % 259200) || ' minutes')::interval - interval '1 day',
+             -- History was last touched when it resolved, so the repair watermark sees only recent changes.
+             now() - ((g % 259200) || ' minutes')::interval - interval '1 day' + interval '20 minutes',
              now() - ((g % 259200) || ' minutes')::interval - interval '1 day' + interval '20 minutes'
       FROM generate_series(${offset + 1}, ${Math.min(offset + 2000, options.history)}) g`);
     if (offset % 100000 === 0)

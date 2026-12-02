@@ -713,6 +713,8 @@ export const MCP_LOG_GUIDE: Record<string, string> = {
     'An identity-provider grant (ID-JAG) was refused at the token endpoint. `reason` names the failed check (for example `verification_failed`, `client_mismatch`, `replayed`, `subject_not_active`, `resource_mismatch`); the client only saw the OAuth error code.',
   'mcp.token.refresh_reuse_revoked':
     'A rotated refresh token was reused outside the grace window; the whole grant was revoked (`grantId`). The audit log has mcp.grant.reuse_detected with the user and client.',
+  'mcp.token.reuse_revoke_retry':
+    'Revoking a grant after refresh-token reuse failed once (`grantId`, `error`) and was retried. If the retry also fails the request errors, so the reused grant never stays live; look for a database problem.',
   'mcp.token.transient':
     'A token request hit a passing database problem and was answered temporarily_unavailable. `prismaCode` and `state` only.',
   'mcp.token.unexpected_error':

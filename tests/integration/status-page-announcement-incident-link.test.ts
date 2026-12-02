@@ -61,6 +61,8 @@ describe('announcements filled from an incident', () => {
 
     expect((await post({ statusPageId: page.id })).status).toBeLessThan(300);
     expect(await db.statusPageAnnouncement.count({ where: { incidentId: null } })).toBe(1);
+
+    expect((await post({ statusPageId: 'deleted-page' })).status).toBe(404);
   });
 
   it('saves the update cadence without moving the settings revision', async () => {

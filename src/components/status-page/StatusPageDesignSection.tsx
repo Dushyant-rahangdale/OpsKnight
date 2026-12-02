@@ -149,7 +149,7 @@ export default function StatusPageDesignSection({
             <span className="text-xs font-semibold text-foreground truncate group-hover:text-primary transition-colors">
               {theme.name}
             </span>
-            <span className="rounded bg-muted/80 px-1 py-0.2 text-[9px] font-medium capitalize text-muted-foreground">
+            <span className="rounded bg-muted/80 px-1 text-[9px] font-medium capitalize text-muted-foreground">
               {theme.family}
             </span>
           </div>

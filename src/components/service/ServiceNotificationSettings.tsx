@@ -181,6 +181,8 @@ export default function ServiceNotificationSettings({
   const selectRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const slackRemovalConfirmed = useRef(false);
+  const [slackWebhookTyped, setSlackWebhookTyped] = useState(false);
+  const hasSlackWebhook = slackWebhookConfigured || slackWebhookTyped;
   const [confirmSlackRemoval, setConfirmSlackRemoval] = useState(false);
 
   // Validation effect - adapted for custom select
@@ -533,18 +535,19 @@ export default function ServiceNotificationSettings({
           aria-label="Slack channel"
           style={{ opacity: 0, height: 1, position: 'absolute' }}
           tabIndex={-1}
+          // Not readOnly: read-only inputs are barred from constraint validation, so `required`
+          // and setCustomValidity would never block a Slack save with nowhere to send.
           required={
-            channels.includes('SLACK') && existingSlackDests.length === 0 && !slackWebhookConfigured
+            channels.includes('SLACK') && existingSlackDests.length === 0 && !hasSlackWebhook
           }
           value={
             channels.includes('SLACK')
               ? existingSlackDests[0]?.channelName ||
                 existingSlackDests[0]?.channelId ||
                 selectedSlackChannel ||
-                (slackWebhookConfigured ? 'webhook' : '')
+                (hasSlackWebhook ? 'webhook' : '')
               : ''
           }
-          readOnly
           onChange={() => {}}
         />
         <input type="hidden" name="serviceNotifyOnTriggered" value={String(notifyOnTriggered)} />
@@ -927,7 +930,10 @@ export default function ServiceNotificationSettings({
                     inputMode="url"
                     autoComplete="off"
                     aria-describedby={webhookHelpId}
-                    onChange={() => setWebhookFieldEdited(true)}
+                    onChange={event => {
+                      setWebhookFieldEdited(true);
+                      setSlackWebhookTyped(Boolean(event.currentTarget.value.trim()));
+                    }}
                     placeholder={
                       slackWebhookConfigured
                         ? 'Configured. Enter a new URL to replace it.'

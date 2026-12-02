@@ -13,6 +13,8 @@ import { invalidateV2AuthCache } from './auth';
 export { SERVICE_ACCOUNT_DOMAIN };
 
 export interface CreateServiceAccountInput {
+  /** 'UI' from console actions, so the audit row is not stamped as an API-gateway event. */
+  auditSource?: 'API' | 'UI';
   name: string;
   role: AppRole;
   description?: string;
@@ -25,6 +27,8 @@ export interface CreateServiceAccountInput {
 }
 
 export interface IssueServiceAccountTokenInput {
+  /** 'UI' from console actions, so the audit row is not stamped as an API-gateway event. */
+  auditSource?: 'API' | 'UI';
   serviceAccountId: string;
   name: string;
   scopes: string[];
@@ -342,6 +346,7 @@ export async function createServiceAccount(input: CreateServiceAccountInput) {
       entityType: 'USER',
       entityId: created.id,
       actorId: input.actorId,
+      source: input.auditSource,
       details: {
         name: created.name,
         role: created.role,
@@ -363,7 +368,11 @@ export async function createServiceAccount(input: CreateServiceAccountInput) {
   };
 }
 
-export async function deleteServiceAccount(id: string, actorId: string) {
+export async function deleteServiceAccount(
+  id: string,
+  actorId: string,
+  options: { auditSource?: 'API' | 'UI' } = {}
+) {
   const sa = await getServiceAccount(id);
 
   await updateUserSecurityState(
@@ -381,6 +390,7 @@ export async function deleteServiceAccount(id: string, actorId: string) {
         entityType: 'USER',
         entityId: id,
         actorId,
+        source: options.auditSource,
         details: { name: sa.name, email: sa.email },
         tx,
       });
@@ -499,6 +509,7 @@ export async function issueServiceAccountToken(input: IssueServiceAccountTokenIn
       entityType: 'API_KEY',
       entityId: created.id,
       actorId: input.actorId,
+      source: input.auditSource,
       details: {
         serviceAccountId: input.serviceAccountId,
         label: created.name,
@@ -519,13 +530,16 @@ export async function issueServiceAccountToken(input: IssueServiceAccountTokenIn
 export async function revokeServiceAccountToken(
   serviceAccountId: string,
   tokenId: string,
-  actorId: string
+  actorId: string,
+  options: { auditSource?: 'API' | 'UI' } = {}
 ) {
   const apiKey = await prisma.apiKey.findFirst({
     where: { id: tokenId, userId: serviceAccountId },
+    include: { user: { select: { email: true } } },
   });
 
-  if (!apiKey) {
+  // Only a service account's token: this route must not revoke a person's personal key.
+  if (!apiKey || !isServiceAccountEmail(apiKey.user.email)) {
     throw new AppError({
       code: 'TOKEN_NOT_FOUND',
       userMessage: `Token with id '${tokenId}' not found for this service account.`,
@@ -546,6 +560,7 @@ export async function revokeServiceAccountToken(
       entityType: 'API_KEY',
       entityId: tokenId,
       actorId,
+      source: options.auditSource,
       details: {
         serviceAccountId,
         label: apiKey.name,

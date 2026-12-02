@@ -479,11 +479,13 @@ export default function AutomationWorkspace({
               ...(review === 'restore' ? { sourceVersionId: restoreVersion?.id } : {}),
             },
       reviewData?.activeVersionId ?? null,
-      review === 'LIVE' || review === 'activateCandidate'
+      review === 'LIVE'
         ? 'Automation mode set to LIVE.'
-        : review === 'restore'
-          ? 'Version restored as a new published version.'
-          : 'New automation version published.'
+        : review === 'activateCandidate'
+          ? 'Candidate version activated. It now routes LIVE incidents.'
+          : review === 'restore'
+            ? 'Version restored as a new published version.'
+            : 'New automation version published.'
     ).then(success => {
       if (success) closeReview();
     });

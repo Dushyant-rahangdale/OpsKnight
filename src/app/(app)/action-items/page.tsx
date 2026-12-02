@@ -56,13 +56,9 @@ export default async function ActionItemsPage({
     ...(priority ? { priority: priority as ActionItemPriority } : {}),
   };
 
-  const filterWhere: Prisma.ActionItemWhereInput = {
-    ...baseWhere,
-    ...(status ? { status: status as ActionItemStatus } : {}),
-  };
-
+  // Search narrows the header stats too; only the status filter is left out of them.
   if (searchQuery) {
-    filterWhere.OR = [
+    baseWhere.OR = [
       { title: { contains: searchQuery, mode: 'insensitive' } },
       { description: { contains: searchQuery, mode: 'insensitive' } },
       { postmortem: { title: { contains: searchQuery, mode: 'insensitive' } } },
@@ -83,6 +79,11 @@ export default async function ActionItemsPage({
     ];
   }
 
+  const filterWhere: Prisma.ActionItemWhereInput = {
+    ...baseWhere,
+    ...(status ? { status: status as ActionItemStatus } : {}),
+  };
+
   const now = new Date();
 
   // Aggregate stats directly from database
@@ -95,7 +96,11 @@ export default async function ActionItemsPage({
       }),
       prisma.actionItem.count({
         where: {
-          AND: [baseWhere, { dueDate: { lt: actionItemOverdueBefore(now) } }, { status: { not: 'COMPLETED' } }],
+          AND: [
+            baseWhere,
+            { dueDate: { lt: actionItemOverdueBefore(now) } },
+            { status: { not: 'COMPLETED' } },
+          ],
         },
       }),
       prisma.actionItem.count({

@@ -66,3 +66,24 @@ describe('decideMcpConsent serialization conflicts', () => {
     expect(transaction).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('decideMcpConsent deployment kill switch', () => {
+  it('refuses to record a consent while MCP_FORCE_DISABLED is set, even if the policy is enabled', async () => {
+    vi.stubEnv('MCP_FORCE_DISABLED', 'true');
+    const consentRequest = vi.fn();
+    transaction.mockImplementation(async (run: (tx: unknown) => unknown) =>
+      run({
+        mcpPolicy: { findUnique: vi.fn().mockResolvedValue({ id: 'default', enabled: true }) },
+        mcpConsentRequest: { findUnique: consentRequest },
+      })
+    );
+    try {
+      await expect(decideMcpConsent(form())).rejects.toThrow(
+        'REDIRECT /oauth/mcp/consent/result?code=MCP_DISABLED'
+      );
+      expect(consentRequest).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});

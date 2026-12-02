@@ -67,7 +67,7 @@ export function IncidentInspector({
     incident.escalationLevel !== null
       ? `Step ${incident.escalationLevel}${incident.escalationPolicyName ? ` · ${incident.escalationPolicyName}` : ''}`
       : !isTriggered
-        ? 'Halted (incident acknowledged)'
+        ? `Halted (incident ${String(incident.status).toLowerCase()})`
         : incident.escalationPolicyName
           ? `Policy assigned · ${incident.escalationPolicyName}`
           : null;

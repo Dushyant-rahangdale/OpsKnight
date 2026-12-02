@@ -581,6 +581,8 @@ describe('central notification control plane', () => {
     expect(mocks.sendEmail).toHaveBeenCalledTimes(1);
     expect(prisma.notification.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
+        // A queued/sent provider callback may have set SENT first; the commit must still land.
+        where: expect.objectContaining({ status: { in: ['PENDING', 'UNKNOWN', 'SENT'] } }),
         data: expect.objectContaining({ status: 'SENT', payloadEncrypted: null }),
       })
     );

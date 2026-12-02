@@ -214,6 +214,8 @@ export default function Sidebar({
   const renderNavItem = (item: NavItemConfig) => {
     const active = isActive(item.href);
     const hasIncidents = item.badgeKey === 'incidents' && stats !== null && stats.count > 0;
+    // No count from the server or the live feed: say so instead of looking like zero incidents.
+    const countUnknown = item.badgeKey === 'incidents' && stats === null;
     const badgeText = stats?.count && stats.count > 99 ? '99+' : `${stats?.count ?? 0}`;
     const IconComponent = item.icon;
 
@@ -223,7 +225,7 @@ export default function Sidebar({
         aria-current={active ? 'page' : undefined}
         aria-label={
           isDesktopCollapsed
-            ? `${item.label}${item.releaseStage ? ` (${item.releaseStage})` : ''}${hasIncidents ? ` (${badgeText})` : ''}`
+            ? `${item.label}${item.releaseStage ? ` (${item.releaseStage})` : ''}${hasIncidents ? ` (${badgeText})` : ''}${countUnknown ? ' (count unavailable)' : ''}`
             : undefined
         }
         className={cn(
@@ -289,6 +291,17 @@ export default function Sidebar({
               {badgeText}
             </Badge>
           ))}
+        {countUnknown && !isDesktopCollapsed && (
+          <Badge
+            variant="outline"
+            size="xs"
+            title="Active incident count unavailable"
+            aria-label="Active incident count unavailable"
+            className="ml-auto h-4.5 min-w-4.5 px-1.5 rounded-full text-[10.5px] font-bold border-slate-600 text-ink-400"
+          >
+            ?
+          </Badge>
+        )}
         <NavigationPendingIndicator />
       </Link>
     );

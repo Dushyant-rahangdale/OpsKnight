@@ -95,6 +95,10 @@ describe('linkExistingJiraIssue ownership integrity', () => {
         externalKey: 'OPS-123',
       }),
     });
+    expect(mocks.logAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'jira.issue.linked' }),
+      mocks.tx
+    );
   });
 
   it('refuses a key that another owner inserted before the locked recheck', async () => {

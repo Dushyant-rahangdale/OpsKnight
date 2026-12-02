@@ -358,7 +358,7 @@ describe('receipt-less creates and requeues without a revision precondition', ()
       applied: async (f, s) => ({
         effects: await overridesInWindow(f, s),
         audits: await db.auditLog.count({
-          where: { action: 'schedule_override.created', entityId: s.id },
+          where: { action: 'schedule.override.created', entityId: s.id },
         }),
       }),
     },

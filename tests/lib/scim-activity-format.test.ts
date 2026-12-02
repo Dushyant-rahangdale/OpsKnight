@@ -24,6 +24,19 @@ describe('SCIM activity in plain language', () => {
     });
   });
 
+  it('flags rotation layers that will skip a deactivated responder', () => {
+    expect(
+      describeScimEvent(
+        'user.disabled',
+        { operationalImpact: { teamCount: 1, futureShifts: 0, rotationLayers: 2 } },
+        'Sam Lee'
+      )
+    ).toMatchObject({
+      detail: 'Sam Lee. Review coverage: 2 rotation layers skip them from now on.',
+      attention: true,
+    });
+  });
+
   it('stays calm when nothing needs attention, and never shows raw JSON', () => {
     const quiet = describeScimEvent(
       'user.disabled',

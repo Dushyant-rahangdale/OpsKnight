@@ -146,7 +146,7 @@ export async function performDataCleanup(
 ): Promise<CleanupResult> {
   const startTime = Date.now();
   const { default: prisma } = await import('./prisma');
-  const basePolicy = await getRetentionPolicy();
+  const basePolicy = await getRetentionPolicy({ fresh: !dryRun });
   const policy: RetentionPolicy = policyOverride
     ? { ...basePolicy, ...policyOverride }
     : basePolicy;
@@ -172,11 +172,9 @@ export async function performDataCleanup(
         );
       }
     } catch (lockErr) {
-      if (lockErr instanceof CleanupConflictError) {
-        isCleanupInProgress = false;
-        throw lockErr;
-      }
-      // Non-PostgreSQL environments (e.g. unit test mocks) safely fall back to in-process mutex
+      // Fail closed: without the lease another replica could be deleting concurrently.
+      isCleanupInProgress = false;
+      throw lockErr;
     }
   }
 

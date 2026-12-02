@@ -4,12 +4,19 @@ import {
   readBoundedRequestBody,
   RunbookPayloadTooLargeError,
 } from '@/lib/runbooks/agent-api';
-import { RunbookPreExecutionFenceError, RunbookAgentRevokedError } from '@/lib/runbooks/errors';
+import {
+  RunbookAgentAuthenticationError,
+  RunbookAgentRequestError,
+  RunbookPreExecutionFenceError,
+  RunbookAgentRevokedError,
+} from '@/lib/runbooks/errors';
 
 describe('Agent API retry contract and error mapping', () => {
   it('treats an invalid 10 MiB artifact as terminal rather than a retryable infrastructure outage', () => {
     expect(
-      agentApiError(new Error('Compressed artifact must be between 1 byte and 10 MiB.')).status
+      agentApiError(
+        new RunbookAgentRequestError('Compressed artifact must be between 1 byte and 10 MiB.')
+      ).status
     ).toBe(400);
   });
   it('keeps unexpected infrastructure failures retryable', () => {
@@ -21,7 +28,11 @@ describe('Agent API retry contract and error mapping', () => {
       409
     );
     expect(agentApiError(new RunbookAgentRevokedError('agent1')).status).toBe(403);
-    expect(agentApiError(new Error('Agent request replay detected.')).status).toBe(401);
+    expect(
+      agentApiError(new RunbookAgentAuthenticationError('Agent request replay detected.')).status
+    ).toBe(401);
+    // Classified by class, so rewording the message keeps the status.
+    expect(agentApiError(new RunbookAgentAuthenticationError('any wording')).status).toBe(401);
   });
 
   it('maps payload size violations to HTTP 413 Payload Too Large', () => {
@@ -32,7 +43,7 @@ describe('Agent API retry contract and error mapping', () => {
 
   it('maps artifact quota exceeded errors to HTTP 400 Bad Request', () => {
     const response = agentApiError(
-      new Error('Artifact quota exceeded: max 10 artifacts allowed per attempt.')
+      new RunbookAgentRequestError('Artifact quota exceeded: max 10 artifacts allowed per attempt.')
     );
     expect(response.status).toBe(400);
   });
@@ -142,6 +153,6 @@ it.each([
   'Artifact must be valid gzip with at most 10 MiB of decoded text.',
   'Artifact must contain valid UTF-8 text.',
 ])('maps rejected artifact content to a client error: %s', async message => {
-  const response = agentApiError(new Error(message));
+  const response = agentApiError(new RunbookAgentRequestError(message));
   expect(response.status).toBe(400);
 });

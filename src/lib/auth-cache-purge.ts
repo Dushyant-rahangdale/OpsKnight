@@ -1,6 +1,7 @@
 import { fetchWithTimeout } from '@/lib/client-timeout';
 import { purgeMobileCacheStorage } from '@/lib/mobile-cache';
 import { purgeOfflineQueueStorage } from '@/lib/offline-queue';
+import { RECENTS_KEY } from '@/components/command-palette/palette-model';
 
 export const DYNAMIC_AUTH_CACHE_PATTERNS = [
   'pages',
@@ -54,6 +55,12 @@ export async function purgeBrowserAuthCaches(
   // Only an explicit sign-out releases push: a sign-in must not drop its own account's subscription.
   if (options.releasePush) await releaseWebPush();
   await Promise.allSettled([purgeMobileCacheStorage(), purgeOfflineQueueStorage()]);
+  // Palette recents hold incident and customer names: the next person at this browser must not see them.
+  try {
+    window.localStorage.removeItem(RECENTS_KEY);
+  } catch {
+    // Storage may be unavailable (private mode); nothing was stored then.
+  }
 
   if ('caches' in window) {
     try {

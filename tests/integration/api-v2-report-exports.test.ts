@@ -4,6 +4,7 @@ import { POST as create } from '@/app/api/v2/reports/exports/route';
 import { GET as status } from '@/app/api/v2/reports/exports/[id]/route';
 import { GET as download } from '@/app/api/v2/reports/exports/[id]/download/route';
 import { POST as cancel } from '@/app/api/v2/reports/exports/[id]/cancel/route';
+import { generateApiKey } from '@/lib/api-keys';
 import { processPendingJobsByType } from '@/lib/jobs/queue';
 import { expireDueReportExports } from '@/lib/api-v2/report-exports';
 import { createV2Credential, invokeV2 } from '../helpers/api-v2';
@@ -51,6 +52,10 @@ it('cancels pending work once, enforces quotas and expires encrypted payloads', 
     ids.push((await created.json()).data.id);
   }
   expect((await invokeV2(create, owner.token, 'POST', '/reports/exports', {}, body, { 'Idempotency-Key': 'over-quota' })).status).toBe(429);
+  // A second key of the same user shares the per-user cap.
+  const secondKey = generateApiKey();
+  await db.apiKey.create({ data: { name: 'second', userId: owner.user.id, scopes: ['reports:read', 'incidents:read'], prefix: secondKey.prefix, tokenHash: secondKey.tokenHash } });
+  expect((await invokeV2(create, secondKey.token, 'POST', '/reports/exports', {}, body, { 'Idempotency-Key': 'second-key' })).status).toBe(429);
   const path = `/reports/exports/${ids[0]}/cancel`;
   for (const key of ['cancel-1', 'cancel-2']) {
     expect((await invokeV2(cancel, owner.token, 'POST', path, { id: ids[0] }, undefined, { 'Idempotency-Key': key })).status).toBe(200);
@@ -77,4 +82,16 @@ it('does not render an export after its originating credential loses incident sc
   expect((await processPendingJobsByType('REPORT_EXPORT', 1, 1)).failed).toBe(1);
   expect((await db.reportExport.findUniqueOrThrow({ where: { id } })).encryptedPayload).toBeNull();
   expect((await db.backgroundJob.findFirstOrThrow({ where: { type: 'REPORT_EXPORT' } })).status).toBe('FAILED');
+});
+
+it('requires the report export permission, not only global report and incident read', async () => {
+  const reader = await createV2Credential(['reports:read', 'incidents:read'], 'USER');
+  const role = await db.customRole.create({ data: { name: 'Global reader', capabilities: ['incident.read.all'] } });
+  await db.user.update({ where: { id: reader.user.id }, data: { customRoleId: role.id } });
+  const denied = await invokeV2(create, reader.token, 'POST', '/reports/exports', {}, body, { 'Idempotency-Key': 'no-export-cap' });
+  expect(denied.status, await denied.clone().text()).toBe(403);
+
+  await db.customRole.update({ where: { id: role.id }, data: { capabilities: ['incident.read.all', 'report.export'] } });
+  const allowed = await invokeV2(create, reader.token, 'POST', '/reports/exports', {}, body, { 'Idempotency-Key': 'with-export-cap' });
+  expect(allowed.status, await allowed.clone().text()).toBe(201);
 });

@@ -33,13 +33,16 @@ export const INCIDENT_MEETING_PREFIX = 'incident_meeting:';
 // In-memory fallback for unit testing environments without full DB
 const memoryMeetingCache = new Map<string, IncidentMeetingView>();
 
+function usesMemoryMeetingFallback(): boolean {
+  return process.env.NODE_ENV === 'test' && process.env.VITEST_USE_REAL_DB !== '1';
+}
+
 function classifyRetryReason(error: unknown): MeetingMetricRetryReason {
   const msg = (error instanceof Error ? error.message : String(error)).toLowerCase();
   if (msg.includes('429') || msg.includes('rate limit') || msg.includes('ratelimit'))
     return 'rate_limit';
   if (msg.includes('401') || msg.includes('403') || msg.includes('permission')) return 'permission';
-  if (msg.includes('500') || msg.includes('502') || msg.includes('503') || msg.includes('504'))
-    return 'provider_5xx';
+  if (/\b(500|502|503|504)\b/.test(msg)) return 'provider_5xx';
   if (msg.includes('timeout') || msg.includes('timed out') || msg.includes('timedout'))
     return 'timeout';
   return 'network';
@@ -150,8 +153,14 @@ export async function getIncidentMeeting(incidentId: string): Promise<IncidentMe
         memoryMeetingCache.set(incidentId, view);
         return view;
       }
+      // Outside the mocked-DB unit tests the database is the source of truth: no row means no
+      // meeting, never a stale view cached by this process.
+      if (!usesMemoryMeetingFallback()) {
+        memoryMeetingCache.delete(incidentId);
+        return null;
+      }
     } catch (e) {
-      if (process.env.NODE_ENV !== 'test' || process.env.VITEST_USE_REAL_DB === '1') {
+      if (!usesMemoryMeetingFallback()) {
         throw e;
       }
     }
@@ -350,12 +359,13 @@ export async function requestMeetingProvision(params: {
     throw new Error('Cannot provision meeting for provider NONE.');
   }
 
-  // 1. Check existing state before database mutation
+  // 1. Check existing state before database mutation. RETRY only re-provisions a FAILED
+  // meeting; on READY or PROVISIONING it returns the live one instead of orphaning it.
   const existing = await getIncidentMeeting(incidentId);
-  if (existing && existing.state === 'READY' && existing.provider === provider && !forceRetry) {
+  if (existing && existing.state === 'READY' && existing.provider === provider) {
     return existing;
   }
-  if (existing && existing.state === 'PROVISIONING' && !forceRetry) {
+  if (existing && existing.state === 'PROVISIONING') {
     // Concurrent claim protection: return active provisioning meeting
     return existing;
   }
@@ -374,10 +384,10 @@ export async function requestMeetingProvision(params: {
         });
 
         if (current) {
-          if (current.state === 'READY' && current.provider === provider && !forceRetry) {
+          if (current.state === 'READY' && current.provider === provider) {
             return mapRecordToView(current);
           }
-          if (current.state === 'PROVISIONING' && !forceRetry) {
+          if (current.state === 'PROVISIONING') {
             return mapRecordToView(current);
           }
           if (current.state === 'CLOSING') {
@@ -531,22 +541,25 @@ export function isRetryableMeetingError(error: unknown): boolean {
   ) {
     return true;
   }
+  // A structured HTTP status is authoritative: only 408, 429 and 5xx are worth retrying.
+  const status =
+    typeof error === 'object' && error !== null && 'status' in error
+      ? (error as { status?: unknown }).status
+      : undefined;
+  if (typeof status === 'number') return status === 408 || status === 429 || status >= 500;
   const msg = (error instanceof Error ? error.message : String(error)).toLowerCase();
+  // Whole-token matches only, so a 400 body mentioning "5001" or "prefetch" is not retried.
   return (
-    msg.includes('429') ||
+    /\b(429|500|502|503|504)\b/.test(msg) ||
     msg.includes('rate limit') ||
     msg.includes('ratelimit') ||
     msg.includes('timeout') ||
     msg.includes('timed out') ||
     msg.includes('timedout') ||
-    msg.includes('fetch') ||
-    msg.includes('network') ||
+    /\bfetch failed\b/.test(msg) ||
+    /\bnetwork\b/.test(msg) ||
     msg.includes('econnreset') ||
-    msg.includes('etimedout') ||
-    msg.includes('500') ||
-    msg.includes('502') ||
-    msg.includes('503') ||
-    msg.includes('504')
+    msg.includes('etimedout')
   );
 }
 
@@ -1189,7 +1202,9 @@ export async function settleMeetingClosed(params: {
  */
 export async function closeIncidentMeeting(incidentId: string): Promise<void> {
   const current = await getIncidentMeeting(incidentId);
-  if (!current || current.state === 'CLOSED' || current.state === 'CLOSING') return;
+  // FAILED has nothing to close (no live bridge; RETRY is its action). Settling it would change no
+  // row yet report CLOSED and emit a close success.
+  if (!current || ['CLOSED', 'CLOSING', 'FAILED'].includes(current.state)) return;
 
   const targetGen = current.generation;
   const targetMeetingId = current.id;

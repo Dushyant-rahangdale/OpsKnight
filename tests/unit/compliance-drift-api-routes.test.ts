@@ -22,6 +22,8 @@ const { mockAssertCapability, mockHasCapability, mockPrisma } = vi.hoisted(() =>
       findFirst: vi.fn(),
       create: vi.fn(),
     },
+    auditLog: { create: vi.fn() },
+    $executeRaw: vi.fn(async () => 0),
     $transaction: vi.fn(async (cb: (tx: unknown) => unknown) => cb(mockPrisma)),
   };
 
@@ -181,7 +183,35 @@ describe('compliance drift API routes RBAC', () => {
         monitorRunId: 'run-123',
         status: 'PENDING',
       });
+      expect(mockPrisma.auditLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            action: 'COMPLIANCE_MONITORING_RUN_REQUESTED',
+            actorId: 'usr-1',
+          }),
+        })
+      );
     });
+  });
+
+  it('reuses a sweep that is already due or running instead of queueing another', async () => {
+    mockAssertCapability.mockResolvedValueOnce({ id: 'usr-1', role: 'ADMIN' });
+    mockPrisma.complianceMonitoringRun.findFirst.mockResolvedValueOnce({
+      id: 'run-running',
+      scheduledFor: new Date('2026-09-20T12:00:00.000Z'),
+      status: 'RUNNING',
+    });
+    mockPrisma.complianceMonitoringRun.create.mockClear();
+
+    const res = await triggerMonitoringRun(
+      new NextRequest('http://localhost:3000/api/compliance/monitoring/runs', { method: 'POST' })
+    );
+    const json = await res.json();
+
+    expect(res.status).toBe(202);
+    expect(json.data).toMatchObject({ monitorRunId: 'run-running', status: 'RUNNING' });
+    expect(mockPrisma.complianceMonitoringRun.create).not.toHaveBeenCalled();
+    expect(mockPrisma.$executeRaw).toHaveBeenCalled();
   });
 
   describe('GET /api/compliance/monitoring', () => {

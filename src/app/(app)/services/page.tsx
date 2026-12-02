@@ -14,6 +14,7 @@ import {
 } from '@/lib/rbac';
 import { incidentReadWhere, serviceReadWhere, teamReadWhere } from '@/lib/authorization-filters';
 import { assertServiceNameAvailable, UniqueNameConflictError } from '@/lib/unique-names';
+import { isPrismaErrorCode } from '@/lib/prisma-errors';
 import ServicesListTable from '@/components/service/ServicesListTable';
 import ServicesFilters from '@/components/service/ServicesFilters';
 import CreateServiceForm from '@/components/service/CreateServiceForm';
@@ -69,7 +70,7 @@ async function createService(formData: FormData) {
 
     const service = await runSerializableTransaction(async tx => {
       if (escalationPolicyId) await assertPolicyActive(tx, escalationPolicyId);
-      return tx.service.create({
+      const created = await tx.service.create({
         data: {
           name: normalizedName,
           description,
@@ -79,14 +80,17 @@ async function createService(formData: FormData) {
           escalationPolicyId: escalationPolicyId || undefined,
         },
       });
-    });
-
-    await logAudit({
-      action: 'service.created',
-      entityType: 'SERVICE',
-      entityId: service.id,
-      actorId: currentUser.id,
-      details: { name: normalizedName, teamId: teamId || null },
+      await logAudit(
+        {
+          action: 'service.created',
+          entityType: 'SERVICE',
+          entityId: created.id,
+          actorId: currentUser.id,
+          details: { name: normalizedName, teamId: teamId || null },
+        },
+        tx
+      );
+      return created;
     });
     await seedShadowServicePolicy(service.id, { actorId: currentUser.id, source: 'UI' });
 
@@ -94,7 +98,8 @@ async function createService(formData: FormData) {
     revalidatePath('/audit');
     redirect('/services');
   } catch (error) {
-    if (error instanceof UniqueNameConflictError) {
+    // P2002: a concurrent create took the name after the pre-check.
+    if (error instanceof UniqueNameConflictError || isPrismaErrorCode(error, 'P2002')) {
       redirect('/services?error=duplicate-service');
     }
 
@@ -190,10 +195,9 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
 
   // Build orderBy clause with deterministic tiebreaker
   let orderBy: Prisma.ServiceOrderByWithRelationInput[] = [{ name: 'asc' }, { id: 'asc' }];
+  // No "status" sort: Service.status is not maintained (badges come from live incidents).
   if (sortBy === 'name_desc') {
     orderBy = [{ name: 'desc' }, { id: 'desc' }];
-  } else if (sortBy === 'status') {
-    orderBy = [{ status: 'asc' }, { id: 'asc' }];
   }
 
   const isIncidentCountSort = sortBy === 'incidents_desc' || sortBy === 'incidents_asc';
@@ -404,7 +408,6 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
     };
   });
 
-  const totalServices = totalFilteredItems;
   const active = {
     status: { in: activeIncidentStatuses() },
   };
@@ -430,6 +433,8 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
       },
     }),
   ]);
+  // Same scope as the health stats beside it (they ignore the status filter and partition the set).
+  const totalServices = operationalCount + degradedCount + criticalCount;
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">

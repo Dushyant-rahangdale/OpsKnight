@@ -39,7 +39,7 @@ import {
 } from '@/lib/rbac';
 import { parseRunbookDefinition } from '@/lib/runbooks/definition';
 import { checkRunbookDeleteEligibility } from '@/lib/runbooks/lifecycle';
-import { RunbookCannotDeleteError } from '@/lib/runbooks/errors';
+import { RunbookCannotDeleteError, RunbookDefinitionError } from '@/lib/runbooks/errors';
 import {
   archiveRunbookAction,
   cloneVersionAction,
@@ -110,66 +110,74 @@ export default async function RunbookDetailPage({
     Math.max(1, Math.ceil(runbookMeta._count.bindings / 20))
   );
 
-  const [permissions, user, runbook, serviceCount, topServiceGroups, navigation] =
-    await Promise.all([
-      permissionsPromise,
-      userPromise,
-      prisma.runbook.findUnique({
-        where: { id },
-        include: {
-          ownerTeam: { select: { id: true, name: true } },
-          draftVersion: { include: { inputs: { orderBy: { sequence: 'asc' } } } },
-          publishedVersion: { include: { inputs: { orderBy: { sequence: 'asc' } } } },
-          versions: {
-            orderBy: { version: 'desc' },
-            skip: (versionPage - 1) * 20,
-            take: 20,
-            select: {
-              id: true,
-              version: true,
-              state: true,
-              publishedAt: true,
-              createdAt: true,
-              checksum: true,
-              publishedBy: { select: { name: true, email: true } },
-              _count: {
-                select: {
-                  executions: true,
-                  bindings: { where: { versionStrategy: 'PINNED', detachedAt: null } },
-                },
+  const [
+    permissions,
+    user,
+    runbook,
+    serviceCount,
+    topServiceGroups,
+    navigation,
+    activeTriggerCount,
+  ] = await Promise.all([
+    permissionsPromise,
+    userPromise,
+    prisma.runbook.findUnique({
+      where: { id },
+      include: {
+        ownerTeam: { select: { id: true, name: true } },
+        draftVersion: { include: { inputs: { orderBy: { sequence: 'asc' } } } },
+        publishedVersion: { include: { inputs: { orderBy: { sequence: 'asc' } } } },
+        versions: {
+          orderBy: { version: 'desc' },
+          skip: (versionPage - 1) * 20,
+          take: 20,
+          select: {
+            id: true,
+            version: true,
+            state: true,
+            publishedAt: true,
+            createdAt: true,
+            checksum: true,
+            publishedBy: { select: { name: true, email: true } },
+            _count: {
+              select: {
+                executions: true,
+                bindings: { where: { versionStrategy: 'PINNED', detachedAt: null } },
               },
             },
           },
-          bindings: {
-            include: { service: { select: { id: true, name: true } } },
-            orderBy: { createdAt: 'desc' },
-            skip: (bindingPage - 1) * 20,
-            take: 20,
-          },
-          executions: {
-            orderBy: { createdAt: 'desc' },
-            take: 30,
-            select: {
-              id: true,
-              status: true,
-              incidentId: true,
-              createdAt: true,
-              runbookVersion: { select: { version: true } },
-            },
-          },
-          _count: { select: { executions: true, bindings: true, versions: true } },
         },
-      }),
-      prisma.service.count({ where: { runbookBindings: { some: { runbookId: id } } } }),
-      prisma.serviceAutomationRule.groupBy({
-        by: ['serviceId'],
-        where: { runbookId: id },
-        _count: { _all: true },
-        orderBy: { _count: { serviceId: 'desc' } },
-        take: 5,
-      }),
-      getRunbookNavigationSummary(),
-    ]);
+        bindings: {
+          include: { service: { select: { id: true, name: true } } },
+          orderBy: { createdAt: 'desc' },
+          skip: (bindingPage - 1) * 20,
+          take: 20,
+        },
+        executions: {
+          orderBy: { createdAt: 'desc' },
+          take: 30,
+          select: {
+            id: true,
+            status: true,
+            incidentId: true,
+            createdAt: true,
+            runbookVersion: { select: { version: true } },
+          },
+        },
+        _count: { select: { executions: true, bindings: true, versions: true } },
+      },
+    }),
+    prisma.service.count({ where: { runbookBindings: { some: { runbookId: id } } } }),
+    prisma.serviceAutomationRule.groupBy({
+      by: ['serviceId'],
+      where: { runbookId: id },
+      _count: { _all: true },
+      orderBy: { _count: { serviceId: 'desc' } },
+      take: 5,
+    }),
+    getRunbookNavigationSummary(),
+    prisma.serviceAutomationRule.count({ where: { runbookId: id, enabled: true } }),
+  ]);
   if (!runbook) notFound();
   const authorizationActor = await actorPromise;
   const userTimeZone = getUserTimeZone(user);
@@ -231,9 +239,18 @@ export default async function RunbookDetailPage({
       })
     : null;
   const source = selectedVersion ?? runbook.draftVersion ?? runbook.publishedVersion;
+  // Without a published version, clone the newest version, not the first one on this history page.
   const nextDraftSource = runbook.draftVersion
     ? null
-    : (runbook.publishedVersion ?? runbook.versions[0] ?? null);
+    : (runbook.publishedVersion ??
+      (versionPage === 1
+        ? runbook.versions[0]
+        : await prisma.runbookVersion.findFirst({
+            where: { runbookId: id },
+            orderBy: { version: 'desc' },
+            select: { id: true },
+          })) ??
+      null);
   const exportHref = `/api/runbooks/${id}/export`;
   const draftExportHref =
     runbook.draftVersion && runbook.publishedVersion
@@ -242,7 +259,17 @@ export default async function RunbookDetailPage({
   const formatTimestamp = (value: Date) =>
     formatDateTime(value, userTimeZone, { format: 'datetime', includeTimeZone: true });
 
-  const sourceDefinition = source ? parseRunbookDefinition(source.definition) : null;
+  // A version saved under older validation rules may no longer parse: show a notice, not an error page.
+  let sourceDefinition: ReturnType<typeof parseRunbookDefinition> | null = null;
+  let sourceDefinitionInvalid = false;
+  if (source) {
+    try {
+      sourceDefinition = parseRunbookDefinition(source.definition);
+    } catch (error) {
+      if (!(error instanceof RunbookDefinitionError)) throw error;
+      sourceDefinitionInvalid = true;
+    }
+  }
   const builder =
     source && sourceDefinition ? (
       <div className="space-y-4">
@@ -295,7 +322,11 @@ export default async function RunbookDetailPage({
       <EmptyHint
         icon={FileX}
         title="No definition available"
-        description="This runbook has no saved version yet."
+        description={
+          sourceDefinitionInvalid
+            ? `Version ${source?.version} was saved under older validation rules and cannot be shown in the builder. Export it to inspect the definition.`
+            : 'This runbook has no saved version yet.'
+        }
       />
     );
 
@@ -706,7 +737,7 @@ export default async function RunbookDetailPage({
           {
             label: 'Bound Services',
             value: serviceCount,
-            subtext: `${topServiceGroups.length} active service triggers`,
+            subtext: `${activeTriggerCount} active service ${activeTriggerCount === 1 ? 'trigger' : 'triggers'}`,
             icon: <Server className="h-4 w-4" />,
           },
           {

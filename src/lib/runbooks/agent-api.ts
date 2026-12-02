@@ -12,6 +12,7 @@ import {
   RunbookAgentLeaseTokenMismatchError,
   RunbookAgentRevokedError,
   RunbookAgentNotFoundError,
+  RunbookAgentRequestError,
   RunbookError,
 } from './errors';
 
@@ -125,7 +126,7 @@ export async function authenticatedAgentJson(request: Request, maxBytes: number 
     try {
       json = JSON.parse(rawBody);
     } catch {
-      throw new Error('Request body must be valid JSON.');
+      throw new RunbookAgentRequestError('Request body must be valid JSON.');
     }
   }
   return { agent, json };
@@ -222,31 +223,10 @@ export function agentApiError(error: unknown) {
     return jsonError(message || 'Invalid runbook request.', 400);
   }
 
-  const authenticationErrors = new Set([
-    'Missing agent authentication headers.',
-    'Agent request timestamp is outside the allowed window.',
-    'Agent has not completed enrollment.',
-    'Agent request signature is invalid.',
-    'Agent request replay detected.',
-    'Enrollment token is invalid, expired, or already consumed.',
-    'Enrollment token has already been consumed.',
-  ]);
-  if (authenticationErrors.has(message)) return jsonError('Agent authentication failed.', 401);
-
-  if (
-    message.startsWith('Artifact quota exceeded') ||
-    [
-      'Request body must be valid JSON.',
-      'A PEM public signing key is required.',
-      'Compressed artifact must be between 1 byte and 1 MiB.',
-      'Compressed artifact must be between 1 byte and 10 MiB.',
-      'Artifact checksum does not match.',
-      'Artifact must be valid gzip with at most 10 MiB of decoded text.',
-      'Artifact must contain valid UTF-8 text.',
-    ].includes(message)
-  ) {
-    return jsonError(message, 400);
-  }
+  // Classified by error class: rewording a message must never turn a 401 or 400 into a retryable 500.
+  if (name === 'RunbookAgentAuthenticationError')
+    return jsonError('Agent authentication failed.', 401);
+  if (name === 'RunbookAgentRequestError') return jsonError(message, 400);
 
   // Infrastructure errors must remain retryable; never quarantine results on a DB outage.
   return jsonError('Agent API temporarily unavailable.', 500);

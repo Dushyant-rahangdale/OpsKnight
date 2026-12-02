@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const db = vi.hoisted(() => {
   const tx = {
+    $queryRaw: vi.fn(),
     warRoomParticipant: {
       updateMany: vi.fn(),
       findFirst: vi.fn(),
@@ -51,6 +52,10 @@ describe('Slack war-room participants resolve by email when no identity link exi
     });
 
     await projectIncidentWarRoomParticipants('room-1');
+    // The room row is locked before the find-then-create, so concurrent projections cannot duplicate.
+    expect(db.tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      db.tx.warRoomParticipant.findFirst.mock.invocationCallOrder[0]
+    );
 
     expect(String(vi.mocked(global.fetch).mock.calls[0][0])).toContain(
       'users.lookupByEmail?email=dev%40example.com'

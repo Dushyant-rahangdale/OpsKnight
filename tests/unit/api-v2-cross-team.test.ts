@@ -250,6 +250,11 @@ describe('API v2 Cross-Team Isolation & Domain Parity', () => {
         { priority: 'P1', _count: { id: 3 } },
         { priority: null, _count: { id: 2 } },
       ]);
+      // resolvedIncidents (resolved in the window) wins over the status mix, as in report queries.
+      (calculateActorSLAMetrics as any).mockResolvedValueOnce({
+        ...(await (calculateActorSLAMetrics as any)()),
+        resolvedIncidents: 7,
+      });
 
       const res = await getMetricsRoute(
         new NextRequest('http://localhost:3000/api/v2/reports/metrics?days=30')
@@ -257,6 +262,7 @@ describe('API v2 Cross-Team Isolation & Domain Parity', () => {
       const body = await res.json();
 
       expect(body.data.incidentsByPriority).toEqual({ P1: 3, UNSET: 2 });
+      expect(body.data.summary.resolvedIncidents).toBe(7);
       expect(body.data.since).toBe('2026-01-01T00:00:00.000Z');
       expect((prisma.incident as any).groupBy).toHaveBeenCalledWith(
         expect.objectContaining({

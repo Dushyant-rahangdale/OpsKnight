@@ -688,10 +688,7 @@ export async function createCentralNotificationIntent(
             : 'PENDING',
         message:
           noiseDecision.action === 'GROUP'
-            ? `Grouped notification (${noiseDecision.groupKey}): ${input.displayMessage}`.slice(
-                0,
-                2_000
-              )
+            ? `Grouped notification: ${input.displayMessage}`.slice(0, 2_000)
             : noiseDecision.action === 'BUNDLE'
               ? `Bundled low-urgency pages: ${input.displayMessage}`.slice(0, 2_000)
               : input.displayMessage.slice(0, 2_000),
@@ -806,10 +803,7 @@ export async function createCentralNotificationIntentsBatch(
         status: noiseDecision.action === 'SUPPRESS' ? 'SKIPPED' : 'PENDING',
         message:
           noiseDecision.action === 'GROUP'
-            ? `Grouped notification (${noiseDecision.groupKey}): ${input.displayMessage}`.slice(
-                0,
-                2_000
-              )
+            ? `Grouped notification: ${input.displayMessage}`.slice(0, 2_000)
             : input.displayMessage.slice(0, 2_000),
         eventType: input.templateKey,
         category: input.category,
@@ -2576,6 +2570,8 @@ async function deliverCentralNotificationOwned(
     error: 'All configured providers failed',
   };
   let anyAttemptDispatched = false;
+  // Counts providers actually dispatched; skipped ones (breaker, concurrency, admission) use no budget.
+  let dispatchedInRoute = 0;
 
   for (const [routeIndex, currentProvider] of route.entries()) {
     const isLastProviderInRoute = routeIndex === route.length - 1;
@@ -2841,7 +2837,8 @@ async function deliverCentralNotificationOwned(
       return { success: false, claimed: true, error: errorMessage };
     }
     anyAttemptDispatched = true;
-    const currentDeliveryAttempt = candidate.attempts + routeIndex + 1;
+    dispatchedInRoute += 1;
+    const currentDeliveryAttempt = candidate.attempts + dispatchedInRoute;
     let result: DeliveryResult;
     let releaseConcurrencyLease = true;
     let circuitTimeout = false;
@@ -2964,7 +2961,8 @@ async function deliverCentralNotificationOwned(
           prisma.notification.updateMany({
             where: {
               id: candidate.id,
-              status: { in: ['PENDING', 'UNKNOWN'] },
+              // SENT: a provider's queued/sent callback can land before this commit.
+              status: { in: ['PENDING', 'UNKNOWN', 'SENT'] },
               lastAttemptAt: now,
               claimToken: ownershipToken,
             },
@@ -2984,7 +2982,7 @@ async function deliverCentralNotificationOwned(
         committed = await prisma.notification.updateMany({
           where: {
             id: candidate.id,
-            status: { in: ['PENDING', 'UNKNOWN'] },
+            status: { in: ['PENDING', 'UNKNOWN', 'SENT'] },
             lastAttemptAt: now,
             claimToken: ownershipToken,
           },

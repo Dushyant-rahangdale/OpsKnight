@@ -1,6 +1,7 @@
 import { z } from 'zod/v3';
 import { jsonOk } from '@/lib/api-response';
 import { consumeEnrollmentToken } from '@/lib/runbooks/agent-auth';
+import { RunbookAgentRequestError } from '@/lib/runbooks/errors';
 import {
   agentApiError,
   enforceAgentEnrollRateLimit,
@@ -25,7 +26,7 @@ export async function POST(request: Request) {
     try {
       json = JSON.parse(rawBody);
     } catch {
-      throw new Error('Request body must be valid JSON.');
+      throw new RunbookAgentRequestError('Request body must be valid JSON.');
     }
     const result = await consumeEnrollmentToken(schema.parse(json));
     return jsonOk({ agent: result, protocolVersion: 'v1' }, 201);

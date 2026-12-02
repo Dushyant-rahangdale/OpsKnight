@@ -119,6 +119,14 @@ describe('authorization-sensitive cache generation boundaries', () => {
     expect(mocks.statusPageFindFirst).toHaveBeenCalledTimes(4);
   });
 
+  it('hides scheduled announcements until their publish time', async () => {
+    queueOperationalProjection('any');
+    await getInternalOperationalStatusSnapshot(actor);
+    const query = mocks.statusPageFindFirst.mock.calls[0]![0];
+    expect(query.where).toEqual({ enabled: true });
+    expect(query.select.announcements.where.publishAt).toEqual({ lte: expect.any(Date) });
+  });
+
   it('prevents detached pre-boundary operational work from repopulating the cache', async () => {
     queueOperationalProjection('initial');
     await getInternalOperationalStatusSnapshot(actor);

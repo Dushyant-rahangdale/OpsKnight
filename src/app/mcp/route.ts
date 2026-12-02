@@ -222,6 +222,25 @@ async function handlePost(request: Request, requestId: string, browserOrigin: st
         { status: 200, headers: { 'Cache-Control': 'private, no-store' } }
       );
     }
+    // Checked before quota is charged: a client looping on the challenge must not spend its quota.
+    // Step-up (opt-in): a call this connection lacks a grantable permission for gets an HTTP 403
+    // insufficient_scope challenge, so a supporting client re-opens consent for just that. A
+    // personal access token has no consent to re-open, so it keeps the plain tool error.
+    const stepUp =
+      identity.policy.scopeStepUpEnabled && identity.kind !== 'PAT'
+        ? stepUpScopes(identity.auth.actor, {
+            clientScopes: identity.clientScopes,
+            policy: identity.policy,
+            method: body.method,
+            params: body.params,
+          })
+        : null;
+    if (stepUp) {
+      outcome = 'protocol_rejected';
+      const error = new McpBoundaryError('MCP_INSUFFICIENT_SCOPE', 403);
+      error.challengeScope = stepUp.join(' ');
+      return mcpHttpError(error);
+    }
     const subscribedUris = listening ? listenUris(body.params) : [];
     const cost = listening
       ? 1 + subscribedUris.length
@@ -308,24 +327,6 @@ async function handlePost(request: Request, requestId: string, browserOrigin: st
       release = undefined;
       outcome = 'subscription_opened';
       return await openListenStream(request, body, context, identity, subscribedUris);
-    }
-    // Step-up (opt-in): a call this connection lacks a grantable permission for gets an HTTP 403
-    // insufficient_scope challenge, so a supporting client re-opens consent for just that. A
-    // personal access token has no consent to re-open, so it keeps the plain tool error.
-    const stepUp =
-      identity.policy.scopeStepUpEnabled && identity.kind !== 'PAT'
-        ? stepUpScopes(identity.auth.actor, {
-            clientScopes: identity.clientScopes,
-            policy: identity.policy,
-            method: body.method,
-            params: body.params,
-          })
-        : null;
-    if (stepUp) {
-      outcome = 'protocol_rejected';
-      const error = new McpBoundaryError('MCP_INSUFFICIENT_SCOPE', 403);
-      error.challengeScope = stepUp.join(' ');
-      return mcpHttpError(error);
     }
     // ask_squire is listed only while an administrator has it on (AI settings).
     const squire = await isAskSquireEnabled();

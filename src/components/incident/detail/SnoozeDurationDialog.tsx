@@ -11,6 +11,12 @@ type SnoozeDurationDialogProps = {
   onSnooze: (incidentId: string, durationMinutes: number, reason?: string) => Promise<void>;
 };
 
+export function formatSnoozeDuration(minutes: number): string {
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'}`;
+  const hours = Math.round((minutes / 60) * 100) / 100;
+  return `${hours} hour${hours === 1 ? '' : 's'}`;
+}
+
 export default function SnoozeDurationDialog({
   incidentId,
   onClose,
@@ -49,18 +55,19 @@ export default function SnoozeDurationDialog({
 
     try {
       let finalDuration = duration;
-      if (durationType === 'custom' && customDuration) {
-        const hours = parseInt(customDuration);
-        if (isNaN(hours) || hours <= 0) {
+      if (durationType === 'custom') {
+        // Fractional hours are allowed ("1.5"); an empty field is an error, not the preset.
+        const minutes = Math.round(Number(customDuration.trim() || Number.NaN) * 60);
+        if (!Number.isFinite(minutes) || minutes <= 0) {
           showToast('Please enter a valid number of hours', 'error');
           setIsSubmitting(false);
           return;
         }
-        finalDuration = hours * 60;
+        finalDuration = minutes;
       }
 
       await onSnooze(incidentId, finalDuration, reason || undefined);
-      showToast(`Incident snoozed for ${Math.round(finalDuration / 60)} hour(s)`, 'success');
+      showToast(`Incident snoozed for ${formatSnoozeDuration(finalDuration)}`, 'success');
       onClose();
       router.refresh();
     } catch (error) {
@@ -162,7 +169,7 @@ export default function SnoozeDurationDialog({
                           ? '2px solid var(--primary-color)'
                           : '1px solid var(--border)',
                       borderRadius: '0px',
-                      background: duration === preset.minutes ? '#fef2f2' : 'hsl(var(--ui-card))',
+                      background: duration === preset.minutes ? 'hsl(var(--ui-accent))' : 'hsl(var(--ui-card))',
                       color: 'var(--text-primary)',
                       fontWeight: duration === preset.minutes ? 600 : 400,
                       cursor: 'pointer',
@@ -177,7 +184,8 @@ export default function SnoozeDurationDialog({
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <input
                   type="number"
-                  min="1"
+                  min="0.25"
+                  step="any"
                   value={customDuration}
                   onChange={e => setCustomDuration(e.target.value)}
                   placeholder="Hours"

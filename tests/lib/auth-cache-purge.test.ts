@@ -21,6 +21,13 @@ describe('purgeBrowserAuthCaches', () => {
     await expect(purgeBrowserAuthCaches()).resolves.toBeUndefined();
   });
 
+  it('clears command-palette recents so the next person does not see them', async () => {
+    const removeItem = vi.fn();
+    global.window = { localStorage: { removeItem } } as unknown as Window & typeof globalThis;
+    await purgeBrowserAuthCaches();
+    expect(removeItem).toHaveBeenCalledWith('opsknight-palette-recents-v1');
+  });
+
   it('purges dynamic auth cache keys matching patterns', async () => {
     const mockDelete = vi.fn().mockResolvedValue(true);
     const mockKeys = vi

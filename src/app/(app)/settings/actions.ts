@@ -15,6 +15,7 @@ import { adminOnlyScopes, disallowedScopesForRole } from '@/lib/api-scope-regist
 import { validatePasswordStrength } from '@/lib/passwords';
 import { getPushConfig } from '@/lib/notification-providers';
 import { logger } from '@/lib/logger';
+import { AppError, actionErrorMessage } from '@/lib/errors';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { getDefaultAvatar } from '@/lib/avatar';
 import { logAudit } from '@/lib/audit';
@@ -31,7 +32,6 @@ import { invalidateV2AuthCache } from '@/lib/api-v2/auth';
 import { updateNotificationPreferences as updateSharedNotificationPreferences } from '@/lib/notifications/preferences';
 import { updateNotificationRules } from '@/lib/notifications/rules';
 import { updateIncidentSubscriptions } from '@/lib/notifications/subscriptions';
-import { AppError } from '@/lib/errors';
 import { resetUserNotificationEndpoint } from '@/lib/user-notification-endpoints';
 
 const passwordChangeSchema = z.object({
@@ -124,7 +124,12 @@ export async function updateProfile(
 
     const directAvatarUrl = (formData.get('avatarUrl') as string | null)?.trim();
     const isValidDirectUrl = (url: string) => {
-      if (url.startsWith('/api/avatar') || url.startsWith('/avatars/')) return true;
+      if (url.startsWith('/') && !url.startsWith('//')) {
+        // Exact path match after normalisation, so /api/avatarX or /avatars/../x are refused.
+        const { pathname, search } = new URL(url, 'http://local.invalid');
+        if (pathname === '/api/avatar') return true;
+        return /^\/avatars\/[\w.-]+$/.test(pathname) && url === `${pathname}${search}`;
+      }
       try {
         const parsed = new URL(url);
         return parsed.protocol === 'https:' && parsed.hostname === 'api.dicebear.com';
@@ -343,10 +348,10 @@ export async function updateNotificationPreferences(
       error,
     });
     return {
-      error:
-        error instanceof Error
-          ? error.message
-          : 'Unable to update notification preferences. Please try again.',
+      error: actionErrorMessage(
+        error,
+        'Unable to update notification preferences. Please try again.'
+      ),
     };
   }
 }
@@ -581,7 +586,7 @@ export async function sendTestNotification(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Failed to send test notification.',
+      error: actionErrorMessage(error, 'Failed to send test notification.'),
     };
   }
 }
@@ -686,7 +691,7 @@ export async function updatePassword(
     revalidatePath('/settings/security');
     return { success: true };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Unable to update password.' };
+    return { error: actionErrorMessage(error, 'Unable to update password.') };
   }
 }
 
@@ -753,14 +758,15 @@ export async function createApiKey(
     revalidatePath('/settings/api-keys');
     return { success: true, token };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Unable to create API key.' };
+    return { error: actionErrorMessage(error, 'Unable to create API key.') };
   }
 }
 
-export async function revokeApiKey(formData: FormData) {
+// Returns the failure reason instead of throwing: Next.js masks thrown messages in production.
+export async function revokeApiKey(formData: FormData): Promise<{ error?: string }> {
   const keyId = formData.get('keyId') as string | null;
   if (!keyId) {
-    return;
+    return { error: 'No API key was selected.' };
   }
 
   const user = await getCurrentUser();
@@ -772,7 +778,7 @@ export async function revokeApiKey(formData: FormData) {
     !key ||
     (!capabilitiesOf(user).includes(CAPABILITIES.ADMIN_MANAGE) && key.userId !== user.id)
   ) {
-    throw new Error('API key not found or you do not have permission to revoke it.');
+    return { error: 'API key not found or you do not have permission to revoke it.' };
   }
 
   await prisma.$transaction(async tx => {
@@ -805,6 +811,7 @@ export async function revokeApiKey(formData: FormData) {
   }
 
   revalidatePath('/settings/api-keys');
+  return {};
 }
 
 export async function createServiceAccountAction(
@@ -839,12 +846,13 @@ export async function createServiceAccountAction(
       teamIds: teamIds.length > 0 ? teamIds : undefined,
       actorId: user.id,
       consoleSession: user.baseRole === 'ADMIN',
+      auditSource: 'UI',
     });
 
     revalidatePath('/settings/api-keys');
     return { success: true, token: null };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Unable to create service account.' };
+    return { error: actionErrorMessage(error, 'Unable to create service account.') };
   }
 }
 
@@ -897,12 +905,13 @@ export async function issueServiceAccountTokenAction(
       neverExpires,
       actorId: user.id,
       consoleSession: user.baseRole === 'ADMIN',
+      auditSource: 'UI',
     });
 
     revalidatePath('/settings/api-keys');
     return { success: true, token: result.token };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'Unable to issue token.' };
+    return { error: actionErrorMessage(error, 'Unable to issue token.') };
   }
 }
 
@@ -916,7 +925,7 @@ export async function revokeServiceAccountTokenAction(formData: FormData) {
     throw new Error('Only administrators can revoke service account tokens.');
   }
 
-  await revokeServiceAccountToken(serviceAccountId, tokenId, user.id);
+  await revokeServiceAccountToken(serviceAccountId, tokenId, user.id, { auditSource: 'UI' });
   revalidatePath('/settings/api-keys');
 }
 
@@ -929,6 +938,6 @@ export async function deleteServiceAccountAction(formData: FormData) {
     throw new Error('Only administrators can delete service accounts.');
   }
 
-  await deleteServiceAccount(serviceAccountId, user.id);
+  await deleteServiceAccount(serviceAccountId, user.id, { auditSource: 'UI' });
   revalidatePath('/settings/api-keys');
 }

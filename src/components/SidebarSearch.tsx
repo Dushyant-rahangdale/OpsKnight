@@ -31,6 +31,13 @@ export default function SidebarSearch() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        // Another modal owns the keyboard: do not stack the palette over it.
+        if (
+          document.querySelector(
+            '[role="dialog"]:not([data-command-palette]), [role="alertdialog"]'
+          )
+        )
+          return;
         event.preventDefault();
         setMounted(true);
         setOpen(prev => !prev);

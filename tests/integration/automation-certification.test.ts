@@ -29,6 +29,7 @@ import { countAutomationBacklog } from '../load/helpers/automation-backlog';
 import { reassignIncident } from '@/app/(app)/incidents/actions';
 vi.mock('@/lib/rbac', () => ({
   assertResponderOrAbove: vi.fn(async () => ({ id: 'operator', role: 'ADMIN' })),
+  assertCanReassignIncident: vi.fn(async () => ({ id: 'operator', role: 'ADMIN' })),
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/lib/slack', () => ({ sendSlackMessageToChannel: vi.fn() }));

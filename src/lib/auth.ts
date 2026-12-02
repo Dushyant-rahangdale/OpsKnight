@@ -124,7 +124,8 @@ async function requestHeadersForAudit() {
     const h = await headers();
     return {
       ua: h.get('user-agent') || 'Unknown',
-      ip: h.get('x-forwarded-for')?.split(',')[0].trim() || h.get('x-real-ip') || 'Unknown',
+      // The shared trust model: a client-supplied left-most X-Forwarded-For is never trusted.
+      ip: (await import('@/lib/client-ip')).getClientIp(h),
     };
   } catch {
     return { ua: 'Unknown', ip: 'Unknown' };
@@ -206,6 +207,13 @@ let authOptionsCache:
     }
   | undefined;
 let authOptionsInFlight: { key: string; promise: Promise<NextAuthOptions> } | undefined;
+
+let timingHashPromise: Promise<string> | null = null;
+/** Runs one bcrypt comparison at the production cost against a throwaway hash. */
+export async function spendPasswordCheckTime(password: string): Promise<void> {
+  timingHashPromise ??= bcrypt.hash('opsknight-timing-equalizer', 12);
+  await bcrypt.compare(password, await timingHashPromise);
+}
 
 export async function hashPassword(password: string) {
   return bcrypt.hash(password, 12);
@@ -382,7 +390,9 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
                   const { logLoginSuccess, logLoginFailed, logLoginBlocked } =
                     await import('@/lib/login-audit');
 
-                  const email = credentials?.email?.toLowerCase().trim() || '';
+                  // Capped before anything is logged: an address longer than RFC 5321 allows
+                  // (320) cannot be valid, and attacker-sized strings must not reach AuditLog.
+                  const email = (credentials?.email?.toLowerCase().trim() || '').slice(0, 320);
                   const password = credentials?.password || '';
                   const userAgentHeader = (req?.headers?.['user-agent'] as string) || '';
                   // Session trust is an explicit user choice. Form factor/user-agent
@@ -483,10 +493,14 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
                   const user = await prisma.user.findUnique({ where: { email } });
                   // Machine identities authenticate with API tokens only, never a browser session.
                   if (user && isServiceAccountIdentity(user)) {
+                    await spendPasswordCheckTime(password);
                     await logLoginFailed(email, ip, userAgent, 'USER_NOT_FOUND');
                     return null;
                   }
                   if (!user || !user.passwordHash) {
+                    // Same bcrypt cost as a real check, so latency does not reveal which
+                    // addresses have accounts.
+                    await spendPasswordCheckTime(password);
                     recordFailedAttempt(email, ip);
                     await logLoginFailed(email, ip, userAgent, 'USER_NOT_FOUND');
                     logger.debug('[Auth-Debug] User not found or no password hash', {
@@ -1427,8 +1441,7 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
               const { headers } = await import('next/headers');
               const h = await headers();
               const ua = h.get('user-agent') || 'Unknown';
-              const ip =
-                h.get('x-forwarded-for')?.split(',')[0].trim() || h.get('x-real-ip') || 'Unknown';
+              const ip = (await import('@/lib/client-ip')).getClientIp(h);
               await logLoginSuccess(targetUser.email, targetUser.id, ip, ua, 'oidc');
             } catch {
               // Non-critical audit logging failure.

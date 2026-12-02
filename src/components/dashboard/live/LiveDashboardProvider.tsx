@@ -15,11 +15,14 @@ import { useRouter } from 'next/navigation';
 import { useRealtime, useRealtimePublisher, type RealtimeIncident } from '@/hooks/useRealtime';
 import {
   DEFAULT_LIVE_QUERY,
+  LIVE_ALERT_LIMIT,
   LIVE_MAX_PINS,
   LIVE_URL_PARAMS,
   coerceLiveQuery,
+  compareNewestFirst,
   countLiveFeedChanges,
   diffLiveIncidents,
+  isActiveStatus,
   isCriticalIncident,
   canPageQuery,
   liveCursorFor,
@@ -35,6 +38,8 @@ import { reassignIncident, updateIncidentStatus } from '@/app/(app)/incidents/ac
 import { notify } from '@/lib/toast';
 
 const HIGHLIGHT_MS = 4_000;
+/** How long an optimistic change survives snapshots that do not reflect it yet (a read racing the write). */
+const OPTIMISTIC_HOLD_MS = 10_000;
 const REALTIME_DEBOUNCE_MS = 75;
 // Realtime-triggered re-reads are rate limited per viewer: during a burst of incident changes
 // each console performs at most one read per gap, scaled up when the server is slow, with a small
@@ -92,10 +97,27 @@ function useRealtimeBridge(snapshot: LiveSnapshot | null) {
     // bridge then rather than announcing an empty critical set.
     if (!Array.isArray(snapshot.alerts)) return;
     const present = new Set(snapshot.alerts.map(item => item.id));
-    const departed = [...known.current.values()]
-      .filter(item => !present.has(item.id))
-      .map(item => ({ ...item, status: 'RESOLVED' }));
-    known.current = new Map(snapshot.alerts.map(item => [item.id, item]));
+    // A full alerts list (newest first) may have pushed an older critical out while it is still
+    // active. A missing incident newer than the oldest one listed cannot have been pushed out, so
+    // it left the critical set; an older one is announced only when the snapshot shows it closed.
+    // shortcut: an older critical that closes after being pushed out stays known until the list is
+    // no longer full; a closed-ID signal from the server would clear it at once.
+    const full = snapshot.alerts.length >= LIVE_ALERT_LIMIT;
+    const oldestListed = snapshot.alerts[snapshot.alerts.length - 1];
+    const missing = [...known.current.values()].filter(item => !present.has(item.id));
+    const confirmedGone = (item: LiveIncident) => {
+      if (!full || !oldestListed) return true;
+      if (compareNewestFirst(item, oldestListed) < 0) return true;
+      const seen = snapshot.incidents.find(row => row.id === item.id);
+      return Boolean(seen && !isActiveStatus(seen.status));
+    };
+    const departed = missing.filter(confirmedGone).map(item => ({ ...item, status: 'RESOLVED' }));
+    known.current = new Map(
+      [...snapshot.alerts, ...missing.filter(item => !confirmedGone(item))].map(item => [
+        item.id,
+        item,
+      ])
+    );
     publish({
       recentIncidents: [...snapshot.alerts, ...departed] as unknown as RealtimeIncident[],
       activeIncidentCount: snapshot.summary.visibleActive ?? null,
@@ -315,6 +337,7 @@ export function LiveDashboardProvider({
   const [loading, setLoading] = useState(initialSnapshot === null);
   const [highlightUntil, setHighlightUntil] = useState<ReadonlyMap<string, number>>(new Map());
   const [optimistic, setOptimistic] = useState<ReadonlyMap<string, OptimisticPatch>>(new Map());
+  const optimisticAt = useRef(new Map<string, number>());
   // Server and client must render identical relative times: start from the snapshot clock and
   // switch to the live clock after mount.
   const [now, setNow] = useState(() => (initialSnapshot ? Date.parse(initialSnapshot.asOf) : 0));
@@ -434,7 +457,23 @@ export function LiveDashboardProvider({
       }
       displayedRef.current = next;
       setDisplayed(next);
-      setOptimistic(new Map());
+      // Keep a recent patch the snapshot does not show yet, so a read that raced the write
+      // cannot flip the row back (ACK -> OPEN -> ACK). Reflected or stale patches are dropped.
+      setOptimistic(current => {
+        if (current.size === 0) return current;
+        const rows = new Map(next.incidents.map(row => [row.id, row]));
+        const kept = new Map<string, OptimisticPatch>();
+        for (const [id, patch] of current) {
+          const row = rows.get(id);
+          const reflected =
+            row !== undefined &&
+            (!patch.status || row.status === patch.status) &&
+            (!patch.assignee || row.assignee?.id === patch.assignee.id);
+          const fresh = Date.now() - (optimisticAt.current.get(id) ?? 0) < OPTIMISTIC_HOLD_MS;
+          if (!reflected && fresh) kept.set(id, patch);
+        }
+        return kept;
+      });
     },
     [notifyNewCritical]
   );
@@ -786,6 +825,7 @@ export function LiveDashboardProvider({
   }, [applyDisplayed, scheduleReconcile]);
 
   const applyOptimistic = useCallback((id: string, patch: OptimisticPatch) => {
+    optimisticAt.current.set(id, Date.now());
     setOptimistic(current => new Map(current).set(id, { ...current.get(id), ...patch }));
     setCachedIncident(prev => {
       if (!prev || prev.id !== id) return prev;

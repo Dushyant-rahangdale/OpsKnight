@@ -491,11 +491,8 @@ export function AutomationRules({
 
       if (!searchInputRef.current) return;
 
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        searchInputRef.current.focus();
-        searchInputRef.current.select();
-      } else if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      // ⌘K belongs to the global command palette; '/' focuses this page's rule search.
+      if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey) {
         event.preventDefault();
         searchInputRef.current.focus();
         searchInputRef.current.select();
@@ -684,14 +681,14 @@ export function AutomationRules({
           <Input
             ref={searchInputRef}
             aria-label="Search rules"
-            placeholder="Search rules… (⌘K)"
+            placeholder="Search rules… (/)"
             value={ruleSearch}
             onChange={event => setRuleSearch(event.target.value)}
             className="search-input h-8 pl-8! pr-9! text-xs bg-background"
           />
           {!ruleSearch ? (
             <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-border/80 bg-muted px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground hidden sm:inline-block">
-              ⌘K
+              /
             </kbd>
           ) : (
             <button

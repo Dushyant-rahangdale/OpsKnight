@@ -309,15 +309,19 @@ export default function PostmortemDetailView({
 
               <p className="text-sm text-muted-foreground">
                 Postmortem for{' '}
-                <Link
-                  href={effectivePublicView ? '#' : `/incidents/${postmortem.incident.id}`}
-                  className={cn(
-                    'text-primary font-semibold',
-                    effectivePublicView ? 'cursor-default text-muted-foreground' : 'hover:underline'
-                  )}
-                >
-                  {postmortem.incident.title}
-                </Link>
+                {/* Public readers have no incident page to open, so the title is plain text there. */}
+                {effectivePublicView ? (
+                  <span className="font-semibold text-muted-foreground">
+                    {postmortem.incident.title}
+                  </span>
+                ) : (
+                  <Link
+                    href={`/incidents/${postmortem.incident.id}`}
+                    className="text-primary font-semibold hover:underline"
+                  >
+                    {postmortem.incident.title}
+                  </Link>
+                )}
               </p>
               <IncidentJiraContext issues={inheritedJiraIssues} className="mt-2" />
             </div>

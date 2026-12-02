@@ -18,7 +18,8 @@ import AppErrorBoundary from './error-boundary';
 import SkipLinks from '@/components/SkipLinks';
 import LegalSourceNotice from '@/components/LegalSourceNotice';
 import { TimezoneProvider } from '@/contexts/TimezoneContext';
-import { SidebarProvider } from '@/contexts/SidebarContext';
+import { SIDEBAR_COLLAPSED_COOKIE, SidebarProvider } from '@/contexts/SidebarContext';
+import { cookies } from 'next/headers';
 import { UserAvatarProvider } from '@/contexts/UserAvatarContext';
 import { logger } from '@/lib/logger';
 import SessionTimeoutWarning from '@/components/auth/SessionTimeoutWarning';
@@ -52,7 +53,20 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const requestContext = await getRequestActorContext();
+  // A transient database failure here must show DatabaseOffline, not replace the document.
+  let requestContext: Awaited<ReturnType<typeof getRequestActorContext>>;
+  try {
+    requestContext = await getRequestActorContext();
+  } catch (error) {
+    if (isNextRedirectError(error)) throw error;
+    logger.error('[App Layout] Failed to resolve the request actor', {
+      component: 'layout',
+      error,
+    });
+    return (
+      <DatabaseOffline errorMessage={error instanceof Error ? error.message : String(error)} />
+    );
+  }
 
   if (!requestContext) {
     logger.warn('[App Layout] No authenticated actor context', { component: 'layout' });
@@ -110,7 +124,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const userGender = activeShell.user.gender;
   const userId = activeShell.user.id;
   const userTimeZone = activeShell.user.timeZone || 'UTC';
-  const [access, statusBar] = await Promise.all([getAccessSnapshot(), statusBarPromise]);
+  // Without the snapshot the shell falls back to the session role; statusBarPromise never rejects.
+  const [access, statusBar] = await Promise.all([getAccessSnapshot(), statusBarPromise]).catch(
+    async error => {
+      if (isNextRedirectError(error)) throw error;
+      logger.error('[App Layout] Failed to load the access snapshot', {
+        component: 'layout',
+        error,
+      });
+      return [null, await statusBarPromise] as const;
+    }
+  );
+  const sidebarCookie = (await cookies()).get(SIDEBAR_COLLAPSED_COOKIE)?.value;
   const canCreate = access
     ? access.capabilities.includes(CAPABILITIES.OPERATIONS_MANAGE)
     : isAppRole(userRole) && hasCapability(userRole, CAPABILITIES.OPERATIONS_MANAGE);
@@ -127,7 +152,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               currentUserGender={userGender}
               currentUserName={userName}
             >
-              <SidebarProvider>
+              <SidebarProvider
+                initialCollapsed={sidebarCookie === undefined ? undefined : sidebarCookie === '1'}
+              >
                 <IncidentCreationModalProvider>
                   <RouteAwareRealtimeProvider>
                     <IncidentAlertProvider>
@@ -147,6 +174,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                                 criticalCount={activeShell.incidentCounts.high}
                                 mediumCount={activeShell.incidentCounts.medium}
                                 lowCount={activeShell.incidentCounts.low}
+                                scoped={activeShell.accessContext.mode === 'SCOPED'}
                                 countsUnavailable={
                                   activeShell.incidentCountsUnavailable === true &&
                                   activeShell.accessContextUnavailable !== true
@@ -157,7 +185,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                               <TopbarBreadcrumbs />
                             </div>
                           </div>
-                          <div className="mx-auto hidden max-w-md flex-1 items-center justify-center px-2 md:flex">
+                          {/* 769px, not md (768px): the shell CSS and SidebarContext treat 768px as drawer mode. */}
+                          <div className="mx-auto hidden max-w-md flex-1 items-center justify-center px-2 min-[769px]:flex">
                             <SidebarSearch />
                           </div>
                           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
@@ -186,7 +215,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                             userAvatar={userAvatar}
                             userGender={userGender}
                             userId={userId}
-                            initialActiveCount={activeShell.incidentCounts.active}
+                            initialActiveCount={
+                              activeShell.incidentCountsUnavailable
+                                ? undefined
+                                : activeShell.incidentCounts.active
+                            }
                             initialStatusPages={activeShell.statusPages}
                             initialIsStatusPageAdmin={activeShell.isStatusPageAdmin}
                           />

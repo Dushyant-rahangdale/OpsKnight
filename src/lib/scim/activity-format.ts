@@ -46,11 +46,16 @@ function impactSentence(details: Details): { sentence: string; attention: boolea
   if (!impact || typeof impact !== 'object') return null;
   const value = impact as Record<string, unknown>;
   const shifts = Number(value.futureShifts ?? 0);
+  const layers = Number(value.rotationLayers ?? 0);
   const rules = Number(value.directEscalationRules ?? 0);
   const uncovered = Number(value.teamsWithoutActiveResponders ?? 0);
   const teams = Number(value.teamCount ?? 0);
   const parts: string[] = [];
   if (shifts) parts.push(`${plural(shifts, 'upcoming on-call shift')} need a new owner`);
+  if (layers)
+    parts.push(
+      `${plural(layers, 'rotation layer')} ${layers === 1 ? 'skips' : 'skip'} them from now on`
+    );
   if (rules)
     parts.push(
       `${plural(rules, 'escalation rule')} ${rules === 1 ? 'pages' : 'page'} them directly`

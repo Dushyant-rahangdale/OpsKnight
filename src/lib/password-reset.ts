@@ -246,17 +246,39 @@ export async function initiatePasswordReset(
       return { success: true, message: GENERIC_RESET_MESSAGE };
     }
 
+    const { getEmailConfig, getSMSConfig } = await import('./notification-providers');
+    const emailConfig = await getEmailConfig();
+    const smsConfig =
+      !emailConfig?.enabled && user.phoneNumber && user.smsNotificationsEnabled
+        ? await getSMSConfig()
+        : null;
+    if (!emailConfig?.enabled && !smsConfig?.enabled) {
+      // No channel can carry the link: issue nothing, and record why so an admin can tell.
+      // The caller still gets the generic answer, so this does not reveal the account.
+      logger.warn('password.reset.no_delivery_channel', {
+        component: 'password-reset',
+        userId: user.id,
+      });
+      await auditRecoveryEvent({
+        action: 'auth.password_reset.requested',
+        userId: user.id,
+        email: normalizedEmail,
+        ip: ipAddress,
+        outcome: 'no_delivery_channel',
+      });
+      await simulateWork(startTime);
+      return { success: true, message: GENERIC_RESET_MESSAGE };
+    }
+
     const { token, tokenHash, expiresAt } = await issuePasswordResetToken({
       userId: user.id,
       email: user.email,
     });
 
-    const { getEmailConfig, getSMSConfig } = await import('./notification-providers');
     const { getAppUrl } = await import('@/lib/app-url');
     const { enqueueCentralNotification } = await import('@/lib/notification-control-plane');
     const appUrl = (await getAppUrl()).replace(/\/$/, '');
     const resetLink = `${appUrl}/reset-password#token=${encodeURIComponent(token)}`;
-    const emailConfig = await getEmailConfig();
 
     if (emailConfig?.enabled) {
       const { getPasswordResetEmailTemplate } = await import('@/lib/password-reset-email-template');
@@ -290,33 +312,30 @@ export async function initiatePasswordReset(
         },
         { dispatchImmediately: false }
       );
-    } else if (user.phoneNumber && user.smsNotificationsEnabled) {
-      const smsConfig = await getSMSConfig();
-      if (smsConfig?.enabled) {
-        await enqueueCentralNotification(
-          {
-            category: 'SECURITY',
-            channel: 'SMS',
-            recipientType: 'USER',
-            recipientId: user.id,
-            recipientAddress: user.phoneNumber,
-            userId: user.id,
-            templateKey: 'password-reset-sms',
-            sourceType: 'USER',
-            sourceId: user.id,
-            eventKey: tokenHash,
-            displayMessage: 'Password reset instructions',
-            expiresAt,
-            priority: 0,
-            payload: {
-              kind: 'SMS',
-              to: user.phoneNumber,
-              message: `Reset your OpsKnight password: ${resetLink}`,
-            },
+    } else if (user.phoneNumber && smsConfig?.enabled) {
+      await enqueueCentralNotification(
+        {
+          category: 'SECURITY',
+          channel: 'SMS',
+          recipientType: 'USER',
+          recipientId: user.id,
+          recipientAddress: user.phoneNumber,
+          userId: user.id,
+          templateKey: 'password-reset-sms',
+          sourceType: 'USER',
+          sourceId: user.id,
+          eventKey: tokenHash,
+          displayMessage: 'Password reset instructions',
+          expiresAt,
+          priority: 0,
+          payload: {
+            kind: 'SMS',
+            to: user.phoneNumber,
+            message: `Reset your OpsKnight password: ${resetLink}`,
           },
-          { dispatchImmediately: false }
-        );
-      }
+        },
+        { dispatchImmediately: false }
+      );
     }
 
     await auditRecoveryEvent({

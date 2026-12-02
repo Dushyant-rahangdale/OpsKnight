@@ -235,6 +235,18 @@ suite('independent password emergency identities against PostgreSQL', () => {
       passwordEmergencyLogin(first.id, first.password!, 'fixture-network')
     ).rejects.toThrow('Emergency sign-in failed');
   });
+
+  it('reports a rate-limit store outage as retryable, not as a failed sign-in', async () => {
+    const before = await prisma.emergencyAccessEvent.count();
+    vi.mocked(consumeAuthRateLimit).mockResolvedValueOnce({
+      allowed: false,
+      unavailable: true,
+    } as never);
+    await expect(
+      passwordEmergencyLogin(first.id, first.password!, 'fixture-network')
+    ).rejects.toMatchObject({ code: 'DATABASE_UNAVAILABLE' });
+    expect(await prisma.emergencyAccessEvent.count()).toBe(before);
+  });
   it('guards readiness, revokes sessions on compromise rotation and resets drill readiness', async () => {
     const login = await passwordEmergencyLogin(first.id, first.password!, 'fixture-network');
     const account = await prisma.emergencyAccount.findUniqueOrThrow({ where: { id: first.id } });
@@ -333,6 +345,15 @@ suite('independent password emergency identities against PostgreSQL', () => {
     expect(
       (await prisma.emergencyAccount.findUniqueOrThrow({ where: { id: second.id } })).status
     ).toBe('DISABLED');
+    // Disabling again changes nothing and alerts nobody; an unknown identity says so.
+    const disabledEvents = () =>
+      prisma.emergencyAccessEvent.count({
+        where: { emergencyAccountId: second.id, eventType: 'auth.emergency.disabled' },
+      });
+    const before = await disabledEvents();
+    await disableEmergencyAccount(actor, second.id);
+    expect(await disabledEvents()).toBe(before);
+    await expect(disableEmergencyAccount(actor, 'no-such-identity')).rejects.toThrow('not found');
   });
   it('rejects a password verified before concurrent rotation or disablement commits', async () => {
     for (const disable of [false, true]) {

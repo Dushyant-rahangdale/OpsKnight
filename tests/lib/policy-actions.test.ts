@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import {
   lockResponderPolicy,
@@ -12,6 +13,7 @@ import {
   deletePolicyStep,
   movePolicyStep,
   reorderPolicySteps,
+  updatePolicy,
   updatePolicyStep,
 } from '@/app/(app)/policies/actions';
 import { ESCALATION_STEP_CHANNELS_SUBMITTED } from '@/lib/escalation/policy-validation';
@@ -29,6 +31,12 @@ vi.mock('@/lib/rbac', () => ({
 vi.mock('@/lib/audit', () => ({
   logAudit: vi.fn().mockResolvedValue(undefined),
   getDefaultActorId: vi.fn().mockResolvedValue('actor-1'),
+}));
+
+vi.mock('next/navigation', () => ({
+  redirect: vi.fn((url: string) => {
+    throw new Error(`NEXT_REDIRECT ${url}`);
+  }),
 }));
 
 vi.mock('next/cache', () => ({
@@ -182,6 +190,15 @@ describe('Policy Step Actions', () => {
         { where: { id: 'step-a' }, data: { stepOrder: 2, delayMinutes: 20 } },
       ]);
     });
+
+    it('rejects an invalid delay with a clear message and writes nothing', async () => {
+      const result = await reorderPolicySteps('pol-1', [
+        { id: 'step-a', delayMinutes: -5 },
+        { id: 'step-b', delayMinutes: 10 },
+      ]);
+      expect(result?.error).toMatch(/whole number of minutes/);
+      expect(prismaMock.escalationRule.update).not.toHaveBeenCalled();
+    });
   });
 
   describe('in-flight escalations', () => {
@@ -294,6 +311,60 @@ describe('Policy Step Actions', () => {
     });
   });
 
+  describe('updatePolicy description', () => {
+    it('clears the description when the field is emptied', async () => {
+      const db = prisma as unknown as {
+        escalationPolicy: {
+          findFirst: ReturnType<typeof vi.fn>;
+          findUnique: ReturnType<typeof vi.fn>;
+          update: ReturnType<typeof vi.fn>;
+        };
+      };
+      db.escalationPolicy.findFirst.mockResolvedValue(null);
+      db.escalationPolicy.findUnique.mockResolvedValue({
+        name: 'Payments',
+        description: 'Primary',
+        repeatCount: 0,
+      });
+      const form = new FormData();
+      form.append('name', 'Payments');
+      form.append('description', '   ');
+      // A successful save redirects back to the policy settings.
+      await expect(updatePolicy('pol-1', form)).rejects.toThrow('NEXT_REDIRECT');
+      expect(db.escalationPolicy.update).toHaveBeenCalledWith({
+        where: { id: 'pol-1' },
+        data: { description: null },
+      });
+    });
+
+    it('reports a name taken by a concurrent save as a duplicate, not a raw database error', async () => {
+      const db = prisma as unknown as {
+        escalationPolicy: {
+          findFirst: ReturnType<typeof vi.fn>;
+          findUnique: ReturnType<typeof vi.fn>;
+          update: ReturnType<typeof vi.fn>;
+        };
+      };
+      db.escalationPolicy.findFirst.mockResolvedValue(null);
+      db.escalationPolicy.findUnique.mockResolvedValue({
+        name: 'Old name',
+        description: null,
+        repeatCount: 0,
+      });
+      db.escalationPolicy.update.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+          code: 'P2002',
+          clientVersion: 'test',
+        })
+      );
+      const form = new FormData();
+      form.append('name', 'Payments');
+      await expect(updatePolicy('pol-1', form)).rejects.toThrow(
+        'NEXT_REDIRECT /policies/pol-1?tab=settings&error=duplicate-policy'
+      );
+    });
+  });
+
   describe('updatePolicyStep channel preservation', () => {
     const storedStep = {
       id: 'step-1',
@@ -324,6 +395,29 @@ describe('Policy Step Actions', () => {
 
     beforeEach(() => {
       prismaMock.escalationRule.findUnique.mockResolvedValue(storedStep);
+    });
+
+    it('keeps the stored delay and lead-only setting when a partial edit omits them', async () => {
+      prismaMock.escalationRule.findUnique.mockResolvedValue({
+        ...storedStep,
+        targetType: 'TEAM',
+        targetUserId: null,
+        targetTeamId: 'team-1',
+        notifyOnlyTeamLead: true,
+      });
+      await updatePolicyStep('step-1', editForm({ targetTeamId: 'team-2' }));
+      expect(writtenData()).toMatchObject({
+        targetTeamId: 'team-2',
+        delayMinutes: 5,
+        notifyOnlyTeamLead: true,
+      });
+    });
+
+    it('returns an error instead of throwing when the step was deleted elsewhere', async () => {
+      prismaMock.escalationRule.findUnique.mockResolvedValue(null);
+      const result = await updatePolicyStep('step-1', editForm({ delayMinutes: '15' }));
+      expect(result?.error).toMatch(/no longer exists/);
+      expect(prismaMock.escalationRule.update).not.toHaveBeenCalled();
     });
 
     it('keeps configured channels when only the delay is edited', async () => {

@@ -94,7 +94,6 @@ export default function CustomFieldInput({ field, value, onChange, error }: Cust
                                 type="checkbox"
                                 checked={shown === 'true'}
                                 onChange={(e) => onChange(e.target.checked ? 'true' : 'false')}
-                                required={field.required}
                             />
                             {field.name}
                             {field.required && <span style={{ color: 'var(--color-error)' }}>*</span>}

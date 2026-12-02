@@ -102,6 +102,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
 // PUT: Update dashboard
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  let expectedUpdatedAt: Date | undefined;
   try {
     const { id } = await params;
     const session = await getServerSession(await getAuthOptions());
@@ -130,6 +131,13 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.json({ error: 'Dashboard not found' }, { status: 404 });
     }
 
+    // Optional optimistic concurrency: If-Match carries the updatedAt the client last saw.
+    const ifMatch = request.headers.get('if-match');
+    expectedUpdatedAt = ifMatch ? new Date(ifMatch.replace(/^(W\/)?"|"$/g, '')) : undefined;
+    if (expectedUpdatedAt && Number.isNaN(expectedUpdatedAt.getTime())) {
+      return NextResponse.json({ error: 'Invalid If-Match header' }, { status: 400 });
+    }
+
     if (existing.userId !== user.id) {
       return NextResponse.json(
         { error: 'Access denied. You can only edit your own dashboards.' },
@@ -137,7 +145,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       );
     }
 
-    const body = await request.json();
+    const body: unknown = await request.json().catch(() => undefined);
     const parseResult = UpdateDashboardSchema.safeParse(body);
     if (!parseResult.success) {
       return NextResponse.json(
@@ -182,9 +190,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         await tx.dashboardWidget.deleteMany({ where: { dashboardId: id } });
       }
 
-      // Update dashboard
+      // Update dashboard; with If-Match, a newer saved version makes this throw P2025 and roll back.
       return tx.dashboard.update({
-        where: { id },
+        where: { id, ...(expectedUpdatedAt && { updatedAt: expectedUpdatedAt }) },
         data: {
           ...(name !== undefined && { name }),
           ...(description !== undefined && { description }),
@@ -218,6 +226,16 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     return NextResponse.json({ success: true, dashboard });
   } catch (error) {
+    if (
+      expectedUpdatedAt &&
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2025'
+    ) {
+      return NextResponse.json(
+        { error: 'This dashboard was changed elsewhere. Reload to see the latest version.' },
+        { status: 412 }
+      );
+    }
     logger.error('api.dashboard.put.error', {
       error: error instanceof Error ? error.message : String(error),
     });

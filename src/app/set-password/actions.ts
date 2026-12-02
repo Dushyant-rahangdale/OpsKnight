@@ -86,6 +86,14 @@ export async function setPassword(
   const headerStore = await headers();
   const ip = getClientIp(headerStore);
 
+  // Typing mistakes are caught before the activation budget is spent: these checks say nothing
+  // about the invitation, so five typos must not lock it for an hour.
+  if (!secretTextEqual(password, confirmPassword)) {
+    return { error: 'Passwords do not match.' };
+  }
+  const basicPasswordError = validatePasswordStrength(password);
+  if (basicPasswordError) return { error: basicPasswordError };
+
   try {
     await checkRateLimit(tokenHash, ip, 'INVITE_ACTIVATION');
   } catch (error) {
@@ -160,10 +168,7 @@ export async function setPassword(
     return { error: 'Invalid or expired invitation. Request a new invite and try again.' };
   }
 
-  if (!secretTextEqual(password, confirmPassword)) {
-    return { error: 'Passwords do not match.' };
-  }
-
+  // The account-specific rules (no name or email in the password) need the invited user.
   const passwordError = validatePasswordStrength(password, {
     email: user.email,
     displayName: user.name,
@@ -216,6 +221,18 @@ export async function setPassword(
         },
         data: { revokedAt: now },
       });
+      // Commits with the activation, so an activated account always has its audit row.
+      await logAudit(
+        {
+          action: 'user.active',
+          entityType: 'USER',
+          entityId: user.id,
+          actorId: user.id,
+          source: 'AUTH',
+          details: { method: 'invite' },
+        },
+        tx
+      );
     });
   } catch (error) {
     if (
@@ -235,23 +252,6 @@ export async function setPassword(
   }
 
   invalidateSessionSecurityProjection(user.id);
-
-  try {
-    await logAudit({
-      action: 'user.active',
-      entityType: 'USER',
-      entityId: user.id,
-      actorId: user.id,
-      source: 'AUTH',
-      details: { method: 'invite' },
-    });
-  } catch (error) {
-    logger.warn('auth.invite.activation_audit_failed', {
-      component: 'set-password',
-      userId: user.id,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
 
   return { success: true, email: user.email };
 }

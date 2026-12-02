@@ -25,6 +25,7 @@ import {
   hasStatusPageAccess,
   isRequestToAppHost,
 } from '@/lib/status-pages/status-auth';
+import { statusRequestHost } from '@/lib/request-host';
 
 /**
  * Get Status Page Historical Data
@@ -91,7 +92,7 @@ export async function getStatusHistoryResponse(req: NextRequest, slug?: string) 
         return jsonError('Access restricted', 403);
       const cookieHeader = req.headers.get('cookie');
       const statusToken = extractStatusSessionToken(cookieHeader);
-      const host = req.headers.get('x-forwarded-host') || req.headers.get('host');
+      const host = statusRequestHost(req.headers);
       const appUrl = await getAppUrl();
       const isAppHost = isRequestToAppHost(host, appUrl);
 

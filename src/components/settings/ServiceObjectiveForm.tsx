@@ -1,6 +1,14 @@
 'use client';
 
-import { useActionState, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import { Archive } from 'lucide-react';
 import { notify } from '@/lib/toast';
 import { cn } from '@/lib/utils';
@@ -133,7 +141,13 @@ export function ServiceObjectiveForm({
   const definitionForm = (
     <form
       ref={formRef}
-      action={action}
+      // Not `action={action}`: React 19 resets uncontrolled fields after a form action, which
+      // would wipe what the admin typed when the server returns a validation error.
+      onSubmit={event => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        startTransition(() => action(data));
+      }}
       onInvalidCapture={onInvalid}
       onInputCapture={clearError}
       className={archive ? 'inline-flex flex-col items-end gap-1' : 'space-y-4'}

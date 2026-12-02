@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod/v3';
-import { assertAdminOrResponder, assertCanModifyService } from '@/lib/rbac';
+import { assertAdmin, assertCanModifyService } from '@/lib/rbac';
 import { logger } from '@/lib/logger';
 import { retryFetch } from '@/lib/retry';
 import { getSlackBotToken } from '@/lib/slack';
@@ -57,6 +57,8 @@ export async function POST(request: NextRequest) {
         where: { id: destinationId },
       });
       if (!dest) {
+        // Only an admin (who could test any channel anyway) learns that the id does not exist.
+        await assertAdmin();
         return jsonError(
           new AppError({ code: 'RESOURCE_NOT_FOUND', userMessage: 'Slack destination not found.' })
         );
@@ -74,9 +76,8 @@ export async function POST(request: NextRequest) {
       channelName = (channelName || dest.channelName) ?? undefined;
     }
 
-    const user = serviceId
-      ? await assertCanModifyService(serviceId)
-      : await assertAdminOrResponder();
+    // A free-form channel is the admin Slack settings page: posting anywhere as the bot is admin-only.
+    const user = serviceId ? await assertCanModifyService(serviceId) : await assertAdmin();
 
     if (!channelId) {
       return jsonError(

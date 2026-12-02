@@ -1,18 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  getServerSession: vi.fn(),
-  userFindUnique: vi.fn(),
+  getCurrentUser: vi.fn(),
   userUpdate: vi.fn(),
 }));
 
-vi.mock('next-auth', () => ({ getServerSession: mocks.getServerSession }));
-vi.mock('@/lib/auth', () => ({ getAuthOptions: vi.fn().mockResolvedValue({}) }));
+vi.mock('@/lib/rbac', () => ({ getCurrentUser: mocks.getCurrentUser }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/lib/prisma', () => ({
-  default: { user: { findUnique: mocks.userFindUnique, update: mocks.userUpdate } },
+  default: { user: { update: mocks.userUpdate } },
 }));
 
+import { AppError } from '@/lib/errors';
 import { updateQuietHoursPreferences } from '@/app/(app)/settings/quiet-hours-actions';
 
 function form(start: string | null, end: string | null) {
@@ -26,8 +25,7 @@ function form(start: string | null, end: string | null) {
 describe('updateQuietHoursPreferences', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getServerSession.mockResolvedValue({ user: { email: 'a@example.com' } });
-    mocks.userFindUnique.mockResolvedValue({ id: 'user-1' });
+    mocks.getCurrentUser.mockResolvedValue({ id: 'user-1' });
   });
 
   it.each([
@@ -54,5 +52,27 @@ describe('updateQuietHoursPreferences', () => {
         }),
       })
     );
+  });
+
+  it('refuses a signed-out or disabled account through the shared current-user check', async () => {
+    mocks.getCurrentUser.mockRejectedValue(
+      new AppError({ code: 'AUTHENTICATION_REQUIRED', userMessage: 'Unauthorized' })
+    );
+
+    expect(await updateQuietHoursPreferences({}, form('22:00', '07:00'))).toEqual({
+      error: 'Unauthorized',
+    });
+    expect(mocks.userUpdate).not.toHaveBeenCalled();
+  });
+
+  it('keeps database error text out of the response', async () => {
+    class PrismaClientKnownRequestError extends Error {}
+    mocks.userUpdate.mockRejectedValue(
+      new PrismaClientKnownRequestError('Invalid `prisma.user.update()`')
+    );
+
+    expect(await updateQuietHoursPreferences({}, form('22:00', '07:00'))).toEqual({
+      error: 'Unable to update quiet-hours preferences.',
+    });
   });
 });

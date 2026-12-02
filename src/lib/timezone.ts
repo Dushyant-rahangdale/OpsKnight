@@ -59,6 +59,16 @@ export function getBrowserTimeZone(): string {
   return 'UTC';
 }
 
+/** Replaces the escalation "[[scheduledAt=ISO]]" message token with a readable time in `timeZone`. */
+export function formatScheduledAtTokens(message: string, timeZone: string): string {
+  return message.replace(/\[\[scheduledAt=([^\]]+)\]\]/g, (_match, raw: string) => {
+    const scheduledAt = new Date(raw);
+    return Number.isNaN(scheduledAt.getTime())
+      ? raw
+      : formatDateTime(scheduledAt, timeZone, { format: 'datetime' });
+  });
+}
+
 /**
  * Format date/time in specified timezone
  * SSR-safe: Returns consistent format for server and client

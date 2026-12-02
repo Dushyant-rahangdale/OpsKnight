@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { InlineNotice } from '@/components/ui/InlineNotice';
 import { Plus, Webhook, Loader2 } from 'lucide-react';
-import { createWebhookIntegration } from '@/app/(app)/services/[id]/webhooks/actions';
+import { createWebhookIntegrationInline } from '@/app/(app)/services/[id]/webhooks/actions';
 import { notify } from '@/lib/toast';
 import { NativeSelect } from '@/components/automation/authoring/primitives';
 
@@ -31,6 +31,11 @@ const WEBHOOK_TYPES = [
   { value: 'TELEGRAM', label: 'Telegram bot' },
 ];
 
+const DUPLICATE_NAME_ERROR =
+  'A webhook integration with this name already exists. Choose a unique name.';
+const INVALID_URL_ERROR =
+  'The webhook URL must use HTTPS (unless an admin allows http in System Settings) and must not point to a private or internal network address.';
+
 export default function AddWebhookDialog({ serviceId }: AddWebhookDialogProps) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,22 +48,14 @@ export default function AddWebhookDialog({ serviceId }: AddWebhookDialogProps) {
 
     startTransition(async () => {
       try {
-        await createWebhookIntegration(serviceId, formData);
+        const { error: formError } = await createWebhookIntegrationInline(serviceId, formData);
+        if (formError) {
+          setError(formError === 'duplicate-webhook' ? DUPLICATE_NAME_ERROR : INVALID_URL_ERROR);
+          return;
+        }
         notify.success('Webhook integration added successfully');
         setOpen(false);
       } catch (err: unknown) {
-        // In Next.js server actions, redirect() throws an error with digest NEXT_REDIRECT
-        // If it's a redirect, let it pass through
-        if (
-          err &&
-          typeof err === 'object' &&
-          'digest' in err &&
-          typeof (err as { digest: string }).digest === 'string' &&
-          (err as { digest: string }).digest.startsWith('NEXT_REDIRECT')
-        ) {
-          setOpen(false);
-          return;
-        }
         setError(err instanceof Error ? err.message : 'Failed to create webhook integration');
       }
     });

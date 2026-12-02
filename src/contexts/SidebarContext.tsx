@@ -15,13 +15,26 @@ type SidebarContextType = {
 
 const SidebarContext = createContext<SidebarContextType | undefined>(undefined);
 
-export function SidebarProvider({ children }: { children: React.ReactNode }) {
-  // Initialize desktop collapsed state from localStorage (lazy initialization)
+export const SIDEBAR_COLLAPSED_COOKIE = 'sidebarCollapsed';
+
+/**
+ * `initialCollapsed` comes from the cookie on the server, so the first render already matches the
+ * saved preference: no expanded-to-collapsed flash and no hydration mismatch.
+ */
+export function SidebarProvider({
+  children,
+  initialCollapsed,
+}: {
+  children: React.ReactNode;
+  initialCollapsed?: boolean;
+}) {
+  // Without the cookie (first visit since it was added), fall back to the older localStorage
+  // value once; the cookie written below makes every later load match the server.
   const [isCollapsed, setIsCollapsed] = useState(() => {
+    if (initialCollapsed !== undefined) return initialCollapsed;
     if (typeof window === 'undefined') return false;
     try {
-      const saved = localStorage.getItem('sidebarCollapsed');
-      return saved === '1';
+      return localStorage.getItem(SIDEBAR_COLLAPSED_COOKIE) === '1';
     } catch {
       return false;
     }
@@ -46,14 +59,16 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
     return () => mq.removeEventListener('change', updateMobileState);
   }, []);
 
-  // Persist desktop collapse preference to localStorage
+  // Persist desktop collapse preference to localStorage and the cookie the server reads
   useEffect(() => {
     if (isMobile) return;
+    const value = isCollapsed ? '1' : '0';
     try {
-      localStorage.setItem('sidebarCollapsed', isCollapsed ? '1' : '0');
+      localStorage.setItem(SIDEBAR_COLLAPSED_COOKIE, value);
     } catch {
       // Ignore write errors
     }
+    document.cookie = `${SIDEBAR_COLLAPSED_COOKIE}=${value}; path=/; max-age=31536000; samesite=lax`;
   }, [isCollapsed, isMobile]);
 
   const toggleSidebar = useCallback(() => {

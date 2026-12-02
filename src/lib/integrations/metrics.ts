@@ -100,8 +100,10 @@ export function recordWebhookReceived(
     typeMetrics = createEmptyMetrics();
     metricsState.byType.set(integrationType, typeMetrics);
   }
+  // An unknown id is caller-supplied: giving it a bucket would let made-up ids evict real integrations.
+  const knownIntegration = errorCode !== 'NOT_FOUND' && errorCode !== 'INTEGRATION_NOT_FOUND';
   let integrationMetrics = metricsState.byIntegration.get(integrationId);
-  if (!integrationMetrics) {
+  if (!integrationMetrics && knownIntegration) {
     evictOldest(metricsState.byIntegration, MAX_INTEGRATION_METRICS);
     integrationMetrics = createEmptyMetrics();
     metricsState.byIntegration.set(integrationId, integrationMetrics);
@@ -111,6 +113,7 @@ export function recordWebhookReceived(
 
   // Update all metric objects
   for (const metrics of [typeMetrics, integrationMetrics, globalMetrics]) {
+    if (!metrics) continue;
     metrics.totalReceived += 1;
     metrics.lastReceived = now;
     updateAverageLatency(metrics, latencyMs); // Latency is passed in from route handler (which should use performance.now())

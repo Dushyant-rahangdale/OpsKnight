@@ -37,6 +37,19 @@ describe('API activity query', () => {
   it('drops unknown resource types instead of failing the query', () => {
     const where = buildApiActivityWhere({ entityType: 'NOT_A_TYPE' }) as { AND: unknown[] };
     expect(where.AND).toHaveLength(1);
+    for (const prototypeKey of ['constructor', 'toString', '__proto__']) {
+      const inherited = buildApiActivityWhere({ entityType: prototypeKey }) as { AND: unknown[] };
+      expect(inherited.AND).toHaveLength(1);
+    }
+  });
+
+  it("reads from and to as calendar days in the viewer's time zone", () => {
+    const filters = parseApiActivityFilters(
+      { from: '2026-11-18', to: '2026-11-18' },
+      'Asia/Kolkata'
+    );
+    expect(filters.from?.toISOString()).toBe('2026-11-17T18:30:00.000Z');
+    expect(filters.to?.toISOString()).toBe('2026-11-18T18:29:59.999Z');
   });
 
   it('round-trips a keyset cursor and applies it as (createdAt, id) < cursor', () => {

@@ -18882,7 +18882,7 @@
       },
       "delete": {
         "tags": ["Teams"],
-        "summary": "Delete team (safely checking associated services and members)",
+        "summary": "Delete team (refused while it has services, unresolved incidents or escalation steps; its memberships are removed)",
         "parameters": [
           {
             "name": "id",
@@ -34717,7 +34717,7 @@
       "put": {
         "tags": ["Teams"],
         "summary": "Add or update a team member",
-        "description": "teams:write plus administrator or current team owner. SCIM-managed teams reject manual changes. Required Idempotency-Key and concrete parent Team If-Match. Membership changes by UI, SCIM and older writers invalidate this revision. Last active owner and active-member lead rules are checked transactionally. No-op writes do not audit or increment revisions. Replay rechecks current authority. Membership and role changes invalidate existing sessions. Responses exclude user credentials and email addresses.\n\nRequires API scope `teams:write` (Teams manage).",
+        "description": "teams:write plus administrator or current team owner. Manual changes are allowed on SCIM-managed teams; removing a directory-granted member drops that grant until the next directory group change for that user. Required Idempotency-Key and concrete parent Team If-Match. Membership changes by UI, SCIM and older writers invalidate this revision. Last active owner and active-member lead rules are checked transactionally. No-op writes do not audit or increment revisions. Replay rechecks current authority. Membership and role changes invalidate existing sessions. Responses exclude user credentials and email addresses.\n\nRequires API scope `teams:write` (Teams manage).",
         "parameters": [
           {
             "name": "id",
@@ -34879,7 +34879,7 @@
       "delete": {
         "tags": ["Teams"],
         "summary": "Remove a team member and revoke sessions",
-        "description": "teams:write plus administrator or current team owner. SCIM-managed teams reject manual changes. Required Idempotency-Key and concrete parent Team If-Match. Membership changes by UI, SCIM and older writers invalidate this revision. Last active owner and active-member lead rules are checked transactionally. No-op writes do not audit or increment revisions. Replay rechecks current authority. Membership and role changes invalidate existing sessions. Responses exclude user credentials and email addresses.\n\nRequires API scope `teams:write` (Teams manage).",
+        "description": "teams:write plus administrator or current team owner. Manual changes are allowed on SCIM-managed teams; removing a directory-granted member drops that grant until the next directory group change for that user. Required Idempotency-Key and concrete parent Team If-Match. Membership changes by UI, SCIM and older writers invalidate this revision. Last active owner and active-member lead rules are checked transactionally. No-op writes do not audit or increment revisions. Replay rechecks current authority. Membership and role changes invalidate existing sessions. Responses exclude user credentials and email addresses.\n\nRequires API scope `teams:write` (Teams manage).",
         "parameters": [
           {
             "name": "id",
@@ -35108,7 +35108,7 @@
       "put": {
         "tags": ["Teams"],
         "summary": "Designate or clear the team lead",
-        "description": "teams:write plus administrator or current team owner. SCIM-managed teams reject manual changes. Required Idempotency-Key and concrete parent Team If-Match. Membership changes by UI, SCIM and older writers invalidate this revision. Last active owner and active-member lead rules are checked transactionally. No-op writes do not audit or increment revisions. Replay rechecks current authority. Membership and role changes invalidate existing sessions. Responses exclude user credentials and email addresses.\n\nRequires API scope `teams:write` (Teams manage).",
+        "description": "teams:write plus administrator or current team owner. Manual changes are allowed on SCIM-managed teams; removing a directory-granted member drops that grant until the next directory group change for that user. Required Idempotency-Key and concrete parent Team If-Match. Membership changes by UI, SCIM and older writers invalidate this revision. Last active owner and active-member lead rules are checked transactionally. No-op writes do not audit or increment revisions. Replay rechecks current authority. Membership and role changes invalidate existing sessions. Responses exclude user credentials and email addresses.\n\nRequires API scope `teams:write` (Teams manage).",
         "parameters": [
           {
             "name": "id",

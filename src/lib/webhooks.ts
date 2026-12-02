@@ -16,6 +16,8 @@ import { getBaseUrl } from './env-validation';
 import { retry, isRetryableHttpError } from './retry';
 import { logger } from './logger';
 import { CircuitBreakers } from './circuit-breaker';
+import { escapeSlackText } from './chat-text';
+import { escapeHtml } from './html-sanitize';
 
 export type WebhookOptions = {
   url: string;
@@ -404,7 +406,7 @@ export function formatGoogleChatPayload(
             widgets: [
               {
                 textParagraph: {
-                  text: `<b>${statusIcon} ${incident.title}</b>`,
+                  text: `<b>${statusIcon} ${escapeHtml(incident.title)}</b>`,
                 },
               },
               {
@@ -417,7 +419,7 @@ export function formatGoogleChatPayload(
               {
                 keyValue: {
                   topLabel: 'Assignee',
-                  content: incident.assignee?.name || 'Unassigned',
+                  content: escapeHtml(incident.assignee?.name || 'Unassigned'),
                   icon: 'PERSON',
                 },
               },
@@ -429,7 +431,7 @@ export function formatGoogleChatPayload(
                   widgets: [
                     {
                       textParagraph: {
-                        text: `<b>Description:</b><br>${incident.description.substring(0, 500)}${incident.description.length > 500 ? '...' : ''}`,
+                        text: `<b>Description:</b><br>${escapeHtml(incident.description.substring(0, 500))}${incident.description.length > 500 ? '...' : ''}`,
                       },
                     },
                   ],
@@ -503,6 +505,7 @@ export function formatMicrosoftTeamsPayload(
             ? '⏰'
             : 'ℹ️';
 
+  const teamsCardTime = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
   return {
     type: 'message',
     attachments: [
@@ -571,7 +574,8 @@ export function formatMicrosoftTeamsPayload(
               items: [
                 {
                   type: 'TextBlock',
-                  text: `Updated: ${new Date().toLocaleString()}`,
+                  // Adaptive Card DATE/TIME functions render in each viewer's own locale and zone.
+                  text: `Updated: {{DATE(${teamsCardTime}, SHORT)}} {{TIME(${teamsCardTime})}}`,
                   size: 'Small',
                   isSubtle: true,
                   horizontalAlignment: 'Right',
@@ -773,7 +777,7 @@ export function formatSlackPayload(
         fields: [
           {
             type: 'mrkdwn',
-            text: `*Service:*\n${incident.service.name}`,
+            text: `*Service:*\n${escapeSlackText(incident.service.name)}`,
           },
           {
             type: 'mrkdwn',
@@ -785,7 +789,7 @@ export function formatSlackPayload(
           },
           {
             type: 'mrkdwn',
-            text: `*Assignee:*\n${incident.assignee?.name || 'Unassigned'}`,
+            text: `*Assignee:*\n${escapeSlackText(incident.assignee?.name || 'Unassigned')}`,
           },
         ],
       },
@@ -795,8 +799,8 @@ export function formatSlackPayload(
               type: 'section',
               text: {
                 type: 'mrkdwn',
-                // Slack rejects section text over 3000 characters.
-                text: `*Description:*\n${incident.description.substring(0, 2900)}${incident.description.length > 2900 ? '...' : ''}`,
+                // Slack rejects section text over 3000 characters; escaping (`<!channel>`, links) can grow it.
+                text: `*Description:*\n${escapeSlackText(incident.description.substring(0, 2900)).substring(0, 2900)}${incident.description.length > 2900 ? '...' : ''}`,
               },
             },
           ]

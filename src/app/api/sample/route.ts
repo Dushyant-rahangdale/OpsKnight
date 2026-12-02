@@ -1,6 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { authenticateApiKey } from '@/lib/api-auth';
 import { jsonOk } from '@/lib/api-response';
+import { getClientIp } from '@/lib/client-ip';
+import { isFailedAuthAdmissionBlocked, recordFailedAuthAttempt } from '@/lib/api-v2/rate-limit';
 
 function detectAuthMethod(req: NextRequest): string {
   const authHeader = req.headers.get('authorization') || '';
@@ -10,19 +12,33 @@ function detectAuthMethod(req: NextRequest): string {
   return 'None';
 }
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-API-Key',
-};
+// Deliberately no CORS headers: this is a same-origin check for the settings quickstart (and
+// curl), and a wildcard origin would let any web page test stolen keys from a victim's browser.
 
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+/**
+ * Shares the v2 per-address failed-authentication budget, so the endpoint cannot be used as an
+ * unthrottled key-validity oracle. Returns a 429 response when the address is over budget.
+ */
+async function authenticateWithBudget(req: NextRequest) {
+  const clientIp = getClientIp(req);
+  if (detectAuthMethod(req) !== 'None' && (await isFailedAuthAdmissionBlocked(clientIp))) {
+    return {
+      throttled: jsonOk(
+        { status: 'throttled', authenticated: false, message: 'Too many failed attempts.' },
+        429,
+        { 'Retry-After': '60' }
+      ),
+    };
+  }
+  const apiKey = await authenticateApiKey(req);
+  if (!apiKey && detectAuthMethod(req) !== 'None') await recordFailedAuthAttempt(clientIp);
+  return { apiKey };
 }
 
 export async function GET(req: NextRequest) {
   const authMethod = detectAuthMethod(req);
-  const apiKey = await authenticateApiKey(req);
+  const { apiKey, throttled } = await authenticateWithBudget(req);
+  if (throttled) return throttled;
 
   if (!apiKey) {
     return jsonOk(
@@ -38,8 +54,7 @@ export async function GET(req: NextRequest) {
         documentation: '/settings/api-keys?tab=explorer',
         timestamp: new Date().toISOString(),
       },
-      200,
-      CORS_HEADERS
+      200
     );
   }
 
@@ -58,14 +73,14 @@ export async function GET(req: NextRequest) {
       timestamp: new Date().toISOString(),
       server: 'OpsKnight Enterprise REST Engine',
     },
-    200,
-    CORS_HEADERS
+    200
   );
 }
 
 export async function POST(req: NextRequest) {
   const authMethod = detectAuthMethod(req);
-  const apiKey = await authenticateApiKey(req);
+  const { apiKey, throttled } = await authenticateWithBudget(req);
+  if (throttled) return throttled;
 
   let body: unknown = null;
   try {
@@ -84,8 +99,7 @@ export async function POST(req: NextRequest) {
         detectedAuthMethod: authMethod,
         timestamp: new Date().toISOString(),
       },
-      401,
-      CORS_HEADERS
+      401
     );
   }
 
@@ -104,7 +118,6 @@ export async function POST(req: NextRequest) {
       echo: body,
       timestamp: new Date().toISOString(),
     },
-    200,
-    CORS_HEADERS
+    200
   );
 }

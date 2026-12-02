@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAppUrl } from '@/lib/app-config';
 import { isRequestToAppHost } from '@/lib/status-pages/status-auth';
+import { statusRequestHost } from '@/lib/request-host';
 
 /**
  * Where a confirm or unsubscribe form lands when its link is invalid or expired: the page that says
@@ -12,7 +13,7 @@ export async function invalidLinkRedirect(
   kind: 'verify' | 'unsubscribe',
   token: string
 ) {
-  const host = req.headers.get('x-forwarded-host') || req.headers.get('host');
+  const host = statusRequestHost(req.headers);
   const onAppHost = isRequestToAppHost(host, await getAppUrl());
   const usable = token.length > 0 && token.length <= 256;
   const path = usable

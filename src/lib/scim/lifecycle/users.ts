@@ -364,6 +364,12 @@ export async function users(request: NextRequest, id?: string) {
     const shifts = !active
       ? await tx.onCallShift.count({ where: { userId: id, end: { gt: new Date() } } })
       : 0;
+    // Real on-call comes from rotation layers; their rotation skips this user from now on.
+    const rotationLayers = !active
+      ? await tx.onCallLayerUser.count({
+          where: { userId: id, layer: { OR: [{ end: null }, { end: { gt: new Date() } }] } },
+        })
+      : 0;
     await event(
       tx,
       principal,
@@ -381,10 +387,14 @@ export async function users(request: NextRequest, id?: string) {
         operationalImpact: {
           teamCount,
           futureShifts: shifts,
+          rotationLayers,
           directEscalationRules,
           teamsWithoutActiveResponders,
           coverageReviewRequired:
-            shifts > 0 || directEscalationRules > 0 || teamsWithoutActiveResponders > 0,
+            shifts > 0 ||
+            rotationLayers > 0 ||
+            directEscalationRules > 0 ||
+            teamsWithoutActiveResponders > 0,
         },
         roleAuthority: existing.roleSource,
       }

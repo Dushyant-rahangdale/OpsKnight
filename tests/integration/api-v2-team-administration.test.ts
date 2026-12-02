@@ -301,6 +301,16 @@ it('uses bounded team-bound cursors and excludes credential/user profile data', 
     { id: other.id }
   );
   expect(cross.status).toBe(400);
+  // A member removed between pages (e.g. by SCIM) must not break the cursor.
+  await db.teamMember.delete({ where: { id: body.data[0].id } });
+  const afterRemoval = await invokeV2(
+    listMembers,
+    owner.token,
+    'GET',
+    `${path}?limit=1&cursor=${body.pagination.nextCursor}`,
+    { id: team.id }
+  );
+  expect(afterRemoval.status).toBe(200);
   const outsider = await createV2Credential(['teams:read'], 'USER');
   expect((await invokeV2(listMembers, outsider.token, 'GET', path, { id: team.id })).status).toBe(
     403

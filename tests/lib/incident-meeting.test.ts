@@ -15,6 +15,7 @@ import {
   closeIncidentMeeting,
   executeMeetingCloseJob,
   settleMeetingCloseFailure,
+  isRetryableMeetingError,
 } from '@/lib/incident-collaboration/meeting-store';
 
 describe('Meeting Provider Registry and Adapters', () => {
@@ -139,6 +140,18 @@ describe('Incident Meeting Store & Provisioning Lifecycle', () => {
     expect(meeting.lastErrorCode).toBe('PROVISION_FAILED');
     expect(meeting.actions.canRetry).toBe(true);
     expect(meeting.actions.canJoin).toBe(false);
+  });
+
+  it('closing a FAILED meeting is a no-op instead of a false CLOSED', async () => {
+    const incidentId = 'inc-store-fail-close';
+    await provisionIncidentMeeting({
+      incidentId,
+      incidentTitle: 'Failed then closed',
+      provider: 'MICROSOFT_TEAMS',
+      generation: 1,
+    });
+    await closeIncidentMeeting(incidentId);
+    expect((await getIncidentMeeting(incidentId))?.state).toBe('FAILED');
   });
 
   it('exposes external close semantics and closeLabel based on provider capabilities', async () => {
@@ -443,5 +456,16 @@ describe('Incident Meeting Store & Provisioning Lifecycle', () => {
     const closed2 = await getIncidentMeeting(incidentId);
     expect(closed2?.state).toBe('CLOSED');
     expect(closed2?.closedAt).toBe(closed1?.closedAt);
+  });
+});
+
+describe('isRetryableMeetingError', () => {
+  it('retries 408, 429 and 5xx but not other statuses or digits inside a 400 body', () => {
+    expect(isRetryableMeetingError(Object.assign(new Error('x'), { status: 503 }))).toBe(true);
+    expect(isRetryableMeetingError(Object.assign(new Error('x'), { status: 429 }))).toBe(true);
+    expect(isRetryableMeetingError(Object.assign(new Error('fetch'), { status: 400 }))).toBe(false);
+    expect(isRetryableMeetingError(new Error('400 Bad Request: code 5001'))).toBe(false);
+    expect(isRetryableMeetingError(new Error('Graph returned 503 Service Unavailable'))).toBe(true);
+    expect(isRetryableMeetingError(new Error('TypeError: fetch failed'))).toBe(true);
   });
 });

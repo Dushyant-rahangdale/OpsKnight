@@ -39,8 +39,9 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const limitRaw = Number(searchParams.get('limit') || '50');
     const offsetRaw = Number(searchParams.get('offset') || '0');
-    const limit = Number.isNaN(limitRaw) ? 50 : Math.min(limitRaw, 200);
-    const offset = Number.isNaN(offsetRaw) ? 0 : Math.max(offsetRaw, 0);
+    // Integers only: Prisma rejects fractions, and a negative take paginates backwards.
+    const limit = Number.isNaN(limitRaw) || limitRaw < 1 ? 50 : Math.min(Math.floor(limitRaw), 200);
+    const offset = Number.isNaN(offsetRaw) ? 0 : Math.max(Math.floor(offsetRaw), 0);
     const channel = searchParams.get('channel');
     const status = searchParams.get('status');
     const query = searchParams.get('q')?.trim();
@@ -57,7 +58,14 @@ export async function GET(req: NextRequest) {
       'WHATSAPP',
       'MICROSOFT_TEAMS',
     ]);
-    const allowedStatuses = new Set(['PENDING', 'SENT', 'DELIVERED', 'FAILED', 'SKIPPED']);
+    const allowedStatuses = new Set([
+      'PENDING',
+      'SENT',
+      'DELIVERED',
+      'FAILED',
+      'SKIPPED',
+      'UNKNOWN',
+    ]);
 
     const baseWhere: Prisma.NotificationWhereInput = { userId: user.id };
     const listWhere: Prisma.NotificationWhereInput = { ...baseWhere };
@@ -111,7 +119,7 @@ export async function GET(req: NextRequest) {
       prisma.notification.count({ where: listWhere }),
       prisma.notification.groupBy({ by: ['status'], where: baseWhere, _count: { _all: true } }),
     ]);
-    const stats = { total: 0, sent: 0, pending: 0, failed: 0, skipped: 0 };
+    const stats = { total: 0, sent: 0, pending: 0, failed: 0, skipped: 0, unknown: 0 };
     for (const entry of grouped) {
       const count = entry._count._all;
       stats.total += count;
@@ -119,6 +127,7 @@ export async function GET(req: NextRequest) {
       else if (entry.status === 'PENDING') stats.pending += count;
       else if (entry.status === 'FAILED') stats.failed += count;
       else if (entry.status === 'SKIPPED') stats.skipped += count;
+      else if (entry.status === 'UNKNOWN') stats.unknown += count;
     }
     const formattedNotifications = notifications.map(notification => {
       const createdAtMs = notification.createdAt.getTime();

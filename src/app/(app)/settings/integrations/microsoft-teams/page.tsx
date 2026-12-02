@@ -91,10 +91,6 @@ export default async function MicrosoftTeamsIntegrationRoute() {
     includeWarRoomPermissions: config?.warRoomsEnabled ?? false,
     includeWarRoomCollaborationPermissions: config?.warRoomsEnabled ?? false,
     extraValidDomains: [
-      'opssentinal.com',
-      '*.opssentinal.com',
-      'opsknight.com',
-      '*.opsknight.com',
       ...(process.env.MICROSOFT_TEAMS_VALID_DOMAINS
         ? process.env.MICROSOFT_TEAMS_VALID_DOMAINS.split(',').map(s => s.trim())
         : []),
@@ -229,7 +225,10 @@ export default async function MicrosoftTeamsIntegrationRoute() {
           },
           {
             label: 'Destinations',
-            value: destinations.length === 0 ? 'None' : `${destinations.length} service(s)`,
+            value:
+              destinations.length === 0
+                ? 'None'
+                : `${destinations.length} channel${destinations.length === 1 ? '' : 's'}`,
             icon: <Globe className="h-4 w-4" />,
             valueClassName:
               destinations.length > 0

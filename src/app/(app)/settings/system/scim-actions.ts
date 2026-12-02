@@ -72,7 +72,8 @@ export async function scimOverviewAction(input?: unknown) {
       orderBy: { createdAt: 'asc' },
       take: 100,
       include: {
-        _count: { select: { identities: true, groups: true } },
+        // Offboarded identities stay as tombstones (deletedAt set); they are not managed any more.
+        _count: { select: { identities: { where: { deletedAt: null } }, groups: true } },
         credentials: {
           select: {
             id: true,
@@ -234,7 +235,8 @@ export async function scimDirectoryAction(input: unknown) {
           label: described.label,
           detail: described.detail,
           attention: described.attention,
-          // Kept for support: the provider's request ID correlates with its own logs.
+          // Kept for support: OpsKnight's own request ID, sent to the provider as X-Request-ID and
+          // written to the server log, so one failed call can be found on both sides.
           requestId: r.requestId,
           time: r.createdAt.toISOString(),
         };
@@ -326,7 +328,8 @@ async function preview(
       )
     : [];
   const approved = new Set(adoptMemberIds);
-  if (adoptMemberIds.some(id => !candidates.some(member => member.id === id)))
+  const candidateIds = new Set(candidates.map(member => member.id));
+  if (adoptMemberIds.some(id => !candidateIds.has(id)))
     throw new Error(
       'Membership or operational impact changed. Select only eligible legacy members.'
     );
@@ -481,10 +484,10 @@ export async function restoreScimIdentityAction(input: unknown) {
     if (actor.kind !== 'admin') throw new Error('Administrator sign-in required.');
     await runSerializableTransaction(async tx => {
       await lockControlActor(tx, actor);
-      const identity = await tx.scimIdentity.update({
-        where: { userId: id },
-        data: { deletedAt: null },
-      });
+      // Restoring a live identity is a no-op: no approval event for something that was never removed.
+      const identity = await tx.scimIdentity.findUniqueOrThrow({ where: { userId: id } });
+      if (!identity.deletedAt) return;
+      await tx.scimIdentity.update({ where: { userId: id }, data: { deletedAt: null } });
       await tx.scimEvent.create({
         data: {
           connectorId: identity.connectorId,

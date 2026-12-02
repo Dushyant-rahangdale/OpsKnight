@@ -10,19 +10,24 @@ import { redirect } from 'next/navigation';
 import { randomBytes } from 'crypto';
 import { encrypt } from '@/lib/encryption';
 import { integrationKeyFingerprint } from '@/lib/integrations/credentials';
+import { IntegrationCreateV2Schema } from '@/lib/api-v2/validation';
 import { logAudit } from '@/lib/audit';
 import { ServiceIncidentHygieneSchema } from '@/lib/incidents/service-hygiene';
-import { isAdministratorRole } from '@/lib/authorization';
+import { CAPABILITIES, capabilitiesOf } from '@/lib/authorization';
 import { storeSlackWebhookUrl } from '@/lib/slack-webhook-secret';
 import { assertAdmin, assertCanModifyService } from '@/lib/rbac';
 import { assertServiceNameAvailable, UniqueNameConflictError } from '@/lib/unique-names';
+import { isPrismaErrorCode } from '@/lib/prisma-errors';
 import { assertJiraIssueType, assertJiraProjectKey, parseLabels } from '@/lib/jira-validation';
 import {
   isDispatchableServiceChannel,
   parseServiceNotificationChannels,
   unsupportedServiceChannels,
 } from '@/lib/service-notification-settings';
-import { setServiceWarRoomPolicy } from '@/lib/incident-collaboration/policy';
+import {
+  deleteServiceWarRoomPolicy,
+  setServiceWarRoomPolicy,
+} from '@/lib/incident-collaboration/policy';
 import { revokeSubscriptionsLosingLastSelection } from '@/lib/status-pages/subscriber-administration';
 import type {
   WarRoomProviderSet,
@@ -37,18 +42,20 @@ function serviceSettingsRedirect(serviceId: string, section = 'general') {
 // Expected failures are returned, not thrown: production sanitises thrown server-action messages.
 export async function createIntegration(formData: FormData): Promise<{ error?: string }> {
   const serviceId = formData.get('serviceId') as string;
-  const name = formData.get('name') as string;
-  const type = (formData.get('type') as string) || 'EVENTS_API_V2';
+  const rawName = formData.get('name');
   const rawSnsTopicArn = formData.get('snsTopicArn');
   const snsTopicArn = typeof rawSnsTopicArn === 'string' ? rawSnsTopicArn.trim() : '';
-  if (!serviceId || !name) return { error: 'Missing required fields' };
-  if (type === 'CLOUDWATCH') {
-    if (
-      !/^arn:(aws|aws-us-gov|aws-cn):sns:[a-z0-9-]+:\d{12}:[A-Za-z0-9_-]{1,256}$/.test(snsTopicArn)
-    ) {
-      return { error: 'A valid, exact AWS SNS Topic ARN is required for CloudWatch.' };
-    }
+  if (!serviceId || !rawName) return { error: 'Missing required fields' };
+  // Same contract as the v2 API: known provider types only and a bounded name.
+  const parsed = IntegrationCreateV2Schema.safeParse({
+    name: rawName,
+    type: formData.get('type') || undefined,
+    ...(snsTopicArn ? { snsTopicArn } : {}),
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? 'Invalid integration.' };
   }
+  const { name, type } = parsed.data;
 
   let currentUser: { id: string } | null = null;
   try {
@@ -56,8 +63,8 @@ export async function createIntegration(formData: FormData): Promise<{ error?: s
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Unauthorized' };
   }
-  // Generate a random 32-char hex key
-  const key = randomBytes(16).toString('hex');
+  // 256-bit key, same format as the v2 API (credentials.ts relies on this entropy).
+  const key = randomBytes(32).toString('base64url');
 
   await prisma.integration.create({
     data: {
@@ -78,7 +85,8 @@ export async function createIntegration(formData: FormData): Promise<{ error?: s
     details: { name, type },
   });
 
-  revalidatePath(`/services/${serviceId}/integrations`);
+  // Integrations live on the service page's tab; /services/<id>/integrations only redirects there.
+  revalidatePath(`/services/${serviceId}`);
   return {};
 }
 
@@ -123,13 +131,12 @@ export async function deleteIntegration(
     details: { integrationId },
   });
 
-  revalidatePath(`/services/${serviceId}/integrations`);
   revalidatePath(`/services/${serviceId}`);
   return {};
 }
 
 export async function updateService(serviceId: string, formData: FormData) {
-  let currentUser: { id: string; role?: string } | null = null;
+  let currentUser: Awaited<ReturnType<typeof assertCanModifyService>> | null = null;
   try {
     currentUser = await assertCanModifyService(serviceId);
   } catch (error) {
@@ -142,8 +149,13 @@ export async function updateService(serviceId: string, formData: FormData) {
   const slaTier = formData.get('slaTier') as string;
   const teamId = formData.get('teamId') as string;
   const escalationPolicyId = formData.get('escalationPolicyId') as string;
+  // An omitted field means "unchanged", not "clear it".
+  const teamIdSent = formData.has('teamId');
+  const escalationPolicySent = formData.has('escalationPolicyId');
 
-  if (!isAdministratorRole(currentUser.role)) {
+  // Effective capability (custom roles, grants), not the stored role string.
+  const isAdmin = capabilitiesOf(currentUser).includes(CAPABILITIES.ADMIN_MANAGE);
+  if (teamIdSent && !isAdmin) {
     // Same rule as team service assignment: only administrators move a service between teams.
     const current = await prisma.service.findUnique({
       where: { id: serviceId },
@@ -154,7 +166,7 @@ export async function updateService(serviceId: string, formData: FormData) {
     }
   }
 
-  if (teamId && currentUser.role !== 'ADMIN') {
+  if (teamId && !isAdmin) {
     const destinationMembership = await prisma.teamMember.findUnique({
       where: { userId_teamId: { teamId, userId: currentUser.id } },
       select: { id: true },
@@ -166,33 +178,42 @@ export async function updateService(serviceId: string, formData: FormData) {
 
   const rawVisibility = formData.get('defaultIncidentVisibility');
   const defaultIncidentVisibility =
-    rawVisibility === 'PRIVATE' ? 'PRIVATE' : rawVisibility === 'PUBLIC' ? 'PUBLIC' : undefined;
+    rawVisibility === 'PRIVATE'
+      ? ('PRIVATE' as const)
+      : rawVisibility === 'PUBLIC'
+        ? ('PUBLIC' as const)
+        : undefined;
 
   try {
     const normalizedName = await assertServiceNameAvailable(name, { excludeId: serviceId });
 
-    await updateServiceWithAutomationPolicyGuard(serviceId, {
-      name: normalizedName,
-      description,
-      region: region || null,
-      slaTier: slaTier || null,
-      teamId: teamId || null,
-      escalationPolicyId: escalationPolicyId || null,
+    const changes = {
+      ...(teamIdSent ? { teamId: teamId || null } : {}),
+      ...(escalationPolicySent ? { escalationPolicyId: escalationPolicyId || null } : {}),
       ...(defaultIncidentVisibility ? { defaultIncidentVisibility } : {}),
-    });
-
-    await logAudit({
-      action: 'service.updated',
-      entityType: 'SERVICE',
-      entityId: serviceId,
-      actorId: currentUser.id,
-      details: {
+    };
+    const actorId = currentUser.id;
+    await updateServiceWithAutomationPolicyGuard(
+      serviceId,
+      {
         name: normalizedName,
-        teamId: teamId || null,
-        escalationPolicyId: escalationPolicyId || null,
-        ...(defaultIncidentVisibility ? { defaultIncidentVisibility } : {}),
+        description,
+        region: region || null,
+        slaTier: slaTier || null,
+        ...changes,
       },
-    });
+      tx =>
+        logAudit(
+          {
+            action: 'service.updated',
+            entityType: 'SERVICE',
+            entityId: serviceId,
+            actorId,
+            details: { name: normalizedName, ...changes },
+          },
+          tx
+        )
+    );
 
     revalidatePath(`/services/${serviceId}`);
     revalidatePath(`/services/${serviceId}/settings`);
@@ -200,7 +221,8 @@ export async function updateService(serviceId: string, formData: FormData) {
     revalidatePath('/audit');
     redirect(serviceSettingsRedirect(serviceId));
   } catch (error) {
-    if (error instanceof UniqueNameConflictError) {
+    // P2002: a concurrent save took the name after the pre-check.
+    if (error instanceof UniqueNameConflictError || isPrismaErrorCode(error, 'P2002')) {
       redirect(`/services/${serviceId}?tab=settings&section=general&error=duplicate-service`);
     }
 
@@ -675,7 +697,7 @@ export async function rotateIntegrationSecret(integrationId: string, serviceId: 
     details: { integrationId },
   });
 
-  revalidatePath(`/services/${serviceId}/integrations`);
+  revalidatePath(`/services/${serviceId}`);
   return { secret: signatureSecret };
 }
 
@@ -700,7 +722,7 @@ export async function clearIntegrationSecret(integrationId: string, serviceId: s
     details: { integrationId },
   });
 
-  revalidatePath(`/services/${serviceId}/integrations`);
+  revalidatePath(`/services/${serviceId}`);
 }
 
 export async function toggleIntegrationStatus(
@@ -728,7 +750,7 @@ export async function toggleIntegrationStatus(
     details: { integrationId, enabled },
   });
 
-  revalidatePath(`/services/${serviceId}/integrations`);
+  revalidatePath(`/services/${serviceId}`);
 }
 
 export async function deleteService(serviceId: string): Promise<{ error?: string } | void> {
@@ -760,18 +782,24 @@ export async function deleteService(serviceId: string): Promise<{ error?: string
   }
 
   // Now delete the service; subscribers who only followed it are revoked, not widened to every service.
-  const unsubscribedSubscribers = await prisma.$transaction(async tx => {
-    const revoked = await revokeSubscriptionsLosingLastSelection(tx, { serviceId });
+  const actorId = currentUser.id;
+  // The audit row commits with the delete, so a failed audit write cannot follow a completed delete.
+  await prisma.$transaction(async tx => {
+    const unsubscribedSubscribers = await revokeSubscriptionsLosingLastSelection(tx, {
+      serviceId,
+    });
     await tx.service.delete({ where: { id: serviceId } });
-    return revoked;
-  });
-
-  await logAudit({
-    action: 'service.deleted',
-    entityType: 'SERVICE',
-    entityId: serviceId,
-    actorId: currentUser.id,
-    details: { serviceId, unsubscribedSubscribers },
+    await deleteServiceWarRoomPolicy(tx, serviceId);
+    await logAudit(
+      {
+        action: 'service.deleted',
+        entityType: 'SERVICE',
+        entityId: serviceId,
+        actorId,
+        details: { serviceId, unsubscribedSubscribers },
+      },
+      tx
+    );
   });
 
   revalidatePath('/services');

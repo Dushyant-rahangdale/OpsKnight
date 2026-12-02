@@ -160,7 +160,6 @@ export default function MicrosoftTeamsSetupWizard({
     () => ''
   );
   const botEndpoint = `${originUrl}/api/microsoft-teams/messages`;
-  const callbackUrl = `${originUrl}/api/microsoft-teams/auth/callback`;
 
   const steps = [
     {
@@ -298,28 +297,6 @@ export default function MicrosoftTeamsSetupWizard({
                   &ldquo;Accounts in this organizational directory only (Single tenant)&rdquo;
                 </span>
                 .
-              </li>
-              <li>
-                Web Redirect URI (optional):
-                <div className="mt-1 flex items-center gap-2">
-                  <code className="bg-background px-2 py-1 rounded border text-2xs font-mono text-foreground truncate max-w-md">
-                    {callbackUrl}
-                  </code>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-6 text-2xs px-2"
-                    onClick={() => copy(callbackUrl, 'callback')}
-                  >
-                    {copied === 'callback' ? (
-                      <Check className="h-3 w-3 mr-1 text-emerald-500" />
-                    ) : (
-                      <Copy className="h-3 w-3 mr-1" />
-                    )}
-                    Copy
-                  </Button>
-                </div>
               </li>
               <li>
                 Click <span className="font-medium text-foreground">&ldquo;Register&rdquo;</span>,
@@ -480,7 +457,7 @@ export default function MicrosoftTeamsSetupWizard({
                 <input
                   type="checkbox"
                   name="interactiveEnabled"
-                  defaultChecked={config?.interactiveEnabled ?? true}
+                  defaultChecked={config?.interactiveEnabled ?? false}
                   disabled={!isAdmin}
                   className="mt-0.5 rounded border-muted"
                 />
@@ -498,7 +475,7 @@ export default function MicrosoftTeamsSetupWizard({
                 <input
                   type="checkbox"
                   name="warRoomsEnabled"
-                  defaultChecked={config?.warRoomsEnabled ?? true}
+                  defaultChecked={config?.warRoomsEnabled ?? false}
                   disabled={!isAdmin}
                   className="mt-0.5 rounded border-muted"
                 />

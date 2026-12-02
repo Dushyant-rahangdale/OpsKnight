@@ -371,6 +371,8 @@ describe('page access registry', () => {
   it('prefers literal segments over parameters', () => {
     expect(resolvePageAccess('/incidents/create')?.label).toBe('Create incident');
     expect(resolvePageAccess('/incidents/clx123')?.label).toBe('Incident');
+    // A malformed percent-escape is matched literally instead of throwing URIError.
+    expect(resolvePageAccess('/incidents/%E0%A4%A')?.label).toBe('Incident');
     expect(resolvePageAccess('/settings/system/emergency')?.anyOf).toBeUndefined();
     expect(resolvePageAccess('/settings/system/health')?.anyOf).toEqual([
       CAPABILITIES.ADMIN_MANAGE,

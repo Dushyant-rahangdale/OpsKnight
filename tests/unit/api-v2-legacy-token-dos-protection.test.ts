@@ -205,6 +205,37 @@ describe('API v2 Pre-Authentication Legacy Token DoS Protection', () => {
     expect(prisma.apiKey.findFirst).toHaveBeenCalledTimes(2);
   });
 
+  it('accepts a key again as soon as its deactivated owner is reactivated (no negative cache)', async () => {
+    const token = 'ok_live_reactivated0111222333444555666777';
+    const record = (status: string) => ({
+      id: 'key_reactivated',
+      name: 'Owner key',
+      prefix: token.slice(0, 12),
+      tokenHash: hashTokenV2(token),
+      scopes: ['incidents:read'],
+      userId: 'usr_reactivated',
+      lastUsedAt: new Date(),
+      user: {
+        id: 'usr_reactivated',
+        role: 'USER',
+        status,
+        department: null,
+        jobTitle: null,
+        email: 'owner@opsknight.local',
+        teamMemberships: [],
+      },
+    });
+
+    vi.mocked(prisma.apiKey.findFirst).mockResolvedValueOnce(record('DISABLED') as any);
+    await expect(authenticateV2Request(request(token, '198.51.100.21'))).rejects.toThrow(
+      'The provided API key or service account token is invalid'
+    );
+
+    vi.mocked(prisma.apiKey.findFirst).mockResolvedValueOnce(record('ACTIVE') as any);
+    const ctx = await authenticateV2Request(request(token, '198.51.100.21'));
+    expect(ctx.apiKey.id).toBe('key_reactivated');
+  });
+
   it('keeps verifying tokens from an IP over its failed-auth budget, so a valid client behind the same NAT still works', async () => {
     const clientIp = '198.51.100.77';
     vi.mocked(prisma.apiKey.findFirst).mockResolvedValue(null);

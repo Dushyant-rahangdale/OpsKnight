@@ -229,9 +229,24 @@ suite('SCIM PostgreSQL lifecycle certification', () => {
     });
     const page = await scimConnectionPageAction({ query: prefix, page: 5 });
     expect(page).toMatchObject({ total: 101, rows: [{ id: `${prefix}-100` }] });
+    const connectorId = `${prefix}-100`;
+    // A live identity counts as managed; an offboarded tombstone does not.
+    const [live, gone] = await Promise.all(
+      ['live', 'gone'].map(name =>
+        prisma.user.create({ data: { name, email: `${prefix}-${name}@example.test` } })
+      )
+    );
+    await prisma.scimIdentity.createMany({
+      data: [
+        { connectorId, externalId: `${prefix}-live`, userId: live.id },
+        { connectorId, externalId: `${prefix}-gone`, userId: gone.id, deletedAt: new Date() },
+      ],
+    });
     const selected = await scimOverviewAction({ selectedId: `${prefix}-100` });
     expect(Array.isArray(selected) && selected.some(row => row.id === `${prefix}-100`)).toBe(true);
-    const connectorId = `${prefix}-100`;
+    expect(
+      Array.isArray(selected) && selected.find(row => row.id === connectorId)?._count.identities
+    ).toBe(1);
     await prisma.scimCredential.createMany({
       data: Array.from({ length: 26 }, (_, index) => ({
         id: `${prefix}-key-${index}`,
@@ -267,6 +282,20 @@ suite('SCIM PostgreSQL lifecycle certification', () => {
       ReturnType<typeof getControlActor>
     >);
     expect(await revokeScimCredentialAction(`${prefix}-key-0`)).toBeUndefined();
+    // A second revoke keeps the original time and writes no second event.
+    const firstRevocation = await prisma.scimCredential.findUniqueOrThrow({
+      where: { id: `${prefix}-key-0` },
+    });
+    expect(await revokeScimCredentialAction(`${prefix}-key-0`)).toBeUndefined();
+    expect(
+      (await prisma.scimCredential.findUniqueOrThrow({ where: { id: `${prefix}-key-0` } }))
+        .revokedAt
+    ).toEqual(firstRevocation.revokedAt);
+    expect(
+      await prisma.scimEvent.count({
+        where: { action: 'credential.revoked', resourceId: `${prefix}-key-0` },
+      })
+    ).toBe(1);
     expect(
       await scimCredentialPageAction({ connectorId, page: 1, status: 'active' })
     ).toMatchObject({ total: 0, rows: [] });
@@ -398,9 +427,9 @@ suite('SCIM PostgreSQL lifecycle certification', () => {
         )
       ).status
     ).toBe(200);
-    expect(
-      (await prisma.user.findUniqueOrThrow({ where: { id: created.id } })).avatarUrl
-    ).toMatch(DEFAULT_AVATAR);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: created.id } })).avatarUrl).toMatch(
+      DEFAULT_AVATAR
+    );
     const photo = 'https://example.test/explicit-avatar.png';
     expect(
       (
@@ -955,6 +984,13 @@ suite('SCIM PostgreSQL lifecycle certification', () => {
       ReturnType<typeof getControlActor>
     >);
     expect(await restoreScimIdentityAction({ id: created.id })).toBeUndefined();
+    // Restoring an identity that is already live records nothing more.
+    expect(await restoreScimIdentityAction({ id: created.id })).toBeUndefined();
+    expect(
+      await prisma.scimEvent.count({
+        where: { action: 'user.restoration.approved', resourceId: created.id },
+      })
+    ).toBe(1);
     expect((await call('users', 'PUT', { userName: created.userName }, created.id)).status).toBe(
       200
     );
@@ -1693,6 +1729,26 @@ suite('SCIM PostgreSQL lifecycle certification', () => {
       jobTitle: 'Directory title',
       department: 'Directory department',
     });
+  });
+  it('needs no cutover acknowledgement when no legacy token is live', async () => {
+    await prisma.scimConnector.update({
+      where: { id: 'legacy' },
+      data: { enabled: true, credentialAuthority: 'LEGACY' },
+    });
+    await prisma.systemConfig.deleteMany({ where: { key: 'scim_configuration' } });
+    vi.stubEnv('SCIM_BEARER_TOKEN', '');
+    try {
+      const created = await createScimCredentialAction({
+        connectorId: 'legacy',
+        name: 'No legacy token',
+        scopes: ['users:read'],
+        lifetimeDays: 30,
+        overlapMinutes: 60,
+      });
+      expect(created).toMatchObject({ token: expect.any(String) });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
   it('fences legacy database and environment authentication when moving to registry credentials', async () => {
     const legacySecret = 'legacy-database-certification-secret-0000000000001';

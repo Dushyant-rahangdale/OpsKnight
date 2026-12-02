@@ -9,10 +9,12 @@ import { calculateActorSLAMetrics } from '@/lib/actor-metrics';
 import { authorizationActorFromUser } from '@/lib/authorization-actors';
 import { effectiveAccessSelect } from '@/lib/access/effective';
 import {
+  actorHasCapability,
   authorize,
   AUTHORIZATION_ACTIONS,
   type AuthorizationActor,
 } from '@/lib/authorization-policy';
+import { CAPABILITIES } from '@/lib/authorization';
 import { projectReportMetric, ReportQueryV2Schema } from './report-query';
 
 export const ReportExportRequestV2Schema = ReportQueryV2Schema;
@@ -29,6 +31,12 @@ export function assertGlobalReportAccess(actor: AuthorizationActor) {
         userMessage: 'Report exports require global incident and report access.',
       });
     }
+  }
+  if (!actorHasCapability(actor, CAPABILITIES.REPORT_EXPORT)) {
+    throw new AppError({
+      code: 'AUTHORIZATION_DENIED',
+      userMessage: 'Report exports require the report export permission.',
+    });
   }
 }
 

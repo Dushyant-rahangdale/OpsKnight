@@ -90,4 +90,29 @@ describe('loadOlderIncidentTimelineActivity', () => {
     // The 20h and 47h events wait for the next page, after the missing notifications are fetched.
     expect(page.events.map(e => e.id)).toEqual(['e0']);
   });
+
+  it('keeps the event channel so AI-assistant badges survive Load older', async () => {
+    mocks.eventFindMany.mockResolvedValue([
+      { id: 'e0', createdAt: at(1), message: 'm', type: 'EVENT', channel: 'mcp:client-1' },
+    ]);
+    mocks.noteFindMany.mockResolvedValue([]);
+    mocks.notificationFindMany.mockResolvedValue([]);
+    const page = await loadOlderIncidentTimelineActivity('inc-1', {}, 3);
+    expect(page.events[0]).toMatchObject({ channel: 'mcp:client-1' });
+  });
+
+  it('falls back to the default page size for a non-numeric limit', async () => {
+    mocks.eventFindMany.mockResolvedValue([]);
+    mocks.noteFindMany.mockResolvedValue([]);
+    mocks.notificationFindMany.mockResolvedValue([]);
+    await loadOlderIncidentTimelineActivity('inc-1', {}, Number('abc'));
+    expect(mocks.eventFindMany).toHaveBeenCalledWith(expect.objectContaining({ take: 100 }));
+  });
+
+  it('rejects an unparseable cursor date instead of querying with Invalid Date', async () => {
+    await expect(loadOlderIncidentTimelineActivity('inc-1', 'not-a-date')).rejects.toThrow(
+      'Invalid pagination cursor.'
+    );
+    expect(mocks.eventFindMany).not.toHaveBeenCalled();
+  });
 });

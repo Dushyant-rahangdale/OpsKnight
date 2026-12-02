@@ -27,7 +27,8 @@ export function generateBridgeUrl(
     case 'ZOOM':
       return formattedUrl || null;
     case 'GOOGLE_MEET':
-      return formattedUrl || `https://meet.google.com/lookup/opsknight-inc-${shortId}`;
+      // Meet has no instant room scheme; never fabricate a lookup link (it needs a configured template).
+      return formattedUrl || null;
     default:
       return formattedUrl || null;
   }

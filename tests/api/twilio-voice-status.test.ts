@@ -111,6 +111,8 @@ describe('Twilio voice status callback', () => {
         message: 'Voice call connected to Jane',
       }),
     });
+    // Not typed STATUS_CHANGE: status-change analytics only count real incident transitions.
+    expect(mocks.incidentEventCreate.mock.calls[0][0].data.type).toBeUndefined();
   });
 
   it('allows a signed completion receipt to settle an unfinished UNKNOWN attempt', async () => {

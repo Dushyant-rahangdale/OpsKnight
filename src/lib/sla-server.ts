@@ -802,7 +802,13 @@ export async function calculateSLAMetrics(filters: SLAMetricsFilter = {}): Promi
       where: {
         date: { gte: finalStart, lt: realtimeStart },
         granularity: 'daily',
-        ...(serviceIdForProbe ? { serviceId: serviceIdForProbe } : {}),
+        // Mirror queryRollupMetrics: an unscoped query reads the global (serviceId null) rows,
+        // so a service row alone must not send it down the hybrid path.
+        ...(serviceIdForProbe
+          ? { serviceId: serviceIdForProbe }
+          : teamIdForProbe
+            ? {}
+            : { serviceId: null }),
         ...(teamIdForProbe ? { teamId: teamIdForProbe } : {}),
       },
       select: { id: true },
@@ -1285,7 +1291,13 @@ export async function calculateSLAMetrics(filters: SLAMetricsFilter = {}): Promi
   }));
 
   // Process previous period aggregates
-  const previousPeriodAvailable = previousPeriodAggregates !== null;
+  // A previous period reaching past incident retention has lost rows, so its comparison would
+  // inflate "volume up X%": report it as unavailable instead.
+  const retentionCutoff = new Date(
+    now.getTime() - retentionPolicy.incidentRetentionDays * 24 * 60 * 60 * 1000
+  );
+  const previousPeriodAvailable =
+    previousPeriodAggregates !== null && previousStart >= retentionCutoff;
   const prevAgg = previousPeriodAggregates?.[0];
   const previousIncidentsCount = Number(prevAgg?.total_count ?? 0);
   const prevHighUrgCount = Number(prevAgg?.high_urgency_count ?? 0);
@@ -1780,17 +1792,21 @@ export async function calculateSLAMetrics(filters: SLAMetricsFilter = {}): Promi
 
   // Charts: Daily Trends - FIX: Use userTimeZone for bucketing
   const useHourlyTrend = actualWindowDays === 1;
-  const trendLength = useHourlyTrend ? 24 : actualWindowDays;
 
   const trendPoints = new Map<string, Date>();
-  for (let cursor = finalStart.getTime(); cursor <= finalEnd.getTime(); cursor += 60 * 60 * 1000) {
-    const point = new Date(cursor);
+  const addTrendPoint = (point: Date) => {
     const key = useHourlyTrend
       ? toHourKeyInTimeZone(point, userTimeZone)
       : toDateKeyInTimeZone(point, userTimeZone);
     if (!trendPoints.has(key)) trendPoints.set(key, point);
+  };
+  // The window is [start, end): hourly steps from start, plus the bucket holding its last instant.
+  for (let cursor = finalStart.getTime(); cursor < finalEnd.getTime(); cursor += 60 * 60 * 1000) {
+    addTrendPoint(new Date(cursor));
   }
-  const trendSeries = [...trendPoints.entries()].slice(-trendLength).map(([key, point]) => {
+  if (finalEnd > finalStart) addTrendPoint(new Date(finalEnd.getTime() - 1));
+  // Every bucket the window touches, so the oldest partial day or hour is charted, not dropped.
+  const trendSeries = [...trendPoints.entries()].map(([key, point]) => {
     return {
       date: point,
       key,
@@ -2683,7 +2699,10 @@ export async function calculateSLAMetrics(filters: SLAMetricsFilter = {}): Promi
     serviceSlaTable,
 
     // V2 Additions
-    recurringTitles: recurringTitleCounts.map(t => ({ title: t.title, count: t._count._all })),
+    // Sorted by count, so dropping one-off titles keeps every title that actually recurred.
+    recurringTitles: recurringTitleCounts
+      .filter(t => t._count._all > 1)
+      .map(t => ({ title: t.title, count: t._count._all })),
     eventsPerIncident: totalRecent > 0 ? eventsCount / totalRecent : 0,
     heatmapData,
     heatmapAvailable,
@@ -2981,7 +3000,10 @@ export async function calculateMultiServiceAvailability(
   startDate: Date,
   endDate: Date = new Date(),
   options: UptimeOptions = {},
-  db?: Pick<import('@prisma/client').PrismaClient, 'incident' | 'service' | 'maintenanceWindowService'>
+  db?: Pick<
+    import('@prisma/client').PrismaClient,
+    'incident' | 'service' | 'maintenanceWindowService'
+  >
 ): Promise<Record<string, UptimeResult>> {
   const { default: prisma } = await import('./prisma');
   const reader = db ?? prisma;
@@ -3078,7 +3100,10 @@ export async function calculateMultiServiceUptime(
   startDate: Date,
   endDate: Date = new Date(),
   options: UptimeOptions = {},
-  db?: Pick<import('@prisma/client').PrismaClient, 'incident' | 'service' | 'maintenanceWindowService'>
+  db?: Pick<
+    import('@prisma/client').PrismaClient,
+    'incident' | 'service' | 'maintenanceWindowService'
+  >
 ): Promise<Record<string, number>> {
   const availability = await calculateMultiServiceAvailability(
     serviceIds,

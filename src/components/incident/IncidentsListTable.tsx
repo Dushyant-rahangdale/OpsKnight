@@ -95,6 +95,8 @@ type IncidentsListTableProps = {
     major?: boolean;
     priority?: string;
     teamId?: string;
+    /** The viewer's team ids, so `teamId=mine` can be matched in realtime. */
+    actorTeamIds?: string[];
     search?: string;
     createdAfter?: string;
     createdBefore?: string;
@@ -194,12 +196,13 @@ function parseRealtimeIncident(raw: Record<string, unknown>): IncidentListItem {
   };
 }
 
+// Mirrors the server's `status asc` sort, which follows the IncidentStatus enum order.
 const STATUS_SORT_WEIGHT: Record<string, number> = {
   OPEN: 1,
   ACKNOWLEDGED: 2,
-  SNOOZED: 3,
-  SUPPRESSED: 4,
-  RESOLVED: 5,
+  RESOLVED: 3,
+  SNOOZED: 4,
+  SUPPRESSED: 5,
 };
 
 const PRIORITY_SORT_WEIGHT: Record<string, number> = {
@@ -251,6 +254,19 @@ function sortIncidents(items: IncidentListItem[], sort: string = 'newest'): Inci
     const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
     return timeB - timeA;
   });
+}
+
+const REOPEN_VERB: Record<string, string> = {
+  ACKNOWLEDGED: 'unacknowledged',
+  SNOOZED: 'unsnoozed',
+  SUPPRESSED: 'unsuppressed',
+};
+
+/** Toast copy for a status change; moving back to OPEN names the action undone. */
+export function statusChangeToast(status: string, previousStatus?: string): string {
+  const verb =
+    status === 'OPEN' ? (REOPEN_VERB[previousStatus ?? ''] ?? 'reopened') : status.toLowerCase();
+  return `Incident ${verb}`;
 }
 
 export function matchesRealtimeFilter(
@@ -316,12 +332,10 @@ export function matchesRealtimeFilter(
   if (filter.major && !raw.majorDeclaredAt) return false;
   if (filter.priority && filter.priority !== 'all' && raw.priority !== filter.priority)
     return false;
-  if (
-    filter.teamId &&
-    filter.teamId !== 'all' &&
-    filter.teamId !== 'mine' &&
-    raw.teamId !== filter.teamId
-  )
+  if (filter.teamId === 'mine') {
+    if (typeof raw.teamId !== 'string' || !(filter.actorTeamIds ?? []).includes(raw.teamId))
+      return false;
+  } else if (filter.teamId && filter.teamId !== 'all' && raw.teamId !== filter.teamId)
     return false;
   const createdAt = raw.createdAt
     ? new Date(raw.createdAt as string | number | Date).getTime()
@@ -420,7 +434,7 @@ export default function IncidentsListTable({
       startTransition(async () => {
         try {
           await updateIncidentStatus(incidentId, status, expectedStatus);
-          showToast(`Incident ${status.toLowerCase()} successfully`, 'success');
+          showToast(statusChangeToast(status, expectedStatus), 'success');
           router.refresh();
         } catch (error) {
           const { getUserFacingErrorMessage } = await import('@/lib/user-facing-error');
@@ -434,6 +448,7 @@ export default function IncidentsListTable({
   // Real-time updates & newly incoming pulse tracking
   const { recentIncidents, isConnected, connectionEpoch } = useRealtime();
   const [highlightedIncidentIds, setHighlightedIncidentIds] = useState<Set<string>>(new Set());
+  const highlightTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
 
   // Keyboard navigation focus index & global G sequence coordination
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
@@ -526,17 +541,26 @@ export default function IncidentsListTable({
         return next;
       });
 
+      // Each batch owns its timer; a later batch must not cancel it or the ids stay highlighted.
       const timer = setTimeout(() => {
+        highlightTimersRef.current.delete(timer);
         setHighlightedIncidentIds(prev => {
           const next = new Set(prev);
           newlyRetainedIds.forEach(id => next.delete(id));
           return next;
         });
       }, 4500);
-
-      return () => clearTimeout(timer);
+      highlightTimersRef.current.add(timer);
     }
   }, [recentIncidents, realtimeFilter, isPageOne, maxItems, activeSort]);
+
+  useEffect(() => {
+    const timers = highlightTimersRef.current;
+    return () => {
+      timers.forEach(clearTimeout);
+      timers.clear();
+    };
+  }, []);
 
   useEffect(() => {
     if (focusedIndex !== null) {

@@ -55,7 +55,9 @@ export type LinkExistingParams = {
   jiraKey: string;
 };
 
-function assertExactlyOneJiraOwner(params: Pick<LinkExistingParams, 'incidentId' | 'actionItemId'>) {
+function assertExactlyOneJiraOwner(
+  params: Pick<LinkExistingParams, 'incidentId' | 'actionItemId'>
+) {
   const ownerCount = Number(Boolean(params.incidentId)) + Number(Boolean(params.actionItemId));
   if (ownerCount !== 1) {
     throw new Error('A Jira issue link must belong to exactly one OpsKnight entity.');
@@ -127,7 +129,7 @@ export async function linkExistingJiraIssue(params: LinkExistingParams) {
       throw new Error(`Jira issue ${existing.externalKey} is already linked.`);
     }
 
-    return tx.externalIssueLink.create({
+    const created = await tx.externalIssueLink.create({
       data: {
         provider,
         incidentId: params.incidentId ?? null,
@@ -141,19 +143,23 @@ export async function linkExistingJiraIssue(params: LinkExistingParams) {
         lastSyncedAt: new Date(),
       },
     });
-  });
 
-  await logAudit({
-    action: 'jira.issue.linked',
-    entityType: 'SERVICE',
-    entityId: params.incidentId ?? params.actionItemId ?? undefined,
-    actorId: await getDefaultActorId(),
-    details: {
-      externalKey: issue.key,
-      externalUrl: issue.url,
-      incidentId: params.incidentId,
-      actionItemId: params.actionItemId,
-    },
+    await logAudit(
+      {
+        action: 'jira.issue.linked',
+        entityType: 'SERVICE',
+        entityId: params.incidentId ?? params.actionItemId ?? undefined,
+        actorId: await getDefaultActorId(),
+        details: {
+          externalKey: issue.key,
+          externalUrl: issue.url,
+          incidentId: params.incidentId,
+          actionItemId: params.actionItemId,
+        },
+      },
+      tx
+    );
+    return created;
   });
 
   return { link, issue };
@@ -370,18 +376,21 @@ export async function syncLinkedEntitiesForJiraIssue(
           },
         });
 
-        await logAudit({
-          action: 'jira.issue.synced',
-          entityType: 'INCIDENT',
-          entityId: link.incidentId,
-          actorId,
-          details: {
-            externalKey: link.externalKey,
-            previousStatus: link.externalStatus,
-            newStatus: externalStatus,
-            isDone,
+        await logAudit(
+          {
+            action: 'jira.issue.synced',
+            entityType: 'INCIDENT',
+            entityId: link.incidentId,
+            actorId,
+            details: {
+              externalKey: link.externalKey,
+              previousStatus: link.externalStatus,
+              newStatus: externalStatus,
+              isDone,
+            },
           },
-        });
+          client
+        );
 
         if (!outerTx) {
           safeRevalidateIncident(link.incidentId);
@@ -556,16 +565,15 @@ export function extractJiraWebhookEventTime(payload: JiraWebhookPayload): Date |
   const candidates = [payload.issue?.fields?.updated, payload.timestamp];
   for (const candidate of candidates) {
     if (candidate === undefined || candidate === null || candidate === '') continue;
-    const value =
-      typeof candidate === 'number'
-        ? new Date(candidate)
-        : new Date(String(candidate));
+    const value = typeof candidate === 'number' ? new Date(candidate) : new Date(String(candidate));
     if (!Number.isNaN(value.getTime())) return value;
   }
   return null;
 }
 
-async function revalidateJiraLinks(links: Array<{ incidentId: string | null; actionItemId: string | null }>) {
+async function revalidateJiraLinks(
+  links: Array<{ incidentId: string | null; actionItemId: string | null }>
+) {
   const directIncidentIds = links.map(link => link.incidentId).filter(Boolean) as string[];
   for (const incidentId of new Set(directIncidentIds)) safeRevalidateIncident(incidentId);
 
@@ -705,13 +713,16 @@ export async function processJiraWebhookEvent(
             message: `Jira issue ${link.externalKey} was deleted in Jira`,
           },
         });
-        await logAudit({
-          action: 'jira.issue.remote_deleted',
-          entityType: 'INCIDENT',
-          entityId: link.incidentId,
-          actorId,
-          details: { externalKey: link.externalKey },
-        });
+        await logAudit(
+          {
+            action: 'jira.issue.remote_deleted',
+            entityType: 'INCIDENT',
+            entityId: link.incidentId,
+            actorId,
+            details: { externalKey: link.externalKey },
+          },
+          tx
+        );
       }
       return;
     }
@@ -739,6 +750,23 @@ export async function processJiraWebhookEvent(
       },
       data,
     });
+
+    // A moved or renamed issue keeps its id but gets a new key; follow it.
+    if (issueId && normalizedKey && isValidJiraKey(normalizedKey)) {
+      for (const link of validLinks) {
+        if (link.externalId !== issueId || link.externalKey === normalizedKey) continue;
+        await tx.externalIssueLink.update({
+          where: { id: link.id },
+          data: {
+            externalKey: normalizedKey,
+            externalUrl: link.externalUrl.replace(
+              /\/browse\/[^/?#]*$/,
+              `/browse/${encodeURIComponent(normalizedKey)}`
+            ),
+          },
+        });
+      }
+    }
 
     if (isStatusPresent && statusName) {
       const isDone = isJiraStatusDone(statusName, statusCategoryKey, statusCategoryName);

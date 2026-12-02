@@ -13,6 +13,8 @@ dist
 
 # Environment files
 .env
+# Every .env variant: next build would bake a developer's .env.production (or similar) into .next.
+.env.*
 .env.local
 .env.development.local
 .env.test.local

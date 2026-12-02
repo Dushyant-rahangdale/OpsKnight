@@ -645,6 +645,23 @@ export async function retryStatusPagePublication(
   return result.publication;
 }
 
+/** The admin badge for a page: 'Published' only when the public page is actually being served. */
+export function publicationBadge(status: StatusPagePublicationStatus): {
+  state: 'connected' | 'not_connected' | 'error';
+  label: string;
+} {
+  switch (status) {
+    case 'LIVE':
+      return { state: 'connected', label: 'Published' };
+    case 'FAILED':
+      return { state: 'error', label: 'Publish failed' };
+    case 'PUBLISHING':
+      return { state: 'not_connected', label: 'Publishing' };
+    default:
+      return { state: 'not_connected', label: 'Draft' };
+  }
+}
+
 /** Derive what to tell the administrator from the control row and the page's enabled flag. */
 export async function readStatusPagePublicationState(
   pageId: string

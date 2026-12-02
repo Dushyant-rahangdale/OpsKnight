@@ -99,6 +99,24 @@ describe('updateUserProfile Action', () => {
     });
   });
 
+  it('keeps the stored time zone when the form sends none', async () => {
+    vi.mocked(getServerSession).mockResolvedValue({ user: { email: 'alice@example.com' } });
+    prismaMock.user.findUnique.mockImplementation(
+      async (args: { where: { id?: string; email?: string } }) =>
+        args.where.email === 'alice@example.com' || args.where.id === 'user-1'
+          ? { id: 'user-1', name: 'Alice', email: 'alice@example.com', role: 'USER', ...channelFlags }
+          : null
+    );
+    prismaMock.user.update.mockResolvedValue({ id: 'user-1' });
+    const formData = new FormData();
+    formData.append('name', 'Alice');
+    formData.append('email', 'alice@example.com');
+    formData.append('timeZone', '');
+
+    expect(await updateUserProfile('user-1', formData)).toEqual({ success: true });
+    expect(prismaMock.user.update.mock.calls[0][0].data).not.toHaveProperty('timeZone');
+  });
+
   it('prevents non-admin user from changing user role', async () => {
     vi.mocked(getServerSession).mockResolvedValue({
       user: { email: 'alice@example.com' },

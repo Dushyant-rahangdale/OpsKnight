@@ -78,11 +78,11 @@ export default function ShortcutsPage() {
             return (
               <section
                 key={category}
-                aria-labelledby={`shortcut-group-${category}`}
+                aria-labelledby={`shortcut-group-${category.replace(/\s+/g, '-')}`}
                 className="rounded-lg border border-border bg-card p-4 shadow-xs"
               >
                 <h2
-                  id={`shortcut-group-${category}`}
+                  id={`shortcut-group-${category.replace(/\s+/g, '-')}`}
                   className="text-base font-semibold text-foreground"
                 >
                   {category}

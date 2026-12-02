@@ -23,4 +23,12 @@ describe('integration metrics key isolation', () => {
     expect(getMetricsByIntegration('constructor').totalSuccess).toBe(1);
     expect(getMetricsByIntegration('__proto__').totalErrors).toBe(1);
   });
+
+  it('does not give unknown caller-supplied ids a per-integration bucket', () => {
+    recordWebhookReceived('GRAFANA', 'made-up-id', false, 5, 'NOT_FOUND');
+    recordWebhookReceived('GRAFANA', 'made-up-id-2', false, 5, 'INTEGRATION_NOT_FOUND');
+    expect(getMetricsByIntegration('made-up-id').totalReceived).toBe(0);
+    expect(getMetricsByIntegration('made-up-id-2').totalReceived).toBe(0);
+    expect(getMetricsByType('GRAFANA').totalErrors).toBe(2);
+  });
 });
