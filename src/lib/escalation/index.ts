@@ -421,6 +421,20 @@ export async function executeEscalation(
       });
     }
 
+    // A MEDIUM/HIGH pass that reached nobody (no contact method, or no access to a private
+    // incident) does not repeat: another pass cannot reach them either, and repeating would hold
+    // the "nobody acknowledged" alert back for every repeat's delay.
+    if (plan.nextState.repeat && incident.urgency !== 'LOW') {
+      const unreachable = new Set(notificationPlan?.unreachableUserIds ?? []);
+      if (
+        !recipients.some(userId => !unreachable.has(userId)) &&
+        !(await escalationRunPaged(incidentId, generation))
+      ) {
+        planInput.repeat = undefined;
+        plan = planEscalationStep(planInput);
+      }
+    }
+
     // The acknowledgement window starts when the last level's first page actually goes out: a
     // personal rule may hold every page back (e.g. email after 60 minutes).
     const firstPageDelayMinutes = Math.min(

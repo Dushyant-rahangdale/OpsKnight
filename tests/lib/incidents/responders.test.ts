@@ -185,7 +185,7 @@ describe('buildRespondersView people', () => {
       input({ stepAttempts: [{ stepIndex: 0, resolvedUserIds: ['u2'], outcome: 'FAILED' }] })
     );
     expect(view.people.map(p => [p.name, p.summary, p.tone])).toEqual([
-      ['Raj Patel', 'Not reachable: no contact method enabled', 'critical'],
+      ['Raj Patel', 'Not reachable: no usable contact method or no access', 'critical'],
     ]);
   });
 
