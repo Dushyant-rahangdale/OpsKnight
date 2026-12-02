@@ -392,16 +392,10 @@ export async function sendIncidentSMS(
       logger.warn('sms.reply_code_unavailable', { error });
     }
 
-    // Format phone number to E.164 format if needed
-    let phoneNumber = user.phoneNumber.trim();
-    if (!phoneNumber.startsWith('+')) {
-      // If no country code, assume it's already formatted or add default
-      // For now, just use as-is and let Twilio handle validation
-      logger.warn('Phone number missing country code', { phoneNumber });
-    } else {
-      // Ensure it's properly formatted (remove spaces, dashes, etc.)
-      phoneNumber = phoneNumber.replace(/[\s\-\(\)]/g, '');
-    }
+    // sendSMS normalises to E.164 (stripping "(0)" here would keep the trunk zero).
+    const phoneNumber = user.phoneNumber.trim();
+    if (!phoneNumber.startsWith('+'))
+      logger.warn('Phone number missing country code', { userId: user.id });
 
     return await sendSMS({
       to: phoneNumber,

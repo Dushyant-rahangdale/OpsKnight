@@ -14,6 +14,8 @@ export const SMS_SEGMENT_UNITS = 160;
 /** Two concatenated GSM-7 segments (153 each, the rest is the concatenation header). */
 export const SMS_TWO_SEGMENT_UNITS = 306;
 const MIN_TITLE_UNITS = 12;
+/** The title is what wakes someone up: shrink the service line before cutting the title below this. */
+const READABLE_TITLE_UNITS = 40;
 /** Service line budgets tried in order; 0 drops the line. */
 const SERVICE_BUDGETS = [24, 12, 0] as const;
 
@@ -110,10 +112,14 @@ export function buildIncidentSms(input: {
     [`${head}${t}`, ...(s ? [s] : []), ...(reply ? [reply] : []), url].join('\n');
   // Stay in one segment by shortening the service line before giving the page a second part.
   for (const limit of [SMS_SEGMENT_UNITS, SMS_TWO_SEGMENT_UNITS]) {
-    for (const serviceUnits of SERVICE_BUDGETS) {
-      const s = trimGsm7(service, serviceUnits);
-      const room = limit - gsm7Units(render('', s));
-      if (room >= MIN_TITLE_UNITS) return render(trimGsm7(title, room), s);
+    const titleUnits = Math.min(gsm7Units(title), READABLE_TITLE_UNITS);
+    // A readable title first (the service line gives way), then the shortest title with a service.
+    for (const minTitle of [Math.max(titleUnits, MIN_TITLE_UNITS), MIN_TITLE_UNITS]) {
+      for (const serviceUnits of SERVICE_BUDGETS) {
+        const s = trimGsm7(service, serviceUnits);
+        const room = limit - gsm7Units(render('', s));
+        if (room >= minTitle) return render(trimGsm7(title, room), s);
+      }
     }
   }
   // Only an absurd URL gets here: keep the link and the reply line, drop the service line.

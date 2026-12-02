@@ -19,6 +19,12 @@ describe('quiet-hours notification policy', () => {
     expect(isQuietHoursActive(basePreferences, new Date('2026-08-29T12:00:00.000Z'))).toBe(true);
   });
 
+  it('keeps weekends quiet when there is no daily window (start equals end)', () => {
+    const weekendOnly = { ...basePreferences, quietHoursStartMinutes: 0, quietHoursEndMinutes: 0 };
+    expect(isQuietHoursActive(weekendOnly, new Date('2026-08-29T12:00:00.000Z'))).toBe(true);
+    expect(isQuietHoursActive(weekendOnly, new Date('2026-08-26T22:00:00.000Z'))).toBe(false);
+  });
+
   it('does not suppress anything when quiet hours are disabled', () => {
     const result = filterChannelsForQuietHours(
       ['PUSH', 'SMS', 'WHATSAPP', 'EMAIL'],

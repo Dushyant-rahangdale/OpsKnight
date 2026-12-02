@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getBaseUrl } from '@/lib/env-validation';
+import { getAppUrl } from '@/lib/app-url';
 import { jsonError } from '@/lib/api-response';
 import { getSMSConfig } from '@/lib/notification-providers';
 import { readIntegrationBody } from '@/lib/integrations/request-security';
@@ -35,12 +36,17 @@ export async function POST(request: NextRequest) {
     const rawBody = await readIntegrationBody(request, 64 * 1024);
     const params = new URLSearchParams(rawBody);
     const config = await getSMSConfig();
-    const callbackUrl = `${getBaseUrl()}${request.nextUrl.pathname}${request.nextUrl.search}`;
+    // The admin pastes this URL into Twilio by hand: accept it under the configured application URL
+    // (what the setup page shows) or the deployment's base URL. Both are our own origins.
+    const path = `${request.nextUrl.pathname}${request.nextUrl.search}`;
+    const origins = [...new Set([await getAppUrl(), getBaseUrl()])];
     const signature = request.headers.get('x-twilio-signature') || '';
     if (
       !config.authToken ||
       !signature ||
-      !validateTwilioRequest(callbackUrl, params, signature, config.authToken)
+      !origins.some(origin =>
+        validateTwilioRequest(`${origin}${path}`, params, signature, config.authToken!)
+      )
     )
       return jsonError('Invalid Twilio signature', 401);
 

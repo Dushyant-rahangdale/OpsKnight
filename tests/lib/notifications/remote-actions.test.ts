@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   notificationFindMany: vi.fn(),
   userFindMany: vi.fn(),
   feedbackCreate: vi.fn(),
+  eventFindFirst: vi.fn(),
 }));
 
 vi.mock('server-only', () => ({}));
@@ -16,6 +17,7 @@ vi.mock('@/lib/prisma', () => ({
   default: {
     notification: { findFirst: mocks.notificationFindFirst, findMany: mocks.notificationFindMany },
     user: { findMany: mocks.userFindMany },
+    incidentEvent: { findFirst: mocks.eventFindFirst },
   },
 }));
 vi.mock('@/lib/db-utils', () => ({
@@ -45,6 +47,7 @@ import { notificationEndpointAddressHash } from '@/lib/user-notification-endpoin
 
 const page = (status = 'OPEN', userStatus = 'ACTIVE') => ({
   id: 'n-1',
+  createdAt: new Date('2026-12-01T10:00:00Z'),
   user: { id: 'u-1', name: 'Jane', status: userStatus },
   incident: { id: 'inc-1', title: 'DB down', status },
 });
@@ -61,6 +64,7 @@ beforeEach(() => {
   process.env.NEXTAUTH_SECRET = 'x'.repeat(40);
   mocks.mayAct.mockResolvedValue(true);
   mocks.feedbackCreate.mockResolvedValue({});
+  mocks.eventFindFirst.mockResolvedValue(null);
   mocks.notificationFindFirst.mockResolvedValue(page());
   mocks.applyLifecycle.mockResolvedValue({
     changed: true,
@@ -148,6 +152,24 @@ describe('applyNotificationAction', () => {
     mocks.notificationFindFirst.mockResolvedValue(page('ACKNOWLEDGED'));
     expect((await applyNotificationAction(input)).outcome).toBe('ALREADY');
     expect(mocks.feedbackCreate).not.toHaveBeenCalled();
+  });
+
+  it('refuses a reply to a page sent before the incident was reopened', async () => {
+    mocks.notificationFindFirst.mockResolvedValue(page());
+    mocks.eventFindFirst.mockResolvedValue({ id: 'ev-reopen' });
+    await expect(
+      applyNotificationAction({ ...input, action: 'RESOLVE' })
+    ).resolves.toMatchObject({ outcome: 'NOT_ACTIONABLE' });
+    expect(mocks.eventFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          incidentId: 'inc-1',
+          type: 'REOPENED',
+          createdAt: { gt: new Date('2026-12-01T10:00:00Z') },
+        },
+      })
+    );
+    expect(mocks.applyLifecycle).not.toHaveBeenCalled();
   });
 
   it('treats a replayed key as already handled', async () => {
