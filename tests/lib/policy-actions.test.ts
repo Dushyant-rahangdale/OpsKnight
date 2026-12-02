@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import {
   lockResponderPolicy,
@@ -30,6 +31,12 @@ vi.mock('@/lib/rbac', () => ({
 vi.mock('@/lib/audit', () => ({
   logAudit: vi.fn().mockResolvedValue(undefined),
   getDefaultActorId: vi.fn().mockResolvedValue('actor-1'),
+}));
+
+vi.mock('next/navigation', () => ({
+  redirect: vi.fn((url: string) => {
+    throw new Error(`NEXT_REDIRECT ${url}`);
+  }),
 }));
 
 vi.mock('next/cache', () => ({
@@ -318,6 +325,24 @@ describe('Policy Step Actions', () => {
         where: { id: 'pol-1' },
         data: { name: 'Payments', description: null },
       });
+    });
+
+    it('reports a name taken by a concurrent save as a duplicate, not a raw database error', async () => {
+      const db = prisma as unknown as {
+        escalationPolicy: { findFirst: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
+      };
+      db.escalationPolicy.findFirst.mockResolvedValue(null);
+      db.escalationPolicy.update.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+          code: 'P2002',
+          clientVersion: 'test',
+        })
+      );
+      const form = new FormData();
+      form.append('name', 'Payments');
+      await expect(updatePolicy('pol-1', form)).rejects.toThrow(
+        'NEXT_REDIRECT /policies/pol-1?error=duplicate-policy'
+      );
     });
   });
 

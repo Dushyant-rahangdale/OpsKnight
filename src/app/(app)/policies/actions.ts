@@ -22,12 +22,15 @@ import {
   type ValidatedEscalationStep,
 } from '@/lib/escalation/policy-validation';
 import prisma from '@/lib/prisma';
-import { NotificationChannel } from '@prisma/client';
+import { NotificationChannel, Prisma } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { assertAdmin } from '@/lib/rbac';
 import { logAudit } from '@/lib/audit';
 import { assertEscalationPolicyNameAvailable, UniqueNameConflictError } from '@/lib/unique-names';
+
+const isUniqueViolation = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 
 export type PolicyFormState = {
   error?: string | null;
@@ -193,28 +196,34 @@ export async function createPolicy(formData: FormData) {
     throw error;
   }
 
-  const policy = await prisma.$transaction(async tx => {
-    const created = await tx.escalationPolicy.create({
-      data: {
-        name: normalizedName,
-        description: description || undefined,
-        steps: {
-          create: steps.map(({ conditions = [], ...step }) => ({
-            ...step,
-            conditions: conditions.length > 0 ? { create: conditions } : undefined,
-          })),
+  const policy = await prisma
+    .$transaction(async tx => {
+      const created = await tx.escalationPolicy.create({
+        data: {
+          name: normalizedName,
+          description: description || undefined,
+          steps: {
+            create: steps.map(({ conditions = [], ...step }) => ({
+              ...step,
+              conditions: conditions.length > 0 ? { create: conditions } : undefined,
+            })),
+          },
         },
-      },
-      include: {
-        steps: {
-          include: { targetUser: true },
-          orderBy: { stepOrder: 'asc' },
+        include: {
+          steps: {
+            include: { targetUser: true },
+            orderBy: { stepOrder: 'asc' },
+          },
         },
-      },
+      });
+      await assertResponderPolicySnapshotSafe(tx, created.id);
+      return created;
+    })
+    .catch(error => {
+      // A concurrent create can take the name between the check above and this insert.
+      if (isUniqueViolation(error)) redirect('/policies?error=duplicate-policy');
+      throw error;
     });
-    await assertResponderPolicySnapshotSafe(tx, created.id);
-    return created;
-  });
 
   await logAudit({
     action: 'escalation_policy.created',
@@ -258,36 +267,43 @@ export async function updatePolicy(policyId: string, formData: FormData) {
     throw error;
   }
 
-  const change = await prisma.$transaction(async tx => {
-    await lockResponderPolicy(tx, policyId);
-    const before = await tx.escalationPolicy.findUnique({
-      where: { id: policyId },
-      select: { name: true, description: true, repeatCount: true },
+  const change = await prisma
+    .$transaction(async tx => {
+      await lockResponderPolicy(tx, policyId);
+      const before = await tx.escalationPolicy.findUnique({
+        where: { id: policyId },
+        select: { name: true, description: true, repeatCount: true },
+      });
+      // Deleted by someone else since the form loaded: an error, never a "saved" no-op.
+      if (!before) throw new Error('This escalation policy no longer exists.');
+      // Only fields that really move are saved. An emptied description clears it; a request
+      // without the field leaves it alone.
+      const oldValue: { name?: string; description?: string | null; repeatCount?: number } = {};
+      const newValue: typeof oldValue = {};
+      if (normalizedName !== before.name) {
+        oldValue.name = before.name;
+        newValue.name = normalizedName;
+      }
+      const nextDescription = formData.has('description') ? description.trim() || null : undefined;
+      if (nextDescription !== undefined && nextDescription !== before.description) {
+        oldValue.description = before.description;
+        newValue.description = nextDescription;
+      }
+      if (repeatCount !== undefined && repeatCount !== before.repeatCount) {
+        oldValue.repeatCount = before.repeatCount;
+        newValue.repeatCount = repeatCount;
+      }
+      if (Object.keys(newValue).length === 0) return null;
+      await tx.escalationPolicy.update({ where: { id: policyId }, data: newValue });
+      await assertResponderPolicySnapshotSafe(tx, policyId);
+      return { oldValue, newValue };
+    })
+    .catch(error => {
+      // A concurrent save can take the name between the check above and this update.
+      if (isUniqueViolation(error))
+        redirect(`/policies/${policyId}?tab=settings&error=duplicate-policy`);
+      throw error;
     });
-    // Deleted by someone else since the form loaded: an error, never a "saved" no-op.
-    if (!before) throw new Error('This escalation policy no longer exists.');
-    // Only fields that really move are saved. An emptied description clears it; a request
-    // without the field leaves it alone.
-    const oldValue: { name?: string; description?: string | null; repeatCount?: number } = {};
-    const newValue: typeof oldValue = {};
-    if (normalizedName !== before.name) {
-      oldValue.name = before.name;
-      newValue.name = normalizedName;
-    }
-    const nextDescription = formData.has('description') ? description.trim() || null : undefined;
-    if (nextDescription !== undefined && nextDescription !== before.description) {
-      oldValue.description = before.description;
-      newValue.description = nextDescription;
-    }
-    if (repeatCount !== undefined && repeatCount !== before.repeatCount) {
-      oldValue.repeatCount = before.repeatCount;
-      newValue.repeatCount = repeatCount;
-    }
-    if (Object.keys(newValue).length === 0) return null;
-    await tx.escalationPolicy.update({ where: { id: policyId }, data: newValue });
-    await assertResponderPolicySnapshotSafe(tx, policyId);
-    return { oldValue, newValue };
-  });
 
   // Nothing changed, nothing to audit.
   if (change) {
