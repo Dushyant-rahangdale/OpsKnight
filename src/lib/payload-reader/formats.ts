@@ -137,10 +137,13 @@ function tryKeyValue(text: string): Record<string, unknown> | undefined {
 function tryXml(text: string): Record<string, unknown> | undefined {
   const t = text.trim();
   if (!t.startsWith('<') || !t.endsWith('>')) return undefined;
-  const body = t
-    .replace(/<\?[\s\S]*?\?>/g, '')
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
+  let body = t;
+  // Repeat until stable so a removal cannot splice a new `<!--` or `<?` together.
+  for (let prev = ''; prev !== body; ) {
+    prev = body;
+    body = body.replace(/<\?[\s\S]*?\?>/g, '').replace(/<!--[\s\S]*?-->/g, '');
+  }
+  body = body.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
   // eslint-disable-next-line security/detect-unsafe-regex -- linear: every repeated part is delimited by a character it excludes
   const tokens = body.match(/<\/?[A-Za-z_][\w:.-]*(?:\s[^>]*)?\/?>|[^<]+/g);
   if (!tokens) return undefined;
