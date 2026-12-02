@@ -220,7 +220,7 @@
     "exceljs": "^4.4.0",
     "file-saver": "^2.0.5",
     "framer-motion": "^14.14.0",
-    "jose": "6.2.18",
+    "jose": "6.2.19",
     "jszip": "^3.10.2",
     "lucide-react": "^1.84.0",
     "next": "16.4.6",
@@ -248,7 +248,7 @@
   "optionalDependencies": {
     "@aws-sdk/client-sns": "^3.1149.0",
     "@sendgrid/mail": "^8.1.6",
-    "nodemailer": "10.6.1",
+    "nodemailer": "10.6.2",
     "resend": "^6.41.0",
     "twilio": "^6.3.1"
   },
