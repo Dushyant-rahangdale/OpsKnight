@@ -62,6 +62,7 @@ import ServiceMaintenancePanel, {
 import {
   listServiceMaintenanceOverview,
   maintenanceWindowPhase,
+  maintenanceWindowSelect,
 } from '@/lib/service-maintenance/windows';
 import {
   describeMaintenanceSchedule,
@@ -160,9 +161,11 @@ type ServiceDetailPageProps = {
 
 export default async function ServiceDetailPage({ params, searchParams }: ServiceDetailPageProps) {
   await requirePageAccess('/services/[id]');
-  await redirectWithoutIncidentRead();
-  const { id } = await params;
-  const resolvedSearchParams = await searchParams;
+  const [, { id }, resolvedSearchParams] = await Promise.all([
+    redirectWithoutIncidentRead(),
+    params,
+    searchParams,
+  ]);
   const requestedPage = parsePageParam(resolvedSearchParams?.page);
   const rulesState = resolvedSearchParams?.rulesState === 'archived' ? 'archived' : 'active';
   const rulesSearch = (resolvedSearchParams?.rulesSearch ?? '').slice(0, 100);
@@ -187,36 +190,94 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
   const errorCode = resolvedSearchParams?.error;
   const isSaved = resolvedSearchParams?.saved === '1';
 
-  let currentUser: Awaited<ReturnType<typeof assertCanViewService>>;
-  try {
-    currentUser = await assertCanViewService(id);
-  } catch {
+  // These checks and lookups are independent, so they run together; the view check still gates the page.
+  const [viewResult, actor, user, canManageService, appBaseUrl, actorMetrics] = await Promise.all([
+    assertCanViewService(id).then(
+      value => ({ ok: true as const, value }),
+      () => ({ ok: false as const })
+    ),
+    getCurrentAuthorizationActor(),
+    getCurrentUser(),
+    assertCanModifyService(id).then(
+      () => true,
+      // The service is viewable but this user cannot change its configuration.
+      () => false
+    ),
+    // Settings -> System -> App URL first, then NEXT_PUBLIC_APP_URL / NEXTAUTH_URL. Resolved once.
+    getAppUrl(),
+    import('@/lib/actor-metrics'),
+  ]);
+  if (!viewResult.ok) {
     if (await prisma.service.count({ where: { id } }))
       await denyResourceAccess({ resource: 'service', id });
     notFound();
   }
-  const [actor, user] = await Promise.all([getCurrentAuthorizationActor(), getCurrentUser()]);
+  const currentUser = viewResult.value;
   const userTimeZone = getUserTimeZone(user);
   const canReadRunbooks = hasCapability(actor.role, CAPABILITIES.RUNBOOK_READ_ALL);
-  const loadRunbookView = canReadRunbooks;
+  // The runbook library, agents and rules are heavy, so only the Runbooks tab loads them.
+  const loadRunbookView =
+    canReadRunbooks && (resolvedSearchParams?.tab ?? 'overview') === 'runbooks';
   const incidentAccess = incidentReadWhere(actor);
 
-  let canManageService = false;
-  try {
-    await assertCanModifyService(id);
-    canManageService = true;
-  } catch {
-    // The service is viewable but this user cannot change its configuration.
-  }
   const canManageResponsePolicy = canManageService;
-  // Settings -> System -> App URL first, then NEXT_PUBLIC_APP_URL / NEXTAUTH_URL. Resolved once.
-  const appBaseUrl = await getAppUrl();
-
-  const { calculateActorSLAMetrics, calculateActorMultiServiceUptime } =
-    await import('@/lib/actor-metrics');
+  const { calculateActorSLAMetrics, calculateActorMultiServiceUptime } = actorMetrics;
   const slaWindowDays = 30;
   const now = new Date();
   const thirtyDaysAgo = new Date(now.getTime() - slaWindowDays * 24 * 60 * 60 * 1000);
+  // Each tab loads only what it shows; the header figures load alongside, not after, the rest.
+  const onIncidentsTab = activeTab === 'incidents';
+  const onMaintenanceTab = activeTab === 'maintenance';
+  const metricsPromise = Promise.allSettled([
+    calculateActorSLAMetrics(actor, {
+      serviceId: id,
+      windowDays: slaWindowDays,
+      includeActiveIncidents: true,
+    }),
+    calculateActorMultiServiceUptime(actor, [id], thirtyDaysAgo, now),
+  ]);
+  const intelligenceAccessPromise = resolveServiceIntelligenceAccess(actor, id).catch(() => null);
+  // Off the Maintenance tab only the active window matters (header badge and tab label).
+  const maintenancePromise = onMaintenanceTab
+    ? Promise.all([
+        listServiceMaintenanceOverview(id, now),
+        canManageService
+          ? prisma.service.findMany({
+              // Only services this user could add to a window (mirrors assertCanModifyService).
+              where: hasCapability(user.role, CAPABILITIES.ADMIN_MANAGE)
+                ? {}
+                : { team: { members: { some: { userId: user.id } } } },
+              select: { id: true, name: true },
+              orderBy: { name: 'asc' },
+              // shortcut: plain filtered checkbox list, so cap it; switch to server search past this.
+              take: 2000,
+            })
+          : Promise.resolve([]),
+        listMaintenanceSchedules({ serviceIds: [id], take: 20 }),
+      ])
+    : Promise.all([
+        prisma.maintenanceWindow.findMany({
+          where: {
+            services: { some: { serviceId: id } },
+            startsAt: { lte: now },
+            endsAt: { gt: now },
+          },
+          orderBy: [{ endsAt: 'asc' }, { id: 'asc' }],
+          take: 1,
+          select: maintenanceWindowSelect,
+        }),
+        [] as { id: string; name: string }[],
+        [] as Awaited<ReturnType<typeof listMaintenanceSchedules>>,
+      ]);
+  // Awaited after other loads; this marks a failure as handled until then (it still surfaces there).
+  maintenancePromise.catch(() => {});
+  // Same count getServiceRulePage reports, for the tab badge and the setup checklist.
+  const runbookRuleCountPromise =
+    canReadRunbooks && !loadRunbookView
+      ? prisma.serviceAutomationRule
+          .count({ where: { serviceId: id, detachedAt: null } })
+          .catch(() => undefined)
+      : Promise.resolve(undefined);
   const integrationPolicyScopeKeys =
     canManageResponsePolicy && showsSection('integrations')
       ? await prisma.integration
@@ -224,9 +285,9 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
           .then(rows => rows.map(row => `integration:${row.id}`))
       : [];
 
-  const totalIncidentCount = await prisma.incident.count({
-    where: { AND: [incidentAccess, { serviceId: id }] },
-  });
+  const totalIncidentCount = onIncidentsTab
+    ? await prisma.incident.count({ where: { AND: [incidentAccess, { serviceId: id }] } })
+    : 0;
   const pagination = calculatePaginationBounds({
     totalItems: totalIncidentCount,
     page: requestedPage,
@@ -258,9 +319,11 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
       },
       integrations: {
         orderBy: { createdAt: 'desc' },
+        take: showsSection('integrations') ? undefined : 0,
       },
       webhookIntegrations: {
         orderBy: { createdAt: 'desc' },
+        take: showsSection('webhooks') ? undefined : 0,
       },
       jiraServiceMapping: true,
       incidents: {
@@ -275,7 +338,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
         },
         orderBy: { createdAt: 'desc' },
         skip: pagination.skip,
-        take: pagination.take,
+        take: onIncidentsTab ? pagination.take : 0,
       },
       _count: {
         select: {
@@ -294,7 +357,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
 
   // Intelligence tab: offered only to readers of intelligence, and not at all to a responder while both
   // engines are off for this service. Its data loads only when the tab is the one being viewed.
-  const intelligenceAccess = await resolveServiceIntelligenceAccess(actor, id).catch(() => null);
+  const intelligenceAccess = await intelligenceAccessPromise;
   // A stale ?tab=intelligence link would otherwise select Overview without loading its content.
   if (activeTab === 'intelligence' && !intelligenceAccess?.visible) {
     redirect(`/services/${id}`);
@@ -302,111 +365,111 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
 
   // Load secondary and integration data with isolated error boundaries
   const [
-    slaMetricsResult,
-    uptimeResult,
-    teamsResult,
-    policiesResult,
-    slackResult,
-    jiraResult,
-    chatOpsResult,
-    globalWarRoomResult,
-    serviceWarRoomResult,
-    teamsDestinationResult,
-    incidentSlaPolicyResult,
-    workspaceIncidentSlaPolicyResult,
-    incidentClassificationPolicyResult,
-    integrationClassificationPoliciesResult,
-    responseSupportHoursPolicyResult,
-  ] = await Promise.allSettled([
-    calculateActorSLAMetrics(actor, {
-      serviceId: id,
-      windowDays: slaWindowDays,
-      includeActiveIncidents: true,
-    }),
-    calculateActorMultiServiceUptime(actor, [id], thirtyDaysAgo, now),
-    canManageService && showsSection('general')
-      ? prisma.team.findMany({
-          // Offer only teams updateService accepts: a non-admin keeps the current team, or picks one of theirs.
-          where: isAdministratorRole(actor.role)
-            ? {}
-            : serviceRaw.teamId
-              ? { id: serviceRaw.teamId }
-              : { members: { some: { userId: actor.id } } },
-          orderBy: { name: 'asc' },
-        })
-      : Promise.resolve([]),
-    canManageService && showsSection('general')
-      ? prisma.escalationPolicy.findMany({
-          where: { archivedAt: null },
-          select: { id: true, name: true, description: true },
-          orderBy: { name: 'asc' },
-        })
-      : Promise.resolve([]),
-    canManageService && showsSection('notifications', 'war-room')
-      ? prisma.slackIntegration.findFirst({
-          where: { enabled: true, services: { none: {} } },
-          select: { id: true, workspaceName: true, workspaceId: true, enabled: true },
-          orderBy: { updatedAt: 'desc' },
-        })
-      : Promise.resolve(null),
-    showsSection('jira')
-      ? prisma.jiraConfig.findUnique({
-          where: { id: 'default' },
-          select: { enabled: true },
-        })
-      : Promise.resolve(null),
-    canManageService && showsSection('war-room')
-      ? prisma.chatOpsConfig.findUnique({
-          where: { id: 'default' },
-          select: { enabled: true },
-        })
-      : Promise.resolve(null),
-    canManageService && showsSection('war-room') ? getGlobalWarRoomPolicy() : Promise.resolve(null),
-    canManageService && showsSection('war-room')
-      ? getServiceWarRoomPolicy(id)
-      : Promise.resolve(null),
-    canManageService && showsSection('war-room')
-      ? prisma.microsoftTeamsDestination.findFirst({
-          where: { serviceId: id, enabled: true, warRoomEnabled: true },
-          select: { id: true, teamName: true, channelName: true },
-        })
-      : Promise.resolve(null),
-    showsSection('response')
-      ? prisma.incidentSlaPolicy.findFirst({
-          where: { scopeKey: `service:${id}`, sealedAt: { not: null } },
-          orderBy: { version: 'desc' },
-          include: { rules: true },
-        })
-      : Promise.resolve(null),
-    showsSection('response')
-      ? prisma.incidentSlaPolicy.findFirst({
-          where: { scopeKey: 'workspace', sealedAt: { not: null } },
-          orderBy: { version: 'desc' },
-          include: { rules: true },
-        })
-      : Promise.resolve(null),
-    showsSection('response')
-      ? prisma.incidentClassificationPolicy.findFirst({
-          where: { scopeKey: `service:${id}`, sealedAt: { not: null } },
-          orderBy: { version: 'desc' },
-          include: { rules: true },
-        })
-      : Promise.resolve(null),
-    canManageResponsePolicy && integrationPolicyScopeKeys.length > 0
-      ? prisma.incidentClassificationPolicy.findMany({
-          where: { scopeKey: { in: integrationPolicyScopeKeys }, sealedAt: { not: null } },
-          orderBy: [{ scopeKey: 'asc' }, { version: 'desc' }],
-          distinct: ['scopeKey'],
-          include: { rules: true },
-        })
-      : Promise.resolve([] as ClassificationPolicyWithRules[]),
-    canManageResponsePolicy && showsSection('response')
-      ? prisma.responseSupportHoursPolicy.findFirst({
-          where: { scopeKey: `service:${id}`, sealedAt: { not: null } },
-          orderBy: { version: 'desc' },
-          include: { windows: true, exceptions: true },
-        })
-      : Promise.resolve(null),
+    [slaMetricsResult, uptimeResult],
+    [
+      teamsResult,
+      policiesResult,
+      slackResult,
+      jiraResult,
+      chatOpsResult,
+      globalWarRoomResult,
+      serviceWarRoomResult,
+      teamsDestinationResult,
+      incidentSlaPolicyResult,
+      workspaceIncidentSlaPolicyResult,
+      incidentClassificationPolicyResult,
+      integrationClassificationPoliciesResult,
+      responseSupportHoursPolicyResult,
+    ],
+  ] = await Promise.all([
+    metricsPromise,
+    Promise.allSettled([
+      canManageService && showsSection('general')
+        ? prisma.team.findMany({
+            // Offer only teams updateService accepts: a non-admin keeps the current team, or picks one of theirs.
+            where: isAdministratorRole(actor.role)
+              ? {}
+              : serviceRaw.teamId
+                ? { id: serviceRaw.teamId }
+                : { members: { some: { userId: actor.id } } },
+            orderBy: { name: 'asc' },
+          })
+        : Promise.resolve([]),
+      canManageService && showsSection('general')
+        ? prisma.escalationPolicy.findMany({
+            where: { archivedAt: null },
+            select: { id: true, name: true, description: true },
+            orderBy: { name: 'asc' },
+          })
+        : Promise.resolve([]),
+      canManageService && showsSection('notifications', 'war-room')
+        ? prisma.slackIntegration.findFirst({
+            where: { enabled: true, services: { none: {} } },
+            select: { id: true, workspaceName: true, workspaceId: true, enabled: true },
+            orderBy: { updatedAt: 'desc' },
+          })
+        : Promise.resolve(null),
+      showsSection('jira')
+        ? prisma.jiraConfig.findUnique({
+            where: { id: 'default' },
+            select: { enabled: true },
+          })
+        : Promise.resolve(null),
+      canManageService && showsSection('war-room')
+        ? prisma.chatOpsConfig.findUnique({
+            where: { id: 'default' },
+            select: { enabled: true },
+          })
+        : Promise.resolve(null),
+      canManageService && showsSection('war-room')
+        ? getGlobalWarRoomPolicy()
+        : Promise.resolve(null),
+      canManageService && showsSection('war-room')
+        ? getServiceWarRoomPolicy(id)
+        : Promise.resolve(null),
+      canManageService && showsSection('war-room')
+        ? prisma.microsoftTeamsDestination.findFirst({
+            where: { serviceId: id, enabled: true, warRoomEnabled: true },
+            select: { id: true, teamName: true, channelName: true },
+          })
+        : Promise.resolve(null),
+      showsSection('response')
+        ? prisma.incidentSlaPolicy.findFirst({
+            where: { scopeKey: `service:${id}`, sealedAt: { not: null } },
+            orderBy: { version: 'desc' },
+            include: { rules: true },
+          })
+        : Promise.resolve(null),
+      showsSection('response')
+        ? prisma.incidentSlaPolicy.findFirst({
+            where: { scopeKey: 'workspace', sealedAt: { not: null } },
+            orderBy: { version: 'desc' },
+            include: { rules: true },
+          })
+        : Promise.resolve(null),
+      showsSection('response')
+        ? prisma.incidentClassificationPolicy.findFirst({
+            where: { scopeKey: `service:${id}`, sealedAt: { not: null } },
+            orderBy: { version: 'desc' },
+            include: { rules: true },
+          })
+        : Promise.resolve(null),
+      canManageResponsePolicy && integrationPolicyScopeKeys.length > 0
+        ? prisma.incidentClassificationPolicy.findMany({
+            where: { scopeKey: { in: integrationPolicyScopeKeys }, sealedAt: { not: null } },
+            orderBy: [{ scopeKey: 'asc' }, { version: 'desc' }],
+            distinct: ['scopeKey'],
+            include: { rules: true },
+          })
+        : Promise.resolve([] as ClassificationPolicyWithRules[]),
+      canManageResponsePolicy && showsSection('response')
+        ? prisma.responseSupportHoursPolicy.findFirst({
+            where: { scopeKey: `service:${id}`, sealedAt: { not: null } },
+            orderBy: { version: 'desc' },
+            include: { windows: true, exceptions: true },
+          })
+        : Promise.resolve(null),
+    ]),
   ]);
 
   const isSlaMetricsAvailable =
@@ -670,9 +733,10 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
     return deleteService(service.id);
   };
 
-  const runbookRuleCount =
-    !loadRunbookView || runbooksLoadErrors.includes('bindings')
-      ? undefined
+  const runbookRuleCount = !canReadRunbooks
+    ? undefined
+    : !loadRunbookView
+      ? await runbookRuleCountPromise
       : serviceAutomationRulesResult.status === 'fulfilled'
         ? serviceAutomationRulesResult.value.total
         : undefined;
@@ -1332,7 +1396,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
         );
       case 'escalation':
         return escalationContent;
-      case 'response':
+      case 'lifecycle':
         return (
           <>
             <ServiceAckTimeoutSettings
@@ -1349,6 +1413,11 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
               autoReopenWindowMinutes={service.autoReopenWindowMinutes}
               canManage={canManageService}
             />
+          </>
+        );
+      case 'response':
+        return (
+          <>
             {canManageResponsePolicy ? (
               <ServiceResponsePolicyHub
                 serviceId={id}
@@ -1516,13 +1585,13 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
   // Gaps worth flagging on the Settings tab and in its menu.
   const settingsAttention: Partial<Record<ServiceSettingsSection, string>> = {
     ...(!service.escalationPolicyId && { escalation: 'No escalation policy attached' }),
-    ...(!service.integrations?.length && { integrations: 'No alert sources connected' }),
+    ...(!service._count.integrations && { integrations: 'No alert sources connected' }),
   };
   const settingsAttentionCount = Object.keys(settingsAttention).length;
 
   const settingsContent =
     activeTab === 'settings' ? (
-      <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
         <aside>
           <ServiceSettingsNav
             serviceId={id}
@@ -1538,22 +1607,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
       </div>
     ) : null;
 
-  const [maintenanceRows, maintenanceServices, maintenanceScheduleRows] = await Promise.all([
-    listServiceMaintenanceOverview(id, now),
-    canManageService
-      ? prisma.service.findMany({
-          // Only services this user could add to a window (mirrors assertCanModifyService).
-          where: hasCapability(user.role, CAPABILITIES.ADMIN_MANAGE)
-            ? {}
-            : { team: { members: { some: { userId: user.id } } } },
-          select: { id: true, name: true },
-          orderBy: { name: 'asc' },
-          // shortcut: plain filtered checkbox list, so cap it; switch to server search past this.
-          take: 2000,
-        })
-      : Promise.resolve([]),
-    listMaintenanceSchedules({ serviceIds: [id], take: 20 }),
-  ]);
+  const [maintenanceRows, maintenanceServices, maintenanceScheduleRows] = await maintenancePromise;
   // A window can span other teams' services; name only those this viewer can read.
   const readableTeams = 'teamId' in serviceReadWhere(actor) ? new Set(actor.teamIds) : null;
   const readable = <T extends { service: { teamId: string | null } }>(rows: T[]) =>
