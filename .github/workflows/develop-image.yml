@@ -48,7 +48,7 @@ jobs:
           build-args: |
             SOURCE_CODE_URL=https://github.com/${{ github.repository }}/tree/${{ github.sha }}
             BUILD_REVISION=${{ github.sha }}
-            BUILD_NODE_MAX_OLD_SPACE_SIZE=6144
+            BUILD_NODE_MAX_OLD_SPACE_SIZE=8192
             SKIP_BUILD_TYPECHECK=true
           cache-from: type=gha,scope=develop-amd64
           cache-to: type=gha,scope=develop-amd64,mode=max
