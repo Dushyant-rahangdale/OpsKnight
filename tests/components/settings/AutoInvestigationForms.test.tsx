@@ -245,7 +245,7 @@ describe('evidence pack view', () => {
     };
     render(<EvidencePackView pack={pack} />);
     expect(screen.getByText('+300% vs last week', { exact: false })).toBeInTheDocument();
-    expect(screen.getByText(/from the alert/)).toBeInTheDocument();
+    expect(screen.getByText(/matched automatically/)).toBeInTheDocument();
     expect(screen.getByText('2× timeout calling payments')).toBeInTheDocument();
     expect(screen.getByText('Erroring spans (Datadog): UNSUPPORTED')).toBeInTheDocument();
   });

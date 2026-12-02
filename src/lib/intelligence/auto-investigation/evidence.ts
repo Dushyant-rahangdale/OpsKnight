@@ -1045,7 +1045,9 @@ function changesSection(request: EvidenceRequest, changes: WindowChange[]): Evid
           .slice(0, 5)
           .map(
             change =>
-              `${Math.max(0, Math.round((request.openedAt.getTime() - change.occurredAt.getTime()) / 60_000))} min before: ${change.kind.toLowerCase()} ${clip(change.summary, 120)}`
+              // Relative to the incident opening, and said to be inside the window, so a model never reads a
+              // deploy minutes before the incident as outside the evidence.
+              `${Math.max(0, Math.round((request.openedAt.getTime() - change.occurredAt.getTime()) / 60_000))} min before the incident opened (inside the window): ${change.kind.toLowerCase()} ${clip(change.summary, 120)}`
           )
           .join('\n')
       : 'No recorded changes.',
