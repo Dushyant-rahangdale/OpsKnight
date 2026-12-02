@@ -39,6 +39,7 @@ import { ERROR_REGISTRY } from '@/lib/errors';
 import { logAudit } from '@/lib/audit';
 import { logger } from '@/lib/logger';
 import { withActorIncidentRoles } from '@/lib/incidents/role-relations';
+import { isPagedForIncident, type IncidentAccessResource } from '@/lib/access/incident-relations';
 
 // Static: the reads that some approval-gated destructive operation declares as its preview.
 const MCP_CATALOG_PREVIEW_IDS = new Set(
@@ -530,6 +531,7 @@ async function executeMcpOperation(
               assigneeId: true,
               visibility: true,
               teamId: true,
+              serviceId: true,
               service: { select: { teamId: true } },
               watchers: { select: { userId: true } },
             },
@@ -545,24 +547,27 @@ async function executeMcpOperation(
                   : operationId === 'resolveIncident'
                     ? AUTHORIZATION_ACTIONS.INCIDENT_RESOLVE
                     : AUTHORIZATION_ACTIONS.INCIDENT_MANAGE;
-          enforceV2ResourceAuthorization(
+          let resource: IncidentAccessResource = await withActorIncidentRoles(
             auth.actor,
             action,
-            await withActorIncidentRoles(
-              auth.actor,
-              action,
-              {
-                type: 'incident',
-                assigneeId: incident.assigneeId,
-                visibility: incident.visibility,
-                assignedTeamId: incident.teamId,
-                serviceTeamId: incident.service.teamId,
-                watcherIds: incident.watchers.map(watcher => watcher.userId),
-                id,
-              },
-              tx
-            )
+            {
+              type: 'incident',
+              assigneeId: incident.assigneeId,
+              visibility: incident.visibility,
+              assignedTeamId: incident.teamId,
+              serviceTeamId: incident.service.teamId,
+              watcherIds: incident.watchers.map(watcher => watcher.userId),
+              id,
+            },
+            tx
           );
+          // Whoever this incident pages may act on it, as on the web, REST and chat.
+          if (
+            !authorize({ actor: auth.actor, action, resource }).allowed &&
+            (await isPagedForIncident(auth.actor, { id, serviceId: incident.serviceId }))
+          )
+            resource = { ...resource, onCallUserIds: [auth.actor.id] };
+          enforceV2ResourceAuthorization(auth.actor, action, resource);
         }
       }
     },

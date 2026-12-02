@@ -8,8 +8,14 @@ const mocks = vi.hoisted(() => ({
     role: 'RESPONDER',
     status: 'ACTIVE',
     teamIds: [],
-    apiKey: { id: 'key', scopes: ['incidents:read', 'incidents:write', 'schedules:write'] },
+    apiKey: {
+      id: 'key',
+      name: 'CI key',
+      scopes: ['incidents:read', 'incidents:write', 'schedules:write'],
+    },
   } as AuthorizationActor,
+  incidentResource: vi.fn(),
+  readableCount: vi.fn(),
   tx: {
     incident: { findFirst: vi.fn(), findUnique: vi.fn() },
     onCallLayer: { findFirst: vi.fn() },
@@ -33,6 +39,10 @@ vi.mock('@/lib/api-v2/idempotency', () => ({
   idempotencyResponseHeaders: vi.fn(() => ({})),
 }));
 vi.mock('@/lib/api-v2/audit', () => ({ logV2Audit: mocks.audit }));
+vi.mock('@/lib/access/incident-relations', () => ({
+  resolveIncidentResourceForActor: mocks.incidentResource,
+}));
+vi.mock('@/lib/prisma', () => ({ default: { incident: { count: mocks.readableCount } } }));
 vi.mock('@/lib/incidents/lifecycle', () => ({
   applyIncidentLifecycleCommand: mocks.applyLifecycle,
 }));
@@ -100,6 +110,12 @@ function callParticipant(handler: Handler, body: unknown, method: string, child:
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.tx.incident.findFirst.mockResolvedValue({ id: 'incident' });
+  mocks.incidentResource.mockResolvedValue({
+    type: 'incident',
+    id: 'incident',
+    assigneeId: 'operator',
+  });
+  mocks.readableCount.mockResolvedValue(0);
   mocks.tx.onCallLayer.findFirst.mockResolvedValue({ id: 'layer' });
   mocks.applyLifecycle.mockResolvedValue({
     incidentId: 'incident',
@@ -147,8 +163,9 @@ describe('incident lifecycle adapters reuse canonical commands', () => {
           incidentId: 'incident',
           command,
           source: 'REST_API',
-          actor: { id: 'operator' },
+          actor: { id: 'operator', name: 'CI key' },
           expectedStatus: 'RESOLVED',
+          reason: 'Operator decision',
         })
       );
       expect(mocks.audit).toHaveBeenCalledWith(
@@ -171,6 +188,26 @@ describe('incident lifecycle adapters reuse canonical commands', () => {
     expect((await callIncident(reopen, { snoozedUntil: '2099-01-01T01:00:00Z' })).status).toBe(400);
     expect(mocks.applyLifecycle).not.toHaveBeenCalled();
   });
+  it('authorizes on the incident (paging and roles count) and 404s one the actor cannot see', async () => {
+    // Paged for this incident: allowed although not assignee or team member.
+    mocks.incidentResource.mockResolvedValue({
+      type: 'incident',
+      id: 'incident',
+      visibility: 'PRIVATE',
+      onCallUserIds: ['operator'],
+    });
+    expect((await callIncident(unacknowledge)).status).toBe(200);
+    expect(mocks.incidentResource).toHaveBeenCalledWith(mocks.actor, 'incident');
+    // A private incident with no relation: unknown, not forbidden.
+    mocks.incidentResource.mockResolvedValue({
+      type: 'incident',
+      id: 'incident',
+      visibility: 'PRIVATE',
+    });
+    expect((await callIncident(unacknowledge)).status).toBe(404);
+    mocks.incidentResource.mockResolvedValue(null);
+    expect((await callIncident(unacknowledge)).status).toBe(404);
+  });
   it('reopens with the note as the reason (the timeline keeps the actor) and an optional new owner', async () => {
     mocks.assign.mockResolvedValue({ incidentId: 'incident', assigneeId: 'user-2', teamId: null });
     const response = await callIncident(reopen, { note: 'Errors are back', assigneeId: 'user-2' });
@@ -180,7 +217,7 @@ describe('incident lifecycle adapters reuse canonical commands', () => {
       incidentId: 'incident',
       command: 'REOPEN',
       source: 'REST_API',
-      actor: { id: 'operator' },
+      actor: { id: 'operator', name: 'CI key' },
       expectedStatus: 'RESOLVED',
       reason: 'Errors are back',
     });
@@ -189,7 +226,7 @@ describe('incident lifecycle adapters reuse canonical commands', () => {
         incidentId: 'incident',
         assigneeId: 'user-2',
         teamId: null,
-        actor: { id: 'operator' },
+        actor: { id: 'operator', name: 'CI key' },
         rearmEscalation: false,
       },
       mocks.tx

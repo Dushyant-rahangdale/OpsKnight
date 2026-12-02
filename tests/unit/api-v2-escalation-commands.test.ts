@@ -8,9 +8,10 @@ const mocks = vi.hoisted(() => ({
     role: 'RESPONDER',
     status: 'ACTIVE',
     teamIds: [],
-    apiKey: { id: 'key', scopes: ['incidents:read', 'incidents:write'] },
+    apiKey: { id: 'key', name: 'CI key', scopes: ['incidents:read', 'incidents:write'] },
   } as AuthorizationActor,
   findIncident: vi.fn(),
+  incidentResource: vi.fn(),
   request: vi.fn(),
   preview: vi.fn(),
 }));
@@ -21,9 +22,12 @@ vi.mock('@/lib/api-v2/rate-limit', () => ({ enforceV2RateLimit: vi.fn(async () =
 vi.mock('@/lib/prisma', () => ({
   __esModule: true,
   default: {
-    incident: { findUnique: mocks.findIncident },
+    incident: { findUnique: mocks.findIncident, count: vi.fn().mockResolvedValue(1) },
     incidentRoleAssignment: { findMany: vi.fn().mockResolvedValue([]) },
   },
+}));
+vi.mock('@/lib/access/incident-relations', () => ({
+  resolveIncidentResourceForActor: mocks.incidentResource,
 }));
 vi.mock('@/lib/escalation/authorization', () => ({ requestIncidentEscalation: mocks.request }));
 vi.mock('@/lib/escalation/preview', () => ({ previewIncidentEscalation: mocks.preview }));
@@ -56,6 +60,7 @@ function get(query: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.incidentResource.mockResolvedValue({ type: 'incident', id: 'inc-1', visibility: 'PUBLIC' });
   mocks.findIncident.mockResolvedValue({
     id: 'inc-1',
     status: 'OPEN',
@@ -135,6 +140,7 @@ describe('POST /incidents/{id}/escalate', () => {
     expect(mocks.request).toHaveBeenCalledWith(
       expect.objectContaining({
         target,
+        actor: { userId: 'operator', name: 'CI key' },
         source: 'REST_API',
         idempotency: { key: 'k-1', principalId: 'key' },
       })
@@ -142,6 +148,18 @@ describe('POST /incidents/{id}/escalate', () => {
     const { data } = await response.json();
     expect(data.paged).toMatchObject({ targetName: 'DB on call', targetCount: 1 });
     expect(data.message).toBe('Paged “DB on call” (1 person). Ownership is unchanged.');
+  });
+
+  it('authorizes on the incident resource, so paging and roles count (as on web and chat)', async () => {
+    mocks.request.mockResolvedValue({
+      requested: true,
+      target: { type: 'NEXT_LEVEL' },
+      execution: { outcome: 'COMPLETED', escalated: false },
+    });
+    await post();
+    expect(mocks.incidentResource).toHaveBeenCalledWith(mocks.actor, 'inc-1');
+    mocks.incidentResource.mockResolvedValue(null);
+    expect((await post()).status).toBe(404);
   });
 
   it('rejects an incomplete or unknown target before escalating', async () => {

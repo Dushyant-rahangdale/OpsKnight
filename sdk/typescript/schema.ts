@@ -4877,7 +4877,10 @@ export interface OperationRequests {
   acknowledgeIncident: {
     params: { id: string };
     headers?: { 'Idempotency-Key'?: string };
-    body?: { note?: string } & Record<string, unknown>;
+    body?: {
+      note?: string;
+      expectedStatus?: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED' | 'SNOOZED' | 'SUPPRESSED';
+    } & Record<string, unknown>;
   };
   assignIncident: {
     params: { id: string };
@@ -4893,13 +4896,12 @@ export interface OperationRequests {
     params: { id: string };
     headers?: { 'Idempotency-Key'?: string };
     body?: {
-      target?: {
-        type: 'NEXT_LEVEL' | 'USER' | 'TEAM' | 'SCHEDULE' | 'POLICY';
-        userId?: string;
-        teamId?: string;
-        scheduleId?: string;
-        policyId?: string;
-      } & Record<string, unknown>;
+      target?:
+        | { type: 'NEXT_LEVEL' }
+        | { type: 'USER'; userId: string }
+        | { type: 'TEAM'; teamId: string }
+        | { type: 'SCHEDULE'; scheduleId: string }
+        | { type: 'POLICY'; policyId: string };
     };
   };
   listIncidentNotes: { params: { id: string } };
@@ -4912,6 +4914,7 @@ export interface OperationRequests {
     params: { id: string };
     headers?: { 'Idempotency-Key'?: string };
     body?: {
+      expectedStatus?: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED' | 'SNOOZED' | 'SUPPRESSED';
       resolutionNote?: string;
       resolutionKind?: 'MANUAL' | 'SOURCE_RECOVERY' | 'AUTOMATION' | 'AUTO_TIMEOUT' | 'UNKNOWN';
     } & Record<string, unknown>;

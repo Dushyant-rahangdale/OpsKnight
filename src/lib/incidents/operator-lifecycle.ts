@@ -35,6 +35,7 @@ type OperatorLifecycleSource = Extract<IncidentLifecycleSource, 'WEB' | 'MOBILE'
 
 function revalidateIncident(incidentId: string): void {
   revalidatePath(`/incidents/${incidentId}`);
+  revalidatePath(`/m/incidents/${incidentId}`);
   revalidatePath('/incidents');
   revalidatePath('/');
 }

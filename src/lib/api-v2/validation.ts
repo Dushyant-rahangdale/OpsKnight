@@ -106,11 +106,17 @@ export const IncidentUpdateV2Schema = z.object({
   assigneeId: z.string().trim().nullable().optional(),
 });
 
+const IncidentExpectedStatusSchema = z
+  .enum(['OPEN', 'ACKNOWLEDGED', 'RESOLVED', 'SNOOZED', 'SUPPRESSED'])
+  .optional();
+
 export const IncidentAcknowledgeV2Schema = z.object({
+  expectedStatus: IncidentExpectedStatusSchema,
   note: z.string().trim().max(1000).optional(),
 });
 
 export const IncidentResolveV2Schema = z.object({
+  expectedStatus: IncidentExpectedStatusSchema,
   // The lifecycle engine caps resolution notes at 1000 characters.
   resolutionNote: z.string().trim().max(1000).optional(),
   resolutionKind: z

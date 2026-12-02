@@ -210,6 +210,31 @@ describe('buildMicrosoftTeamsIncidentCard', () => {
     expect((card.refresh as { userIds: string[] }).userIds).toEqual(['29:alice']);
   });
 
+  it('carries the shown owner on "Assign to me" and shows the clicker\'s outcome notice', () => {
+    const card = buildMicrosoftTeamsIncidentCard(
+      {
+        incident: { ...incident(), owner: { assigneeId: 'user-a', teamId: null } },
+        eventType: 'triggered',
+      },
+      {
+        notice: 'Someone else changed the owner of this incident.',
+        interactive: {
+          destinationId: 'dest-1',
+          messageGeneration: 4,
+          capabilities: { canAssignSelf: true },
+        },
+      }
+    );
+    const assign = (card.actions as Array<{ verb?: string; data?: Record<string, unknown> }>).find(
+      action => action.verb === 'opsknight.incident.assign-self'
+    );
+    expect(assign?.data).toMatchObject({
+      incidentId: 'inc_123',
+      expectedOwner: { assigneeId: 'user-a', teamId: null },
+    });
+    expect(JSON.stringify(card.body)).toContain('Someone else changed the owner of this incident.');
+  });
+
   it('does not render join meeting action when meeting is absent or not READY (e.g. gen1 closed or gen2 provisioning)', () => {
     const card = buildMicrosoftTeamsIncidentCard(
       { incident: incident(), eventType: 'triggered' },
