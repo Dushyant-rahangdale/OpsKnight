@@ -3,6 +3,7 @@ import { getIngestionAutomationConfigs } from '@/lib/automation/settings';
 import { resolveSupportHours } from '@/lib/incidents/support-hours';
 import { finalizeEscalationExecution } from '@/lib/escalation/repository';
 import { dispatchIncidentEffects } from '@/lib/incident-effect-dispatch';
+import { getCriticalBacklogLagMs } from '@/lib/intelligence/jobs/backpressure';
 import {
   readPublishedIncidentPolicies,
   readPublishedClassificationPolicies,
@@ -318,6 +319,82 @@ describe('PostgreSQL ingestion durability', () => {
           where: { id: 'default' },
           data: { enabled: config.enabled },
         });
+    }
+  });
+
+  it('dispatches ordinary work that records the acting user', async () => {
+    const result = await processEvent(envelope('actor-dispatch').event, serviceId, 'integration');
+    if (!('incident' in result) || !result.incident) throw new Error('Expected a new incident');
+    const parent = (
+      await prisma.backgroundJob.findMany({
+        where: { payload: { path: ['incidentId'], equals: result.incident.id } },
+      })
+    ).find(job => (job.payload as Prisma.JsonObject).effect === 'DISPATCH_ORDINARY')!;
+    const token = randomUUID();
+    await prisma.backgroundJob.update({
+      where: { id: parent.id },
+      data: {
+        status: 'PROCESSING_V2',
+        attempts: 1,
+        claimToken: token,
+        payload: { ...(parent.payload as Prisma.JsonObject), actorId },
+      },
+    });
+    expect(await dispatchIncidentEffects(parent.id, 1, token)).toBe(true);
+    const children = await prisma.backgroundJob.findMany({
+      where: { payload: { path: ['dispatchOrderId'], equals: parent.id } },
+    });
+    expect(children.length).toBeGreaterThan(0);
+    for (const child of children)
+      expect((child.payload as Prisma.JsonObject).actorId).toBe(actorId);
+  });
+
+  it('fails a malformed dispatch at once and does not count work queued behind a retry as lag', async () => {
+    const incidentId = `lag-${randomUUID()}`;
+    const base = {
+      task: 'EVENT_SIDE_EFFECT',
+      effect: 'DISPATCH_ORDINARY',
+      lane: 'ORDINARY_DISPATCH',
+      incidentId,
+      sourceEventId: randomUUID(),
+      dispatch: { version: 1, effects: ['WAR_ROOM_TOPIC'] },
+    };
+    const hourAgo = new Date(Date.now() - 3_600_000);
+    const token = randomUUID();
+    const head = await prisma.backgroundJob.create({
+      data: {
+        type: 'SCHEDULED_TASK',
+        status: 'PROCESSING_V2',
+        attempts: 1,
+        claimToken: token,
+        createdAt: hourAgo,
+        scheduledAt: new Date(Date.now() + 600_000),
+        // Malformed: no sourceEventId. Valid eventOrderAt keeps the lag query's ordering cast safe.
+        payload: { ...base, sourceEventId: undefined, eventOrderAt: hourAgo.toISOString() },
+      },
+    });
+    const waiting = await prisma.backgroundJob.create({
+      data: {
+        type: 'SCHEDULED_TASK',
+        status: 'PENDING_V2',
+        // Same transaction as the head (equal createdAt); only the event order separates them.
+        createdAt: hourAgo,
+        scheduledAt: hourAgo,
+        payload: { ...base, eventOrderAt: new Date(hourAgo.getTime() + 1).toISOString() },
+      },
+    });
+    try {
+      await prisma.backgroundJob.update({ where: { id: head.id }, data: { status: 'PENDING_V2' } });
+      expect(await getCriticalBacklogLagMs()).toBeLessThan(1_800_000);
+      await prisma.backgroundJob.update({
+        where: { id: head.id },
+        data: { status: 'PROCESSING_V2' },
+      });
+      await expect(dispatchIncidentEffects(head.id, 1, token)).rejects.toThrow(
+        'Invalid dispatch payload'
+      );
+    } finally {
+      await prisma.backgroundJob.deleteMany({ where: { id: { in: [head.id, waiting.id] } } });
     }
   });
 

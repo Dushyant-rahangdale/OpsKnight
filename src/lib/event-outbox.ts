@@ -2,6 +2,9 @@ import crypto from 'crypto';
 import { IncidentStatus, Prisma } from '@prisma/client';
 import type { IncidentLifecycleCommand, IncidentLifecycleSource } from './incidents/lifecycle';
 
+/** Prefix of the error for a malformed ordinary dispatch payload; the queue fails such a job without retrying. */
+export const INVALID_DISPATCH_PAYLOAD = 'Invalid dispatch payload';
+
 export type EventOutboxAction = 'triggered' | 'resolved' | 'acknowledged';
 
 export type EventSideEffect =

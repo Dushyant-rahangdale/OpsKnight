@@ -1,7 +1,7 @@
 /** PostgreSQL-backed durable job queue. */
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import type { EventSideEffectPayload } from '../event-outbox';
+import { INVALID_DISPATCH_PAYLOAD, type EventSideEffectPayload } from '../event-outbox';
 import { logger } from '../logger';
 import prisma from '../prisma';
 import {
@@ -797,7 +797,19 @@ export async function markJobFailed(
     });
     return;
   }
-  const shouldRetry = job.attempts < job.maxAttempts && !isNonRetryableBackgroundJobError(error);
+  const shouldRetry =
+    job.attempts < job.maxAttempts &&
+    !isNonRetryableBackgroundJobError(error) &&
+    // Scoped to dispatch jobs: other job errors can carry provider-controlled text.
+    !(isCompactDispatchJob(job) && error.startsWith(INVALID_DISPATCH_PAYLOAD));
+  // Retries clear the stored error, so this log is the only trace of why an attempt failed.
+  logger.warn('jobs.attempt_failed', {
+    jobId,
+    type: job.type,
+    attempt: job.attempts,
+    willRetry: shouldRetry,
+    error: error.slice(0, 500),
+  });
   const now = new Date();
 
   if (!shouldRetry && job.type === 'ENCRYPTION_LIFECYCLE') {
