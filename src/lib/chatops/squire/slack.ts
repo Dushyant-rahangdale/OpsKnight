@@ -28,7 +28,8 @@ import {
   slackSquireSender,
   type SquireIdentity,
 } from './identity';
-import { SLACK_GONE } from './publish';
+import { SLACK_GONE, SQUIRE_BRIEF_FEEDBACK_ACTIONS } from './publish';
+import { resolveUserActor } from '@/lib/authorization-actors';
 import {
   appLink,
   escapeSlack,
@@ -445,6 +446,59 @@ type SlackButtonPayload = {
 
 export function isSlackSquireAction(actionId: unknown): boolean {
   return actionId === SQUIRE_SLACK_CONFIRM_ACTION || actionId === SQUIRE_SLACK_DISMISS_ACTION;
+}
+
+export function isSlackSquireBriefFeedback(actionId: unknown): boolean {
+  return (
+    actionId === SQUIRE_BRIEF_FEEDBACK_ACTIONS.HELPFUL ||
+    actionId === SQUIRE_BRIEF_FEEDBACK_ACTIONS.NOT_HELPFUL
+  );
+}
+
+/**
+ * Helpful / Not helpful on an auto-investigation brief card. Recorded as the clicking person, who must be a
+ * linked OpsKnight user able to read the incident; the answer is only visible to them.
+ */
+export async function handleSlackSquireBriefFeedback(
+  payload: SlackButtonPayload
+): Promise<Record<string, unknown>> {
+  const action = payload.actions?.[0];
+  const ephemeral = (text: string) => ({
+    response_type: 'ephemeral',
+    replace_original: false,
+    text,
+  });
+  const incidentId = typeof action?.value === 'string' ? action.value.slice(0, 64) : '';
+  if (!incidentId)
+    return ephemeral('This card is no longer valid. Open the incident in OpsKnight.');
+  const incident = await prisma.incident.findUnique({
+    where: { id: incidentId },
+    select: { serviceId: true },
+  });
+  const teamId = payload.team?.id ?? '';
+  const botToken = incident ? await slackInstallationToken(teamId, incident.serviceId) : null;
+  const slackUserId = payload.user?.id ?? '';
+  const user =
+    botToken && slackUserId
+      ? await resolveOpsKnightUser(slackUserId, botToken, {
+          teamId,
+          enterpriseId: payload.enterprise?.id ?? null,
+        })
+      : null;
+  const actor = user ? await resolveUserActor(user.id) : null;
+  if (!actor || actor.status !== 'ACTIVE') return ephemeral(SQUIRE_CHAT_NOT_LINKED);
+  const { recordAutoInvestigationFeedback } =
+    await import('@/lib/intelligence/auto-investigation/feedback');
+  try {
+    await recordAutoInvestigationFeedback(
+      actor,
+      incidentId,
+      action?.action_id === SQUIRE_BRIEF_FEEDBACK_ACTIONS.HELPFUL ? 'HELPFUL' : 'NOT_HELPFUL'
+    );
+  } catch {
+    return ephemeral('You cannot rate this brief. Open the incident in OpsKnight.');
+  }
+  return ephemeral('Thanks, noted. Squire uses this to rank its sources.');
 }
 
 /**

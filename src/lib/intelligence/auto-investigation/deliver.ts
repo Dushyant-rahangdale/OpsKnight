@@ -6,7 +6,11 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { getEncryptionKey } from '@/lib/encryption';
 import { enqueueCentralNotification } from '@/lib/notification-control-plane';
 import { getBaseUrl } from '@/lib/env-validation';
-import { publishSquireUpdate, type SquireDestination } from '@/lib/chatops/squire/publish';
+import {
+  publishSquireUpdate,
+  type SquireBriefCard,
+  type SquireDestination,
+} from '@/lib/chatops/squire/publish';
 import { channelSafeInvestigation } from '../memory/proactive-digest';
 import { renderDeliveryTemplate, type DeliveryPlan, type Depth } from './contract';
 import { inTimeWindow } from './evaluate';
@@ -105,6 +109,51 @@ export function deliveryMarkdown(input: DeliveryInput): string | null {
   ].join('\n');
 }
 
+/**
+ * The brief as a chat card, from the same channel-safe parts as the text: hypothesis titles and confidence
+ * (via channelSafeInvestigation), metric lines and which sources were checked. Never explanation prose, next
+ * checks or log text: they can quote records the channel's members may not read.
+ */
+export function briefCard(input: DeliveryInput): SquireBriefCard {
+  const safe = input.answer ? channelSafeInvestigation(input.answer, input.incidentId) : '';
+  const causes = [...safe.matchAll(/^\d+\.\s+\*\*(.+?)\*\*\s+—\s+confidence (\d{1,3})%/gm)].map(
+    match => ({
+      title: match[1]!.slice(0, 200),
+      confidence: Number(match[2]) / 100,
+    })
+  );
+  const inconclusive = !input.answer || /Result: inconclusive/.test(safe) || causes.length === 0;
+  const seen = new Map<string, SquireBriefCard['sources'][number]>();
+  for (const section of input.pack?.sections ?? []) {
+    const label = section.connection?.name ?? (section.recipeId === 'changes' ? 'Changes' : null);
+    if (!label) continue;
+    const current = seen.get(label);
+    // A source counts as read when any of its reads worked.
+    if (!current || (current.status !== 'ok' && section.status === 'ok'))
+      seen.set(label, {
+        label: label.slice(0, 80),
+        status: section.status,
+        // The source's own deep link (vendor view, commit or pull request); https only.
+        ...(section.link && /^https:\/\//.test(section.link)
+          ? { link: section.link.slice(0, 500) }
+          : {}),
+      });
+  }
+  return {
+    headline: input.answer
+      ? inconclusive
+        ? 'The evidence read so far does not establish a cause.'
+        : causes[0]!.title
+      : 'Evidence gathered; no AI conclusion for this incident.',
+    inconclusive,
+    concluded: Boolean(input.answer),
+    causes: causes.slice(0, 3),
+    signals: input.pack ? evidenceChannelLines(input.pack, 5) : [],
+    sources: [...seen.values()].slice(0, 12),
+    nextChecks: [],
+  };
+}
+
 export async function deliverAutoInvestigation(input: DeliveryInput): Promise<DeliveryOutcome> {
   const { plan, incidentId } = input;
   if (!plan.targets.length) return 'nothing';
@@ -143,6 +192,8 @@ export async function deliverAutoInvestigation(input: DeliveryInput): Promise<De
       title: heading.slice(0, 200),
       markdown,
       destination,
+      // Digests stay threaded text; the brief itself is a card (a custom template keeps its own text).
+      ...(kind === 'INVESTIGATION' && !plan.template ? { card: briefCard(input) } : {}),
     });
 
   for (const target of plan.targets) {

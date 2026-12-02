@@ -73,7 +73,38 @@ export interface SquireChannelUpdate {
    * notification in the service's Slack or Teams channel (auto-investigation delivery plans opt into it).
    */
   destination?: SquireDestination;
+  /** A structured brief (auto-investigation): rendered as a card instead of the markdown body. */
+  card?: SquireBriefCard;
 }
+
+/** Channel-safe parts of an auto-investigation brief: titles, numbers and links, never log or error text. */
+export const squireBriefCardSchema = z.object({
+  headline: z.string().max(300),
+  inconclusive: z.boolean(),
+  /** An AI conclusion was written (evidence alone has nothing to rate). */
+  concluded: z.boolean().optional(),
+  /** Ranked likely causes with the model's confidence (0..1). */
+  causes: z.array(z.object({ title: z.string().max(200), confidence: z.number() })).max(4),
+  /** Metric changes, e.g. "Request errors (Datadog): 20 (+300% vs last week)". */
+  signals: z.array(z.string().max(200)).max(5),
+  /** Every source checked and how it went, with a deep link when there is one. */
+  sources: z
+    .array(
+      z.object({
+        label: z.string().max(80),
+        status: z.enum(['ok', 'empty', 'error', 'skipped']),
+        link: z.string().max(500).optional(),
+      })
+    )
+    .max(12),
+  nextChecks: z.array(z.string().max(240)).max(3),
+});
+export type SquireBriefCard = z.infer<typeof squireBriefCardSchema>;
+/** Slack action ids of the brief card's rating buttons (handled in slack.ts). */
+export const SQUIRE_BRIEF_FEEDBACK_ACTIONS = {
+  HELPFUL: 'squire_brief_helpful',
+  NOT_HELPFUL: 'squire_brief_not_helpful',
+} as const;
 
 export type SquireDestination = 'WAR_ROOM' | 'ALERT_THREAD';
 /** Alert-thread messages are recorded under their own kind, so they never collide with the war room's. */
@@ -240,6 +271,7 @@ const retryPayloadSchema = z.object({
   title: z.string(),
   markdown: z.string(),
   destination: z.enum(['WAR_ROOM', 'ALERT_THREAD']).optional(),
+  card: squireBriefCardSchema.optional(),
 });
 
 /**
@@ -258,6 +290,7 @@ async function scheduleRetry(update: SquireChannelUpdate) {
     ...(update.destination === 'ALERT_THREAD' ? { destination: update.destination } : {}),
     title: cleanTitle(update.title),
     markdown: (update.markdown ?? '').slice(0, MARKDOWN_MAX),
+    ...(update.card ? { card: update.card } : {}),
   };
   const refreshed = await prisma.backgroundJob.updateMany({
     where: {
@@ -671,6 +704,15 @@ export function renderSlackSquireUpdate(
     baseUrl
   );
   const link = incidentLink(update.incidentId, baseUrl);
+  if (update.card)
+    return {
+      text: escapeSlack(`${identity.name}: ${title}`),
+      blocks: slackSquireBlocks(
+        slackBriefBlocks(update, title, link, identity, baseUrl),
+        identity,
+        canCustomize
+      ),
+    };
   const blocks: Record<string, unknown>[] = [
     { type: 'section', text: { type: 'mrkdwn', text: `*${escapeSlack(title)}*` } },
     ...chunks(body, SLACK_SECTION_MAX, SLACK_SECTIONS).map(part => ({
@@ -695,6 +737,198 @@ export function renderSlackSquireUpdate(
   };
 }
 
+const STATUS_ICON = { ok: '✅', empty: '➖', error: '⚠️', skipped: '⏭️' } as const;
+const percent = (confidence: number) =>
+  `${Math.round(Math.min(1, Math.max(0, confidence)) * 100)}%`;
+const safeLink = (raw: string | undefined, baseUrl: string) =>
+  raw ? (raw.startsWith('/') ? appLink(raw, baseUrl) : /^https:\/\//.test(raw) ? raw : null) : null;
+
+/**
+ * The brief as a card: verdict, likely causes with confidence, key signals, every source checked (with links)
+ * and the incident button. Same channel-safe content as the markdown body, laid out for a glance.
+ */
+function slackBriefBlocks(
+  update: SquireChannelUpdate,
+  title: string,
+  link: string | null,
+  identity: SquireIdentity,
+  baseUrl: string
+): Record<string, unknown>[] {
+  const card = update.card!;
+  const blocks: Record<string, unknown>[] = [
+    { type: 'header', text: { type: 'plain_text', text: title.slice(0, 150), emoji: true } },
+    {
+      type: 'section',
+      text: {
+        type: 'mrkdwn',
+        text: fitSlack(
+          `${card.inconclusive ? ':grey_question: *Inconclusive*' : ':mag: *Likely cause*'}\n${escapeSlack(card.headline)}`
+        ),
+      },
+    },
+  ];
+  if (card.causes.length)
+    blocks.push({
+      type: 'section',
+      text: {
+        type: 'mrkdwn',
+        text: fitSlack(
+          card.causes
+            .map(
+              (cause, index) =>
+                `${index + 1}. ${escapeSlack(cause.title)} — *${percent(cause.confidence)}*`
+            )
+            .join('\n')
+        ),
+      },
+    });
+  if (card.signals.length)
+    blocks.push({
+      type: 'section',
+      text: {
+        type: 'mrkdwn',
+        text: fitSlack(
+          `*Key signals*\n${card.signals.map(line => `• ${escapeSlack(line)}`).join('\n')}`
+        ),
+      },
+    });
+  if (card.nextChecks.length)
+    blocks.push({
+      type: 'section',
+      text: {
+        type: 'mrkdwn',
+        text: fitSlack(
+          `*Check next*\n${card.nextChecks.map(line => `• ${escapeSlack(line)}`).join('\n')}`
+        ),
+      },
+    });
+  if (card.sources.length)
+    blocks.push({
+      type: 'context',
+      elements: [
+        {
+          type: 'mrkdwn',
+          text: fitSlack(
+            `Checked: ${card.sources
+              .map(source => {
+                const href = safeLink(source.link, baseUrl);
+                const label = escapeSlack(source.label);
+                return `${STATUS_ICON[source.status]} ${href ? `<${href}|${label}>` : label}`;
+              })
+              .join('  ')}`
+          ),
+        },
+      ],
+    });
+  blocks.push({ type: 'divider' });
+  const buttons: Record<string, unknown>[] = [
+    ...(link
+      ? [
+          {
+            type: 'button',
+            style: 'primary',
+            text: { type: 'plain_text', text: 'Open incident' },
+            url: link,
+            action_id: 'squire_brief_open',
+          },
+          {
+            type: 'button',
+            text: { type: 'plain_text', text: 'See evidence' },
+            url: `${link}?insights=why`,
+            action_id: 'squire_brief_evidence',
+          },
+        ]
+      : []),
+  ];
+  // Rating buttons only on an AI conclusion (evidence alone has nothing to rate).
+  if (card.concluded)
+    buttons.push(
+      {
+        type: 'button',
+        text: { type: 'plain_text', text: 'Helpful' },
+        value: update.incidentId,
+        action_id: SQUIRE_BRIEF_FEEDBACK_ACTIONS.HELPFUL,
+      },
+      {
+        type: 'button',
+        text: { type: 'plain_text', text: 'Not helpful' },
+        value: update.incidentId,
+        action_id: SQUIRE_BRIEF_FEEDBACK_ACTIONS.NOT_HELPFUL,
+      }
+    );
+  if (buttons.length) blocks.push({ type: 'actions', elements: buttons });
+  blocks.push({
+    type: 'context',
+    elements: [
+      {
+        type: 'mrkdwn',
+        text: `${escapeSlack(identity.name)} · ${KIND_LABEL[update.kind]} · confidence is the model's estimate, not proof`,
+      },
+    ],
+  });
+  return blocks;
+}
+
+/** The brief card for Teams: the same parts as Slack's. */
+function teamsBriefBody(update: SquireChannelUpdate, baseUrl: string): Record<string, unknown>[] {
+  const card = update.card!;
+  return [
+    {
+      type: 'TextBlock',
+      wrap: true,
+      weight: 'Bolder',
+      text: `${card.inconclusive ? 'Inconclusive' : 'Likely cause'}: ${card.headline}`,
+    },
+    ...(card.causes.length
+      ? [
+          {
+            type: 'FactSet',
+            facts: card.causes.map((cause, index) => ({
+              title: `${index + 1}. ${percent(cause.confidence)}`,
+              value: cause.title,
+            })),
+          },
+        ]
+      : []),
+    ...(card.signals.length
+      ? [
+          {
+            type: 'TextBlock',
+            wrap: true,
+            text: `**Key signals**\n\n${card.signals.map(line => `- ${line}`).join('\n')}`,
+          },
+        ]
+      : []),
+    ...(card.nextChecks.length
+      ? [
+          {
+            type: 'TextBlock',
+            wrap: true,
+            text: `**Check next**\n\n${card.nextChecks.map(line => `- ${line}`).join('\n')}`,
+          },
+        ]
+      : []),
+    ...(card.sources.length
+      ? [
+          {
+            type: 'TextBlock',
+            wrap: true,
+            isSubtle: true,
+            size: 'Small',
+            text: `Checked: ${card.sources
+              .map(source => {
+                const href = safeLink(source.link, baseUrl);
+                // Labels are names typed by an administrator: no markdown survives into the card.
+                const label = source.label.replace(/[[\]()*_`<>|]/g, '');
+                return `${STATUS_ICON[source.status]} ${href ? `[${label}](${href})` : label}`;
+              })
+              .join('  ')}`,
+          },
+        ]
+      : []),
+  ];
+}
+
 /** Adaptive Card for one update, with the Squire header (Teams always shows the app as sender). */
 export function renderTeamsSquireUpdate(
   update: SquireChannelUpdate,
@@ -714,14 +948,18 @@ export function renderTeamsSquireUpdate(
           weight: 'Bolder',
           text: markdownToTeams(cleanTitle(update.title), baseUrl),
         },
-        {
-          type: 'TextBlock',
-          wrap: true,
-          text: markdownToTeams(
-            ((update.markdown ?? '').trim() || '_No details yet._').slice(0, TEAMS_BODY_MAX),
-            baseUrl
-          ),
-        },
+        ...(update.card
+          ? teamsBriefBody(update, baseUrl)
+          : [
+              {
+                type: 'TextBlock',
+                wrap: true,
+                text: markdownToTeams(
+                  ((update.markdown ?? '').trim() || '_No details yet._').slice(0, TEAMS_BODY_MAX),
+                  baseUrl
+                ),
+              },
+            ]),
         {
           type: 'TextBlock',
           wrap: true,

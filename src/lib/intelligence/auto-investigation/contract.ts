@@ -439,6 +439,7 @@ export const policyInputSchema = z
      * Turning a scope ON normally requires a shadow run first (decisions recorded in SHADOW within 7 days).
      * True skips that check, for example when importing a policy already proven elsewhere.
      */
+    /** Accepted for compatibility; a scope no longer needs a shadow run before it is turned on. */
     skipShadowCheck: z.boolean().default(false),
   })
   .strict();
@@ -576,4 +577,113 @@ export function renderDeliveryTemplate(
       Object.hasOwn(values, key) ? (values[key as keyof typeof values] ?? '') : ''
     )
     .slice(0, 4_000);
+}
+
+/**
+ * The simple setup (the settings page's main form): one switch, a depth, which incidents and where to post. It is
+ * stored as ordinary rules with `quick-` ids, so rules-as-code, the API and every run path stay the same.
+ */
+export const QUICK_SCOPES = ['ALL', 'HIGH_URGENCY', 'TOP_PRIORITY'] as const;
+export const QUICK_DEPTH_VALUES = ['EVIDENCE', 'SUMMARY', 'INVESTIGATE'] as const;
+export const quickSetupSchema = z
+  .object({
+    enabled: z.boolean(),
+    depth: z.enum(QUICK_DEPTH_VALUES),
+    incidents: z.enum(QUICK_SCOPES),
+    /** A full investigation for P1 and P2 even when the depth is lighter. */
+    investigateTopPriority: z.boolean(),
+    /** Post the brief in the incident's Slack or Teams war room and under the alert notification. */
+    postToChat: z.boolean(),
+    monthlyUsd: z.number().min(0).max(1_000_000).optional(),
+  })
+  .strict();
+export type QuickSetup = z.infer<typeof quickSetupSchema>;
+
+export const QUICK_DEFAULTS: QuickSetup = {
+  enabled: true,
+  depth: 'SUMMARY',
+  incidents: 'ALL',
+  investigateTopPriority: true,
+  postToChat: true,
+};
+
+/** The rules a simple setup stands for, merged into the current definition (extraction, storm cap kept). */
+export function quickSetupDefinition(
+  setup: QuickSetup,
+  current: AutoInvestigationDefinition | null
+): z.input<typeof definitionSchema> {
+  type RuleInput = z.input<typeof ruleSchema>;
+  const delivery: NonNullable<RuleInput['action']['delivery']> = {
+    targets: setup.postToChat ? ['WAR_ROOM', 'ALERT_THREAD'] : [],
+  };
+  const top: RuleInput['match'] = { priority: { in: ['P1', 'P2'] } };
+  const match: RuleInput['match'] =
+    setup.incidents === 'ALL'
+      ? {}
+      : setup.incidents === 'HIGH_URGENCY'
+        ? { urgency: { in: ['HIGH'] } }
+        : top;
+  const depth: RuleInput['action']['depth'] = setup.depth;
+  const investigate: RuleInput['action']['depth'] = 'INVESTIGATE';
+  // Fields edited as code on a quick rule (template, re-assessment, delay…) survive a save here.
+  const prior = (id: string) => current?.rules.find(rule => rule.id === id)?.action;
+  const action = (id: string, ruleDepth: RuleInput['action']['depth']): RuleInput['action'] => ({
+    ...prior(id),
+    depth: ruleDepth,
+    delivery: { ...prior(id)?.delivery, targets: delivery.targets },
+  });
+  const rules: RuleInput[] = [
+    ...(setup.investigateTopPriority && setup.depth !== 'INVESTIGATE'
+      ? [
+          {
+            id: 'quick-top-priority',
+            label: 'P1 and P2: full investigation',
+            match: top,
+            action: action('quick-top-priority', investigate),
+          },
+        ]
+      : []),
+    {
+      id: 'quick-main',
+      label: 'Every matching incident',
+      match,
+      action: action('quick-main', depth),
+    },
+  ];
+  // The monthly cap is the form's; a daily cap set as code is kept.
+  const { monthlyUsd: _previousMonthly, ...kept } = current?.budget ?? {};
+  const budget =
+    setup.monthlyUsd !== undefined
+      ? { ...kept, monthlyUsd: setup.monthlyUsd }
+      : Object.keys(kept).length
+        ? kept
+        : null;
+  return {
+    ...(current ? { extraction: current.extraction, stormCap: current.stormCap } : {}),
+    rules,
+    ...(budget ? { budget } : {}),
+    // Service names found by discovery are used without review (industry default; overrides stay manual).
+    autoUseSuggestionsAbove: current?.autoUseSuggestionsAbove ?? 0.7,
+  };
+}
+
+/** The simple setup a stored definition came from, or null when its rules were written by hand. */
+export function readQuickSetup(
+  mode: string | null,
+  definition: AutoInvestigationDefinition | null
+): QuickSetup | null {
+  if (!definition || definition.rules.length === 0) return null;
+  if (!definition.rules.every(rule => rule.id.startsWith('quick-'))) return null;
+  const main = definition.rules.find(rule => rule.id === 'quick-main');
+  if (!main || !['EVIDENCE', 'SUMMARY', 'INVESTIGATE'].includes(main.action.depth)) return null;
+  return {
+    enabled: mode === 'ON',
+    depth: main.action.depth as QuickSetup['depth'],
+    incidents: main.match.urgency ? 'HIGH_URGENCY' : main.match.priority ? 'TOP_PRIORITY' : 'ALL',
+    investigateTopPriority: definition.rules.some(rule => rule.id === 'quick-top-priority'),
+    postToChat: main.action.delivery.targets.length > 0,
+    ...(definition.budget?.monthlyUsd !== undefined
+      ? { monthlyUsd: definition.budget.monthlyUsd }
+      : {}),
+  };
 }

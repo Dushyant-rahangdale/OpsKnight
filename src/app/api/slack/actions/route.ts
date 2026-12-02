@@ -151,6 +151,13 @@ export async function handleSlackActionRequest(payload: SlackActionPayload) {
 
       // Squire suggestion buttons carry a sealed proposal, not an incident action.
       const squire = await import('@/lib/chatops/squire/slack');
+      if (squire.isSlackSquireBriefFeedback(action.action_id)) {
+        return NextResponse.json(
+          await squire.handleSlackSquireBriefFeedback(
+            payload as Parameters<typeof squire.handleSlackSquireBriefFeedback>[0]
+          )
+        );
+      }
       if (squire.isSlackSquireAction(action.action_id)) {
         return NextResponse.json(
           await squire.handleSlackSquireButton(

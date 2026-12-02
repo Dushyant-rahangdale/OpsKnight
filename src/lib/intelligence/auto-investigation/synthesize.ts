@@ -12,27 +12,38 @@ import { evidenceBrief, type EvidencePack } from './evidence';
 
 /** The one-call summary tier: the evidence pack in, ranked hypotheses out. No tools, no loop. */
 
-export const summarySchema = z
-  .object({
-    headline: z.string().trim().min(1).max(240),
-    hypotheses: z
-      .array(
-        z
-          .object({
-            title: z.string().trim().min(1).max(160),
-            explanation: z.string().trim().max(600),
-            confidence: z.number().min(0).max(1),
-            /** Section ids (recipe ids) that support it. */
-            evidence: z.array(z.string().max(40)).max(6),
-          })
-          .strict()
-      )
-      .max(4),
-    nextChecks: z.array(z.string().trim().max(240)).max(5),
-    inconclusive: z.boolean(),
-  })
-  .strict();
+// Lenient on the way in: a model that writes one sentence too many must not lose the whole brief. Lengths are
+// clipped after parsing (clipSummary), and unknown keys are dropped rather than rejected.
+export const summarySchema = z.object({
+  headline: z.string().trim().min(1),
+  hypotheses: z.array(
+    z.object({
+      title: z.string().trim().min(1),
+      explanation: z.string().trim(),
+      confidence: z.number().min(0).max(1),
+      /** Section ids (recipe ids) that support it. */
+      evidence: z.array(z.string()),
+    })
+  ),
+  nextChecks: z.array(z.string().trim()),
+  inconclusive: z.boolean(),
+});
 export type AutoSummary = z.infer<typeof summarySchema>;
+
+/** The stored and rendered shape: four hypotheses at most, every text at its display length. */
+export function clipSummary(summary: AutoSummary): AutoSummary {
+  return {
+    headline: summary.headline.slice(0, 240),
+    hypotheses: summary.hypotheses.slice(0, 4).map(hypothesis => ({
+      title: hypothesis.title.slice(0, 160),
+      explanation: hypothesis.explanation.slice(0, 600),
+      confidence: hypothesis.confidence,
+      evidence: hypothesis.evidence.slice(0, 6).map(id => id.slice(0, 40)),
+    })),
+    nextChecks: summary.nextChecks.slice(0, 5).map(check => check.slice(0, 240)),
+    inconclusive: summary.inconclusive,
+  };
+}
 
 const oneLine = (text: string, max: number) => text.replace(/\s+/g, ' ').trim().slice(0, max);
 const band = (confidence: number) =>
@@ -164,7 +175,7 @@ export async function synthesizeSummary(input: {
       maxOutputTokens: outputTokensFor('squire.auto-summary'),
     });
     return {
-      summary: result.object,
+      summary: clipSummary(result.object),
       model: result.served.model,
       usage: {
         inputTokens: result.usage.inputTokens,

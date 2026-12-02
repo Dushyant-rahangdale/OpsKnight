@@ -17,6 +17,11 @@ export const RECIPE_CAPABILITIES = [
   'apm',
   'releases',
   'mcp',
+  // Built-in reads with no query to write: code and pipeline repositories come from the changes in the window.
+  'diff',
+  'pipelines',
+  'deployments',
+  'kubernetes',
 ] as const;
 export type RecipeCapability = (typeof RECIPE_CAPABILITIES)[number];
 
@@ -70,6 +75,8 @@ export const selectorSchema = z
   .strict();
 export type TelemetrySelector = z.infer<typeof selectorSchema>;
 
+const QUERY_REQUIRED: ReadonlySet<RecipeCapability> = new Set(['metrics', 'logs', 'traces', 'mcp']);
+
 export const recipeSchema = z
   .object({
     id: z
@@ -94,7 +101,7 @@ export const recipeSchema = z
     if (
       recipe.capability === 'apm'
         ? !recipe.view
-        : recipe.capability !== 'errors' && recipe.capability !== 'releases' && !recipe.query
+        : QUERY_REQUIRED.has(recipe.capability) && !recipe.query
     )
       ctx.addIssue({ code: 'custom', path: ['query'], message: 'A query is required' });
   });
@@ -203,6 +210,15 @@ const SCOUT_RECIPES: Recipe[] = [
     capability: 'traces',
     query: 'service={{service}}',
   }),
+];
+
+/** Diffs of the code deployed in the window: files and line counts, never the patch text. */
+const CODE_RECIPES: Recipe[] = [
+  recipe({ id: 'code-changes', label: 'Code changes', signal: 'changes', capability: 'diff' }),
+];
+/** Pipeline runs that failed in the window, for the repositories the window's changes came from. */
+const CI_RECIPES: Recipe[] = [
+  recipe({ id: 'ci-runs', label: 'CI runs', signal: 'changes', capability: 'pipelines' }),
 ];
 
 export const DEFAULT_RECIPES: Readonly<Partial<Record<ObservabilityKind, readonly Recipe[]>>> = {
@@ -345,6 +361,30 @@ export const DEFAULT_RECIPES: Readonly<Partial<Record<ObservabilityKind, readonl
       signal: 'logs',
       capability: 'logs',
       query: '?ERROR ?Error ?Exception ?FATAL',
+    }),
+  ],
+  GITHUB: CODE_RECIPES,
+  GITLAB: CODE_RECIPES,
+  AZURE_DEVOPS: CODE_RECIPES,
+  GITHUB_ACTIONS: CI_RECIPES,
+  GITLAB_CI: CI_RECIPES,
+  ARGOCD: [
+    recipe({
+      id: 'argo-app',
+      label: 'Argo CD application',
+      signal: 'changes',
+      capability: 'deployments',
+      query: '{{service}}',
+    }),
+  ],
+  KUBERNETES: [
+    recipe({
+      id: 'workloads',
+      label: 'Workload rollouts',
+      signal: 'changes',
+      capability: 'kubernetes',
+      // The namespace: one a rollout in the window names comes first (see evidence.ts), else the environment.
+      query: '{{env}}',
     }),
   ],
 };

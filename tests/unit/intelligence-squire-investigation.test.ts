@@ -339,6 +339,28 @@ describe('investigation loop', () => {
     expect(second.outcome.answer).toContain('### Evidence read');
   });
 
+  it('concludes from what was read when a later planning step comes back unusable', async () => {
+    const h = harness();
+    const planner = scriptedPort([
+      { thought: 'read', calls: [call('get_service')], done: false },
+      new Error('No object generated: could not parse the response'),
+    ]);
+    const diagnoser = scriptedPort([{ summary: 's', hypotheses: [], nextChecks: [] }]);
+    const { outcome } = await drain(runInvestigation(inputFor(h, planner, diagnoser)));
+    expect(outcome).toMatchObject({ partial: false, stop: 'concluded' });
+    expect(diagnoser.requests).toHaveLength(1);
+
+    // A provider that is down is not an unusable answer: partial, no extra diagnosis call.
+    const down = scriptedPort([
+      { thought: 'read', calls: [call('get_service', { id: 'b' })], done: false },
+      new Error('provider down'),
+    ]);
+    const idle = scriptedPort([]);
+    const second = await drain(runInvestigation(inputFor(h, down, idle)));
+    expect(second.outcome).toMatchObject({ partial: true, stop: 'planner_failed' });
+    expect(idle.requests).toHaveLength(0);
+  });
+
   it('stops when the request is cancelled', async () => {
     const h = harness();
     const controller = new AbortController();
