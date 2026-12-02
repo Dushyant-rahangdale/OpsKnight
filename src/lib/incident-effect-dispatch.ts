@@ -72,11 +72,11 @@ export async function dispatchIncidentEffects(
       const effect = value as EventSideEffect;
       const lane = getEventSideEffectLane(effect);
       if (!lane || lane === 'PERSONAL_NOTIFICATION' || lane === 'ORDINARY_DISPATCH')
-        throw new Error('Invalid ordinary incident effect');
+        throw new Error(`${INVALID_DISPATCH_PAYLOAD}: invalid ordinary incident effect`);
       return effect;
     });
     if (new Set(effects).size !== effects.length)
-      throw new Error('Duplicate ordinary incident effect');
+      throw new Error(`${INVALID_DISPATCH_PAYLOAD}: duplicate ordinary incident effect`);
     const service = await tx.incident.findUnique({
       where: { id: payload.incidentId },
       select: {

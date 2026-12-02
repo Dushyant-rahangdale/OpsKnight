@@ -808,7 +808,8 @@ export async function markJobFailed(
     type: job.type,
     attempt: job.attempts,
     willRetry: shouldRetry,
-    error: error.slice(0, 500),
+    // Only the error's own label: the rest can be a remote response body that carries secrets.
+    errorKind: error.split(/[:\n]/, 1)[0].trim().slice(0, 120),
   });
   const now = new Date();
 
