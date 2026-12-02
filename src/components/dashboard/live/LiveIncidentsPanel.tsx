@@ -26,6 +26,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/shadcn/dropdown-menu';
 import { cn } from '@/lib/utils';
+import { isShortcutBlocked } from '@/lib/keyboard-shortcuts';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { Skeleton } from '@/components/ui/shadcn/skeleton';
 import { toneClasses } from '@/components/patterns/status-tone';
@@ -163,18 +164,6 @@ function csvCell(value: string) {
   const formula = /^[=+\-@\t\r|%]/;
   const safe = formula.test(value) || formula.test(value.trim()) ? `'${value}` : value;
   return `"${safe.replace(/"/g, '""')}"`;
-}
-
-function isTypingTarget(target: EventTarget | null) {
-  const element = target as HTMLElement | null;
-  if (!element) return false;
-  return (
-    element.tagName === 'INPUT' ||
-    element.tagName === 'TEXTAREA' ||
-    element.tagName === 'SELECT' ||
-    element.isContentEditable ||
-    element.closest('[role="dialog"],[role="listbox"],[role="menu"]') !== null
-  );
 }
 
 export default function LiveIncidentsPanel({
@@ -319,7 +308,7 @@ export default function LiveIncidentsPanel({
   useEffect(() => {
     if (wallboard) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) return;
+      if (event.metaKey || event.ctrlKey || event.altKey || isShortcutBlocked(event)) return;
       const key = event.key;
       if (key.toLowerCase() === 'g') {
         gPressedAt.current = Date.now();

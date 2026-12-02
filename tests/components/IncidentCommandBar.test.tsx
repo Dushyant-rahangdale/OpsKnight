@@ -155,7 +155,9 @@ it('says the chosen owner was not applied when someone else reopened first', asy
   await waitFor(() => expect(onReopen).toHaveBeenCalledWith({ teamId: 't1' }));
   await waitFor(() =>
     expect(mocks.showToast).toHaveBeenCalledWith(
-      expect.stringMatching(/already reopened by someone else; the owner you chose was not applied/),
+      expect.stringMatching(
+        /already reopened by someone else; the owner you chose was not applied/
+      ),
       'info'
     )
   );
@@ -332,4 +334,73 @@ it('asks for confirmation before unlinking a Jira issue', async () => {
 
   fireEvent.click(await screen.findByRole('button', { name: 'Unlink' }));
   await waitFor(() => expect(unlinkJiraIssueFromIncident).toHaveBeenCalledWith('link-1', 'inc-1'));
+});
+
+it("marks the incident's current policy and will not switch to it", async () => {
+  mocks.options.mockResolvedValue({
+    teams: [],
+    schedules: [],
+    policies: [
+      { id: 'p-gh', name: 'github policy' },
+      { id: 'p-cur', name: 'Payments' },
+    ],
+    currentPolicyId: 'p-cur',
+    canPage: true,
+    canSwitchPolicy: true,
+  });
+  mocks.preview.mockResolvedValue({ ok: true, preview });
+  renderBar({ currentStatus: 'OPEN', canEscalate: true });
+
+  fireEvent.click(screen.getAllByRole('button', { name: /^Escalate$/ })[0]);
+  const dialog = screen.getByRole('dialog');
+  fireEvent.click(await within(dialog).findByRole('radio', { name: /Switch escalation policy/ }));
+  const select = within(dialog).getByLabelText('Escalation policy') as HTMLSelectElement;
+  await within(dialog).findByRole('option', { name: 'Payments (current)' });
+  expect(select.value).toBe('');
+  expect(
+    (within(dialog).getByRole('option', { name: 'Payments (current)' }) as HTMLOptionElement)
+      .disabled
+  ).toBe(true);
+});
+
+it('says an in-app-only page reached nobody by phone or email', async () => {
+  mocks.preview.mockResolvedValue({
+    ok: true,
+    preview: {
+      ...preview,
+      target: { type: 'USER', userId: 'u3' },
+      stepLabel: null,
+      targetName: 'Dushyant',
+      willUnacknowledge: false,
+      recipients: [{ userId: 'u3', name: 'Dushyant', channels: [], deferredChannels: [] }],
+      unreachable: [{ userId: 'u3', name: 'Dushyant', reason: 'in-app only' }],
+    },
+  });
+  mocks.escalate.mockResolvedValue({
+    ok: true,
+    requested: true,
+    escalated: true,
+    message: 'Paged “Dushyant” (1 person).',
+  });
+  renderBar({
+    currentStatus: 'OPEN',
+    canEscalate: true,
+    escalationUsers: [{ id: 'u3', name: 'Dushyant' }],
+  });
+
+  fireEvent.click(screen.getAllByRole('button', { name: /^Escalate$/ })[0]);
+  const dialog = screen.getByRole('dialog');
+  fireEvent.click(await within(dialog).findByRole('radio', { name: /Page a person/ }));
+  fireEvent.change(within(dialog).getByLabelText('Person'), { target: { value: 'u3' } });
+  await within(dialog).findByRole('list', { name: 'Will be notified' });
+  // The person is named in the list, not again as a heading.
+  expect(within(dialog).queryByText('Dushyant', { selector: 'p' })).toBeNull();
+  fireEvent.click(within(dialog).getByRole('button', { name: /^Escalate$/ }));
+
+  await waitFor(() =>
+    expect(mocks.showToast).toHaveBeenCalledWith(
+      expect.stringMatching(/^Notified Dushyant in the app only/),
+      'info'
+    )
+  );
 });

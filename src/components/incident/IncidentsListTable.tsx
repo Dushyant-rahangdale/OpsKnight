@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { isShortcutBlocked } from '@/lib/keyboard-shortcuts';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -335,8 +336,7 @@ export function matchesRealtimeFilter(
   if (filter.teamId === 'mine') {
     if (typeof raw.teamId !== 'string' || !(filter.actorTeamIds ?? []).includes(raw.teamId))
       return false;
-  } else if (filter.teamId && filter.teamId !== 'all' && raw.teamId !== filter.teamId)
-    return false;
+  } else if (filter.teamId && filter.teamId !== 'all' && raw.teamId !== filter.teamId) return false;
   const createdAt = raw.createdAt
     ? new Date(raw.createdAt as string | number | Date).getTime()
     : Number.NaN;
@@ -652,17 +652,8 @@ export default function IncidentsListTable({
     if (readOnly) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore if typing in input, textarea, contentEditable, or inside a modal dialog
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.isContentEditable ||
-          (typeof target.closest === 'function' && target.closest('[role="dialog"]')))
-      ) {
-        return;
-      }
+      // Ignore typing in text fields, pickers, menus and dialogs
+      if (isShortcutBlocked(e)) return;
 
       // Preserve keyboard shortcuts with modifiers (Cmd+C, Cmd+N, etc.)
       if (e.metaKey || e.ctrlKey || e.altKey) return;

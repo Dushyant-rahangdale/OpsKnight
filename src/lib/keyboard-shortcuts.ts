@@ -188,3 +188,55 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutDefinition[] = [
     runtimeOwner: 'IncidentShortcuts',
   },
 ];
+
+const NON_TEXT_INPUTS = new Set([
+  'checkbox',
+  'radio',
+  'button',
+  'submit',
+  'reset',
+  'range',
+  'color',
+  'file',
+  'image',
+]);
+
+/** Pickers, menus, dialogs and open popovers own their keys (typeahead, search) even before their input has focus. */
+const KEY_OWNING_REGIONS = [
+  '[role="combobox"]',
+  '[role="listbox"]',
+  '[role="menu"]',
+  '[role="dialog"]',
+  '[role="alertdialog"]',
+  '[data-radix-popper-content-wrapper]',
+  '[aria-haspopup][aria-expanded="true"]',
+].join(',');
+
+/** A field that takes typed text (checkboxes, radios and buttons do not). */
+export function isTextField(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el || typeof el.tagName !== 'string') return false;
+  if (el.isContentEditable || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true;
+  return el.tagName === 'INPUT' && !NON_TEXT_INPUTS.has((el as HTMLInputElement).type);
+}
+
+/** True when a key on this element belongs to a text field, picker, menu or dialog rather than a page shortcut. */
+export function isTypingTarget(target: EventTarget | null): boolean {
+  if (isTextField(target)) return true;
+  const el = target as HTMLElement | null;
+  return typeof el?.closest === 'function' && el.closest(KEY_OWNING_REGIONS) !== null;
+}
+
+/**
+ * Single-key shortcuts must skip this event: IME composition, or the target or focused element is a typing target.
+ * Callers still reject Ctrl/Cmd/Alt themselves, since some shortcuts (Cmd+C quick create) use them on purpose.
+ * `textFieldsOnly` is for a panel's own close key, which must work from inside that panel's dialog.
+ */
+export function isShortcutBlocked(event: KeyboardEvent, { textFieldsOnly = false } = {}): boolean {
+  const check = textFieldsOnly ? isTextField : isTypingTarget;
+  return (
+    event.isComposing ||
+    check(event.target) ||
+    (typeof document !== 'undefined' && check(document.activeElement))
+  );
+}

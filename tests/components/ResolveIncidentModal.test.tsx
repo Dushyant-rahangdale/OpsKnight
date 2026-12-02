@@ -167,6 +167,18 @@ describe('ResolveIncidentModal', () => {
     }
   });
 
+  it('starts each opening unchecked instead of keeping the last choice', () => {
+    const incident = { ...testIncident, priority: 'P3', postmortemHref: '/postmortems/x' };
+    const { rerender } = render(
+      <ResolveIncidentModal incident={incident} open={true} onOpenChange={vi.fn()} />
+    );
+    fireEvent.click(screen.getByRole('checkbox', { name: /start the postmortem next/i }));
+    expect(screen.getByRole('checkbox', { name: /start the postmortem next/i })).toBeChecked();
+    rerender(<ResolveIncidentModal incident={incident} open={false} onOpenChange={vi.fn()} />);
+    rerender(<ResolveIncidentModal incident={incident} open={true} onOpenChange={vi.fn()} />);
+    expect(screen.getByRole('checkbox', { name: /start the postmortem next/i })).not.toBeChecked();
+  });
+
   it('does not offer the postmortem without a link (viewer cannot write it)', () => {
     render(<ResolveIncidentModal incident={testIncident} open={true} onOpenChange={vi.fn()} />);
     expect(screen.queryByRole('checkbox', { name: /start the postmortem next/i })).toBeNull();

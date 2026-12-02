@@ -7,6 +7,7 @@ import {
   type InsightsSectionId,
 } from '@/lib/intelligence/incident-ux/strip-contract';
 import { SQUIRE_OPEN_EVENT } from '@/components/squire/squire-bus';
+import { isShortcutBlocked } from '@/lib/keyboard-shortcuts';
 
 // The inspector (sheet, resize handle, section navigation) is fetched the first time it is opened, so the
 // incident route's first-load JavaScript carries only this small host.
@@ -20,20 +21,6 @@ export type InsightsTarget = {
   anchor: string | null;
   /** Changes on every request, so asking for the same section twice scrolls again. */
   nonce: number;
-};
-
-const NON_TEXT_INPUTS = new Set(['checkbox', 'radio', 'button', 'submit', 'reset', 'range']);
-
-const isTypingTarget = (target: EventTarget | null) => {
-  const element = target as HTMLElement | null;
-  if (!element || typeof element.tagName !== 'string') return false;
-  return (
-    // A checkbox, radio or button input takes no typing, so the shortcut still works after clicking one.
-    (element.tagName === 'INPUT' && !NON_TEXT_INPUTS.has((element as HTMLInputElement).type)) ||
-    element.tagName === 'TEXTAREA' ||
-    element.tagName === 'SELECT' ||
-    element.isContentEditable
-  );
 };
 
 function writeInsightsParam(section: InsightsSectionId | null | false) {
@@ -114,7 +101,8 @@ export default function InsightsInspectorHost({
     let chordStartedAt = 0;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (isTypingTarget(event.target)) return;
+      // Once open, I closes the inspector from inside it; only a text field keeps the key.
+      if (isShortcutBlocked(event, { textFieldsOnly: openRef.current })) return;
       const key = event.key.toLowerCase();
       if (key === 'g') {
         chordStartedAt = Date.now();

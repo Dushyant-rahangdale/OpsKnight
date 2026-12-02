@@ -54,15 +54,8 @@ export default function PolicyTargetCombobox({
   className,
 }: PolicyTargetComboboxProps) {
   const [open, setOpen] = useState(false);
-  const [internalValue, setInternalValue] = useState(
-    selectedValue ||
-      (targetType === 'USER'
-        ? users[0]?.id
-        : targetType === 'TEAM'
-          ? teams[0]?.id
-          : schedules[0]?.id) ||
-      ''
-  );
+  // Start empty: a preselected first entry gets saved as the target without anyone choosing it.
+  const [internalValue, setInternalValue] = useState(selectedValue ?? '');
 
   const currentValue = selectedValue !== undefined ? selectedValue : internalValue;
 

@@ -37,6 +37,7 @@ import {
   manualEscalationTargetSchema,
 } from '@/lib/escalation/manual-target';
 import { previewIncidentEscalation, type EscalationPreview } from '@/lib/escalation/preview';
+import { resolveIncidentResponderRouting } from '@/lib/escalation/routing';
 
 const incidentIdSchema = z.string().trim().min(1).max(191);
 const noteSchema = z.string().trim().min(1).max(50_000);
@@ -164,10 +165,7 @@ export async function loadOlderIncidentNotes(
       incidentId: parsedIncidentId,
       ...(beforeId
         ? {
-            OR: [
-              { createdAt: { lt: before } },
-              { createdAt: before, id: { lt: beforeId } },
-            ],
+            OR: [{ createdAt: { lt: before } }, { createdAt: before, id: { lt: beforeId } }],
           }
         : { createdAt: { lt: before } }),
     },
@@ -238,10 +236,7 @@ export async function loadOlderIncidentTimelineActivity(
     const cursorFilter =
       typeof beforeIdOrLimit === 'string' && beforeIdOrLimit
         ? {
-            OR: [
-              { createdAt: { lt: before } },
-              { createdAt: before, id: { lt: beforeIdOrLimit } },
-            ],
+            OR: [{ createdAt: { lt: before } }, { createdAt: before, id: { lt: beforeIdOrLimit } }],
           }
         : { createdAt: { lt: before } };
     eventFilter = cursorFilter;
@@ -533,6 +528,8 @@ export async function listEscalationTargetOptions(incidentIdValue: string): Prom
   teams: Array<{ id: string; name: string }>;
   schedules: Array<{ id: string; name: string }>;
   policies: Array<{ id: string; name: string }>;
+  /** The policy this incident escalates on now, so the picker can mark it instead of offering a no-op switch. */
+  currentPolicyId: string | null;
   canPage: boolean;
   canSwitchPolicy: boolean;
 }> {
@@ -541,7 +538,7 @@ export async function listEscalationTargetOptions(incidentIdValue: string): Prom
   await authorizeIncidentEscalation(scope);
   const access = await escalationTargetAccess(scope);
   const byName = { orderBy: { name: 'asc' as const }, take: OPTION_LIMIT };
-  const [teams, schedules, policies] = await Promise.all([
+  const [teams, schedules, policies, currentPolicyId] = await Promise.all([
     access.manage ? prisma.team.findMany({ select: { id: true, name: true }, ...byName }) : [],
     access.manage
       ? prisma.onCallSchedule.findMany({ select: { id: true, name: true }, ...byName })
@@ -553,6 +550,22 @@ export async function listEscalationTargetOptions(incidentIdValue: string): Prom
           ...byName,
         })
       : [],
+    access.policies ? currentEscalationPolicyId(scope.incidentId) : null,
   ]);
-  return { teams, schedules, policies, canPage: access.manage, canSwitchPolicy: access.policies };
+  return {
+    teams,
+    schedules,
+    policies,
+    currentPolicyId,
+    canPage: access.manage,
+    canSwitchPolicy: access.policies,
+  };
+}
+
+async function currentEscalationPolicyId(id: string): Promise<string | null> {
+  const incident = await prisma.incident.findUnique({ where: { id }, select: { serviceId: true } });
+  if (!incident) return null;
+  // A broken pin only loses the "(current)" mark; the switch itself still repairs it.
+  const routing = await resolveIncidentResponderRouting(id, incident.serviceId).catch(() => null);
+  return routing?.type === 'NO_ESCALATION' ? null : (routing?.policy?.id ?? null);
 }

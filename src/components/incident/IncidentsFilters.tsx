@@ -150,8 +150,8 @@ export default function IncidentsFilters({
   const chips = (
     <>
       <FilterChip
-        active={currentFilter === 'all' && currentTeamId === 'all'}
-        onClick={() => updateParams({ filter: 'all', teamId: 'all' })}
+        active={currentFilter === 'all' && currentTeamId === 'all' && !majorOnly}
+        onClick={() => updateParams({ filter: 'all', teamId: 'all', major: 'all' })}
       >
         All incidents
       </FilterChip>

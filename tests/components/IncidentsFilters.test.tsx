@@ -167,4 +167,23 @@ describe('IncidentsFilters', () => {
       scroll: false,
     });
   });
+
+  it('selects only the Major only chip when the major filter is on', () => {
+    render(
+      <IncidentsFilters
+        currentFilter="all"
+        currentPriority="all"
+        currentUrgency="all"
+        currentSort="newest"
+        currentSearch=""
+        majorOnly
+      />
+    );
+    const all = screen.getAllByRole('button', { name: 'All incidents' })[0];
+    expect(all).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getAllByRole('button', { name: 'Major only' })[0]).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+  });
 });

@@ -48,7 +48,13 @@ export default function AlertsContactCard({
               <ul className="mt-1 space-y-0.5 text-sm text-muted-foreground">
                 {numbers.map(entry => (
                   <li key={entry.number} className="tabular-nums">
-                    {entry.number}{' '}
+                    <a
+                      href={`tel:${entry.number.replace(/[^\d+]/g, '')}`}
+                      aria-label={`Call OpsKnight Alerts at ${entry.number}`}
+                      className="underline-offset-2 hover:text-foreground hover:underline"
+                    >
+                      {entry.number}
+                    </a>{' '}
                     <span className="text-xs">
                       (
                       {entry.channels

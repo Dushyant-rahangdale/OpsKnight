@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   teams: vi.fn(),
   schedules: vi.fn(),
   policies: vi.fn(),
+  incident: vi.fn(),
+  routing: vi.fn(),
 }));
 
 vi.mock('@/lib/prisma', () => ({
@@ -13,8 +15,10 @@ vi.mock('@/lib/prisma', () => ({
     team: { findMany: mocks.teams },
     onCallSchedule: { findMany: mocks.schedules },
     escalationPolicy: { findMany: mocks.policies },
+    incident: { findUnique: mocks.incident },
   },
 }));
+vi.mock('@/lib/escalation/routing', () => ({ resolveIncidentResponderRouting: mocks.routing }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/lib/rbac', () => ({
   assertCanViewIncident: vi.fn(),
@@ -40,6 +44,8 @@ beforeEach(() => {
   mocks.schedules.mockResolvedValue([]);
   mocks.policies.mockResolvedValue([]);
   mocks.access.mockResolvedValue({ manage: true, policies: true });
+  mocks.incident.mockResolvedValue({ serviceId: 'svc-1' });
+  mocks.routing.mockResolvedValue({ type: 'SELECTED_POLICY', policy: { id: 'pol-1' } });
 });
 
 describe('listEscalationTargetOptions', () => {
@@ -69,12 +75,22 @@ describe('listEscalationTargetOptions', () => {
       teams: [],
       schedules: [],
       policies: [],
+      currentPolicyId: null,
       canPage: false,
       canSwitchPolicy: false,
     });
     expect(mocks.teams).not.toHaveBeenCalled();
     expect(mocks.schedules).not.toHaveBeenCalled();
     expect(mocks.policies).not.toHaveBeenCalled();
+  });
+
+  it("names the incident's current policy so the picker can mark it", async () => {
+    mocks.authorizeEscalation.mockResolvedValue(undefined);
+
+    await expect(listEscalationTargetOptions('inc-1')).resolves.toMatchObject({
+      currentPolicyId: 'pol-1',
+    });
+    expect(mocks.routing).toHaveBeenCalledWith('inc-1', 'svc-1');
   });
 
   it('lists policies only to someone who may read them', async () => {
