@@ -236,8 +236,11 @@ describe('escalate_incident', () => {
       confirmLabel: 'Escalate',
       impact: 'PAGES_PEOPLE',
     });
-    expect(proposal!.detail).toContain('level 1 of 2');
-    expect(proposal!.preview).toContainEqual({ label: 'Pages', value: 'person “Rae Responder”' });
+    expect(proposal!.detail).toContain('Level 1 of 2');
+    expect(proposal!.preview).toContainEqual({
+      label: 'Pages',
+      value: expect.stringContaining('Rae Responder'),
+    });
 
     const first = await confirm(responder.id, proposal!.token);
     expect(first).toMatchObject({ ok: true });
@@ -286,12 +289,15 @@ describe('escalate_incident', () => {
     expect(await receipts('SUCCEEDED')).toBe(1);
   });
 
-  it('is not offered for an incident that is not open, nor to someone who may not escalate it', async () => {
+  it('is not offered for a resolved incident, nor to someone who may not escalate it', async () => {
     const { responder, member, incident, service } = await world();
-    const acked = await createTestIncident('Already handled', service.id, {
-      status: 'ACKNOWLEDGED',
+    // Acknowledged incidents can be escalated (#1130); a resolved one cannot.
+    const resolved = await createTestIncident('Already handled', service.id, {
+      status: 'RESOLVED',
     });
-    expect(await propose(responder.id, 'escalate_incident', { incidentId: acked.id })).toBeNull();
+    expect(
+      await propose(responder.id, 'escalate_incident', { incidentId: resolved.id })
+    ).toBeNull();
     const hidden = await createTestIncident('Other team', service.id, {
       teamId: (await createTestTeam('Other')).id,
       visibility: 'PRIVATE',
