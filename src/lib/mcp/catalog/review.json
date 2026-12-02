@@ -1719,7 +1719,7 @@
     "risk": "R2",
     "reason": "Reviewed configuration read: read-only generic dispatch behind the administrator sensitive-reads opt-in, native authorization and recursive redaction.",
     "tool": null,
-    "routeSha256": "c1cd7f3a69c0e6298d08f5aae9bdbd158cf4cb7961ca6332d1de497dca1a9944",
+    "routeSha256": "8668c08d279ee8303030cd7523ed02348e299535a9f2c6687e15478a13d1964c",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/integration/mcp-sensitive-reads.test.ts",
     "contractSha256": "5ba51139cf340e0172b18354d422c9ed3c8983d48a2e31106410feb1d2121d44",
@@ -1865,7 +1865,7 @@
     "risk": "R1",
     "reason": "Candidate in-process REST contract adapter; current role, scopes and resource authorization required.",
     "tool": "incident_watch",
-    "routeSha256": "c1cd7f3a69c0e6298d08f5aae9bdbd158cf4cb7961ca6332d1de497dca1a9944",
+    "routeSha256": "8668c08d279ee8303030cd7523ed02348e299535a9f2c6687e15478a13d1964c",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/integration/mcp-curated-round5.test.ts",
     "contractSha256": "e940f891f63d84ed3510af5a07d22efd2ee91789ea08f784421f597b95ff3c70",
@@ -1950,7 +1950,7 @@
     "risk": "R2",
     "reason": "Frozen prepare, independent native review and atomic commit through the existing REST command; never generic.",
     "tool": null,
-    "routeSha256": "e9d9847e8f01fa7a2ffa017bacaab6dcae4612470b5876511999e75ff676938a",
+    "routeSha256": "3823632b465b8371ced18101cd176268435a1fcbc361c25537db726e353b96a9",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/integration/mcp-approval-incidents.test.ts",
     "contractSha256": "5d72a187defd70e1e326eae51d3bbfe78f05cab4e0550ddc3528fb27b12cb103",
@@ -1962,7 +1962,7 @@
     "risk": "R2",
     "reason": "Frozen prepare, independent native review and atomic commit through the existing REST command; never generic.",
     "tool": null,
-    "routeSha256": "cdbc068d78f4bce0333aa621481068deb191d45e71cd3c5529afa4a5acc8a327",
+    "routeSha256": "41cb7b39af2970bfd87560f20187da69b510f1c6ef02a07f9cf8eda6e795a7da",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/integration/mcp-approval-incidents.test.ts",
     "contractSha256": "4e38c297580fc35592f3f197d0a399936a029316a824be8a9542650e2010c96c",
@@ -1979,7 +1979,7 @@
     "annotations": {
       "openWorldHint": true
     },
-    "routeSha256": "7221c99fbbdbd8ddd9ccf959844c060addd46727e40eaca3503233beb4bb2893",
+    "routeSha256": "648dc98c7ee9c44936e9b6948c69d4f51e60a42301e49337d3eeee1ea913c32e",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/integration/mcp-curated-incident-actions.test.ts",
     "contractSha256": "aeb7aac5297d72409c77ea9c33226d2086f56f914455693349c2963d229c7aa1",
@@ -1992,7 +1992,7 @@
     "risk": "R2",
     "reason": "Frozen prepare, independent native review and atomic commit through the existing REST command; never generic.",
     "tool": null,
-    "routeSha256": "2b1276968dc842c7c9cfd33597de5f0842ed873c7d0fc0251ec08a7e4ef22bcd",
+    "routeSha256": "673d5a4ff8c7dd92e795bde9e08c9da3a2abc688f32141011f6be955f27defa8",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/integration/mcp-approval-incidents.test.ts",
     "contractSha256": "ef35727acca84f2774a537a5f65df0f7c6bcb066b987c8612ba24b0cfc9fef28",
@@ -2005,7 +2005,7 @@
     "risk": "R2",
     "reason": "Frozen prepare, independent native review and atomic commit through the existing REST command; never generic.",
     "tool": null,
-    "routeSha256": "45084fc5f3501ab8abb5eebdec18ed85fff71fda3d9efdf9427eba20d427ee4d",
+    "routeSha256": "9c01d71998116eeface10b657c34706497d9e54a9ca2f67de13ede7ca1f60757",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/integration/mcp-approval-incidents.test.ts",
     "contractSha256": "da5594a918f7ccc5d7ad5c96f10569bc3f36d3836146942778adc0cf988b3623",
@@ -2022,10 +2022,10 @@
     "annotations": {
       "openWorldHint": true
     },
-    "routeSha256": "ed694d74bfe2567a5ed2636a35704159c62d6495a693bb24e76498c3ef157941",
+    "routeSha256": "2ae35a513b26de85216d99cfa0c3d91fffcb84d68bc83276186b2eb83aa621aa",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/integration/mcp-curated-incident-actions.test.ts",
-    "contractSha256": "7155d1be2ce867f0613f484c574ba7cf4d9fa9297d07ccc2ff4d6fd82fd356b2",
+    "contractSha256": "1c012d97f10f02e3d07243440cf7636b0f7a06f6400dbd7108253fc32fea35a9",
     "additionalScopes": ["incidents:read"],
     "actions": ["incident.manage"]
   },
@@ -2320,10 +2320,10 @@
     "annotations": {
       "openWorldHint": true
     },
-    "routeSha256": "5988b8392d578e8b8b856e8f1d137e835e76debd08f8d7775ce0030248bbf65e",
+    "routeSha256": "12a04966a673809c26adbecabf2e3224b40bdc8209ec0fffce8f59c3f46ba9e6",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "pending final-SHA parity certification",
-    "contractSha256": "a7b470f689fc3d8f3368d136997bfb73e5a27ad3991129895a9e5e1767e1415f",
+    "contractSha256": "fdf735c265da0e858ac71a6f79ed78e989cffa4d6933033113caad6af69eac0d",
     "actions": ["incident.acknowledge"]
   },
   "escalateIncident": {
@@ -2337,10 +2337,10 @@
       "destructiveHint": false,
       "openWorldHint": true
     },
-    "routeSha256": "e5a69943935fab191596c6c600474acf8960a3112c3a7ce39ffd9c08b43d0755",
+    "routeSha256": "91a2e7f9f0a4fbcc7aad0bddf68ae0d13120c4edc9cd57b8d5f757b228761247",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/integration/mcp-curated-incident-actions.test.ts",
-    "contractSha256": "4ecf4d5b536cab828a4d2316518c88427151d275969e53e42294be3ddfa92bd1",
+    "contractSha256": "42ecc494668fd20a20f1547d73549274e386c8c7bfb3300ebdf637d2f16ba8e6",
     "actions": ["incident.escalate"]
   },
   "assignIncident": {
@@ -2398,10 +2398,10 @@
     "annotations": {
       "openWorldHint": true
     },
-    "routeSha256": "4b5db305d9c2bcd00bb0cc39b372e6efb29b38d8f61d05d204654ffde5f2b183",
+    "routeSha256": "95b0a5ebc075a89e288eedfebb0dfcae78dfc1f5fcb64734edb110ceac436cb8",
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "pending final-SHA parity certification",
-    "contractSha256": "5d77838b1a1de3eca19562f78a11d7dbcedaebe2bbee066056ad98525bb7ab2d",
+    "contractSha256": "5bb5bfff56b33b3a4800476b154676d5e63f14187604a83e6aa1bb2628765284",
     "actions": ["incident.resolve"]
   },
   "getIncident": {
@@ -4093,7 +4093,7 @@
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/integration/incident-major.test.ts",
     "actions": ["incident.manage"],
-    "routeSha256": "51a43da40afbaeb17f9104203185cbde09ed53e719c0df195c68837368fbc6cd",
+    "routeSha256": "e6d01fa73f4f96ddc27cf79679a65c1c9421bf3909065b8d802bf1b8b9d9dda3",
     "contractSha256": "5affc26562f259ae5dfe8756ed55c7f172b297f0b51a8e07ca1a292e924d822b"
   },
   "standDownMajorIncident": {
@@ -4104,7 +4104,7 @@
     "resourceFilter": "existing REST route authorization and scoped projection",
     "evidence": "tests/integration/incident-major.test.ts",
     "actions": ["incident.manage"],
-    "routeSha256": "51a43da40afbaeb17f9104203185cbde09ed53e719c0df195c68837368fbc6cd",
+    "routeSha256": "e6d01fa73f4f96ddc27cf79679a65c1c9421bf3909065b8d802bf1b8b9d9dda3",
     "contractSha256": "bdf434c361183b4f4c950cd110a1aeb0bcc7009e9fca42a886eacff6c831b695"
   },
   "listBusinessServices": {

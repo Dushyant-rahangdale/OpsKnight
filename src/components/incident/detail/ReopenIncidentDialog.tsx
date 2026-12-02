@@ -34,7 +34,9 @@ type ReopenIncidentDialogProps = {
   incident: { id: string; title: string; serviceName?: string | null };
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onReopen: (input: ReopenIncidentInput) => Promise<{ ok: true; changed: boolean } | { ok: false; error: string }>;
+  onReopen: (
+    input: ReopenIncidentInput
+  ) => Promise<{ ok: true; changed: boolean } | { ok: false; error: string }>;
   /** Empty when the viewer may not reassign: the owner picker is then hidden. */
   users: PickerUser[];
   teams: Array<{ id: string; name: string }>;
@@ -147,6 +149,7 @@ export default function ReopenIncidentDialog({
             <Textarea
               id="reopen-reason"
               name="reason"
+              aria-label="Reopen reason"
               maxLength={MAX_REOPEN_REASON_LENGTH}
               rows={3}
               value={reason}
@@ -170,7 +173,9 @@ export default function ReopenIncidentDialog({
                   <button
                     type="button"
                     className={FIELD_SELECT_CLASS}
-                    aria-label={ownerLabel ? `Assign to ${ownerLabel}` : 'Assign to: keep the current owner'}
+                    aria-label={
+                      ownerLabel ? `Assign to ${ownerLabel}` : 'Assign to: keep the current owner'
+                    }
                   >
                     <span className={ownerLabel ? 'truncate' : 'truncate text-muted-foreground'}>
                       {ownerLabel ?? 'Keep the current owner'}

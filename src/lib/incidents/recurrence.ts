@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { Prisma } from '@prisma/client';
 import { INTELLIGENCE_ENGINE_VERSION } from '@/lib/intelligence/contract';
+import { incidentRef } from '@/lib/intelligence/incident-ux/explain';
 
 /** A new incident on the same service and dedup key within this long of a resolve is linked as its recurrence. */
 export const RECURRENCE_LINK_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -95,11 +96,11 @@ export async function linkRecurrence(
     data: [
       {
         incidentId: input.incident.id,
-        message: `Recurrence of ${quoted(input.previous.title)} (${input.previous.id}), resolved earlier on the same alert.`,
+        message: `Recurrence of ${quoted(input.previous.title)} (${incidentRef(input.previous.id)}), resolved earlier on the same alert.`,
       },
       {
         incidentId: input.previous.id,
-        message: `Recurred as ${quoted(input.incident.title)} (${input.incident.id}).`,
+        message: `Recurred as ${quoted(input.incident.title)} (${incidentRef(input.incident.id)}).`,
       },
     ],
   });

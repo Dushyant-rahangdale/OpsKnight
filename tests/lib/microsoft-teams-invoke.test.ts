@@ -181,18 +181,61 @@ describe('Microsoft Teams invoke adapter', () => {
       activity: reopenActivity,
       verifiedTenantId: 'tenant-1',
     });
-    // A no-op still answers with the refreshed card so a stale card catches up.
+    // A no-op still answers with the refreshed card so a stale card catches up, and says why.
     expect(late).toMatchObject({
       statusCode: 200,
       type: 'application/vnd.microsoft.card.adaptive',
     });
+    expect(JSON.stringify(late)).toContain('Incident is already open: it was reopened already.');
   });
 
-  it.each(['INCIDENT_TRANSITION_CONFLICT', 'INCIDENT_INVALID_TRANSITION'] as const)(
-    'answers %s with the refreshed card instead of an error',
+  it('carries the owner the card showed on "Assign to me" and leaves the audit to the command', async () => {
+    const { handleMicrosoftTeamsAdaptiveCardAction } = await import('@/lib/microsoft-teams/invoke');
+    const { emitAuditEvent } = await import('@/lib/audit');
+    vi.mocked(emitAuditEvent).mockClear();
+    const response = await handleMicrosoftTeamsAdaptiveCardAction({
+      activity: activity({
+        value: {
+          action: {
+            type: 'Action.Execute',
+            verb: 'opsknight.incident.assign-self',
+            data: {
+              v: 2,
+              incidentId: 'inc-1',
+              destinationId: 'dest-1',
+              messageGeneration: 1,
+              expectedOwner: { assigneeId: null, teamId: null },
+            },
+          },
+        },
+      }),
+      verifiedTenantId: 'tenant-1',
+    });
+    expect(executeChatOpsCommand).toHaveBeenCalledWith(
+      expect.objectContaining({
+        command: {
+          kind: 'ASSIGN',
+          incidentId: 'inc-1',
+          targetUserId: 'user-1',
+          expectedOwner: { assigneeId: null, teamId: null },
+        },
+      })
+    );
+    expect(JSON.stringify(response)).toContain('Incident assigned to you.');
+    expect(emitAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'INCIDENT_TRANSITION_CONFLICT',
+    'INCIDENT_INVALID_TRANSITION',
+    'INCIDENT_STATE_CONFLICT',
+  ] as const)(
+    'answers %s with the refreshed card, carrying the reason, instead of an error',
     async code => {
       const { AppError } = await import('@/lib/errors');
-      executeChatOpsCommand.mockRejectedValueOnce(new AppError({ code }));
+      executeChatOpsCommand.mockRejectedValueOnce(
+        new AppError({ code, userMessage: 'Someone else got there first.' })
+      );
       const { handleMicrosoftTeamsAdaptiveCardAction } =
         await import('@/lib/microsoft-teams/invoke');
       const response = await handleMicrosoftTeamsAdaptiveCardAction({
@@ -203,6 +246,7 @@ describe('Microsoft Teams invoke adapter', () => {
         statusCode: 200,
         type: 'application/vnd.microsoft.card.adaptive',
       });
+      expect(JSON.stringify(response)).toContain('Someone else got there first.');
     }
   );
 

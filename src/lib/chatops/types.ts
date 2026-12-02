@@ -32,7 +32,13 @@ export type ChatOpsCommand =
   | { kind: 'MAJOR'; incidentId: string; major: boolean }
   | { kind: 'UNACKNOWLEDGE'; incidentId: string }
   | { kind: 'UNSNOOZE'; incidentId: string }
-  | { kind: 'ASSIGN'; incidentId: string; targetUserId: string }
+  | {
+      kind: 'ASSIGN';
+      incidentId: string;
+      targetUserId: string;
+      /** Owner the clicker last saw (null = none): refuses with a conflict if it changed since. */
+      expectedOwner?: { assigneeId: string | null; teamId: string | null };
+    }
   | { kind: 'NOTE'; incidentId: string; content: string }
   | { kind: 'SET_PRIORITY'; incidentId: string; priority: string }
   | { kind: 'JOIN_RESPONDER'; incidentId: string }

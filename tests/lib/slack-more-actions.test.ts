@@ -25,13 +25,22 @@ vi.mock('@/lib/incidents/chatops-lifecycle', () => ({
 }));
 
 import {
+  acceptIncidentConfirmSubmission,
   acceptIncidentModalSubmission,
   handleIncidentModalSubmission,
+  incidentConfirmActionForCallback,
   openIncidentActionModal,
   parseIncidentModalSubmission,
 } from '@/lib/chatops/slack-incident-modals';
-import { SLACK_MORE_ACTIONS_ACTION_ID, moreActionsOverflow } from '@/lib/chatops/slack-action-map';
-import { buildIncidentCard, type SlackBlock } from '@/lib/slack/incident-card';
+import {
+  SLACK_MORE_ACTIONS_ACTION_ID,
+  moreActionsOverflow,
+} from '@/lib/chatops/slack-action-map';
+import {
+  buildIncidentCard,
+  isOpsKnightIncidentCard,
+  type SlackBlock,
+} from '@/lib/slack/incident-card';
 import { renderSlackWarRoomProjection } from '@/lib/war-room/providers/slack/render';
 import { buildWarRoomProjection } from '@/lib/war-room/projection-model';
 
@@ -156,6 +165,89 @@ describe('incident action modals', () => {
       note: 'help',
       user_id: 'U111',
     });
+  });
+
+  it('opens the Reopen button as a modal with an optional 500-character reason', async () => {
+    const response = await openIncidentActionModal({
+      ...click(''),
+      container: { channel_id: 'C1', message_ts: '1.3', thread_ts: '1.0' },
+      message: { blocks: [{ type: 'header', block_id: 'opsknight_incident_card' }] },
+      actions: [
+        { value: JSON.stringify({ action: 'reopen', incidentId: 'inc-1' }) },
+      ],
+    });
+    expect(response.status).toBe(200);
+    const body = JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string);
+    expect(body.view.callback_id).toBe('opsknight_incident_reopen');
+    const reason = body.view.blocks.find(
+      (b: { block_id?: string }) => b.block_id === 'modal_reason'
+    );
+    expect(reason).toMatchObject({ optional: true, element: { max_length: 500 } });
+    expect(JSON.parse(body.view.private_metadata)).toMatchObject({
+      incidentId: 'inc-1',
+      threadTs: '1.0',
+      card: true,
+    });
+  });
+
+  it('queues a Reopen submission as the button action, with its reason, thread and card', async () => {
+    const meta = JSON.stringify({
+      incidentId: 'inc-1',
+      channelId: 'C1',
+      messageTs: '1.3',
+      threadTs: '1.0',
+      responseUrl: 'https://hooks.slack.com/actions/x',
+      card: true,
+    });
+    const view = (reason: string) =>
+      ({
+        team: { id: 'T1' },
+        user: { id: 'U111' },
+        view: {
+          state: { values: { modal_reason: { value: { value: reason } } } },
+          private_metadata: meta,
+        },
+      }) as never;
+
+    const tooLong = await acceptIncidentConfirmSubmission('reopen', view('x'.repeat(501)), 'sig');
+    expect(await tooLong.json()).toMatchObject({
+      response_action: 'errors',
+      errors: { modal_reason: expect.stringContaining('500') },
+    });
+    expect(h.enqueue).not.toHaveBeenCalled();
+
+    const ok = await acceptIncidentConfirmSubmission('reopen', view('  fix regressed  '), 'sig');
+    expect(ok.status).toBe(200);
+    const payload = h.enqueue.mock.calls[0][0].payload;
+    expect(payload).toMatchObject({
+      type: 'block_actions',
+      user: { id: 'U111' },
+      team: { id: 'T1' },
+      channel: { id: 'C1' },
+      container: { channel_id: 'C1', message_ts: '1.3', thread_ts: '1.0' },
+      response_url: 'https://hooks.slack.com/actions/x',
+    });
+    expect(JSON.parse(payload.actions[0].value)).toEqual({
+      action: 'reopen',
+      incidentId: 'inc-1',
+      reason: 'fix regressed',
+    });
+    expect(isOpsKnightIncidentCard(payload.message)).toBe(true);
+
+    // Blank reason is the same as none; major has no reason field at all.
+    await acceptIncidentConfirmSubmission('reopen', view('   '), 'sig');
+    expect(JSON.parse(h.enqueue.mock.calls[1][0].payload.actions[0].value)).toEqual({
+      action: 'reopen',
+      incidentId: 'inc-1',
+    });
+    await acceptIncidentConfirmSubmission('declare_major', view(''), 'sig');
+    expect(JSON.parse(h.enqueue.mock.calls[2][0].payload.actions[0].value)).toEqual({
+      action: 'declare_major',
+      incidentId: 'inc-1',
+    });
+    expect(incidentConfirmActionForCallback('opsknight_incident_stand_down_major')).toBe(
+      'stand_down_major'
+    );
   });
 
   describe('worker', () => {

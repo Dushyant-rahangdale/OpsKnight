@@ -1515,6 +1515,31 @@ describe('triggeredPageRevocation', () => {
     expect(triggeredPageRevocation(delayed, open)).toBeNull();
   });
 
+  it("stops a responder page's delayed step after the incident was resolved and reopened", () => {
+    const delayed = {
+      responderPage: true,
+      escalationGeneration: 3,
+      ruleDelayMinutes: 5,
+      statusAtPage: 'OPEN',
+      pagedAt: '2026-12-01T10:00:00.000Z',
+    };
+    expect(
+      triggeredPageRevocation(delayed, {
+        status: 'OPEN',
+        escalationGeneration: 5,
+        reopenedAt: new Date('2026-12-01T10:03:00.000Z'),
+      })
+    ).toBe('Incident was reopened after the page');
+    // A reopen before the page (or none) leaves the step alone.
+    expect(
+      triggeredPageRevocation(delayed, {
+        status: 'OPEN',
+        escalationGeneration: 5,
+        reopenedAt: new Date('2026-12-01T09:00:00.000Z'),
+      })
+    ).toBeNull();
+  });
+
   it('keeps the delayed steps of a page sent on an acknowledged incident until it moves on', () => {
     const pagedAt = '2026-12-01T10:00:00.000Z';
     const onAck = {

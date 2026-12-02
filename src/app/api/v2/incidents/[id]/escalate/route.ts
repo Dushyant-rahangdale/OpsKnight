@@ -1,6 +1,7 @@
 import { z } from 'zod/v3';
 import prisma from '@/lib/prisma';
 import { defineV2Route } from '@/lib/api-v2/endpoint';
+import { v2IncidentResource } from '@/lib/api-v2/incident-lifecycle';
 import { enforceV2Authorization } from '@/lib/api-v2/rbac';
 import { idempotencyResponseHeaders } from '@/lib/api-v2/idempotency';
 import { internalV2MutationGuard } from '@/lib/api-v2/internal-context';
@@ -33,28 +34,8 @@ export const POST = defineV2Route({
   paramsSchema: z.object({ id: z.string().trim().min(1).max(100) }).strict(),
   querySchema: z.object({}).strict(),
   bodySchema: EscalateIncidentV2Schema,
-  resourceExtractor: async ({ params }) => {
-    const incident = await prisma.incident.findUnique({
-      where: { id: params.id },
-      select: {
-        assigneeId: true,
-        teamId: true,
-        visibility: true,
-        service: { select: { teamId: true } },
-        watchers: { select: { userId: true } },
-      },
-    });
-    if (!incident) throw new AppError({ code: 'INCIDENT_NOT_FOUND' });
-    return {
-      type: 'incident' as const,
-      assigneeId: incident.assigneeId,
-      assignedTeamId: incident.teamId,
-      serviceTeamId: incident.service.teamId,
-      visibility: incident.visibility,
-      watcherIds: incident.watchers.map(watcher => watcher.userId),
-      id: params.id,
-    };
-  },
+  // Paged responders and incident roles count, as in authorizeIncidentEscalation (web, chat).
+  resourceExtractor: v2IncidentResource,
   handler: async ({ req, params, body, actor, apiKey }) => {
     const key = req.headers.get('idempotency-key')?.trim();
     if (key && key.length > 200) throw new AppError({ code: 'IDEMPOTENCY_KEY_INVALID' });
@@ -66,7 +47,7 @@ export const POST = defineV2Route({
     // A key reused for another incident or actor raises IDEMPOTENCY_KEY_CONFLICT (409).
     const outcome = await requestIncidentEscalation({
       incidentId: params.id,
-      actor: { userId: actor.id },
+      actor: { userId: actor.id, name: apiKey.name },
       source: 'REST_API',
       ...(body.target ? { target: body.target } : {}),
       idempotency: key ? { key, principalId: apiKey.id } : undefined,

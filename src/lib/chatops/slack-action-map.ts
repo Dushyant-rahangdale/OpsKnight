@@ -55,12 +55,27 @@ export function isSlackSupportedKind(kind: string): boolean {
 export const SLACK_MORE_ACTIONS_ACTION_ID = 'incident_more_actions';
 export type SlackModalAction = 'add_responder' | 'reassign';
 export const SLACK_MODAL_ACTIONS: readonly SlackModalAction[] = ['add_responder', 'reassign'];
+/** The card's Reopen button; like the overflow, it opens a modal (optional reason) instead of acting. */
+export const SLACK_REOPEN_ACTION_ID = 'reopen_incident';
+/** Actions confirmed in a modal and then run through the normal button path (actions route). */
+export type SlackConfirmAction = 'reopen' | 'declare_major' | 'stand_down_major';
+export const SLACK_CONFIRM_ACTIONS: readonly SlackConfirmAction[] = [
+  'reopen',
+  'declare_major',
+  'stand_down_major',
+];
 /** Overflow options handled by the update module (src/lib/slack/update-actions.ts). */
 type SlackUpdateAction = 'update_details' | 'status_update';
 
-/** Overflow element for an open incident (counts as one element of the actions block). */
-export function moreActionsOverflow(incidentId: string) {
-  const option = (text: string, action: SlackModalAction | SlackUpdateAction) => ({
+/**
+ * Overflow element for an open incident (counts as one element of the actions block). `major` adds
+ * Declare major / Stand down; callers that do not know the incident's major state leave it out.
+ */
+export function moreActionsOverflow(incidentId: string, major?: boolean) {
+  const option = (
+    text: string,
+    action: SlackModalAction | SlackUpdateAction | SlackConfirmAction
+  ) => ({
     text: { type: 'plain_text', text },
     value: JSON.stringify({ action, incidentId }),
   });
@@ -72,6 +87,14 @@ export function moreActionsOverflow(incidentId: string) {
       option('Reassign', 'reassign'),
       option('Update details', 'update_details'),
       option('Post status update', 'status_update'),
+      // Slack allows five options; the card is shared, so the permission is checked on submit.
+      ...(major === undefined
+        ? []
+        : [
+            major
+              ? option('Stand down major incident', 'stand_down_major')
+              : option('Declare major incident', 'declare_major'),
+          ]),
     ],
   };
 }

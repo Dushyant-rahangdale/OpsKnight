@@ -264,13 +264,14 @@ describe('TQ-11: tools/list stays small', () => {
     // 0.05 KB. my_notification_rules and
     // my_notification_rules_update (two bounded {channel, delayMinutes} lists): about 1.1 KB.
     // my_incident_subscriptions(_update) and my_notifications (bounded subscription lists, log
-    // filters and pagination): about 1.95 KB.
+    // filters and pagination): about 1.95 KB. incident_acknowledge and incident_resolve gain
+    // expectedStatus, and incident_escalate's target becomes one exact shape per type: about 1 KB.
     const named = tools.filter(tool => MCP_CATALOG.some(operation => operation.tool === tool.name));
     const namedBytes = named.reduce(
       (total, tool) => total + Buffer.byteLength(JSON.stringify(tool.inputSchema)),
       0
     );
-    expect(namedBytes).toBeLessThanOrEqual(27700);
+    expect(namedBytes).toBeLessThanOrEqual(28800);
     expect(bytes).toBeGreaterThan(namedBytes);
   });
 });

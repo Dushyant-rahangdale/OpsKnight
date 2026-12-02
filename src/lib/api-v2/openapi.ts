@@ -854,7 +854,19 @@ function buildBaseSpec(): Record<string, unknown> {
               'application/json': {
                 schema: {
                   type: 'object',
-                  properties: { note: { type: 'string' } },
+                  properties: {
+                    note: {
+                      type: 'string',
+                      maxLength: 1000,
+                      description: 'Appended to the timeline entry, which names who acknowledged.',
+                    },
+                    expectedStatus: {
+                      type: 'string',
+                      enum: ['OPEN', 'ACKNOWLEDGED', 'RESOLVED', 'SNOOZED', 'SUPPRESSED'],
+                      description:
+                        'Compare-and-set: 409 unless the incident is still in this status.',
+                    },
+                  },
                 },
               },
             },
@@ -884,20 +896,27 @@ function buildBaseSpec(): Record<string, unknown> {
                   additionalProperties: false,
                   properties: {
                     target: {
-                      type: 'object',
                       description:
                         'What to escalate to. Omit for NEXT_LEVEL. USER needs userId, TEAM teamId, SCHEDULE scheduleId, POLICY policyId.',
-                      required: ['type'],
-                      properties: {
-                        type: {
-                          type: 'string',
-                          enum: ['NEXT_LEVEL', 'USER', 'TEAM', 'SCHEDULE', 'POLICY'],
+                      oneOf: (
+                        [
+                          ['NEXT_LEVEL', null],
+                          ['USER', 'userId'],
+                          ['TEAM', 'teamId'],
+                          ['SCHEDULE', 'scheduleId'],
+                          ['POLICY', 'policyId'],
+                        ] as const
+                      ).map(([type, key]) => ({
+                        type: 'object',
+                        additionalProperties: false,
+                        required: key ? ['type', key] : ['type'],
+                        properties: {
+                          type: { type: 'string', enum: [type] },
+                          ...(key
+                            ? { [key]: { type: 'string', minLength: 1, maxLength: 191 } }
+                            : {}),
                         },
-                        userId: { type: 'string', maxLength: 191 },
-                        teamId: { type: 'string', maxLength: 191 },
-                        scheduleId: { type: 'string', maxLength: 191 },
-                        policyId: { type: 'string', maxLength: 191 },
-                      },
+                      })),
                     },
                   },
                 },
@@ -925,6 +944,12 @@ function buildBaseSpec(): Record<string, unknown> {
                 schema: {
                   type: 'object',
                   properties: {
+                    expectedStatus: {
+                      type: 'string',
+                      enum: ['OPEN', 'ACKNOWLEDGED', 'RESOLVED', 'SNOOZED', 'SUPPRESSED'],
+                      description:
+                        'Compare-and-set: 409 unless the incident is still in this status.',
+                    },
                     resolutionNote: { type: 'string' },
                     resolutionKind: {
                       type: 'string',
@@ -1573,7 +1598,8 @@ function buildBaseSpec(): Record<string, unknown> {
         },
         delete: {
           tags: ['Teams'],
-          summary: 'Delete team (refused while it has services, unresolved incidents or escalation steps; its memberships are removed)',
+          summary:
+            'Delete team (refused while it has services, unresolved incidents or escalation steps; its memberships are removed)',
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
           responses: {
             '200': { description: 'Team deleted successfully' },

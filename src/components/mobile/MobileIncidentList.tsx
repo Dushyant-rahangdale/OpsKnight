@@ -113,7 +113,7 @@ export default function MobileIncidentList({
 
     try {
       if (status === 'SNOOZED') {
-        await snoozeIncidentWithDuration(id, SWIPE_SNOOZE_MINUTES);
+        await snoozeIncidentWithDuration(id, SWIPE_SNOOZE_MINUTES, undefined, expectedStatus);
         router.refresh();
         return;
       }

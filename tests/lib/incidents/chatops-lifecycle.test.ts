@@ -411,7 +411,7 @@ describe('ChatOps assignment and page', () => {
     );
   });
 
-  it('writes no audit row for a no-op or for Teams (Teams audits every card action itself)', async () => {
+  it('audits Teams in the same transaction (provider in metadata), and a no-op not at all', async () => {
     vi.mocked(assignIncidentDomainCommand).mockResolvedValueOnce({ ...changed, changed: false });
     await expect(
       executeChatOpsAssignment({
@@ -432,7 +432,28 @@ describe('ChatOps assignment and page', () => {
       expect.objectContaining({ actor: { id: 'user-1', name: 'Alice via Microsoft Teams' } }),
       mocks.tx
     );
-    expect(emitAuditEvent).not.toHaveBeenCalled();
+    expect(emitAuditEvent).toHaveBeenCalledTimes(1);
+    expect(emitAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'incident.reassigned',
+        metadata: { provider: 'MICROSOFT_TEAMS', command: 'assign' },
+      }),
+      mocks.tx
+    );
+  });
+
+  it('passes the owner a Teams card showed, so a stale "Assign to me" conflicts', async () => {
+    await executeChatOpsAssignment({
+      incidentId: 'inc-1',
+      actor: { id: 'user-1', name: 'Alice' },
+      targetUserId: 'user-1',
+      provider: 'MICROSOFT_TEAMS',
+      expectedOwner: { assigneeId: null, teamId: null },
+    });
+    expect(assignIncidentDomainCommand).toHaveBeenLastCalledWith(
+      expect.objectContaining({ expectedAssigneeId: null, expectedTeamId: null }),
+      mocks.tx
+    );
   });
 
   it('pages a team through the manual escalation command without reassigning', async () => {
@@ -517,7 +538,7 @@ describe('ChatOps reopen', () => {
     );
   });
 
-  it('writes no audit row for a no-op or for Teams', async () => {
+  it('audits Teams in the same transaction (provider in metadata), and a no-op not at all', async () => {
     vi.mocked(applyIncidentReopen).mockResolvedValueOnce({ ...reopened, changed: false } as never);
     await executeChatOpsReopen({
       incidentId: 'inc-1',
@@ -530,6 +551,13 @@ describe('ChatOps reopen', () => {
       actor: { id: 'user-1', name: 'Alice' },
       provider: 'MICROSOFT_TEAMS',
     });
-    expect(emitAuditEvent).not.toHaveBeenCalled();
+    expect(emitAuditEvent).toHaveBeenCalledTimes(1);
+    expect(emitAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'incident.reopen',
+        metadata: { provider: 'MICROSOFT_TEAMS', command: 'reopen' },
+      }),
+      mocks.tx
+    );
   });
 });

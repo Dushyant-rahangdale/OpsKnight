@@ -7,8 +7,35 @@ import {
 } from '@/lib/incidents/lifecycle';
 import { applyIncidentReopen } from '@/lib/incidents/reopen';
 import { MAX_REOPEN_REASON_LENGTH } from '@/lib/incidents/reopen-reason';
+import { resolveIncidentResourceForActor } from '@/lib/access/incident-relations';
+import { incidentOperatorRelation, type AuthorizationActor } from '@/lib/authorization-policy';
+import prisma from '@/lib/prisma';
 import type { V2RouteContext } from './endpoint';
 import { logV2Audit } from './audit';
+
+/**
+ * `resourceExtractor` for `/incidents/{id}/...` routes: assignee, team, watcher, incident role,
+ * paging and elevation all count, as on the web. An incident the actor can neither read nor
+ * operate on is reported as unknown (404), so a 403 never confirms a private incident exists.
+ */
+export async function v2IncidentResource({
+  actor,
+  params,
+}: {
+  actor: AuthorizationActor;
+  params: { id: string };
+}) {
+  const resource = await resolveIncidentResourceForActor(actor, params.id);
+  const visible =
+    resource &&
+    (incidentOperatorRelation(actor, resource) ||
+      actor.elevatedIncidentIds?.includes(params.id) ||
+      (await prisma.incident.count({
+        where: { AND: [{ id: params.id }, incidentReadWhere(actor)] },
+      })) > 0);
+  if (!resource || !visible) throw new AppError({ code: 'INCIDENT_NOT_FOUND' });
+  return resource;
+}
 
 export const IncidentLifecycleV2Schema = z
   .object({
@@ -43,9 +70,10 @@ export async function applyV2IncidentLifecycle(
     incidentId: incident.id,
     command,
     source: 'REST_API',
-    actor: { id: actor.id },
+    actor: { id: actor.id, name: apiKey.name },
     expectedStatus: body.expectedStatus,
-    eventMessage: body.note,
+    // Appended to the standard text, so the timeline still says what happened and who did it.
+    reason: body.note,
     ...(command === 'SNOOZE'
       ? { snoozedUntil: new Date(body.snoozedUntil!), snoozeReason: body.note }
       : {}),
@@ -96,7 +124,7 @@ export async function applyV2IncidentReopen({
   const { assignment, ...result } = await applyIncidentReopen(tx, {
     incidentId: incident.id,
     source: 'REST_API',
-    actor: { id: actor.id },
+    actor: { id: actor.id, name: apiKey.name },
     reason: body.note,
     assigneeId: body.assigneeId,
     teamId: body.teamId,

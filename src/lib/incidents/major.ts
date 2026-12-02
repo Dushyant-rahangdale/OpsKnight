@@ -36,8 +36,8 @@ export interface SetMajorIncidentInput {
   commanderUserId?: string | null;
   /** Timeline suffix naming the channel, e.g. "via Slack". */
   via?: string;
-  /** The caller writes its own audit record for this action (Teams audits every card action). */
-  skipAudit?: boolean;
+  /** Extra audit metadata, e.g. the chat provider. */
+  auditMetadata?: Record<string, string>;
 }
 
 export interface SetMajorIncidentResult {
@@ -143,28 +143,31 @@ export async function setMajorIncident(
           eventMessage: 'Priority updated to P1 (major incident declared)',
         });
     }
-    if (!input.skipAudit)
-      await emitAuditEvent(
-        {
-          action: input.major ? 'incident.major_declared' : 'incident.major_undeclared',
-          source: input.source,
-          target: { type: 'INCIDENT', id: input.incidentId },
-          actor: { type: 'USER', id: input.actor.id, name: input.actor.name ?? null },
-          oldValue: { major: !input.major },
-          newValue: { major: input.major },
-        },
-        tx
-      );
+    await emitAuditEvent(
+      {
+        action: input.major ? 'incident.major_declared' : 'incident.major_undeclared',
+        source: input.source,
+        target: { type: 'INCIDENT', id: input.incidentId },
+        actor: { type: 'USER', id: input.actor.id, name: input.actor.name ?? null },
+        oldValue: { major: !input.major },
+        newValue: { major: input.major },
+        ...(input.auditMetadata ? { metadata: input.auditMetadata } : {}),
+      },
+      tx
+    );
     await enqueueIncidentUpdateSideEffects(
       tx,
       input.incidentId,
-      input.major
-        ? [
-            'MAJOR_INCIDENT_DECLARED_NOTIFICATION',
-            'MAJOR_INCIDENT_WAR_ROOM_ENSURE',
-            'INCIDENT_UPDATE_WEBHOOK',
-          ]
-        : ['INCIDENT_UPDATE_WEBHOOK'],
+      [
+        ...(input.major
+          ? (['MAJOR_INCIDENT_DECLARED_NOTIFICATION', 'MAJOR_INCIDENT_WAR_ROOM_ENSURE'] as const)
+          : []),
+        'INCIDENT_UPDATE_WEBHOOK',
+        // Re-render the Slack and Teams cards (major badge, menu). A P1 raise above already queued it.
+        ...(input.major && incident.priority !== 'P1'
+          ? []
+          : (['INCIDENT_UPDATE_SERVICE_NOTIFICATION'] as const)),
+      ],
       { actorId: input.actor.id }
     );
     await enqueueWarRoomSideEffects(tx, input.incidentId, [

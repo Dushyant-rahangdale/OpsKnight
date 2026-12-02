@@ -818,7 +818,7 @@ export default function IncidentsListTable({
               }.`
             : '';
           showToast(
-            `${result.count} incident(s) ${action === 'reopen' ? 'reopened' : 'updated successfully'}.${skipped}`,
+            `${result.count} incident(s) ${action === 'reopen' ? 'reopened' : action === 'resolve' ? 'resolved' : 'updated'}.${skipped}`,
             'success'
           );
           if (
@@ -895,9 +895,9 @@ export default function IncidentsListTable({
 
   return (
     <div className="rounded-2xl border border-border bg-card shadow-2xs overflow-hidden">
-      {/* Sticky Command Bar (Bulk Actions) */}
+      {/* Floating command bar (bulk actions): out of flow, so selecting a row never shifts the rows. */}
       {!readOnly && (selectedCount > 0 || bulkAction) && (
-        <div className="sticky top-0 z-20 border-b border-white/15 bg-linear-to-r from-primary to-primary/80 text-primary-foreground">
+        <div className="fixed bottom-10 left-1/2 z-40 w-[min(56rem,calc(100vw-2rem))] -translate-x-1/2 rounded-xl border border-white/15 bg-linear-to-r from-primary to-primary/80 text-primary-foreground shadow-lg motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2">
           <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="text-sm font-semibold">{selectedCount} selected</div>

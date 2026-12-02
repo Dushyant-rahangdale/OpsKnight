@@ -34,6 +34,15 @@ import {
   type TeamsInvokeResponse,
 } from './invoke-response';
 
+/** Commands that write their own audit row in their transaction, so the generic card-action row is skipped. */
+const DOMAIN_AUDITED_KINDS: ReadonlySet<string> = new Set([
+  'ESCALATE',
+  'ASSIGN_SELF',
+  'REOPEN',
+  'DECLARE_MAJOR',
+  'STAND_DOWN_MAJOR',
+]);
+
 export type MicrosoftTeamsActionActivity = {
   id?: string;
   replyToId?: string;
@@ -384,6 +393,7 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
           priority?: string;
           minutes?: number;
           reason?: string;
+          expectedOwner?: { assigneeId: string | null; teamId: string | null };
         };
         const semanticKind = chatOpsKindForTeamsVerb(action.action.verb);
         let result: TeamsInvokeResponse;
@@ -397,7 +407,7 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
          * The card as the clicker should see it now: re-read after any mutation and built by the
          * same builder as the posted card, with this user's capabilities.
          */
-        const cardForClicker = async () => {
+        const cardForClicker = async (notice?: string) => {
           const current =
             (await prisma.incident.findUnique({
               where: { id: incidentId },
@@ -446,6 +456,7 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
                 priority: current.priority,
                 serviceName: current.service.name,
                 assigneeName: current.assignee?.name ?? null,
+                owner: { assigneeId: current.assigneeId, teamId: current.teamId },
                 roles: summarizeIncidentRoles(current.roleAssignments),
                 incidentUrl: `${getBaseUrl().replace(/\/+$/, '')}/incidents/${current.id}`,
                 createdAt: current.createdAt,
@@ -462,6 +473,7 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
             {
               // A resolved card offers only Reopen (cards.ts); an archived war room offers nothing.
               disableActions: Boolean(warRoom && warRoom.state !== 'READY'),
+              notice,
               meeting: meetingProjection,
               interactive: {
                 destinationId,
@@ -473,10 +485,10 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
             }
           );
         };
-        /** A state change answers with the re-rendered card so the clicker sees it at once. */
+        /** A state change answers with the re-rendered card, carrying the outcome, so the clicker sees both at once. */
         const updatedCardOr = async (message: string): Promise<TeamsInvokeResponse> => {
           try {
-            return teamsActionCard(await cardForClicker());
+            return teamsActionCard(await cardForClicker(message));
           } catch (error) {
             logger.warn('[MicrosoftTeams] Re-rendering the card after an action failed', {
               incidentId,
@@ -524,7 +536,14 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
                 await executeChatOpsCommand({
                   provider: 'MICROSOFT_TEAMS',
                   actor: { id: activeLink.userId, name: activeLink.displayName },
-                  command: { kind: 'ASSIGN', incidentId, targetUserId: activeLink.userId },
+                  command: {
+                    kind: 'ASSIGN',
+                    incidentId,
+                    targetUserId: activeLink.userId,
+                    ...(actionData.expectedOwner
+                      ? { expectedOwner: actionData.expectedOwner }
+                      : {}),
+                  },
                   idempotency,
                 });
                 result = await updatedCardOr('Incident assigned to you.');
@@ -675,15 +694,21 @@ export async function handleMicrosoftTeamsAdaptiveCardAction(input: {
             // Someone else moved the incident first: show the card as it is now, with the reason.
             if (
               !isAppError(error) ||
-              !['INCIDENT_TRANSITION_CONFLICT', 'INCIDENT_INVALID_TRANSITION'].includes(error.code)
+              ![
+                'INCIDENT_TRANSITION_CONFLICT',
+                'INCIDENT_INVALID_TRANSITION',
+                'INCIDENT_STATE_CONFLICT',
+              ].includes(error.code)
             ) {
               throw error;
             }
             return (await updatedCardOr(error.userMessage)) as unknown as Prisma.InputJsonValue;
           }
         }
-        // Escalation audits itself (incident.escalation.requested); one audit row per command.
-        if (semanticKind !== 'ESCALATE')
+        // One audit row per command: these audit themselves in the command's transaction
+        // (incident.escalation.requested, incident.reassigned, incident.reopen, incident.major_*),
+        // and only when something changed.
+        if (!DOMAIN_AUDITED_KINDS.has(semanticKind))
           await emitAuditEvent({
             action: `microsoftTeams.chatops.${action.action.verb.split('.').pop()}`,
             source: 'INTEGRATION',

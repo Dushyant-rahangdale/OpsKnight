@@ -138,7 +138,7 @@ type IncidentCommandBarProps = {
   /** Offers Escalate on an open or acknowledged incident. */
   canEscalate?: boolean;
   /** People the Escalate dialog can page (the assignee picker's list). */
-  escalationUsers?: Array<{ id: string; name: string }>;
+  escalationUsers?: Array<{ id: string; name: string; email?: string }>;
   resolvingIncident: ResolvingIncidentData;
   postmortemHref: string;
   postmortemExists: boolean;

@@ -5,11 +5,14 @@ import { assertResponderOrAbove, getCurrentUser } from '@/lib/rbac';
 import { getUserTimeZone, formatDateTime } from '@/lib/timezone';
 import { logger } from '@/lib/logger';
 import { executeIncidentLifecycleCommand } from '@/lib/incidents/lifecycle';
+import type { IncidentStatus } from '@prisma/client';
 
 export async function snoozeIncidentWithDuration(
   incidentId: string,
   durationMinutes: number,
-  reason?: string
+  reason?: string,
+  /** The status the caller showed: a conflict instead of snoozing an incident that moved meanwhile. */
+  expectedStatus?: IncidentStatus
 ) {
   try {
     await assertResponderOrAbove();
@@ -36,10 +39,12 @@ export async function snoozeIncidentWithDuration(
       actor: { id: user.id, name: user.name ?? undefined },
       snoozedUntil,
       snoozeReason: normalizedReason,
+      ...(expectedStatus ? { expectedStatus } : {}),
       eventMessage: `Incident snoozed until ${formatDateTime(snoozedUntil, userTimeZone, { format: 'datetime', includeTimeZone: true })}${normalizedReason ? ` (Reason: ${normalizedReason})` : ''}${user ? ` by ${user.name}` : ''}`,
     });
 
     revalidatePath(`/incidents/${incidentId}`);
+    revalidatePath(`/m/incidents/${incidentId}`);
     revalidatePath('/incidents');
     revalidatePath('/');
   } catch (error) {

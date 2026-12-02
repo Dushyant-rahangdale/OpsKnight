@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
 
 const enqueueWarRoomSideEffects = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/event-outbox', () => ({ enqueueWarRoomSideEffects }));
+const enqueueIncidentUpdateSideEffects = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/event-outbox', () => ({
+  enqueueWarRoomSideEffects,
+  enqueueIncidentUpdateSideEffects,
+}));
 vi.mock('server-only', () => ({}));
 
 import { applyIncidentPriorityChange } from '@/lib/incidents/priority-command';
@@ -27,6 +31,10 @@ describe('applyIncidentPriorityChange', () => {
     });
     expect(enqueueWarRoomSideEffects).toHaveBeenCalledWith(tx, 'inc-1', [
       { effect: 'WAR_ROOM_MESSAGE', message: '🎯 *Priority updated to P1*' },
+    ]);
+    // The service channel's Slack and Teams cards show the priority, so they are re-rendered too.
+    expect(enqueueIncidentUpdateSideEffects).toHaveBeenCalledWith(tx, 'inc-1', [
+      'INCIDENT_UPDATE_SERVICE_NOTIFICATION',
     ]);
   });
 

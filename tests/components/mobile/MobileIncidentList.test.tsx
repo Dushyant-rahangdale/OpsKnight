@@ -90,7 +90,10 @@ describe('MobileIncidentList', () => {
   it('snoozes for a finite duration only after confirmation', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const confirm = vi
+      .spyOn(window, 'confirm')
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
     const incident = {
       id: 'inc-2',
       title: 'Disk full',
@@ -109,7 +112,8 @@ describe('MobileIncidentList', () => {
     await act(async () => {
       fireEvent.click(screen.getByText('Snooze'));
     });
-    await waitFor(() => expect(snooze).toHaveBeenCalledWith('inc-2', 60));
+    // The status the list showed travels with the swipe, like Acknowledge.
+    await waitFor(() => expect(snooze).toHaveBeenCalledWith('inc-2', 60, undefined, 'OPEN'));
     expect(fetchMock).not.toHaveBeenCalled();
     confirm.mockRestore();
   });

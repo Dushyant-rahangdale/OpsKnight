@@ -32,6 +32,8 @@ function lifecyclePayload(input: IncidentLifecycleInput): Record<string, unknown
     snoozedUntil: input.snoozedUntil ?? null,
     snoozeReason: input.snoozeReason ?? null,
     eventMessage: input.eventMessage ?? null,
+    // Only when set, so receipts written before the field existed still match.
+    ...(input.reason ? { reason: input.reason } : {}),
   };
 }
 

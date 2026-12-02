@@ -7,6 +7,8 @@ type EscalationStatusBadgeProps = {
   status: string | null | undefined;
   currentStep: number | null | undefined;
   nextEscalationAt: Date | null | undefined;
+  /** Levels in the policy; the cursor parked at or past it is the final acknowledgement window. */
+  stepCount?: number | null;
   size?: 'sm' | 'md';
   className?: string;
 };
@@ -15,6 +17,7 @@ function EscalationStatusBadge({
   status,
   currentStep,
   nextEscalationAt,
+  stepCount,
   size = 'md',
   className,
 }: EscalationStatusBadgeProps) {
@@ -42,7 +45,11 @@ function EscalationStatusBadge({
   const timeText = getTimeUntilNext();
   const compact = size === 'sm';
   const stepText =
-    currentStep !== null && currentStep !== undefined ? `Step ${currentStep + 1}` : null;
+    currentStep === null || currentStep === undefined
+      ? null
+      : stepCount && currentStep >= stepCount
+        ? 'Awaiting acknowledgement'
+        : `Step ${currentStep + 1}`;
   const titleParts = [
     status === 'ESCALATING' ? 'Escalating' : 'Escalation',
     stepText,

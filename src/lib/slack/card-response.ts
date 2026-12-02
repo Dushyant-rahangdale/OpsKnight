@@ -14,6 +14,8 @@ export async function refreshedIncidentCardResponse(input: {
   /** `payload.message` of the interaction: only our own cards are replaced. */
   message: unknown;
   channelId?: string;
+  /** The card's thread when the card is a thread reply; the confirmation is posted there. */
+  threadTs?: string;
   slackUserId?: string;
   confirmation: string;
 }): Promise<Record<string, unknown> | null> {
@@ -28,6 +30,7 @@ export async function refreshedIncidentCardResponse(input: {
     const sent = await callSlackApi('chat.postEphemeral', install.token, {
       channel: input.channelId,
       user: input.slackUserId,
+      ...(input.threadTs ? { thread_ts: input.threadTs } : {}),
       text: input.confirmation,
     });
     if (!sent.ok)

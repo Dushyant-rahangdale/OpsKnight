@@ -93,7 +93,14 @@ export async function executeChatOpsCommand(input: ChatOpsCommandInput): Promise
       });
     }
     case 'ASSIGN':
-      return executeAssign(provider, actor, command.incidentId, command.targetUserId, idempotency);
+      return executeAssign(
+        provider,
+        actor,
+        command.incidentId,
+        command.targetUserId,
+        idempotency,
+        command.expectedOwner
+      );
     case 'NOTE':
       return executeNote(provider, actor, command.incidentId, command.content, idempotency);
     case 'SET_PRIORITY':
@@ -193,7 +200,8 @@ async function executeAssign(
   actor: ChatOpsActor,
   incidentId: string,
   targetUserId: string,
-  idempotency: IdempotencyContext | undefined
+  idempotency: IdempotencyContext | undefined,
+  expectedOwner?: { assigneeId: string | null; teamId: string | null }
 ) {
   const { executeChatOpsAssignment } = await import('@/lib/incidents/chatops-lifecycle');
   const p = provider === 'MICROSOFT_TEAMS' ? ('MICROSOFT_TEAMS' as const) : ('SLACK' as const);
@@ -203,6 +211,7 @@ async function executeAssign(
     targetUserId,
     provider: p,
     ...(idempotency ? { idempotency } : {}),
+    ...(expectedOwner ? { expectedOwner } : {}),
   });
 }
 
