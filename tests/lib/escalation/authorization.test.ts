@@ -392,10 +392,12 @@ describe('requestIncidentEscalation', () => {
         } as never);
       mocks.resolveIncidentResponderRouting.mockResolvedValue({
         type: 'DEFAULT_POLICY',
-        policy: { steps: [{}, {}, {}] },
+        policy: { id: 'pol-1', revision: 4, steps: [{}, {}, {}] },
       });
       vi.mocked(prisma.escalationStepAttempt.findFirst).mockResolvedValueOnce({
         stepIndex: 0,
+        policyId: 'pol-1',
+        policyRevision: 4,
       } as never);
       mocks.executeIncidentLifecycleCommand.mockResolvedValue({ changed: true });
 
@@ -420,6 +422,40 @@ describe('requestIncidentEscalation', () => {
       });
       expect(result).toMatchObject({ requested: true, unacknowledged: true });
       expect(mocks.emitAuditEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it('restarts at level 1 when the policy changed since the last page', async () => {
+      vi.mocked(prisma.incident.findUnique)
+        .mockResolvedValueOnce(incidentResource() as never)
+        .mockResolvedValueOnce({ status: 'ACKNOWLEDGED', currentEscalationStep: null } as never)
+        .mockResolvedValueOnce({ serviceId: 'svc' } as never)
+        .mockResolvedValueOnce({
+          status: 'OPEN',
+          escalationGeneration: 1,
+          currentEscalationStep: 0,
+        } as never);
+      // Level 1 was deleted after it paged: index 0 now names the old level 2.
+      mocks.resolveIncidentResponderRouting.mockResolvedValue({
+        type: 'DEFAULT_POLICY',
+        policy: { id: 'pol-1', revision: 5, steps: [{}] },
+      });
+      vi.mocked(prisma.escalationStepAttempt.findFirst).mockResolvedValueOnce({
+        stepIndex: 0,
+        policyId: 'pol-1',
+        policyRevision: 4,
+      } as never);
+      mocks.executeIncidentLifecycleCommand.mockResolvedValue({ changed: true });
+
+      const result = await requestIncidentEscalation(request);
+
+      expect(mocks.executeIncidentLifecycleCommand).toHaveBeenCalledWith(
+        expect.objectContaining({ command: 'UNACKNOWLEDGE', resumeStep: 0 })
+      );
+      expect(mocks.executeEscalation).toHaveBeenCalledWith('inc-1', 0, {
+        generation: 1,
+        immediate: true,
+      });
+      expect(result).toMatchObject({ requested: true, unacknowledged: true });
     });
 
     it('keeps the acknowledgement when the policy has no level left', async () => {
