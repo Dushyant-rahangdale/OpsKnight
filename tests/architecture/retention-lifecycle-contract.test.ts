@@ -59,7 +59,8 @@ describe('Retention Lifecycle Architecture Contracts', () => {
     const checkNoDeleteMethod = (filePath: string) => {
       if (!fs.existsSync(filePath)) return;
       const content = fs.readFileSync(filePath, 'utf8');
-      expect(content).not.toMatch(/export\s+(?:async\s+)?function\s+DELETE/);
+      expect(content).not.toMatch(/export\s+function\s+DELETE/);
+      expect(content).not.toMatch(/export\s+async\s+function\s+DELETE/);
     };
 
     checkNoDeleteMethod(path.join(holdsDir, 'route.ts'));

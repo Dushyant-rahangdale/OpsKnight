@@ -254,14 +254,14 @@ export class MockWarRoomProviderAdapter implements WarRoomProviderAdapter {
     }
   }
 
-  async project(warRoomId: string, projectionVersion: number): Promise<void> {}
-  async syncParticipants(warRoomId: string): Promise<void> {}
-  async settleProjectionFailure(warRoomId: string, projectionVersion: number): Promise<void> {}
-  async reconcile(warRoomId: string): Promise<void> {}
-  async archive(warRoomId: string): Promise<ProviderOperationResult<void>> {
+  async project(_warRoomId: string, _projectionVersion: number): Promise<void> {}
+  async syncParticipants(_warRoomId: string): Promise<void> {}
+  async settleProjectionFailure(_warRoomId: string, _projectionVersion: number): Promise<void> {}
+  async reconcile(_warRoomId: string): Promise<void> {}
+  async archive(_warRoomId: string): Promise<ProviderOperationResult<void>> {
     return { ok: true, value: undefined };
   }
-  async handleIncidentEvent(event: WarRoomIncidentEvent): Promise<ProviderOperationResult<void>> {
+  async handleIncidentEvent(_event: WarRoomIncidentEvent): Promise<ProviderOperationResult<void>> {
     return { ok: true, value: undefined };
   }
 }

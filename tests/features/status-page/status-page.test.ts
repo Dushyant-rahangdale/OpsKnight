@@ -589,7 +589,6 @@ describe('Status Page Error Scenarios', () => {
 
   describe('Name Validation', () => {
     it('should validate status page name uniqueness logic', () => {
-      const existingNames = ['Main Status', 'Production Status', 'API Status'];
       const currentPageId = 'page-1';
       const pageIdMap: Record<string, string> = {
         'Main Status': 'page-1',

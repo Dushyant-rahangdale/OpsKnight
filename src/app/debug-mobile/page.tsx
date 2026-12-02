@@ -92,7 +92,7 @@ export default function DebugPage() {
           fontSize: '0.9rem',
         }}
       >
-        <strong>💡 Tip:</strong> If you're on mobile but it shows "NO", try clearing your browser
+        <strong>💡 Tip:</strong> If you&apos;re on mobile but it shows &quot;NO&quot;, try clearing your browser
         cache and cookies, then revisit this page.
       </div>
     </div>

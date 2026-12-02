@@ -2,8 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   deriveHoldStatus,
   isRetentionHeld,
-  getActiveRetentionHolds,
-  getRetentionHold,
   listRetentionHolds,
   createRetentionHold,
   releaseRetentionHold,

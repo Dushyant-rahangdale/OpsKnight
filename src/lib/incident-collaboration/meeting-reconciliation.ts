@@ -381,7 +381,6 @@ export async function reconcileMeetingCleanupDebt(maxRetries: number = 3): Promi
   });
 
   const { activeCloseTokens, activeClosingMeetingIds } = await loadActiveMeetingJobSets();
-  let retriedCount = 0;
 
   for (const m of debtMeetings) {
     const hasActiveClose =
@@ -404,7 +403,6 @@ export async function reconcileMeetingCleanupDebt(maxRetries: number = 3): Promi
 
     const res = await retryIncidentMeetingCleanup(m.id);
     if (res.success) {
-      retriedCount++;
       activeClosingMeetingIds.add(m.id);
     }
   }
