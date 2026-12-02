@@ -94,8 +94,35 @@ describe('previewIncidentEscalation', () => {
       willUnacknowledge: true,
       stepLabel: 'Level 2 of 2 (Payments)',
       recipients: [{ userId: 'u2', name: 'Bo', channels: ['SMS'], deferredChannels: ['VOICE'] }],
-      unreachable: [{ userId: 'u9', name: 'nine@x' }],
+      unreachable: [{ userId: 'u9', name: 'nine@x', reason: 'Not an active user' }],
     });
+  });
+
+  it('lists only people no page reaches, always with a reason', async () => {
+    h.resolveTarget.mockResolvedValueOnce({
+      outcome: 'RESOLVED',
+      userIds: ['u2', 'u3', 'u4'],
+      targetName: 'Payments',
+    });
+    h.users.mockResolvedValueOnce([
+      { id: 'u2', name: 'Bo', email: 'bo@x' },
+      { id: 'u3', name: 'Cy', email: 'cy@x' },
+      { id: 'u4', name: 'Di', email: 'di@x' },
+    ]);
+    // u2 is paged by SMS; u3's only channel is held by quiet hours; u4 has no channel at all.
+    h.plan.mockResolvedValueOnce({
+      inAppUserIds: ['u2', 'u3', 'u4'],
+      unreachableUserIds: ['u3', 'u4'],
+      intents: [
+        { userId: 'u2', channel: 'SMS' },
+        { userId: 'u3', channel: 'SMS', suppressedReason: 'quiet hours' },
+      ],
+    });
+    const preview = await previewIncidentEscalation({ incidentId: 'inc-1', actorId: 'me' });
+    expect(preview.unreachable).toEqual([
+      { userId: 'u4', name: 'Di', reason: 'No notification channel enabled; in-app only' },
+    ]);
+    expect(preview.unreachable.map(person => person.userId)).not.toContain('u2');
   });
 
   it("hides channels and quiet hours of people outside the actor's teams", async () => {

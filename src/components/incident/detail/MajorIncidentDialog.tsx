@@ -36,6 +36,18 @@ export default function MajorIncidentDialog({
   const router = useRouter();
   const [takeCommand, setTakeCommand] = useState(canTakeCommand);
   const [pending, startTransition] = useTransition();
+  const [done, setDone] = useState(false);
+  // The action this dialog was opened for. The refreshed page flips `isMajor` before the dialog
+  // closes; without this snapshot it showed the opposite action with a live button.
+  const [openedFor, setOpenedFor] = useState<boolean | null>(open ? isMajor : null);
+  if (open && openedFor === null) {
+    setOpenedFor(isMajor);
+    setTakeCommand(canTakeCommand);
+    setDone(false);
+  } else if (!open && openedFor !== null) {
+    setOpenedFor(null);
+  }
+  const wasMajor = openedFor ?? isMajor;
   // The confirmation waits for the refreshed page, so the badge and the toast arrive together.
   const settled = useRef<{ kind: 'success' | 'info'; message: string } | null>(null);
   useEffect(() => {
@@ -51,19 +63,22 @@ export default function MajorIncidentDialog({
     startTransition(async () => {
       try {
         const result = await onSetMajor({
-          major: !isMajor,
-          ...(isMajor ? {} : { takeCommand: canTakeCommand && takeCommand }),
+          major: !wasMajor,
+          ...(wasMajor ? {} : { takeCommand: canTakeCommand && takeCommand }),
         });
         if (!result.ok) {
           notify.error(result.error);
           return;
         }
+        setDone(true);
         settled.current = result.changed
           ? {
               kind: 'success',
-              message: isMajor ? 'Major incident stood down' : 'Major incident declared',
+              message: wasMajor
+                ? 'Major incident stood down. Priority and urgency stay as they are.'
+                : 'Major incident declared',
             }
-          : { kind: 'info', message: isMajor ? 'Already stood down' : 'Already a major incident' };
+          : { kind: 'info', message: wasMajor ? 'Already stood down' : 'Already a major incident' };
         // Inside the transition: `pending` stays true until the refreshed page has rendered.
         router.refresh();
       } catch (error) {
@@ -76,15 +91,15 @@ export default function MajorIncidentDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {isMajor ? 'Stand down major incident?' : 'Declare major incident?'}
+            {wasMajor ? 'Stand down major incident?' : 'Declare major incident?'}
           </DialogTitle>
           <DialogDescription>
-            {isMajor
+            {wasMajor
               ? 'The incident stays open with its current priority and urgency; it can auto-resolve again and stops counting as major.'
               : 'Raises urgency to High and priority to P1, opens a war room where your workspace allows it, and tells everyone watching, executives and stakeholders included. Major incidents never auto-resolve.'}
           </DialogDescription>
         </DialogHeader>
-        {!isMajor && canTakeCommand && (
+        {!wasMajor && canTakeCommand && (
           <label className="flex min-h-11 items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -101,12 +116,12 @@ export default function MajorIncidentDialog({
           </Button>
           <Button
             type="button"
-            variant={isMajor ? 'default' : 'destructive'}
+            variant={wasMajor ? 'default' : 'destructive'}
             onClick={confirm}
-            disabled={pending}
+            disabled={pending || done}
           >
             {pending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-            {isMajor ? 'Stand down' : 'Declare major incident'}
+            {wasMajor ? 'Stand down' : 'Declare major incident'}
           </Button>
         </DialogFooter>
       </DialogContent>

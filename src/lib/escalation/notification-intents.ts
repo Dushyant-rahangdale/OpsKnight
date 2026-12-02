@@ -105,6 +105,11 @@ export interface EscalationNotificationPlan {
   pagedAt?: Date;
   /** In-app title override; pages default to the responder page title. */
   inAppTitle?: string;
+  /**
+   * The durable rows' source type; pages default to INCIDENT. The exhausted alert uses its own, so
+   * the responders card and page history never count it as a page.
+   */
+  sourceType?: string;
   /** Who owned the incident when paged; a delayed rule step stops if ownership moves elsewhere. */
   assigneeAtPage?: string | null;
 }
@@ -414,7 +419,7 @@ export async function materializeEscalationNotificationIntents(
         userId: intent.userId,
         incidentId: plan.incidentId,
         templateKey: 'incident-triggered',
-        sourceType: 'INCIDENT',
+        sourceType: plan.sourceType ?? 'INCIDENT',
         sourceId: plan.incidentId,
         // A suppressed record has its own key, so it can never block a real page.
         eventKey: intent.suppressedReason

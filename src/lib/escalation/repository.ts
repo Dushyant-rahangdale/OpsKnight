@@ -301,9 +301,10 @@ export async function commitEscalationPlan(input: {
   /** Analytics row for this step; rides the first timeline insert, no extra round trip. */
   attempt?: EscalationStepAttemptRecord;
   /**
-   * Leads/admins to tell when this step ends the run (COMPLETED or FAILED) with the
-   * incident still OPEN. Materialized only then, once per generation (the commit is
-   * fenced on it and the delivery key carries it).
+   * The team lead and owners to tell when this step ends the run as FAILED (nobody could be
+   * reached) with the incident still OPEN. A run that paged someone never ends here: it waits out
+   * the last level's acknowledgement window and alerts through `finalizeEscalationExecution`.
+   * Materialized once per generation (the commit is fenced on it and the delivery key carries it).
    */
   exhaustedAlert?: { notifications: EscalationNotificationPlan; timelineMessage: string };
 }): Promise<EscalationCommitResult> {
@@ -747,6 +748,11 @@ export async function finalizeEscalationExecution(input: {
   expectedStep: number;
   status: EscalationStatus | null;
   timelineMessage?: string;
+  /**
+   * The exhausted-run alert, written with the fenced terminal state so it exists exactly once per
+   * generation (a replay or a second replica loses the fence and writes nothing).
+   */
+  alert?: EscalationNotificationPlan;
 }): Promise<boolean> {
   // Single-row finalization is atomic; preserve the complete fence without
   // driver BEGIN/COMMIT round trips. Timeline writes keep their transaction.
@@ -794,6 +800,7 @@ export async function finalizeEscalationExecution(input: {
         },
       });
     }
+    if (input.alert) await materializeEscalationNotificationIntents(tx, input.alert);
     return true;
   });
 }

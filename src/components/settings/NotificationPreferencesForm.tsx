@@ -151,6 +151,7 @@ export default function NotificationPreferencesForm({
 
   return (
     <SettingsSection
+      id="notification-channels"
       title="Notification Channels"
       description="Configure how you receive incident alerts and team updates across your devices"
       action={<SaveIndicator status={saveStatus} error={saveError} onRetry={retry} />}
