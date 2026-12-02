@@ -266,16 +266,18 @@ export async function updatePolicy(policyId: string, formData: FormData) {
     });
     // Deleted by someone else since the form loaded: an error, never a "saved" no-op.
     if (!before) throw new Error('This escalation policy no longer exists.');
-    // An empty description leaves it as it is (as before); only fields that really move are saved.
+    // Only fields that really move are saved. An emptied description clears it; a request
+    // without the field leaves it alone.
     const oldValue: { name?: string; description?: string | null; repeatCount?: number } = {};
     const newValue: typeof oldValue = {};
     if (normalizedName !== before.name) {
       oldValue.name = before.name;
       newValue.name = normalizedName;
     }
-    if (description && description !== before.description) {
+    const nextDescription = formData.has('description') ? description.trim() || null : undefined;
+    if (nextDescription !== undefined && nextDescription !== before.description) {
       oldValue.description = before.description;
-      newValue.description = description;
+      newValue.description = nextDescription;
     }
     if (repeatCount !== undefined && repeatCount !== before.repeatCount) {
       oldValue.repeatCount = before.repeatCount;
