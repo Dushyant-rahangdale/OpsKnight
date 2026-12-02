@@ -472,7 +472,7 @@ describe('incident lifecycle command engine', () => {
     await applyIncidentLifecycleCommand(asTransactionClient(tx), {
       incidentId: 'inc-unack-resume',
       command: 'UNACKNOWLEDGE',
-      source: 'API',
+      source: 'WEB',
       resume: { step: 1, policyId: 'pol-1', policyRevision: 4 },
       now: NOW,
     });
