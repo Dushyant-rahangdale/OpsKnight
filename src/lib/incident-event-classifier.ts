@@ -1,4 +1,5 @@
-import { Prisma, type Prisma as PrismaTypes } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import type { Prisma as PrismaTypes } from '@prisma/client';
 
 /**
  * Incident-event classification for the SLA metrics pipeline.
