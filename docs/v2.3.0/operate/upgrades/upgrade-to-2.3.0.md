@@ -245,7 +245,7 @@ Existing policies and services keep today's behaviour until you change them.
 Services can now resolve open or acknowledged incidents that had no alert, note or timeline
 activity for a chosen window (30 minutes to 7 days). It is **off for every existing service** after
 the upgrade; nothing is resolved until a service manager turns it on under **Settings → Incident
-Hygiene** or sends `autoResolveAfterMinutes` to `PATCH /api/v2/services/{id}`. The migration adds one
+lifecycle → Incident hygiene** or sends `autoResolveAfterMinutes` to `PATCH /api/v2/services/{id}`. The migration adds one
 nullable column (`Service.autoResolveAfterMinutes`) and needs no downtime. These incidents carry
 resolution kind `AUTO_TIMEOUT` (already counted as automatic resolutions in analytics), and their
 resolve time is the sweep time, so the quiet window counts toward resolution SLA and MTTR. See
