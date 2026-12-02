@@ -51,6 +51,23 @@ describe('what fired', () => {
     ]);
   });
 
+  it('shows the firing instance details next to a generic condition', () => {
+    const fired = alertContext({
+      payload: {
+        summary: 'Service ERRORs',
+        custom_details: {
+          annotations: {
+            condition: 'Services logged between 1 and 9 ERROR lines in the last 5m.',
+            description: 'taker-quote on session S1 for XAU/USD: Received an invalid snapshot',
+          },
+        },
+      },
+    });
+    expect(fired.lines).toContain(
+      'Details: taker-quote on session S1 for XAU/USD: Received an invalid snapshot'
+    );
+  });
+
   it('reads the PromQL rule and namespace from an Alertmanager alert', () => {
     const fired = alertContext({
       payload: {
