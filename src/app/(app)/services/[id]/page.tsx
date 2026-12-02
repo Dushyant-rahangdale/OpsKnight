@@ -71,13 +71,18 @@ import {
 import ServiceSettingsFlashToast from '@/components/service/ServiceSettingsFlashToast';
 import ServiceAckTimeoutSettings from '@/components/service/ServiceAckTimeoutSettings';
 import { InlineNotice } from '@/components/ui/InlineNotice';
+import {
+  HeroFigure,
+  HeroFigureSkeleton,
+  ServiceStatusBadge,
+  ServiceStatusBadgeSkeleton,
+  type ServiceHeroFigures,
+} from '@/components/service/ServiceHeroMetrics';
+import { ACTIVE_INCIDENT_STATUSES } from '@/lib/incident-status';
+import type { SLAMetrics } from '@/lib/sla';
 
 // Icons
 import {
-  CheckCircle2,
-  AlertTriangle,
-  AlertCircle,
-  XCircle,
   Globe,
   ShieldCheck,
   Flame,
@@ -141,6 +146,51 @@ import {
 export const revalidate = 0;
 
 const INCIDENTS_PER_PAGE = 20;
+
+/** Formats the header figures, degrading each one to "Unavailable" when its source failed. */
+function toHeroFigures(
+  serviceId: string,
+  sla: PromiseSettledResult<SLAMetrics>,
+  uptime: PromiseSettledResult<Record<string, number>>
+): ServiceHeroFigures {
+  if (sla.status === 'rejected') {
+    logger.warn('[Service Detail] Failed to compute SLA metrics', { error: sla.reason });
+  }
+  if (uptime.status === 'rejected') {
+    logger.warn('[Service Detail] Failed to calculate service uptime', { error: uptime.reason });
+  }
+  const metrics = sla.status === 'fulfilled' && sla.value ? sla.value : null;
+  const serviceUptime = uptime.status === 'fulfilled' ? uptime.value?.[serviceId] : undefined;
+  const mttrHours = metrics?.mttr ? metrics.mttr / 60 : undefined;
+  const windowDays = metrics
+    ? (metrics.effectiveEnd.getTime() - metrics.effectiveStart.getTime()) / 86_400_000
+    : 0;
+  const perMonth =
+    metrics && windowDays > 0 ? ((metrics.totalIncidents ?? 0) / windowDays) * 30 : undefined;
+  return {
+    status: metrics?.dynamicStatus ?? 'UNKNOWN',
+    availability:
+      typeof serviceUptime === 'number'
+        ? `${Math.max(0, Math.min(100, serviceUptime)).toFixed(2)}%`
+        : 'Unavailable',
+    mttr:
+      mttrHours !== undefined
+        ? mttrHours < 1
+          ? `${Math.round(mttrHours * 60)}m`
+          : mttrHours < 24
+            ? `${mttrHours.toFixed(1)}h`
+            : `${(mttrHours / 24).toFixed(1)}d`
+        : metrics
+          ? '-'
+          : 'Unavailable',
+    incidentsPerMonth:
+      perMonth !== undefined ? (perMonth < 1 ? '<1' : perMonth.toFixed(1)) : 'Unavailable',
+    slaCompliance:
+      metrics?.resolveCompliance != null
+        ? `${metrics.resolveCompliance.toFixed(1)}%`
+        : 'Unavailable',
+  };
+}
 
 type ServiceDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -228,14 +278,23 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
   // Each tab loads only what it shows; the header figures load alongside, not after, the rest.
   const onIncidentsTab = activeTab === 'incidents';
   const onMaintenanceTab = activeTab === 'maintenance';
-  const metricsPromise = Promise.allSettled([
-    calculateActorSLAMetrics(actor, {
-      serviceId: id,
-      windowDays: slaWindowDays,
-      includeActiveIncidents: true,
-    }),
+  // The SLA figures take most of a second on a busy service, so they stream into the header
+  // (Suspense) instead of holding up every tab and settings section.
+  const heroFigures = Promise.allSettled([
+    calculateActorSLAMetrics(actor, { serviceId: id, windowDays: slaWindowDays }),
     calculateActorMultiServiceUptime(actor, [id], thirtyDaysAgo, now),
-  ]);
+  ]).then(([sla, uptime]) => toHeroFigures(id, sla, uptime));
+  // The tab badge and overview need only this count, which is milliseconds.
+  const activeIncidentCountPromise = prisma.incident
+    .count({
+      where: {
+        AND: [incidentAccess, { serviceId: id, status: { in: [...ACTIVE_INCIDENT_STATUSES] } }],
+      },
+    })
+    .catch(error => {
+      logger.warn('[Service Detail] Failed to count active incidents', { error });
+      return undefined;
+    });
   const intelligenceAccessPromise = resolveServiceIntelligenceAccess(actor, id).catch(() => null);
   // Off the Maintenance tab only the active window matters (header badge and tab label).
   const maintenancePromise = onMaintenanceTab
@@ -365,7 +424,6 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
 
   // Load secondary and integration data with isolated error boundaries
   const [
-    [slaMetricsResult, uptimeResult],
     [
       teamsResult,
       policiesResult,
@@ -382,7 +440,6 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
       responseSupportHoursPolicyResult,
     ],
   ] = await Promise.all([
-    metricsPromise,
     Promise.allSettled([
       canManageService && showsSection('general')
         ? prisma.team.findMany({
@@ -472,19 +529,6 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
     ]),
   ]);
 
-  const isSlaMetricsAvailable =
-    slaMetricsResult.status === 'fulfilled' && Boolean(slaMetricsResult.value);
-  const slaMetrics = isSlaMetricsAvailable ? slaMetricsResult.value : null;
-  const uptimeByService = new Map<string, number>(
-    uptimeResult.status === 'fulfilled' &&
-      uptimeResult.value &&
-      typeof uptimeResult.value === 'object'
-      ? Object.entries(uptimeResult.value as Record<string, number>)
-      : []
-  );
-  const serviceUptime = uptimeByService.get(id);
-  const isUptimeAvailable =
-    uptimeResult.status === 'fulfilled' && typeof serviceUptime === 'number';
   const teams = teamsResult.status === 'fulfilled' ? teamsResult.value : [];
   const policies = policiesResult.status === 'fulfilled' ? policiesResult.value : [];
   const globalSlackIntegration = slackResult.status === 'fulfilled' ? slackResult.value : null;
@@ -515,16 +559,6 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
       ? responseSupportHoursPolicyResult.value
       : null;
 
-  if (slaMetricsResult.status === 'rejected') {
-    logger.warn('[Service Detail] Failed to compute SLA metrics', {
-      error: slaMetricsResult.reason,
-    });
-  }
-  if (uptimeResult.status === 'rejected') {
-    logger.warn('[Service Detail] Failed to calculate service uptime', {
-      error: uptimeResult.reason,
-    });
-  }
   if (jiraResult.status === 'rejected') {
     logger.warn('[Service Detail] Failed to load Jira config', { error: jiraResult.reason });
   }
@@ -701,31 +735,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
     }
   }
 
-  // SLA and Health Computations with truthful failure degradation
-  const dynamicStatus: 'OPERATIONAL' | 'DEGRADED' | 'CRITICAL' | 'UNKNOWN' = isSlaMetricsAvailable
-    ? (slaMetrics?.dynamicStatus ?? 'UNKNOWN')
-    : 'UNKNOWN';
-  const activeIncidentsCount = isSlaMetricsAvailable
-    ? (slaMetrics?.activeIncidents ?? 0)
-    : undefined;
-  const windowTotalIncidents = isSlaMetricsAvailable
-    ? (slaMetrics?.totalIncidents ?? 0)
-    : undefined;
-  const slaCompliance = isSlaMetricsAvailable ? (slaMetrics?.resolveCompliance ?? null) : null;
-  const mttr = isSlaMetricsAvailable && slaMetrics?.mttr ? slaMetrics.mttr / 60 : undefined;
-  const effectiveDurationDays =
-    isSlaMetricsAvailable && slaMetrics
-      ? (slaMetrics.effectiveEnd.getTime() - slaMetrics.effectiveStart.getTime()) /
-        (1000 * 60 * 60 * 24)
-      : 30;
-  const incidentsPerMonth =
-    isSlaMetricsAvailable && windowTotalIncidents !== undefined && effectiveDurationDays > 0
-      ? (windowTotalIncidents / effectiveDurationDays) * 30
-      : undefined;
-  const availability =
-    isUptimeAvailable && typeof serviceUptime === 'number'
-      ? Math.max(0, Math.min(100, serviceUptime))
-      : null;
+  const activeIncidentsCount = await activeIncidentCountPromise;
 
   const boundUpdateService = updateService.bind(null, service.id);
   const boundDeleteService = async () => {
@@ -761,7 +771,6 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
             .count({ where: { scopeKey: `service:${id}`, sealedAt: { not: null } } })
             .then(count => count > 0)
             .catch(() => false),
-          // The list above is capped at 5, so the total needs its own count when SLA metrics are down.
           activeIncidentsCount ?? prisma.incident.count({ where: overviewIncidentWhere }),
         ])
       : [[], false, 0];
@@ -1746,25 +1755,9 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
         }
         badges={
           <>
-            <Badge
-              variant={
-                dynamicStatus === 'OPERATIONAL'
-                  ? 'success'
-                  : dynamicStatus === 'DEGRADED'
-                    ? 'warning'
-                    : dynamicStatus === 'CRITICAL'
-                      ? 'danger'
-                      : 'secondary'
-              }
-              size="xs"
-              className="gap-1 font-semibold uppercase"
-            >
-              {dynamicStatus === 'OPERATIONAL' && <CheckCircle2 className="h-3 w-3" />}
-              {dynamicStatus === 'DEGRADED' && <AlertTriangle className="h-3 w-3" />}
-              {dynamicStatus === 'CRITICAL' && <XCircle className="h-3 w-3" />}
-              {dynamicStatus === 'UNKNOWN' && <AlertCircle className="h-3 w-3" />}
-              {dynamicStatus === 'UNKNOWN' ? 'Unavailable' : dynamicStatus}
-            </Badge>
+            <Suspense fallback={<ServiceStatusBadgeSkeleton />}>
+              <ServiceStatusBadge figures={heroFigures} />
+            </Suspense>
 
             {activeMaintenance && (
               <Badge variant="info" size="xs" className="gap-1 font-semibold">
@@ -1800,42 +1793,22 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
             <p className="text-xs">Reliability figures cover the last 30 days.</p>
           </div>
         }
-        stats={[
-          {
-            label: 'Availability',
-            value: availability !== null ? `${availability.toFixed(2)}%` : 'Unavailable',
-            icon: <Activity className="h-3.5 w-3.5" />,
-          },
-          {
-            label: 'MTTR',
-            value:
-              mttr !== undefined
-                ? mttr < 1
-                  ? `${Math.round(mttr * 60)}m`
-                  : mttr < 24
-                    ? `${mttr.toFixed(1)}h`
-                    : `${(mttr / 24).toFixed(1)}d`
-                : isSlaMetricsAvailable
-                  ? '-'
-                  : 'Unavailable',
-            icon: <Clock className="h-3.5 w-3.5" />,
-          },
-          {
-            label: 'Incidents/mo',
-            value:
-              incidentsPerMonth !== undefined
-                ? incidentsPerMonth < 1
-                  ? '<1'
-                  : incidentsPerMonth.toFixed(1)
-                : 'Unavailable',
-            icon: <Flame className="h-3.5 w-3.5" />,
-          },
-          {
-            label: 'SLA Compliance',
-            value: slaCompliance !== null ? `${slaCompliance.toFixed(1)}%` : 'Unavailable',
-            icon: <ShieldCheck className="h-3.5 w-3.5" />,
-          },
-        ]}
+        stats={(
+          [
+            ['Availability', 'availability', Activity],
+            ['MTTR', 'mttr', Clock],
+            ['Incidents/mo', 'incidentsPerMonth', Flame],
+            ['SLA Compliance', 'slaCompliance', ShieldCheck],
+          ] as const
+        ).map(([label, name, Icon]) => ({
+          label,
+          icon: <Icon className="h-3.5 w-3.5" />,
+          value: (
+            <Suspense fallback={<HeroFigureSkeleton />}>
+              <HeroFigure figures={heroFigures} name={name} />
+            </Suspense>
+          ),
+        }))}
       />
 
       {/* Tabbed Workspace */}
