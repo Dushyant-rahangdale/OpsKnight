@@ -386,6 +386,53 @@ describe('knowledge sync', () => {
   });
 });
 
+describe('knowledge embedding reuse', () => {
+  const chunk = (sourceId: string, contentHash: string) =>
+    db.knowledgeChunk.create({
+      data: {
+        sourceKind: 'RESOLUTION_NOTE',
+        sourceId,
+        title: 'Github Alert CI failure',
+        text: 'Re-ran the workflow; it passed.',
+        contentHash,
+        sourceCreatedAt: new Date(),
+        sourceUpdatedAt: new Date(),
+      },
+    });
+  const embedCalls = () => model.requests.filter(request => request.path.endsWith('/embeddings'));
+
+  it('embeds a hash shared by the whole batch with one provider call', async () => {
+    await setup({ ai: true, embeddings: true });
+    for (const id of ['a', 'b', 'c']) await chunk(id, 'same-hash');
+    const before = embedCalls().length;
+    expect((await embedPendingChunks({ maxDbMs: 5_000 })).embedded).toBe(3);
+    expect(embedCalls()).toHaveLength(before + 1);
+    expect(embedCalls().at(-1)?.body.input).toHaveLength(1);
+    const rows = await db.knowledgeChunk.findMany();
+    expect(rows.every(row => row.embeddingModel && row.embedding.length === 16)).toBe(true);
+  });
+
+  it('re-embeds a hash whose only stored vector is empty, then reuses the filled one', async () => {
+    await setup({ ai: true, embeddings: true });
+    const first = await chunk('a', 'hash-h');
+    await embedPendingChunks({ maxDbMs: 5_000 });
+    // As when the provider returned nothing: the model is recorded but no vector was stored.
+    await db.knowledgeChunk.update({ where: { id: first.id }, data: { embedding: [] } });
+    const second = await chunk('b', 'hash-h');
+    const before = embedCalls().length;
+    expect((await embedPendingChunks({ maxDbMs: 5_000 })).embedded).toBe(1);
+    expect(embedCalls()).toHaveLength(before + 1);
+    const filled = await db.knowledgeChunk.findUniqueOrThrow({ where: { id: second.id } });
+    expect(filled.embedding).toHaveLength(16);
+
+    const third = await chunk('c', 'hash-h');
+    expect((await embedPendingChunks({ maxDbMs: 5_000 })).embedded).toBe(1);
+    expect(embedCalls()).toHaveLength(before + 1);
+    const reused = await db.knowledgeChunk.findUniqueOrThrow({ where: { id: third.id } });
+    expect(reused.embedding).toEqual(filled.embedding);
+  });
+});
+
 describe('knowledge search', () => {
   it('returns only what the reader may read, with a citable source for every passage', async () => {
     const { admin } = await setup();
