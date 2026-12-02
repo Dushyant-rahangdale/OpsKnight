@@ -104,6 +104,11 @@ describe('dashboard model', () => {
     ).toBe(false);
   });
 
+  it('lets a legacy window= widget period replace the dashboard period', () => {
+    expect(mergeFilterQuery('range=90d&team=t1', 'window=7')).toBe('team=t1&window=7');
+    expect(mergeFilterQuery('from=2026-11-01&to=2026-11-07', 'window=7')).toBe('window=7');
+  });
+
   it('labels a widget period the way the resolver reads it', () => {
     expect(widgetPeriodLabel({})).toBeNull();
     expect(widgetPeriodLabel({ filters: 'team=t1' })).toBeNull();

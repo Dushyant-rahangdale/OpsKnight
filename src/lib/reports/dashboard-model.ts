@@ -346,8 +346,10 @@ export function mergeFilterQuery(dashboardQuery: string, widgetQuery?: string): 
   const merged = new URLSearchParams(dashboardQuery);
   const override = new URLSearchParams(widgetQuery);
   const keys = new Set(override.keys());
-  if (keys.has('range')) keys.add('from').add('to');
-  if (keys.has('from') || keys.has('to')) keys.add('range');
+  // Any period key in the widget (including legacy `window=`) replaces every period key from the
+  // dashboard; otherwise `range` would win over the widget's `window` when the params are parsed.
+  const PERIOD_KEYS = ['range', 'window', 'from', 'to'];
+  if (PERIOD_KEYS.some(key => keys.has(key))) for (const key of PERIOD_KEYS) keys.add(key);
   for (const key of keys) {
     merged.delete(key);
     for (const value of override.getAll(key)) merged.append(key, value);
