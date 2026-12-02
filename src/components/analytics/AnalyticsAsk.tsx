@@ -6,7 +6,7 @@ import { interpretAnalyticsQueryAction } from '@/app/(app)/insights/helper-actio
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { ANALYTICS_QUERY_MAX_CHARS } from '@/lib/intelligence/helpers/analytics-query';
-import { openSquire } from '@/components/squire/squire-bus';
+import { openSquire, squireAvailable } from '@/components/squire/squire-bus';
 
 /**
  * "Show me high-urgency incidents on checkout this month": turns one sentence into the filter bar's own
@@ -29,10 +29,12 @@ export default function AnalyticsAsk() {
     startTransition(async () => {
       const result = await interpretAnalyticsQueryAction(text).catch(() => null);
       if (!result || Object.keys(result.filters).length === 0) {
+        // Squire may be switched off; then there is nothing to hand the question to.
+        const squire = squireAvailable();
         setMessage(
-          'That is not a filter for these charts. Name a service, team, urgency or period, or ask Squire.'
+          `That is not a filter for these charts. Name a service, team, urgency or period${squire ? ', or ask Squire' : ''}.`
         );
-        setUnfiltered(text.trim());
+        if (squire) setUnfiltered(text.trim());
         return;
       }
       router.push(result.href);
@@ -58,7 +60,10 @@ export default function AnalyticsAsk() {
         </Button>
       </div>
       {message && (
-        <div aria-live="polite" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <div
+          aria-live="polite"
+          className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+        >
           <p>{message}</p>
           {unfiltered && (
             <Button
