@@ -137,6 +137,9 @@ export interface AlertView {
   details: unknown;
 }
 
+/** Catch-all label values (an alert "for every service") that name nothing a tool can be queried by. */
+const PLACEHOLDER = /^(?:all|any|\*|\.\*|none|null|n\/a|na|unknown|default|undefined|global|-)$/i;
+
 /** The first value the rules find for `variable`, administrator rules before the built-in ones. */
 export function extractVariable(
   variable: ExtractionVariable,
@@ -162,7 +165,8 @@ export function extractVariable(
               ? // eslint-disable-next-line security/detect-object-injection -- own-property lookup
                 alert.labels[path]
               : null;
-      if (value) return value;
+      // "all", "*", "default": a catch-all label names no service or environment; keep looking.
+      if (value && !PLACEHOLDER.test(value)) return value;
     }
   }
   return null;

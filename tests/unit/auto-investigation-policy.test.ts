@@ -354,9 +354,10 @@ describe('summary rendering', () => {
             title: 'Bad deploy',
             explanation: 'Errors up 400%.',
             confidence: 0.8,
-            evidence: ['errors'],
+            // Ids are positions in the pack (s1, s2, …), unique across tools.
+            evidence: [`s${pack.sections.findIndex(section => section.recipeId === 'errors') + 1}`],
           },
-          { title: 'Made up', explanation: 'No evidence.', confidence: 0.9, evidence: ['nope'] },
+          { title: 'Made up', explanation: 'No evidence.', confidence: 0.9, evidence: ['errors'] },
         ],
         nextChecks: ['Roll back'],
         inconclusive: false,

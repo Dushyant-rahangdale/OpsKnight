@@ -251,6 +251,13 @@ const rule = (id: string, match: unknown, action: Record<string, unknown>) => ({
   action: { startDelaySeconds: 0, ...action },
 });
 
+/** Section ids are positions in the pack ([s3]): look them up by label in the request the model got. */
+const refOf = (label: string) => {
+  const text = allText(model.requests.at(-1)!.body as Body);
+  const at = text.indexOf(`${label} [s`);
+  return at < 0 ? 'none' : (/^\[(s\d+)\]/.exec(text.slice(at + label.length + 1))?.[1] ?? 'none');
+};
+
 function scriptSummary() {
   model.script = {
     shift: () => ({
@@ -261,7 +268,7 @@ function scriptSummary() {
             title: 'Release 42 broke payments calls',
             explanation: 'Request errors rose 300% against last week; logs show payment timeouts.',
             confidence: 0.75,
-            evidence: ['errors', 'error-logs'],
+            evidence: [refOf('Request errors (Datadog)'), refOf('Error logs (Datadog)')],
           },
         ],
         nextChecks: ['Roll back release 42'],
@@ -514,6 +521,127 @@ describe('squire auto-investigation', () => {
     expect(payload).toContain('squire.auto_investigation');
     expect(payload).toMatch(/\+[\d.]+% vs last week/);
     expect(payload).not.toContain('timeout calling payments');
+  });
+
+  it('Scout: shows what fired, reads the alert metric and retries under the alert’s service name', async () => {
+    const { audit, service } = await setup();
+    const scoutReads: string[] = [];
+    const fakeScout: ConnectorAdapter = {
+      async test() {},
+      // Nothing recorded under the bound name; the alert's own service has the traffic.
+      async apm(_context, query) {
+        scoutReads.push(`apm:${query.service}`);
+        const lastWeek = query.window.end.getTime() < Date.now() - 86_400_000;
+        return {
+          kind: 'apm',
+          view: 'kpis',
+          summary:
+            query.service === 'tradingapi'
+              ? {
+                  spans: 9000,
+                  errors: lastWeek ? 9 : 1100,
+                  error_pct: lastWeek ? 0.1 : 12.2,
+                  p95_ms: 640,
+                }
+              : { spans: 0, errors: 0, error_pct: 0, p95_ms: 0 },
+        };
+      },
+      async metrics(_context, query) {
+        scoutReads.push(`metrics:${query.query}`);
+        const lastWeek = query.window.end.getTime() < Date.now() - 86_400_000;
+        return summarizeSeries(query.query, query.window, [
+          {
+            labels: {},
+            points: [
+              [query.window.start.getTime(), lastWeek ? 2 : 80],
+              [query.window.end.getTime(), lastWeek ? 2 : 80],
+            ],
+          },
+        ]);
+      },
+    };
+    const binding = await db.observabilityConnection.create({
+      data: {
+        name: 'scout',
+        kind: 'BASE14_SCOUT',
+        baseUrl: 'https://api.base14.io',
+        org: 'acme',
+        enabled: true,
+      },
+    });
+    await saveBinding(
+      {
+        serviceId: service.id,
+        connectionId: binding.id,
+        selector: { service: 'fastmatch-taker-quote' },
+        expectedRevision: 0,
+      },
+      audit
+    );
+    const incident = await createTestIncident('TradingAPI errors', service.id, {
+      urgency: 'HIGH',
+      createdAt: past(5 * MIN),
+    });
+    await db.alert.create({
+      data: {
+        serviceId: service.id,
+        incidentId: incident.id,
+        severity: 'warning',
+        labels: { 'labels.service': 'tradingapi', 'labels.env': 'prod' },
+        payload: {
+          summary: '[TradingAPI] More than 50 HTTP errors in the last 5 minutes.',
+          source: 'base14 Scout',
+          severity: 'warning',
+          custom_details: {
+            startsAt: new Date(Date.now() - 6 * MIN).toISOString(),
+            annotations: {
+              condition:
+                'axi.tradingapi.internal_server_errors over * was > 50.0 in total during the last 5m.',
+            },
+          },
+        },
+      },
+    });
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'EVIDENCE' })]);
+    expect(
+      await runAutoInvestigationWith(incident.id, {
+        adapters: { DATADOG: fakeDatadog, BASE14_SCOUT: fakeScout },
+        admit: async () => true,
+      })
+    ).toBe('ran');
+    const pack = (
+      await db.squireProactiveNote.findUniqueOrThrow({
+        where: { incidentId_kind: { incidentId: incident.id, kind: 'EVIDENCE' } },
+      })
+    ).content as {
+      openedAt: string;
+      sections: Array<{
+        recipeId: string;
+        label: string;
+        status: string;
+        summary: string;
+        metric?: { deltaPct: number };
+      }>;
+    };
+    expect(pack.openedAt).toBeTruthy();
+    expect(pack.sections[0]).toMatchObject({ recipeId: 'alert', label: 'What fired' });
+    expect(pack.sections[0].summary).toContain(
+      'Condition: axi.tradingapi.internal_server_errors over *'
+    );
+    // KPIs: zero spans under the bound name is not data; the alert's service name is tried next.
+    expect(scoutReads).toEqual(
+      expect.arrayContaining(['apm:fastmatch-taker-quote', 'apm:tradingapi'])
+    );
+    const kpis = pack.sections.find(section => section.recipeId === 'kpis')!;
+    expect(kpis).toMatchObject({ status: 'ok', label: 'Service KPIs (base14 Scout) · tradingapi' });
+    expect(kpis.summary).toContain('error rate 12.2% (week ago 0.1%');
+    // The alert's own metric, with the week-ago comparison.
+    expect(scoutReads).toContain(
+      'metrics:service=fastmatch-taker-quote metric=axi.tradingapi.internal_server_errors'
+    );
+    const own = pack.sections.find(section => section.recipeId === 'alert-query')!;
+    expect(own.status).toBe('ok');
+    expect(own.metric!.deltaPct).toBeGreaterThan(1000);
   });
 
   it('uses an explicit binding and its selector over the alert’s own names', async () => {

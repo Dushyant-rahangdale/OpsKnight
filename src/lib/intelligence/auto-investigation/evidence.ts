@@ -19,6 +19,7 @@ import {
   type AlertSource,
   type EvidenceSignal,
 } from './contract';
+import { alertContext, type AlertContext, type AlertRun } from './alert-context';
 import {
   DEFAULT_RECIPES,
   ENTITY_NAME,
@@ -94,6 +95,8 @@ export const evidencePackSchema = z
       .object({ start: z.iso.datetime(), end: z.iso.datetime() })
       .strict()
       .nullable(),
+    /** When the incident opened, so the brief can place every change and metric move against it. */
+    openedAt: z.iso.datetime().optional(),
     resolution: z
       .object({
         service: text(128).nullable(),
@@ -121,10 +124,12 @@ export interface EvidenceRequest {
     env: string | null;
     entity: string | null;
     source: AlertSource | null;
+    /** Other names the service may go by (catalog alias, OpsKnight service slug), tried when a read finds nothing. */
+    alternates?: readonly string[];
   };
   options: { signals: readonly EvidenceSignal[]; lookbackMinutes: number; baseline: boolean };
   /** The lead alert's stored payload (Uptime Kuma checks read their state from it, no network). */
-  leadAlert?: { payload: unknown } | null;
+  leadAlert?: { payload: unknown; labels?: unknown } | null;
   signal?: AbortSignal;
   /** Unreviewed suggestions at or above this confidence are used (workspace setting). */
   autoUseSuggestionsAbove?: number;
@@ -417,6 +422,139 @@ const SECTION_DATA_CLASS = (capability: string) =>
     ? ('PERSONAL' as const)
     : ('INTERNAL' as const);
 
+/** One CI run: its outcome and, for each failed job, the failed steps and the last log line (masked). */
+export function runSection(
+  repository: string,
+  result: Awaited<ReturnType<NonNullable<ConnectorAdapter['pipelines']>>>
+): Pick<EvidenceSection, 'status' | 'summary' | 'dataClass' | 'link'> {
+  const run = result.runs[0];
+  if (!run) return { status: 'empty', summary: `${clip(repository, 80)}: the run was not found.` };
+  const jobs = (result.failedJobs ?? []).slice(0, 3).map(job => {
+    const tail = job.logTail.trim().split('\n').filter(Boolean).at(-1);
+    return `${clip(job.name, 60)} ${clip(job.conclusion, 20)}${
+      job.failedSteps.length
+        ? ` at ${job.failedSteps
+            .slice(0, 2)
+            .map(step => clip(step, 50))
+            .join(', ')}`
+        : ''
+    }${tail ? ` (last line: ${maskVolatileText(tail).slice(0, 160)})` : ''}`;
+  });
+  const started = run.startedAt ? Date.parse(run.startedAt) : NaN;
+  const ended = run.updatedAt ? Date.parse(run.updatedAt) : NaN;
+  const minutes =
+    Number.isFinite(started) && Number.isFinite(ended)
+      ? Math.round((ended - started) / 60_000)
+      : null;
+  return {
+    status: 'ok',
+    // A failed job's last log line is log text.
+    ...(jobs.length ? { dataClass: 'PERSONAL' as const } : {}),
+    ...(run.url ? { link: run.url.slice(0, 500) } : {}),
+    summary: [
+      `${clip(repository, 80)}: ${clip(run.name, 60)} on ${clip(run.branch, 40)} (${clip(run.event, 20)}) at ${clip(run.sha, 12)}, ${clip(run.conclusion ?? run.status, 20)}${minutes !== null ? ` after ${minutes} min` : ''}.`,
+      jobs.length ? `Failed jobs: ${jobs.join('; ')}.` : 'No failed jobs reported.',
+    ]
+      .join('\n')
+      .slice(0, AUTO_INVESTIGATION_LIMITS.sectionChars),
+  };
+}
+
+const KPI_LABELS: ReadonlyArray<[string, string, string]> = [
+  ['error_pct', 'error rate', '%'],
+  ['p95_ms', 'p95', ' ms'],
+  ['p99_ms', 'p99', ' ms'],
+  ['p50_ms', 'p50', ' ms'],
+  ['avg_ms', 'avg', ' ms'],
+  ['max_ms', 'max', ' ms'],
+];
+
+/** APM KPIs in words, each against the same window a week earlier; error rate drives the ranking. */
+export function kpiSection(
+  now: Record<string, unknown>,
+  before?: Record<string, unknown>
+): Pick<EvidenceSection, 'status' | 'summary' | 'metric'> {
+  const compare = (key: string, unit: string) => {
+    const value = num(Reflect.get(now, key));
+    if (value === null) return null;
+    const old = before ? num(Reflect.get(before, key)) : null;
+    const delta = old !== null && old !== 0 ? round(((value - old) / Math.abs(old)) * 100) : null;
+    return `${round(value)}${unit}${old !== null ? ` (week ago ${round(old)}${unit}${delta !== null ? `, ${delta >= 0 ? '+' : ''}${delta}%` : ''})` : ''}`;
+  };
+  const parts: string[] = [];
+  const spans = num(now.spans);
+  const errors = num(now.errors);
+  if (spans !== null)
+    parts.push(
+      `${round(spans)} spans${before && num(before.spans) !== null ? ` (week ago ${round(num(before.spans))})` : ''}`
+    );
+  if (errors !== null) parts.push(`${round(errors)} errors`);
+  for (const [key, label, unit] of KPI_LABELS) {
+    const text = compare(key, unit);
+    if (text) parts.push(`${label} ${text}`);
+  }
+  const rate = num(now.error_pct);
+  const oldRate = before ? num(before.error_pct) : null;
+  return {
+    status: 'ok',
+    summary: `${parts.join(', ')}.`.slice(0, AUTO_INVESTIGATION_LIMITS.sectionChars),
+    ...(rate !== null
+      ? {
+          metric: {
+            mean: rate,
+            last: null,
+            max: null,
+            baselineMean: oldRate,
+            deltaPct:
+              oldRate !== null && oldRate !== 0
+                ? round(((rate - oldRate) / Math.abs(oldRate)) * 100)
+                : null,
+          },
+        }
+      : {}),
+  };
+}
+
+/** Rollouts, then the pods that are restarting or not ready and why, then warning events. */
+export function kubernetesText(
+  namespace: string,
+  result: Awaited<ReturnType<NonNullable<ConnectorAdapter['kubernetes']>>>
+): string {
+  const unhealthy = result.workloads.filter(
+    workload => workload.rollout !== 'complete' || workload.ready < workload.desired
+  );
+  const pods = result.pods.filter(pod => pod.restarts > 0 || !pod.ready).slice(0, 4);
+  const warnings = result.events.filter(event => event.type !== 'Normal').slice(0, 3);
+  return [
+    `${clip(namespace, 63)}: ${result.workloads.length} workloads, ${unhealthy.length} not healthy${
+      unhealthy.length
+        ? ` (${unhealthy
+            .slice(0, 4)
+            .map(w => `${clip(w.name, 40)} ${w.ready}/${w.desired} ${w.rollout}`)
+            .join('; ')})`
+        : ''
+    }.`,
+    pods.length
+      ? `Pods: ${pods
+          .map(
+            pod =>
+              `${clip(pod.name, 50)} ${pod.restarts} restarts${pod.reason ? `, ${clip(pod.reason, 30)}` : ''}${pod.lastTermination ? `, last exit ${clip(pod.lastTermination, 30)}` : ''}${pod.ready ? '' : ', not ready'}`
+          )
+          .join('; ')}.`
+      : '',
+    warnings.length
+      ? `Warning events: ${warnings
+          .map(
+            event =>
+              `${clip(event.reason, 30)} ×${event.count} on ${clip(event.object, 50)}: ${maskVolatileText(event.message).slice(0, 100)}`
+          )
+          .join('; ')}.`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
 async function runRecipe(
   recipe: Recipe,
   binding: Binding,
@@ -629,17 +767,30 @@ async function runRecipe(
         );
         if (view === 'kpis') {
           const summary = (result.summary ?? {}) as Record<string, unknown>;
-          const numbers = Object.entries(summary)
-            .filter(([, value]) => num(value) !== null)
-            .slice(0, 8)
-            .map(([name, value]) => `${clip(name, 40)} ${round(value as number)}`);
-          return {
-            section: {
-              ...base,
-              status: numbers.length ? 'ok' : 'empty',
-              summary: numbers.length ? `${numbers.join(', ')}.` : 'No KPIs in the window.',
-            },
-          };
+          // Zero spans is "nothing recorded under this name", not a healthy service.
+          if (
+            !Object.values(summary).some(value => num(value) !== null) ||
+            num(summary.spans) === 0
+          )
+            return {
+              section: {
+                ...base,
+                status: 'empty',
+                summary: `No spans recorded for ${clip(vars.service, 60)} in the window.`,
+              },
+            };
+          const before = windows.baseline
+            ? ((
+                await cached(key(windows.baseline), () =>
+                  adapter.apm!(context, {
+                    view,
+                    service: vars.service!,
+                    window: windows.baseline!,
+                  })
+                ).catch(() => null)
+              )?.summary as Record<string, unknown> | undefined)
+            : undefined;
+          return { section: { ...base, ...kpiSection(summary, before) } };
         }
         const dependencies = Array.isArray(result.dependencies)
           ? (result.dependencies as Array<Record<string, unknown>>)
@@ -737,6 +888,20 @@ async function runRecipe(
           kind === 'GITLAB_CI' ? 'GITLAB' : 'GITHUB',
           connection.connection.baseUrl
         );
+        const own = code.alertRun;
+        // A CI alert names the run that failed: read that run and its failed jobs first.
+        if (
+          own &&
+          own.provider === provider &&
+          own.host === host &&
+          repositoryAllowed(connection.connection.org, own.repository)
+        ) {
+          const result = await cached(
+            `${connection.connection.id}|run|${own.repository}|${own.runId}`,
+            () => adapter.pipelines!(context, { repository: own.repository, runId: own.runId })
+          );
+          return { section: { ...base, ...runSection(own.repository, result) } };
+        }
         const repositories = code.repositories.filter(
           repo =>
             repo.provider === provider &&
@@ -815,23 +980,14 @@ async function runRecipe(
         const result = await cached(key(windows.current), () =>
           adapter.kubernetes!(context, { namespace: query })
         );
-        const unhealthy = result.workloads.filter(
-          workload => workload.rollout !== 'complete' || workload.ready < workload.desired
-        );
         return {
           section: {
             ...base,
-            status: result.workloads.length ? 'ok' : 'empty',
-            summary: result.workloads.length
-              ? `${clip(query, 63)}: ${result.workloads.length} workloads, ${unhealthy.length} not healthy${
-                  unhealthy.length
-                    ? ` (${unhealthy
-                        .slice(0, 4)
-                        .map(w => `${clip(w.name, 40)} ${w.ready}/${w.desired} ${w.rollout}`)
-                        .join('; ')})`
-                    : ''
-                }`
-              : `No workloads in namespace ${clip(query, 63)}.`,
+            status: result.workloads.length || result.pods.length ? 'ok' : 'empty',
+            summary: (result.workloads.length || result.pods.length
+              ? kubernetesText(query, result)
+              : `No workloads in namespace ${clip(query, 63)}.`
+            ).slice(0, AUTO_INVESTIGATION_LIMITS.sectionChars),
           },
         };
       }
@@ -922,6 +1078,8 @@ export interface CodeContext {
   refs: ChangeRef[];
   repositories: Array<{ provider: ChangeRef['provider']; host: string; repository: string }>;
   namespaces: string[];
+  /** The CI run a GitHub Actions or GitLab pipeline alert is about. */
+  alertRun?: AlertRun | null;
 }
 
 /**
@@ -1069,6 +1227,101 @@ export function evidenceDigest(sections: readonly EvidenceSection[]): string {
     .slice(0, 32);
 }
 
+const ALERT_QUERY_KINDS: Readonly<
+  Record<NonNullable<AlertContext['query']>['dialect'], readonly ObservabilityKind[]>
+> = {
+  promql: ['PROMETHEUS', 'GRAFANA'],
+  datadog: ['DATADOG'],
+  scout: ['BASE14_SCOUT'],
+  cloudwatch: ['CLOUDWATCH'],
+};
+
+/** The alert's own query, read on a connection that speaks its dialect, against a week ago and before onset. */
+export function alertQueryRecipe(fired: AlertContext, kind: ObservabilityKind): Recipe | null {
+  const query = fired.query;
+  if (!query || !ALERT_QUERY_KINDS[query.dialect].includes(kind)) return null;
+  return {
+    id: 'alert-query',
+    label: 'The alert’s own metric',
+    signal: 'golden',
+    capability: 'metrics',
+    // Alert text is never a template: braces cannot open a placeholder.
+    query:
+      query.dialect === 'scout'
+        ? `service={{service}} metric=${query.text}`
+        : query.text.replace(/\{\{/g, '{ {'),
+    baseline: true,
+  };
+}
+
+/** Reads that need a service name: these are retried under the service's other names when they find nothing. */
+const usesService = (recipe: Recipe) =>
+  recipe.capability === 'apm' || /\{\{(service|promSelector|ddTags)\}\}/.test(recipe.query ?? '');
+
+/**
+ * One recipe, retried under the service's other names (the alert's, a catalog alias, the OpsKnight service
+ * slug) while it finds nothing: teams rarely name a service the same in every tool. At most two retries.
+ */
+async function readAnyName(
+  recipe: Recipe,
+  binding: Binding,
+  lane: Parameters<typeof runRecipe>[2],
+  request: EvidenceRequest,
+  windows: { current: TimeWindow; baseline: TimeWindow | null },
+  deps: EvidenceDependencies,
+  broken: Set<string>,
+  code: CodeContext
+): Promise<{ section: EvidenceSection; gap?: Gap }> {
+  const result = await runRecipe(recipe, binding, lane, request, windows, deps, broken, code);
+  if (result.section.status !== 'empty' || !usesService(recipe) || binding.selector.matchers)
+    return result;
+  const firstName = binding.selector.service ?? request.resolution.service;
+  const tried = [firstName].filter((name): name is string => Boolean(name));
+  for (const name of [request.resolution.service, ...(request.resolution.alternates ?? [])]) {
+    if (tried.length >= 3) break;
+    if (!name || tried.includes(name) || !SELECTOR_NAME.test(name)) continue;
+    tried.push(name);
+    const next = await runRecipe(
+      recipe,
+      { ...binding, selector: { ...binding.selector, service: name } },
+      lane,
+      request,
+      windows,
+      deps,
+      broken,
+      code
+    );
+    if (next.section.status === 'ok')
+      return {
+        ...next,
+        section: {
+          ...next.section,
+          label: `${next.section.label} · ${name}`.slice(0, 120),
+          summary: `Read as "${clip(name, 60)}" (nothing under ${tried
+            .slice(0, -1)
+            .map(other => `"${clip(other, 60)}"`)
+            .join(', ')}). ${next.section.summary}`.slice(
+            0,
+            AUTO_INVESTIGATION_LIMITS.sectionChars
+          ),
+        },
+      };
+    if (next.section.status !== 'empty') break;
+  }
+  return tried.length > 1
+    ? {
+        ...result,
+        section: {
+          ...result.section,
+          summary: `${result.section.summary} Also tried ${tried
+            .slice(1)
+            .map(name => `"${clip(name, 60)}"`)
+            .join(', ')}.`.slice(0, AUTO_INVESTIGATION_LIMITS.sectionChars),
+        },
+      }
+    : result;
+}
+
 export async function collectEvidence(
   request: EvidenceRequest,
   deps: EvidenceDependencies = {}
@@ -1095,7 +1348,27 @@ export async function collectEvidence(
     const section = uptimeSection(request.leadAlert?.payload);
     if (section) sections.push(section);
   }
-  const { changes, code } = await windowChanges(request, current);
+  // What fired comes first: the condition, value and start time the alert itself reports.
+  const fired = alertContext(request.leadAlert ?? null);
+  if (fired.lines.length)
+    sections.push({
+      recipeId: 'alert',
+      signal: 'golden',
+      label: 'What fired',
+      connection: null,
+      binding: 'BUILT_IN',
+      status: 'ok',
+      dataClass: 'PERSONAL',
+      summary: fired.lines.join('\n').slice(0, AUTO_INVESTIGATION_LIMITS.sectionChars),
+    });
+  const { changes, code: windowCode } = await windowChanges(request, current);
+  // No rollout named a namespace: the one the alert names is the next best.
+  const code: CodeContext = {
+    ...windowCode,
+    namespaces:
+      windowCode.namespaces.length || !fired.namespace ? windowCode.namespaces : [fired.namespace],
+    alertRun: fired.run,
+  };
   if (wanted.has('changes')) sections.push(changesSection(request, changes));
 
   const bindings = await resolveBindings(request);
@@ -1167,7 +1440,12 @@ export async function collectEvidence(
     if (!recipes.length) continue;
     for (const recipe of recipes)
       jobs.push(() =>
-        runRecipe(recipe, binding, lane, request, { current, baseline }, deps, broken, code)
+        readAnyName(recipe, binding, lane, request, { current, baseline }, deps, broken, code)
+      );
+    const own = alertQueryRecipe(fired, lane.connection.kind);
+    if (own && wanted.has('golden'))
+      jobs.push(() =>
+        readAnyName(own, binding, lane, request, { current, baseline }, deps, broken, code)
       );
     if (binding.id) used.push({ id: binding.id, connectionId: binding.connectionId });
   }
@@ -1301,6 +1579,7 @@ export async function collectEvidence(
     baselineWindow: baseline
       ? { start: baseline.start.toISOString(), end: baseline.end.toISOString() }
       : null,
+    openedAt: request.openedAt.toISOString(),
     resolution: {
       service: request.resolution.service,
       env: request.resolution.env,
@@ -1328,8 +1607,13 @@ export function rankSections(sections: EvidenceSection[]): EvidenceSection[] {
       Math.abs(section.metric?.onsetDeltaPct ?? 0),
       Math.abs(section.metric?.anomalyScore ?? 0) * 25
     );
+  // What fired always leads: every other section is read against it.
+  const pinned = (section: EvidenceSection) => (section.recipeId === 'alert' ? 0 : 1);
   return sections.sort(
-    (a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || strength(b) - strength(a)
+    (a, b) =>
+      pinned(a) - pinned(b) ||
+      STATUS_RANK[a.status] - STATUS_RANK[b.status] ||
+      strength(b) - strength(a)
   );
 }
 
@@ -1345,6 +1629,7 @@ export function evidenceBrief(pack: EvidencePack): string {
   const gaps = pack.missing.map(gap => `- ${gap.reason}: ${gap.detail}`);
   return [
     `Window ${pack.window.start} → ${pack.window.end}${pack.baselineWindow ? ', baseline one week earlier' : ''}.`,
+    ...(pack.openedAt ? [`Incident opened ${pack.openedAt}.`] : []),
     `Resolved service: ${pack.resolution.service ?? 'unknown'}; environment: ${pack.resolution.env ?? 'unknown'}.`,
     ...lines,
     ...(gaps.length ? ['## Missing data', ...gaps] : []),

@@ -1,0 +1,315 @@
+import { describe, expect, it } from 'vitest';
+import {
+  alertContext,
+  alertRun,
+  datadogMetricQuery,
+  metricFromCondition,
+  promqlFromGeneratorUrl,
+  cloudwatchAlarmQuery,
+} from '@/lib/intelligence/auto-investigation/alert-context';
+import {
+  alertQueryRecipe,
+  kpiSection,
+  kubernetesText,
+  runSection,
+  type EvidencePack,
+} from '@/lib/intelligence/auto-investigation/evidence';
+import { extractVariable } from '@/lib/intelligence/auto-investigation/facts';
+import { renderSummary } from '@/lib/intelligence/auto-investigation/synthesize';
+
+// The shape base14 Scout's alert webhook stores (staging, 2026-12-02).
+const scoutAlert = {
+  labels: { 'labels.service': 'tradingapi', 'labels.env': 'prod' },
+  payload: {
+    source: 'base14 Scout',
+    summary: '[TradingAPI] More than 50 HTTP errors in the last 5 minutes.',
+    custom_details: {
+      status: 'firing',
+      startsAt: '2026-12-02T14:49:00Z',
+      labels: { env: 'prod', service: 'tradingapi', owner_team: 'application-services' },
+      annotations: {
+        condition:
+          'axi.core.tradingintegrations.tradingapi.internal_server_errors over * was > 50.0 in total during the last 5m.',
+      },
+    },
+  },
+};
+
+describe('what fired', () => {
+  it('reads a Scout alert: condition, start, owner and the metric behind it', () => {
+    const fired = alertContext(scoutAlert);
+    expect(fired.query).toEqual({
+      dialect: 'scout',
+      text: 'axi.core.tradingintegrations.tradingapi.internal_server_errors',
+    });
+    expect(fired.startsAt?.toISOString()).toBe('2026-12-02T14:49:00.000Z');
+    expect(fired.lines).toEqual([
+      'Alert: [TradingAPI] More than 50 HTTP errors in the last 5 minutes.',
+      'Condition: axi.core.tradingintegrations.tradingapi.internal_server_errors over * was > 50.0 in total during the last 5m.',
+      'Started: 2026-12-02T14:49:00.000Z',
+      'Owner team label: application-services',
+    ]);
+  });
+
+  it('reads the PromQL rule and namespace from an Alertmanager alert', () => {
+    const fired = alertContext({
+      payload: {
+        summary: 'High error ratio',
+        custom_details: {
+          alert: {
+            labels: { namespace: 'checkout-prod' },
+            annotations: { description: 'Error ratio above 5%' },
+            startsAt: '2026-12-01T10:00:00Z',
+            generatorURL:
+              'http://prom:9090/graph?g0.expr=sum%28rate%28http_errors_total%7Bjob%3D%22checkout%22%7D%5B5m%5D%29%29+%3E+5&g0.tab=1',
+          },
+        },
+      },
+    });
+    expect(fired.query).toEqual({
+      dialect: 'promql',
+      text: 'sum(rate(http_errors_total{job="checkout"}[5m])) > 5',
+    });
+    expect(fired.namespace).toBe('checkout-prod');
+  });
+
+  it('takes a Datadog monitor metric query and a Grafana value', () => {
+    expect(
+      datadogMetricQuery(
+        'avg(last_5m):sum:trace.http.request.errors{service:web,env:prod}.as_count() > 50'
+      )
+    ).toBe('sum:trace.http.request.errors{service:web,env:prod}.as_count()');
+    expect(
+      datadogMetricQuery('logs("status:error").index("*").rollup("count").last("5m") > 10')
+    ).toBeNull();
+    const grafana = alertContext({
+      payload: { custom_details: { value: 'B=97.3', ruleName: 'CPU' } },
+    });
+    expect(grafana.lines).toContain('Value when it fired: B=97.3');
+  });
+
+  it('never passes on a multi-line or unparsable query', () => {
+    expect(promqlFromGeneratorUrl('http://x/graph?g0.expr=up%0A%7D')).toBeNull();
+    expect(promqlFromGeneratorUrl('not a url')).toBeNull();
+    expect(metricFromCondition('Error rate is high')).toBeNull();
+  });
+
+  it("runs the alert's own query only on a tool that speaks its dialect", () => {
+    const fired = alertContext(scoutAlert);
+    expect(alertQueryRecipe(fired, 'BASE14_SCOUT')?.query).toBe(
+      'service={{service}} metric=axi.core.tradingintegrations.tradingapi.internal_server_errors'
+    );
+    expect(alertQueryRecipe(fired, 'DATADOG')).toBeNull();
+  });
+});
+
+describe('service KPIs', () => {
+  it('reads error rate and latency against a week ago', () => {
+    const section = kpiSection(
+      { spans: 18_230, errors: 2_260, error_pct: 12.4, p95_ms: 840, p99_ms: 1_900 },
+      { spans: 17_900, errors: 50, error_pct: 0.3, p95_ms: 210, p99_ms: 400 }
+    );
+    expect(section.summary).toBe(
+      '18230 spans (week ago 17900), 2260 errors, error rate 12.4% (week ago 0.3%, +4033%), p95 840 ms (week ago 210 ms, +300%), p99 1900 ms (week ago 400 ms, +375%).'
+    );
+    expect(section.metric).toMatchObject({ mean: 12.4, baselineMean: 0.3, deltaPct: 4033 });
+  });
+});
+
+describe('Kubernetes', () => {
+  it('names restarting pods, why they stopped and warning events', () => {
+    const text = kubernetesText('checkout', {
+      namespace: 'checkout',
+      workloads: [
+        {
+          kind: 'Deployment',
+          name: 'api',
+          desired: 3,
+          ready: 1,
+          updated: 3,
+          available: 1,
+          rollout: 'progressing',
+        },
+      ],
+      pods: [
+        {
+          name: 'api-7d9-x',
+          phase: 'Running',
+          ready: false,
+          restarts: 6,
+          reason: 'CrashLoopBackOff',
+          lastTermination: 'OOMKilled',
+        },
+        { name: 'api-7d9-y', phase: 'Running', ready: true, restarts: 0 },
+      ],
+      events: [
+        {
+          at: null,
+          type: 'Warning',
+          reason: 'BackOff',
+          object: 'Pod/api-7d9-x',
+          message: 'Back-off restarting failed container',
+          count: 12,
+        },
+        {
+          at: null,
+          type: 'Normal',
+          reason: 'Pulled',
+          object: 'Pod/api-7d9-y',
+          message: 'pulled',
+          count: 1,
+        },
+      ],
+      truncated: { workloads: false, pods: false, events: false },
+    });
+    expect(text).toContain('1 not healthy (api 1/3 progressing)');
+    expect(text).toContain(
+      'api-7d9-x 6 restarts, CrashLoopBackOff, last exit OOMKilled, not ready'
+    );
+    expect(text).toContain('BackOff ×12 on Pod/api-7d9-x');
+    expect(text).not.toContain('Pulled');
+  });
+});
+
+describe('service names', () => {
+  it('skips a catch-all label such as service=all', () => {
+    const view = { labels: { 'labels.service': 'all', 'labels.job': 'checkout' }, details: {} };
+    expect(extractVariable('service', view, null, [])).toBe('checkout');
+    expect(
+      extractVariable('service', { labels: { 'labels.service': '*' }, details: {} }, null, [])
+    ).toBeNull();
+  });
+});
+
+describe('citations', () => {
+  it('credits the right tool when two tools have a section with the same recipe', () => {
+    const section = (label: string) => ({
+      recipeId: 'error-logs',
+      signal: 'logs' as const,
+      label,
+      connection: null,
+      binding: 'INFERRED' as const,
+      status: 'ok' as const,
+      summary: 'x',
+    });
+    const pack = {
+      sections: [section('Error logs (base14 Scout)'), section('Error logs (Datadog)')],
+    } as unknown as EvidencePack;
+    const { answer } = renderSummary(
+      {
+        headline: 'h',
+        hypotheses: [{ title: 't', explanation: 'e', confidence: 0.5, evidence: ['s1'] }],
+        nextChecks: [],
+        inconclusive: false,
+      },
+      pack
+    );
+    expect(answer).toContain('Evidence: Error logs (base14 Scout)');
+    expect(answer).not.toContain('Datadog');
+  });
+});
+
+describe('CI alerts', () => {
+  it('names the GitHub workflow run and GitLab pipeline an alert is about', () => {
+    expect(
+      alertRun({
+        repository: {
+          full_name: 'opsknight-labs/OpsKnight',
+          html_url: 'https://github.com/opsknight-labs/OpsKnight',
+        },
+        workflow_run: { id: 46911361712, name: 'Develop image', conclusion: 'cancelled' },
+      })
+    ).toEqual({
+      provider: 'github',
+      host: 'github.com',
+      repository: 'opsknight-labs/OpsKnight',
+      runId: '46911361712',
+    });
+    expect(
+      alertRun({
+        object_kind: 'pipeline',
+        project: {
+          path_with_namespace: 'group/app',
+          web_url: 'https://gitlab.example.com/group/app',
+        },
+        object_attributes: { id: 77 },
+      })
+    ).toEqual({
+      provider: 'gitlab',
+      host: 'gitlab.example.com',
+      repository: 'group/app',
+      runId: '77',
+    });
+    expect(alertRun({ repository: { full_name: '../x' }, workflow_run: { id: 1 } })).toBeNull();
+  });
+
+  it('summarises the run: outcome, duration, failed jobs and steps', () => {
+    const section = runSection('acme/api', {
+      provider: 'github_actions',
+      repository: 'acme/api',
+      runs: [
+        {
+          id: '1',
+          name: 'Deploy',
+          branch: 'main',
+          sha: 'abcdef1234567890',
+          event: 'push',
+          status: 'completed',
+          conclusion: 'failure',
+          startedAt: '2026-12-01T10:00:00Z',
+          updatedAt: '2026-12-01T10:12:00Z',
+          url: 'https://github.com/acme/api/actions/runs/1',
+        },
+      ],
+      failedJobs: [
+        {
+          id: '9',
+          name: 'build',
+          conclusion: 'failure',
+          failedSteps: ['npm ci'],
+          url: 'u',
+          logTail: 'ok\nnpm ERR! code E404 at 10:01:22\n',
+        },
+      ],
+    });
+    expect(section.summary).toBe(
+      'acme/api: Deploy on main (push) at abcdef123456, failure after 12 min.\nFailed jobs: build failure at npm ci (last line: npm err! code e<num> at <num>:<num>:<num>).'
+    );
+    expect(section).toMatchObject({
+      status: 'ok',
+      dataClass: 'PERSONAL',
+      link: 'https://github.com/acme/api/actions/runs/1',
+    });
+  });
+});
+
+describe('CloudWatch alarms', () => {
+  it('turns the alarm metric into a Metrics Insights query, never a quoted value', () => {
+    const fired = alertContext({
+      payload: {
+        custom_details: {
+          NewStateReason:
+            'Threshold Crossed: 1 datapoint [95.0] was greater than the threshold (80.0).',
+          trigger: {
+            MetricName: 'CPUUtilization',
+            Namespace: 'AWS/EC2',
+            Statistic: 'Maximum',
+            Dimensions: [{ name: 'InstanceId', value: 'i-0abc' }],
+          },
+        },
+      },
+    });
+    expect(fired.query).toEqual({
+      dialect: 'cloudwatch',
+      text: `SELECT MAX("CPUUtilization") FROM SCHEMA("AWS/EC2", "InstanceId") WHERE "InstanceId" = 'i-0abc'`,
+    });
+    expect(
+      cloudwatchAlarmQuery({
+        MetricName: 'x',
+        Namespace: 'n',
+        Dimensions: [{ name: 'a', value: "b' OR '1" }],
+      })
+    ).toBeNull();
+    expect(metricFromCondition('Threshold Crossed: 1 datapoint was greater')).toBeNull();
+  });
+});
