@@ -314,9 +314,18 @@ describe('Policy Step Actions', () => {
   describe('updatePolicy description', () => {
     it('clears the description when the field is emptied', async () => {
       const db = prisma as unknown as {
-        escalationPolicy: { findFirst: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
+        escalationPolicy: {
+          findFirst: ReturnType<typeof vi.fn>;
+          findUnique: ReturnType<typeof vi.fn>;
+          update: ReturnType<typeof vi.fn>;
+        };
       };
       db.escalationPolicy.findFirst.mockResolvedValue(null);
+      db.escalationPolicy.findUnique.mockResolvedValue({
+        name: 'Payments',
+        description: 'Primary',
+        repeatCount: 0,
+      });
       const form = new FormData();
       form.append('name', 'Payments');
       form.append('description', '   ');
@@ -324,15 +333,24 @@ describe('Policy Step Actions', () => {
       await expect(updatePolicy('pol-1', form)).rejects.toThrow('NEXT_REDIRECT');
       expect(db.escalationPolicy.update).toHaveBeenCalledWith({
         where: { id: 'pol-1' },
-        data: expect.objectContaining({ name: 'Payments', description: null }),
+        data: { description: null },
       });
     });
 
     it('reports a name taken by a concurrent save as a duplicate, not a raw database error', async () => {
       const db = prisma as unknown as {
-        escalationPolicy: { findFirst: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
+        escalationPolicy: {
+          findFirst: ReturnType<typeof vi.fn>;
+          findUnique: ReturnType<typeof vi.fn>;
+          update: ReturnType<typeof vi.fn>;
+        };
       };
       db.escalationPolicy.findFirst.mockResolvedValue(null);
+      db.escalationPolicy.findUnique.mockResolvedValue({
+        name: 'Old name',
+        description: null,
+        repeatCount: 0,
+      });
       db.escalationPolicy.update.mockRejectedValueOnce(
         new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
           code: 'P2002',
@@ -342,7 +360,7 @@ describe('Policy Step Actions', () => {
       const form = new FormData();
       form.append('name', 'Payments');
       await expect(updatePolicy('pol-1', form)).rejects.toThrow(
-        'NEXT_REDIRECT /policies/pol-1?error=duplicate-policy'
+        'NEXT_REDIRECT /policies/pol-1?tab=settings&error=duplicate-policy'
       );
     });
   });

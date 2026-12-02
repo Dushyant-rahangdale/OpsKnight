@@ -51,7 +51,7 @@ describe('updatePolicy repeat count', () => {
     'refuses %j without saving or auditing',
     async raw => {
       await expect(
-        updatePolicy('pol-1', form({ name: 'Payments', description: '', repeatCount: raw }))
+        updatePolicy('pol-1', form({ name: 'Payments', description: 'Primary', repeatCount: raw }))
       ).rejects.toThrow('REDIRECT /policies/pol-1?tab=settings&error=invalid-repeat');
       expect(db.escalationPolicy.update).not.toHaveBeenCalled();
       expect(logAudit).not.toHaveBeenCalled();
@@ -60,7 +60,7 @@ describe('updatePolicy repeat count', () => {
 
   it('writes no audit row when nothing changed', async () => {
     await expect(
-      updatePolicy('pol-1', form({ name: 'Payments', description: '', repeatCount: '0' }))
+      updatePolicy('pol-1', form({ name: 'Payments', description: 'Primary', repeatCount: '0' }))
     ).rejects.toThrow('saved=1');
     expect(db.escalationPolicy.update).not.toHaveBeenCalled();
     expect(logAudit).not.toHaveBeenCalled();
@@ -69,14 +69,14 @@ describe('updatePolicy repeat count', () => {
   it('reports a policy deleted meanwhile as an error, not as saved', async () => {
     db.escalationPolicy.findUnique.mockResolvedValue(null);
     await expect(
-      updatePolicy('pol-1', form({ name: 'Payments', description: '', repeatCount: '1' }))
+      updatePolicy('pol-1', form({ name: 'Payments', description: 'Primary', repeatCount: '1' }))
     ).rejects.toThrow('This escalation policy no longer exists.');
     expect(logAudit).not.toHaveBeenCalled();
   });
 
   it('saves only what changed and audits its old and new values', async () => {
     await expect(
-      updatePolicy('pol-1', form({ name: 'Payments', description: '', repeatCount: '3' }))
+      updatePolicy('pol-1', form({ name: 'Payments', description: 'Primary', repeatCount: '3' }))
     ).rejects.toThrow('saved=1');
     expect(db.escalationPolicy.update).toHaveBeenCalledWith({
       where: { id: 'pol-1' },
