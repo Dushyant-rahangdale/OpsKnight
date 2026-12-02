@@ -6,6 +6,7 @@ import React, {
   useState,
   useEffect,
   useRef,
+  useTransition,
   Suspense,
   type ReactNode,
 } from 'react';
@@ -18,7 +19,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/shadcn/dropdown-menu';
-import { ChevronsUpDown } from 'lucide-react';
+import { ChevronsUpDown, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 function TabUrlSync({
@@ -53,6 +54,8 @@ export type DetailTabItem = {
   label: string;
   icon?: ReactNode;
   count?: number | string;
+  /** `critical`: something is on fire (active incidents); `attention`: something needs setting up. */
+  countTone?: 'neutral' | 'critical' | 'attention';
   badge?: ReactNode;
   content?: ReactNode;
   /** Keep the content mounted (hidden) while another tab is active, preserving unsaved state. */
@@ -80,11 +83,29 @@ export type DetailTabsProps = {
 
 const iconSlot = 'flex shrink-0 items-center [&_svg]:h-4 [&_svg]:w-4';
 
+const COUNT_TONE = {
+  neutral:
+    'bg-muted-foreground/12 text-ink-600 group-data-[look=active]:bg-primary/10 group-data-[look=active]:text-primary',
+  critical:
+    'bg-status-critical-soft text-status-critical-deep dark:bg-status-critical/15 dark:text-rose-300',
+  attention:
+    'bg-status-elevated-soft text-status-elevated-deep dark:bg-status-elevated/15 dark:text-amber-300',
+} as const;
+
 function TabMeta({ tab }: { tab: DetailTabItem }) {
   return (
     <>
       {tab.count !== undefined && tab.count !== null && (
-        <span className="rounded-full bg-muted-foreground/15 px-1.5 text-xs font-medium tabular-nums text-ink-600 group-data-[state=active]:bg-primary/10 group-data-[state=active]:text-primary">
+        <span
+          className={cn(
+            'rounded-full px-1.5 py-px text-xs font-medium leading-4 tabular-nums',
+            tab.countTone === 'critical'
+              ? COUNT_TONE.critical
+              : tab.countTone === 'attention'
+                ? COUNT_TONE.attention
+                : COUNT_TONE.neutral
+          )}
+        >
           {tab.count}
         </span>
       )}
@@ -93,18 +114,47 @@ function TabMeta({ tab }: { tab: DetailTabItem }) {
   );
 }
 
+/** The tab icon, or a spinner while that tab's data is on its way. */
+function TabIcon({ tab, pending }: { tab: DetailTabItem; pending: boolean }) {
+  if (pending) {
+    return (
+      <span className={iconSlot}>
+        <Loader2 aria-hidden="true" className="motion-safe:animate-spin" />
+      </span>
+    );
+  }
+  return tab.icon ? <span className={cn(iconSlot, 'transition-colors')}>{tab.icon}</span> : null;
+}
+
+/** Ctrl/Cmd/Shift-click and middle-click open the tab's URL in a new browser tab, as a link would. */
+function openInNewTab(event: React.MouseEvent, href: string | undefined) {
+  if (!href) return false;
+  const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.button === 1;
+  if (!modified) return false;
+  event.preventDefault();
+  window.open(href, '_blank', 'noopener');
+  return true;
+}
+
+type TabListProps = {
+  tabs: DetailTabItem[];
+  /** The tab on screen, or the one being loaded. */
+  shownTab: string;
+  pendingTab: string | null;
+  label: string;
+  hrefFor?: (tabId: string) => string;
+  onIntent?: (tabId: string) => void;
+};
+
 function SectionPicker({
   tabs,
-  value,
+  shownTab,
+  pendingTab,
   label,
+  hrefFor,
   onSelect,
-}: {
-  tabs: DetailTabItem[];
-  value: string;
-  label: string;
-  onSelect: (tabId: string) => void;
-}) {
-  const current = tabs.find(t => t.id === value) ?? tabs[0];
+}: TabListProps & { onSelect: (tabId: string) => void }) {
+  const current = tabs.find(t => t.id === shownTab) ?? tabs[0];
   if (!current) return null;
   return (
     <div className="md:hidden">
@@ -113,11 +163,12 @@ function SectionPicker({
           <button
             type="button"
             aria-label={`${label}: ${current.label}`}
-            className="flex h-10 w-full items-center gap-2 rounded-lg border border-border bg-card px-3 text-left text-sm font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            aria-busy={pendingTab ? true : undefined}
+            className="flex h-11 w-full items-center gap-2 rounded-lg border border-border bg-card px-3 text-left text-sm font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {current.icon && (
-              <span className={cn(iconSlot, 'text-muted-foreground')}>{current.icon}</span>
-            )}
+            <span className="flex shrink-0 text-muted-foreground">
+              <TabIcon tab={current} pending={pendingTab === current.id} />
+            </span>
             <span className="min-w-0 truncate">{current.label}</span>
             <TabMeta tab={current} />
             <ChevronsUpDown
@@ -130,17 +181,18 @@ function SectionPicker({
           align="start"
           className="w-(--radix-dropdown-menu-trigger-width) max-w-[calc(100vw-2rem)]"
         >
-          <DropdownMenuRadioGroup value={value} onValueChange={onSelect}>
+          <DropdownMenuRadioGroup value={shownTab} onValueChange={onSelect}>
             {tabs.map(tab => (
               <DropdownMenuRadioItem
                 key={tab.id}
                 value={tab.id}
                 disabled={tab.disabled}
-                className="gap-2"
+                className="min-h-11 gap-2"
+                onAuxClick={event => openInNewTab(event, hrefFor?.(tab.id))}
               >
-                {tab.icon && (
-                  <span className={cn(iconSlot, 'text-muted-foreground')}>{tab.icon}</span>
-                )}
+                <span className="flex shrink-0 text-muted-foreground">
+                  <TabIcon tab={tab} pending={false} />
+                </span>
                 <span className="min-w-0 flex-1 truncate">{tab.label}</span>
                 <TabMeta tab={tab} />
               </DropdownMenuRadioItem>
@@ -154,17 +206,14 @@ function SectionPicker({
 
 function ScrollableTabList({
   tabs,
-  value,
+  shownTab,
+  pendingTab,
   layout,
   label,
   className,
-}: {
-  tabs: DetailTabItem[];
-  value: string;
-  layout: 'grid' | 'auto';
-  label?: string;
-  className?: string;
-}) {
+  hrefFor,
+  onIntent,
+}: TabListProps & { layout: 'grid' | 'auto'; className?: string }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [fade, setFade] = useState({ left: false, right: false });
 
@@ -187,63 +236,84 @@ function ScrollableTabList({
     return () => observer.disconnect();
   }, [updateFade]);
 
-  // Keep the active tab visible. Scroll only the strip (not scrollIntoView) so the page never jumps.
+  // Keep the shown tab visible. Scroll only the strip (not scrollIntoView) so the page never jumps.
   useEffect(() => {
     const el = scrollerRef.current;
-    const active = el?.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
+    const active = el?.querySelector<HTMLElement>('[role="tab"][data-look="active"]');
     if (!el || !active) return;
     const box = el.getBoundingClientRect();
     const tab = active.getBoundingClientRect();
     if (tab.left < box.left) el.scrollLeft -= box.left - tab.left + 24;
     else if (tab.right > box.right) el.scrollLeft += tab.right - box.right + 24;
-  }, [value]);
+  }, [shownTab]);
 
   return (
     <div className="relative hidden min-w-0 flex-1 md:block">
       <div
         ref={scrollerRef}
         onScroll={updateFade}
-        className="overflow-x-auto rounded-lg scrollbar-none [&::-webkit-scrollbar]:hidden"
+        className="overflow-x-auto scrollbar-none [&::-webkit-scrollbar]:hidden"
       >
         <TabsList
           aria-label={label}
           className={cn(
-            'flex h-auto w-max min-w-full flex-nowrap items-center justify-start gap-1 rounded-lg bg-muted p-1',
+            'flex h-auto w-max min-w-full flex-nowrap items-stretch justify-start gap-1 rounded-none border-b border-border bg-transparent p-0',
             className
           )}
         >
-          {tabs.map(tab => (
-            <TabsTrigger
-              key={tab.id}
-              value={tab.id}
-              disabled={tab.disabled}
-              className={cn(
-                'group h-9 shrink-0 gap-2 rounded-md px-3 py-0 text-sm font-medium text-ink-600',
-                'hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs data-[state=active]:ring-1 data-[state=active]:ring-border',
-                layout === 'grid' && 'flex-1'
-              )}
-            >
-              {tab.icon && (
-                <span className={cn(iconSlot, 'group-data-[state=active]:text-primary')}>
-                  {tab.icon}
+          {tabs.map(tab => {
+            const look = tab.id === shownTab ? 'active' : 'idle';
+            const pending = tab.id === pendingTab;
+            return (
+              <TabsTrigger
+                key={tab.id}
+                value={tab.id}
+                disabled={tab.disabled}
+                data-look={look}
+                aria-busy={pending ? true : undefined}
+                onPointerEnter={() => onIntent?.(tab.id)}
+                onFocus={() => onIntent?.(tab.id)}
+                onMouseDown={event => {
+                  // Radix selects on mousedown; a modified click opens a new browser tab instead.
+                  if (hrefFor && (event.metaKey || event.ctrlKey || event.shiftKey)) {
+                    event.preventDefault();
+                  }
+                }}
+                onClick={event => openInNewTab(event, hrefFor?.(tab.id))}
+                onAuxClick={event => openInNewTab(event, hrefFor?.(tab.id))}
+                className={cn(
+                  // Underline tabs: the bar carries no chrome, the shown tab gets a 2px primary rule.
+                  'group relative -mb-px h-10 shrink-0 gap-2 rounded-none border-0 bg-transparent px-3 py-0 text-sm font-medium shadow-none ring-0',
+                  'transition-colors duration-150 motion-reduce:transition-none',
+                  'after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-transparent after:transition-colors',
+                  'hover:text-foreground hover:after:bg-border',
+                  'data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:ring-0',
+                  'data-[look=idle]:text-ink-600 data-[look=idle]:data-[state=active]:text-ink-600',
+                  'data-[look=active]:text-foreground data-[look=active]:after:bg-primary',
+                  'focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset focus-visible:ring-offset-0',
+                  layout === 'grid' && 'flex-1'
+                )}
+              >
+                <span className="flex text-muted-foreground group-data-[look=active]:text-primary">
+                  <TabIcon tab={tab} pending={pending} />
                 </span>
-              )}
-              <span>{tab.label}</span>
-              <TabMeta tab={tab} />
-            </TabsTrigger>
-          ))}
+                <span>{tab.label}</span>
+                <TabMeta tab={tab} />
+              </TabsTrigger>
+            );
+          })}
         </TabsList>
       </div>
       {fade.left && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 w-10 rounded-l-lg bg-linear-to-r from-muted to-transparent"
+          className="pointer-events-none absolute bottom-px left-0 top-0 w-10 bg-linear-to-r from-background to-transparent"
         />
       )}
       {fade.right && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 w-10 rounded-r-lg bg-linear-to-l from-muted to-transparent"
+          className="pointer-events-none absolute bottom-px right-0 top-0 w-10 bg-linear-to-l from-background to-transparent"
         />
       )}
     </div>
@@ -268,12 +338,14 @@ export default function DetailTabs({
 }: DetailTabsProps) {
   const router = useRouter();
   const pathname = usePathname();
+  // Server navigation needs the URL; without it the tabs switch locally like shallow ones.
+  const serverMode = navigationMode === 'server' && syncWithUrl;
 
   const validTabIds = useMemo(() => new Set(tabs.map(t => t.id)), [tabs]);
   const fallbackDefaultTab = tabs[0]?.id || 'overview';
   const initialTab = defaultTab && validTabIds.has(defaultTab) ? defaultTab : fallbackDefaultTab;
 
-  // Optimistic local state for instantaneous 0ms tab switching & zero lag
+  // Shallow mode: local state switches the panel at once (every panel's content is already here).
   const [selectedTab, setSelectedTab] = useState(controlledActiveTab || initialTab);
   const selection = useRef(selectedTab);
 
@@ -285,15 +357,16 @@ export default function DetailTabs({
     }
   }
 
-  useEffect(() => {
-    if (controlledActiveTab) {
-      selection.current = controlledActiveTab;
-    }
-  }, [controlledActiveTab]);
+  // Server mode: the page renders only the tab in the URL. Until the next one arrives, the current
+  // panel stays on screen (dimmed) and the clicked tab shows a spinner, instead of an empty panel.
+  const [isNavigating, startNavigation] = useTransition();
+  const [pendingTab, setPendingTab] = useState<string | null>(null);
+  const serverTab = controlledActiveTab || initialTab;
+  const loadingTab = serverMode && isNavigating && pendingTab !== serverTab ? pendingTab : null;
 
   // Listen to popstate (browser back/forward) to update optimistic state
   useEffect(() => {
-    if (!syncWithUrl) return;
+    if (!syncWithUrl || serverMode) return;
 
     const handlePopState = () => {
       if (typeof window !== 'undefined') {
@@ -310,12 +383,46 @@ export default function DetailTabs({
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [syncWithUrl, urlParamName, validTabIds, initialTab, onTabChange]);
+  }, [syncWithUrl, serverMode, urlParamName, validTabIds, initialTab, onTabChange]);
 
-  const currentTab = controlledActiveTab || selectedTab;
+  const currentTab = serverMode ? serverTab : controlledActiveTab || selectedTab;
+
+  useEffect(() => {
+    selection.current = currentTab;
+  }, [currentTab]);
+
+  const hrefFor = useCallback(
+    (tabId: string) => {
+      const params = new URLSearchParams(
+        typeof window === 'undefined' ? '' : window.location.search
+      );
+      if (tabId === fallbackDefaultTab) params.delete(urlParamName);
+      else params.set(urlParamName, tabId);
+      // Server mode: a section or page number belongs to the tab being left, not the one opened.
+      if (serverMode && tabId !== currentTab) {
+        for (const key of ['section', 'page']) if (key !== urlParamName) params.delete(key);
+      }
+      const query = params.toString();
+      return query ? `${pathname}?${query}` : pathname;
+    },
+    [fallbackDefaultTab, urlParamName, pathname, serverMode, currentTab]
+  );
+
+  const prefetched = useRef(new Set<string>());
+  const prefetch = useCallback(
+    (tabId: string) => {
+      if (!serverMode || tabId === currentTab) return;
+      const href = hrefFor(tabId);
+      if (prefetched.current.has(href)) return;
+      prefetched.current.add(href);
+      router.prefetch(href);
+    },
+    [serverMode, currentTab, hrefFor, router]
+  );
 
   const handleTabChange = (nextTabId: string) => {
-    if (nextTabId === currentTab) return;
+    const shown = loadingTab ?? currentTab;
+    if (nextTabId === shown) return;
     // Debounce duplicate in-flight activations for the same pending tab
     if (nextTabId === selection.current && nextTabId !== currentTab) return;
     if (syncWithUrl && typeof window !== 'undefined') {
@@ -325,36 +432,35 @@ export default function DetailTabs({
       });
       if (!window.dispatchEvent(change)) return;
     }
-    // 1. Instant 0ms local state update (immediate visual tab highlight & content switch)
     selection.current = nextTabId;
+    onTabChange?.(nextTabId);
+
+    if (serverMode && typeof window !== 'undefined') {
+      setPendingTab(nextTabId);
+      // push, so Back returns to the previous tab.
+      startNavigation(() => router.push(hrefFor(nextTabId), { scroll: false }));
+      return;
+    }
+
     setSelectedTab(nextTabId);
-
-    if (onTabChange) {
-      onTabChange(nextTabId);
+    if (syncWithUrl && typeof window !== 'undefined') {
+      // Shallow: update the URL without a server round trip.
+      window.history.replaceState(null, '', hrefFor(nextTabId));
     }
+  };
 
-    // 2. Non-blocking shallow URL synchronization (zero network roundtrip delay)
-    if (syncWithUrl) {
-      if (typeof window !== 'undefined') {
-        const params = new URLSearchParams(window.location.search);
-        if (nextTabId === fallbackDefaultTab) {
-          params.delete(urlParamName);
-        } else {
-          params.set(urlParamName, nextTabId);
-        }
-        const queryString = params.toString();
-        const newUrl = queryString ? `${pathname}?${queryString}` : pathname;
-
-        // Use window.history.replaceState for instant URL bar update without triggering blocking RSC re-fetch
-        if (navigationMode === 'server') router.replace(newUrl, { scroll: false });
-        else window.history.replaceState(null, '', newUrl);
-      }
-    }
+  const listProps: TabListProps = {
+    tabs,
+    shownTab: loadingTab ?? currentTab,
+    pendingTab: loadingTab,
+    label: label ?? 'Section',
+    hrefFor: serverMode ? hrefFor : undefined,
+    onIntent: prefetch,
   };
 
   return (
     <>
-      {syncWithUrl && navigationMode !== 'server' && controlledActiveTab === undefined && (
+      {syncWithUrl && !serverMode && controlledActiveTab === undefined && (
         <Suspense fallback={null}>
           <TabUrlSync
             urlParamName={urlParamName}
@@ -374,52 +480,52 @@ export default function DetailTabs({
         onValueChange={handleTabChange}
         className={cn('space-y-6', className)}
       >
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           {/* Below md: one full-width section picker instead of a cramped/wrapping row. */}
-          <SectionPicker
-            tabs={tabs}
-            value={currentTab}
-            label={label ?? 'Section'}
-            onSelect={handleTabChange}
-          />
+          <SectionPicker {...listProps} onSelect={handleTabChange} />
           <ScrollableTabList
-            tabs={tabs}
-            value={currentTab}
+            {...listProps}
+            label={label ?? 'Sections'}
             layout={layout}
-            label={label}
             className={listClassName}
           />
-          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+          {actions && <div className="flex shrink-0 items-center gap-2 md:pb-1">{actions}</div>}
         </div>
 
-        {/* Render children or tab contents with smooth transition animation */}
-        {children
-          ? children
-          : tabs.map(tab =>
-              tab.content ||
-              // Server mode: the clicked tab has no content until the RSC round trip lands; show a placeholder, not a blank card.
-              (navigationMode === 'server' && tab.id === currentTab) ? (
-                <TabsContent
-                  key={tab.id}
-                  value={tab.id}
-                  forceMount={tab.keepMounted ? true : undefined}
-                  className={cn(
-                    'focus-visible:outline-hidden data-[state=active]:animate-in data-[state=active]:fade-in-50 data-[state=active]:slide-in-from-bottom-1 data-[state=active]:duration-200',
-                    tab.keepMounted && 'data-[state=inactive]:hidden',
-                    contentClassName
-                  )}
-                >
-                  {tab.content ?? (
-                    <div
-                      role="status"
-                      aria-busy="true"
-                      aria-label={`Loading ${tab.label}`}
-                      className="h-40 animate-pulse rounded-lg border bg-muted/40"
-                    />
-                  )}
-                </TabsContent>
-              ) : null
-            )}
+        <div
+          aria-busy={loadingTab ? true : undefined}
+          className={cn(
+            'transition-opacity motion-reduce:transition-none',
+            // Dim only if the load is noticeable, so fast switches do not flicker.
+            loadingTab ? 'opacity-55 delay-150 duration-200' : 'opacity-100 duration-100'
+          )}
+        >
+          {children
+            ? children
+            : tabs.map(tab =>
+                tab.content || (serverMode && tab.id === currentTab) ? (
+                  <TabsContent
+                    key={tab.id}
+                    value={tab.id}
+                    forceMount={tab.keepMounted ? true : undefined}
+                    className={cn(
+                      'focus-visible:outline-hidden data-[state=active]:animate-in data-[state=active]:fade-in-50 data-[state=active]:duration-200',
+                      tab.keepMounted && 'data-[state=inactive]:hidden',
+                      contentClassName
+                    )}
+                  >
+                    {tab.content ?? (
+                      <div
+                        role="status"
+                        aria-busy="true"
+                        aria-label={`Loading ${tab.label}`}
+                        className="h-40 animate-pulse rounded-lg border bg-muted/40"
+                      />
+                    )}
+                  </TabsContent>
+                ) : null
+              )}
+        </div>
       </Tabs>
     </>
   );
