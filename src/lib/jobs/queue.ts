@@ -27,7 +27,7 @@ const operationalLease = (candidate: boolean) =>
       THEN INTERVAL '20 seconds' ELSE INTERVAL '10 minutes' END`;
 
 function isNonRetryableBackgroundJobError(error: string): boolean {
-  return /message_limit_exceeded|user has not enabled any notification channels|403|401|forbidden|permission|unauthorized/i.test(
+  return /Invalid dispatch payload|message_limit_exceeded|user has not enabled any notification channels|403|401|forbidden|permission|unauthorized/i.test(
     error
   );
 }
@@ -798,6 +798,14 @@ export async function markJobFailed(
     return;
   }
   const shouldRetry = job.attempts < job.maxAttempts && !isNonRetryableBackgroundJobError(error);
+  // Retries clear the stored error, so this log is the only trace of why an attempt failed.
+  logger.warn('jobs.attempt_failed', {
+    jobId,
+    type: job.type,
+    attempt: job.attempts,
+    willRetry: shouldRetry,
+    error: error.slice(0, 500),
+  });
   const now = new Date();
 
   if (!shouldRetry && job.type === 'ENCRYPTION_LIFECYCLE') {

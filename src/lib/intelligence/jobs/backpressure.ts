@@ -19,6 +19,18 @@ export async function getCriticalBacklogLagMs(client: typeof prisma = prisma): P
        WHERE "type" = 'SCHEDULED_TASK' AND "status" IN ('PENDING', 'PENDING_V2')
          AND "scheduledAt" <= now() AND "payload"->>'task' = 'EVENT_SIDE_EFFECT'
          AND "payload"->>'lane' IN ('PERSONAL_NOTIFICATION', 'ORDINARY_DISPATCH')
+         -- Only the head of each incident's queue: work waiting behind a retrying predecessor is not
+         -- capacity lag, and counting it would let one stuck incident pause Intelligence everywhere.
+         AND NOT EXISTS (
+           SELECT 1 FROM "BackgroundJob" AS older
+           WHERE older."type" = 'SCHEDULED_TASK' AND older."status" IN ('PENDING', 'PROCESSING', 'PENDING_V2', 'PROCESSING_V2')
+             AND older."payload"->>'task' = 'EVENT_SIDE_EFFECT'
+             AND older."payload"->>'incidentId' = "BackgroundJob"."payload"->>'incidentId'
+             -- Mirrors the claim order in jobs/queue.ts: paging waits only behind paging.
+             AND (older."payload"->>'lane' = "BackgroundJob"."payload"->>'lane'
+               OR ("BackgroundJob"."payload"->>'lane' <> 'PERSONAL_NOTIFICATION'
+                 AND older."payload"->>'lane' = 'ORDINARY_DISPATCH'))
+             AND older."createdAt" < "BackgroundJob"."createdAt")
        ORDER BY "scheduledAt" LIMIT 1)
     ) SELECT (EXTRACT(EPOCH FROM (now() - min("scheduledAt"))) * 1000)::float8 AS lag_ms FROM oldest
   `);

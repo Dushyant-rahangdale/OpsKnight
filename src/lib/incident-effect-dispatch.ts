@@ -4,6 +4,8 @@ import { runReadCommittedTransaction } from './db-utils';
 import { getEventSideEffectLane, type EventSideEffect } from './event-outbox';
 import { listWarRoomProviders } from './war-room/registry';
 
+export const INVALID_DISPATCH_PAYLOAD = 'Invalid dispatch payload';
+
 const dispatchSchema = z
   .object({
     task: z.literal('EVENT_SIDE_EFFECT'),
@@ -12,6 +14,8 @@ const dispatchSchema = z
     incidentId: z.string().min(1),
     eventOrderAt: z.string().datetime({ offset: true }),
     sourceEventId: z.string().min(1),
+    // The outbox records who made the change (major incident, reassign, escalate); children carry it on.
+    actorId: z.string().min(1).optional(),
     escalationGeneration: z.number().int().nonnegative().optional(),
     incidentStatus: z.nativeEnum(IncidentStatus).optional(),
     lifecycle: z
@@ -35,7 +39,8 @@ const dispatchSchema = z
       .object({ version: z.literal(1), effects: z.array(z.string()).min(1).max(32) })
       .strict(),
   })
-  .strict();
+  // Tolerant reader: a field added by a newer writer must not poison the queue during a rolling deploy.
+  .passthrough();
 
 /** The row lock, child intents and parent completion are one transaction.
  * Provider workers alone perform external I/O. A lost claim cannot publish work.
@@ -54,7 +59,11 @@ export async function dispatchIncidentEffects(
         AND "claimToken"=${token}::uuid FOR UPDATE
     `;
     if (!parent) return false;
-    const payload = dispatchSchema.parse(parent.payload);
+    const parsed = dispatchSchema.safeParse(parent.payload);
+    // Retrying cannot fix a malformed payload, and it would hold the incident's later effects behind it.
+    if (!parsed.success)
+      throw new Error(`${INVALID_DISPATCH_PAYLOAD}: ${parsed.error.issues[0]?.message ?? 'unknown'}`);
+    const payload = parsed.data;
     const effects = payload.dispatch.effects.map(value => {
       const effect = value as EventSideEffect;
       const lane = getEventSideEffectLane(effect);
