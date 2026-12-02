@@ -146,6 +146,21 @@ const PROMETHEUS_RECIPES: Recipe[] = [
   }),
 ];
 
+const LOKI_ERROR_LOGS = recipe({
+  id: 'error-logs',
+  label: 'Error logs',
+  signal: 'logs',
+  capability: 'logs',
+  query: '{{{promSelector}}} |~ "(?i)(error|exception|fatal|panic)"',
+});
+const TEMPO_ERROR_TRACES = recipe({
+  id: 'error-traces',
+  label: 'Erroring traces',
+  signal: 'traces',
+  capability: 'traces',
+  query: '{ resource.service.name = "{{service}}" && status = error }',
+});
+
 const DATADOG_RECIPES: Recipe[] = [
   recipe({
     id: 'hits',
@@ -223,25 +238,10 @@ const CI_RECIPES: Recipe[] = [
 
 export const DEFAULT_RECIPES: Readonly<Partial<Record<ObservabilityKind, readonly Recipe[]>>> = {
   PROMETHEUS: PROMETHEUS_RECIPES,
-  GRAFANA: PROMETHEUS_RECIPES,
-  LOKI: [
-    recipe({
-      id: 'error-logs',
-      label: 'Error logs',
-      signal: 'logs',
-      capability: 'logs',
-      query: '{{{promSelector}}} |~ "(?i)(error|exception|fatal|panic)"',
-    }),
-  ],
-  TEMPO: [
-    recipe({
-      id: 'error-traces',
-      label: 'Erroring traces',
-      signal: 'traces',
-      capability: 'traces',
-      query: '{ resource.service.name = "{{service}}" && status = error }',
-    }),
-  ],
+  // Grafana fronts Prometheus, Loki and Tempo data sources: all three signals, not metrics alone.
+  GRAFANA: [...PROMETHEUS_RECIPES, LOKI_ERROR_LOGS, TEMPO_ERROR_TRACES],
+  LOKI: [LOKI_ERROR_LOGS],
+  TEMPO: [TEMPO_ERROR_TRACES],
   DATADOG: DATADOG_RECIPES,
   BASE14_SCOUT: SCOUT_RECIPES,
   ELASTIC: [
@@ -251,6 +251,14 @@ export const DEFAULT_RECIPES: Readonly<Partial<Record<ObservabilityKind, readonl
       signal: 'logs',
       capability: 'logs',
       query: 'service.name:"{{service}}" AND log.level:(error OR ERROR OR fatal){{esEnv}}',
+    }),
+    // Elastic APM spans and transactions that failed.
+    recipe({
+      id: 'error-traces',
+      label: 'Failed transactions',
+      signal: 'traces',
+      capability: 'traces',
+      query: 'service.name:"{{service}}" AND event.outcome:failure{{esEnv}}',
     }),
   ],
   SENTRY: [

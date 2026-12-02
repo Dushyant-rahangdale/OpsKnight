@@ -568,14 +568,12 @@ export async function runAutoInvestigation(
     usage.inputTokens += part.inputTokens;
     usage.cacheReadTokens += part.cacheReadTokens;
   };
-  // The alert named no service: a catalog alias of the incident's service is the next best name for it.
-  const alias = facts.serviceName
-    ? null
-    : await prisma.catalogServiceAlias.findFirst({
-        where: { serviceId: incident.serviceId },
-        orderBy: { name: 'asc' },
-        select: { name: true },
-      });
+  // A catalog alias of the incident's service: the name used when the alert gives none, and a retry name.
+  const alias = await prisma.catalogServiceAlias.findFirst({
+    where: { serviceId: incident.serviceId },
+    orderBy: { name: 'asc' },
+    select: { name: true },
+  });
   const autoUseAbove = parseDefinition(loaded.workspace?.definition ?? {}).autoUseSuggestionsAbove;
   const service = await prisma.service.findUnique({
     where: { id: incident.serviceId },
@@ -594,6 +592,10 @@ export async function runAutoInvestigation(
         resolution: {
           // Last resort: the OpsKnight service's own name, as most teams name it the same everywhere.
           service: facts.serviceName ?? alias?.name ?? serviceSlug(service?.name) ?? null,
+          // Retried, in order, by a read that finds nothing under the first name.
+          alternates: [alias?.name, serviceSlug(service?.name)].filter(
+            (name): name is string => Boolean(name) && name !== facts.serviceName
+          ),
           env: facts.environment,
           entity: facts.entity,
           source: facts.source,
