@@ -254,7 +254,8 @@ const rule = (id: string, match: unknown, action: Record<string, unknown>) => ({
 /** Section ids are positions in the pack ([s3]): look them up by label in the request the model got. */
 const refOf = (label: string) => {
   const text = allText(model.requests.at(-1)!.body as Body);
-  return new RegExp(`${label.replace(/[()]/g, '\\$&')} \\[(s\\d+)\\]`).exec(text)?.[1] ?? 'none';
+  const at = text.indexOf(`${label} [s`);
+  return at < 0 ? 'none' : (/^\[(s\d+)\]/.exec(text.slice(at + label.length + 1))?.[1] ?? 'none');
 };
 
 function scriptSummary() {

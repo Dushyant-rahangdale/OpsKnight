@@ -33,7 +33,11 @@ export interface AlertContext {
 const MAX_QUERY = 600;
 const MAX_LINE = 300;
 /** A Kubernetes namespace (RFC 1123 label). */
-const NAMESPACE = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/;
+const isNamespace = (value: string) =>
+  value.length <= 63 &&
+  /^[a-z0-9-]+$/.test(value) &&
+  !value.startsWith('-') &&
+  !value.endsWith('-');
 /** A dotted or underscored metric name, as Scout and Grafana conditions start with. */
 const METRIC_NAME = /^[A-Za-z_][A-Za-z0-9_.:-]{2,199}$/;
 
@@ -48,7 +52,14 @@ const str = (value: unknown, max = MAX_LINE): string | null =>
       ? String(value)
       : null;
 /** owner/repo or a GitLab group path; no `.` or `..` segment can walk a vendor URL. */
-const REPOSITORY = /^(?!.*(?:^|\/)\.{1,2}(?:\/|$))[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+){1,9}$/;
+const isRepository = (value: string) => {
+  const parts = value.split('/');
+  return (
+    parts.length >= 2 &&
+    parts.length <= 10 &&
+    parts.every(part => /^[A-Za-z0-9._-]+$/.test(part) && part !== '.' && part !== '..')
+  );
+};
 const hostOf = (url: unknown) => {
   try {
     return typeof url === 'string' ? new URL(url).hostname.toLowerCase() : null;
@@ -64,7 +75,7 @@ export function alertRun(details: Record<string, unknown>): AlertRun | null {
   if (workflow.id !== undefined && typeof repo.full_name === 'string') {
     const runId = String(workflow.id);
     const host = hostOf(repo.html_url ?? workflow.html_url) ?? 'github.com';
-    return /^\d{1,20}$/.test(runId) && REPOSITORY.test(repo.full_name)
+    return /^\d{1,20}$/.test(runId) && isRepository(repo.full_name)
       ? { provider: 'github', host, repository: repo.full_name, runId }
       : null;
   }
@@ -73,7 +84,7 @@ export function alertRun(details: Record<string, unknown>): AlertRun | null {
   if (details.object_kind === 'pipeline' && typeof project.path_with_namespace === 'string') {
     const runId = String(pipeline.id ?? '');
     const host = hostOf(project.web_url);
-    return host && /^\d{1,20}$/.test(runId) && REPOSITORY.test(project.path_with_namespace)
+    return host && /^\d{1,20}$/.test(runId) && isRepository(project.path_with_namespace)
       ? { provider: 'gitlab', host, repository: project.path_with_namespace, runId }
       : null;
   }
@@ -235,7 +246,7 @@ export function alertContext(alert: { labels?: unknown; payload?: unknown } | nu
     labels['labels.kubernetes_namespace'],
     labels['labels.k8s.namespace.name']
   );
-  const namespace = namespaceValue && NAMESPACE.test(namespaceValue) ? namespaceValue : null;
+  const namespace = namespaceValue && isNamespace(namespaceValue) ? namespaceValue : null;
 
   const run = alertRun(details);
   const lines = [
