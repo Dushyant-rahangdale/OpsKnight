@@ -327,7 +327,11 @@ export async function requestIncidentEscalation(input: {
   // has no level left, the acknowledgement stays: there is nothing to hand the incident to.
   let unacknowledged = false;
   if (incident.status === 'ACKNOWLEDGED') {
-    const exhausted = await nextLevelUnavailable(input.incidentId);
+    const resumeStep = await levelAfterLastPaged(
+      input.incidentId,
+      incident.escalationGeneration ?? 0
+    );
+    const exhausted = await nextLevelUnavailable(input.incidentId, resumeStep);
     if (exhausted) return { requested: true, target, execution: exhausted };
     const actorLabel = input.actor.name?.trim() || 'a responder';
     const { executeIncidentLifecycleCommand } = await import('@/lib/incidents/lifecycle');
@@ -337,6 +341,7 @@ export async function requestIncidentEscalation(input: {
       source: lifecycleSourceFor(input.source),
       actor: { id: input.actor.userId, name: actorLabel },
       expectedStatus: 'ACKNOWLEDGED',
+      resumeStep,
       eventMessage: `Acknowledgement withdrawn by ${actorLabel} to escalate to the next level`,
     });
     unacknowledged = result.changed;
@@ -381,11 +386,27 @@ function lifecycleSourceFor(source: ManualEscalationSource) {
   return source === 'SLACK' || source === 'MICROSOFT_TEAMS' ? ('CHATOPS' as const) : source;
 }
 
+/**
+ * The policy level after the last one this run paged. Acknowledging clears the step cursor (a DB
+ * trigger), so the run's step attempts are the record of how far it got; none means level 1.
+ */
+async function levelAfterLastPaged(incidentId: string, generation: number): Promise<number> {
+  const last = await prisma.escalationStepAttempt.findFirst({
+    where: { incidentId, generation, outcome: { not: 'SCHEDULED' } },
+    orderBy: { stepIndex: 'desc' },
+    select: { stepIndex: true },
+  });
+  return last ? last.stepIndex + 1 : 0;
+}
+
 /** The "nothing to escalate to" result for an acknowledged incident, or null when a level is pending. */
-async function nextLevelUnavailable(incidentId: string): Promise<EscalationExecutionResult | null> {
+async function nextLevelUnavailable(
+  incidentId: string,
+  nextStep: number
+): Promise<EscalationExecutionResult | null> {
   const row = await prisma.incident.findUnique({
     where: { id: incidentId },
-    select: { serviceId: true, currentEscalationStep: true },
+    select: { serviceId: true },
   });
   if (!row) return { outcome: 'NO_INCIDENT', escalated: false, reason: 'Incident not found' };
   const { resolveIncidentResponderRouting } = await import('./routing');
@@ -399,7 +420,7 @@ async function nextLevelUnavailable(incidentId: string): Promise<EscalationExecu
   const steps = routing.policy?.steps.length ?? 0;
   if (steps === 0)
     return { outcome: 'NO_POLICY', escalated: false, reason: 'No escalation policy configured' };
-  if ((row.currentEscalationStep ?? 0) >= steps)
+  if (nextStep >= steps)
     return { outcome: 'COMPLETED', escalated: false, reason: 'All escalation steps exhausted' };
   return null;
 }

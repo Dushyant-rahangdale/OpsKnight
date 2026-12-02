@@ -59,6 +59,11 @@ export interface IncidentLifecycleInput {
   /** REOPEN: appended to the default timeline text, which keeps naming the actor. */
   reason?: string;
   /**
+   * UNACKNOWLEDGE: the policy level to resume at. Acknowledging clears the step cursor (a DB
+   * trigger), so without it the run restarts at level 1; escalate-from-ack passes the next level.
+   */
+  resumeStep?: number;
+  /**
    * The page this acknowledgement arrived through, when the transport can name it (voice key press, push
    * action). Stamped on that one notification inside the acknowledgement transaction; `userId` keeps a
    * caller from marking somebody else's page.
@@ -542,7 +547,8 @@ export function updateDataForCommand(
     }
 
     case 'UNACKNOWLEDGE': {
-      const stepIndex = incident.currentEscalationStep ?? 0;
+      const stepIndex = input.resumeStep ?? incident.currentEscalationStep ?? 0;
+      if (input.resumeStep !== undefined) data.currentEscalationStep = input.resumeStep;
       data.acknowledgedAt = null;
       data.acknowledgedById = null;
       data.acknowledgedVia = null;
