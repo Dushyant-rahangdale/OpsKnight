@@ -1830,8 +1830,9 @@ function CreateIncidentModalContent({
                           />
                         </FormControl>
                         <p className="text-[11px] leading-relaxed text-muted-foreground">
-                          Matching open incidents will be merged. Resolved incidents within 30
-                          minutes may be automatically reopened.
+                          Matching open incidents will be merged. A recently resolved match is
+                          reopened only when the service&apos;s auto-reopen window is on; otherwise
+                          the new incident is linked as a recurrence.
                         </p>
                         <FormMessage />
                       </FormItem>

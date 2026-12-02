@@ -23,6 +23,39 @@ const DAY_MS = 86_400_000;
 const MAX_SCOPED_SERVICES = 2_000;
 export const METRIC_CHANGE_MAX_WINDOW_DAYS = 90;
 
+/**
+ * The analytics filter sets the daily rollups can explain: a preset range of at most 90 days, compare
+ * on, and no filter other than one team. Null otherwise. Shared by the Overview and dashboard widgets.
+ */
+export function metricChangeWindow(p: {
+  range: string;
+  compare: boolean;
+  teams: readonly string[];
+  services: readonly string[];
+  businessServices?: readonly string[];
+  priorities: readonly string[];
+  urgency?: string;
+  status?: string;
+  assignee?: string;
+}): { windowDays: number; teamId?: string } | null {
+  const windowDays = parseInt(p.range, 10);
+  if (
+    !p.compare ||
+    p.range === 'custom' ||
+    p.range === '24h' ||
+    !(windowDays <= METRIC_CHANGE_MAX_WINDOW_DAYS) ||
+    p.teams.length > 1 ||
+    p.services.length ||
+    p.businessServices?.length ||
+    p.priorities.length ||
+    p.urgency ||
+    p.status ||
+    p.assignee
+  )
+    return null;
+  return { windowDays, ...(p.teams[0] ? { teamId: p.teams[0] } : {}) };
+}
+
 export type ExplainedChange = MetricChange & { line: string };
 export type MetricChanges = Partial<Record<ChangeMetric, ExplainedChange>>;
 

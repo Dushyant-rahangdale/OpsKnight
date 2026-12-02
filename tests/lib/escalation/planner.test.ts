@@ -44,19 +44,36 @@ describe('a step that reaches responders', () => {
     expect(plan.nextJob?.stepIndex).toBe(plan.nextState.currentStep);
   });
 
-  it('completes — never loops — after the final step', () => {
+  it('never loops after the final step: it waits out the acknowledgement window', () => {
     const plan = planEscalationStep(
-      planInput({ stepIndex: 2, stepCount: 3, nextStepDelayMinutes: null })
+      planInput({ stepIndex: 2, stepCount: 3, nextStepDelayMinutes: null, stepDelayMinutes: 15 })
     );
 
+    const dueAt = new Date('2026-05-01T10:15:00.000Z');
     expect(plan.outcome).toBe('STEP_EXECUTED');
+    // Still escalating, cursor parked past the last level, the terminal check due after the window.
     expect(plan.nextState).toEqual({
-      status: 'COMPLETED',
-      currentStep: null,
-      nextEscalationAt: null,
+      status: 'ESCALATING',
+      currentStep: 3,
+      nextEscalationAt: dueAt,
     });
-    expect(plan.nextJob).toBeNull();
+    expect(plan.nextJob).toEqual({ stepIndex: 3, scheduledAt: dueAt });
+    expect(plan.timelineEvents.at(-1)?.message).toBe(
+      `Final escalation level reached. Waiting for acknowledgement until [[scheduledAt=${dueAt.toISOString()}]] (15 minutes)`
+    );
     expect(plan.timelineEvents.map(event => event.message).join(' ')).not.toMatch(/loop/i);
+  });
+
+  it('gives a zero-delay last level the minimum acknowledgement window', () => {
+    const plan = planEscalationStep(
+      planInput({ stepIndex: 0, stepCount: 1, nextStepDelayMinutes: null, stepDelayMinutes: 0 })
+    );
+
+    expect(plan.nextState).toEqual({
+      status: 'ESCALATING',
+      currentStep: 1,
+      nextEscalationAt: new Date('2026-05-01T10:05:00.000Z'),
+    });
   });
 
   it('records the step in the timeline with its level and delay', () => {
@@ -230,24 +247,26 @@ describe('a final step whose conditions do not match', () => {
     applicable: false,
   };
 
-  it('completes the execution when an earlier step already paged', () => {
-    const plan = planEscalationStep(planInput({ ...lastStep, earlierStepPaged: true }));
+  it('waits for an acknowledgement when an earlier step already paged', () => {
+    const plan = planEscalationStep(
+      planInput({ ...lastStep, earlierStepPaged: true, stepDelayMinutes: 10 })
+    );
 
     expect(plan.nextState).toEqual({
-      status: 'COMPLETED',
-      currentStep: null,
-      nextEscalationAt: null,
+      status: 'ESCALATING',
+      currentStep: 2,
+      nextEscalationAt: new Date('2026-05-01T10:10:00.000Z'),
     });
-    expect(plan.nextJob).toBeNull();
+    expect(plan.nextJob).toEqual({ stepIndex: 2, scheduledAt: plan.nextState.nextEscalationAt });
     expect(plan.notificationRecipients).toEqual([]);
-    expect(plan.timelineEvents[0].message).toMatch(/Escalation completed/);
+    expect(plan.timelineEvents[0].message).toMatch(/conditions did not match/);
   });
 
   it('still fails when nothing ever paged', () => {
     const plan = planEscalationStep(planInput({ ...lastStep, earlierStepPaged: false }));
 
     expect(plan.nextState.status).toBe('FAILED');
-    expect(plan.timelineEvents[0].message).not.toMatch(/Escalation completed/);
+    expect(plan.timelineEvents[0].message).toMatch(/Escalation failed/);
     expect(planEscalationStep(planInput(lastStep)).nextState.status).toBe('FAILED');
   });
 
@@ -288,7 +307,8 @@ describe('plan invariants', () => {
     (_index, overrides) => {
       const plan = planEscalationStep(planInput(overrides));
 
-      // A next job exists exactly when the execution stays armed.
+      // A next job exists exactly when the execution stays armed (including the final
+      // acknowledgement window, whose job runs the terminal check).
       if (plan.nextJob) {
         expect(plan.nextState.status).toBe('ESCALATING');
         expect(plan.nextState.currentStep).toBe(plan.nextJob.stepIndex);
@@ -327,14 +347,14 @@ describe('policy repeat', () => {
     expect(plan.timelineEvents.at(-1)?.message).toMatch(/^Repeating escalation policy \(2 of 3\)/);
   });
 
-  it('completes once every repeat has run', () => {
+  it('waits for an acknowledgement once every repeat has run', () => {
     const plan = planEscalationStep(
       planInput({ ...lastStep, repeat: { completed: 3, total: 3, restartDelayMinutes: 5 } })
     );
 
-    expect(plan.nextState.status).toBe('COMPLETED');
+    expect(plan.nextState).toMatchObject({ status: 'ESCALATING', currentStep: 3 });
     expect(plan.nextState.repeat).toBeUndefined();
-    expect(plan.nextJob).toBeNull();
+    expect(plan.nextJob?.stepIndex).toBe(3);
   });
 
   it('does not repeat before the last level', () => {

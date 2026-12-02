@@ -44,9 +44,14 @@ function parseSubmittedConditions(formData: FormData): unknown[] {
   }
 }
 
-/** The policy repeat field: absent leaves it unchanged; anything outside 0..9 is refused. */
+/**
+ * The policy repeat field: absent leaves it unchanged; an empty or non-numeric value (a number
+ * input submits non-numeric text as empty) or anything outside 0..9 is refused.
+ */
 function parsePolicyRepeatCount(raw: FormDataEntryValue | null): number | undefined {
-  if (raw === null || raw === '') return undefined;
+  if (raw === null) return undefined;
+  if (typeof raw !== 'string' || raw.trim() === '')
+    throw new Error('Repeat policy must be a whole number from 0 to 9.');
   const parsed = z.coerce.number().int().min(0).max(9).safeParse(raw);
   if (!parsed.success) throw new Error('Repeat policy must be a whole number from 0 to 9.');
   return parsed.data;
@@ -251,29 +256,51 @@ export async function updatePolicy(policyId: string, formData: FormData) {
     throw error;
   }
 
-  await prisma.$transaction(async tx => {
+  const change = await prisma.$transaction(async tx => {
     await lockResponderPolicy(tx, policyId);
-    await tx.escalationPolicy.update({
+    const before = await tx.escalationPolicy.findUnique({
       where: { id: policyId },
-      data: {
-        name: normalizedName,
-        description: description || undefined,
-        repeatCount,
-      },
+      select: { name: true, description: true, repeatCount: true },
     });
+    // Deleted by someone else since the form loaded: an error, never a "saved" no-op.
+    if (!before) throw new Error('This escalation policy no longer exists.');
+    // An empty description leaves it as it is (as before); only fields that really move are saved.
+    const oldValue: { name?: string; description?: string | null; repeatCount?: number } = {};
+    const newValue: typeof oldValue = {};
+    if (normalizedName !== before.name) {
+      oldValue.name = before.name;
+      newValue.name = normalizedName;
+    }
+    if (description && description !== before.description) {
+      oldValue.description = before.description;
+      newValue.description = description;
+    }
+    if (repeatCount !== undefined && repeatCount !== before.repeatCount) {
+      oldValue.repeatCount = before.repeatCount;
+      newValue.repeatCount = repeatCount;
+    }
+    if (Object.keys(newValue).length === 0) return null;
+    await tx.escalationPolicy.update({ where: { id: policyId }, data: newValue });
     await assertResponderPolicySnapshotSafe(tx, policyId);
+    return { oldValue, newValue };
   });
 
-  await logAudit({
-    action: 'escalation_policy.updated',
-    entityType: 'ESCALATION_POLICY',
-    entityId: policyId,
-    actorId: currentUser.id,
-    details: { name: normalizedName, ...(repeatCount !== undefined ? { repeatCount } : {}) },
-  });
+  // Nothing changed, nothing to audit.
+  if (change) {
+    await logAudit({
+      action: 'escalation_policy.updated',
+      entityType: 'ESCALATION_POLICY',
+      entityId: policyId,
+      actorId: currentUser.id,
+      details: { name: normalizedName, changed: Object.keys(change.newValue) },
+      oldValue: change.oldValue,
+      newValue: change.newValue,
+    });
+  }
 
   revalidatePath('/policies');
   revalidatePath(`/policies/${policyId}`);
+  redirect(`/policies/${policyId}?tab=settings&saved=1`);
 }
 
 export async function deletePolicy(policyId: string) {

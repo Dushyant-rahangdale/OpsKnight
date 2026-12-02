@@ -149,9 +149,11 @@ describeIfRealDB('Database Resilience Integration Tests', { timeout: 30000 }, ()
       // Wait for DB to settle
       await new Promise(resolve => setTimeout(resolve, 1000));
 
+      // Every level paged: the run waits out the last level's acknowledgement window.
       const incAfterStep1 = await testPrisma.incident.findUnique({ where: { id: incident.id } });
-      expect(incAfterStep1?.escalationStatus).toBe('COMPLETED');
-      expect(incAfterStep1?.nextEscalationAt).toBeNull();
+      expect(incAfterStep1?.escalationStatus).toBe('ESCALATING');
+      expect(incAfterStep1?.currentEscalationStep).toBe(2);
+      expect(incAfterStep1?.nextEscalationAt?.getTime()).toBeGreaterThan(Date.now());
 
       // 3. Verify both users got notified
       const allNotifications = await testPrisma.notification.findMany({

@@ -108,9 +108,19 @@ export default function ServiceAckTimeoutSettings({
               aria-describedby={`ack-timeout-help-${serviceId}`}
               className="h-8 w-28 text-xs"
             />
-            <p id={`ack-timeout-help-${serviceId}`} className="text-[11px] text-muted-foreground">
-              1 to 1440. The clock restarts on every acknowledgement and every note.
-            </p>
+            {valid ? (
+              <p id={`ack-timeout-help-${serviceId}`} className="text-[11px] text-muted-foreground">
+                1 to 1440. The clock restarts on every acknowledgement and every note.
+              </p>
+            ) : (
+              <p
+                id={`ack-timeout-help-${serviceId}`}
+                role="alert"
+                className="text-[11px] text-destructive"
+              >
+                Enter a whole number of minutes from 1 to 1440.
+              </p>
+            )}
           </div>
         )}
         {canManage && (

@@ -50,6 +50,10 @@ import {
 import { Input } from '@/components/ui/shadcn/input';
 import { Textarea } from '@/components/ui/shadcn/textarea';
 import { requirePageAccess } from '@/lib/access/server';
+import PolicySaveButton from '@/components/policies/PolicySaveButton';
+import PolicyRepeatCountInput from '@/components/policies/PolicyRepeatCountInput';
+import { PEOPLE_ONLY_USER_WHERE } from '@/lib/service-account-identity';
+import ServiceSettingsFlashToast from '@/components/service/ServiceSettingsFlashToast';
 
 export const revalidate = 0;
 
@@ -60,6 +64,7 @@ export default async function PolicyDetailPage({
   params: Promise<{ id: string }>;
   searchParams?: Promise<{
     error?: string;
+    saved?: string;
     tab?: string;
     depPage?: string;
     suggestStep?: string;
@@ -108,7 +113,13 @@ export default async function PolicyDetailPage({
       },
     }),
     prisma.user.findMany({
-      where: { status: 'ACTIVE', role: { in: ['ADMIN', 'RESPONDER'] } },
+      // People only: a service account cannot answer a page, so it is never offered as a target
+      // (nor, by being first alphabetically, the new step's default).
+      where: {
+        status: 'ACTIVE',
+        role: { in: ['ADMIN', 'RESPONDER'] },
+        ...PEOPLE_ONLY_USER_WHERE,
+      },
       select: { id: true, name: true, email: true, avatarUrl: true, gender: true },
       orderBy: { name: 'asc' },
     }),
@@ -332,6 +343,9 @@ export default async function PolicyDetailPage({
           </div>
         </CardHeader>
         <CardContent className="p-4 sm:p-5">
+          {resolvedSearchParams?.saved === '1' && (
+            <ServiceSettingsFlashToast serviceId={`policy:${policy.id}`} message="Policy saved" />
+          )}
           {canManagePolicies ? (
             <form action={updatePolicy.bind(null, policy.id)} className="space-y-4">
               <div className="space-y-1.5">
@@ -357,26 +371,14 @@ export default async function PolicyDetailPage({
                 >
                   Repeat policy
                 </label>
-                <Input
-                  id="policy-repeat-count"
-                  name="repeatCount"
-                  type="number"
-                  min={0}
-                  max={9}
-                  step={1}
-                  defaultValue={policy.repeatCount}
-                  aria-describedby="policy-repeat-count-help"
-                  className="text-xs h-9 w-24"
-                />
+                <PolicyRepeatCountInput defaultValue={policy.repeatCount} />
                 <p id="policy-repeat-count-help" className="text-xs text-muted-foreground">
                   If nobody acknowledges after the last level, start again at level 1 this many
                   times (0 to 9). 0 stops after the last level.
                 </p>
               </div>
               <div className="flex justify-end pt-2">
-                <Button type="submit" size="sm" className="text-xs font-medium shadow-2xs">
-                  Save Policy Changes
-                </Button>
+                <PolicySaveButton />
               </div>
             </form>
           ) : (

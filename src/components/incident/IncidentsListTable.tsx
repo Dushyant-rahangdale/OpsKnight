@@ -1450,7 +1450,7 @@ export default function IncidentsListTable({
                       </div>
                     </div>
                   )}
-                  <div className="flex gap-3 items-center pl-4 pr-3.5 py-3.5 md:py-4">
+                  <div className="flex flex-wrap gap-3 items-center pl-4 pr-3.5 py-3.5 sm:flex-nowrap md:py-4">
                     {isManageable && (
                       <div data-no-row-nav="true" className="shrink-0 flex items-center">
                         <input
@@ -1480,7 +1480,7 @@ export default function IncidentsListTable({
                           {incident.title}
                         </Link>
 
-                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:shrink-0">
                           {incident.majorDeclaredAt && (
                             <span className="inline-flex items-center rounded-sm bg-status-critical px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
                               Major
@@ -1539,7 +1539,7 @@ export default function IncidentsListTable({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0 pl-1">
+                    <div className="flex items-center gap-2 shrink-0 pl-1 max-sm:basis-full max-sm:justify-end">
                       <AssigneeSection
                         assignee={incident.assignee}
                         incidentId={incident.id}

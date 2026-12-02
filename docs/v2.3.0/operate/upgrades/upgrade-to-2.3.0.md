@@ -51,7 +51,7 @@ general [upgrade runbook](./upgrade), and keep the [rollback runbook](./rollback
   (`connection_limit`, `pool_timeout`, `connect_timeout`, `schema`, `options`, `pgbouncer`, and the
   `ssl*` parameters) keep their meaning. The schema is unchanged and the data is not rewritten.
 - **Node.js 22 LTS** replaces Node.js 20. The image is `node:22-alpine`. Anything you run outside the
-  image (scripts, CI, local development) needs Node.js 22.19 or newer within 22.x.
+  image (scripts, CI, local development) needs Node.js 22.22.3 or newer within 22.x.
 - **Prisma is pinned exactly** (`prisma`, `@prisma/client`, `@prisma/adapter-pg`,
   `@prisma/driver-adapter-utils` at 7.3.0). Do not float these versions.
 - **PgBouncer 1.26.1** replaces 1.26.0 in the deployment defaults and the custom pooler image.
@@ -229,11 +229,16 @@ Existing policies and services keep today's behaviour until you change them.
   **Service settings → Acknowledgement Timeout** or with `ackTimeoutMinutes` on
   `POST`/`PATCH /api/v2/services`. See
   [Acknowledge an incident](../../guides/incidents/acknowledge.md#acknowledgement-timeout).
-- **Exhausted escalation alert (always on).** When a run ends with nobody acknowledging (the policy
-  ran out after its repeats, or failed to reach anyone) while the incident is still OPEN, the service
-  team's lead, owners and admins (or the workspace admins when the service has no team) get one
-  in-app and email alert per escalation run, and the timeline records who was alerted. Expect these
-  alerts for incidents that used to go quiet after the last level.
+- **Exhausted escalation alert (always on).** When a run ends with nobody acknowledging while the
+  incident is still OPEN, the service team's lead, owners and admins get one in-app and email alert
+  per escalation run, and the timeline records who was alerted. The alert waits for the last
+  level's acknowledgement window (that level's delay, at least 5 minutes) and is cancelled by an
+  acknowledgement, resolve, snooze or suppression in the meantime; a reopened incident waits again.
+  A run that failed to reach anyone alerts at once; a run that paged nobody on purpose (for example
+  a low-urgency incident its step conditions skip) does not alert. The service needs a team: with
+  no team lead, owner or admin, nobody is emailed (workspace admins are not used as a fallback), the
+  incident's assignee gets an in-app notice and the timeline says to assign the service to a team.
+  See [Escalation retries and delays](../../guides/escalation/retries-delays.md#when-nobody-acknowledges).
 
 ### Auto-resolve inactive incidents (opt-in)
 
@@ -263,8 +268,10 @@ to it ("Recurrence of" / "Recurred as" on both incident pages and timelines). Se
 to reopening the resolved incident instead when the alert returns within a chosen window
 (**Settings → Incident Hygiene → Reopen on a repeat alert**, or `autoReopenWindowMinutes` on
 `PATCH /api/v2/services/{id}`); it is **off for every existing service**. Maintenance-held and
-suppressed incidents are never linked or reopened. A manual report with the same dedup key still
-reopens an incident resolved in the last 30 minutes, but no longer one that was held or suppressed.
+suppressed incidents are never linked or reopened. Manual reports with the same dedup key follow the
+same service rule: they reopen a resolved incident only inside the service's window (no longer a
+fixed 30 minutes), never one that was held or suppressed, and with the window off they create a new
+incident linked as a recurrence.
 Two migrations add the `RECURRENCE` relationship type and the nullable
 `Service.autoReopenWindowMinutes` column and needs no downtime. See
 [Create and manage a service](../../guides/services/manage-service.md#recurring-alerts-link-or-reopen).

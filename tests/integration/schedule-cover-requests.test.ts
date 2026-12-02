@@ -91,6 +91,40 @@ describeIfRealDB('schedule cover requests (database)', () => {
     expect(requesterNotices).toHaveLength(1);
   });
 
+  it('only asks or notifies people whose role can take coverage', async () => {
+    const { schedule, users } = await scheduleWithMembers(2);
+    const [alice, bob] = users;
+    const viewer = await createTestUser({ name: 'Plain user', role: 'USER' });
+    await testPrisma.onCallLayerUser.create({
+      data: {
+        layerId: (
+          await testPrisma.onCallLayer.findFirstOrThrow({ where: { scheduleId: schedule.id } })
+        ).id,
+        userId: viewer.id,
+        position: 3,
+      },
+    });
+
+    await expect(
+      requestScheduleCover(
+        { scheduleId: schedule.id, targetUserId: viewer.id, start, end },
+        responder(alice.id),
+        now
+      )
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+
+    await requestScheduleCover(
+      { scheduleId: schedule.id, targetUserId: null, start, end },
+      responder(alice.id),
+      now
+    );
+    const asked = await testPrisma.inAppNotification.findMany({
+      where: { title: 'Cover requested' },
+      select: { userId: true },
+    });
+    expect(asked.map(row => row.userId)).toEqual([bob.id]);
+  });
+
   it('refuses accepting when the requester is already replaced for that period', async () => {
     const { schedule, users } = await scheduleWithMembers(3);
     const [alice, bob, carol] = users;

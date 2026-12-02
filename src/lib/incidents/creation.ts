@@ -68,7 +68,6 @@ export interface IncidentCreationResult {
 
 const MAX_DEDUP_KEY_LENGTH = 200;
 const MAX_ID_LENGTH = 100;
-const REOPEN_WINDOW_MS = 30 * 60 * 1000;
 
 function invalidArgument(
   userMessage: string,
@@ -196,10 +195,14 @@ async function validateCustomFields(
 async function assertServiceExists(
   tx: Prisma.TransactionClient,
   serviceId: string
-): Promise<{ id: string; defaultIncidentVisibility: IncidentVisibility }> {
+): Promise<{
+  id: string;
+  defaultIncidentVisibility: IncidentVisibility;
+  autoReopenWindowMinutes?: number | null;
+}> {
   const service = await tx.service.findUnique({
     where: { id: serviceId },
-    select: { id: true, defaultIncidentVisibility: true },
+    select: { id: true, defaultIncidentVisibility: true, autoReopenWindowMinutes: true },
   });
   if (!service) {
     throw new AppError({
@@ -318,13 +321,18 @@ export async function applyIncidentCreation(
       return { id: existing.id, outcome: 'MERGED' };
     }
 
-    // A manual report within 30 min reopens (as before); same eligibility as ingest auto-reopen.
-    const recentResolved = await findRecurrenceCandidate(tx, {
-      serviceId: input.serviceId,
-      dedupKeys: [input.dedupKey],
-      since: new Date(now.getTime() - REOPEN_WINDOW_MS),
-      before: now,
-    });
+    // The service's auto-reopen rule, as for ingested alerts: within its window a manual report
+    // reopens the resolved incident; with it off, a new incident links back as a recurrence below.
+    const reopenWindowMinutes = service.autoReopenWindowMinutes ?? 0;
+    const recentResolved =
+      reopenWindowMinutes > 0
+        ? await findRecurrenceCandidate(tx, {
+            serviceId: input.serviceId,
+            dedupKeys: [input.dedupKey],
+            since: new Date(now.getTime() - reopenWindowMinutes * 60_000),
+            before: now,
+          })
+        : null;
 
     if (recentResolved) {
       await applyIncidentLifecycleCommand(tx, {
@@ -333,7 +341,7 @@ export async function applyIncidentCreation(
         source: input.source,
         actor: input.actor,
         expectedStatus: 'RESOLVED',
-        eventMessage: `Incident re-opened due to manual report within 30m window.\nSummary: ${input.title}`,
+        eventMessage: `Incident reopened: manual report within ${reopenWindowMinutes} min of resolution.\nSummary: ${input.title}`,
         now,
       });
 

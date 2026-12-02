@@ -87,7 +87,7 @@ Reopen the resolved incident instead of opening a new one when the same problem 
 - **REST API and MCP:** `POST /api/v2/incidents/{id}/reopen` (MCP tool `incident_reopen`) with an optional `note` (the reason), and an optional `assigneeId` or `teamId`.
 - **Squire:** ask Squire to reopen it. Squire proposes the reopen as a card, and nothing changes until you confirm.
 
-A manual incident report with the same service and explicit deduplication key within the 30-minute reopen window also reopens the recently resolved incident. Normal monitoring and integration alert ingestion does not reopen a resolved incident; it creates a new incident.
+Manual incident reports follow the service's reopen rule (**Settings → Incident Hygiene → Reopen on a repeat alert**, `autoReopenWindowMinutes`), the same rule as alert ingestion. With the rule on, a manual report with the same service and explicit deduplication key within that window reopens the recently resolved incident. With it off (the default), the report creates a new incident linked to the resolved one as a recurrence.
 
 After a reopen, verify:
 
@@ -127,7 +127,7 @@ Someone acknowledged, snoozed or suppressed the incident after it was reopened e
 
 ### The incident reopened automatically
 
-Compare the service, deduplication key, resolution time, and recent manual creation report. A manual report for the same service and key within the 30-minute reopen window reopens recent context by design. Normal automated alert ingestion creates a new incident instead. Fix an overly broad key rather than repeatedly closing the incident.
+Compare the service, deduplication key, resolution time, and recent manual creation report. A manual report, like an alert, for the same service and key reopens the resolved incident only when the service's reopen window is on and the report falls inside it; otherwise it creates a new incident linked as a recurrence. Fix an overly broad key rather than repeatedly closing the incident.
 
 ### The incident resolved itself
 

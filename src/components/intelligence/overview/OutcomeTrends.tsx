@@ -87,7 +87,7 @@ export default function OutcomeTrends({
           definitions={MEASURES.map(item => ({ label: item.title, description: item.info }))}
         />
       }
-      actions={<DrilldownLink id="overview-trends" href="/insights" label="Open analytics" />}
+      actions={<DrilldownLink id="overview-trends" href="/reports" label="Open analytics" />}
       className={className}
     >
       {series.some(item => item.hasData) ? (

@@ -39,7 +39,13 @@ import LayerCreateForm from '@/components/LayerCreateForm';
 import OverrideForm from '@/components/OverrideForm';
 import OverrideList from '@/components/OverrideList';
 import CoverRequestsPanel from '@/components/schedules/CoverRequestsPanel';
-import { listOpenScheduleCoverRequests } from '@/lib/schedules/cover-requests';
+import {
+  canStoredUserTakeCover,
+  canTakeOnCallCover,
+  coverAccessSelect,
+  listOpenScheduleCoverRequests,
+  primeCoverAccessPolicy,
+} from '@/lib/schedules/cover-requests';
 import { requestCover, respondToCoverRequest } from '../cover-request-actions';
 import ScheduleEditForm from '@/components/ScheduleEditForm';
 import ScheduleTimezoneNotice from '@/components/ScheduleTimezoneNotice';
@@ -290,6 +296,20 @@ export default async function ScheduleDetailPage({
 
   const activeOverrideIds = new Set(viewModel.activeOverrides.map(override => override.id));
   const upcomingOverrideIds = new Set(viewModel.upcomingOverrides.map(override => override.id));
+  // Cover can go to anyone whose effective access (custom role, active grants) lets them accept.
+  await primeCoverAccessPolicy();
+  const coverCapableIds = new Set(
+    users.length > 0
+      ? (
+          await prisma.user.findMany({
+            where: { id: { in: users.map(user => user.id) } },
+            select: { id: true, ...coverAccessSelect() },
+          })
+        )
+          .filter(canStoredUserTakeCover)
+          .map(user => user.id)
+      : []
+  );
   const activeOverrides = currentAndFutureOverrides.filter(override =>
     activeOverrideIds.has(override.id)
   );
@@ -625,8 +645,14 @@ export default async function ScheduleDetailPage({
         scheduleId={schedule.id}
         timeZone={schedule.timeZone}
         viewerId={currentUser.id}
-        isScheduleResponder={capabilities.canCreateOverride && assignedUserIds.has(currentUser.id)}
-        teammates={users}
+        isScheduleResponder={
+          capabilities.canCreateOverride &&
+          assignedUserIds.has(currentUser.id) &&
+          canTakeOnCallCover(currentUser)
+        }
+        canTakeCover={canTakeOnCallCover(currentUser)}
+        // Only people who could accept are offered; anyone else would be refused at accept time.
+        teammates={users.filter(user => coverCapableIds.has(user.id))}
         requests={coverRequests}
         requestCover={requestCover}
         respondToCoverRequest={respondToCoverRequest}

@@ -210,7 +210,9 @@ export async function setTeamMembership(
       });
     if (previous && body.role !== 'OWNER') await retainActiveOwner(tx, previous);
     // User before Team matches lifecycle writers. Serializable snapshots fence owner races.
-    if (!previous || previous.role !== body.role)
+    // Other people's sessions are revoked; the actor's own is kept (team access is read per request
+    // and realtime streams re-scope on team changes), so adding yourself does not sign you out.
+    if ((!previous || previous.role !== body.role) && userId !== actor.id)
       await tx.user.update({ where: { id: userId }, data: { tokenVersion: { increment: 1 } } });
     const membership = await tx.teamMember.upsert({
       where: { userId_teamId: { userId, teamId } },
@@ -262,7 +264,9 @@ export async function deleteTeamMembership(
     if (!member) return { teamId, userId, revision: team.revision, membership: null };
     await assertTeamAdminLimits(tx, teamId, actor.id, { currentRole: member.role });
     await retainActiveOwner(tx, member);
-    await tx.user.update({ where: { id: userId }, data: { tokenVersion: { increment: 1 } } });
+    // Leaving a team yourself keeps your session (see setTeamMembership).
+    if (userId !== actor.id)
+      await tx.user.update({ where: { id: userId }, data: { tokenVersion: { increment: 1 } } });
     await tx.teamMember.delete({ where: { id: member.id } });
     await tx.team.updateMany({
       where: { id: teamId, teamLeadId: userId },

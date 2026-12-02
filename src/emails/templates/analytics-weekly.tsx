@@ -87,7 +87,7 @@ function Delta({ delta }: { delta?: WeeklyDelta | null }) {
 }
 
 /** KPI tiles, two per row so they hold up on a 375px phone and in Outlook. */
-function KpiGrid({ kpis }: { kpis: WeeklyKpi[] }) {
+export function KpiGrid({ kpis }: { kpis: WeeklyKpi[] }) {
   const rows: WeeklyKpi[][] = [];
   for (let i = 0; i < kpis.length; i += 2) rows.push(kpis.slice(i, i + 2));
   return (
@@ -234,7 +234,7 @@ function DayBars({ days }: { days: WeeklyDay[] }) {
 }
 
 /** Compact data table with a header row; numbers right-aligned. */
-function DataTable({
+export function DataTable({
   columns,
   rows,
 }: {

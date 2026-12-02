@@ -58,9 +58,24 @@ export function nextEscalationStepIndex(stepIndex: number, stepCount: number): n
   return next < stepCount ? next : null;
 }
 
-/** True once the step cursor has run past the end of the policy. */
+/**
+ * True once the step cursor has run past the end of the policy. A run whose last level paged parks
+ * here (still ESCALATING) until its acknowledgement window ends; see `planAwaitAcknowledgement`.
+ */
 export function escalationPolicyExhausted(stepIndex: number, stepCount: number): boolean {
   return stepIndex >= stepCount;
+}
+
+/**
+ * The shortest acknowledgement window the last level gets before the run is declared exhausted
+ * (and the team lead is alerted). The window is the last level's own delay, but never less than
+ * this, so a zero-delay final level does not alert in the same minute it paged.
+ */
+export const ESCALATION_FINAL_ACK_WINDOW_MIN_MINUTES = 5;
+
+/** How long the last level waits for an acknowledgement before the run counts as exhausted. */
+export function escalationFinalAckWindowMinutes(lastStepDelayMinutes: number): number {
+  return Math.max(lastStepDelayMinutes, ESCALATION_FINAL_ACK_WINDOW_MIN_MINUTES);
 }
 
 /** When a step with `delayMinutes` of lead time becomes due. */

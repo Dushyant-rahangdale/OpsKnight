@@ -105,7 +105,7 @@ it does not acknowledge, suppress, or resolve the incident.
   A snooze always ends: when no end time is given (for example a mobile swipe, a bulk action or a REST status update), it lasts 60 minutes, and snoozing an already-snoozed incident without an end time keeps its current end.
 - **Snoozing an acknowledged incident:** snoozing ends the acknowledgement, as **Unacknowledge** does. The incident wakes as **Open** with no stale acknowledgement, escalation resumes where it was, and acknowledging it again records a new time. The first acknowledgement time used for SLA reporting is kept.
 - **Suppressed:** the normal UI does not offer acknowledgement while suppressed. Unsuppress it first if it requires an active response.
-- **Resolved:** a resolved incident cannot be acknowledged; the Web UI shows a terminal resolved state without interactive response buttons. Reviving response requires reporting a matching manual incident within the 30-minute deduplication window or submitting an authorized REST API status update.
+- **Resolved:** a resolved incident cannot be acknowledged; the Web UI shows a terminal resolved state without interactive response buttons. Reviving response requires reopening it, reporting a matching manual incident inside the service's reopen window (when that window is on), or submitting an authorized REST API status update.
 - **Already acknowledged:** refresh before retrying. Repeating an already-applied command is unnecessary even where the lifecycle treats an identical transition safely.
 
 ## Undo acknowledgement

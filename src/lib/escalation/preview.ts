@@ -46,7 +46,7 @@ export interface EscalationPreview {
     detailHidden?: boolean;
   }>;
   /** Resolved people with no reachable channel, no longer active, or unable to see a private incident. */
-  unreachable: Array<{ userId: string; name: string; reason?: string }>;
+  unreachable: Array<{ userId: string; name: string; reason: string }>;
 }
 
 type Resolved =
@@ -100,11 +100,11 @@ export async function previewIncidentEscalation(input: {
   if (resolved.blockedCount)
     return { ...base, reason: privatePolicySwitchMessage(resolved.blockedCount) };
 
-  // The page skips people who cannot open a private incident; show them, with the reason.
-  const hidden =
-    target.type === 'USER' || target.type === 'TEAM' || target.type === 'SCHEDULE'
-      ? new Set(await privateIncidentNonReaders(incident.id, incident.visibility, resolved.userIds))
-      : new Set<string>();
+  // Pages and policy levels skip people who cannot open a private incident; show them, with the
+  // reason. (A POLICY switch with such people is refused above.)
+  const hidden = new Set(
+    await privateIncidentNonReaders(incident.id, incident.visibility, resolved.userIds)
+  );
   const plan = await planEscalationNotificationIntents({
     incident,
     recipients: resolved.userIds.filter(userId => !hidden.has(userId)),
@@ -160,7 +160,20 @@ export async function previewIncidentEscalation(input: {
     repeatsRemaining: resolved.repeatsRemaining,
     recipients,
     unreachable: [
-      ...plan.unreachableUserIds.map(userId => ({ userId, name: nameOf(userId) })),
+      // Only people no page can reach, each with why. Someone whose channels quiet hours hold back
+      // is a recipient (shown with deferred channels), not unreachable.
+      ...plan.unreachableUserIds
+        .filter(
+          userId =>
+            !plan.intents.some(intent => intent.userId === userId && intent.suppressedReason)
+        )
+        .map(userId => ({
+          userId,
+          name: nameOf(userId),
+          reason: plan.inAppUserIds.includes(userId)
+            ? 'No notification channel enabled; in-app only'
+            : 'Not an active user',
+        })),
       ...[...hidden].map(userId => ({
         userId,
         name: nameOf(userId),

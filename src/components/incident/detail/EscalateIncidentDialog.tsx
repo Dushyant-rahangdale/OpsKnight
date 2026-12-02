@@ -288,7 +288,7 @@ export default function EscalateIncidentDialog({
           {target && (
             <div
               aria-live="polite"
-              className="rounded-lg bg-muted/40 p-3 border border-border/60 space-y-2 text-xs"
+              className="rounded-lg bg-muted/40 p-3 border border-border/60 space-y-2 text-xs [&_p]:text-xs"
             >
               {previewError ? (
                 <p className="flex items-center gap-2 text-rose-700 dark:text-rose-300">

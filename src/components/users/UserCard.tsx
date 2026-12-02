@@ -484,7 +484,7 @@ export function UserActionsMenu({
                   {dependencyReport.dashboards.map(item => (
                     <Link
                       key={item.dashboardId}
-                      href={`/reports/executive/${item.dashboardId}`}
+                      href={`/reports/dashboards/${item.dashboardId}`}
                       className="block text-primary hover:underline"
                     >
                       Dashboard: {item.name} ({item.visibility})

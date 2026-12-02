@@ -346,3 +346,20 @@ it('rolls back membership, audit, notification and token version with the outer 
     team.revision
   );
 });
+it("keeps the actor's own session when they add themselves (or leave), revoking only others'", async () => {
+  const { admin, team, target } = await fixture();
+  const versionOf = async (id: string) =>
+    (await db.user.findUniqueOrThrow({ where: { id } })).tokenVersion;
+  const adminBefore = await versionOf(admin.user.id);
+
+  await setTeamMembership(team.id, admin.user.id, { role: 'OWNER' }, admin.user);
+  await setTeamMembership(team.id, admin.user.id, { role: 'ADMIN' }, admin.user);
+  expect(await versionOf(admin.user.id)).toBe(adminBefore);
+  expect(await db.teamMember.count({ where: { teamId: team.id, userId: admin.user.id } })).toBe(1);
+
+  await setTeamMembership(team.id, target.id, { role: 'MEMBER' }, admin.user);
+  expect(await versionOf(target.id)).toBe(target.tokenVersion + 1);
+
+  await deleteTeamMembership(team.id, admin.user.id, admin.user);
+  expect(await versionOf(admin.user.id)).toBe(adminBefore);
+});

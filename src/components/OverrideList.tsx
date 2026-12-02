@@ -38,6 +38,13 @@ type OverrideListProps = {
   emptyMessage: string;
 };
 
+// The past list sits right under the active one; a generic title there read as "nothing active".
+function emptyTitle(status: OverrideStatus): string {
+  if (status === 'ACTIVE') return 'No active overrides';
+  if (status === 'UPCOMING') return 'No upcoming overrides';
+  return 'No past overrides';
+}
+
 function getStatusVariant(status: OverrideStatus): 'success' | 'warning' | 'secondary' {
   if (status === 'ACTIVE') return 'success';
   if (status === 'UPCOMING') return 'warning';
@@ -79,7 +86,7 @@ export default function OverrideList({
     return (
       <EmptyState
         icon={<CalendarClock className="h-6 w-6 text-muted-foreground/60" />}
-        title="No active or upcoming overrides"
+        title={emptyTitle(status)}
         description={
           emptyMessage || 'Temporary coverage shifts and substitutions will appear here.'
         }

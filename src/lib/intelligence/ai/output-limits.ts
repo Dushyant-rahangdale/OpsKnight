@@ -28,6 +28,8 @@ export const AI_OUTPUT_TOKENS = {
   'analytics.query': 120,
   // One paragraph on the reports page from the weekly digest facts.
   'reports.narrative': 220,
+  // A dashboard draft: title, period and up to 16 widget picks.
+  'reports.dashboard': 600,
 } as const;
 
 export type AiFeature = keyof typeof AI_OUTPUT_TOKENS;

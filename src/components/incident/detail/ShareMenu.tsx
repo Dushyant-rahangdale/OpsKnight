@@ -63,7 +63,9 @@ export default function ShareMenu({
         <DropdownMenuItem onSelect={() => copy(id, 'ID')} className="gap-2 text-xs">
           <Copy className="h-3.5 w-3.5" aria-hidden />
           <span className="flex-1">Copy ID</span>
-          <span className="font-mono text-2xs text-muted-foreground">#{id.slice(0, 8)}</span>
+          <span className="font-mono text-2xs text-muted-foreground">
+            #{id.slice(-5).toUpperCase()}
+          </span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -79,7 +81,7 @@ export function CopyIdText({ id }: { id: string }) {
       title="Copy incident ID"
       className="-my-3 inline-flex h-11 items-center font-mono text-muted-foreground hover:text-foreground hover:underline"
     >
-      #{id.slice(0, 8)}
+      #{id.slice(-5).toUpperCase()}
     </button>
   );
 }

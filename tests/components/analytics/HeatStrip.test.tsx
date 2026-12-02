@@ -31,6 +31,6 @@ describe('HeatStrip (self-contained)', () => {
       screen.getByRole('img', { name: 'Pages per day: 4 from Nov 1 to Nov 2' })
     ).toBeInTheDocument();
     const row = container.querySelector('.analytics-heat-strip-row') as HTMLElement;
-    expect(row.style.gridTemplateColumns).toBe('repeat(2, minmax(0, 1fr))');
+    expect(row.style.gridTemplateColumns).toMatch(/^repeat\(2, minmax\(0(?:px)?, 1fr\)\)$/);
   });
 });

@@ -1,0 +1,53 @@
+import type { Metadata } from 'next';
+import DashboardsHub from '@/components/reports/DashboardsHub';
+import { requirePageAccess } from '@/lib/access/server';
+import { getAiSettings } from '@/lib/intelligence/ai/settings';
+import { CAPABILITIES } from '@/lib/authorization';
+import { actorHasCapability } from '@/lib/authorization-policy';
+import { getCurrentAuthorizationActor } from '@/lib/rbac';
+import { getCatalogEntry } from '@/lib/reports/catalog';
+import { DASHBOARD_TEMPLATES } from '@/lib/reports/dashboard-templates';
+import { listDashboards } from '@/lib/reports/dashboards';
+import { canSeeAccess } from '@/lib/reports/resolve';
+
+export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Dashboards | OpsKnight',
+  description: 'Ready-made and custom reliability dashboards.',
+};
+
+export default async function DashboardsPage() {
+  await requirePageAccess('/reports/dashboards');
+  const actor = await getCurrentAuthorizationActor();
+  const [dashboards, ai] = await Promise.all([
+    listDashboards(actor),
+    getAiSettings().catch(() => ({ enabled: false })),
+  ]);
+  // Offer a ready-made dashboard when most of it would render for this person.
+  const templates = DASHBOARD_TEMPLATES.filter(template => {
+    const visible = template.widgets.filter(widget => {
+      const entry = getCatalogEntry(widget.metricKey);
+      return entry && canSeeAccess(actor, entry.access);
+    });
+    return visible.length >= template.widgets.length * 0.6;
+  });
+  return (
+    <DashboardsHub
+      dashboards={dashboards.map(dashboard => ({
+        ...dashboard,
+        updatedAt: dashboard.updatedAt.toISOString(),
+        ownerName: dashboard.owner.name,
+      }))}
+      templates={templates.map(({ id, name, description, audience, widgets }) => ({
+        id,
+        name,
+        description,
+        audience,
+        widgets: widgets.map(({ metricKey, position }) => ({ metricKey, position })),
+      }))}
+      canManage={actorHasCapability(actor, CAPABILITIES.REPORT_MANAGE)}
+      aiBuilder={Boolean(ai.enabled)}
+    />
+  );
+}
