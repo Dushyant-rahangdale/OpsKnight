@@ -151,25 +151,28 @@ function IncidentList({ incidents, serviceId, serviceName }: IncidentListProps) 
 
   return (
     <>
-      <ul className="flex flex-col gap-3" aria-label="Incidents">
+      <ul
+        className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-xs"
+        aria-label="Incidents"
+      >
         {incidents.map(incident => {
           const incidentStatus = incident.status;
 
           return (
             <li
               key={incident.id}
-              className="group relative overflow-hidden rounded-xl border border-border bg-card text-card-foreground transition-colors hover:border-primary/40 focus-within:ring-2 focus-within:ring-ring"
+              className="group relative transition-colors hover:bg-muted/40 focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring motion-reduce:transition-none"
             >
               <div
                 aria-hidden="true"
                 className={cn(
-                  'absolute bottom-3 left-0 top-3 w-1 rounded-r-full',
+                  'absolute bottom-2.5 left-0 top-2.5 w-1 rounded-r-full',
                   getStatusAccentBar(incidentStatus)
                 )}
               />
 
-              <div className="flex flex-col gap-3 py-3.5 pl-4 pr-3.5 sm:flex-row sm:items-center md:py-4">
-                <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex flex-col gap-2.5 py-3 pl-4 pr-3 sm:flex-row sm:items-center md:pl-5">
+                <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     {/* The title link stretches over the whole card; actions sit above it (z-10). */}
                     <Link
