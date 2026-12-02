@@ -59,6 +59,7 @@ After the last level of the last repeat pages, the run is not over yet: it waits
 - The service needs a team for the email. With no team (or a team with no lead, owner or admin), nobody is emailed and workspace admins are never alerted instead: the incident's assignee gets an in-app notice, and the timeline reads "Escalation ran out with nobody acknowledging. No team lead or owner to alert — assign this service to a team."
 - Acknowledging, resolving, snoozing or suppressing the incident during the window cancels the alert. Reopening starts a new run that waits for its own window again.
 - No alert is sent for a run that paged nobody: for example a low-urgency incident whose step conditions skip it, or whose pages were all held back by quiet hours or the responder's low-urgency notification rules.
+- A medium- or high-urgency run whose responders have no contact method enabled (paged in the app only) does alert: quiet hours never hold those back, so nobody was reached at all. The Responders card lists those people as "Not reachable: no usable contact method or no access". Such a pass is not repeated, even when the policy has repeats left, so the alert is not held back by the repeat delays.
 - When escalation fails to reach anyone at all (every target resolved to nobody or is unusable), there is nothing to wait for, so the alert goes out at once.
 
 ## Verify it worked

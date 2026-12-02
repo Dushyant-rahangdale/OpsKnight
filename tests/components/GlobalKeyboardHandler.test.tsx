@@ -48,4 +48,39 @@ describe('GlobalKeyboardHandler', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     window.removeEventListener('openQuickCreate', listener);
   });
+
+  it('leaves keys to pickers, menus and popovers even before their input has focus', () => {
+    const listener = vi.fn();
+    window.addEventListener('openQuickCreate', listener);
+    render(<GlobalKeyboardHandler onShortcutsToggle={vi.fn()} />);
+    for (const html of [
+      '<div role="listbox"><div role="option" tabindex="0">Payments</div></div>',
+      '<div data-radix-popper-content-wrapper><div tabindex="0">Follow a service</div></div>',
+      '<button role="combobox" aria-expanded="true">Assignee</button>',
+    ]) {
+      document.body.innerHTML = html;
+      const el = document.body.querySelector<HTMLElement>('[tabindex], button')!;
+      fireEvent.keyDown(el, { key: 'c' });
+    }
+    // Focus is in a search field while the key event targets the body.
+    document.body.innerHTML = '<input type="search" />';
+    document.querySelector('input')!.focus();
+    fireEvent.keyDown(document.body, { key: 'c' });
+    fireEvent.keyDown(document.body, { key: 'c', isComposing: true });
+
+    expect(listener).not.toHaveBeenCalled();
+    window.removeEventListener('openQuickCreate', listener);
+  });
+
+  it('runs shortcuts again once a picker has closed with focus on its trigger', () => {
+    const listener = vi.fn();
+    window.addEventListener('openQuickCreate', listener);
+    render(<GlobalKeyboardHandler onShortcutsToggle={vi.fn()} />);
+    document.body.innerHTML = '<button role="combobox" aria-expanded="false">Assignee</button>';
+    const trigger = document.querySelector('button')!;
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'c' });
+    expect(listener).toHaveBeenCalledTimes(1);
+    window.removeEventListener('openQuickCreate', listener);
+  });
 });

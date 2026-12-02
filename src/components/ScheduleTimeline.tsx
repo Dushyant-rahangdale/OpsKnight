@@ -575,7 +575,9 @@ export default function ScheduleTimeline({
                               className={cn(
                                 'absolute h-12 rounded-xl flex items-center gap-2 px-3 cursor-pointer transition-all duration-200',
                                 'bg-linear-to-r from-foreground/85 to-foreground shadow-lg hover:shadow-xl hover:scale-[1.02] hover:-translate-y-0.5',
-                                'ring-2 ring-foreground/25'
+                                // Foreground is near-white in dark mode; use the coverage timeline's dark slate instead.
+                                'dark:from-zinc-600 dark:to-zinc-700',
+                                'ring-2 ring-foreground/25 dark:ring-zinc-500/40'
                               )}
                               style={{
                                 left: `${leftPercent}%`,
@@ -590,15 +592,15 @@ export default function ScheduleTimeline({
                                 name={block.userName}
                                 size="sm"
                                 className="ring-2 ring-background/40 shadow-xs"
-                                fallbackClassName="bg-background/30 text-background"
+                                fallbackClassName="bg-background/30 text-background dark:bg-white/20 dark:text-white"
                               />
                               {widthPercent > 8 && (
                                 <div className="min-w-0 flex-1">
-                                  <div className="text-xs font-semibold text-background truncate">
+                                  <div className="text-xs font-semibold text-background dark:text-white truncate">
                                     {block.userName}
                                   </div>
                                   {widthPercent > 15 && (
-                                    <div className="text-[10px] text-background/80 flex items-center gap-1 truncate">
+                                    <div className="text-[10px] text-background/80 dark:text-white/80 flex items-center gap-1 truncate">
                                       <Clock className="h-2.5 w-2.5" />
                                       {formatDateTime(block.start, timeZone, {
                                         format: 'time',

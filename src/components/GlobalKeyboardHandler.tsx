@@ -3,30 +3,13 @@
 import { useEffect, useState, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useCreateIncidentModal } from '@/contexts/IncidentCreationModalContext';
-import { GLOBAL_NAVIGATION_SHORTCUTS } from '@/lib/keyboard-shortcuts';
+import { GLOBAL_NAVIGATION_SHORTCUTS, isShortcutBlocked } from '@/lib/keyboard-shortcuts';
 
 type KeyboardHandlerProps = {
   onShortcutsToggle: () => void;
 };
 
-const NON_TEXT_INPUTS = new Set([
-  'checkbox',
-  'radio',
-  'button',
-  'submit',
-  'reset',
-  'range',
-  'color',
-  'file',
-  'image',
-]);
-
-export function isTypingTarget(target: HTMLElement | null): boolean {
-  if (!target) return false;
-  if (target.isContentEditable || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
-    return true;
-  return target.tagName === 'INPUT' && !NON_TEXT_INPUTS.has((target as HTMLInputElement).type);
-}
+export { isTypingTarget } from '@/lib/keyboard-shortcuts';
 
 export default function GlobalKeyboardHandler({ onShortcutsToggle }: KeyboardHandlerProps) {
   const router = useRouter();
@@ -59,11 +42,8 @@ export default function GlobalKeyboardHandler({ onShortcutsToggle }: KeyboardHan
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore if typing in a text field; checkboxes, radios and buttons keep shortcuts working.
-      const target = e.target as HTMLElement;
-      if (isTypingTarget(target)) {
-        return;
-      }
+      // Ignore typing in text fields, pickers, menus and dialogs; checkboxes and buttons keep shortcuts working.
+      if (isShortcutBlocked(e)) return;
 
       // G key for navigation (G+D, G+I, etc.)
       if (e.key.toLowerCase() === 'g' && !e.ctrlKey && !e.metaKey && !e.altKey) {

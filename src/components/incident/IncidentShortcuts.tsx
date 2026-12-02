@@ -2,27 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { notify } from '@/lib/toast';
-
-const NON_TEXT_INPUTS = new Set([
-  'checkbox',
-  'radio',
-  'button',
-  'submit',
-  'reset',
-  'range',
-  'color',
-]);
-
-function isTyping(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null;
-  if (!el || typeof el.tagName !== 'string') return false;
-  return (
-    (el.tagName === 'INPUT' && !NON_TEXT_INPUTS.has((el as HTMLInputElement).type)) ||
-    el.tagName === 'TEXTAREA' ||
-    el.tagName === 'SELECT' ||
-    el.isContentEditable
-  );
-}
+import { isShortcutBlocked } from '@/lib/keyboard-shortcuts';
 
 /** Clicks a page control so permissions, confirmations and disabled states behave as with a mouse. */
 function press(selector: string): boolean {
@@ -48,7 +28,7 @@ export default function IncidentShortcuts({ summary }: { summary: string }) {
     let chordStartedAt = 0;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (isTyping(event.target) || document.querySelector('[role="dialog"]')) return;
+      if (isShortcutBlocked(event) || document.querySelector('[role="dialog"]')) return;
       const key = event.key.toLowerCase();
       if (key === 'g') {
         chordStartedAt = Date.now();

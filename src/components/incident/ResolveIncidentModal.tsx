@@ -45,9 +45,15 @@ export default function ResolveIncidentModal({
   onSuccess,
 }: ResolveIncidentModalProps) {
   const [resolutionNote, setResolutionNote] = useState('');
-  const [startPostmortem, setStartPostmortem] = useState(
-    incident?.priority === 'P1' || incident?.priority === 'P2'
-  );
+  const postmortemByDefault = incident?.priority === 'P1' || incident?.priority === 'P2';
+  const [startPostmortem, setStartPostmortem] = useState(postmortemByDefault);
+  // The modal stays mounted between openings: start every opening from the priority default, not the last choice.
+  const openedFor = open ? (incident?.id ?? null) : null;
+  const [lastOpenedFor, setLastOpenedFor] = useState(openedFor);
+  if (openedFor !== lastOpenedFor) {
+    setLastOpenedFor(openedFor);
+    if (openedFor) setStartPostmortem(postmortemByDefault);
+  }
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const { showToast } = useToast();

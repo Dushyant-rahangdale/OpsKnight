@@ -125,6 +125,8 @@ export type RespondersInput = {
     escalationStatus: string | null;
   };
   notifications: NotificationRow[];
+  /** True when `notifications` holds every row of the incident (not cut at the load limit). */
+  notificationsComplete?: boolean;
   stepAttempts: StepAttemptRow[];
   people: PersonRow[];
   roles: Array<{ roleKey: string; userId: string }>;
@@ -289,10 +291,14 @@ function buildPeople(input: RespondersInput): ResponderView[] {
     }
   }
   // A step can resolve someone the delivery layer then sent nothing to: still part of the answer.
+  // A FAILED step resolved people it could not reach (no usable contact method, or a private
+  // incident they cannot open): show them rather than an empty card.
   const firstStepFor = new Map<string, number>();
+  const unreachable = new Set<string>();
   for (const attempt of [...input.stepAttempts].sort((a, b) => a.stepIndex - b.stepIndex)) {
-    if (attempt.outcome !== 'NOTIFIED') continue;
+    if (attempt.outcome !== 'NOTIFIED' && attempt.outcome !== 'FAILED') continue;
     for (const userId of attempt.resolvedUserIds) {
+      if (attempt.outcome === 'FAILED') unreachable.add(userId);
       if (!firstStepFor.has(userId)) firstStepFor.set(userId, attempt.stepIndex);
       group(`user:${userId}`, 'user', userId);
     }
@@ -343,8 +349,17 @@ function buildPeople(input: RespondersInput): ResponderView[] {
       firstPagedAgo: firstPaged ? ago(now, firstPaged.createdAt) : null,
       channels,
       ack,
-      tone: responderTone(ack, channels),
-      summary: responderSummary(ack, channels),
+      // With every row loaded, a person a step resolved who has no row at all was not reached
+      // either (a step that reached someone else is still NOTIFIED as a whole).
+      ...(!ack &&
+      channels.length === 0 &&
+      kind === 'user' &&
+      (unreachable.has(id) || (input.notificationsComplete === true && firstStepFor.has(id)))
+        ? {
+            tone: 'critical' as const,
+            summary: 'Not reachable: no usable contact method or no access',
+          }
+        : { tone: responderTone(ack, channels), summary: responderSummary(ack, channels) }),
     };
   });
 
@@ -659,6 +674,7 @@ export async function loadIncidentResponders(input: {
       now,
       incident,
       notifications,
+      notificationsComplete: notifications.length < NOTIFICATION_LIMIT,
       stepAttempts,
       people,
       roles: incident.roleAssignments,

@@ -65,6 +65,7 @@ export default function EscalateIncidentDialog({
     teams: Option[];
     schedules: Option[];
     policies: Option[];
+    currentPolicyId: string | null;
     canPage: boolean;
     canSwitchPolicy: boolean;
   } | null>(null);
@@ -136,7 +137,15 @@ export default function EscalateIncidentDialog({
   };
 
   // Switching policy with nobody to page yet is still allowed; the reason is shown as a warning.
-  const blocked = !preview || (!preview.eligible && choice !== 'POLICY');
+  const currentPolicyId = options?.currentPolicyId ?? null;
+  const blocked =
+    !preview ||
+    (!preview.eligible && choice !== 'POLICY') ||
+    (choice === 'POLICY' && selectedId === currentPolicyId);
+  // Recipients the preview lists only because the app inbox always reaches them.
+  const reachable = preview?.recipients.filter(
+    recipient => !preview.unreachable.some(person => person.userId === recipient.userId)
+  );
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -154,7 +163,14 @@ export default function EscalateIncidentDialog({
           showToast(result.error, 'error');
           return;
         }
-        showToast(result.message, result.escalated ? 'success' : 'info');
+        const inAppOnly =
+          result.escalated && choice === 'PAGE' && preview && reachable?.length === 0;
+        showToast(
+          inAppOnly
+            ? `Notified ${preview.recipients.map(r => r.name).join(', ')} in the app only — no contact method is enabled`
+            : result.message,
+          inAppOnly ? 'info' : result.escalated ? 'success' : 'info'
+        );
         handleClose(false);
         router.refresh();
       } catch (err) {
@@ -168,6 +184,7 @@ export default function EscalateIncidentDialog({
     });
   };
 
+  const pagingPerson = choice === 'PAGE' && kind === 'USER';
   const pickList =
     choice === 'POLICY'
       ? options?.policies
@@ -276,11 +293,14 @@ export default function EscalateIncidentDialog({
                 onChange={event => setSelectedId(event.target.value)}
               >
                 <option value="">{pickList ? 'Choose...' : 'Loading...'}</option>
-                {pickList?.map(item => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
+                {pickList?.map(item => {
+                  const isCurrent = choice === 'POLICY' && item.id === currentPolicyId;
+                  return (
+                    <option key={item.id} value={item.id} disabled={isCurrent}>
+                      {isCurrent ? `${item.name} (current)` : item.name}
+                    </option>
+                  );
+                })}
               </select>
             </div>
           )}
@@ -312,7 +332,8 @@ export default function EscalateIncidentDialog({
                 </p>
               ) : (
                 <>
-                  {(preview.stepLabel || preview.targetName) && (
+                  {/* A paged person is already listed below; a heading would name them twice. */}
+                  {(preview.stepLabel || (preview.targetName && !pagingPerson)) && (
                     <p className="font-semibold text-foreground">
                       {preview.stepLabel ?? preview.targetName}
                     </p>

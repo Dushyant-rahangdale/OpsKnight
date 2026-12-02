@@ -47,6 +47,7 @@ export default function PolicyStepCreateForm({
   const [showForm, setShowForm] = useState(false);
   const [targetType, setTargetType] = useState<'USER' | 'TEAM' | 'SCHEDULE'>('USER');
   const [conditions, setConditions] = useState<EditableEscalationCondition[]>([]);
+  const [targetId, setTargetId] = useState('');
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -75,7 +76,10 @@ export default function PolicyStepCreateForm({
         type="button"
         variant="outline"
         className="w-full border-dashed border-ink-300 text-ink-500 hover:text-ink-700 hover:border-ink-400 hover:bg-ink-50"
-        onClick={() => setShowForm(true)}
+        onClick={() => {
+          setTargetId(''); // the picker remounts empty
+          setShowForm(true);
+        }}
       >
         <Plus className="mr-2 h-4 w-4" />
         Add Escalation Step
@@ -106,7 +110,10 @@ export default function PolicyStepCreateForm({
             <Select
               name="targetType"
               value={targetType}
-              onValueChange={(val: 'USER' | 'TEAM' | 'SCHEDULE') => setTargetType(val)}
+              onValueChange={(val: 'USER' | 'TEAM' | 'SCHEDULE') => {
+                setTargetType(val);
+                setTargetId('');
+              }}
               disabled={isPending}
             >
               <SelectTrigger className="bg-card">
@@ -136,6 +143,7 @@ export default function PolicyStepCreateForm({
               <PolicyTargetCombobox
                 targetType="USER"
                 name="targetUserId"
+                onSelect={setTargetId}
                 users={users}
                 disabled={isPending}
                 required
@@ -146,6 +154,7 @@ export default function PolicyStepCreateForm({
               <PolicyTargetCombobox
                 targetType="TEAM"
                 name="targetTeamId"
+                onSelect={setTargetId}
                 teams={teams}
                 disabled={isPending}
                 required
@@ -157,6 +166,7 @@ export default function PolicyStepCreateForm({
                 <PolicyTargetCombobox
                   targetType="SCHEDULE"
                   name="targetScheduleId"
+                  onSelect={setTargetId}
                   schedules={schedules}
                   disabled={isPending}
                   required
@@ -213,7 +223,7 @@ export default function PolicyStepCreateForm({
           </div>
 
           <div className="flex gap-2 pt-2">
-            <Button type="submit" disabled={isPending} className="flex-1">
+            <Button type="submit" disabled={isPending || !targetId} className="flex-1">
               {isPending ? 'Adding...' : 'Add Step'}
             </Button>
             <Button

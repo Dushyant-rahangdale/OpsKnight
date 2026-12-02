@@ -71,12 +71,26 @@ export function escalationExhaustedTimelineMessage(
 /**
  * True when a step of this run reached someone. A run whose pages were all held back (low-urgency
  * quiet hours, no low-urgency notification rule, conditions that excluded the incident) has
- * nobody to have ignored them, so its end is not an alert.
+ * nobody to have ignored them, so its end is not an alert. A MEDIUM/HIGH page that reached nobody
+ * (no contact method; quiet hours never hold those) is the worst case and does alert.
  */
-export async function escalationRunPaged(incidentId: string, generation: number): Promise<boolean> {
+export async function escalationRunPaged(
+  incidentId: string,
+  generation: number,
+  urgency?: string | null
+): Promise<boolean> {
   return Boolean(
     await prisma.escalationStepAttempt.findFirst({
-      where: { incidentId, generation, outcome: 'NOTIFIED' },
+      where: {
+        incidentId,
+        generation,
+        OR: [
+          { outcome: 'NOTIFIED' },
+          ...(urgency && urgency !== 'LOW'
+            ? [{ outcome: 'FAILED', skipReason: 'NO_CONTACT_METHOD' }]
+            : []),
+        ],
+      },
       select: { stepIndex: true },
     })
   );

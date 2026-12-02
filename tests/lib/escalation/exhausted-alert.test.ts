@@ -206,7 +206,27 @@ describe('whether the run paged anyone', () => {
     await expect(escalationRunPaged('inc-1', 4)).resolves.toBe(true);
     expect(mocks.attemptFindFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { incidentId: 'inc-1', generation: 4, outcome: 'NOTIFIED' },
+        where: { incidentId: 'inc-1', generation: 4, OR: [{ outcome: 'NOTIFIED' }] },
+      })
+    );
+  });
+
+  it('counts a high-urgency page that reached nobody, but not a held low-urgency one', async () => {
+    mocks.attemptFindFirst.mockResolvedValue(null);
+    await escalationRunPaged('inc-1', 4, 'HIGH');
+    expect(mocks.attemptFindFirst).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: {
+          incidentId: 'inc-1',
+          generation: 4,
+          OR: [{ outcome: 'NOTIFIED' }, { outcome: 'FAILED', skipReason: 'NO_CONTACT_METHOD' }],
+        },
+      })
+    );
+    await escalationRunPaged('inc-1', 4, 'LOW');
+    expect(mocks.attemptFindFirst).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { incidentId: 'inc-1', generation: 4, OR: [{ outcome: 'NOTIFIED' }] },
       })
     );
   });

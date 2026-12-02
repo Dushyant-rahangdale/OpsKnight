@@ -168,6 +168,42 @@ describe('the final level pages', () => {
     expect(commit.attempt).toMatchObject({ outcome: 'FAILED', skipReason: 'NO_CONTACT_METHOD' });
   });
 
+  it('does not repeat a high-urgency pass that reached nobody: it waits for the alert window', async () => {
+    const repeating = incident();
+    repeating.service.policy.repeatCount = 3;
+    mocks.incidentFindUnique.mockResolvedValue(repeating);
+    mocks.planIntents.mockResolvedValue({ intents: [], unreachableUserIds: ['user-1'] });
+    mocks.attemptFindFirst.mockResolvedValue(null);
+
+    await executeEscalation('inc-1', 0, { generation: 4 });
+
+    const plan = mocks.commit.mock.calls[0][0].plan;
+    expect(plan.nextState).toMatchObject({ status: 'ESCALATING', currentStep: 1 });
+    expect(plan.nextState.repeat).toBeUndefined();
+  });
+
+  it('still repeats a pass that reached someone, and a held-back low-urgency pass', async () => {
+    const repeating = incident();
+    repeating.service.policy.repeatCount = 3;
+    mocks.incidentFindUnique.mockResolvedValue(repeating);
+    await executeEscalation('inc-1', 0, { generation: 4 });
+    expect(mocks.commit.mock.calls[0][0].plan.nextState).toMatchObject({
+      currentStep: 0,
+      repeat: true,
+    });
+
+    const low = incident({ urgency: 'LOW' });
+    low.service.policy.repeatCount = 3;
+    mocks.incidentFindUnique.mockResolvedValue(low);
+    mocks.planIntents.mockResolvedValue({ intents: [], unreachableUserIds: ['user-1'] });
+    mocks.attemptFindFirst.mockResolvedValue(null);
+    await executeEscalation('inc-1', 0, { generation: 4 });
+    expect(mocks.commit.mock.calls[1][0].plan.nextState).toMatchObject({
+      currentStep: 0,
+      repeat: true,
+    });
+  });
+
   it('alerts at once when the run could reach nobody at all (FAILED)', async () => {
     mocks.incidentFindUnique.mockResolvedValue(incident());
     mocks.resolveTarget.mockResolvedValue({
