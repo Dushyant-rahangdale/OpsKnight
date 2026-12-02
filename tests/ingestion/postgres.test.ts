@@ -359,7 +359,8 @@ describe('PostgreSQL ingestion durability', () => {
       sourceEventId: randomUUID(),
       dispatch: { version: 1, effects: ['WAR_ROOM_TOPIC'] },
     };
-    const hourAgo = new Date(Date.now() - 3_600_000);
+    // A day back, so any other due job in a shared database stays far below this lag.
+    const dayAgo = new Date(Date.now() - 86_400_000);
     const token = randomUUID();
     const head = await prisma.backgroundJob.create({
       data: {
@@ -367,10 +368,10 @@ describe('PostgreSQL ingestion durability', () => {
         status: 'PROCESSING_V2',
         attempts: 1,
         claimToken: token,
-        createdAt: hourAgo,
+        createdAt: dayAgo,
         scheduledAt: new Date(Date.now() + 600_000),
         // Malformed: no sourceEventId. Valid eventOrderAt keeps the lag query's ordering cast safe.
-        payload: { ...base, sourceEventId: undefined, eventOrderAt: hourAgo.toISOString() },
+        payload: { ...base, sourceEventId: undefined, eventOrderAt: dayAgo.toISOString() },
       },
     });
     const waiting = await prisma.backgroundJob.create({
@@ -378,20 +379,33 @@ describe('PostgreSQL ingestion durability', () => {
         type: 'SCHEDULED_TASK',
         status: 'PENDING_V2',
         // Same transaction as the head (equal createdAt); only the event order separates them.
-        createdAt: hourAgo,
-        scheduledAt: hourAgo,
-        payload: { ...base, eventOrderAt: new Date(hourAgo.getTime() + 1).toISOString() },
+        createdAt: dayAgo,
+        scheduledAt: dayAgo,
+        payload: { ...base, eventOrderAt: new Date(dayAgo.getTime() + 1).toISOString() },
       },
     });
     try {
       await prisma.backgroundJob.update({ where: { id: head.id }, data: { status: 'PENDING_V2' } });
-      expect(await getCriticalBacklogLagMs()).toBeLessThan(1_800_000);
+      expect(await getCriticalBacklogLagMs()).toBeLessThan(43_200_000);
       await prisma.backgroundJob.update({
         where: { id: head.id },
         data: { status: 'PROCESSING_V2' },
       });
       await expect(dispatchIncidentEffects(head.id, 1, token)).rejects.toThrow(
         'Invalid dispatch payload'
+      );
+      await prisma.backgroundJob.update({
+        where: { id: head.id },
+        data: {
+          payload: {
+            ...base,
+            eventOrderAt: dayAgo.toISOString(),
+            dispatch: { version: 1, effects: ['WAR_ROOM_TOPIC', 'WAR_ROOM_TOPIC'] },
+          },
+        },
+      });
+      await expect(dispatchIncidentEffects(head.id, 1, token)).rejects.toThrow(
+        'Invalid dispatch payload: duplicate'
       );
     } finally {
       await prisma.backgroundJob.deleteMany({ where: { id: { in: [head.id, waiting.id] } } });
