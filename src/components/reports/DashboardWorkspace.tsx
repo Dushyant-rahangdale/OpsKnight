@@ -147,10 +147,6 @@ export default function DashboardWorkspace({
   const [widgets, setWidgets] = useState(dashboard.widgets);
   const [saved, setSaved] = useState(dashboard.widgets);
   const [name, setName] = useState(dashboard.name);
-  // Name the browser tab after the saved dashboard (the route's metadata cannot know it).
-  useEffect(() => {
-    if (dashboard.id) document.title = `${dashboard.name} | OpsKnight`;
-  }, [dashboard.id, dashboard.name]);
   const [revision, setRevision] = useState(dashboard.revision);
   const [editing, setEditing] = useState(startEditing && dashboard.canEdit);
   const [history, setHistory] = useState<DashboardWidgetView[][]>([]);
