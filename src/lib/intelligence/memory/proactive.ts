@@ -12,6 +12,7 @@ import { outputTokensFor, type AiFeature } from '../ai/output-limits';
 import { cachedGenerateStructured } from '../ai/result-cache';
 import { getBuiltInPrompt, getGuidance, renderPrompt } from '../ai/prompts';
 import { getAiSettings } from '../ai/settings';
+import { redactSecrets } from '../ai/redact';
 import { AI_SETTINGS_DEFAULTS } from '../ai/contract';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { LIFECYCLE_EVENT_WHERE } from '@/lib/incidents/event-filters';
@@ -53,6 +54,8 @@ import {
 } from './settings';
 import prisma from '@/lib/prisma';
 import { servicesGovernedByPolicy } from '../auto-investigation/policy';
+import { evidenceBrief, evidencePackSchema } from '../auto-investigation/evidence';
+import { EVIDENCE_NOTE_KIND } from '../auto-investigation/view';
 
 /** An ON rule matched: the auto lane owns the incident's investigation (even at depth NONE). */
 const AUTO_OWNED = { mode: 'ON', ruleId: { not: null } } as const;
@@ -244,6 +247,10 @@ interface Gathered {
   lastUpdateAt: Date;
   hasPostmortem: boolean;
   now: Date;
+  /** Squire's evidence pack as model input, limited to sections every incident reader may see. */
+  evidence: string | null;
+  /** An auto-investigation is still reading evidence for this incident. */
+  evidencePending: boolean;
 }
 
 /**
@@ -304,6 +311,39 @@ async function gather(tx: Tx, incidentId: string): Promise<Gathered | null> {
       select: { incidentId: true },
     }),
   ]);
+  const [evidenceNote, running] = await Promise.all([
+    tx.squireProactiveNote.findUnique({
+      where: { incidentId_kind: { incidentId, kind: EVIDENCE_NOTE_KIND } },
+      select: { content: true },
+    }),
+    tx.autoInvestigationDecision.findFirst({
+      where: { incidentId, outcome: 'RUNNING' },
+      select: { id: true },
+    }),
+  ]);
+  const pack = evidenceNote ? evidencePackSchema.safeParse(evidenceNote.content).data : undefined;
+  // The briefing is shown to every incident reader: sections from team-restricted connections stay out.
+  const openConnections = pack
+    ? new Set(
+        (
+          await tx.observabilityConnection.findMany({
+            where: {
+              id: { in: pack.sections.flatMap(section => section.connection?.id ?? []) },
+              allowedTeamIds: { isEmpty: true },
+            },
+            select: { id: true },
+          })
+        ).map(row => row.id)
+      )
+    : new Set<string>();
+  const readable = pack
+    ? {
+        ...pack,
+        sections: pack.sections.filter(
+          section => !section.connection || openConnections.has(section.connection.id)
+        ),
+      }
+    : null;
   const evidence = (value: unknown) =>
     value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
   const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
@@ -402,6 +442,8 @@ async function gather(tx: Tx, incidentId: string): Promise<Gathered | null> {
     serviceId: incident.serviceId,
     analysed: Boolean(snapshot),
     hasPostmortem: Boolean(incident.postmortem),
+    evidence: readable?.sections.length ? evidenceBrief(readable).slice(0, 12_000) : null,
+    evidencePending: !pack && Boolean(running),
     lastUpdateAt: new Date(Math.max(...updates.map(date => date.getTime()))),
     refs,
     facts: {
@@ -478,13 +520,19 @@ export async function runProactiveJob(
     // After the first analysis, so similar incidents and likely changes are in. The next scan (every minute)
     // signals it again; after the grace period the briefing is written without the analysis.
     if (!gathered.analysed && age < PROACTIVE_LIMITS.analysisGraceMs) return 'waiting';
+    // Squire is reading the incident's tools: brief with that evidence rather than without it.
+    if (gathered.evidencePending && age < PROACTIVE_LIMITS.analysisGraceMs) return 'waiting';
     const briefing = buildBriefing(facts, refs, { now, analysisPending: !gathered.analysed });
     const ai = await generate(
       'incident.summary',
       incidentSummarySchema,
       'incident_summary',
-      'Brief the responders who just got paged: what is happening, the likely change if any, and what to try first.',
-      proactiveModelBrief(facts, refs),
+      gathered.evidence
+        ? 'Brief the responders who just got paged: what fired and how bad it is (numbers from the evidence, against the baseline), the likely cause or change if the evidence shows one, and what to try first. An empty or failed read is a gap to name, not a sign of health.'
+        : 'Brief the responders who just got paged: what is happening, the likely change if any, and what to try first.',
+      gathered.evidence
+        ? `${proactiveModelBrief(facts, refs)}\n\n# Evidence Squire read from the connected tools\n\n${redactSecrets(gathered.evidence)}`
+        : proactiveModelBrief(facts, refs),
       incidentId,
       gathered.serviceId,
       signal
