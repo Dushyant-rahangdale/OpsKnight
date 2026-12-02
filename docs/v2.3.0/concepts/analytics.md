@@ -16,7 +16,7 @@ Analytics summarizes operational records under explicit metric contracts.
 Filters, time boundaries, aggregation, and empty-data semantics are part of each
 metric's meaning.
 
-Analytics lives under **Reports**. The **Overview** tab (`/reports`, formerly
+Analytics lives under **Analytics**. The **Overview** tab (`/reports`, formerly
 `/insights`) is the reference view; **Business impact** (`/reports/business-impact`)
 covers business services; **Dashboards** arrange the same metrics for a specific
 audience. Every surface reads one metric catalog, so a metric such as MTTR means

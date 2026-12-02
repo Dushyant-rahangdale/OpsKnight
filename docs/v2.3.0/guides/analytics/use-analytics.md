@@ -20,7 +20,7 @@ verification:
 
 # Use the Reports overview
 
-Analytics is now the **Overview** tab of Reports. Open **Reports** from the navigation (or go to
+Analytics is now the **Overview** tab of Analytics. Open **Analytics** from the navigation (or go to
 `/reports`); the **Overview** tab opens first. On a phone, the same page opens from
 **More → Analytics**. Old `/insights` links and bookmarks redirect to `/reports` and keep their
 filters.

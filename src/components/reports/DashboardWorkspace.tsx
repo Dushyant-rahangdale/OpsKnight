@@ -507,7 +507,7 @@ export default function DashboardWorkspace({
       description={dashboard.description ?? undefined}
       icon={LayoutDashboard}
       breadcrumbs={[
-        { label: 'Reports', href: '/reports' },
+        { label: 'Analytics', href: '/reports' },
         { label: 'Dashboards', href: '/reports/dashboards' },
         { label: name || 'Dashboard' },
       ]}

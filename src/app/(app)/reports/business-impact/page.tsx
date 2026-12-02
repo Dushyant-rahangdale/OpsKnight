@@ -76,7 +76,7 @@ export default async function BusinessImpactPage({
         title="Business impact"
         description="How incidents affected each business service: uptime, response times and impacted hours."
         icon={Boxes}
-        breadcrumbs={[{ label: 'Reports', href: '/reports' }, { label: 'Business impact' }]}
+        breadcrumbs={[{ label: 'Analytics', href: '/reports' }, { label: 'Business impact' }]}
         primaryAction={
           canExport ? (
             <a

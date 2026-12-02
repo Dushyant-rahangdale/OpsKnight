@@ -179,7 +179,7 @@ const NAVIGATE: Entry[] = [
     BookOpen,
     ['runbook', 'automation', 'playbooks', 'procedures']
   ),
-  nav('nav-analytics', 'Reports', 'MTTA, MTTR & SLA compliance trends', '/reports', PieChart, [
+  nav('nav-analytics', 'Analytics', 'MTTA, MTTR & SLA compliance trends', '/reports', PieChart, [
     'metrics',
     'mtta',
     'mttr',

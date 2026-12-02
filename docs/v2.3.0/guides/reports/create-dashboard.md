@@ -23,7 +23,7 @@ more incidents, services or teams than before.
 
 ## Open the feature
 
-Open **Reports**, then the **Dashboards** tab (or **Dashboards** in the sidebar). The page shows
+Open **Analytics**, then the **Dashboards** tab (or **Dashboards** in the sidebar). The page shows
 **Your dashboards**, **Shared with you**, **Ready-made dashboards**, a **Describe the dashboard
 you want** box and **New dashboard**.
 

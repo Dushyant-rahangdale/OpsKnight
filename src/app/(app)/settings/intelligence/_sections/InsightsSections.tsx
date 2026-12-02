@@ -139,7 +139,7 @@ export default async function InsightsSections({ canManage }: { canManage: boole
                           href={`/incidents/${item.latestIncidentId}`}
                           className="block truncate text-sm font-medium hover:underline"
                         >
-                          {item.template}
+                          {item.title ?? item.template}
                         </Link>
                         <p className="text-xs text-muted-foreground">
                           {item.serviceName} · {item.occurrences} times over {item.distinctDays}{' '}

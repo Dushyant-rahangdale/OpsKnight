@@ -32,7 +32,7 @@ export default function ReportsNav() {
   const searchParams = useSearchParams();
   if (searchParams.get('present') === '1' || pathname.endsWith('/print')) return null;
   return (
-    <nav aria-label="Reports" className="-mx-1 mb-4 overflow-x-auto sm:mb-5">
+    <nav aria-label="Analytics" className="-mx-1 mb-4 overflow-x-auto sm:mb-5">
       <ul className="inline-flex min-w-full gap-1 border-b px-1 sm:min-w-0">
         {TABS.map(tab => {
           const active = tab.match(pathname);

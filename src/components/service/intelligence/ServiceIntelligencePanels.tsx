@@ -618,7 +618,7 @@ export function RecurringProblemsPanel({
                 href={`/incidents/${encodeURIComponent(problem.latestIncidentId)}`}
                 className="wrap-break-word font-medium underline-offset-4 hover:underline"
               >
-                {problem.template}
+                {problem.title ?? problem.template}
               </Link>
               {!problem.hasRunbook && (
                 <span className="ml-2 text-xs text-muted-foreground">No runbook attached</span>

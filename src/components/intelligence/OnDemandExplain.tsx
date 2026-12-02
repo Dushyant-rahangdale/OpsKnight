@@ -53,8 +53,18 @@ export default function OnDemandExplain({
         >
           {state === 'loading' && <p>Working it out…</p>}
           {state === 'done' && !answer && <p>Nothing more to add right now.</p>}
-          {answer?.phrasing && <p className="text-foreground">{answer.phrasing}</p>}
-          {answer && <p>{answer.detail}</p>}
+          {answer?.phrasing ? (
+            <>
+              <p className="text-foreground">{answer.phrasing}</p>
+              {/* The facts behind the phrasing, folded so the same numbers are not read twice. */}
+              <details>
+                <summary className="cursor-pointer select-none">Show the facts</summary>
+                <p className="mt-1">{answer.detail}</p>
+              </details>
+            </>
+          ) : (
+            answer && <p>{answer.detail}</p>
+          )}
         </div>
       )}
     </div>

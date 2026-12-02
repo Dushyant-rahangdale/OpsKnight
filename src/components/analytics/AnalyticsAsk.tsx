@@ -6,6 +6,7 @@ import { interpretAnalyticsQueryAction } from '@/app/(app)/insights/helper-actio
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { ANALYTICS_QUERY_MAX_CHARS } from '@/lib/intelligence/helpers/analytics-query';
+import { openSquire } from '@/components/squire/squire-bus';
 
 /**
  * "Show me high-urgency incidents on checkout this month": turns one sentence into the filter bar's own
@@ -16,18 +17,22 @@ export default function AnalyticsAsk() {
   const router = useRouter();
   const [text, setText] = useState('');
   const [message, setMessage] = useState('');
+  // A question that is not a filter ("what was the last incident?") goes to Squire instead of a dead end.
+  const [unfiltered, setUnfiltered] = useState('');
   const [pending, startTransition] = useTransition();
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     if (text.trim().length < 3 || pending) return;
     setMessage('');
+    setUnfiltered('');
     startTransition(async () => {
       const result = await interpretAnalyticsQueryAction(text).catch(() => null);
       if (!result || Object.keys(result.filters).length === 0) {
         setMessage(
-          'Could not turn that into filters. Try naming a service, team, urgency or period.'
+          'That is not a filter for these charts. Name a service, team, urgency or period, or ask Squire.'
         );
+        setUnfiltered(text.trim());
         return;
       }
       router.push(result.href);
@@ -53,9 +58,20 @@ export default function AnalyticsAsk() {
         </Button>
       </div>
       {message && (
-        <p aria-live="polite" className="text-xs text-muted-foreground">
-          {message}
-        </p>
+        <div aria-live="polite" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <p>{message}</p>
+          {unfiltered && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              onClick={() => openSquire(unfiltered)}
+            >
+              Ask Squire
+            </Button>
+          )}
+        </div>
       )}
     </form>
   );

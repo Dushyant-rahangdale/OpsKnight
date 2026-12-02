@@ -33,8 +33,10 @@ const insightCache = new Map<string, { at: number; view: InsightsView }>();
 export interface RecurringProblem {
   serviceId: string;
   serviceName: string;
-  /** Masked incident title shared by every occurrence. */
+  /** Masked incident title shared by every occurrence: a grouping key, not for display. */
   template: string;
+  /** The newest occurrence's real title, shown to people instead of the masked template. */
+  title?: string;
   occurrences: number;
   distinctDays: number;
   lastSeenAt: Date;
@@ -104,19 +106,22 @@ export async function recurringProblems(
       days: number;
       lastSeen: Date;
       latest: string;
+      latestTitle: string | null;
     }>
   >(Prisma.sql`
-    SELECT "serviceId", "template",
+    SELECT f."serviceId", f."template",
            count(*)::int AS occurrences,
-           count(DISTINCT date_trunc('day', "incidentCreatedAt"))::int AS days,
-           max("incidentCreatedAt") AS "lastSeen",
-           (array_agg("incidentId" ORDER BY "incidentCreatedAt" DESC))[1] AS latest
-    FROM "IncidentFingerprint"
-    WHERE "incidentCreatedAt" >= ${since} AND "serviceId" = ANY(${serviceIds}) AND "template" <> ''
-    GROUP BY "serviceId", "template"
+           count(DISTINCT date_trunc('day', f."incidentCreatedAt"))::int AS days,
+           max(f."incidentCreatedAt") AS "lastSeen",
+           (array_agg(f."incidentId" ORDER BY f."incidentCreatedAt" DESC))[1] AS latest,
+           (array_agg(i."title" ORDER BY f."incidentCreatedAt" DESC))[1] AS "latestTitle"
+    FROM "IncidentFingerprint" f
+    JOIN "Incident" i ON i."id" = f."incidentId"
+    WHERE f."incidentCreatedAt" >= ${since} AND f."serviceId" = ANY(${serviceIds}) AND f."template" <> ''
+    GROUP BY f."serviceId", f."template"
     HAVING count(*) >= ${RECURRING_MIN_OCCURRENCES}
-       AND count(DISTINCT date_trunc('day', "incidentCreatedAt")) >= ${RECURRING_MIN_DISTINCT_DAYS}
-    ORDER BY count(*) DESC, max("incidentCreatedAt") DESC
+       AND count(DISTINCT date_trunc('day', f."incidentCreatedAt")) >= ${RECURRING_MIN_DISTINCT_DAYS}
+    ORDER BY count(*) DESC, max(f."incidentCreatedAt") DESC
     LIMIT ${MAX_LIST}
   `);
   if (rows.length === 0) return [];
@@ -133,6 +138,7 @@ export async function recurringProblems(
   return rows.map(row => ({
     serviceId: row.serviceId,
     template: row.template,
+    title: row.latestTitle?.trim() || row.template,
     occurrences: row.occurrences,
     distinctDays: row.days,
     lastSeenAt: row.lastSeen,
