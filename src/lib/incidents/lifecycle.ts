@@ -59,11 +59,11 @@ export interface IncidentLifecycleInput {
   /** REOPEN: appended to the default timeline text, which keeps naming the actor. */
   reason?: string;
   /**
-   * UNACKNOWLEDGE: the policy level to resume at, valid only against the policy revision it was
-   * computed from. Acknowledging clears the step cursor (a DB trigger), so without it the run
+   * UNACKNOWLEDGE: the policy level to resume at, valid only against the escalation generation and
+   * policy revision it was computed from. Acknowledging clears the step cursor (a DB trigger), so without it the run
    * restarts at level 1; escalate-from-ack passes the next level.
    */
-  resume?: { step: number; policyId: string; policyRevision: number };
+  resume?: { step: number; generation: number; policyId: string; policyRevision: number };
   /**
    * The page this acknowledgement arrived through, when the transport can name it (voice key press, push
    * action). Stamped on that one notification inside the acknowledgement transaction; `userId` keeps a
@@ -350,13 +350,16 @@ function escalationDelayMinutes(incident: IncidentLifecycleSnapshot, stepIndex: 
   return 0;
 }
 
-/** The caller's resume level, unless the policy was edited or switched since it was computed. */
+/**
+ * The caller's resume level, unless the run moved on (another unack/ack cycle) or the policy was
+ * edited or switched since it was computed.
+ */
 function validResumeStep(
   incident: IncidentLifecycleSnapshot,
   resume: IncidentLifecycleInput['resume']
 ): number | undefined {
   const policy = incident.service.policy;
-  if (!resume || !policy) return undefined;
+  if (!resume || !policy || incident.escalationGeneration !== resume.generation) return undefined;
   const same = policy.id === resume.policyId && (policy.revision ?? 0) === resume.policyRevision;
   return same && resume.step < policy.steps.length ? resume.step : undefined;
 }

@@ -413,7 +413,7 @@ describe('requestIncidentEscalation', () => {
           command: 'UNACKNOWLEDGE',
           expectedStatus: 'ACKNOWLEDGED',
           source: 'CHATOPS',
-          resume: { step: 1, policyId: 'pol-1', policyRevision: 4 },
+          resume: { step: 1, generation: 3, policyId: 'pol-1', policyRevision: 4 },
         })
       );
       expect(mocks.executeEscalation).toHaveBeenCalledWith('inc-1', 1, {
@@ -451,7 +451,7 @@ describe('requestIncidentEscalation', () => {
       expect(mocks.executeIncidentLifecycleCommand).toHaveBeenCalledWith(
         expect.objectContaining({
           command: 'UNACKNOWLEDGE',
-          resume: { step: 0, policyId: 'pol-1', policyRevision: 5 },
+          resume: { step: 0, generation: 0, policyId: 'pol-1', policyRevision: 5 },
         })
       );
       expect(mocks.executeEscalation).toHaveBeenCalledWith('inc-1', 0, {

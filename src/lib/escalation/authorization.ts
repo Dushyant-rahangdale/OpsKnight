@@ -392,7 +392,7 @@ async function nextLevelAfterAck(
   incidentId: string,
   generation: number
 ): Promise<
-  | { resume: { step: number; policyId: string; policyRevision: number } }
+  | { resume: { step: number; generation: number; policyId: string; policyRevision: number } }
   | { exhausted: EscalationExecutionResult }
 > {
   const row = await prisma.incident.findUnique({
@@ -442,10 +442,15 @@ async function nextLevelAfterAck(
         reason: 'All escalation steps exhausted',
       },
     };
-  // The lifecycle command re-checks the revision in its transaction: an edit landing in between
+  // The lifecycle command re-checks generation and revision in its transaction: an edit landing in between
   // must not apply this index to the new step order.
   return {
-    resume: { step: resumeStep, policyId: policy.id, policyRevision: policy.revision ?? 0 },
+    resume: {
+      step: resumeStep,
+      generation,
+      policyId: policy.id,
+      policyRevision: policy.revision ?? 0,
+    },
   };
 }
 
