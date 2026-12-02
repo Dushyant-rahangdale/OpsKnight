@@ -17,6 +17,7 @@ import {
   diagnosticCue,
   wantsInvestigation,
 } from '@/lib/intelligence/squire/investigation/classify';
+import { AiGatewayError } from '@/lib/intelligence/ai/gateway';
 import type { SquireInvestigationStep } from '@/lib/intelligence/squire/contract';
 
 type Plan = { thought: string; calls: Array<{ tool: string; input: string }>; done: boolean };
@@ -337,6 +338,58 @@ describe('investigation loop', () => {
     expect(second.outcome).toMatchObject({ partial: true, stop: 'diagnosis_failed' });
     expect(second.steps.at(-1)).toMatchObject({ title: 'Weighing the evidence', status: 'failed' });
     expect(second.outcome.answer).toContain('### Evidence read');
+  });
+
+  it('classifies gateway refusals by code, not by message', async () => {
+    const h = harness();
+    const planner = scriptedPort([
+      { thought: 'read', calls: [call('get_service')], done: false },
+      new AiGatewayError('RATE_LIMITED', 'Slow down'),
+    ]);
+    const first = await drain(runInvestigation(inputFor(h, planner, scriptedPort([]))));
+    expect(first.outcome).toMatchObject({ partial: true, stop: 'rate_limited' });
+
+    const diagnosisRefused = scriptedPort([
+      { thought: 'read', calls: [call('get_service', { id: 'y' })], done: false },
+      { thought: 'done', calls: [], done: true },
+    ]);
+    const refusal = new AiGatewayError('BUDGET_EXHAUSTED', 'No more today');
+    const second = await drain(
+      runInvestigation(inputFor(h, diagnosisRefused, scriptedPort([refusal])))
+    );
+    expect(second.outcome).toMatchObject({ partial: true, stop: 'budget' });
+  });
+
+  it('reports a diagnosis cut off by the deadline as diagnosis_failed, not aborted', async () => {
+    const h = harness();
+    const planner = scriptedPort([{ thought: 'read', calls: [call('get_service')], done: false }]);
+    // Waits for the call's own signal: only the engine's AbortSignal.timeout can end it.
+    const diagnoser = {
+      generate: vi.fn(),
+      stream: vi.fn(),
+      generateStructured: (request: AiStructuredRequest<unknown>) =>
+        new Promise((_, reject) =>
+          request.context.signal?.addEventListener('abort', () =>
+            reject(request.context.signal?.reason)
+          )
+        ),
+    } as unknown as LanguageModelPort;
+    const user = new AbortController();
+    const { outcome } = await drain(
+      runInvestigation(
+        inputFor(h, planner, diagnoser, {
+          deadlineMs: 0,
+          context: {
+            actorId: 'u',
+            callSite: 'interactive',
+            dataClass: 'PERSONAL',
+            signal: user.signal,
+          },
+        })
+      )
+    );
+    expect(user.signal.aborted).toBe(false);
+    expect(outcome).toMatchObject({ partial: true, stop: 'diagnosis_failed' });
   });
 
   it('concludes from what was read when a later planning step comes back unusable', async () => {
