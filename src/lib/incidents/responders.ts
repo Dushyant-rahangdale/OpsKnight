@@ -125,6 +125,8 @@ export type RespondersInput = {
     escalationStatus: string | null;
   };
   notifications: NotificationRow[];
+  /** True when `notifications` holds every row of the incident (not cut at the load limit). */
+  notificationsComplete?: boolean;
   stepAttempts: StepAttemptRow[];
   people: PersonRow[];
   roles: Array<{ roleKey: string; userId: string }>;
@@ -347,7 +349,12 @@ function buildPeople(input: RespondersInput): ResponderView[] {
       firstPagedAgo: firstPaged ? ago(now, firstPaged.createdAt) : null,
       channels,
       ack,
-      ...(!ack && channels.length === 0 && unreachable.has(id)
+      // With every row loaded, a person a step resolved who has no row at all was not reached
+      // either (a step that reached someone else is still NOTIFIED as a whole).
+      ...(!ack &&
+      channels.length === 0 &&
+      kind === 'user' &&
+      (unreachable.has(id) || (input.notificationsComplete === true && firstStepFor.has(id)))
         ? {
             tone: 'critical' as const,
             summary: 'Not reachable: no usable contact method or no access',
@@ -667,6 +674,7 @@ export async function loadIncidentResponders(input: {
       now,
       incident,
       notifications,
+      notificationsComplete: notifications.length < NOTIFICATION_LIMIT,
       stepAttempts,
       people,
       roles: incident.roleAssignments,

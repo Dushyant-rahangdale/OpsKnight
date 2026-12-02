@@ -180,6 +180,20 @@ describe('buildRespondersView people', () => {
     expect(view.people[1].via).toBe('Step 3 · Platform');
   });
 
+  it('marks one member of a team step unreachable when every row is loaded and none is theirs', () => {
+    const view = buildRespondersView(
+      input({
+        notificationsComplete: true,
+        notifications: [page()],
+        stepAttempts: [{ stepIndex: 0, resolvedUserIds: ['u1', 'u2'], outcome: 'NOTIFIED' }],
+      })
+    );
+    expect(view.people.find(p => p.name === 'Raj Patel')?.summary).toBe(
+      'Not reachable: no usable contact method or no access'
+    );
+    expect(view.people.find(p => p.name === 'Maya Smith')?.summary).not.toMatch(/Not reachable/);
+  });
+
   it('lists a targeted person no channel could reach, with the reason', () => {
     const view = buildRespondersView(
       input({ stepAttempts: [{ stepIndex: 0, resolvedUserIds: ['u2'], outcome: 'FAILED' }] })
