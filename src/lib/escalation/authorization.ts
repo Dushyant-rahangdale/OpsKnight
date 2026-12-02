@@ -329,7 +329,7 @@ export async function requestIncidentEscalation(input: {
   if (incident.status === 'ACKNOWLEDGED') {
     const next = await nextLevelAfterAck(input.incidentId, incident.escalationGeneration ?? 0);
     if ('exhausted' in next) return { requested: true, target, execution: next.exhausted };
-    const { resumeStep } = next;
+    const { resume } = next;
     const actorLabel = input.actor.name?.trim() || 'a responder';
     const { executeIncidentLifecycleCommand } = await import('@/lib/incidents/lifecycle');
     const result = await executeIncidentLifecycleCommand({
@@ -338,7 +338,7 @@ export async function requestIncidentEscalation(input: {
       source: lifecycleSourceFor(input.source),
       actor: { id: input.actor.userId, name: actorLabel },
       expectedStatus: 'ACKNOWLEDGED',
-      resumeStep,
+      resume,
       eventMessage: `Acknowledgement withdrawn by ${actorLabel} to escalate to the next level`,
     });
     unacknowledged = result.changed;
@@ -391,7 +391,10 @@ function lifecycleSourceFor(source: ManualEscalationSource) {
 async function nextLevelAfterAck(
   incidentId: string,
   generation: number
-): Promise<{ resumeStep: number } | { exhausted: EscalationExecutionResult }> {
+): Promise<
+  | { resume: { step: number; policyId: string; policyRevision: number } }
+  | { exhausted: EscalationExecutionResult }
+> {
   const row = await prisma.incident.findUnique({
     where: { id: incidentId },
     select: { serviceId: true },
@@ -439,7 +442,11 @@ async function nextLevelAfterAck(
         reason: 'All escalation steps exhausted',
       },
     };
-  return { resumeStep };
+  // The lifecycle command re-checks the revision in its transaction: an edit landing in between
+  // must not apply this index to the new step order.
+  return {
+    resume: { step: resumeStep, policyId: policy.id, policyRevision: policy.revision ?? 0 },
+  };
 }
 
 async function saveManualEscalationResult(

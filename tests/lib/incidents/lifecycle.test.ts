@@ -455,6 +455,34 @@ describe('incident lifecycle command engine', () => {
     expect(tx.incident.update.mock.calls[0][0].data).not.toHaveProperty('slaAckElapsedMs');
   });
 
+  it.each([
+    ['the policy it was computed from', 4, 1, '2026-08-27T12:10:00.000Z'],
+    ['a policy edited since, restarting at level 1', 5, 0, '2026-08-27T12:05:00.000Z'],
+  ])('unacknowledges at the requested level only against %s', async (_, revision, step, due) => {
+    const ackd = snapshot({
+      status: 'ACKNOWLEDGED',
+      currentEscalationStep: null,
+      acknowledgedAt: NOW,
+    });
+    tx.incident.findUnique.mockResolvedValue({
+      ...ackd,
+      service: { policy: { ...ackd.service.policy, id: 'pol-1', revision } },
+    });
+
+    await applyIncidentLifecycleCommand(asTransactionClient(tx), {
+      incidentId: 'inc-unack-resume',
+      command: 'UNACKNOWLEDGE',
+      source: 'API',
+      resume: { step: 1, policyId: 'pol-1', policyRevision: 4 },
+      now: NOW,
+    });
+
+    const data = tx.incident.update.mock.calls[0][0].data;
+    expect(data.nextEscalationAt).toEqual(new Date(due));
+    if (step === 0) expect(data).not.toHaveProperty('currentEscalationStep');
+    else expect(data.currentEscalationStep).toBe(step);
+  });
+
   it('unsnoozes by resuming the current escalation step and clearing snooze metadata', async () => {
     tx.incident.findUnique.mockResolvedValue(
       snapshot({
