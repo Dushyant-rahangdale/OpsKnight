@@ -690,6 +690,9 @@ describe('squire auto-investigation', () => {
     expect(await run(high.id)).toBe('ran');
     const prompts = model.requests.map(request => allText(request.body as Body)).join('\n');
     expect(prompts).toContain('get_telemetry_evidence');
+    // Compact: read sections by label and summary, empty reads in one gap list (the read is cut at ~2,500 chars).
+    expect(prompts).toContain('Request errors (Datadog)');
+    expect(prompts).not.toContain('baselineMean');
     const note = await db.squireProactiveNote.findUniqueOrThrow({
       where: { incidentId_kind: { incidentId: high.id, kind: 'INVESTIGATION' } },
     });

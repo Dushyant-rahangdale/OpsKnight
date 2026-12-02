@@ -463,21 +463,26 @@ export function buildSquireTools(
         if (!parsed.success) return { error: 'Invalid input' };
         const pack = await readEvidencePackForActor(actor, parsed.data.id);
         if (!pack) return { error: 'No telemetry evidence has been gathered for this incident.' };
+        // Compact on purpose: an investigation keeps only the first ~2,500 characters of a read, so what was
+        // read comes first (its numbers are in the summary) and empty or failed reads collapse to one line each.
+        const read = pack.sections.filter(section => section.status === 'ok');
         return {
           incidentId: parsed.data.id,
-          window: pack.window,
-          baselineWindow: pack.baselineWindow,
-          resolution: pack.resolution,
-          sections: pack.sections.map(section => ({
-            id: section.recipeId,
+          window: `${pack.window.start} → ${pack.window.end}${pack.baselineWindow ? ' (baseline: one week earlier)' : ''}`,
+          service: pack.resolution.service,
+          sections: read.map(section => ({
             label: section.label,
-            status: section.status,
-            ...(section.metric ? { metric: section.metric } : {}),
             summary: short(section.summary, 600),
-            connectionId: section.connection?.id ?? null,
-            connectionName: section.connection?.name ?? null,
+            ...(section.connection
+              ? { connectionId: section.connection.id, connectionName: section.connection.name }
+              : {}),
           })),
-          missing: pack.missing,
+          gaps: pack.sections
+            .filter(section => section.status !== 'ok')
+            .map(
+              section =>
+                `${section.label}: ${section.status}${section.reason ? ` (${section.reason})` : ''}`
+            ),
         };
       }
     ),
