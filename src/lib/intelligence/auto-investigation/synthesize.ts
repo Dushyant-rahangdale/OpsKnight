@@ -45,7 +45,14 @@ export function clipSummary(summary: AutoSummary): AutoSummary {
   };
 }
 
-const oneLine = (text: string, max: number) => text.replace(/\s+/g, ' ').trim().slice(0, max);
+/** One line of at most `max` characters, cut at a word boundary with an ellipsis rather than mid-word. */
+const oneLine = (text: string, max: number) => {
+  const line = text.replace(/\s+/g, ' ').trim();
+  if (line.length <= max) return line;
+  const cut = line.slice(0, max - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).replace(/[\s,;:.-]+$/, '')}…`;
+};
 const band = (confidence: number) =>
   confidence >= 0.7 ? 'high' : confidence >= 0.4 ? 'medium' : 'low';
 

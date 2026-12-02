@@ -65,7 +65,7 @@ export function EvidencePackView({ pack }: { pack: EvidencePack }) {
                   )}
                   <span className={`text-xs ${STATUS_CLASS[section.status] ?? ''}`}>
                     {STATUS_LABEL[section.status] ?? section.status}
-                    {section.binding === 'INFERRED' ? ' · from the alert' : ''}
+                    {section.binding === 'INFERRED' ? ' · matched automatically' : ''}
                     {section.binding === 'DISCOVERED' ? ' · suggested binding' : ''}
                   </span>
                 </span>

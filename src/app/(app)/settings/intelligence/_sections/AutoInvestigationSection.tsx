@@ -154,7 +154,6 @@ export default async function AutoInvestigationSection({ canManage }: { canManag
             </p>
           )}
           <AutoInvestigationQuickSetup
-            key={`quick-${data.workspace?.revision ?? 0}`}
             value={data.quick}
             revision={data.workspace?.revision ?? 0}
             customRules={Boolean(data.workspace?.definition.rules.length) && data.quick === null}

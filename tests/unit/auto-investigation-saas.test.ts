@@ -8,7 +8,11 @@ import {
   quickSetupDefinition,
   readQuickSetup,
 } from '@/lib/intelligence/auto-investigation/contract';
-import { clipSummary, summarySchema } from '@/lib/intelligence/auto-investigation/synthesize';
+import {
+  clipSummary,
+  renderSummary,
+  summarySchema,
+} from '@/lib/intelligence/auto-investigation/synthesize';
 import { DEFAULT_RECIPES, recipeSchema } from '@/lib/intelligence/auto-investigation/recipes';
 import { briefCard } from '@/lib/intelligence/auto-investigation/deliver';
 import { renderSlackSquireUpdate, renderTeamsSquireUpdate } from '@/lib/chatops/squire/publish';
@@ -98,6 +102,20 @@ describe('summary parsing', () => {
     expect(clipped.hypotheses[0]!.title.length).toBeLessThanOrEqual(160);
     expect(clipped.hypotheses[0]!.explanation).toHaveLength(600);
     expect(clipped.nextChecks).toHaveLength(5);
+  });
+});
+
+describe('brief headline', () => {
+  it('cuts a long headline at a word, never mid-word', () => {
+    const headline = `${'Checkout returns 503s after the deploy '.repeat(7)}or likely a dependency`;
+    const { answer } = renderSummary(
+      { headline, hypotheses: [], nextChecks: [], inconclusive: true },
+      { ...pack, sections: [] }
+    );
+    const line = answer.split('\n\n').find(part => part.startsWith('Checkout'))!;
+    expect(line.length).toBeLessThanOrEqual(240);
+    expect(line.endsWith('…')).toBe(true);
+    expect(line).not.toMatch(/\b(?:or l|li)…$/);
   });
 });
 
