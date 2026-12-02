@@ -71,4 +71,16 @@ describe('GlobalKeyboardHandler', () => {
     expect(listener).not.toHaveBeenCalled();
     window.removeEventListener('openQuickCreate', listener);
   });
+
+  it('runs shortcuts again once a picker has closed with focus on its trigger', () => {
+    const listener = vi.fn();
+    window.addEventListener('openQuickCreate', listener);
+    render(<GlobalKeyboardHandler onShortcutsToggle={vi.fn()} />);
+    document.body.innerHTML = '<button role="combobox" aria-expanded="false">Assignee</button>';
+    const trigger = document.querySelector('button')!;
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'c' });
+    expect(listener).toHaveBeenCalledTimes(1);
+    window.removeEventListener('openQuickCreate', listener);
+  });
 });

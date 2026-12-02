@@ -203,7 +203,8 @@ const NON_TEXT_INPUTS = new Set([
 
 /** Pickers, menus, dialogs and open popovers own their keys (typeahead, search) even before their input has focus. */
 const KEY_OWNING_REGIONS = [
-  '[role="combobox"]',
+  // A closed picker trigger keeps focus after a choice; only an open one owns the keys.
+  '[role="combobox"][aria-expanded="true"]',
   '[role="listbox"]',
   '[role="menu"]',
   '[role="dialog"]',
