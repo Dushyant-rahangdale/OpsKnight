@@ -53,6 +53,7 @@ import {
 } from '@/components/settings/AutoInvestigationForms';
 import { EvidencePackView } from '@/components/incident/intelligence/EvidencePackView';
 import type { EvidencePack } from '@/lib/intelligence/auto-investigation/evidence';
+import { QUICK_DEFAULTS } from '@/lib/intelligence/auto-investigation/contract';
 
 const formOf = (mock: { mock: { calls: unknown[][] } }) =>
   (mock.mock.calls.at(-1) as unknown as [unknown, FormData])[1];
@@ -85,6 +86,31 @@ describe('auto-investigation simple setup', () => {
     expect(await screen.findByText(/checked automatically/)).toBeInTheDocument();
     // The choice survives React's form reset after the action.
     expect(screen.getByRole('switch', { name: /Investigate new incidents/ })).toBeChecked();
+  });
+
+  it('runs for all services unless some are picked, and sends the picked ones', async () => {
+    render(
+      <AutoInvestigationQuickSetup
+        value={{ ...QUICK_DEFAULTS, services: ['svc-b'] }}
+        revision={3}
+        services={[
+          { id: 'svc-a', name: 'Checkout' },
+          { id: 'svc-b', name: 'Payments' },
+        ]}
+        customRules={false}
+        canManage
+      />
+    );
+    expect(screen.getByRole('radio', { name: 'Only selected services' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Payments' })).toBeChecked();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Checkout' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(actions.saveQuickAutoInvestigationAction).toHaveBeenCalledTimes(1));
+    const form = formOf(actions.saveQuickAutoInvestigationAction);
+    expect(form.get('serviceScope')).toBe('SELECTED');
+    expect(form.getAll('services')).toEqual(['svc-a', 'svc-b']);
+    fireEvent.click(screen.getByRole('radio', { name: 'All services' }));
+    expect(screen.queryByRole('group', { name: 'Services to investigate' })).toBeNull();
   });
 
   it('warns that saving replaces hand-written rules, and is read-only without manage rights', () => {

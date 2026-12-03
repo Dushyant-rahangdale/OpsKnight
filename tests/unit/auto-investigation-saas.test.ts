@@ -74,6 +74,36 @@ describe('simple setup', () => {
     });
   });
 
+  it('runs only for the chosen services, the P1/P2 rule included, and reads the choice back', () => {
+    const setup = {
+      ...QUICK_DEFAULTS,
+      incidents: 'HIGH_URGENCY' as const,
+      services: ['svc-a', 'svc-b'],
+    };
+    const definition = definitionSchema.parse(quickSetupDefinition(setup, null));
+    expect(definition.rules.map(rule => rule.match)).toEqual([
+      expect.objectContaining({
+        services: { in: ['svc-a', 'svc-b'] },
+        priority: { in: ['P1', 'P2'] },
+      }),
+      expect.objectContaining({ services: { in: ['svc-a', 'svc-b'] }, urgency: { in: ['HIGH'] } }),
+    ]);
+    expect(readQuickSetup('ON', definition)).toEqual(setup);
+    // Back to all services: no service condition is left behind.
+    const all = definitionSchema.parse(quickSetupDefinition(QUICK_DEFAULTS, definition));
+    expect(all.rules.every(rule => rule.match.services === undefined)).toBe(true);
+  });
+
+  it('starts within half a minute, moving rules saved with the old 45s default', () => {
+    const fresh = definitionSchema.parse(quickSetupDefinition(QUICK_DEFAULTS, null));
+    expect(fresh.rules.map(rule => rule.action.startDelaySeconds)).toEqual([20, 20]);
+    const old = definitionSchema.parse(quickSetupDefinition(QUICK_DEFAULTS, null));
+    old.rules[0]!.action.startDelaySeconds = 45;
+    old.rules[1]!.action.startDelaySeconds = 90;
+    const saved = definitionSchema.parse(quickSetupDefinition(QUICK_DEFAULTS, old));
+    expect(saved.rules.map(rule => rule.action.startDelaySeconds)).toEqual([20, 90]);
+  });
+
   it('does not claim hand-written rules', () => {
     const custom = definitionSchema.parse({
       rules: [{ id: 'mine', label: 'Mine', match: {}, action: { depth: 'SUMMARY' } }],

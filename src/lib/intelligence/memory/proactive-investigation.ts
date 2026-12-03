@@ -43,6 +43,30 @@ export function teamReadActor(teamId: string): AuthorizationActor {
   };
 }
 
+/** The same read-only set, widened to every team: no write capability, and private incidents stay refused below. */
+const UNOWNED_READ_CAPABILITIES: ReadonlySet<Capability> = new Set([
+  CAPABILITIES.INCIDENT_READ_ALL,
+  CAPABILITIES.SERVICE_READ_ALL,
+  CAPABILITIES.METRICS_READ_ALL,
+  CAPABILITIES.SCHEDULE_READ_ALL,
+  CAPABILITIES.INTELLIGENCE_SUGGESTIONS_READ,
+]);
+
+/**
+ * The identity for an incident no team owns (neither the incident nor its service has a team): no team's
+ * scope would let it read the incident, so it reads workspace-wide, still read-only. Only used for a public
+ * incident; answers stay hidden from viewers who cannot open every cited source.
+ */
+export function unownedReadActor(): AuthorizationActor {
+  return {
+    id: PROACTIVE_AI_ACTOR,
+    role: 'USER',
+    status: 'ACTIVE',
+    teamIds: [],
+    capabilities: UNOWNED_READ_CAPABILITIES,
+  };
+}
+
 const QUESTION = (incidentId: string) =>
   `Investigate incident ${incidentId}: what is the most likely cause, and what should the responders check next? Say "inconclusive" when the evidence does not establish a cause.`;
 
@@ -62,10 +86,10 @@ const REASSESS = (incidentId: string, previous: PreviousInvestigation) =>
   ].join('\n\n');
 
 /**
- * Runs one investigation for one incident as its owning team, through the same engine, gateway admission, token
+ * Runs one investigation for one incident as its owning team (or read-only workspace-wide when none owns it), through the same engine, gateway admission, token
  * ceiling and data-class rules as an investigation turn in chat. Null means "write nothing": AI or investigation
- * mode off, the per-service spend limit reached, no provider for Personal data, no owning team, the incident not
- * readable by that team, or nothing concluded. A partial run (planner or diagnosis failed, rate limit, token
+ * mode off, the per-service spend limit reached, no provider for Personal data, a private incident no team owns, the incident
+ * not readable by its reader, or nothing concluded. A partial run (planner or diagnosis failed, rate limit, token
  * budget, steps, abort) is also null: its text is a deterministic list of reads, never a conclusion to publish.
  * `deadline` (epoch ms) is when the run must conclude by, inside the lane's job budget.
  */
@@ -91,12 +115,14 @@ export async function investigateIncident(
   if (signal?.aborted || (deadline !== undefined && Date.now() >= deadline)) return null;
   const incident = await prisma.incident.findUnique({
     where: { id: incidentId },
-    select: { teamId: true, service: { select: { teamId: true } } },
+    select: { teamId: true, visibility: true, service: { select: { teamId: true } } },
   });
-  const teamId = incident?.teamId ?? incident?.service.teamId;
-  if (!teamId) return null;
-  const actor = teamReadActor(teamId);
-  // The owning team must be able to open the incident itself (a private incident is never investigated).
+  if (!incident) return null;
+  const teamId = incident.teamId ?? incident.service.teamId;
+  // A private incident is never investigated, owned or not.
+  if (!teamId && incident.visibility !== 'PUBLIC') return null;
+  const actor = teamId ? teamReadActor(teamId) : unownedReadActor();
+  // The reader must be able to open the incident itself (the owning team never sees a private one).
   const scope = await readSourceStates(actor, [{ kind: 'incident', id: incidentId }]);
   if (!scope.has(sourceKey({ kind: 'incident', id: incidentId }))) return null;
   // Shares the proactive notes' daily cap per service (one atomic counter).
@@ -181,7 +207,7 @@ export async function investigateIncident(
     v: 1,
     answer: answer.slice(0, 20_000),
     partial: false,
-    teamId,
+    teamId: teamId ?? '',
     sources: evidence
       .sources()
       .slice(0, 64)

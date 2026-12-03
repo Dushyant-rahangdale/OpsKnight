@@ -686,9 +686,7 @@ export async function runAutoInvestigation(
       const summarized = await summarize();
       escalate = depth === 'ESCALATING' && (!summarized || weak);
     }
-    // A full investigation reads as the owning team: an incident no team owns gets the brief instead.
-    if ((depth === 'INVESTIGATE' || escalate) && !incident.teamId) fallback = 'NO_OWNING_TEAM';
-    else if (depth === 'INVESTIGATE' || escalate) {
+    if (depth === 'INVESTIGATE' || escalate) {
       const investigation = await investigateIncident(
         incidentId,
         incident.serviceId,
@@ -970,7 +968,7 @@ async function reassess(input: {
     return keep();
   }
   let next: InvestigationContent | null = null;
-  let fallback: 'NO_OWNING_TEAM' | 'INVESTIGATION_UNAVAILABLE' | null = null;
+  let fallback: 'INVESTIGATION_UNAVAILABLE' | null = null;
   const summarize = async (current: EvidencePack) => {
     const service = await prisma.service.findUnique({
       where: { id: incident.serviceId },
@@ -994,9 +992,7 @@ async function reassess(input: {
       { ...auto, decisionId: decision.id }
     );
   };
-  // Same rule as the first run: an incident no team owns gets the brief, never an empty attempt.
-  if (auto.depth === 'INVESTIGATE' && !incident.teamId) fallback = 'NO_OWNING_TEAM';
-  else if (auto.depth === 'INVESTIGATE') {
+  if (auto.depth === 'INVESTIGATE') {
     const run = await investigateIncident(
       incidentId,
       incident.serviceId,

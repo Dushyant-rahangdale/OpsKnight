@@ -27,6 +27,7 @@ import {
   renderDeliveryTemplate,
   type QuickSetup,
   SEVERITIES,
+  START_DELAY_SECONDS,
   TEMPLATE_PLACEHOLDERS,
   URGENCIES,
 } from '@/lib/intelligence/auto-investigation/contract';
@@ -87,12 +88,15 @@ const QUICK_INCIDENTS = [
 export function AutoInvestigationQuickSetup({
   value,
   revision,
+  services = [],
   customRules,
   canManage,
 }: {
   /** The current simple setup, or null when off or never set. */
   value: QuickSetup | null;
   revision: number;
+  /** Services that can be picked when it should run only for some. */
+  services?: { id: string; name: string }[];
   /** The workspace rules were written by hand: saving here replaces them. */
   customRules: boolean;
   canManage: boolean;
@@ -106,6 +110,7 @@ export function AutoInvestigationQuickSetup({
   const [top, setTop] = useState(start.investigateTopPriority);
   const [chat, setChat] = useState(start.postToChat);
   const [cap, setCap] = useState(start.monthlyUsd === undefined ? '' : String(start.monthlyUsd));
+  const [picked, setPicked] = useState<string[] | null>(start.services ?? null);
   const [resets, setResets] = useState(0);
   const id = useId();
   const disabled = !canManage || saving;
@@ -200,6 +205,65 @@ export function AutoInvestigationQuickSetup({
               />
             </label>
           </div>
+          <fieldset className="space-y-2 text-sm">
+            <legend className="font-medium">Which services</legend>
+            <div className="flex flex-wrap gap-4">
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="serviceScope"
+                  value="ALL"
+                  checked={picked === null}
+                  onChange={() => setPicked(null)}
+                />
+                All services
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="serviceScope"
+                  value="SELECTED"
+                  checked={picked !== null}
+                  onChange={() => setPicked(picked ?? [])}
+                />
+                Only selected services
+              </label>
+            </div>
+            {picked !== null &&
+              (services.length === 0 ? (
+                <p className="text-muted-foreground">No services yet.</p>
+              ) : (
+                <div
+                  role="group"
+                  aria-label="Services to investigate"
+                  className="max-h-48 space-y-1 overflow-y-auto rounded-md border border-border p-2"
+                >
+                  {services.map(service => (
+                    <label key={service.id} className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        name="services"
+                        value={service.id}
+                        checked={picked.includes(service.id)}
+                        onChange={event =>
+                          setPicked(
+                            event.target.checked
+                              ? [...picked, service.id]
+                              : picked.filter(other => other !== service.id)
+                          )
+                        }
+                      />
+                      {service.name}
+                    </label>
+                  ))}
+                </div>
+              ))}
+            {picked !== null && (
+              <p className="text-xs text-muted-foreground">
+                {picked.length} selected (up to 50). Other services are not investigated.
+              </p>
+            )}
+          </fieldset>
           {depth !== 'INVESTIGATE' && (
             <label htmlFor={`${id}-top`} className="flex items-start gap-2 text-sm">
               <input
@@ -757,7 +821,7 @@ export function RuleBuilder({ onAdd }: { onAdd: (rule: Record<string, unknown>) 
   const [source, setSource] = useState<string[]>([]);
   const [depth, setDepth] = useState<string>('SUMMARY');
   const [targets, setTargets] = useState<string[]>(['ALERT_THREAD']);
-  const [delay, setDelay] = useState('45');
+  const [delay, setDelay] = useState(String(START_DELAY_SECONDS));
   const [dailyUsd, setDailyUsd] = useState('');
   const [template, setTemplate] = useState('');
   const id = useId();

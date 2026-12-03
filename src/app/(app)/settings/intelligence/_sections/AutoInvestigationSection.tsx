@@ -49,6 +49,7 @@ async function load() {
       quality,
       connections,
       legacySwitches,
+      serviceOptions,
     ] = await Promise.all([
       getPolicy('WORKSPACE'),
       listPolicies(),
@@ -86,6 +87,12 @@ async function load() {
         select: { id: true, name: true, kind: true, enabled: true },
       }),
       countLegacyInvestigationSwitches(),
+      // shortcut: first 500 by name, add a search box if a workspace outgrows it.
+      prisma.service.findMany({
+        orderBy: { name: 'asc' },
+        take: 500,
+        select: { id: true, name: true },
+      }),
     ]);
     const teams = policies.filter(policy => policy.scopeKey.startsWith('TEAM:'));
     const services = policies.filter(policy => policy.scopeKey.startsWith('SERVICE:'));
@@ -113,6 +120,7 @@ async function load() {
       quality,
       connections,
       legacySwitches,
+      serviceOptions,
     };
   } catch (error) {
     logger.warn('[Squire] Auto-investigation settings could not load', {
@@ -156,6 +164,7 @@ export default async function AutoInvestigationSection({ canManage }: { canManag
           <AutoInvestigationQuickSetup
             value={data.quick}
             revision={data.workspace?.revision ?? 0}
+            services={data.serviceOptions}
             customRules={Boolean(data.workspace?.definition.rules.length) && data.quick === null}
             canManage={canManage}
           />

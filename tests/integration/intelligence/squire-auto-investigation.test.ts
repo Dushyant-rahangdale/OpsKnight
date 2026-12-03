@@ -1036,7 +1036,7 @@ describe('squire auto-investigation', () => {
     expect(await db.autoInvestigationDecision.count({ where: { incidentId: high.id } })).toBe(1);
   });
 
-  it('re-assesses an incident that lost its owning team with the brief, never an empty attempt', async () => {
+  it('still fully investigates an incident no team owns, reading workspace-wide', async () => {
     const { audit, high } = await setup({ ai: true });
     await policy(audit, 'ON', [
       rule(
@@ -1051,13 +1051,18 @@ describe('squire auto-investigation', () => {
     ]);
     scriptInvestigation();
     expect(await run(high.id)).toBe('ran');
-    // Staging: a CI incident with a full investigation (reused) and no team of its own re-ran it every 10 minutes for nothing.
-    await db.incident.update({ where: { id: high.id }, data: { teamId: null } });
+    // Neither the incident nor its service has a team: no team scope could read it, so it reads workspace-wide.
+    const { serviceId } = await db.incident.update({
+      where: { id: high.id },
+      data: { teamId: null },
+      select: { serviceId: true },
+    });
+    await db.service.update({ where: { id: serviceId }, data: { teamId: null } });
     await db.squireProactiveNote.update({
       where: { incidentId_kind: { incidentId: high.id, kind: 'INVESTIGATION' } },
       data: { updatedAt: new Date(Date.now() - 60 * MIN) },
     });
-    scriptSummary();
+    scriptInvestigation();
     expect(await run(high.id, 2)).toBe('ran');
     const decisions = await db.autoInvestigationDecision.findMany({
       where: { incidentId: high.id },
@@ -1066,14 +1071,16 @@ describe('squire auto-investigation', () => {
     });
     expect(decisions.map(d => [d.trigger, d.outcome, d.ranDepth])).toEqual([
       ['CREATED', 'DONE', 'INVESTIGATE'],
-      ['NEW_SIGNAL', 'DONE:INVESTIGATION_UNAVAILABLE', 'SUMMARY'],
+      ['NEW_SIGNAL', 'DONE', 'INVESTIGATE'],
     ]);
     const note = await db.squireProactiveNote.findUniqueOrThrow({
       where: { incidentId_kind: { incidentId: high.id, kind: 'INVESTIGATION' } },
     });
     const content = note.content as { revision: number; answer: string };
     expect(content.revision).toBe(2);
-    expect(content.answer).toContain('Release 42 broke payments calls');
+    // A real multi-step run over the incident's reads, not the brief.
+    expect(content.answer).toContain('The payment timeouts follow release 42.');
+    expect(content.answer).toMatch(/Investigated in \d+ steps? with [1-9]\d* reads/);
   });
 
   it('simulates a candidate policy over recent incidents with an estimate', async () => {
