@@ -546,7 +546,7 @@ export function kubernetesText(
       ? `Warning events: ${warnings
           .map(
             event =>
-              `${clip(event.reason, 30)} ×${event.count} on ${clip(event.object, 50)}: ${maskVolatileText(event.message).slice(0, 100)}`
+              `${clip(event.reason, 30)} ×${event.count} on ${clip(event.object, 50)}${event.at ? ` (last ${event.at.slice(0, 16)}Z)` : ''}: ${maskVolatileText(event.message).slice(0, 100)}`
           )
           .join('; ')}.`
       : '',
@@ -1651,7 +1651,8 @@ export function gapLines(sections: readonly EvidenceSection[]): string[] {
   const lines: string[] = [];
   const silent = new Map<string, { name: string; inferred: boolean; reads: number }>();
   for (const section of sections) {
-    if (section.status === 'ok') continue;
+    // A default read the binding cannot fill (no matchers, no namespace) is setup, not evidence: it only invites "fix the tool".
+    if (section.status === 'ok' || section.reason === 'UNRESOLVED') continue;
     if (section.connection && !answered.has(section.connection.id)) {
       const entry = silent.get(section.connection.id) ?? {
         name: section.connection.name,

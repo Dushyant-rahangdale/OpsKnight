@@ -33,26 +33,26 @@ export type AutoSummary = z.infer<typeof summarySchema>;
 /** The stored and rendered shape: four hypotheses at most, every text at its display length. */
 export function clipSummary(summary: AutoSummary): AutoSummary {
   return {
-    headline: summary.headline.slice(0, 240),
+    headline: oneLine(summary.headline, 240),
     hypotheses: summary.hypotheses.slice(0, 4).map(hypothesis => ({
-      title: hypothesis.title.slice(0, 160),
-      explanation: hypothesis.explanation.slice(0, 600),
+      title: oneLine(hypothesis.title, 160),
+      explanation: oneLine(hypothesis.explanation, 600),
       confidence: hypothesis.confidence,
       evidence: hypothesis.evidence.slice(0, 6).map(id => id.slice(0, 40)),
     })),
-    nextChecks: summary.nextChecks.slice(0, 5).map(check => check.slice(0, 240)),
+    nextChecks: summary.nextChecks.slice(0, 5).map(check => oneLine(check, 240)),
     inconclusive: summary.inconclusive,
   };
 }
 
 /** One line of at most `max` characters, cut at a word boundary with an ellipsis rather than mid-word. */
-const oneLine = (text: string, max: number) => {
+function oneLine(text: string, max: number) {
   const line = text.replace(/\s+/g, ' ').trim();
   if (line.length <= max) return line;
   const cut = line.slice(0, max - 1);
   const space = cut.lastIndexOf(' ');
   return `${(space > max / 2 ? cut.slice(0, space) : cut).replace(/[\s,;:.-]+$/, '')}…`;
-};
+}
 const band = (confidence: number) =>
   confidence >= 0.7 ? 'high' : confidence >= 0.4 ? 'medium' : 'low';
 
@@ -74,6 +74,14 @@ export function renderSummary(
 } {
   // Ids are positions, not recipe ids: two tools can both have an "error-logs" section.
   const known = new Map(pack.sections.map((section, index) => [sectionRef(index), section.label]));
+  // Section ids are for citations; one written into the prose reads as the section's name instead.
+  const prose = (text: string, max: number) =>
+    oneLine(
+      text.replace(/[([]?\b(s\d{1,3})\b[)\]]?/g, (match, id: string) =>
+        known.has(id) ? `(${known.get(id)})` : match
+      ),
+      max
+    );
   const cited = summary.hypotheses
     .map(hypothesis => ({
       ...hypothesis,
@@ -90,20 +98,20 @@ export function renderSummary(
     ...(inconclusive
       ? ['**Result: inconclusive.** The evidence read so far does not establish a cause.']
       : []),
-    oneLine(summary.headline, 240),
+    prose(summary.headline, 240),
     '### Ranked hypotheses',
     ...(cited.length
       ? cited.map((hypothesis, index) =>
           [
-            `${index + 1}. **${oneLine(hypothesis.title, 160)}** — confidence ${Math.round(hypothesis.confidence * 100)}% (${band(hypothesis.confidence)})`,
-            `   ${oneLine(hypothesis.explanation, 600)}`,
+            `${index + 1}. **${prose(hypothesis.title, 160)}** — confidence ${Math.round(hypothesis.confidence * 100)}% (${band(hypothesis.confidence)})`,
+            `   ${prose(hypothesis.explanation, 600)}`,
             `   Evidence: ${hypothesis.evidence.map(id => known.get(id)).join(', ')}`,
           ].join('\n')
         )
       : ['No hypothesis was supported by the evidence pack.']),
     '### Next checks',
     ...(summary.nextChecks.length
-      ? summary.nextChecks.map(check => `- ${oneLine(check, 240)}`)
+      ? summary.nextChecks.map(check => `- ${prose(check, 240)}`)
       : ['- Confirm against the service dashboards before acting.']),
     '_One-call summary of the telemetry evidence. Confidence is the model’s estimate, not proof._',
   ];

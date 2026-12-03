@@ -163,7 +163,7 @@ describe('Kubernetes', () => {
       ],
       events: [
         {
-          at: null,
+          at: '2026-12-03T04:19:12Z',
           type: 'Warning',
           reason: 'BackOff',
           object: 'Pod/api-7d9-x',
@@ -185,7 +185,8 @@ describe('Kubernetes', () => {
     expect(text).toContain(
       'api-7d9-x 6 restarts, CrashLoopBackOff, last exit OOMKilled, not ready'
     );
-    expect(text).toContain('BackOff ×12 on Pod/api-7d9-x');
+    // The time lets the summary tell a start-up event from one at the incident's onset.
+    expect(text).toContain('BackOff ×12 on Pod/api-7d9-x (last 2026-12-03T04:19Z)');
     expect(text).not.toContain('Pulled');
   });
 });
@@ -225,6 +226,21 @@ describe('citations', () => {
     );
     expect(answer).toContain('Evidence: Error logs (base14 Scout)');
     expect(answer).not.toContain('Datadog');
+  });
+  it('names a section the model mentions by id in its prose', () => {
+    const pack = {
+      sections: [{ label: 'Targets up (Prometheus)' }, { label: 'Changes' }],
+    } as unknown as EvidencePack;
+    const { answer } = renderSummary(
+      {
+        headline: 'h',
+        hypotheses: [],
+        nextChecks: ['Confirm a deploy happened, since the changes read (s2) was empty; see s9.'],
+        inconclusive: true,
+      },
+      pack
+    );
+    expect(answer).toContain('since the changes read (Changes) was empty; see s9.');
   });
 });
 
@@ -338,7 +354,7 @@ describe('gaps', () => {
     const conn = (id: string, name: string) => ({ id, name, kind: 'X' });
     const section = (
       label: string,
-      status: 'ok' | 'empty' | 'error',
+      status: 'ok' | 'empty' | 'error' | 'skipped',
       connection: ReturnType<typeof conn> | null,
       binding: 'INFERRED' | 'MANUAL' = 'INFERRED'
     ) => ({
@@ -360,6 +376,7 @@ describe('gaps', () => {
       section('Dependencies (Scout)', 'error', scout),
       section('Requests (Datadog)', 'empty', dd, 'MANUAL'),
       section('Changes', 'empty', null),
+      { ...section('Availability (Prometheus)', 'skipped', prom), reason: 'UNRESOLVED' },
     ]);
     expect(lines).toEqual([
       'Targets up (Prometheus): empty. No data in the window.',

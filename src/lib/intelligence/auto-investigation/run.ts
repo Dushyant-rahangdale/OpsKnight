@@ -970,7 +970,8 @@ async function reassess(input: {
     return keep();
   }
   let next: InvestigationContent | null = null;
-  if (auto.depth === 'SUMMARY' && pack) {
+  let fallback: 'NO_OWNING_TEAM' | 'INVESTIGATION_UNAVAILABLE' | null = null;
+  const summarize = async (current: EvidencePack) => {
     const service = await prisma.service.findUnique({
       where: { id: incident.serviceId },
       select: { name: true },
@@ -979,20 +980,23 @@ async function reassess(input: {
       incidentId,
       title: incident.title,
       serviceName: service?.name ?? 'the service',
-      pack,
+      pack: current,
       route: action.synthesisRoute,
       signal,
     });
-    if (summary) addUsage(summary.usage);
-    if (summary)
-      next = summaryContent(
-        incidentId,
-        incident.teamId,
-        pack,
-        renderSummary(summary.summary, pack).answer,
-        { ...auto, decisionId: decision.id }
-      );
-  } else if (auto.depth === 'INVESTIGATE') {
+    if (!summary) return null;
+    addUsage(summary.usage);
+    return summaryContent(
+      incidentId,
+      incident.teamId,
+      current,
+      renderSummary(summary.summary, current).answer,
+      { ...auto, decisionId: decision.id }
+    );
+  };
+  // Same rule as the first run: an incident no team owns gets the brief, never an empty attempt.
+  if (auto.depth === 'INVESTIGATE' && !incident.teamId) fallback = 'NO_OWNING_TEAM';
+  else if (auto.depth === 'INVESTIGATE') {
     const run = await investigateIncident(
       incidentId,
       incident.serviceId,
@@ -1007,12 +1011,18 @@ async function reassess(input: {
       }
     ).catch(() => null);
     if (run) next = { ...run, auto: { ...auto, decisionId: decision.id } };
+    else if (!signal?.aborted) fallback = 'INVESTIGATION_UNAVAILABLE';
   }
+  if ((auto.depth === 'SUMMARY' || fallback) && pack) next = await summarize(pack);
   const cost = await spentOnIncident(incidentId, startedAt);
   if (!next) {
     await prisma.autoInvestigationDecision.update({
       where: { id: decision.id },
-      data: { outcome: 'NO_RESULT', costMicros: cost, completedAt: new Date() },
+      data: {
+        outcome: fallback ? `NO_RESULT:${fallback}` : 'NO_RESULT',
+        costMicros: cost,
+        completedAt: new Date(),
+      },
     });
     if (signal?.aborted) return 'skipped';
     return keep();
@@ -1032,7 +1042,8 @@ async function reassess(input: {
   await prisma.autoInvestigationDecision.update({
     where: { id: decision.id },
     data: {
-      outcome: saved ? 'DONE' : 'STALE',
+      outcome: `${saved ? 'DONE' : 'STALE'}${fallback ? `:${fallback}` : ''}`,
+      ranDepth: fallback ? 'SUMMARY' : auto.depth,
       costMicros: cost,
       ...(usage.inputTokens
         ? { inputTokens: usage.inputTokens, cacheReadTokens: usage.cacheReadTokens }

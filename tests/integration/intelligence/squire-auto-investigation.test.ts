@@ -884,6 +884,46 @@ describe('squire auto-investigation', () => {
     expect(await db.autoInvestigationDecision.count({ where: { incidentId: high.id } })).toBe(1);
   });
 
+  it('re-assesses an incident that lost its owning team with the brief, never an empty attempt', async () => {
+    const { audit, high } = await setup({ ai: true });
+    await policy(audit, 'ON', [
+      rule(
+        'all',
+        {},
+        {
+          depth: 'INVESTIGATE',
+          delivery: { targets: [] },
+          reassess: { mode: 'INTERVAL', debounceMinutes: 10 },
+        }
+      ),
+    ]);
+    scriptInvestigation();
+    expect(await run(high.id)).toBe('ran');
+    // Staging: a CI incident with a full investigation (reused) and no team of its own re-ran it every 10 minutes for nothing.
+    await db.incident.update({ where: { id: high.id }, data: { teamId: null } });
+    await db.squireProactiveNote.update({
+      where: { incidentId_kind: { incidentId: high.id, kind: 'INVESTIGATION' } },
+      data: { updatedAt: new Date(Date.now() - 60 * MIN) },
+    });
+    scriptSummary();
+    expect(await run(high.id, 2)).toBe('ran');
+    const decisions = await db.autoInvestigationDecision.findMany({
+      where: { incidentId: high.id },
+      orderBy: { createdAt: 'asc' },
+      select: { trigger: true, outcome: true, ranDepth: true },
+    });
+    expect(decisions.map(d => [d.trigger, d.outcome, d.ranDepth])).toEqual([
+      ['CREATED', 'DONE', 'INVESTIGATE'],
+      ['NEW_SIGNAL', 'DONE:INVESTIGATION_UNAVAILABLE', 'SUMMARY'],
+    ]);
+    const note = await db.squireProactiveNote.findUniqueOrThrow({
+      where: { incidentId_kind: { incidentId: high.id, kind: 'INVESTIGATION' } },
+    });
+    const content = note.content as { revision: number; answer: string };
+    expect(content.revision).toBe(2);
+    expect(content.answer).toContain('Release 42 broke payments calls');
+  });
+
   it('simulates a candidate policy over recent incidents with an estimate', async () => {
     const { high } = await setup();
     const result = await simulatePolicy({
