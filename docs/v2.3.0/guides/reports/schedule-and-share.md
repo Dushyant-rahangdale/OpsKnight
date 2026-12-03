@@ -52,8 +52,9 @@ Only the owner sees the access and public-link sections. Changing access needs `
 
 ## Schedule delivery
 
-You need `report.manage`, and the dashboard must be saved (ready-made dashboards cannot be
-scheduled until you copy them).
+You need `report.manage`, and the dashboard must be saved. A ready-made dashboard is copied first:
+open it and choose **⋯ → Copy and schedule**, which saves your copy and opens its schedule dialog.
+The **Scheduled** tab shows these steps under **How to schedule a dashboard**.
 
 1. Open the dashboard, open the **⋯** menu and select **Schedule delivery**.
 2. Select **New schedule** (or the edit button on an existing one).
