@@ -157,12 +157,13 @@ export function datadogMetricQuery(monitorQuery: unknown): string | null {
   return query && /^[a-z]+:[A-Za-z0-9_.]+\{[^}]*\}/i.test(query) ? cleanQuery(query) : null;
 }
 
+// Keyed lower-case: the console says "Average", SNS alarm messages say "AVERAGE".
 const STATISTICS: Readonly<Record<string, string>> = {
-  Average: 'AVG',
-  Sum: 'SUM',
-  Maximum: 'MAX',
-  Minimum: 'MIN',
-  SampleCount: 'COUNT',
+  average: 'AVG',
+  sum: 'SUM',
+  maximum: 'MAX',
+  minimum: 'MIN',
+  samplecount: 'COUNT',
 };
 const CW_NAME = /^[A-Za-z0-9_.\/:#-]{1,255}$/;
 const CW_VALUE = /^[^'"\\\n]{1,255}$/;
@@ -172,7 +173,7 @@ export function cloudwatchAlarmQuery(trigger: unknown): string | null {
   const t = record(trigger);
   const metric = t.MetricName;
   const namespace = t.Namespace;
-  const statistic = STATISTICS[String(t.Statistic ?? 'Average')] ?? 'AVG';
+  const statistic = STATISTICS[String(t.Statistic ?? 'average').toLowerCase()] ?? 'AVG';
   if (typeof metric !== 'string' || typeof namespace !== 'string') return null;
   if (!CW_NAME.test(metric) || !CW_NAME.test(namespace)) return null;
   const dimensions = (Array.isArray(t.Dimensions) ? t.Dimensions : [])

@@ -21,7 +21,15 @@ import { extractVariable } from '@/lib/intelligence/auto-investigation/facts';
 import { renderSummary } from '@/lib/intelligence/auto-investigation/synthesize';
 import { transformGitHubToEvent } from '@/lib/integrations/github';
 import { transformGitLabToEvent } from '@/lib/integrations/gitlab';
-import { GitLabPayloadSchema } from '@/lib/integrations/schemas';
+import {
+  CloudWatchAlarmSchema,
+  GitLabPayloadSchema,
+  validatePayload,
+} from '@/lib/integrations/schemas';
+import {
+  transformCloudWatchToEvent,
+  type CloudWatchAlarmMessage,
+} from '@/lib/integrations/cloudwatch';
 
 // The shape base14 Scout's alert webhook stores (staging, 2026-12-02).
 const scoutAlert = {
@@ -440,6 +448,40 @@ describe('CI alerts', () => {
 });
 
 describe('CloudWatch alarms', () => {
+  it('keeps the dimensions of a real SNS alarm message, so the alarm metric is read back', () => {
+    // As AWS sent it to staging (2026-12-03): upper-case statistic, dimensions as [{ value, name }].
+    const message = {
+      AlarmName: 'opsknight-e2e-checkout-5xx',
+      AlarmDescription: 'Checkout 5xx error rate above 10% (CloudWatch E2E)',
+      AWSAccountId: '779492320799',
+      NewStateValue: 'ALARM',
+      NewStateReason:
+        'Threshold Crossed: 1 datapoint [35.5 (03/12/26 08:34:00)] was greater than the threshold (10.0).',
+      StateChangeTime: '2026-12-03T08:35:10.071+0000',
+      Region: 'US East (Ohio)',
+      Trigger: {
+        MetricName: 'ErrorRate',
+        Namespace: 'OpsKnightE2E',
+        StatisticType: 'Statistic',
+        Statistic: 'AVERAGE',
+        Unit: null,
+        Dimensions: [{ value: 'checkout', name: 'service' }],
+        Period: 60,
+        EvaluationPeriods: 1,
+        ComparisonOperator: 'GreaterThanThreshold',
+        Threshold: 10,
+        TreatMissingData: 'notBreaching',
+      },
+    };
+    const parsed = validatePayload(CloudWatchAlarmSchema, message);
+    expect(parsed.success).toBe(true);
+    const event = transformCloudWatchToEvent(parsed.data as CloudWatchAlarmMessage);
+    expect(alertContext({ payload: event.payload }).query).toEqual({
+      dialect: 'cloudwatch',
+      text: `SELECT AVG("ErrorRate") FROM SCHEMA("OpsKnightE2E", "service") WHERE "service" = 'checkout'`,
+    });
+  });
+
   it('turns the alarm metric into a Metrics Insights query, never a quoted value', () => {
     const fired = alertContext({
       payload: {

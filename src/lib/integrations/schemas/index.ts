@@ -46,6 +46,15 @@ export const CloudWatchAlarmSchema = z.object({
       Namespace: z.string().optional(),
       Statistic: z.string().optional(),
       Threshold: z.number().optional(),
+      // SNS sends dimensions as [{ value, name }]; without them the alarm's metric cannot be read back.
+      Dimensions: z
+        .array(z.object({ name: z.string(), value: z.string() }))
+        .max(30)
+        .optional(),
+      Period: z.number().optional(),
+      EvaluationPeriods: z.number().optional(),
+      ComparisonOperator: z.string().optional(),
+      Unit: z.string().nullable().optional(),
     })
     .nullable()
     .optional(),
