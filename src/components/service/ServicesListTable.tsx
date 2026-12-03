@@ -57,6 +57,8 @@ export type ServiceListItem = {
   /** Optional intelligence badges; absent when there is nothing to show or the viewer may not see them. */
   intelligenceBadges?: ServiceIntelligenceBadgeData;
   maintenanceTitle?: string | null;
+  /** Why the service ranks high under the "Needs attention" sort; set only for that sort. */
+  attentionReasons?: string[];
   team?: { id: string; name: string } | null;
   policy?: { id: string; name: string } | null;
   _count?: { incidents: number };
@@ -131,6 +133,12 @@ function StatusCell({ service }: { service: ServiceListItem }) {
           In maintenance
         </Badge>
       )}
+      {service.attentionReasons?.length ? (
+        <Badge variant="warning" size="xs" title={service.attentionReasons.join('. ')}>
+          Needs attention
+          <span className="sr-only">: {service.attentionReasons.join('. ')}</span>
+        </Badge>
+      ) : null}
     </span>
   );
 }

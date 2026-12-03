@@ -6,19 +6,58 @@ import { AppError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { CAPABILITIES } from '@/lib/authorization';
 import { serviceReadWhere } from '@/lib/authorization-filters';
+import type { AuthorizationActor } from '@/lib/authorization-policy';
 import { assertCapability, getCurrentAuthorizationActor } from '@/lib/rbac';
 import prisma from '@/lib/prisma';
 import { reviewDependency } from '@/lib/intelligence/dependencies/service';
 
 export type DependencyReviewState = { message: string; ok: boolean } | null;
 
-const inputSchema = z
-  .object({
-    serviceId: z.string().trim().min(1).max(64),
-    dependencyId: z.string().trim().min(1).max(64),
-    decision: z.enum(['APPROVE', 'REJECT']),
-  })
+/** Most suggestions one "Approve all" / "Reject all" click may review. */
+const MAX_BATCH_REVIEW = 25;
+
+const id = z.string().trim().min(1).max(64);
+const decision = z.enum(['APPROVE', 'REJECT']);
+
+const inputSchema = z.object({ serviceId: id, dependencyId: id, decision }).strict();
+
+const batchSchema = z
+  .object({ serviceId: id, dependencyIds: z.array(id).min(1).max(MAX_BATCH_REVIEW), decision })
   .strict();
+
+/**
+ * Reviews one suggestion if it still exists, touches the service being viewed and connects two services
+ * the caller may read; the state change and audit are the existing `reviewDependency`.
+ */
+async function reviewOne(
+  actor: AuthorizationActor,
+  userId: string,
+  serviceId: string,
+  dependencyId: string,
+  choice: 'APPROVE' | 'REJECT'
+): Promise<boolean> {
+  const readable = serviceReadWhere(actor);
+  const edge = await prisma.serviceDependency.findFirst({
+    where: {
+      id: dependencyId,
+      status: 'SUGGESTED',
+      OR: [{ upstreamServiceId: serviceId }, { downstreamServiceId: serviceId }],
+      upstream: readable,
+      downstream: readable,
+    },
+    select: { id: true },
+  });
+  if (!edge) return false;
+  return (await reviewDependency(edge.id, choice, { actorId: userId, source: 'UI' })) === 'updated';
+}
+
+function failed(error: unknown): DependencyReviewState {
+  if (error instanceof AppError) return { message: error.userMessage, ok: false };
+  logger.error('[Intelligence] Service dependency review failed', {
+    error: error instanceof Error ? error.message : String(error),
+  });
+  return { message: 'Unable to save. Refresh and try again.', ok: false };
+}
 
 /**
  * Approves or rejects an observed-dependency suggestion from the service page. Requires
@@ -37,32 +76,53 @@ export async function reviewServiceDependencyAction(
       decision: form.get('decision'),
     });
     if (!parsed.success) return { message: 'Choose approve or reject.', ok: false };
-    const { serviceId, dependencyId, decision } = parsed.data;
+    const { serviceId, dependencyId, decision: choice } = parsed.data;
     const actor = await getCurrentAuthorizationActor();
-    const readable = serviceReadWhere(actor);
-    const edge = await prisma.serviceDependency.findFirst({
-      where: {
-        id: dependencyId,
-        status: 'SUGGESTED',
-        OR: [{ upstreamServiceId: serviceId }, { downstreamServiceId: serviceId }],
-        upstream: readable,
-        downstream: readable,
-      },
-      select: { id: true },
-    });
-    if (!edge) return { message: 'That suggestion no longer exists.', ok: false };
-    const result = await reviewDependency(edge.id, decision, { actorId: user.id, source: 'UI' });
+    const updated = await reviewOne(actor, user.id, serviceId, dependencyId, choice);
     revalidatePath(`/services/${serviceId}`);
-    if (result !== 'updated') return { message: 'That suggestion no longer exists.', ok: false };
+    if (!updated) return { message: 'That suggestion no longer exists.', ok: false };
     return {
-      message: decision === 'APPROVE' ? 'Dependency approved.' : 'Suggestion rejected.',
+      message: choice === 'APPROVE' ? 'Dependency approved.' : 'Suggestion rejected.',
       ok: true,
     };
   } catch (error) {
-    if (error instanceof AppError) return { message: error.userMessage, ok: false };
-    logger.error('[Intelligence] Service dependency review failed', {
-      error: error instanceof Error ? error.message : String(error),
+    return failed(error);
+  }
+}
+
+/**
+ * "Approve all" / "Reject all" for the suggestions shown on the service page: the same permission and
+ * per-edge checks as a single review, one edge at a time, at most MAX_BATCH_REVIEW per click.
+ */
+export async function reviewServiceDependenciesAction(
+  _state: DependencyReviewState,
+  form: FormData
+): Promise<DependencyReviewState> {
+  try {
+    const user = await assertCapability(CAPABILITIES.INTELLIGENCE_MANAGE);
+    const parsed = batchSchema.safeParse({
+      serviceId: form.get('serviceId'),
+      dependencyIds: [...new Set(form.getAll('dependencyId'))],
+      decision: form.get('decision'),
     });
-    return { message: 'Unable to save. Refresh and try again.', ok: false };
+    if (!parsed.success) return { message: 'Choose approve or reject.', ok: false };
+    const { serviceId, dependencyIds, decision: choice } = parsed.data;
+    const actor = await getCurrentAuthorizationActor();
+    let done = 0;
+    try {
+      // Sequential on purpose: each approval checks for cycles against the edges approved before it.
+      for (const dependencyId of dependencyIds)
+        if (await reviewOne(actor, user.id, serviceId, dependencyId, choice)) done += 1;
+    } finally {
+      revalidatePath(`/services/${serviceId}`);
+    }
+    const skipped = dependencyIds.length - done;
+    const verb = choice === 'APPROVE' ? 'approved' : 'rejected';
+    return {
+      message: `${done} suggestion${done === 1 ? '' : 's'} ${verb}.${skipped ? ` ${skipped} no longer existed.` : ''}`,
+      ok: done > 0,
+    };
+  } catch (error) {
+    return failed(error);
   }
 }

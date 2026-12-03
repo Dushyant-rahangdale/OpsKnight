@@ -38,3 +38,6 @@ See how business services and technical services depend on each other, with live
 
 Page on fast error-budget spend for an availability objective with
 [SLO burn-rate alerts](../slo-burn-alerts).
+
+Get health briefs, setup and target suggestions and stakeholder drafts with
+[AI assistance on services and business services](./service-ai-assist).

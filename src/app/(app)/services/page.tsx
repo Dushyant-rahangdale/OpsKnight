@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/shadcn/button';
 import { pageHeaderActionClass } from '@/components/patterns/PageHeader';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/shadcn/alert';
 import { activeIncidentStatuses } from '@/lib/incident-status';
+import { serviceAttention } from '@/lib/services/attention';
 import { resolveAccessContext } from '@/lib/access-context';
 import { parsePageParam, calculatePaginationBounds } from '@/lib/pagination-parser';
 import { getServiceListBadges } from '@/lib/intelligence/surfaces/service-list-badges';
@@ -229,7 +230,61 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
     AND: [incidentAccess, { status: { in: activeIncidentStatuses() } }],
   };
 
-  if (!isIncidentCountSort) {
+  // "Needs attention": score every matching service from three grouped reads, then page the ranking.
+  const attentionReasons = new Map<string, string[]>();
+  if (sortBy === 'attention') {
+    // shortcut: ranks at most 2,000 services; past that, rank in SQL.
+    const [candidates, byUrgency, unassigned] = await Promise.all([
+      prisma.service.findMany({
+        where,
+        take: 2_000,
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          escalationPolicyId: true,
+          _count: { select: { integrations: true } },
+        },
+      }),
+      prisma.incident.groupBy({
+        by: ['serviceId', 'urgency'],
+        where: { AND: [activeIncidentCondition, { service: where }] },
+        _count: { serviceId: true },
+      }),
+      prisma.incident.groupBy({
+        by: ['serviceId'],
+        where: { AND: [activeIncidentCondition, { service: where }, { assigneeId: null }] },
+        _count: { serviceId: true },
+      }),
+    ]);
+    const unassignedBy = new Map(unassigned.map(row => [row.serviceId, row._count.serviceId]));
+    const openBy = new Map<string, { HIGH: number; MEDIUM: number; LOW: number }>();
+    for (const row of byUrgency) {
+      const open = openBy.get(row.serviceId) ?? { HIGH: 0, MEDIUM: 0, LOW: 0 };
+      open[row.urgency] = row._count.serviceId;
+      openBy.set(row.serviceId, open);
+    }
+    const ranked = candidates
+      .map((candidate, index) => {
+        const attention = serviceAttention({
+          open: openBy.get(candidate.id) ?? { HIGH: 0, MEDIUM: 0, LOW: 0 },
+          unassignedOpen: unassignedBy.get(candidate.id) ?? 0,
+          hasEscalationPolicy: Boolean(candidate.escalationPolicyId),
+          integrationCount: candidate._count.integrations,
+        });
+        attentionReasons.set(candidate.id, attention.reasons);
+        return { id: candidate.id, score: attention.score, index };
+      })
+      // Highest score first; ties keep name order.
+      .sort((a, b) => b.score - a.score || a.index - b.index)
+      .slice(pagination.skip, pagination.skip + pagination.take)
+      .map(row => row.id);
+    const rows = new Map(
+      (await prisma.service.findMany({ where: { id: { in: ranked } }, select: serviceSelect })).map(
+        row => [row.id, row]
+      )
+    );
+    services = ranked.map(id => rows.get(id)).filter((s): s is ServiceItem => Boolean(s));
+  } else if (!isIncidentCountSort) {
     services = await prisma.service.findMany({
       where,
       skip: pagination.skip,
@@ -405,6 +460,7 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
       metricDataState,
       intelligenceBadges: intelligenceBadges[service.id],
       maintenanceTitle: inMaintenance.get(service.id)?.title ?? null,
+      attentionReasons: attentionReasons.get(service.id),
     };
   });
 

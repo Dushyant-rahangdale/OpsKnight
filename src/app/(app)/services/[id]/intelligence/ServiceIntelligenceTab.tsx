@@ -15,8 +15,10 @@ import {
   getServiceRecurringProblems,
   getServiceSloAlerts,
   getServiceSloBurn,
+  type ServiceDependencyNeighbourhood,
   type ServiceIntelligenceAccess,
 } from '@/lib/intelligence/surfaces/service-intelligence';
+import { explainDependencyEvidence } from '@/lib/intelligence/helpers/dependency-explain';
 import {
   OverviewSection,
   SectionError,
@@ -65,6 +67,32 @@ function section<T>(
   );
 }
 
+/** One evidence sentence per suggested edge; the edges were already limited to services the viewer may read. */
+async function withEvidenceExplanations(data: ServiceDependencyNeighbourhood) {
+  const ids = data.edges.filter(edge => edge.status === 'SUGGESTED').map(edge => edge.id);
+  const rows = ids.length
+    ? await prisma.serviceDependency.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, evidence: true },
+      })
+    : [];
+  const evidence = new Map(rows.map(row => [row.id, row.evidence]));
+  const names = new Map(data.neighbours.map(node => [node.id, node.name]));
+  const explanations = new Map<string, string>();
+  for (const edge of data.edges) {
+    if (!evidence.has(edge.id)) continue;
+    const neighbour = names.get(edge.neighbourId) ?? 'the other service';
+    const text = explainDependencyEvidence(
+      evidence.get(edge.id),
+      edge.direction === 'UPSTREAM'
+        ? { upstream: neighbour, downstream: data.focus.name }
+        : { upstream: data.focus.name, downstream: neighbour }
+    );
+    if (text) explanations.set(edge.id, text);
+  }
+  return { data, explanations };
+}
+
 function modeMeaning(mode: IntelligenceModeValue): string {
   switch (mode) {
     case 'OFF':
@@ -101,7 +129,9 @@ export default async function ServiceIntelligenceTab({
     insights,
     aiStatus,
   ] = await Promise.all([
-    loadSection('dependencies', () => getServiceDependencyNeighbourhood(access)),
+    loadSection('dependencies', async () =>
+      withEvidenceExplanations(await getServiceDependencyNeighbourhood(access))
+    ),
     loadSection('SLO burn', () => getServiceSloBurn(access, now)),
     loadSection('SLO alerts', () => getServiceSloAlerts(access, now)),
     loadSection('alert quality', () => getServiceAlertQuality(access, now)),
@@ -148,8 +178,8 @@ export default async function ServiceIntelligenceTab({
       // Alert state is an enhancement: if it fails to load the burn panel still renders.
       SloBurnPanel({ burn: data, alerts: sloAlerts.ok ? sloAlerts.data : [] })
     ),
-    section('dependencies', 'Dependencies', dependencies, data =>
-      DependenciesPanel({ data, canManage })
+    section('dependencies', 'Dependencies', dependencies, ({ data, explanations }) =>
+      DependenciesPanel({ data, canManage, explanations })
     ),
     section('alert-quality', 'Alert quality', quality, data =>
       AlertQualityPanel({

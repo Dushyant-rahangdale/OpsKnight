@@ -44,6 +44,8 @@ export type ServiceOverviewProps = {
   insight?: ReactNode;
   /** "Ask <assistant>" beside the brief, when the assistant is on for this viewer. */
   insightAction?: ReactNode;
+  /** "Suggest a setup from similar services", shown under an unfinished checklist. */
+  setupSuggest?: ReactNode;
 };
 
 /** The service at a glance: what is broken, who gets paged, and what is left to set up. */
@@ -59,6 +61,7 @@ export function ServiceOverview({
   about,
   insight,
   insightAction,
+  setupSuggest,
 }: ServiceOverviewProps) {
   const doneCount = setup.filter(step => step.done).length;
   const setupComplete = doneCount === setup.length;
@@ -242,6 +245,9 @@ export function ServiceOverview({
               </li>
             ))}
           </ul>
+          {setupSuggest && !setupComplete && (
+            <div className="border-t border-border px-4 py-4 md:px-6">{setupSuggest}</div>
+          )}
         </SettingsSection>
 
         {about.length > 0 && (

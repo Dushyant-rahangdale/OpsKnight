@@ -7,7 +7,11 @@ import DeltaBadge from '@/components/analytics/DeltaBadge';
 import { describeDelta } from '@/components/analytics/format';
 import { EmptyState, RelativeTime, SeverityBadge, StatusBadge } from '@/components/patterns';
 import type { BsStatus, BusinessServiceStats } from '@/lib/business-services/contract';
-import type { ErrorBudget } from '@/lib/business-services/slo';
+import {
+  budgetForecastText,
+  forecastBudgetExhaustion,
+  type ErrorBudget,
+} from '@/lib/business-services/slo';
 import { cn } from '@/lib/utils';
 import DependencyMiniGraph from './DependencyMiniGraph';
 import HealthBadge, { BS_STATUS_META, CRITICALITY_LABEL } from './HealthBadge';
@@ -121,6 +125,7 @@ export function OverviewKpis({
 }) {
   const vs = (delta: ReturnType<typeof describeDelta>) =>
     previous ? <DeltaBadge delta={delta} compact /> : null;
+  const forecast = slo ? budgetForecastText(forecastBudgetExhaustion(slo)) : null;
   return (
     <ul className={KPI_GRID} aria-label="Key metrics">
       {slo && (
@@ -136,6 +141,7 @@ export function OverviewKpis({
             }
           />
           <BudgetGauge budget={slo} />
+          {forecast && <p className="mt-1.5 text-xs text-muted-foreground">{forecast}</p>}
         </li>
       )}
       <li className={KPI_CARD}>

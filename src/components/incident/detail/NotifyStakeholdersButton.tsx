@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useTransition } from 'react';
-import { Megaphone } from 'lucide-react';
+import { Megaphone, Sparkles } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -26,6 +26,10 @@ import {
   notifyStakeholdersAction,
   previewStakeholderRecipientsAction,
 } from '@/app/(app)/incidents/[id]/stakeholder-actions';
+import {
+  stakeholderDraftAction,
+  stakeholderDraftAvailableAction,
+} from '@/app/(app)/incidents/[id]/stakeholder-draft-actions';
 
 const PHASES = [
   {
@@ -94,6 +98,10 @@ export default function NotifyStakeholdersButton({
   const [proposed, setProposed] = useState<Phase | null>(null);
   const [recipients, setRecipients] = useState<number | null>(null);
   const [pending, startTransition] = useTransition();
+  // "Draft with AI": shown only when the small helpers are on; the draft only fills the box.
+  const [aiAvailable, setAiAvailable] = useState(false);
+  const [drafting, setDrafting] = useState(false);
+  const [aiNote, setAiNote] = useState<string | null>(null);
   const ids = businessServices.map(service => service.id).join(',');
 
   useEffect(() => {
@@ -102,6 +110,11 @@ export default function NotifyStakeholdersButton({
     previewStakeholderRecipientsAction(incidentId, ids ? ids.split(',') : [])
       .then(result => {
         if (!cancelled && result.ok) setRecipients(result.recipientCount);
+      })
+      .catch(() => undefined);
+    stakeholderDraftAvailableAction()
+      .then(available => {
+        if (!cancelled) setAiAvailable(available);
       })
       .catch(() => undefined);
     return () => {
@@ -117,10 +130,27 @@ export default function NotifyStakeholdersButton({
       setError(null);
       setProposed(null);
       setRecipients(null);
+      setAiNote(null);
     }
     setOpen(next);
   };
   const edited = message.trim() !== templateFor(phase, names).trim();
+
+  const draftWithAi = () => {
+    setDrafting(true);
+    setAiNote(null);
+    stakeholderDraftAction(incidentId, phase, message)
+      .catch(() => null)
+      .then(draft => {
+        if (draft) setMessage(draft);
+        setAiNote(
+          draft
+            ? 'Drafted by AI from the template and this incident’s business impact. Check it before sending.'
+            : 'No AI draft is available right now. The message is unchanged.'
+        );
+      })
+      .finally(() => setDrafting(false));
+  };
 
   const send = () =>
     startTransition(async () => {
@@ -228,17 +258,38 @@ export default function NotifyStakeholdersButton({
             </div>
           )}
           <div className="space-y-1.5">
-            <Label htmlFor="stakeholder-message">Message</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="stakeholder-message">Message</Label>
+              {aiAvailable && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 gap-1.5 text-xs"
+                  disabled={drafting || pending}
+                  onClick={draftWithAi}
+                >
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden />
+                  {drafting ? 'Drafting…' : 'Draft with AI'}
+                </Button>
+              )}
+            </div>
             <Textarea
               id="stakeholder-message"
               value={message}
               maxLength={2000}
               rows={4}
+              readOnly={drafting}
               onChange={event => {
                 setMessage(event.target.value);
                 setError(null);
               }}
             />
+            {aiNote && (
+              <p className="text-xs text-muted-foreground" aria-live="polite">
+                {aiNote}
+              </p>
+            )}
           </div>
           {error && (
             <p role="alert" className="text-sm text-destructive">

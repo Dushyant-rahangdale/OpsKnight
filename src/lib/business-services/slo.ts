@@ -94,3 +94,30 @@ export function computeErrorBudget(input: {
           : 'OK',
   };
 }
+
+/**
+ * Days until the error budget is used up if downtime keeps coming at the window's average rate.
+ * Null when nothing is burning, the budget is already spent, or it would last past the window
+ * (in a rolling window older downtime drops out, so a longer forecast says nothing useful).
+ */
+export function forecastBudgetExhaustion(input: {
+  allowedMinutes: number;
+  consumedMinutes: number;
+  windowDays: number;
+}): number | null {
+  const remaining = input.allowedMinutes - input.consumedMinutes;
+  const perDay = input.consumedMinutes / input.windowDays;
+  if (!(perDay > 0) || !(remaining > 0)) return null;
+  const days = remaining / perDay;
+  return days < input.windowDays ? days : null;
+}
+
+/** "At the current rate the error budget runs out in about N days", or null without a forecast. */
+export function budgetForecastText(days: number | null): string | null {
+  if (days === null) return null;
+  const when =
+    days < 1
+      ? 'less than a day'
+      : `about ${Math.round(days)} day${Math.round(days) === 1 ? '' : 's'}`;
+  return `At the current rate the error budget runs out in ${when}.`;
+}

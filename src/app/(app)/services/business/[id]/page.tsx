@@ -4,7 +4,7 @@ import AutoRefresh from '@/components/business-service/AutoRefresh';
 import WhyStatusCard, { type WhyReason } from '@/components/business-service/WhyStatusCard';
 import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
 import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
-import { businessServiceNarrativeAction } from './helper-actions';
+import { businessServiceModellingAction, businessServiceNarrativeAction } from './helper-actions';
 import DependencyHealthSummary from '@/components/business-service/DependencyHealthSummary';
 import ActivityPanel from '@/components/business-service/ActivityPanel';
 import ChangesSection from '@/components/business-service/ChangesPanel';
@@ -628,7 +628,12 @@ export default async function BusinessServiceOverviewPage({
   const whyReasons: WhyReason[] = own
     ? [
         ...(own.unknownReason === 'NO_MEMBERS'
-          ? [{ text: 'No member services yet, so health is unknown. Add services to monitor it.' }]
+          ? [
+              {
+                text: 'No member services yet, so health is unknown. Add services to monitor it.',
+                ...(canManage ? { href: `/services/business/${item.id}?tab=members` } : {}),
+              },
+            ]
           : []),
         ...own.reasons.map(reason => {
           const incidentId =
@@ -915,6 +920,16 @@ export default async function BusinessServiceOverviewPage({
                       ) : undefined
                     }
                   />
+                  {canManage &&
+                    memberIds.length > 0 &&
+                    (await opsHelpersOn().catch(() => false)) && (
+                      <div className="mt-4">
+                        <OnDemandExplain
+                          label="Suggest members"
+                          load={businessServiceModellingAction.bind(null, item.id)}
+                        />
+                      </div>
+                    )}
                 </div>
               ) : null,
           },

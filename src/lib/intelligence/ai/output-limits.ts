@@ -34,6 +34,14 @@ export const AI_OUTPUT_TOKENS = {
   'service.health-brief': 220,
   // A business service's "why this status" paragraph for stakeholders.
   'business-service.status-narrative': 200,
+  // A few sentences on which history-based targets to adopt first.
+  'service.tuning': 220,
+  // A few sentences on which services to add to a business service, and why.
+  'business-service.modelling': 220,
+  // A stakeholder update draft: two to four sentences, put in the editable message box.
+  'business-service.stakeholder-draft': 250,
+  // "What drove this period" on the business impact report: one short paragraph.
+  'business-service.period-review': 260,
 } as const;
 
 export type AiFeature = keyof typeof AI_OUTPUT_TOKENS;

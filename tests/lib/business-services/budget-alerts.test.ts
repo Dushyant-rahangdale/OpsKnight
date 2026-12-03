@@ -87,7 +87,9 @@ describe('budgetAlertDecision', () => {
     const slo = { target: 99.9, windowDays: 30 };
     expect(
       budgetAlertText('Checkout', 'AT_RISK', budget('AT_RISK', 12.4) as never, slo).message
-    ).toBe('12% of the 30-day error budget for the 99.9% SLO is left.');
+    ).toBe(
+      '12% of the 30-day error budget for the 99.9% SLO is left. At the current rate the error budget runs out in about 2 days.'
+    );
     expect(
       budgetAlertText('Checkout', 'BREACHED', budget('BREACHED', -5) as never, slo).title
     ).toBe('Checkout: error budget exhausted');

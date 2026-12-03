@@ -75,7 +75,11 @@ import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
 import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
 import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
 import AskSquireAbout from '@/components/incident/intelligence/AskSquireAbout';
-import { serviceHealthBriefAction } from './helper-actions';
+import {
+  serviceHealthBriefAction,
+  serviceSetupSuggestionsAction,
+  serviceTuningAction,
+} from './helper-actions';
 import {
   HeroFigure,
   HeroFigureSkeleton,
@@ -887,6 +891,14 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
             />
           ) : undefined
         }
+        setupSuggest={
+          aiHelpersOn && canManageService ? (
+            <OnDemandExplain
+              label="Suggest a setup from similar services"
+              load={serviceSetupSuggestionsAction.bind(null, id)}
+            />
+          ) : undefined
+        }
         insightAction={
           aiHelpersOn && aiStatus?.squireEnabled ? (
             <AskSquireAbout
@@ -1370,6 +1382,14 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
     </>
   );
 
+  const tuningSuggest =
+    showsSection('response', 'lifecycle') && (await opsHelpersOn().catch(() => false)) ? (
+      <OnDemandExplain
+        label="Suggest targets from history"
+        load={serviceTuningAction.bind(null, id)}
+      />
+    ) : undefined;
+
   const renderSettingsSection = (section: ServiceSettingsSection) => {
     switch (section) {
       case 'general':
@@ -1441,6 +1461,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
               serviceId={id}
               ackTimeoutMinutes={service.ackTimeoutMinutes}
               canManage={canManageService}
+              suggest={tuningSuggest}
             />
             <ServiceIncidentHygieneSettings
               key={`hygiene-${id}`}
@@ -1464,6 +1485,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                 responseSupportHoursPolicy={responseSupportHoursPolicy}
                 canManage={canManageService}
                 canManageSla={hasCapability(actor.role, CAPABILITIES.ADMIN_MANAGE)}
+                suggest={tuningSuggest}
               />
             ) : (
               managersOnly(
