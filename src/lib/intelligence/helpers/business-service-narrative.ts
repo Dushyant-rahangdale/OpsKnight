@@ -14,7 +14,7 @@ import { opsHelpersOn, phraseOnDemand, type OnDemandDetail } from './on-demand';
 /** Bump when the instruction or the facts change, so cached narratives are not reused. */
 export const BS_STATUS_NARRATIVE_PROMPT = {
   id: 'business-service.status-narrative',
-  version: 1,
+  version: 2,
 } as const;
 
 const INSTRUCTION =
@@ -47,24 +47,34 @@ export function businessServiceNarrativeFacts(input: BusinessServiceNarrativeInp
   const { health, now } = input;
   const label = BS_STATUS_META[health.status].label.toLowerCase();
   const parts = [
-    `${input.name} is ${label}${health.since ? ` and has been for ${ago(health.since, now)}` : ''}.`,
+    `${input.name}'s status is ${label}${health.since ? `, for ${ago(health.since, now)}` : ''}.`,
   ];
   if (health.memberCount)
     parts.push(
-      `${health.impactedMemberCount} of its ${health.memberCount} technical services are affected.`
+      `${health.impactedMemberCount} of its ${health.memberCount} technical services ${health.impactedMemberCount === 1 ? 'is' : 'are'} affected.`
     );
-  for (const reason of health.reasons.slice(0, 6)) {
-    let sentence = describeReason(reason, {
+  // One line per distinct reason: fifteen incidents on one service read as one sentence with a count.
+  const lines = new Map<string, { count: number; started?: Date }>();
+  for (const reason of health.reasons) {
+    const sentence = describeReason(reason, {
       services: input.services,
       businessServices: input.businessServices,
     });
-    if (reason.kind === 'DIRECT' || reason.kind === 'DEPENDENCY') {
-      const started = input.openSince.get(reason.serviceId);
-      if (started) sentence = `${sentence.replace(/\.$/, '')}, open for ${ago(started, now)}.`;
-    }
-    parts.push(sentence);
+    const line = lines.get(sentence) ?? { count: 0 };
+    line.count += 1;
+    if (reason.kind === 'DIRECT' || reason.kind === 'DEPENDENCY')
+      line.started ??= input.openSince.get(reason.serviceId);
+    lines.set(sentence, line);
   }
-  if (health.reasons.length > 6) parts.push(`${health.reasons.length - 6} more reasons apply.`);
+  const distinct = [...lines];
+  for (const [sentence, { count, started }] of distinct.slice(0, 6)) {
+    const extra = [
+      count > 1 ? `${count} in total` : null,
+      started ? `the oldest open for ${ago(started, now)}` : null,
+    ].filter(Boolean);
+    parts.push(extra.length ? `${sentence.replace(/\.$/, '')} (${extra.join(', ')}).` : sentence);
+  }
+  if (distinct.length > 6) parts.push(`${distinct.length - 6} more reasons apply.`);
   return parts.join(' ');
 }
 

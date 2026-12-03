@@ -150,12 +150,39 @@ describe('business service status narrative facts', () => {
       openSince: new Map([['s1', new Date('2026-12-03T11:15:00Z')]]),
       now,
     });
-    expect(facts).toMatch(/^Online store is .+ and has been for 2 hours\./);
+    expect(facts).toMatch(/^Online store's status is partial outage, for 2 hours\./);
     expect(facts).toContain('2 of its 5 technical services are affected.');
+    expect(facts).toContain('(the oldest open for 45 minutes).');
     expect(facts).toContain('Checkout has an open');
-    expect(facts).toContain('open for 45 minutes.');
     expect(facts).toContain('Checkout depends on a service, which has an open incident.');
     expect(facts).not.toContain('hidden');
+  });
+
+  it('merges repeated reasons into one line with a count', () => {
+    const direct = (incidentId: string) => ({
+      kind: 'DIRECT' as const,
+      status: 'MAJOR_OUTAGE' as const,
+      incidentId,
+      serviceId: 's1',
+      urgency: 'HIGH' as const,
+    });
+    const facts = businessServiceNarrativeFacts({
+      name: 'Store',
+      health: {
+        status: 'MAJOR_OUTAGE',
+        since: null,
+        impactedMemberCount: 1,
+        memberCount: 1,
+        reasons: [direct('a'), direct('b'), direct('c')],
+      },
+      services: new Map([['s1', 'Checkout']]),
+      businessServices: new Map(),
+      openSince: new Map([['s1', new Date('2026-12-01T12:00:00Z')]]),
+      now,
+    });
+    expect(facts).toContain('1 of its 1 technical services is affected.');
+    expect(facts.match(/Checkout has an open/g)).toHaveLength(1);
+    expect(facts).toContain('(3 in total, the oldest open for 2 days).');
   });
 
   it('caps the reasons it lists', () => {
@@ -167,9 +194,11 @@ describe('business service status narrative facts', () => {
         impactedMemberCount: 0,
         memberCount: 0,
         reasons: Array.from({ length: 8 }, (_, i) => ({
-          kind: 'MAINTENANCE' as const,
-          status: 'MAINTENANCE' as const,
-          maintenanceWindowId: `m${i}`,
+          kind: 'CUSTOMER_REPORTS' as const,
+          status: 'DEGRADED' as const,
+          reportCount: i + 1,
+          threshold: 1,
+          windowMinutes: 15,
         })),
       },
       services: new Map(),
@@ -177,7 +206,7 @@ describe('business service status narrative facts', () => {
       openSince: new Map(),
       now,
     });
-    expect(facts.match(/Scheduled maintenance/g)).toHaveLength(6);
+    expect(facts.match(/Customers reported/g)).toHaveLength(6);
     expect(facts).toContain('2 more reasons apply.');
   });
 });
