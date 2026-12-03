@@ -19,6 +19,8 @@ export interface AlertRun {
   host: string;
   repository: string;
   runId: string;
+  /** The commit the run built, when the alert carries it. */
+  sha?: string;
 }
 
 export interface AlertContext {
@@ -68,6 +70,12 @@ const hostOf = (url: unknown) => {
   }
 };
 
+/** A catch-all label value ("all", "*", "default") names no service; same set as facts.ts PLACEHOLDER. */
+const CATCH_ALL = /^(?:all|any|\*|\.\*|none|null|n\/a|na|unknown|default|undefined|global|-)$/i;
+
+const shaOf = (value: unknown) =>
+  typeof value === 'string' && /^[0-9a-f]{7,40}$/i.test(value) ? { sha: value } : {};
+
 /** GitHub `workflow_run` and GitLab `pipeline` webhooks name the repository and the run that failed. */
 export function alertRun(details: Record<string, unknown>): AlertRun | null {
   const workflow = record(details.workflow_run);
@@ -76,7 +84,7 @@ export function alertRun(details: Record<string, unknown>): AlertRun | null {
     const runId = String(workflow.id);
     const host = hostOf(repo.html_url ?? workflow.html_url) ?? 'github.com';
     return /^\d{1,20}$/.test(runId) && isRepository(repo.full_name)
-      ? { provider: 'github', host, repository: repo.full_name, runId }
+      ? { provider: 'github', host, repository: repo.full_name, runId, ...shaOf(workflow.head_sha) }
       : null;
   }
   const project = record(details.project);
@@ -85,7 +93,13 @@ export function alertRun(details: Record<string, unknown>): AlertRun | null {
     const runId = String(pipeline.id ?? '');
     const host = hostOf(project.web_url);
     return host && /^\d{1,20}$/.test(runId) && isRepository(project.path_with_namespace)
-      ? { provider: 'gitlab', host, repository: project.path_with_namespace, runId }
+      ? {
+          provider: 'gitlab',
+          host,
+          repository: project.path_with_namespace,
+          runId,
+          ...shaOf(pipeline.sha),
+        }
       : null;
   }
   return null;
@@ -251,6 +265,8 @@ export function alertContext(alert: { labels?: unknown; payload?: unknown } | nu
   const namespace = namespaceValue && isNamespace(namespaceValue) ? namespaceValue : null;
 
   const run = alertRun(details);
+  const serviceLabel = first(alertLabels.service, alertLabels.service_name);
+  const catchAllService = serviceLabel && CATCH_ALL.test(serviceLabel) ? serviceLabel : null;
   const lines = [
     first(payload.summary, details.title, details.ruleName, monitor.name) &&
       `Alert: ${first(payload.summary, details.title, details.ruleName, monitor.name)}`,
@@ -263,6 +279,9 @@ export function alertContext(alert: { labels?: unknown; payload?: unknown } | nu
       `Owner team label: ${first(alertLabels.owner_team, alertLabels.team)}`,
     namespace && `Namespace: ${namespace}`,
     run && `Repository: ${run.repository}, run ${run.runId}`,
+    // A rule over every service (service=all) names none: the incident's service is only where it was routed.
+    catchAllService &&
+      `Scope: this alert covers every service (service=${catchAllService}); the incident's service is the integration's default, not necessarily the failing service.`,
   ].filter((line): line is string => Boolean(line));
   return { lines, query, startsAt, namespace, run };
 }

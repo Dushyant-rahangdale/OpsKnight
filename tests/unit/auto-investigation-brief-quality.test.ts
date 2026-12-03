@@ -70,6 +70,19 @@ describe('what fired', () => {
     );
   });
 
+  it('says when an alert covers every service, so its routed service is not taken as the failing one', () => {
+    // Staging: a Scout "5xx above 10%" rule over every service (service=all) was tied to FIX log errors.
+    const lines = (service: string) =>
+      alertContext({
+        payload: {
+          summary: 'Service failure: 5xx error rate above 10% (prod)',
+          custom_details: { labels: { service } },
+        },
+      }).lines.join('\n');
+    expect(lines('all')).toContain('this alert covers every service (service=all)');
+    expect(lines('checkout')).not.toContain('covers every service');
+  });
+
   it('reads the PromQL rule and namespace from an Alertmanager alert', () => {
     const fired = alertContext({
       payload: {
@@ -260,6 +273,19 @@ describe('CI alerts', () => {
       repository: 'opsknight-labs/OpsKnight',
       runId: '46911361712',
     });
+    // The commit the run built, so its diff can be read.
+    expect(
+      alertRun({
+        repository: { full_name: 'acme/app', html_url: 'https://github.com/acme/app' },
+        workflow_run: { id: 1, head_sha: '847891daa5cb0000000000000000000000000000' },
+      })
+    ).toMatchObject({ sha: '847891daa5cb0000000000000000000000000000' });
+    expect(
+      alertRun({
+        repository: { full_name: 'acme/app' },
+        workflow_run: { id: 1, head_sha: 'not a sha; rm -rf' },
+      })
+    ).not.toHaveProperty('sha');
     expect(
       alertRun({
         object_kind: 'pipeline',

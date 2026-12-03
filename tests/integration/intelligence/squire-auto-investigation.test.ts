@@ -497,7 +497,7 @@ describe('squire auto-investigation', () => {
     expect(JSON.stringify(pack)).not.toContain('Another team deploy');
   });
 
-  it('a CI alert whose run the token may not read says so, with the status', async () => {
+  it('a CI alert reads its own commit and CI only, and says when the token may not read the run', async () => {
     const { audit, service } = await setup();
     const incident = await createTestIncident('Workflow failed: Tests', service.id, {
       teamId: (await db.service.findUniqueOrThrow({ where: { id: service.id } })).teamId,
@@ -513,7 +513,12 @@ describe('squire auto-investigation', () => {
           summary: 'Workflow failed: Tests',
           custom_details: {
             repository: { full_name: 'acme/checkout', html_url: 'https://github.com/acme/checkout' },
-            workflow_run: { id: 7, name: 'Tests', conclusion: 'failure' },
+            workflow_run: {
+              id: 7,
+              name: 'Tests',
+              conclusion: 'failure',
+              head_sha: '847891daa5cb1111111111111111111111111111',
+            },
           },
         },
       },
@@ -527,6 +532,35 @@ describe('squire auto-investigation', () => {
         enabled: true,
       },
     });
+    await db.observabilityConnection.create({
+      data: {
+        name: 'GitHub',
+        kind: 'GITHUB',
+        baseUrl: 'https://api.github.com',
+        org: 'acme',
+        enabled: true,
+      },
+    });
+    const diffs: string[] = [];
+    const fakeGitHub: ConnectorAdapter = {
+      async test() {},
+      async diff(_context, ref) {
+        diffs.push(ref.url);
+        return {
+          kind: 'diff',
+          provider: 'github',
+          ref: ref.id.slice(0, 12),
+          title: 'Retry payments',
+          url: ref.url,
+          filesChanged: 1,
+          additions: 3,
+          deletions: 1,
+          files: [{ path: 'src/payments/client.ts', status: 'modified', additions: 3, deletions: 1 }],
+          patch: '',
+          truncated: false,
+        };
+      },
+    };
     const fakeActions: ConnectorAdapter = {
       async test() {},
       async pipelines() {
@@ -537,8 +571,13 @@ describe('squire auto-investigation', () => {
     await policy(audit, 'ON', [rule('all', {}, { depth: 'EVIDENCE' })]);
     await runAutoInvestigationWith(incident.id, {
       ...deps,
-      adapters: { DATADOG: fakeDatadog, GITHUB_ACTIONS: fakeActions },
+      adapters: { DATADOG: fakeDatadog, GITHUB: fakeGitHub, GITHUB_ACTIONS: fakeActions },
     });
+    // The commit the alert names is read, and the service's telemetry (Datadog here) is not: it is a CI failure.
+    expect(diffs).toEqual([
+      'https://github.com/acme/checkout/commit/847891daa5cb1111111111111111111111111111',
+    ]);
+    expect(reads).toEqual([]);
     const pack = (
       await db.squireProactiveNote.findUniqueOrThrow({
         where: { incidentId_kind: { incidentId: incident.id, kind: 'EVIDENCE' } },
