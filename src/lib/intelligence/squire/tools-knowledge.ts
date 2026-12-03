@@ -44,7 +44,7 @@ export function buildKnowledgeTools(
     {
       name: 'search_knowledge',
       description:
-        'Search what the organisation already learned: postmortems, resolution notes, incident notes, runbook steps, confirmed facts about services and its own documentation. Returns at most 8 short passages, each with the record it came from (for a document, its path and link), so you can cite it. Use it before guessing a fix.',
+        'Search what the organisation already learned: postmortems, resolution notes, incident notes, runbook steps, confirmed facts about services and its own documentation. Returns at most 8 short passages, each with the record it came from (for a document, its path and link), so you can cite it. A passage with `recurring: true` stands for several identical notes: a recurring problem. Use it before guessing a fix.',
       kind: 'READ',
       dataClass: options.personal ? 'PERSONAL' : 'INTERNAL',
       inputSchema: {
