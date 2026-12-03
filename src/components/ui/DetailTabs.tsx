@@ -290,7 +290,7 @@ function ScrollableTabList({
                   'data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:ring-0',
                   'data-[look=idle]:text-ink-600 data-[look=idle]:data-[state=active]:text-ink-600',
                   'data-[look=active]:text-foreground data-[look=active]:after:bg-primary',
-                  'focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset focus-visible:ring-offset-0',
+                  'focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:ring-offset-0',
                   layout === 'grid' && 'flex-1'
                 )}
               >
