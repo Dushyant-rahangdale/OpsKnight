@@ -15,6 +15,7 @@ export type GitHubEvent = {
     id: number;
     name: string;
     head_branch?: string;
+    head_sha?: string;
     status: 'queued' | 'in_progress' | 'completed' | 'requested';
     conclusion?:
       | 'success'
@@ -109,6 +110,16 @@ export function transformGitHubToEvent(payload: GitHubEvent): {
       workflow.status === 'in_progress' ||
       workflow.status === 'requested';
 
+    // The commit and branch let the incident's investigation read the change that failed.
+    const run = {
+      id: workflow.id,
+      name: workflow.name,
+      status: workflow.status,
+      conclusion: workflow.conclusion,
+      html_url: workflow.html_url,
+      head_branch: workflow.head_branch,
+      head_sha: workflow.head_sha,
+    };
     const repoName = payload.repository?.full_name || 'unknown';
     const branchPart = workflow.head_branch ? `-${workflow.head_branch}` : '';
     const workflowDedupKey = `github-${repoName}-${workflow.name || workflow.id}${branchPart}`
@@ -126,13 +137,7 @@ export function transformGitHubToEvent(payload: GitHubEvent): {
           custom_details: {
             action: payload.action,
             repository: payload.repository,
-            workflow_run: {
-              id: workflow.id,
-              name: workflow.name,
-              status: workflow.status,
-              conclusion: workflow.conclusion,
-              html_url: workflow.html_url,
-            },
+            workflow_run: run,
           },
         },
       };
@@ -149,13 +154,7 @@ export function transformGitHubToEvent(payload: GitHubEvent): {
           custom_details: {
             action: payload.action,
             repository: payload.repository,
-            workflow_run: {
-              id: workflow.id,
-              name: workflow.name,
-              status: workflow.status,
-              conclusion: workflow.conclusion,
-              html_url: workflow.html_url,
-            },
+            workflow_run: run,
           },
         },
       };
@@ -172,13 +171,7 @@ export function transformGitHubToEvent(payload: GitHubEvent): {
           custom_details: {
             action: payload.action,
             repository: payload.repository,
-            workflow_run: {
-              id: workflow.id,
-              name: workflow.name,
-              status: workflow.status,
-              conclusion: workflow.conclusion,
-              html_url: workflow.html_url,
-            },
+            workflow_run: run,
           },
         },
       };
@@ -195,13 +188,7 @@ export function transformGitHubToEvent(payload: GitHubEvent): {
         custom_details: {
           action: payload.action,
           repository: payload.repository,
-          workflow_run: {
-            id: workflow.id,
-            name: workflow.name,
-            status: workflow.status,
-            conclusion: workflow.conclusion,
-            html_url: workflow.html_url,
-          },
+          workflow_run: run,
         },
       },
     };

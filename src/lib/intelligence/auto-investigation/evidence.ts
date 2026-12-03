@@ -1113,6 +1113,13 @@ const repositoryAllowed = (org: string | null | undefined, repository: string) =
     .some(entry => entry && repository.toLowerCase().startsWith(`${entry}/`));
 
 const SHA = /^[0-9a-f]{7,40}$/i;
+const CODE_KINDS: ReadonlySet<string> = new Set([
+  'GITHUB',
+  'GITLAB',
+  'AZURE_DEVOPS',
+  'GITHUB_ACTIONS',
+  'GITLAB_CI',
+]);
 /** A Kubernetes namespace name (RFC 1123 label). */
 const isNamespace = (value: string) =>
   value.length <= 63 &&
@@ -1379,8 +1386,23 @@ export async function collectEvidence(
     });
   const { changes, code: windowCode } = await windowChanges(request, current);
   // No rollout named a namespace: the one the alert names is the next best.
+  // A CI alert names the commit its run built: read that diff even when no deploy recorded it.
+  const runRef = fired.run?.sha
+    ? parseChangeUrl(
+        `https://${fired.run.host}/${fired.run.repository}/${fired.run.provider === 'gitlab' ? '-/' : ''}commit/${fired.run.sha}`
+      )
+    : null;
   const code: CodeContext = {
     ...windowCode,
+    ...(runRef
+      ? {
+          refs: [runRef, ...windowCode.refs.filter(ref => ref.url !== runRef.url)].slice(0, 3),
+          repositories: [
+            { provider: runRef.provider, host: runRef.host, repository: runRef.repository },
+            ...windowCode.repositories.filter(repo => repo.repository !== runRef.repository),
+          ].slice(0, 3),
+        }
+      : {}),
     namespaces:
       windowCode.namespaces.length || !fired.namespace ? windowCode.namespaces : [fired.namespace],
     alertRun: fired.run,
@@ -1440,6 +1462,8 @@ export async function collectEvidence(
       });
       continue;
     }
+    // A CI failure is about code, not the service's telemetry: metrics, logs and cluster reads are noise there.
+    if (fired.run && !CODE_KINDS.has(lane.connection.kind)) continue;
     // The MCP bridge is chat-first: background reads only with a service token on the connection.
     // MCP is read only through a binding's own recipes: nothing to report for an inferred one.
     if (lane.connection.kind === 'MCP' && binding.id === null) continue;

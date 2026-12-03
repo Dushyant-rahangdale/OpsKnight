@@ -7,6 +7,7 @@
  * incoming webhooks and response_url replacements.
  */
 import { escapeSlack } from '@/lib/chatops/squire/render';
+import { readableDescription } from '@/lib/payload-reader';
 import { moreActionsOverflow, SLACK_REOPEN_ACTION_ID } from '@/lib/chatops/slack-action-map';
 
 /** Marks a message as an OpsKnight incident card, so a button click can safely replace it. */
@@ -351,7 +352,7 @@ export function buildIncidentCard(
     { type: 'context', elements: [{ type: 'mrkdwn', text: truncate(context, 2900) }] },
   ];
 
-  const description = incident.description?.trim();
+  const description = readableDescription(incident.description);
   if (description) {
     blocks.push({
       type: 'section',

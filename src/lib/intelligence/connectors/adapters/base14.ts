@@ -383,7 +383,14 @@ export const base14Adapter: ConnectorAdapter = {
       query.view === 'dependencies'
         ? `/services/${encodeURIComponent(query.service ?? '')}/dependencies`
         : '/services/topology';
-    const body = asRecord(await scoutGet(context, path, range(window)));
+    const body = asRecord(
+      await scoutGet(context, path, range(window)).catch(error => {
+        // Scout answers 404 for a service it has no spans for: that is no dependencies, not a failure.
+        if (query.view === 'dependencies' && error instanceof ConnectorError && error.status === 404)
+          return {};
+        throw error;
+      })
+    );
     return {
       kind: 'apm',
       view: query.view,
