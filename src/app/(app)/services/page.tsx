@@ -202,7 +202,11 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
   }
 
   const isIncidentCountSort = sortBy === 'incidents_desc' || sortBy === 'incidents_asc';
-  const totalFilteredItems = await prisma.service.count({ where });
+  const ATTENTION_RANK_LIMIT = 2_000;
+  const matchingServices = await prisma.service.count({ where });
+  // "Needs attention" ranks at most ATTENTION_RANK_LIMIT services, so page only over what was ranked.
+  const totalFilteredItems =
+    sortBy === 'attention' ? Math.min(matchingServices, ATTENTION_RANK_LIMIT) : matchingServices;
 
   const pagination = calculatePaginationBounds({
     totalItems: totalFilteredItems,
@@ -237,7 +241,7 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
     const [candidates, byUrgency, unassigned] = await Promise.all([
       prisma.service.findMany({
         where,
-        take: 2_000,
+        take: ATTENTION_RANK_LIMIT,
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
         select: {
           id: true,

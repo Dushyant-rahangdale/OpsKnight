@@ -72,4 +72,31 @@ describe('service and business-service helpers respect read scope', () => {
     const tuning = await serviceTuningSuggestions(actor, own.id);
     expect(tuning?.detail).toMatch(/not enough|fewer than/i);
   });
+
+  it('suggests members only through dependencies the viewer can see', async () => {
+    const { actor, own, hidden } = await world();
+    const teamId = own.teamId!;
+    const cache = await createTestService('Session cache', teamId, { name: 'Session cache' });
+    const ledger = await createTestService('Ledger DB', teamId, { name: 'Ledger DB' });
+    const store = await db.businessService.create({
+      data: {
+        name: 'Checkout',
+        ownerTeamId: teamId,
+        members: { create: [{ serviceId: own.id, critical: true }] },
+      },
+    });
+    const edge = (downstreamServiceId: string, upstreamServiceId: string) => ({
+      downstreamServiceId,
+      upstreamServiceId,
+      origin: 'DECLARED' as const,
+      evidence: {},
+    });
+    // Checkout API -> Session cache (visible); Checkout API -> Payroll API (hidden) -> Ledger DB.
+    await db.serviceDependency.createMany({
+      data: [edge(own.id, cache.id), edge(own.id, hidden.id), edge(hidden.id, ledger.id)],
+    });
+    const text = JSON.stringify((await businessServiceMemberSuggestions(actor, store.id)) ?? {});
+    expect(text).toContain('Session cache');
+    expect(text).not.toMatch(/Ledger DB|Payroll API/);
+  });
 });

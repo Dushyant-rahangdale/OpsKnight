@@ -42,11 +42,21 @@ export const SOURCE_PAGE_PREFIXES = {
   service: '/services/',
   schedule: '/schedules/',
   postmortem: '/postmortems/',
+  business_service: '/services/business/',
 } as const satisfies Partial<Record<SourceReference['kind'], string>>;
 
 export const savedCitationSchema = z
   .object({
-    kind: z.enum(['incident', 'runbook', 'change', 'alert', 'service', 'schedule', 'postmortem']),
+    kind: z.enum([
+      'incident',
+      'runbook',
+      'change',
+      'alert',
+      'service',
+      'schedule',
+      'postmortem',
+      'business_service',
+    ]),
     id: z.string().min(1).max(64),
     label: z.string().max(200),
     href: z.string().max(256),

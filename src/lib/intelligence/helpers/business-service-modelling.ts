@@ -130,10 +130,27 @@ export async function businessServiceMemberSuggestions(
   const memberIds = item.members.map(member => member.serviceId);
   const criticalMemberIds = item.members.filter(m => m.critical).map(m => m.serviceId);
 
+  // Walk only edges between services this viewer can read, so no suggestion or count leans on hidden topology.
+  const allEdges = await loadActiveEdges(prisma);
+  const endpoints = [
+    ...new Set(allEdges.flatMap(edge => [edge.upstreamServiceId, edge.downstreamServiceId])),
+  ];
+  const visible = new Set(
+    endpoints.length
+      ? (
+          await prisma.service.findMany({
+            where: { AND: [serviceReadWhere(actor), { id: { in: endpoints } }] },
+            select: { id: true },
+          })
+        ).map(row => row.id)
+      : []
+  );
   const dependents = upstreamDependents({
     criticalMemberIds,
     memberIds,
-    edges: await loadActiveEdges(prisma),
+    edges: allEdges.filter(
+      edge => visible.has(edge.upstreamServiceId) && visible.has(edge.downstreamServiceId)
+    ),
   });
   const readable = dependents.size
     ? await prisma.service.findMany({

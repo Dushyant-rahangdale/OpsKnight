@@ -19,6 +19,20 @@ type Observed = {
 };
 
 describe('SquireEvidenceRegistry.observe', () => {
+  it('cites a business service at its own page, not as a service', async () => {
+    const evidence = registry();
+    await evidence.observe(
+      'get_business_service',
+      {},
+      { id: 'bs1', name: 'Checkout', members: [{ id: 'svc1', name: 'API' }] }
+    );
+    const cited = evidence.citations('Degraded, see /services/business/bs1 and /services/svc1.');
+    expect(cited.map(c => [c.kind, c.href])).toEqual([
+      ['business_service', '/services/business/bs1'],
+      ['service', '/services/svc1'],
+    ]);
+  });
+
   it.each(['listIncidents', 'listActionItems'])(
     'trims a large generic read (%s) whose rows sit under data instead of failing verification',
     async operationId => {

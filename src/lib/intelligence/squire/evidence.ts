@@ -448,7 +448,8 @@ export class SquireEvidenceRegistry {
           source.kind !== 'alert' &&
           source.kind !== 'service' &&
           source.kind !== 'schedule' &&
-          source.kind !== 'postmortem'
+          source.kind !== 'postmortem' &&
+          source.kind !== 'business_service'
         )
           return [];
         const kind = source.kind;
@@ -459,7 +460,7 @@ export class SquireEvidenceRegistry {
           text.includes(`[evidence:${source.handle}]`) ||
           [
             ...text.matchAll(
-              /\/(?:incidents|runbooks|changes|alerts|services|schedules|postmortems)\/[A-Za-z0-9_-]{1,64}(?![A-Za-z0-9_-])/g
+              /\/(?:incidents|runbooks|changes|alerts|services(?:\/business)?|schedules|postmortems)\/[A-Za-z0-9_-]{1,64}(?![A-Za-z0-9_-])/g
             ),
           ].some(match => match[0] === href);
         return referenced

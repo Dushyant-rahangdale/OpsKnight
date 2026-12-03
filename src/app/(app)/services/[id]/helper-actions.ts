@@ -1,7 +1,7 @@
 'use server';
 
 import { z } from 'zod';
-import { getCurrentAuthorizationActor } from '@/lib/rbac';
+import { assertCanModifyService, getCurrentAuthorizationActor } from '@/lib/rbac';
 import { serviceHealthBrief } from '@/lib/intelligence/helpers/service-health';
 import { serviceSetupSuggestionsBrief } from '@/lib/intelligence/helpers/service-setup-suggestions';
 import { serviceTuningSuggestions } from '@/lib/intelligence/helpers/service-tuning';
@@ -20,22 +20,27 @@ export async function serviceHealthBriefAction(id: string): Promise<OnDemandDeta
   }
 }
 
-/** Setup suggestions copied from similar services in the same team; null when off, unreadable or on failure. */
+/**
+ * Setup suggestions copied from similar services in the same team, for people who can change this service:
+ * they name peers' policies, integrations and channels. Null when off, not permitted, or on failure.
+ */
 export async function serviceSetupSuggestionsAction(id: string): Promise<OnDemandDetail | null> {
   const parsed = serviceId.safeParse(id);
   if (!parsed.success) return null;
   try {
+    await assertCanModifyService(parsed.data);
     return await serviceSetupSuggestionsBrief(await getCurrentAuthorizationActor(), parsed.data);
   } catch {
     return null;
   }
 }
 
-/** SLA, support-hours and ack-timeout suggestions from the last 90 days; null when off or on failure. */
+/** SLA, support-hours and ack-timeout suggestions for people who can change this service; null otherwise. */
 export async function serviceTuningAction(id: string): Promise<OnDemandDetail | null> {
   const parsed = serviceId.safeParse(id);
   if (!parsed.success) return null;
   try {
+    await assertCanModifyService(parsed.data);
     return await serviceTuningSuggestions(await getCurrentAuthorizationActor(), parsed.data);
   } catch {
     return null;

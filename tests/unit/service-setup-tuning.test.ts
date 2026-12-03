@@ -119,6 +119,23 @@ describe('tuning from history', () => {
     expect(facts).toContain('20% opened outside business hours (UTC)');
   });
 
+  it('counts unfinished incidents as slower than any finished one', () => {
+    // 3 of 5 still unresolved: the 75th percentile was never reached, so no resolve target.
+    const rows = [
+      incident('2026-11-02T10:00:00Z', 2, 20),
+      incident('2026-11-02T11:00:00Z', 4, 30),
+      incident('2026-11-02T12:00:00Z', 6, null),
+      incident('2026-11-02T13:00:00Z', 8, null),
+      incident('2026-11-02T14:00:00Z', 5, null),
+    ];
+    const [high] = serviceTuningStats('Checkout', rows, current).byUrgency;
+    expect(high.resolveP75).toBeNull();
+    expect(high.ackP75).not.toBeNull();
+    expect(serviceTuningFacts(serviceTuningStats('Checkout', rows, current))).toContain(
+      'fewer than 75% resolved, so no resolve target'
+    );
+  });
+
   it('suggests support hours from where incidents fall, and skips an unchanged timeout', () => {
     const night = [0, 1, 2, 3, 4].map(i => incident(`2026-11-03T0${i}:00:00Z`, 10, 60));
     const steps = serviceTuningSteps(

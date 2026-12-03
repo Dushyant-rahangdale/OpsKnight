@@ -5,12 +5,13 @@ import { incidentReadWhere, serviceReadWhere } from '@/lib/authorization-filters
 import { serviceSettingsHref } from '@/components/service/settings/sections';
 import { isIncidentAfterHours } from '@/lib/business-hours';
 import { getRetentionPolicy } from '@/lib/retention-policy';
+import { resolveNewIncidentSlaContract } from '@/lib/incident-sla/contract';
 import { neutralizeInstructions } from '../ai/redact';
 import { opsHelpersOn, phraseOnDemand, type OnDemandDetail } from './on-demand';
 import type { ServiceNextStep } from './service-health';
 
 /** Bump when the instruction or the facts change, so cached answers are not reused. */
-export const SERVICE_TUNING_PROMPT = { id: 'service.tuning', version: 2 } as const;
+export const SERVICE_TUNING_PROMPT = { id: 'service.tuning', version: 3 } as const;
 const WINDOW_DAYS = 90;
 export const MIN_TUNING_INCIDENTS = 5;
 // Fewer samples than this make a per-urgency percentile meaningless.
@@ -63,6 +64,19 @@ const minutesBetween = (from: Date, to: Date | null) =>
   to ? Math.max(0, (to.getTime() - from.getTime()) / 60_000) : null;
 const durations = (rows: TuningIncident[], end: (row: TuningIncident) => Date | null) =>
   rows.map(row => minutesBetween(row.createdAt, end(row))).filter((v): v is number => v !== null);
+/**
+ * The time within which 75% of `rows` reached `end`. An incident that never got there counts as a miss, not
+ * as missing data, so the target is never better than what really happened. Null below the sample minimum or
+ * when fewer than 75% got there at all.
+ */
+const p75Reached = (rows: TuningIncident[], end: (row: TuningIncident) => Date | null) => {
+  if (rows.length < MIN_URGENCY_SAMPLES) return null;
+  const value = percentile(
+    rows.map(row => minutesBetween(row.createdAt, end(row)) ?? Number.POSITIVE_INFINITY),
+    0.75
+  );
+  return value !== null && Number.isFinite(value) ? value : null;
+};
 
 export function serviceTuningStats(
   name: string,
@@ -81,13 +95,11 @@ export function serviceTuningStats(
     byUrgency: (['HIGH', 'MEDIUM', 'LOW'] as const)
       .map(urgency => {
         const rows = incidents.filter(row => row.urgency === urgency);
-        const acks = durations(rows, row => row.acknowledgedAt);
-        const resolves = durations(rows, row => row.resolvedAt);
         return {
           urgency,
           count: rows.length,
-          ackP75: acks.length >= MIN_URGENCY_SAMPLES ? percentile(acks, 0.75) : null,
-          resolveP75: resolves.length >= MIN_URGENCY_SAMPLES ? percentile(resolves, 0.75) : null,
+          ackP75: p75Reached(rows, row => row.acknowledgedAt),
+          resolveP75: p75Reached(rows, row => row.resolvedAt),
         };
       })
       .filter(row => row.count > 0),
@@ -146,19 +158,23 @@ export function serviceTuningFacts(stats: ServiceTuningStats, withSteps = true):
     `${stats.name}: ${stats.incidentCount} incidents in the last ${WINDOW_DAYS} days.`,
   ];
   for (const row of stats.byUrgency) {
-    const figures = [
-      row.ackP75 !== null && `75% acknowledged within ${formatTarget(row.ackP75)}`,
-      row.resolveP75 !== null && `75% resolved within ${formatTarget(row.resolveP75)}`,
-    ].filter(Boolean);
+    const figure = (value: number | null, verb: string) =>
+      value === null
+        ? `fewer than 75% ${verb}, so no ${verb === 'acknowledged' ? 'acknowledge' : 'resolve'} target`
+        : `75% ${verb} within ${formatTarget(value)}`;
     parts.push(
-      `${URGENCY[row.urgency]} urgency: ${row.count} incident${row.count === 1 ? '' : 's'}${figures.length ? `, ${figures.join(', ')}` : ', too few to set targets'}.`
+      `${URGENCY[row.urgency]} urgency: ${row.count} incident${row.count === 1 ? '' : 's'}, ${
+        row.count < MIN_URGENCY_SAMPLES
+          ? 'too few to set targets'
+          : `${figure(row.ackP75, 'acknowledged')}, ${figure(row.resolveP75, 'resolved')}`
+      }.`
     );
   }
   if (stats.medianAck !== null)
     parts.push(`Median time to acknowledge: ${formatTarget(stats.medianAck)}.`);
   parts.push(
     `${stats.outsideHoursPct}% opened outside business hours (${stats.timeZone}).`,
-    `Current service targets: acknowledge ${formatTarget(stats.current.targetAckMinutes)}, resolve ${formatTarget(stats.current.targetResolveMinutes)}; acknowledgement timeout ${stats.current.ackTimeoutMinutes === null ? 'off' : `${stats.current.ackTimeoutMinutes} minutes`}.`
+    `Current SLA policy targets: acknowledge ${formatTarget(stats.current.targetAckMinutes)}, resolve ${formatTarget(stats.current.targetResolveMinutes)}; acknowledgement timeout ${stats.current.ackTimeoutMinutes === null ? 'off' : `${stats.current.ackTimeoutMinutes} minutes`}.`
   );
   const steps = serviceTuningSteps(stats);
   if (withSteps && steps.length)
@@ -198,12 +214,18 @@ export async function serviceTuningSuggestions(
     take: 2000,
   });
   const timeZone = (await getRetentionPolicy().catch(() => null))?.businessHoursTimeZone ?? 'UTC';
+  // The published SLA policy is what new incidents get; the Service columns are legacy catalogue fields.
+  const policy = await resolveNewIncidentSlaContract(prisma, { serviceId, now: new Date() }).catch(
+    () => null
+  );
   const stats = serviceTuningStats(
     neutralizeInstructions(service.name),
     incidents,
     {
-      targetAckMinutes: service.targetAckMinutes,
-      targetResolveMinutes: service.targetResolveMinutes,
+      targetAckMinutes: policy ? Math.round(policy.ackTargetMs / 60_000) : service.targetAckMinutes,
+      targetResolveMinutes: policy
+        ? Math.round(policy.resolveTargetMs / 60_000)
+        : service.targetResolveMinutes,
       ackTimeoutMinutes: service.ackTimeoutMinutes,
     },
     timeZone
