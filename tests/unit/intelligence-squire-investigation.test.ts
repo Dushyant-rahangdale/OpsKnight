@@ -6,6 +6,7 @@ import type {
 } from '@/lib/intelligence/ai/port';
 import {
   INVESTIGATION_LIMITS,
+  estimateTokens,
   renderDiagnosis,
   runInvestigation,
   standardFirstReads,
@@ -18,6 +19,7 @@ import {
   wantsInvestigation,
 } from '@/lib/intelligence/squire/investigation/classify';
 import { AiGatewayError } from '@/lib/intelligence/ai/gateway';
+import { outputTokensFor } from '@/lib/intelligence/ai/output-limits';
 import type { SquireInvestigationStep } from '@/lib/intelligence/squire/contract';
 
 type Plan = { thought: string; calls: Array<{ tool: string; input: string }>; done: boolean };
@@ -278,6 +280,19 @@ describe('investigation loop', () => {
     expect(outcome.answer).toContain('token budget was reached');
   });
 
+  it('reserves the whole diagnosis allowance before concluding', async () => {
+    const h = harness();
+    // ~2,400 tokens left after planning: enough for the old 1,200 reserve, not for a full diagnosis.
+    const planner = scriptedPort([{ thought: 'done', calls: [], done: true }], [5_300, 300]);
+    const diagnoser = scriptedPort([{ summary: 's', hypotheses: [], nextChecks: [] }]);
+    const { outcome } = await drain(
+      runInvestigation(inputFor(h, planner, diagnoser, { tokenCeiling: 8_000 }))
+    );
+    expect(diagnoser.requests).toHaveLength(0);
+    expect(outcome.stop).toBe('budget');
+    expect(outcome.tokens).toBeLessThanOrEqual(8_000);
+  });
+
   it('skips unknown tools, malformed input and repeated calls', async () => {
     const h = harness();
     const planner = scriptedPort([
@@ -492,6 +507,51 @@ describe('lean planner', () => {
     expect(steps[0]).toMatchObject({ index: 1, status: 'running' });
     expect(planner.requests).toHaveLength(1);
     expect(planner.requests[0].messages[1].content).toContain('[step 1] list_alerts');
+  });
+
+  it('shows the whole evidence pack read, while other reads stay at 2,500 characters', async () => {
+    const h = harness({ delayMs: 0 });
+    const long = (name: string): AiToolDefinition => ({
+      name,
+      description: `Read ${name}`,
+      kind: 'READ',
+      inputSchema: { type: 'object' },
+      // Staging: the Kubernetes section sat past 2,500 characters of the pack and the diagnosis never saw it.
+      execute: async () => ({ data: `${'x'.repeat(3_500)} TAIL-${name}` }),
+    });
+    const planner = scriptedPort([{ thought: 'done', calls: [], done: true }]);
+    const diagnoser = scriptedPort([{ summary: 's', hypotheses: [], nextChecks: [] }]);
+    await drain(
+      runInvestigation(
+        inputFor(h, planner, diagnoser, {
+          tools: [long('get_telemetry_evidence'), long('get_alert_payload')],
+          firstReads: [
+            { tool: 'get_telemetry_evidence', input: { id: 'x' } },
+            { tool: 'get_alert_payload', input: { id: 'x' } },
+          ],
+        })
+      )
+    );
+    const seen = String(planner.requests[0].messages[1].content);
+    expect(seen).toContain('TAIL-get_telemetry_evidence');
+    expect(seen).not.toContain('TAIL-get_alert_payload');
+  });
+
+  it('gives the diagnosis room for the longest answer its schema accepts', () => {
+    const longest = {
+      summary: 's'.repeat(1_200),
+      hypotheses: Array.from({ length: 6 }, () => ({
+        title: 't'.repeat(200),
+        explanation: 'e'.repeat(1_000),
+        confidence: 0.55,
+        support: 'alternatives_ruled_out',
+        evidence: Array.from({ length: 8 }, () => 'h'.repeat(64)),
+      })),
+      nextChecks: Array.from({ length: 6 }, () => 'c'.repeat(240)),
+    };
+    expect(estimateTokens(JSON.stringify(longest))).toBeLessThanOrEqual(
+      outputTokensFor('squire.diagnose')
+    );
   });
 
   it('picks the standard first reads from the tools on offer', () => {

@@ -12,8 +12,11 @@ export const AI_OUTPUT_TOKENS = {
   'stakeholder.nudge': 250,
   'squire.context-summary': 400,
   'squire.classify': 64,
-  'squire.plan': 600,
-  'squire.diagnose': 1_200,
+  // Room for up to eight calls: at 600 a long step was cut mid-JSON and the investigation stopped early.
+  'squire.plan': 1_200,
+  // A maximal valid diagnosis (summary, six hypotheses, six next checks); at 1,200 a thorough answer was cut
+  // mid-JSON, failed to parse, and the run fell back to the one-call brief.
+  'squire.diagnose': 3_500,
   // The one-call auto-investigation summary: a headline, up to four hypotheses and next checks.
   'squire.auto-summary': 900,
   // One plain-language sentence or two for each insight of one scope, in a single call.
