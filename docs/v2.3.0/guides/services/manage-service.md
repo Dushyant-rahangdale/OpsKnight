@@ -112,8 +112,9 @@ API v2 `POST /api/v2/services`, `PATCH /api/v2/services/{id}` and the MCP `creat
 
 When an alert fires again after its incident was resolved, OpsKnight opens a
 new incident by default and links it to the earlier one: the new incident shows
-**Recurrence of** the old one under its title, the old one shows **Recurred
-as** the new one, and both timelines record the link. The link is made when the
+**Recurrence of** the old one's short id (such as `#GG5IE`; hover it for the
+title) under its title, the old one shows **Recurred as** the new one, and both
+timelines record the link. The link is made when the
 earlier incident on the same service and dedup key resolved within the last 24
 hours. Incidents created by hand or through the API with a dedup key are linked
 the same way.

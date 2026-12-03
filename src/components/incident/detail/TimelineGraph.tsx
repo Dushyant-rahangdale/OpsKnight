@@ -30,6 +30,12 @@ const MARKER_STYLE: Record<GraphMarkerKind, { dot: string; name: string }> = {
   other: { dot: 'bg-muted-foreground', name: 'Event' },
 };
 
+/** "Resolved: <label>", unless the label already starts that way ("Resolved: <note>"). */
+export function markerTooltipText(marker: Pick<GraphMarker, 'kind' | 'label'>): string {
+  const name = MARKER_STYLE[marker.kind].name;
+  return marker.label.startsWith(`${name}:`) ? marker.label : `${name}: ${marker.label}`;
+}
+
 const LEGEND: GraphMarkerKind[] = ['change', 'trigger', 'escalation', 'ack', 'note'];
 
 /** Changes this long before the first signal still widen the graph; older ones fold into "earlier". */
@@ -255,7 +261,7 @@ export default function TimelineGraph({
                 .slice(0, 4)
                 .map(
                   m =>
-                    `${formatDateTime(new Date(m.at), timeZone, { format: 'time' })} · ${MARKER_STYLE[m.kind].name}: ${m.label}`
+                    `${formatDateTime(new Date(m.at), timeZone, { format: 'time' })} · ${markerTooltipText(m)}`
                 )
                 .join('\n') +
               (cluster.markers.length > 4 ? `\n+${cluster.markers.length - 4} more` : '');

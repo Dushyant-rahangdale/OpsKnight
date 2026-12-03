@@ -28,6 +28,8 @@ export interface IncidentListItem {
   service: {
     id: string;
     name: string;
+    /** Escalation policy size, for the badge's "Step N of M" / awaiting-acknowledgement text. */
+    policy?: { _count: { steps: number } } | null;
   };
   team: {
     id: string;

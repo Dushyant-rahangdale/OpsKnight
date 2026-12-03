@@ -138,4 +138,33 @@ describe('ServiceNotificationSettings', () => {
       expect(container.querySelector('input[aria-label="Slack channel"][required]')).toBeNull()
     );
   });
+
+  it('does not seed the channel picker with the channel that is already linked', async () => {
+    const linked = { id: 'C0BTYNM54KB', name: 'all-opsknight', isMember: true, isPrivate: false };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              channels: [linked],
+              destinations: [
+                {
+                  id: 'd1',
+                  channelId: linked.id,
+                  channelName: linked.name,
+                  isPrivate: false,
+                  enabled: true,
+                },
+              ],
+            })
+          )
+      )
+    );
+    render(<ServiceNotificationSettings {...base} slackChannel="all-opsknight" />);
+
+    const trigger = await screen.findByRole('combobox', { name: /channel/i });
+    await waitFor(() => expect(trigger).toHaveTextContent('Choose a channel'));
+    expect(trigger).not.toHaveTextContent('already linked');
+  });
 });

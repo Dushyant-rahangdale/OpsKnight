@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Layers } from 'lucide-react';
+import { formatDateTime } from '@/lib/timezone';
 
 const HOUR_MS = 3_600_000;
 /** Inline so it beats the global coarse-pointer rule (44px min size + padding on every link); the chip is the target. */
@@ -28,6 +29,7 @@ export default function DedupRecurrenceChip({
   createdAt,
   previous,
   routePrefix,
+  timeZone,
   inline = false,
 }: {
   /** Plain text for the title card's meta line instead of a bordered chip. */
@@ -38,6 +40,8 @@ export default function DedupRecurrenceChip({
   previous: { id: string; title: string; createdAt: Date } | null;
   /** '' on desktop, '/m' on the mobile app. */
   routePrefix: string;
+  /** The viewer's time zone, for the previous incident's date in the tooltip. */
+  timeZone: string;
 }) {
   if (alertTotal === 0 && !hasDedupKey) return null;
   return (
@@ -67,7 +71,7 @@ export default function DedupRecurrenceChip({
               href={`${routePrefix}/incidents/${previous.id}`}
               style={TIGHT}
               className="hover:text-foreground hover:underline"
-              title={`Last incident on this dedup key: “${previous.title}”, ${previous.createdAt.toUTCString()}`}
+              title={`Last incident on this dedup key: “${previous.title}”, ${formatDateTime(previous.createdAt, timeZone, { format: 'datetime' })}`}
             >
               {recurrenceLabel(createdAt, previous.createdAt)}
             </Link>

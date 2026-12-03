@@ -126,7 +126,8 @@ describe('escalation status badge', () => {
   });
 
   it('shows the step while levels remain or the policy size is unknown', () => {
-    expect(badge(0, 1)).toContain('Step 1');
+    expect(badge(0, 2)).toContain('Step 1 of 2');
     expect(badge(1)).toContain('Step 2');
+    expect(badge(1)).not.toContain(' of ');
   });
 });

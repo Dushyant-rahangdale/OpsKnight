@@ -55,4 +55,16 @@ describe('applyIncidentPriorityChange', () => {
       'Bulk priority updated to Auto by Alex'
     );
   });
+
+  it('names who changed it', async () => {
+    const { tx, update } = client();
+    await applyIncidentPriorityChange(tx, {
+      incidentId: 'inc-1',
+      priority: 'P2',
+      actorName: 'Alex',
+    });
+    expect(update.mock.calls[0][0].data.events.create.message).toBe(
+      'Priority updated to P2 by Alex'
+    );
+  });
 });
