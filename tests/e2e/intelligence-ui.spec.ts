@@ -452,7 +452,7 @@ test.describe.serial('intelligence responder workflows', () => {
 
   test('an incident shows explainable suggestions and accepts feedback', async ({ page }) => {
     await page.goto(`/incidents/${incidentId}`);
-    // One row of chips under the title card (inside the AI briefing card when an AI briefing exists);
+    // One row of chips under the title card (inside the Insights section on desktop);
     // the full analysis is one click away in the inspector.
     // Streaming can leave a hidden copy of a server-rendered block for a moment: match the visible one.
     const strip = page.getByTestId('intelligence-strip').filter({ visible: true });
@@ -502,8 +502,8 @@ test.describe.serial('intelligence responder workflows', () => {
     await expect(page.getByRole('region', { name: 'Similar past incidents' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: /^Ask / })).toHaveCount(0);
 
-    // Density, in page order: title card, the chips (the AI briefing card's slot; this fixture has no AI
-    // briefing, so the plain strip), command bar, description, then the top of the core tabs, all within
+    // Density, in page order: title card, the chips (in the Insights section; this fixture has nothing
+    // written, so the section is one compact row), command bar, description, then the top of the core tabs, all within
     // 1.5 screens. The catch-up strip only appears on a revisit, so a first visit does not have it.
     const top = async (locator: ReturnType<Page['locator']>) =>
       (await locator.boundingBox())!.y + (await page.evaluate(() => window.scrollY));
