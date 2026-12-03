@@ -16,6 +16,11 @@ export type CloudWatchAlarmMessage = {
     Namespace?: string;
     Statistic?: string;
     Threshold?: number;
+    Dimensions?: Array<{ name: string; value: string }>;
+    Period?: number;
+    EvaluationPeriods?: number;
+    ComparisonOperator?: string;
+    Unit?: string | null;
   } | null;
 };
 

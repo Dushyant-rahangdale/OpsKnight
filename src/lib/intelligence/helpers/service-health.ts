@@ -1,6 +1,10 @@
 import 'server-only';
 import prisma from '@/lib/prisma';
-import type { AuthorizationActor } from '@/lib/authorization-policy';
+import {
+  AUTHORIZATION_ACTIONS,
+  authorize,
+  type AuthorizationActor,
+} from '@/lib/authorization-policy';
 import { serviceReadWhere } from '@/lib/authorization-filters';
 import { calculateActorSLAMetrics } from '@/lib/actor-metrics';
 import type { SLAMetrics } from '@/lib/sla';
@@ -13,7 +17,7 @@ import { changeReadWhere } from '../lists/changes';
 import { opsHelpersOn, phraseOnDemand, type OnDemandDetail } from './on-demand';
 
 /** Bump when the instruction or the facts change, so cached briefs are not reused. */
-export const SERVICE_HEALTH_PROMPT = { id: 'service.health-brief', version: 2 } as const;
+export const SERVICE_HEALTH_PROMPT = { id: 'service.health-brief', version: 3 } as const;
 const WINDOW_DAYS = 30;
 
 const INSTRUCTION =
@@ -77,8 +81,8 @@ export function serviceNextSteps(input: ServiceHealthInput): ServiceNextStep[] {
   if (metrics) {
     if (metrics.ackCompliance !== null && metrics.ackCompliance < 90)
       steps.push({
-        label: 'Review acknowledgement targets and the ack timeout',
-        section: 'lifecycle',
+        label: 'Review the acknowledgement target and escalation timing',
+        section: 'response',
       });
     if (metrics.reopenRate >= 10)
       steps.push({ label: 'Tune the auto-reopen window for repeat alerts', section: 'lifecycle' });
@@ -164,7 +168,10 @@ export async function serviceHealthBrief(
   actor: AuthorizationActor,
   serviceId: string
 ): Promise<OnDemandDetail | null> {
-  if (actor.status !== 'ACTIVE' || !(await opsHelpersOn())) return null;
+  if (actor.status !== 'ACTIVE') return null;
+  // The service page itself needs incident read; without it the brief would leak setup gaps.
+  if (!authorize({ actor, action: AUTHORIZATION_ACTIONS.INCIDENT_READ }).allowed) return null;
+  if (!(await opsHelpersOn())) return null;
   const service = await prisma.service.findFirst({
     where: { AND: [serviceReadWhere(actor), { id: serviceId }] },
     select: {

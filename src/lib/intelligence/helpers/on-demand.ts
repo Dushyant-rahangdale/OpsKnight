@@ -2,7 +2,7 @@ import 'server-only';
 import type { AuthorizationActor } from '@/lib/authorization-policy';
 import { registerAiGateway } from '../ai/gateway';
 import { outputTokensFor, type AiFeature } from '../ai/output-limits';
-import { resolveLanguageModel, type AiCapability } from '../ai/port';
+import { resolveLanguageModel, type AiCapability, type AiDataClass } from '../ai/port';
 import { redactPersonalData, redactSecrets } from '../ai/redact';
 import { cachedGenerate } from '../ai/result-cache';
 import { getAiSettings } from '../ai/settings';
@@ -37,8 +37,8 @@ export async function phraseOnDemand(
     scope?: string;
     /** Scheduled work passes 'background'; a person opening a feature is 'interactive'. */
     callSite?: 'interactive' | 'background';
-    /** PERSONAL when the facts carry text people wrote (postmortem titles, a typed message). */
-    dataClass?: 'INTERNAL' | 'PERSONAL';
+    /** 'PERSONAL' when the facts carry free text that may name people (only providers cleared for it). */
+    dataClass?: Extract<AiDataClass, 'INTERNAL' | 'PERSONAL'>;
   }
 ): Promise<string | null> {
   const dataClass = input.dataClass ?? 'INTERNAL';
@@ -57,9 +57,9 @@ export async function phraseOnDemand(
           dataClass,
         },
         messages: [
-          { role: 'system', content: input.instruction, dataClass: 'INTERNAL' },
-          // Facts can quote incident titles: strip emails, phones and IPs before they leave.
-          { role: 'user', content: redactPersonalData(input.facts), dataClass },
+          { role: 'system', content: input.instruction, dataClass },
+          // Facts can quote incident titles or typed notes: strip secrets, emails, phones and IPs before they leave.
+          { role: 'user', content: redactPersonalData(redactSecrets(input.facts)), dataClass },
         ],
         maxOutputTokens: outputTokensFor(input.feature),
       },
@@ -68,5 +68,19 @@ export async function phraseOnDemand(
     return redactSecrets(result.text.trim()).slice(0, 1_200) || null;
   } catch {
     return null;
+  }
+}
+
+/** Whether an on-demand helper would get a model at all: AI on and a provider cleared for the data class. */
+export async function onDemandModelAvailable(
+  capability: AiCapability,
+  dataClass: Extract<AiDataClass, 'INTERNAL' | 'PERSONAL'> = 'INTERNAL'
+): Promise<boolean> {
+  try {
+    if (!(await getAiSettings()).enabled) return false;
+    registerAiGateway();
+    return (await resolveLanguageModel(capability, dataClass)) !== null;
+  } catch {
+    return false;
   }
 }

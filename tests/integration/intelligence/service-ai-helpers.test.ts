@@ -77,11 +77,14 @@ describe('service and business-service helpers respect read scope', () => {
     const { actor, own, hidden } = await world();
     const teamId = own.teamId!;
     const cache = await createTestService('Session cache', teamId, { name: 'Session cache' });
+    const vault = await createTestService('Token vault', teamId, { name: 'Token vault' });
     const ledger = await createTestService('Ledger DB', teamId, { name: 'Ledger DB' });
     const store = await db.businessService.create({
       data: {
         name: 'Checkout',
         ownerTeamId: teamId,
+        // Health tracks one hop, so only services two hops up are new coverage.
+        dependencyHopDepth: 1,
         members: { create: [{ serviceId: own.id, critical: true }] },
       },
     });
@@ -91,12 +94,20 @@ describe('service and business-service helpers respect read scope', () => {
       origin: 'DECLARED' as const,
       evidence: {},
     });
-    // Checkout API -> Session cache (visible); Checkout API -> Payroll API (hidden) -> Ledger DB.
+    // Checkout API -> Session cache -> Token vault (visible); Checkout API -> Payroll API (hidden) -> Ledger DB.
     await db.serviceDependency.createMany({
-      data: [edge(own.id, cache.id), edge(own.id, hidden.id), edge(hidden.id, ledger.id)],
+      data: [
+        edge(own.id, cache.id),
+        edge(cache.id, vault.id),
+        edge(own.id, hidden.id),
+        edge(hidden.id, ledger.id),
+      ],
     });
-    const text = JSON.stringify((await businessServiceMemberSuggestions(actor, store.id)) ?? {});
-    expect(text).toContain('Session cache');
+    const result = await businessServiceMemberSuggestions(actor, store.id);
+    const text = JSON.stringify(result ?? {});
+    expect(text).toContain('Token vault');
+    // Session cache is one hop up, already tracked; Ledger DB is only reachable through a hidden service.
+    expect(result?.detail).not.toContain('Session cache:');
     expect(text).not.toMatch(/Ledger DB|Payroll API/);
   });
 });

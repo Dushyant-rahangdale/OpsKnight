@@ -103,7 +103,7 @@ describe('service health brief facts', () => {
       serviceNextSteps({ name: 'S', metrics: metrics(), setup: healthySetup, changes24h: 0 }).map(
         step => step.section
       )
-    ).toEqual(['lifecycle', 'lifecycle', 'response']);
+    ).toEqual(['response', 'lifecycle', 'response']);
     expect(
       serviceNextSteps({
         name: 'S',
@@ -145,7 +145,7 @@ describe('business service status narrative facts', () => {
       },
       services: new Map([['s1', 'Checkout']]),
       businessServices: new Map(),
-      openSince: new Map([['s1', new Date('2026-12-03T11:15:00Z')]]),
+      openSince: new Map([['i1', new Date('2026-12-03T11:15:00Z')]]),
       now,
     });
     expect(facts).toMatch(/^Online store's status is partial outage, for 2 hours\./);
@@ -175,7 +175,11 @@ describe('business service status narrative facts', () => {
       },
       services: new Map([['s1', 'Checkout']]),
       businessServices: new Map(),
-      openSince: new Map([['s1', new Date('2026-12-01T12:00:00Z')]]),
+      // Only the incidents behind the reasons count; the oldest of them is a, from 2 days ago.
+      openSince: new Map([
+        ['b', new Date('2026-12-03T10:00:00Z')],
+        ['a', new Date('2026-12-01T12:00:00Z')],
+      ]),
       now,
     });
     expect(facts).toContain('1 of its 1 technical services is affected.');

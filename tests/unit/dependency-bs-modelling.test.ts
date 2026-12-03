@@ -70,6 +70,18 @@ describe('business-service member suggestions', () => {
     );
   });
 
+  it('counts only services beyond the hops health already tracks', () => {
+    // Tracked to 1 hop: payments is already covered; ledger (2) and archive (3) are new coverage.
+    const dependents = upstreamDependents({
+      criticalMemberIds: ['checkout'],
+      memberIds: ['checkout', 'cache'],
+      edges,
+      minHops: 2,
+      maxHops: 3,
+    });
+    expect(Object.fromEntries(dependents)).toEqual({ ledger: 1, archive: 1 });
+  });
+
   it('ranks by dependents, then incidents, then name, keeping readable services only', () => {
     const ranked = rankMemberSuggestions(
       new Map([
@@ -99,6 +111,7 @@ describe('business-service member suggestions', () => {
     const facts = businessServiceModellingFacts({
       name: 'Online store',
       criticalMembers: 2,
+      trackedHops: 3,
       suggestions: [{ serviceId: 'p', name: 'Payments', dependents: 2, incidents: 1 }],
       manual: { total: 5, covered: 3 },
     });
@@ -106,12 +119,14 @@ describe('business-service member suggestions', () => {
       'Payments: 2 of 2 critical members depend on it; 1 incident in 90 days.'
     );
     expect(facts).toContain(
-      'With these added, 3 of the 5 incidents marked by hand in 90 days would have been flagged automatically.'
+      'With these added, 3 of the 5 incidents marked by hand in 90 days would have been flagged automatically, if they met its urgency and priority threshold.'
     );
+    expect(facts).toContain('up to 3 hops upstream');
     expect(
       businessServiceModellingFacts({
         name: 'Online store',
         criticalMembers: 0,
+        trackedHops: 3,
         suggestions: [],
         manual: { total: 0, covered: 0 },
       })

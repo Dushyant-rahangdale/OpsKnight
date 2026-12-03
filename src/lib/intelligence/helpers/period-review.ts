@@ -1,6 +1,7 @@
 import 'server-only';
 import prisma from '@/lib/prisma';
-import type { AuthorizationActor } from '@/lib/authorization-policy';
+import { actorHasCapability, type AuthorizationActor } from '@/lib/authorization-policy';
+import { CAPABILITIES } from '@/lib/authorization';
 import { postmortemReadWhere } from '@/lib/authorization-filters';
 import {
   getBusinessImpactReport,
@@ -68,7 +69,10 @@ export async function periodReview(
   /** The report's query string (days, team, tier), as `impactReportSearch` writes it. */
   search: string
 ): Promise<OnDemandDetail | null> {
-  if (actor.status !== 'ACTIVE' || !(await opsHelpersOn())) return null;
+  // The same permission the business-impact report page requires.
+  if (actor.status !== 'ACTIVE' || !actorHasCapability(actor, CAPABILITIES.REPORT_READ))
+    return null;
+  if (!(await opsHelpersOn())) return null;
   const report = await getBusinessImpactReport(
     actor,
     parseImpactReportParams(new URLSearchParams(search.slice(0, 500)))
@@ -104,7 +108,7 @@ export async function periodReview(
     .catch(() => []);
   const detail = periodReviewFacts({
     days: report.params.days,
-    totalServices: report.rows.length,
+    totalServices: report.totalServices ?? report.rows.length,
     rows: report.rows.map(row => ({ ...row.stats, name: row.name, worstMember: row.worstMember })),
     postmortemTitles: postmortems.map(row => row.title),
   });

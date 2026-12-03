@@ -266,6 +266,25 @@ stakeholder drafts. See [AI assistance on services and business services](../../
 The analytics line reads the daily rollups, so it covers complete days only and leaves today out. It
 counts only services you can open, so two people can see different lines on the same card.
 
+### Explain buttons on other pages
+
+With **Show small helpers** on, these pages also get a button. Nothing is computed until you select
+it. The numbers it used are always shown under **Show the facts**. When an AI provider is set up, a
+short plain-language answer is written from those numbers. Nothing is changed or saved.
+
+| Where                                  | Button                                                                                 | What it reads                                                                                                                                                                                                                                                     |
+| -------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A schedule                             | **Explain this rotation**                                                              | Gaps in the next 14 days, and who took the pages, nights and weekends in the last 28 days.                                                                                                                                                                        |
+| An escalation policy                   | **Review this policy**                                                                 | Each level's target, and how often it was paged, acknowledged and timed out in the last 30 days (also at night). Also flags a single person with no backup, or a last level that times out on a policy that does not repeat.                                      |
+| A service, **Settings → Integrations** | **Why no alerts?**                                                                     | Connected and turned-off sources, deliveries that failed in the last 24 hours or are still being processed, and the last 24 hours of alerts against the week before.                                                                                              |
+| **Postmortems**                        | **Find recurring themes**                                                              | Up to 40 postmortems from the last 90 days that you can read (title and root cause), plus overdue follow-up action items. Action-item owners are never read. Titles and root causes can name people, so the AI answer needs a provider cleared for Personal data. |
+| **Alerts**                             | **Why are my sources noisy?** (or **Why is this source noisy?** with a service filter) | The 30-day alert-quality ratios, this week's most repeated alerts, and what the noise controls held back. Administrators also get a link to **Add a suppression rule**.                                                                                           |
+| Status page **Announcements → New**    | **Draft from a description**                                                           | A few words you type, plus the type and services you chose. It fills the title and message for you to review. Shown only when an AI provider is cleared for Personal data, because the notes can name people.                                                     |
+
+Names of people are not sent from the counts. For example, a rotation is described as "the
+busiest person took 90% of pages", while the facts you see under **Show the facts** name that person.
+Everything follows your own access, and the answers use the workspace AI budget.
+
 ## Who sees what
 
 You see insights only for things you can already open: a responder limited to their teams sees their

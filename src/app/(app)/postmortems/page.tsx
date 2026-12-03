@@ -2,6 +2,9 @@ import { getServerSession } from 'next-auth';
 import { getAuthOptions } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { getAllPostmortems } from './actions';
+import { postmortemThemesAction } from './helper-actions';
+import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
+import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
 import { getCurrentAuthorizationActor, getUserPermissions } from '@/lib/rbac';
 import {
   incidentReadWhere,
@@ -59,6 +62,7 @@ export default async function PostmortemsPage({
     }),
   ]);
   const canCreate = permissions.isResponderOrAbove;
+  const helpersOn = await opsHelpersOn().catch(() => false);
 
   // Badge count of resolved incidents still missing a postmortem (a count, so it is never capped).
   const incidentsWithoutPostmortem = canCreate
@@ -152,6 +156,10 @@ export default async function PostmortemsPage({
       />
 
       <div className="space-y-4 md:space-y-6">
+        {helpersOn && (
+          <OnDemandExplain label="Find recurring themes" load={postmortemThemesAction} />
+        )}
+
         {/* Unified Search & Filters Toolbar */}
         <PostmortemsFilters
           currentStatus={status}

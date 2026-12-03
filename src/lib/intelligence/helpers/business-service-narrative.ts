@@ -14,7 +14,7 @@ import { opsHelpersOn, phraseOnDemand, type OnDemandDetail } from './on-demand';
 /** Bump when the instruction or the facts change, so cached narratives are not reused. */
 export const BS_STATUS_NARRATIVE_PROMPT = {
   id: 'business-service.status-narrative',
-  version: 2,
+  version: 3,
 } as const;
 
 const INSTRUCTION =
@@ -29,7 +29,7 @@ export type BusinessServiceNarrativeInput = {
   /** Names for the reason sentences, already limited to what the viewer may read. */
   services: Map<string, string>;
   businessServices: Map<string, string>;
-  /** Oldest open incident start per impacted service the viewer may read. */
+  /** Start of each incident behind a reason, for incidents the viewer may read. */
   openSince: Map<string, Date>;
   now: Date;
 };
@@ -62,8 +62,11 @@ export function businessServiceNarrativeFacts(input: BusinessServiceNarrativeInp
     });
     const line = lines.get(sentence) ?? { count: 0 };
     line.count += 1;
-    if (reason.kind === 'DIRECT' || reason.kind === 'DEPENDENCY')
-      line.started ??= input.openSince.get(reason.serviceId);
+    if (reason.kind === 'DIRECT' || reason.kind === 'DEPENDENCY') {
+      // Only incidents that drive the status count, never a snoozed or below-threshold one on the service.
+      const started = input.openSince.get(reason.incidentId);
+      if (started && (!line.started || started < line.started)) line.started = started;
+    }
     lines.set(sentence, line);
   }
   const distinct = [...lines];
@@ -106,6 +109,9 @@ export async function businessServiceStatusNarrative(
     }
     if (reason.kind === 'NESTED') childIds.add(reason.childBusinessServiceId);
   }
+  const reasonIncidentIds = health.reasons.flatMap(reason =>
+    reason.kind === 'DIRECT' || reason.kind === 'DEPENDENCY' ? [reason.incidentId] : []
+  );
   const [services, children, open] = await Promise.all([
     prisma.service.findMany({
       where: { AND: [serviceReadWhere(actor), { id: { in: [...serviceIds] } }] },
@@ -117,21 +123,12 @@ export async function businessServiceStatusNarrative(
     }),
     prisma.incident
       .findMany({
-        where: {
-          AND: [
-            incidentReadWhere(actor),
-            { serviceId: { in: [...serviceIds] }, status: { not: 'RESOLVED' } },
-          ],
-        },
-        orderBy: { createdAt: 'asc' },
-        take: 200,
-        select: { serviceId: true, createdAt: true },
+        where: { AND: [incidentReadWhere(actor), { id: { in: reasonIncidentIds } }] },
+        select: { id: true, createdAt: true },
       })
       .catch(() => []),
   ]);
-  const openSince = new Map<string, Date>();
-  for (const row of open)
-    if (!openSince.has(row.serviceId)) openSince.set(row.serviceId, row.createdAt);
+  const openSince = new Map(open.map(row => [row.id, row.createdAt]));
 
   const detail = businessServiceNarrativeFacts({
     name: item.name,

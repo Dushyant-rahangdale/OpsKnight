@@ -337,6 +337,12 @@ describe('provider test connection', () => {
     expect(await testProviderConnection(provider.id)).toEqual({ ok: false, reason: 'REJECTED' });
     model.script.push({ status: 500 });
     expect(await testProviderConnection(provider.id)).toEqual({ ok: false, reason: 'FAILED' });
+    // A quota or rate limit (Gemini free tier on staging) says so instead of "try again later".
+    model.script.push({ status: 429 });
+    expect(await testProviderConnection(provider.id)).toEqual({
+      ok: false,
+      reason: 'RATE_LIMITED',
+    });
     expect(await testProviderConnection('missing')).toEqual({ ok: false, reason: 'NOT_FOUND' });
   });
 
