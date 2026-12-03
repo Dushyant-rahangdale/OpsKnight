@@ -43,9 +43,13 @@ vi.mock('@/lib/analytics/drilldown', () => ({
   DRILL_KINDS: ['all', 'open'],
   queryDrilldown: vi.fn(async () => ({ total: 0, incidents: [], nextCursor: null })),
 }));
-vi.mock('@/lib/business-services/impact-report', () => ({
-  getBusinessImpactReport: vi.fn(),
-  parseImpactReportParams: () => ({ days: 30, teamId: null, tier: null }),
+const getBusinessImpactReport = vi.fn(async (..._args: unknown[]) => ({
+  rows: [],
+  truncated: false,
+}));
+vi.mock('@/lib/business-services/impact-report', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/business-services/impact-report')>()),
+  getBusinessImpactReport: (...args: unknown[]) => getBusinessImpactReport(...args),
 }));
 
 const { buildAnalyticsTools, ANALYTICS_TOOL_DATA_CLASS } =
@@ -210,5 +214,41 @@ describe('Squire analytics tools', () => {
         id: 'template:executive-overview',
       }).execute({ change: 'schedule' })
     ).toEqual({ error: 'Open or name a saved dashboard; ready-made ones are copied first.' });
+  });
+
+  it('keeps an explicit default period on screen instead of the dashboard’s saved one', async () => {
+    getDashboard.mockResolvedValueOnce({
+      id: 'd1',
+      name: 'Ops',
+      filters: 'range=7d',
+      widgets: [{ id: 'w1', metricKey: 'incidents', title: null, position: {}, config: {} }],
+    });
+    resolveWidgets.mockResolvedValue({ w1: numberResult(5, 4) });
+    // The page shows ?range=30d, whose canonical form is '' (the default period).
+    await tool('get_dashboard_data', { kind: 'dashboard', id: 'd1', filters: '' }).execute({});
+    expect(resolveWidgets.mock.calls[0][1]).toBe('');
+  });
+
+  it('reads Business impact with the page filters, the model’s arguments on top', async () => {
+    const result = (await tool('get_business_impact', {
+      kind: 'analytics',
+      id: 'business-impact',
+      filters: 'days=7&team=t1&tier=TIER_0',
+    }).execute({})) as { link: string };
+    expect(getBusinessImpactReport.mock.calls.at(-1)?.[1]).toMatchObject({
+      days: 7,
+      teamId: 't1',
+      tier: 'TIER_0',
+    });
+    expect(result.link).toBe('/reports/business-impact?days=7&team=t1&tier=TIER_0');
+    await tool('get_business_impact', {
+      kind: 'analytics',
+      id: 'business-impact',
+      filters: 'days=7&team=t1',
+    }).execute({ days: 90 });
+    expect(getBusinessImpactReport.mock.calls.at(-1)?.[1]).toMatchObject({
+      days: 90,
+      teamId: 't1',
+    });
   });
 });

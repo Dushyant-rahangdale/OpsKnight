@@ -6,6 +6,7 @@ import { ANALYTICS_RANGES, createAnalyticsContext, parseAnalyticsParams } from '
 import { DRILL_KINDS, queryDrilldown } from '@/lib/analytics/drilldown';
 import {
   getBusinessImpactReport,
+  impactReportSearch,
   parseImpactReportParams,
 } from '@/lib/business-services/impact-report';
 import { CATALOG, getCatalogEntry } from '@/lib/reports/catalog';
@@ -109,7 +110,10 @@ export function buildAnalyticsTools(
   options: { page?: AnalyticsPage | null } = {}
 ): AiToolDefinition[] {
   if (!actorHasCapability(actor, CAPABILITIES.REPORT_READ)) return [];
-  const pageFilters = options.page?.filters ? canonical(options.page.filters) : '';
+  // Canonical filters drop the default period, so `range=30d` becomes ''. Whether the page sent filters at
+  // all is kept apart: an explicit default period on screen must not fall back to a dashboard's saved one.
+  const pageHasFilters = options.page?.filters !== undefined;
+  const pageFilters = pageHasFilters ? canonical(options.page!.filters!) : '';
   const visible = () => CATALOG.filter(entry => canSeeAccess(actor, entry.access));
 
   return [
@@ -256,7 +260,7 @@ export function buildAnalyticsTools(
         const view = await readableDashboardView(actor, id);
         if (!view) return NOT_FOUND;
         // The filters on screen win for the open dashboard; another dashboard uses its saved ones.
-        const query = isScreen && pageFilters ? pageFilters : view.filters;
+        const query = isScreen && pageHasFilters ? pageFilters : view.filters;
         return {
           dashboard: view.name,
           ...(await numbersFor(actor, query, view.widgets)),
@@ -315,21 +319,38 @@ export function buildAnalyticsTools(
       kind: 'READ',
       inputSchema: {
         type: 'object',
-        properties: { days: { type: 'integer', enum: [7, 30, 90] } },
+        properties: {
+          days: { type: 'integer', enum: [7, 30, 90] },
+          teamId: { type: 'string', maxLength: 100, description: 'Owner team id.' },
+          tier: { type: 'string', maxLength: 16, description: 'Business service tier.' },
+        },
         additionalProperties: false,
       },
       execute: async input => {
         const parsed = z
-          .object({ days: z.union([z.literal(7), z.literal(30), z.literal(90)]).optional() })
+          .object({
+            days: z.union([z.literal(7), z.literal(30), z.literal(90)]).optional(),
+            teamId: z.string().trim().min(1).max(100).optional(),
+            tier: z.string().trim().min(1).max(16).optional(),
+          })
           .strict()
           .safeParse(input);
         if (!parsed.success) return { error: 'Invalid input' };
-        const params = parseImpactReportParams(
-          new URLSearchParams(parsed.data.days ? { days: String(parsed.data.days) } : {})
+        // The Business impact page's own filters (days, team, tier), with the model's arguments on top.
+        const search = new URLSearchParams(
+          options.page?.kind === 'analytics' && options.page.id === 'business-impact'
+            ? (options.page.filters ?? '')
+            : ''
         );
+        if (parsed.data.days) search.set('days', String(parsed.data.days));
+        if (parsed.data.teamId) search.set('team', parsed.data.teamId);
+        if (parsed.data.tier) search.set('tier', parsed.data.tier);
+        const params = parseImpactReportParams(search);
         const report = await getBusinessImpactReport(actor, params);
         return {
           period: `last ${params.days} days`,
+          ...(params.teamId ? { ownerTeam: params.teamId } : {}),
+          ...(params.tier ? { tier: params.tier } : {}),
           businessServices: report.rows.slice(0, 20).map(row => ({
             name: row.name,
             tier: row.criticality,
@@ -341,7 +362,7 @@ export function buildAnalyticsTools(
             worstMember: row.worstMember?.name ?? null,
           })),
           ...(report.truncated ? { truncated: true } : {}),
-          link: `/reports/business-impact?days=${params.days}`,
+          link: `/reports/business-impact${impactReportSearch(params) ? `?${impactReportSearch(params)}` : ''}`,
         };
       },
     },

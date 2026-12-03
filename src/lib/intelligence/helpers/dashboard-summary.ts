@@ -22,7 +22,9 @@ export async function dashboardFacts(
 ): Promise<{ name: string; period: string; facts: string } | null> {
   const view = await readableDashboardView(actor, id);
   if (!view || !view.widgets.length) return null;
-  const query = filters ? canonicalFilters(filters) : view.filters;
+  // Filters given (even empty, which is the default period) are what the screen shows; only no filters at
+  // all means the dashboard's saved ones.
+  const query = filters !== undefined ? canonicalFilters(filters) : view.filters;
   const results = await resolveWidgets(actor, query, view.widgets);
   const period = filtersPeriodLabel(query);
   return {

@@ -457,7 +457,8 @@ const ANALYTICS_PAGES: Readonly<Record<string, { name: string; path: string }>> 
 
 /** Period and filters on an Analytics page, in words for the model; ids stay as they are. */
 function analyticsScreen(filters: string | undefined, saved = ''): string {
-  const query = canonicalFilters(filters || saved);
+  // Filters sent (even empty) are what is on screen; none at all means the dashboard's saved ones.
+  const query = canonicalFilters(filters !== undefined ? filters : saved);
   const rest = new URLSearchParams(query);
   for (const key of ['range', 'window', 'from', 'to', 'compare']) rest.delete(key);
   return `Period on screen: ${filtersPeriodLabel(query)}. Filters: ${rest.toString() || 'none'}.`;
@@ -570,7 +571,11 @@ export async function resolvePageContext(
           id: context.id,
           name: page.name,
           path: page.path,
-          detail: `${analyticsScreen(context.filters)} Read numbers with query_report_metrics; it uses these filters by default.`,
+          // Business impact has its own filters (days, team, tier), not the analytics ones.
+          detail:
+            context.id === 'business-impact'
+              ? `Report filters on screen: ${context.filters || 'last 30 days, all teams and tiers'}. Read it with get_business_impact; it uses these filters by default.`
+              : `${analyticsScreen(context.filters)} Read numbers with query_report_metrics; it uses these filters by default.`,
         };
       }
       case 'dashboard': {

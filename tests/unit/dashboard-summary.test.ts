@@ -18,7 +18,7 @@ vi.mock('@/lib/reports/dashboards', () => ({
     id === 'd1'
       ? {
           name: 'Ops',
-          filters: 'range=30d',
+          filters: 'range=7d',
           href: '/reports/dashboards/d1',
           widgets: [{ id: 'w1', metricKey: 'incidents', title: null, position: {}, config: {} }],
         }
@@ -56,8 +56,9 @@ describe('Summarise this dashboard', () => {
     });
   });
 
-  it('uses the saved filters when none are on screen, and keeps the facts without AI', async () => {
+  it('treats empty filters as the default period on screen, not the saved one', async () => {
     phraseOnDemand.mockResolvedValue(null);
+    // Saved filters are range=7d in this mock; '' is the default (30 days) shown on screen.
     const result = await dashboardSummary(actor, 'd1', '');
     expect(result).toMatchObject({ phrasing: null });
     expect(result?.detail).toContain('last 30 days');
