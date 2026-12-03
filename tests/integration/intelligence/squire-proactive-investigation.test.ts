@@ -287,16 +287,22 @@ describe('automatic investigations', () => {
     expect(model.requests).toHaveLength(0);
   });
 
-  it('reads only what the owning team may open, so a private incident is not even a candidate', async () => {
+  it('investigates a private incident too: visibility is status-page only', async () => {
     const { service, admin, high } = await setup({ ai: true });
     await enable(service.id, admin.id);
     await db.incident.update({ where: { id: high.id }, data: { visibility: 'PRIVATE' } });
-    // The scan mirrors incidentReadWhere's team-shared rule (private incidents are shared only with their
-    // assignee and watchers), so the team-scoped reader is never queued for one every minute.
-    expect(await scanProactiveWork(budget)).toBe(0);
-    // A job for it anyway (queued earlier) is still refused at the access check.
-    expect(await runProactiveJob(`INVESTIGATION:${high.id}`, 1, budget)).toBe('skipped');
-    expect(await db.squireProactiveNote.count()).toBe(0);
-    expect(model.requests).toHaveLength(0);
+    await scanProactiveWork(budget);
+    expect(await queued()).toEqual([`INVESTIGATION:${high.id}`]);
+    // The owning team cannot open it (shared only with assignee and watchers), so it reads workspace-wide.
+    scriptInvestigation();
+    expect(await runProactiveJob(`INVESTIGATION:${high.id}`, 1, budget)).toBe('written');
+    const note = await db.squireProactiveNote.findUniqueOrThrow({
+      where: { incidentId_kind: { incidentId: high.id, kind: 'INVESTIGATION' } },
+    });
+    const content = note.content as { answer: string; readScope: string };
+    expect(content.answer).toContain('Release 42');
+    // Recorded as a workspace-wide run, so chat gets only a link, never the findings.
+    expect(content.readScope).toBe('WORKSPACE');
+    expect(model.requests.length).toBeGreaterThan(0);
   });
 });

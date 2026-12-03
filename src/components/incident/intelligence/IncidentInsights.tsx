@@ -279,13 +279,6 @@ async function InsightsSection({
               )}
             </>
           )}
-          {investigation && decision?.outcome.endsWith(':NO_OWNING_TEAM') && (
-            <p className="text-xs text-muted-foreground">
-              This is a brief, not a full investigation: no team owns this service, and a full
-              investigation reads with the owning team&rsquo;s access. Give the service an owning
-              team to allow it.
-            </p>
-          )}
           {running && (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />

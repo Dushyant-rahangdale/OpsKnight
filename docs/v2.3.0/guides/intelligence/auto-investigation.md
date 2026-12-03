@@ -71,8 +71,13 @@ several separated by commas) to limit it to that organisation's repositories: a 
 is not read. Every tool appears in the evidence with how its read went (read, no data, not matched, failing,
 rate limited, not allowed), so a missing source is never silent.
 
-When **Full investigation** cannot run (the incident has no owning team, or the investigation fails), the
-brief is written instead and the reason is recorded with the run.
+A full investigation reads as the incident's owning team. When no team owns the incident, or the team
+cannot open it (a private incident), it reads workspace-wide instead, still read-only. Private and public
+only decide what the status page shows; they never stop an investigation. Each viewer sees the answer only
+when they can open every source it cites. A workspace-wide run posts only a link in Slack, Teams, webhooks
+and email, never its findings.
+
+When **Full investigation** fails, the brief is written instead and the reason is recorded with the run.
 
 ## Depths
 
@@ -158,7 +163,7 @@ Every field is optional; the ones present must all hold. Lists take `in` (only t
 | `triggers`          | `CREATED`, `REOPENED`, `URGENCY_RAISED`, `PRIORITY_RAISED` (default: all four)                                                                     |
 | `storm`             | `NONE`, `PARENT`, `CHILD` (default: storm children are skipped; their parent is handled)                                                           |
 | `maintenance`       | `SKIP` (default), `INCLUDE`, `ONLY`                                                                                                                |
-| `visibility`        | `PUBLIC` (default), `PRIVATE`                                                                                                                      |
+| `visibility`        | `PUBLIC`, `PRIVATE` (default: both; status-page visibility never gates investigation)                                                              |
 | `time`              | A time zone, weekdays, `from` and `to`, and `INSIDE` or `OUTSIDE` the window                                                                       |
 
 Regular expressions are checked when you save and refused if they can backtrack catastrophically.
@@ -171,7 +176,7 @@ is evaluated again, once, and the deeper rule runs. So is a reopened incident.
 | Field                                  | Default                 | Meaning                                                                                                                                                                                     |
 | -------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `depth`                                | (required)              | See the table above                                                                                                                                                                         |
-| `startDelaySeconds`                    | 45                      | Wait for grouping to settle and flapping alerts to resolve first                                                                                                                            |
+| `startDelaySeconds`                    | 20                      | Wait for grouping to settle and flapping alerts to resolve first                                                                                                                            |
 | `onlyIfStillOpen`                      | true                    | Skip incidents resolved before the run starts                                                                                                                                               |
 | `reassess`                             | on, 10 min, 12/day      | `ON_SIGNAL`: re-run on new alerts, notes, status or urgency changes, or deploys; `INTERVAL`: every debounce; `minDeltaPct`: with no new alert or deploy, only when a metric moved that much |
 | `budget.maxTokens`                     | 40,000                  | Model tokens one investigation may use                                                                                                                                                      |

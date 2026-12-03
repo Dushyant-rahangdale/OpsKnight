@@ -177,8 +177,8 @@ export async function scanProactiveWork(budget: Budget): Promise<number> {
             select: { id: true },
           })
         : [],
-      // Visibility (PUBLIC/PRIVATE) is status-page only and never gates Squire; the investigation still reads
-      // only what the owning team can open, and viewers are re-checked per source when the note is shown.
+      // Visibility (PUBLIC/PRIVATE) is status-page only and never gates Squire: a private incident is read
+      // workspace-wide (read-only), and viewers are re-checked per source when the note is shown.
       investigate.length
         ? tx.incident.findMany({
             where: {
@@ -192,10 +192,6 @@ export async function scanProactiveWork(budget: Budget): Promise<number> {
               ],
               status: { in: [...OPEN] },
               urgency: 'HIGH',
-              // Mirrors the team-shared part of incidentReadWhere: the team-scoped reader the investigation runs
-              // as cannot open an incident shared only with its assignee and watchers, so it is not a candidate
-              // (rather than being queued every minute and skipped at the access check).
-              visibility: 'PUBLIC',
               createdAt: {
                 gte: new Date(now.getTime() - PROACTIVE_LIMITS.investigationWindowMs),
                 lte: new Date(now.getTime() - 60_000),
@@ -807,9 +803,14 @@ async function publishInvestigation(
       0,
       200
     ),
-    markdown: channelSafeInvestigation(content.answer, incidentId),
+    // A workspace-wide run's findings stay on the incident page, where each viewer's access is checked.
+    markdown:
+      content.readScope === 'WORKSPACE'
+        ? 'Squire investigated this incident. Open it in OpsKnight to read the findings.'
+        : channelSafeInvestigation(content.answer, incidentId),
   });
-  if (digest && !digestIsEmpty(digest))
+  // The digest quotes hypothesis titles and next checks: never posted for a workspace-wide run.
+  if (digest && !digestIsEmpty(digest) && content.readScope !== 'WORKSPACE')
     await publishSquireUpdate({
       incidentId,
       kind: 'DIGEST',

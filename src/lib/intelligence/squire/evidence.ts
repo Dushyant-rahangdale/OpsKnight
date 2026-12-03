@@ -24,7 +24,7 @@ export const MAX_EVIDENCE_SOURCES = 32;
  */
 export const MAX_RESULT_BYTES = 6_000;
 const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value) ?? '', 'utf8');
-const OVER_CAP_NOTICE = `This answer read more than ${MAX_EVIDENCE_SOURCES} sources; later reads are used without citations.`;
+export const OVER_CAP_NOTICE = `This answer read more than ${MAX_EVIDENCE_SOURCES} sources; later reads are used without citations.`;
 
 /**
  * An oversized result keeps its leading rows: the longest list (the result itself, or a top-level field) is

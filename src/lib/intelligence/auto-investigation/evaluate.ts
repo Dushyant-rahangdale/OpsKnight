@@ -132,12 +132,13 @@ export function matchesRule(match: RuleMatch, facts: AutoInvestigationFacts, now
   if (!inList(match.teams, facts.teamId)) return false;
   if (!inList(match.environments, facts.environment)) return false;
   if (match.labels?.some(matcher => !labelMatches(matcher, facts.labels))) return false;
-  // Safe defaults: storm children ride on their parent, maintenance is quiet, private incidents are skipped.
+  // Safe defaults: storm children ride on their parent, maintenance is quiet. Visibility (PUBLIC/PRIVATE) is
+  // status-page only, so every incident matches unless a rule narrows it explicitly.
   if (!inList(match.storm ?? { notIn: ['CHILD'] }, facts.storm)) return false;
   const maintenance = match.maintenance ?? 'SKIP';
   if (maintenance === 'SKIP' && facts.inMaintenance) return false;
   if (maintenance === 'ONLY' && !facts.inMaintenance) return false;
-  if (!inList(match.visibility ?? { in: ['PUBLIC'] }, facts.visibility)) return false;
+  if (!inList(match.visibility, facts.visibility)) return false;
   if (match.time && !inTimeWindow(match.time, now)) return false;
   return true;
 }

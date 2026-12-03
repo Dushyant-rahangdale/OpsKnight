@@ -327,8 +327,13 @@ export const investigationContentSchema = z
     v: z.literal(1),
     answer: text(20_000),
     partial: z.boolean(),
-    /** The team whose read access bounded the investigation. */
+    /** The team whose read access bounded the investigation ('' when none owns the incident). */
     teamId: z.string().max(64),
+    /**
+     * WORKSPACE: read read-only across every team (no owning team, or it could not open the incident). Such a
+     * run's text is never posted to chat, webhooks or email, only a link: no channel check covers what it read.
+     */
+    readScope: z.enum(['TEAM', 'WORKSPACE']).optional(),
     sources: z
       .array(z.object({ kind: z.string().max(32), id: z.string().max(128) }).strict())
       .max(64),

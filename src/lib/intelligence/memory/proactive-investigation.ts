@@ -9,7 +9,7 @@ import { getGuidance } from '../ai/prompts';
 import { getAiSettings } from '../ai/settings';
 import { AI_SETTINGS_DEFAULTS } from '../ai/contract';
 import { listEligibleConnections } from '../connectors/service';
-import { SquireEvidenceRegistry } from '../squire/evidence';
+import { OVER_CAP_NOTICE, SquireEvidenceRegistry } from '../squire/evidence';
 import { readSourceStates, sourceKey } from '../squire/evidence-access';
 import { buildSystemPrompt } from '../squire/prompt';
 import { streamInvestigation } from '../squire/investigation/turn';
@@ -43,6 +43,30 @@ export function teamReadActor(teamId: string): AuthorizationActor {
   };
 }
 
+/** The same read-only set, widened to every team: no write capability. */
+const UNOWNED_READ_CAPABILITIES: ReadonlySet<Capability> = new Set([
+  CAPABILITIES.INCIDENT_READ_ALL,
+  CAPABILITIES.SERVICE_READ_ALL,
+  CAPABILITIES.METRICS_READ_ALL,
+  CAPABILITIES.SCHEDULE_READ_ALL,
+  CAPABILITIES.INTELLIGENCE_SUGGESTIONS_READ,
+]);
+
+/**
+ * The identity for an incident its owning team cannot open: no team owns it, or it is PRIVATE (status-page
+ * visibility, which never gates Squire). It reads workspace-wide, still read-only; answers stay hidden from
+ * viewers who cannot open every cited source.
+ */
+export function unownedReadActor(): AuthorizationActor {
+  return {
+    id: PROACTIVE_AI_ACTOR,
+    role: 'USER',
+    status: 'ACTIVE',
+    teamIds: [],
+    capabilities: UNOWNED_READ_CAPABILITIES,
+  };
+}
+
 const QUESTION = (incidentId: string) =>
   `Investigate incident ${incidentId}: what is the most likely cause, and what should the responders check next? Say "inconclusive" when the evidence does not establish a cause.`;
 
@@ -62,10 +86,11 @@ const REASSESS = (incidentId: string, previous: PreviousInvestigation) =>
   ].join('\n\n');
 
 /**
- * Runs one investigation for one incident as its owning team, through the same engine, gateway admission, token
+ * Runs one investigation for one incident as its owning team (or read-only workspace-wide when no team owns
+ * it or the team cannot open it, e.g. a status-page-private incident), through the same engine, gateway admission, token
  * ceiling and data-class rules as an investigation turn in chat. Null means "write nothing": AI or investigation
- * mode off, the per-service spend limit reached, no provider for Personal data, no owning team, the incident not
- * readable by that team, or nothing concluded. A partial run (planner or diagnosis failed, rate limit, token
+ * mode off, the per-service spend limit reached, no provider for Personal data, the incident
+ * not readable even workspace-wide, or nothing concluded. A partial run (planner or diagnosis failed, rate limit, token
  * budget, steps, abort) is also null: its text is a deterministic list of reads, never a conclusion to publish.
  * `deadline` (epoch ms) is when the run must conclude by, inside the lane's job budget.
  */
@@ -93,12 +118,21 @@ export async function investigateIncident(
     where: { id: incidentId },
     select: { teamId: true, service: { select: { teamId: true } } },
   });
-  const teamId = incident?.teamId ?? incident?.service.teamId;
-  if (!teamId) return null;
-  const actor = teamReadActor(teamId);
-  // The owning team must be able to open the incident itself (a private incident is never investigated).
-  const scope = await readSourceStates(actor, [{ kind: 'incident', id: incidentId }]);
-  if (!scope.has(sourceKey({ kind: 'incident', id: incidentId }))) return null;
+  if (!incident) return null;
+  const teamId = incident.teamId ?? incident.service.teamId;
+  const source = { kind: 'incident' as const, id: incidentId };
+  const readable = async (reader: AuthorizationActor) =>
+    (await readSourceStates(reader, [source])).has(sourceKey(source));
+  // The owning team first. Status-page visibility (a PRIVATE incident is team-shared only with its assignee and
+  // watchers) and team-less incidents fall back to the read-only workspace reader, so they are investigated too.
+  let actor = teamId ? teamReadActor(teamId) : unownedReadActor();
+  let workspace = !teamId;
+  if (!(await readable(actor))) {
+    if (!teamId) return null;
+    actor = unownedReadActor();
+    workspace = true;
+    if (!(await readable(actor))) return null;
+  }
   // Shares the proactive notes' daily cap per service (one atomic counter).
   if (
     settings.spendControlsEnabled &&
@@ -134,6 +168,7 @@ export async function investigateIncident(
 
   let answer = '';
   let partial = false;
+  let uncited = false;
   let citations: InvestigationContent['citations'] = [];
   for await (const event of streamInvestigation({
     actor,
@@ -156,7 +191,8 @@ export async function investigateIncident(
     suggestions: [],
     verifiedHash: '',
     observability,
-    knowledge,
+    // Knowledge passages are not cited sources, so no viewer check covers them: none for a workspace-wide run.
+    knowledge: knowledge && !workspace,
     // A slow run concludes from what it read instead of being aborted by the job budget (and retried).
     ...(deadline !== undefined ? { deadlineAt: deadline } : {}),
     ...limits,
@@ -174,14 +210,19 @@ export async function investigateIncident(
         href: item.href,
       }));
     else if (event.type === 'memory') partial = Boolean(event.turn.notices?.length);
+    else if (event.type === 'notice' && event.text === OVER_CAP_NOTICE) uncited = true;
   }
   answer = answer.trim();
   if (!answer || partial) return null;
+  // Past the citation cap reads go uncited, so the per-viewer source check cannot cover them: a workspace-wide
+  // run may have read another team's data that way, and is not published.
+  if (workspace && uncited) return null;
   return {
     v: 1,
     answer: answer.slice(0, 20_000),
     partial: false,
-    teamId,
+    teamId: teamId ?? '',
+    readScope: workspace ? 'WORKSPACE' : 'TEAM',
     sources: evidence
       .sources()
       .slice(0, 64)

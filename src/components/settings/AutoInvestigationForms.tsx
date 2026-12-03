@@ -20,6 +20,7 @@ import { EvidencePackView } from '@/components/incident/intelligence/EvidencePac
 import type { SimulationResult } from '@/lib/intelligence/auto-investigation/simulate';
 import {
   ALERT_SOURCES,
+  AUTO_INVESTIGATION_LIMITS,
   DELIVERY_TARGETS,
   DEPTHS,
   PRIORITY_TOKENS,
@@ -27,6 +28,7 @@ import {
   renderDeliveryTemplate,
   type QuickSetup,
   SEVERITIES,
+  START_DELAY_SECONDS,
   TEMPLATE_PLACEHOLDERS,
   URGENCIES,
 } from '@/lib/intelligence/auto-investigation/contract';
@@ -87,12 +89,15 @@ const QUICK_INCIDENTS = [
 export function AutoInvestigationQuickSetup({
   value,
   revision,
+  services = [],
   customRules,
   canManage,
 }: {
   /** The current simple setup, or null when off or never set. */
   value: QuickSetup | null;
   revision: number;
+  /** Services that can be picked when it should run only for some. */
+  services?: { id: string; name: string }[];
   /** The workspace rules were written by hand: saving here replaces them. */
   customRules: boolean;
   canManage: boolean;
@@ -106,6 +111,13 @@ export function AutoInvestigationQuickSetup({
   const [top, setTop] = useState(start.investigateTopPriority);
   const [chat, setChat] = useState(start.postToChat);
   const [cap, setCap] = useState(start.monthlyUsd === undefined ? '' : String(start.monthlyUsd));
+  // A picked service that no longer exists is dropped, so it neither counts toward the limit nor is saved
+  // (read-only viewers get no service list, and keep the count).
+  const [picked, setPicked] = useState<string[] | null>(
+    start.services && services.length
+      ? start.services.filter(serviceId => services.some(service => service.id === serviceId))
+      : (start.services ?? null)
+  );
   const [resets, setResets] = useState(0);
   const id = useId();
   const disabled = !canManage || saving;
@@ -200,6 +212,7 @@ export function AutoInvestigationQuickSetup({
               />
             </label>
           </div>
+          <ServiceScope services={services} picked={picked} onChange={setPicked} />
           {depth !== 'INVESTIGATE' && (
             <label htmlFor={`${id}-top`} className="flex items-start gap-2 text-sm">
               <input
@@ -250,6 +263,145 @@ export function AutoInvestigationQuickSetup({
         </div>
       )}
     </form>
+  );
+}
+
+/** The quick rules accept at most this many services (the rule match list limit). */
+const MAX_SERVICES = AUTO_INVESTIGATION_LIMITS.maxListValues;
+
+/**
+ * All services, or a picked list of up to 50. Picks are sent as hidden inputs, so a search or filter that hides
+ * a picked service never drops it from the save.
+ */
+function ServiceScope({
+  services,
+  picked,
+  onChange,
+}: {
+  services: { id: string; name: string }[];
+  picked: string[] | null;
+  onChange: (next: string[] | null) => void;
+}) {
+  const id = useId();
+  const [query, setQuery] = useState('');
+  const [onlyPicked, setOnlyPicked] = useState(false);
+  const needle = query.trim().toLowerCase();
+  const shown = services.filter(
+    service =>
+      (!needle || service.name.toLowerCase().includes(needle)) &&
+      (!onlyPicked || picked?.includes(service.id))
+  );
+  const full = (picked?.length ?? 0) >= MAX_SERVICES;
+  const toggle = (serviceId: string, on: boolean) =>
+    picked && onChange(on ? [...picked, serviceId] : picked.filter(other => other !== serviceId));
+  return (
+    <fieldset className="space-y-2 text-sm">
+      <legend className="font-medium">Which services</legend>
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        <label className="flex items-center gap-2">
+          <input
+            type="radio"
+            name="serviceScope"
+            value="ALL"
+            checked={picked === null}
+            onChange={() => onChange(null)}
+          />
+          All services
+        </label>
+        <label className="flex items-center gap-2">
+          <input
+            type="radio"
+            name="serviceScope"
+            value="SELECTED"
+            checked={picked !== null}
+            onChange={() => onChange(picked ?? [])}
+          />
+          Only selected services
+        </label>
+      </div>
+      {picked !== null && (
+        <div className="space-y-2 rounded-md border border-border p-3">
+          {picked.map(serviceId => (
+            <input key={serviceId} type="hidden" name="services" value={serviceId} />
+          ))}
+          {services.length === 0 ? (
+            <p className="text-muted-foreground">No services to show.</p>
+          ) : (
+            <>
+              <label htmlFor={`${id}-search`} className="sr-only">
+                Search services
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <input
+                  id={`${id}-search`}
+                  type="search"
+                  value={query}
+                  onChange={event => setQuery(event.target.value)}
+                  onKeyDown={event => event.key === 'Enter' && event.preventDefault()}
+                  placeholder="Search services"
+                  className="block w-full rounded-md border border-input bg-background px-2 py-1.5"
+                />
+                <label className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    checked={onlyPicked}
+                    onChange={event => setOnlyPicked(event.target.checked)}
+                  />
+                  Show selected only
+                </label>
+              </div>
+              <div
+                role="group"
+                aria-label="Services to investigate"
+                className="grid max-h-56 grid-cols-1 gap-x-4 gap-y-0.5 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3"
+              >
+                {shown.length === 0 && (
+                  <p className="col-span-full px-1 py-2 text-muted-foreground">
+                    {needle ? `No service matches “${query}”.` : 'No service selected yet.'}
+                  </p>
+                )}
+                {shown.map(service => {
+                  const checked = picked.includes(service.id);
+                  return (
+                    <label
+                      key={service.id}
+                      className={`flex items-center gap-2 rounded px-1 py-1 hover:bg-muted ${
+                        !checked && full ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={!checked && full}
+                        onChange={event => toggle(service.id, event.target.checked)}
+                      />
+                      <span className="truncate" title={service.name}>
+                        {service.name}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </>
+          )}
+          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span aria-live="polite">
+              {picked.length} of {MAX_SERVICES} selected
+              {full ? ' (limit reached)' : ''}. This setting skips every other service.
+            </span>
+            {picked.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onChange([])}
+                className="underline underline-offset-4 hover:text-foreground"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </fieldset>
   );
 }
 
@@ -757,7 +909,7 @@ export function RuleBuilder({ onAdd }: { onAdd: (rule: Record<string, unknown>) 
   const [source, setSource] = useState<string[]>([]);
   const [depth, setDepth] = useState<string>('SUMMARY');
   const [targets, setTargets] = useState<string[]>(['ALERT_THREAD']);
-  const [delay, setDelay] = useState('45');
+  const [delay, setDelay] = useState(String(START_DELAY_SECONDS));
   const [dailyUsd, setDailyUsd] = useState('');
   const [template, setTemplate] = useState('');
   const id = useId();

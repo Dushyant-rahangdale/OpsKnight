@@ -187,6 +187,8 @@ export function nextInvestigationContent(
     digest,
     content: {
       ...next,
+      // Sticky: once any run read workspace-wide, its text may live on in this note and its digests.
+      ...(previous.readScope === 'WORKSPACE' ? { readScope: 'WORKSPACE' as const } : {}),
       assessedAt: input.startedAt.toISOString(),
       revision,
       reassessedAt: withAttempt(previous, input.startedAt),

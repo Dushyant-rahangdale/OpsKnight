@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { AppError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
+import prisma from '@/lib/prisma';
 import { assertCapability } from '@/lib/rbac';
 import { CAPABILITIES } from '@/lib/authorization';
 import { parse as parseYaml } from 'yaml';
@@ -14,6 +15,7 @@ import {
   savePolicy,
 } from '@/lib/intelligence/auto-investigation/policy';
 import {
+  AUTO_INVESTIGATION_LIMITS,
   quickSetupDefinition,
   quickSetupSchema,
 } from '@/lib/intelligence/auto-investigation/contract';
@@ -121,7 +123,7 @@ export async function saveAutoInvestigationPolicyAction(
   }
 }
 
-/** The settings page's simple setup: one switch, depth, which incidents, chat posting and a monthly cap. */
+/** The settings page's simple setup: one switch, depth, which incidents and services, chat posting and a monthly cap. */
 export async function saveQuickAutoInvestigationAction(
   _state: AutoInvestigationActionState,
   form: FormData
@@ -129,6 +131,20 @@ export async function saveQuickAutoInvestigationAction(
   try {
     const actor = await assertCapability(CAPABILITIES.INTELLIGENCE_MANAGE);
     const cap = text(form, 'monthlyUsd');
+    const selected = form.get('serviceScope') === 'SELECTED';
+    const services = [...new Set(form.getAll('services').map(String).filter(Boolean))];
+    if (selected && services.length === 0)
+      return { ok: false, message: 'Pick at least one service, or choose All services.' };
+    if (services.length > AUTO_INVESTIGATION_LIMITS.maxListValues)
+      return {
+        ok: false,
+        message: `Pick at most ${AUTO_INVESTIGATION_LIMITS.maxListValues} services, or choose All services.`,
+      };
+    if (
+      services.length &&
+      (await prisma.service.count({ where: { id: { in: services } } })) !== services.length
+    )
+      return { ok: false, message: 'A picked service no longer exists. Refresh and try again.' };
     const setup = quickSetupSchema.safeParse({
       enabled: form.get('enabled') === 'on',
       depth: text(form, 'depth'),
@@ -136,6 +152,7 @@ export async function saveQuickAutoInvestigationAction(
       investigateTopPriority: form.get('investigateTopPriority') === 'on',
       postToChat: form.get('postToChat') === 'on',
       ...(cap ? { monthlyUsd: Number(cap) } : {}),
+      ...(selected ? { services } : {}),
     });
     if (!setup.success) return { ok: false, message: 'Check the choices and try again.' };
     const current = await getPolicy('WORKSPACE');
@@ -151,7 +168,7 @@ export async function saveQuickAutoInvestigationAction(
     );
     // Every incident is covered now: the old per-service switch has nothing left to do.
     const retired =
-      setup.data.enabled && setup.data.incidents === 'ALL'
+      setup.data.enabled && setup.data.incidents === 'ALL' && !setup.data.services
         ? await retireLegacyInvestigationSwitches({ actorId: actor.id, source: 'UI' })
         : 0;
     revalidatePath(AI_PATH);

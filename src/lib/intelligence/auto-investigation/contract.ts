@@ -197,7 +197,7 @@ export const ruleMatchSchema = z
     storm: oneOf(STORM_ROLES).optional(),
     /** Omitted: incidents opened inside a maintenance window are skipped. */
     maintenance: z.enum(['SKIP', 'INCLUDE', 'ONLY']).optional(),
-    /** Omitted: private incidents are skipped (the owning team cannot read them). */
+    /** Status-page visibility. Omitted: both (it never gates investigation by default). */
     visibility: oneOf(VISIBILITIES).optional(),
     time: timeWindowSchema.optional(),
   })
@@ -278,11 +278,16 @@ export const deliverySchema = z
   });
 export type DeliveryPlan = z.infer<typeof deliverySchema>;
 
+/** Responders see Squire start within about half a minute of the incident opening (polling adds up to 5s). */
+export const START_DELAY_SECONDS = 20;
+/** The earlier default, stored on rules saved before; the simple setup moves those to the new one. */
+const PREVIOUS_START_DELAY_SECONDS = 45;
+
 export const ruleActionSchema = z
   .object({
     depth: z.enum(DEPTHS),
     /** Lets grouping and correlation settle and flapping alerts auto-resolve before anything runs. */
-    startDelaySeconds: z.number().int().min(0).max(3_600).default(45),
+    startDelaySeconds: z.number().int().min(0).max(3_600).default(START_DELAY_SECONDS),
     /** Skip when the incident was resolved before the run started. */
     onlyIfStillOpen: z.boolean().default(true),
     reassess: z
@@ -595,6 +600,12 @@ export const quickSetupSchema = z
     /** Post the brief in the incident's Slack or Teams war room and under the alert notification. */
     postToChat: z.boolean(),
     monthlyUsd: z.number().min(0).max(1_000_000).optional(),
+    /** Service ids to cover; omitted means every service. */
+    services: z
+      .array(shortText(128).min(1))
+      .min(1)
+      .max(AUTO_INVESTIGATION_LIMITS.maxListValues)
+      .optional(),
   })
   .strict();
 export type QuickSetup = z.infer<typeof quickSetupSchema>;
@@ -616,17 +627,23 @@ export function quickSetupDefinition(
   const delivery: NonNullable<RuleInput['action']['delivery']> = {
     targets: setup.postToChat ? ['WAR_ROOM', 'ALERT_THREAD'] : [],
   };
-  const top: RuleInput['match'] = { priority: { in: ['P1', 'P2'] } };
+  const services: RuleInput['match'] = setup.services ? { services: { in: setup.services } } : {};
+  const top: RuleInput['match'] = { ...services, priority: { in: ['P1', 'P2'] } };
   const match: RuleInput['match'] =
     setup.incidents === 'ALL'
-      ? {}
+      ? services
       : setup.incidents === 'HIGH_URGENCY'
-        ? { urgency: { in: ['HIGH'] } }
+        ? { ...services, urgency: { in: ['HIGH'] } }
         : top;
   const depth: RuleInput['action']['depth'] = setup.depth;
   const investigate: RuleInput['action']['depth'] = 'INVESTIGATE';
   // Fields edited as code on a quick rule (template, re-assessment, delay…) survive a save here.
-  const prior = (id: string) => current?.rules.find(rule => rule.id === id)?.action;
+  const prior = (id: string) => {
+    const action = current?.rules.find(rule => rule.id === id)?.action;
+    if (action?.startDelaySeconds !== PREVIOUS_START_DELAY_SECONDS) return action;
+    const { startDelaySeconds: _old, ...rest } = action;
+    return rest;
+  };
   const action = (id: string, ruleDepth: RuleInput['action']['depth']): RuleInput['action'] => ({
     ...prior(id),
     depth: ruleDepth,
@@ -685,5 +702,6 @@ export function readQuickSetup(
     ...(definition.budget?.monthlyUsd !== undefined
       ? { monthlyUsd: definition.budget.monthlyUsd }
       : {}),
+    ...(main.match.services?.in?.length ? { services: main.match.services.in } : {}),
   };
 }
