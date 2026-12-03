@@ -114,6 +114,26 @@ describe('Insights section (desktop)', () => {
     expect(within(card).queryByText(/has nothing to read yet/)).toBeNull();
   });
 
+  it('says why only a brief was written when no team owns the service', async () => {
+    await renderSection(
+      busyInsights({
+        proactive: proactive({
+          investigation: {
+            createdAt: at,
+            updatedAt: at,
+            partial: false,
+            answer: 'Brief.',
+            citations: [],
+            revision: 1,
+            updates: [],
+          },
+          autoInvestigation: { evidence: null, decisions: [decision('DONE:NO_OWNING_TEAM')] },
+        }) as Insights['proactive'],
+      })
+    );
+    expect(within(section()).getByText(/no team owns this service/)).toBeInTheDocument();
+  });
+
   it('AI on, no connection, nothing written: one compact row and a one-line hint with the admin link', async () => {
     loader.connections.mockResolvedValue([]);
     await renderSection(quietInsights({ ai: { summaryEnabled: true } }));
