@@ -12,11 +12,9 @@ import { CATALOG, getCatalogEntry } from '@/lib/reports/catalog';
 import {
   filtersPeriodLabel,
   mergeFilterQuery,
-  normalizeWidget,
   type DashboardWidgetView,
 } from '@/lib/reports/dashboard-model';
-import { getTemplate } from '@/lib/reports/dashboard-templates';
-import { canonicalFilters, getDashboard } from '@/lib/reports/dashboards';
+import { canonicalFilters, getDashboard, readableDashboardView } from '@/lib/reports/dashboards';
 import { canSeeAccess, resolveWidgets } from '@/lib/reports/resolve';
 import { summarizeDashboard } from '@/lib/reports/summary';
 import type { AiDataClass, AiToolDefinition } from '../ai/port';
@@ -255,44 +253,14 @@ export function buildAnalyticsTools(
         const id = parsed.data.dashboardId ?? onScreen;
         if (!id) return { error: 'No dashboard is open; pass a dashboardId.' };
         const isScreen = id === onScreen;
-        let name: string;
-        let saved: string;
-        let widgets: DashboardWidgetView[];
-        let link: string;
-        if (id.startsWith('template:')) {
-          const template = getTemplate(id.slice('template:'.length));
-          if (!template) return NOT_FOUND;
-          name = template.name;
-          saved = canonical(template.filters ?? '');
-          widgets = template.widgets.flatMap((widget, index) => {
-            const view = normalizeWidget({
-              id: `t${index}`,
-              metricKey: widget.metricKey,
-              title: widget.title ?? null,
-              position: widget.position,
-              config: widget.config,
-            });
-            const entry = view && getCatalogEntry(view.metricKey);
-            return view && entry && canSeeAccess(actor, entry.access) ? [view] : [];
-          });
-          link = `/reports/dashboards/templates/${template.id}`;
-        } else {
-          const dashboard = await getDashboard(actor, id);
-          if (!dashboard) return NOT_FOUND;
-          name = dashboard.name;
-          saved = dashboard.filters;
-          widgets = dashboard.widgets.filter(widget => {
-            const entry = getCatalogEntry(widget.metricKey);
-            return entry && canSeeAccess(actor, entry.access);
-          });
-          link = `/reports/dashboards/${dashboard.id}`;
-        }
+        const view = await readableDashboardView(actor, id);
+        if (!view) return NOT_FOUND;
         // The filters on screen win for the open dashboard; another dashboard uses its saved ones.
-        const query = isScreen && pageFilters ? pageFilters : saved;
+        const query = isScreen && pageFilters ? pageFilters : view.filters;
         return {
-          dashboard: name,
-          ...(await numbersFor(actor, query, widgets)),
-          link: `${link}${query ? `?${query}` : ''}`,
+          dashboard: view.name,
+          ...(await numbersFor(actor, query, view.widgets)),
+          link: `${view.href}${query ? `?${query}` : ''}`,
         };
       },
     },

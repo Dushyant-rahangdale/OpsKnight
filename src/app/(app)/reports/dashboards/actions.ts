@@ -324,6 +324,24 @@ export async function draftFromLinkAction(input: unknown): Promise<
   });
 }
 
+/** "Summarise this dashboard" for the viewer: the facts always, an AI phrasing when AI is on. */
+export async function dashboardSummaryAction(id: string, filters: string) {
+  const parsed = z
+    .object({ id: z.string().trim().min(1).max(80), filters: z.string().max(2000) })
+    .safeParse({ id, filters });
+  if (!parsed.success) return null;
+  try {
+    const { dashboardSummary } = await import('@/lib/intelligence/helpers/dashboard-summary');
+    return await dashboardSummary(
+      await getCurrentAuthorizationActor(),
+      parsed.data.id,
+      parsed.data.filters
+    );
+  } catch {
+    return null;
+  }
+}
+
 // ---------------------------------------------------------------- refresh
 
 /**

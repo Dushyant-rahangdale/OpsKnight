@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import {
   createDashboardAction,
+  dashboardSummaryAction,
   deleteDashboardAction,
   dismissMigrationNoticeAction,
   duplicateDashboardAction,
@@ -29,6 +30,7 @@ import {
   saveDashboardAction,
   setDefaultDashboardAction,
 } from '@/app/(app)/reports/dashboards/actions';
+import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
 import AnalyticsFilters from '@/components/analytics/AnalyticsFilters';
 import { EmptyState, PageHeader } from '@/components/patterns';
 import { pageHeaderActionClass, pageHeaderBadgeClass } from '@/components/patterns/PageHeader';
@@ -121,6 +123,7 @@ export default function DashboardWorkspace({
   share,
   schedules,
   canSchedule,
+  aiSummary = false,
 }: {
   dashboard: WorkspaceDashboard;
   /** Effective filters for this view (URL, else the saved ones). */
@@ -141,6 +144,8 @@ export default function DashboardWorkspace({
   share: ShareState;
   schedules: ScheduleSummary[];
   canSchedule: boolean;
+  /** The AI helpers are on: offer "Summarise this dashboard". */
+  aiSummary?: boolean;
 }) {
   const router = useRouter();
   const isTemplate = dashboard.id === null;
@@ -838,6 +843,20 @@ export default function DashboardWorkspace({
         businessServices={filterOptions.businessServices}
         keepRange
       />
+
+      {aiSummary && !editing && widgets.length > 0 && (
+        // Keyed by the view, so a new period or filter asks again instead of showing the old summary.
+        <OnDemandExplain
+          key={filters}
+          label="Summarise this dashboard"
+          load={() =>
+            dashboardSummaryAction(
+              dashboard.id ?? `template:${dashboard.templateId ?? ''}`,
+              filters
+            )
+          }
+        />
+      )}
 
       {widgets.length === 0 ? (
         <EmptyState

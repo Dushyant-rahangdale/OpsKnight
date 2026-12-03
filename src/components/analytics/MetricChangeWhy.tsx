@@ -4,6 +4,13 @@ import { useId, useState } from 'react';
 import { explainMetricChangeAction } from '@/app/(app)/insights/helper-actions';
 import type { ChangeMetric } from '@/lib/intelligence/helpers/metric-change';
 import type { MetricChangeDetail } from '@/lib/intelligence/helpers/metric-change-loader';
+import { openSquire, squireAvailable } from '@/components/squire/squire-bus';
+
+const METRIC_WORDS = new Map<ChangeMetric, string>([
+  ['incidents', 'the incident count'],
+  ['mtta', 'time to acknowledge'],
+  ['mttr', 'time to resolve'],
+]);
 
 /**
  * One quiet line under an analytics card saying which services moved the number. "Why?" expands it with
@@ -60,6 +67,19 @@ export default function MetricChangeWhy({
           {state === 'done' && !detail && <p>No further detail is available right now.</p>}
           {detail?.phrasing && <p className="text-foreground">{detail.phrasing}</p>}
           {detail && <p>{detail.detail} From daily rollups, so today is not included.</p>}
+          {state === 'done' && squireAvailable() && (
+            <button
+              type="button"
+              onClick={() =>
+                openSquire(
+                  `Dig into why ${METRIC_WORDS.get(metric)} changed over the last ${windowDays} days: which services and incidents drove it, and what to look at next.`
+                )
+              }
+              className="-my-2 inline-flex min-h-11 items-center rounded-md font-medium text-foreground/80 underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Continue in Squire
+            </button>
+          )}
         </div>
       )}
     </div>

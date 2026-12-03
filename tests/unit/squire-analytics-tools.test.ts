@@ -20,6 +20,20 @@ vi.mock('@/lib/reports/resolve', async importOriginal => ({
 vi.mock('@/lib/reports/dashboards', () => ({
   getDashboard: (...args: unknown[]) => getDashboard(...args),
   canonicalFilters: (query?: string) => query ?? '',
+  // The real one filters widgets by catalog access; mirrored here for the reader/admin split.
+  readableDashboardView: async (_actor: unknown, id: string) => {
+    const found = await getDashboard(_actor, id);
+    return found
+      ? {
+          name: found.name,
+          filters: found.filters,
+          widgets: found.widgets.filter(
+            (widget: { metricKey: string }) => widget.metricKey !== 'aiTokens' || isAdmin
+          ),
+          href: `/reports/dashboards/${found.id}`,
+        }
+      : null;
+  },
 }));
 vi.mock('@/lib/intelligence/helpers/metric-change-loader', () => ({
   METRIC_CHANGE_MAX_WINDOW_DAYS: 90,
