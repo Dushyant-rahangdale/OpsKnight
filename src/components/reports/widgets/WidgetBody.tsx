@@ -164,6 +164,18 @@ function NumberView({
           )}
         </div>
       </div>
+      {data.unusual && (
+        <p
+          className={cn(
+            'inline-flex max-w-full items-center gap-1 self-start rounded-full border px-2 py-0.5 text-2xs font-medium',
+            toneClasses('elevated').soft
+          )}
+          title={data.unusual}
+        >
+          <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden />
+          <span className="truncate">{data.unusual}</span>
+        </p>
+      )}
       {data.why && <MetricChangeWhy {...data.why} />}
       {data.spark && rows >= 2 && <Sparkline values={data.spark} />}
     </div>
