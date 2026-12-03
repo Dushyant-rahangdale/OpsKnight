@@ -38,6 +38,14 @@ export function isWeakKey(value: string): boolean {
 
 type EncryptionKeyEntry = { id: string; key: string };
 
+// The keyring is read on every encrypt and decrypt: a configuration warning is worth one line per process.
+const warned = new Set<string>();
+function warnOnce(message: string) {
+  if (warned.has(message)) return;
+  warned.add(message);
+  logger.warn(message);
+}
+
 function getEncryptionKeyring(): EncryptionKeyEntry[] {
   const entries: EncryptionKeyEntry[] = [];
   const configuredKeyring = process.env.ENCRYPTION_KEYS?.trim();
@@ -62,7 +70,7 @@ function getEncryptionKeyring(): EncryptionKeyEntry[] {
         }
         // Historical data written with a publicly known key (for example the
         // 1.x Compose default) stays readable so it can be re-encrypted.
-        logger.warn(
+        warnOnce(
           `[Encryption] ENCRYPTION_KEYS entry "${id}" is a known weak key and is used only to decrypt existing data. Re-encrypt and remove it.`
         );
       }
@@ -91,7 +99,7 @@ function getEncryptionKeyring(): EncryptionKeyEntry[] {
         );
         return [];
       }
-      logger.warn(
+      warnOnce(
         '[Encryption] ENCRYPTION_KEY is a known weak key; ENCRYPTION_KEYS stays authoritative and the legacy key is used only to decrypt existing data. Re-encrypt and remove it.'
       );
     }
