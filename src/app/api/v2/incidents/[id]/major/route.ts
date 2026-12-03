@@ -1,5 +1,6 @@
 import { z } from 'zod/v3';
 import { defineV2Route } from '@/lib/api-v2/endpoint';
+import { v2IncidentResource } from '@/lib/api-v2/incident-lifecycle';
 import { AUTHORIZATION_ACTIONS } from '@/lib/authorization-policy';
 import { incidentReadWhere } from '@/lib/authorization-filters';
 import { AppError } from '@/lib/errors';
@@ -48,6 +49,7 @@ export const POST = defineV2Route({
   paramsSchema,
   querySchema: z.object({}).strict(),
   bodySchema: MajorIncidentInputSchema,
+  resourceExtractor: v2IncidentResource,
   idempotent: true,
   idempotencyRequired: true,
   handler: async ({ params, body, actor, apiKey, tx }) =>
@@ -59,6 +61,7 @@ export const DELETE = defineV2Route({
   action: AUTHORIZATION_ACTIONS.INCIDENT_MANAGE,
   paramsSchema,
   querySchema: z.object({}).strict(),
+  resourceExtractor: v2IncidentResource,
   idempotent: true,
   idempotencyRequired: true,
   handler: async ({ params, actor, apiKey, tx }) => change({ params, actor, apiKey }, tx, false),

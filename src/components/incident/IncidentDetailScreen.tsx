@@ -633,6 +633,7 @@ export default async function IncidentDetailScreen({
       rule: storedIncident.classificationRule ?? null,
       slaRule: storedIncident.slaPolicyRule ?? null,
     }),
+    escalationStepCount: escalationHealth?.policyStepCount,
     escalationHealth: escalationInBand ? (
       <EscalationExecutionHealth health={escalationHealth} variant="inline" />
     ) : null,

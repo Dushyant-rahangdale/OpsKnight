@@ -225,6 +225,8 @@ export async function executeChatOpsAssignment(input: {
   targetUserId: string;
   provider?: 'SLACK' | 'MICROSOFT_TEAMS';
   idempotency?: IdempotencyContext;
+  /** Owner the clicker last saw: a conflict if someone else took or handed it on since. */
+  expectedOwner?: { assigneeId: string | null; teamId: string | null };
 }): Promise<{ changed: boolean }> {
   return runSerializableTransaction(async tx => {
     await authorizeChatOpsIncidentInTransaction(tx, input.incidentId, input.actor.id, 'MANAGE');
@@ -238,6 +240,12 @@ export async function executeChatOpsAssignment(input: {
             incidentId: input.incidentId,
             assigneeId: input.targetUserId,
             actor: chatOpsAssignmentActor(input),
+            ...(input.expectedOwner
+              ? {
+                  expectedAssigneeId: input.expectedOwner.assigneeId,
+                  expectedTeamId: input.expectedOwner.teamId,
+                }
+              : {}),
           },
           tx
         );
@@ -269,8 +277,7 @@ async function auditChatOpsAssignment(
   },
   result: AssignIncidentResult
 ): Promise<void> {
-  // Teams writes its own audit row for every card action (microsoft-teams/invoke.ts).
-  if (!result.changed || input.provider === 'MICROSOFT_TEAMS') return;
+  if (!result.changed) return;
   await emitAuditEvent(
     {
       action: 'incident.reassigned',
@@ -279,7 +286,7 @@ async function auditChatOpsAssignment(
       actor: { type: 'USER', id: input.actor.id, name: input.actor.name },
       oldValue: { assigneeId: result.previousAssigneeId, teamId: result.previousTeamId },
       newValue: { assigneeId: result.assigneeId, teamId: result.teamId },
-      metadata: { provider: 'SLACK', command: 'assign' },
+      metadata: { provider: input.provider ?? 'SLACK', command: 'assign' },
     },
     tx
   );
@@ -712,8 +719,8 @@ export async function executeChatOpsReopen(input: {
           reason: input.reason,
           ...(input.eventMessage ? { eventMessage: clipEventMessage(input.eventMessage) } : {}),
         });
-        // Teams writes its own audit row for every card action (microsoft-teams/invoke.ts).
-        if (result.changed && input.provider !== 'MICROSOFT_TEAMS')
+        // In the reopen's transaction, so the audit row commits with it (Slack and Teams alike).
+        if (result.changed)
           await emitAuditEvent(
             {
               action: 'incident.reopen',
@@ -722,7 +729,7 @@ export async function executeChatOpsReopen(input: {
               actor: { type: 'USER', id: input.actor.id, name: input.actor.name },
               oldValue: { status: result.previousStatus },
               newValue: { status: result.status },
-              metadata: { provider: 'SLACK', command: 'reopen' },
+              metadata: { provider: input.provider ?? 'SLACK', command: 'reopen' },
             },
             tx
           );
@@ -754,8 +761,7 @@ export async function executeChatOpsMajor(input: {
           actor: { id: input.actor.id, name: input.actor.name },
           source: 'INTEGRATION',
           via: `via ${chatOpsProviderDisplayLabel(input.provider)}`,
-          // Teams writes one audit record for every card action (microsoft-teams/invoke.ts).
-          skipAudit: input.provider === 'MICROSOFT_TEAMS',
+          auditMetadata: { provider: input.provider },
         }),
     });
     return execution.value;

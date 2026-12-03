@@ -30,6 +30,7 @@ import {
   resetSquireMemorySchedule,
   scheduleSquireMemoryWork,
 } from '@/lib/intelligence/memory/handlers';
+import { KNOWLEDGE_LIMITS } from '@/lib/intelligence/memory/contract';
 import { searchKnowledgeForActor } from '@/lib/intelligence/memory/search';
 import { updateSquireMemorySettings } from '@/lib/intelligence/memory/settings';
 import { embedPendingChunks, syncKnowledgePass } from '@/lib/intelligence/memory/sync';
@@ -386,6 +387,53 @@ describe('knowledge sync', () => {
   });
 });
 
+describe('knowledge embedding reuse', () => {
+  const chunk = (sourceId: string, contentHash: string) =>
+    db.knowledgeChunk.create({
+      data: {
+        sourceKind: 'RESOLUTION_NOTE',
+        sourceId,
+        title: 'Github Alert CI failure',
+        text: 'Re-ran the workflow; it passed.',
+        contentHash,
+        sourceCreatedAt: new Date(),
+        sourceUpdatedAt: new Date(),
+      },
+    });
+  const embedCalls = () => model.requests.filter(request => request.path.endsWith('/embeddings'));
+
+  it('embeds a hash shared by the whole batch with one provider call', async () => {
+    await setup({ ai: true, embeddings: true });
+    for (const id of ['a', 'b', 'c']) await chunk(id, 'same-hash');
+    const before = embedCalls().length;
+    expect((await embedPendingChunks({ maxDbMs: 5_000 })).embedded).toBe(3);
+    expect(embedCalls()).toHaveLength(before + 1);
+    expect(embedCalls().at(-1)?.body.input).toHaveLength(1);
+    const rows = await db.knowledgeChunk.findMany();
+    expect(rows.every(row => row.embeddingModel && row.embedding.length === 16)).toBe(true);
+  });
+
+  it('re-embeds a hash whose only stored vector is empty, then reuses the filled one', async () => {
+    await setup({ ai: true, embeddings: true });
+    const first = await chunk('a', 'hash-h');
+    await embedPendingChunks({ maxDbMs: 5_000 });
+    // As when the provider returned nothing: the model is recorded but no vector was stored.
+    await db.knowledgeChunk.update({ where: { id: first.id }, data: { embedding: [] } });
+    const second = await chunk('b', 'hash-h');
+    const before = embedCalls().length;
+    expect((await embedPendingChunks({ maxDbMs: 5_000 })).embedded).toBe(1);
+    expect(embedCalls()).toHaveLength(before + 1);
+    const filled = await db.knowledgeChunk.findUniqueOrThrow({ where: { id: second.id } });
+    expect(filled.embedding).toHaveLength(16);
+
+    const third = await chunk('c', 'hash-h');
+    expect((await embedPendingChunks({ maxDbMs: 5_000 })).embedded).toBe(1);
+    expect(embedCalls()).toHaveLength(before + 1);
+    const reused = await db.knowledgeChunk.findUniqueOrThrow({ where: { id: third.id } });
+    expect(reused.embedding).toEqual(filled.embedding);
+  });
+});
+
 describe('knowledge search', () => {
   it('returns only what the reader may read, with a citable source for every passage', async () => {
     const { admin } = await setup();
@@ -428,6 +476,96 @@ describe('knowledge search', () => {
       personal: true,
     });
     expect(typo.items.map(item => item.source.id)).toContain(w.incidentA.id);
+  });
+
+  /** A resolved incident whose resolution note has the same title and text as every other copy. */
+  async function recurringResolution(
+    serviceId: string,
+    teamId: string,
+    resolvedAt: Date,
+    overrides: { visibility?: 'PRIVATE' } = {}
+  ) {
+    const incident = await createTestIncident('Checkout 503s after deploy', serviceId, {
+      teamId,
+      status: 'RESOLVED',
+      createdAt: new Date(resolvedAt.getTime() - HOUR),
+      resolvedAt,
+      ...overrides,
+    });
+    await db.incidentEvent.create({
+      data: {
+        incidentId: incident.id,
+        type: 'AUTO_RESOLVED',
+        message: 'Checkout deploy rolled back; checkout 503s stopped',
+        createdAt: resolvedAt,
+      },
+    });
+    return incident;
+  }
+
+  async function syncAll() {
+    for (let pass = 0; pass < 10; pass += 1)
+      if (!(await syncKnowledgePass(await budget(), later())).more) return;
+  }
+
+  it('returns a recurring note once, so copies do not crowd out other knowledge', async () => {
+    const { admin } = await setup();
+    const w = await world();
+    // More identical copies than the candidate window, all ranking above the postmortem.
+    const copies = KNOWLEDGE_LIMITS.candidateLimit + 10;
+    for (let index = 0; index < copies; index += 1)
+      await recurringResolution(w.serviceA.id, w.teamA.id, past(2 * HOUR - index * 1_000));
+    const postmortem = await db.postmortem.create({
+      data: {
+        incidentId: w.incidentA.id,
+        title: 'Payments outage review',
+        summary:
+          'A checkout deploy exhausted the connection pool; we rolled back and resized the pool.',
+        updatedAt: past(HOUR),
+      },
+    });
+    await syncAll();
+    expect(await db.knowledgeChunk.count({ where: { sourceKind: 'RESOLUTION_NOTE' } })).toBe(
+      copies
+    );
+
+    const result = await searchKnowledgeForActor(await actorOf(admin.id), {
+      query: 'checkout deploy rolled back',
+      personal: true,
+    });
+    expect(result.items.map(item => item.source.id)).toContain(postmortem.incidentId);
+    const notes = result.items.filter(item => item.kind === 'RESOLUTION_NOTE');
+    expect(notes).toHaveLength(1);
+    expect(notes[0].recurring).toBe(true);
+    expect(new Set(result.items.map(item => item.text)).size).toBe(result.items.length);
+  });
+
+  it('keeps a recurring note the reader can see when a newer copy is hidden from them', async () => {
+    const { admin } = await setup();
+    const w = await world();
+    const visible = await recurringResolution(w.serviceA.id, w.teamA.id, past(3 * HOUR));
+    // Same team (so it passes the coarse pre-filter) but private and not theirs: ranks first, then hidden.
+    const hidden = await recurringResolution(w.serviceA.id, w.teamA.id, past(2 * HOUR), {
+      visibility: 'PRIVATE',
+    });
+    await syncAll();
+
+    const mine = await searchKnowledgeForActor(await actorOf(w.memberA.id), {
+      query: 'checkout deploy rolled back',
+      personal: true,
+    });
+    expect(mine.items.map(item => item.source.id)).toEqual([visible.id]);
+    // Only visible copies count: one visible copy is not recurring.
+    expect(mine.items[0].recurring).toBeUndefined();
+    expect(JSON.stringify(mine)).not.toContain(hidden.id);
+
+    const everything = await searchKnowledgeForActor(await actorOf(admin.id), {
+      query: 'checkout deploy rolled back',
+      personal: true,
+    });
+    expect(everything.items).toHaveLength(1);
+    expect(everything.items[0]).toMatchObject({ recurring: true });
+    expect(everything.items[0].source.id).toBe(hidden.id);
   });
 
   it('re-ranks semantically only when embeddings are configured, and reports off when switched off', async () => {

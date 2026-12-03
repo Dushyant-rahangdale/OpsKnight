@@ -2,7 +2,7 @@ import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import DetailTabs from '@/components/ui/DetailTabs';
-const navigation = vi.hoisted(() => ({ replace: vi.fn() }));
+const navigation = vi.hoisted(() => ({ push: vi.fn(), prefetch: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => navigation,
   usePathname: () => '/services/fixture',
@@ -25,14 +25,14 @@ const tabs = [
 it('performs one server navigation for service data tabs', () => {
   render(<DetailTabs tabs={tabs} navigationMode="server" />);
   selectRunbooks();
-  expect(navigation.replace).toHaveBeenCalledExactlyOnceWith('/services/fixture?tab=runbooks', {
+  expect(navigation.push).toHaveBeenCalledExactlyOnceWith('/services/fixture?tab=runbooks', {
     scroll: false,
   });
 });
 it('preserves shallow client navigation for settings', () => {
   render(<DetailTabs tabs={tabs} />);
   selectRunbooks();
-  expect(navigation.replace).not.toHaveBeenCalled();
+  expect(navigation.push).not.toHaveBeenCalled();
   expect(window.location.search).toBe('?tab=runbooks');
 });
 it('honors a cancelled settings navigation guard before navigating', () => {
@@ -41,7 +41,7 @@ it('honors a cancelled settings navigation guard before navigating', () => {
   try {
     render(<DetailTabs tabs={tabs} navigationMode="server" />);
     selectRunbooks();
-    expect(navigation.replace).not.toHaveBeenCalled();
+    expect(navigation.push).not.toHaveBeenCalled();
     expect(window.location.search).toBe('');
   } finally {
     window.removeEventListener('opsknight:settings-navigation', guard);
@@ -56,10 +56,11 @@ it('navigates once for a real pointer sequence and repeated selection while navi
   fireEvent.pointerUp(tab, { button: 0, pointerType: 'mouse' });
   fireEvent.click(tab);
   fireEvent.click(tab);
-  expect(navigation.replace).toHaveBeenCalledTimes(1);
+  expect(navigation.push).toHaveBeenCalledTimes(1);
 });
 
 it('supports keyboard tab activation without duplicate server navigation', async () => {
+  navigation.push.mockImplementationOnce(() => new Promise(() => {}));
   render(<DetailTabs tabs={tabs} navigationMode="server" />);
   const first = screen.getByRole('tab', { name: 'Overview' });
   act(() => first.focus());
@@ -67,10 +68,11 @@ it('supports keyboard tab activation without duplicate server navigation', async
   const next = screen.getByRole('tab', { name: 'Runbooks' });
   act(() => next.focus());
   fireEvent.keyDown(next, { key: 'Enter' });
+  // Shown as the active tab at once; aria-selected moves when the server renders that tab.
   await waitFor(() =>
-    expect(screen.getByRole('tab', { name: 'Runbooks' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Runbooks' })).toHaveAttribute('data-look', 'active')
   );
-  expect(navigation.replace).toHaveBeenCalledTimes(1);
+  expect(navigation.push).toHaveBeenCalledTimes(1);
 });
 
 it('supports controlled tab switching back and forth without dropping click events', async () => {
@@ -134,4 +136,42 @@ it('offers a mobile section picker that switches the active tab', async () => {
   );
   expect(window.location.search).toBe('?tab=runbooks');
   expect(screen.getByRole('button', { name: 'Section: Runbooks' })).toBeTruthy();
+});
+
+it('keeps the shown panel and marks the clicked tab busy until the server tab arrives', () => {
+  // A push that never settles, like a slow RSC round trip.
+  navigation.push.mockImplementationOnce(() => new Promise(() => {}));
+  render(
+    <DetailTabs
+      navigationMode="server"
+      defaultTab="overview"
+      tabs={[
+        { id: 'overview', label: 'Overview', content: <p>Overview body</p> },
+        { id: 'runbooks', label: 'Runbooks', content: null },
+      ]}
+    />
+  );
+  selectRunbooks();
+  expect(screen.getByText('Overview body')).toBeInTheDocument();
+  expect(screen.queryByRole('status', { name: 'Loading Runbooks' })).not.toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Runbooks' })).toHaveAttribute('data-look', 'active');
+  expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('data-look', 'idle');
+});
+
+it('opens a modified click in a new browser tab instead of navigating, and drops the old section', () => {
+  window.history.replaceState(null, '', '/services/fixture?tab=overview&section=jira&page=3');
+  const open = vi.spyOn(window, 'open').mockReturnValue(null);
+  render(<DetailTabs tabs={tabs} navigationMode="server" />);
+  const tab = screen.getByRole('tab', { name: 'Runbooks' });
+  fireEvent.mouseDown(tab, { button: 0, metaKey: true });
+  fireEvent.click(tab, { button: 0, metaKey: true });
+  expect(navigation.push).not.toHaveBeenCalled();
+  expect(open).toHaveBeenCalledWith('/services/fixture?tab=runbooks', '_blank', 'noopener');
+  open.mockRestore();
+});
+
+it('prefetches a server tab on hover', () => {
+  render(<DetailTabs tabs={tabs} navigationMode="server" />);
+  fireEvent.pointerEnter(screen.getByRole('tab', { name: 'Runbooks' }));
+  expect(navigation.prefetch).toHaveBeenCalledWith('/services/fixture?tab=runbooks');
 });

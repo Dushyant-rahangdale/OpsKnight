@@ -633,6 +633,20 @@ describe('ChatOps Slash Command Dispatcher', () => {
       });
     });
 
+    it('bolds the header and the service separately, since Slack cannot nest bold', async () => {
+      vi.mocked(prisma.incident.findFirst).mockResolvedValue(null);
+      vi.mocked(prisma.service.findFirst).mockResolvedValue({
+        id: 'srv-1',
+        name: 'e2e-irc-service',
+        escalationPolicyId: null,
+      } as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+      vi.mocked(prisma.incident.findMany).mockResolvedValue([
+        { id: 'inc-1', title: 'Down', status: 'OPEN', urgency: 'HIGH', service: { name: 'x' } },
+      ] as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+      const result = await handleSlashCommand({ ...basePayload, text: 'list e2e-irc-service' });
+      expect(result.text?.split('\n')[0]).toBe('*Open incidents* on *e2e-irc-service*');
+    });
+
     it('falls back to the open incidents you can see when none are yours', async () => {
       vi.mocked(prisma.incident.findFirst).mockResolvedValue(null);
       vi.mocked(prisma.incident.findMany)

@@ -47,7 +47,18 @@ const schemas = {
       ),
     })
     .passthrough(),
-  [TEAMS_CHATOPS_VERBS.ASSIGN_SELF]: context,
+  [TEAMS_CHATOPS_VERBS.ASSIGN_SELF]: context
+    .extend({
+      // The owner the card showed; absent on cards posted before it was carried.
+      expectedOwner: z
+        .object({
+          assigneeId: z.string().trim().min(1).max(191).nullable(),
+          teamId: z.string().trim().min(1).max(191).nullable(),
+        })
+        .strict()
+        .optional(),
+    })
+    .passthrough(),
   [TEAMS_CHATOPS_VERBS.NOTE]: context
     .extend({ note: z.string().trim().min(1).max(2000) })
     .passthrough(),

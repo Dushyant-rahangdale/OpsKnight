@@ -1019,6 +1019,7 @@ export async function processMicrosoftTeamsOperation(id: string): Promise<unknow
       priority: incident.priority,
       serviceName: incident.service.name,
       assigneeName: incident.assignee?.name ?? null,
+      owner: { assigneeId: incident.assigneeId, teamId: incident.teamId },
       incidentUrl: `${getBaseUrl()}/incidents/${incident.id}`,
       createdAt: incident.createdAt,
       acknowledgedAt: incident.acknowledgedAt,
@@ -1634,6 +1635,7 @@ export async function processMicrosoftTeamsOperation(id: string): Promise<unknow
       priority: currentIncident.priority,
       serviceName: currentIncident.service.name,
       assigneeName: currentIncident.assignee?.name ?? null,
+      owner: { assigneeId: currentIncident.assigneeId, teamId: currentIncident.teamId },
       acknowledgedAt: currentIncident.acknowledgedAt,
       resolvedAt: currentIncident.resolvedAt,
     });

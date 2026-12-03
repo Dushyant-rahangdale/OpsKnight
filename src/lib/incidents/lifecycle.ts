@@ -56,7 +56,7 @@ export interface IncidentLifecycleInput {
   snoozedUntil?: Date | null;
   snoozeReason?: string | null;
   eventMessage?: string;
-  /** REOPEN: appended to the default timeline text, which keeps naming the actor. */
+  /** Appended to the default timeline text, which keeps naming the actor (reopen reason, API note). */
   reason?: string;
   /**
    * UNACKNOWLEDGE: the policy level to resume at, valid only against the escalation generation and
@@ -412,7 +412,8 @@ function eventForCommand(
     }
   }
 
-  const suffix = actorSuffix(input.actor);
+  const reason = input.reason?.trim();
+  const suffix = `${actorSuffix(input.actor)}${reason ? `: ${reason}` : ''}`;
   switch (input.command) {
     case 'ACKNOWLEDGE':
       return { type: 'ACKNOWLEDGED', message: `Incident acknowledged${suffix}` };
@@ -424,7 +425,7 @@ function eventForCommand(
     case 'REOPEN':
       return {
         type: 'REOPENED',
-        message: `Incident reopened${suffix}${input.reason?.trim() ? `: ${input.reason.trim()}` : ''}`,
+        message: `Incident reopened${suffix}`,
       };
     case 'UNACKNOWLEDGE':
       return {

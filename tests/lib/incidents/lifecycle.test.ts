@@ -383,6 +383,23 @@ describe('incident lifecycle command engine', () => {
     );
   });
 
+  it('appends an API note to the standard acknowledge text instead of replacing it', async () => {
+    tx.incident.findUnique.mockResolvedValue(snapshot({ status: 'OPEN' }));
+
+    await applyIncidentLifecycleCommand(asTransactionClient(tx), {
+      incidentId: 'inc-ack-note',
+      command: 'ACKNOWLEDGE',
+      source: 'REST_API',
+      actor: { id: 'user-9', name: 'CI key' },
+      reason: ' Looking into it ',
+      now: NOW,
+    });
+
+    expect(tx.incident.update.mock.calls[0][0].data.events).toEqual({
+      create: { type: 'ACKNOWLEDGED', message: 'Incident acknowledged by CI key: Looking into it' },
+    });
+  });
+
   it('does not bill the time an incident sat RESOLVED to the SLA clock after a reopen', async () => {
     tx.incident.findUnique.mockResolvedValue(
       snapshot({

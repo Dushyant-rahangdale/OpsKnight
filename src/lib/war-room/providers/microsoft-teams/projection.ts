@@ -332,6 +332,7 @@ export async function projectMicrosoftTeamsWarRoomCard(
     priority: incidentRecord.priority,
     serviceName: incidentRecord.service.name,
     assigneeName: incidentRecord.assignee?.name,
+    owner: { assigneeId: incidentRecord.assigneeId, teamId: incidentRecord.teamId },
     incidentUrl: model.incident.url,
     createdAt: incidentRecord.createdAt,
     acknowledgedAt: incidentRecord.acknowledgedAt,

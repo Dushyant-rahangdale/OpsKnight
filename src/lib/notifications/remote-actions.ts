@@ -67,6 +67,7 @@ export async function applyNotificationAction(input: {
     where: { id: input.notificationId, userId: input.userId, incidentId: { not: null } },
     select: {
       id: true,
+      createdAt: true,
       user: { select: { id: true, name: true, status: true } },
       incident: { select: { id: true, title: true, status: true } },
     },
@@ -76,6 +77,13 @@ export async function applyNotificationAction(input: {
     return { outcome: 'NOT_ACTIONABLE' };
   const state = remoteActionState(input.action, incident.status);
   if (state !== 'RUN') return { outcome: state, incident };
+  // A reply to a page from before a reopen belongs to the earlier episode (the payload carrying the
+  // generation is gone once delivered): it must not ack or resolve the reopened incident.
+  const reopenedSincePage = await prisma.incidentEvent.findFirst({
+    where: { incidentId: incident.id, type: 'REOPENED', createdAt: { gt: notification.createdAt } },
+    select: { id: true },
+  });
+  if (reopenedSincePage) return { outcome: 'NOT_ACTIONABLE', incident };
   const allowed = await userMayActOnIncident(
     input.userId,
     incident.id,

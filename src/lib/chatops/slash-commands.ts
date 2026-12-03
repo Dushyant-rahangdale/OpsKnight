@@ -411,7 +411,8 @@ async function handleListCommand(actorId: string, args: string): Promise<SlackRe
   );
   return {
     response_type: 'ephemeral',
-    text: `*Open incidents ${scope}*\n${lines.join('\n')}`,
+    // Bold only the label: `scope` may already bold the service, and Slack cannot nest bold.
+    text: `*Open incidents* ${scope}\n${lines.join('\n')}`,
   };
 }
 

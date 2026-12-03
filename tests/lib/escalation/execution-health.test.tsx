@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import {
-  classifyEscalationSteps,
-  type EscalationJobRow,
-} from '@/lib/escalation/execution-health';
+import { classifyEscalationSteps, type EscalationJobRow } from '@/lib/escalation/execution-health';
 import EscalationExecutionHealth from '@/components/incident/detail/EscalationExecutionHealth';
+import EscalationStatusBadge from '@/components/incident/EscalationStatusBadge';
 
 const at = (minute: number) => new Date(Date.UTC(2026, 9, 19, 4, minute));
 const job = (stepIndex: number, status: string, extra: Partial<EscalationJobRow> = {}) => ({
@@ -12,7 +10,8 @@ const job = (stepIndex: number, status: string, extra: Partial<EscalationJobRow>
   status,
   attempts: status === 'FAILED' ? 3 : 1,
   maxAttempts: 3,
-  error: status === 'FAILED' ? 'Job timed out in PROCESSING state after exceeding maxAttempts' : null,
+  error:
+    status === 'FAILED' ? 'Job timed out in PROCESSING state after exceeding maxAttempts' : null,
   failedAt: status === 'FAILED' ? at(46) : null,
   completedAt: status === 'COMPLETED' ? at(36) : null,
   createdAt: at(30 + stepIndex),
@@ -106,5 +105,28 @@ describe('escalation execution health', () => {
     expect(renderToStaticMarkup(<EscalationExecutionHealth health={health} />)).toContain(
       'Escalation for this incident has failed'
     );
+  });
+});
+
+describe('escalation status badge', () => {
+  const badge = (currentStep: number, stepCount?: number) =>
+    renderToStaticMarkup(
+      <EscalationStatusBadge
+        status="ESCALATING"
+        currentStep={currentStep}
+        stepCount={stepCount}
+        nextEscalationAt={null}
+      />
+    );
+
+  it('shows the final acknowledgement window, not a step past the last level', () => {
+    const html = badge(1, 1);
+    expect(html).toContain('Awaiting acknowledgement');
+    expect(html).not.toContain('Step 2');
+  });
+
+  it('shows the step while levels remain or the policy size is unknown', () => {
+    expect(badge(0, 1)).toContain('Step 1');
+    expect(badge(1)).toContain('Step 2');
   });
 });

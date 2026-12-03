@@ -12,8 +12,7 @@ import {
 } from '@/lib/api-v2';
 import { AUTHORIZATION_ACTIONS } from '@/lib/authorization-policy';
 import { executeIdempotentIncidentLifecycleCommand } from '@/lib/incidents/idempotent-commands';
-import { AppError } from '@/lib/errors';
-import { resolveIncidentResourceForActor } from '@/lib/access/incident-relations';
+import { v2IncidentResource } from '@/lib/api-v2/incident-lifecycle';
 import { withV2Observability } from '@/lib/api-v2/observability';
 
 export const POST = withV2Observability(async function POST(
@@ -26,27 +25,11 @@ export const POST = withV2Observability(async function POST(
     enforceV2Authorization(actor, AUTHORIZATION_ACTIONS.INCIDENT_RESOLVE);
 
     const { id } = await params;
-    const incident = await prisma.incident.findUnique({
-      where: { id },
-      include: {
-        service: { select: { id: true, name: true, teamId: true } },
-        watchers: { select: { userId: true } },
-      },
-    });
-
-    if (!incident) {
-      throw new AppError({
-        code: 'INCIDENT_NOT_FOUND',
-        userMessage: `Incident with id '${id}' was not found.`,
-      });
-    }
-
+    // Unknown and unreadable incidents are both 404; relations, roles and paging count.
     enforceV2Authorization(
       actor,
-
       AUTHORIZATION_ACTIONS.INCIDENT_RESOLVE,
-
-      (await resolveIncidentResourceForActor(actor, id)) ?? { type: 'incident' }
+      await v2IncidentResource({ actor, params: { id } })
     );
 
     const body = await req.json().catch(() => ({}));
@@ -58,7 +41,8 @@ export const POST = withV2Observability(async function POST(
         incidentId: id,
         command: 'RESOLVE',
         source: 'REST_API',
-        actor: { id: actor.id },
+        actor: { id: actor.id, name: apiKey.name },
+        expectedStatus: validated.expectedStatus,
         resolutionNote: validated.resolutionNote,
         resolutionKind: validated.resolutionKind,
       },

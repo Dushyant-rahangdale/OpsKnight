@@ -72,7 +72,7 @@ describe('planEscalationExhaustedAlert on a private incident', () => {
     expect(mocks.planIntents).not.toHaveBeenCalled();
     expect(mocks.userFindMany).not.toHaveBeenCalled();
     expect(result.notifications.intents).toEqual([]);
-    expect(result.timelineMessage).toContain('No team lead or owner to alert');
+    expect(result.timelineMessage).toContain('cannot open this private incident');
   });
 });
 
@@ -119,6 +119,9 @@ describe('escalationExhaustedRecipients', () => {
 
 describe('the alert itself', () => {
   it('says why the run ended and who was told', () => {
+    expect(escalationExhaustedTimelineMessage('COMPLETED', [], true, true)).toBe(
+      'Escalation ran out with nobody acknowledging. The team lead and owners cannot open this private incident, so nobody was alerted.'
+    );
     expect(escalationExhaustedTimelineMessage('FAILED', ['A', 'B'])).toBe(
       'Escalation failed with nobody acknowledging. Alerted A, B.'
     );

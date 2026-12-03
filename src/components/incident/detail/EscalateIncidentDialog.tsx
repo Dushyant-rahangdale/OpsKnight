@@ -22,7 +22,7 @@ import {
 import type { ManualEscalationTarget } from '@/lib/escalation/manual-target';
 import type { EscalationPreview } from '@/lib/escalation/preview';
 
-type Option = { id: string; name: string };
+type Option = { id: string; name: string; email?: string };
 type Choice = 'NEXT_LEVEL' | 'PAGE' | 'POLICY';
 type PageKind = 'USER' | 'TEAM' | 'SCHEDULE';
 
@@ -193,6 +193,12 @@ export default function EscalateIncidentDialog({
         : kind === 'TEAM'
           ? options?.teams
           : options?.schedules;
+  // Two people with one name are told apart by email, as the assignee picker shows it.
+  const nameCounts = new Map<string, number>();
+  for (const item of pickList ?? [])
+    nameCounts.set(item.name, (nameCounts.get(item.name) ?? 0) + 1);
+  const optionLabel = (item: Option) =>
+    item.email && (nameCounts.get(item.name) ?? 0) > 1 ? `${item.name} (${item.email})` : item.name;
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
@@ -297,7 +303,7 @@ export default function EscalateIncidentDialog({
                   const isCurrent = choice === 'POLICY' && item.id === currentPolicyId;
                   return (
                     <option key={item.id} value={item.id} disabled={isCurrent}>
-                      {isCurrent ? `${item.name} (current)` : item.name}
+                      {isCurrent ? `${item.name} (current)` : optionLabel(item)}
                     </option>
                   );
                 })}

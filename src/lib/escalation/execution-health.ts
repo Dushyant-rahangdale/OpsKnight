@@ -27,6 +27,8 @@ export type EscalationExecutionHealth = {
   incidentEscalationStatus: string | null;
   steps: EscalationStepHealth[];
   needsAttention: boolean;
+  /** Levels in the resolved policy; absent when the policy could not be resolved. */
+  policyStepCount?: number;
 };
 
 export type EscalationJobRow = {
@@ -210,11 +212,14 @@ export async function getEscalationExecutionHealth(
     if (match) timelineLevels.add(Number(match[1]));
   }
 
-  return classifyEscalationSteps({
-    generation,
-    incidentEscalationStatus: incident.escalationStatus ?? null,
-    jobs,
-    timelineLevels,
-    targetLabels: labels,
-  });
+  return {
+    ...classifyEscalationSteps({
+      generation,
+      incidentEscalationStatus: incident.escalationStatus ?? null,
+      jobs,
+      timelineLevels,
+      targetLabels: labels,
+    }),
+    ...(labels.length ? { policyStepCount: labels.length } : {}),
+  };
 }

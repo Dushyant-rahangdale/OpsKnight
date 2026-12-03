@@ -50,13 +50,16 @@ export async function escalationExhaustedRecipients(
 export function escalationExhaustedTimelineMessage(
   status: 'COMPLETED' | 'FAILED',
   notified: readonly string[],
-  hasTeam = true
+  hasTeam = true,
+  leadsCannotOpenPrivate = false
 ): string {
   if (notified.length === 0) {
     const reason =
       status === 'FAILED'
         ? 'Escalation failed with nobody acknowledging'
         : 'Escalation ran out with nobody acknowledging';
+    if (leadsCannotOpenPrivate)
+      return `${reason}. The team lead and owners cannot open this private incident, so nobody was alerted.`;
     return hasTeam
       ? `${reason}. No team lead or owner to alert — give the service's team a lead or owner.`
       : `${reason}. No team lead or owner to alert — assign this service to a team.`;
@@ -146,6 +149,7 @@ export async function planEscalationExhaustedAlert(input: {
 }): Promise<{ notifications: EscalationNotificationPlan; timelineMessage: string }> {
   const teamId = input.incident.service?.teamId ?? null;
   let recipients = await escalationExhaustedRecipients(teamId);
+  const hadRecipients = recipients.length > 0;
   // A private incident's title is only sent to people who can open it.
   if (recipients.length > 0) {
     const visibility = (
@@ -200,7 +204,8 @@ export async function planEscalationExhaustedAlert(input: {
     timelineMessage: escalationExhaustedTimelineMessage(
       input.status,
       recipients.map(recipient => recipient.name),
-      Boolean(teamId)
+      Boolean(teamId),
+      hadRecipients && recipients.length === 0
     ),
   };
 }

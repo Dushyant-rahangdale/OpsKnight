@@ -107,3 +107,21 @@ describe('buildIncidentSms', () => {
     expect(capped).toContain(huge);
   });
 });
+
+describe('buildIncidentSms title priority', () => {
+  it('shortens a long service line before cutting the title to a stub', () => {
+    const text = buildIncidentSms({
+      ...base,
+      url: 'https://ops.example.com/incidents/cmabc12',
+      event: 'triggered',
+      replyCode: '042117',
+      title: 'Database primary replica lag over 30 seconds in eu-west-1',
+      service: 'Checkout and payments platform (EU and APAC)',
+    });
+    expect(smsSegments(text)).toBe(1);
+    const [head, service] = text.split('\n');
+    // The service line was cut to its short budget so the title stays readable.
+    expect(head).toContain('Database primary replica lag over 30');
+    expect(service.length).toBeLessThanOrEqual(12);
+  });
+});

@@ -24,6 +24,8 @@ export type MicrosoftTeamsIncidentCardInput = {
     priority?: string | null;
     serviceName: string;
     assigneeName?: string | null;
+    /** Current owner; carried on "Assign to me" so a stale card cannot take over someone else's incident. */
+    owner?: { assigneeId: string | null; teamId: string | null };
     /** Role holders in catalog order (see `summarizeIncidentRoles`). */
     roles?: Array<{ shortLabel: string; name: string }>;
     incidentUrl: string;
@@ -48,6 +50,8 @@ export type MicrosoftTeamsIncidentCardInput = {
 export type MicrosoftTeamsCardOptions = {
   /** When true, render card with actions disabled (e.g. resolved terminal state). */
   disableActions?: boolean;
+  /** Outcome of the clicker's own action (or why it did nothing), shown at the top of their card. */
+  notice?: string;
   meeting?: {
     provider: string;
     joinUrl: string;
@@ -271,9 +275,10 @@ function interactiveActions(
     });
   }
   if (isAllowedInPhase('ASSIGN_SELF') && allow('canAssignSelf'))
-    actions.push(
-      execute(CHATOPS_ACTIONS.ASSIGN_SELF.title, teamsVerbForChatOpsKind('ASSIGN_SELF'))
-    );
+    actions.push({
+      ...execute(CHATOPS_ACTIONS.ASSIGN_SELF.title, teamsVerbForChatOpsKind('ASSIGN_SELF')),
+      ...(input.incident.owner ? { data: { ...ctx, expectedOwner: input.incident.owner } } : {}),
+    });
   if (isAllowedInPhase('ESCALATE') && allow('canEscalate'))
     actions.push(execute(CHATOPS_ACTIONS.ESCALATE.title, teamsVerbForChatOpsKind('ESCALATE')));
   if (isAllowedInPhase('ADD_NOTE') && allow('canAddNote'))
@@ -646,6 +651,14 @@ export function buildMicrosoftTeamsIncidentCard(
       {
         type: 'Container',
         items: [
+          ...(options?.notice?.trim()
+            ? [
+                plainLine(options.notice.trim().slice(0, 500), {
+                  weight: 'Bolder',
+                  color: 'Accent',
+                }),
+              ]
+            : []),
           ...(escalationLine
             ? [plainLine(escalationLine, { weight: 'Bolder', color: 'Attention' })]
             : []),

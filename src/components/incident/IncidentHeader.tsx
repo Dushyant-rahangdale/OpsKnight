@@ -79,6 +79,8 @@ type IncidentHeaderProps = {
   baseline?: BaselineLabel | null;
   /** Escalation execution health, shown as the second line of the Escalation field. */
   escalationHealth?: React.ReactNode;
+  /** Levels in the incident's escalation policy, when known. */
+  escalationStepCount?: number;
 };
 
 function formatDuration(startDate: Date, endDate: Date | null): string {
@@ -103,6 +105,7 @@ export default function IncidentHeader({
   embedded = false,
   panel = false,
   escalationHealth,
+  escalationStepCount,
   baseline = null,
   priorityReason = null,
   footer = null,
@@ -436,6 +439,7 @@ export default function IncidentHeader({
                   status={incident.escalationStatus}
                   currentStep={incident.currentEscalationStep}
                   nextEscalationAt={incident.nextEscalationAt}
+                  stepCount={escalationStepCount}
                   size="sm"
                   className="h-7 text-xs"
                 />

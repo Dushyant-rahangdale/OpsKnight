@@ -40,7 +40,7 @@ export function isQuietHoursActive(
 
   const start = preferences.quietHoursStartMinutes;
   const end = preferences.quietHoursEndMinutes;
-  if (!isValidMinuteOfDay(start) || !isValidMinuteOfDay(end) || start === end) {
+  if (!isValidMinuteOfDay(start) || !isValidMinuteOfDay(end)) {
     // Fail open for malformed configuration so notification delivery is never
     // accidentally disabled by invalid persisted values.
     return false;
@@ -67,7 +67,8 @@ export function isQuietHoursActive(
       return true;
     }
 
-    return isMinuteInsideWindow(hour * 60 + minute, start, end);
+    // start === end: no daily window (weekends may still be quiet all day, checked above).
+    return start !== end && isMinuteInsideWindow(hour * 60 + minute, start, end);
   } catch {
     // Invalid IANA timezone: fail open rather than suppressing a page.
     return false;

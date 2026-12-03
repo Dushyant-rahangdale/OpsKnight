@@ -1,12 +1,17 @@
 import { z } from 'zod/v3';
 import { defineV2Route } from '@/lib/api-v2/endpoint';
 import { AUTHORIZATION_ACTIONS } from '@/lib/authorization-policy';
-import { IncidentReopenV2Schema, applyV2IncidentReopen } from '@/lib/api-v2/incident-lifecycle';
+import {
+  IncidentReopenV2Schema,
+  applyV2IncidentReopen,
+  v2IncidentResource,
+} from '@/lib/api-v2/incident-lifecycle';
 
 export const POST = defineV2Route({
   action: AUTHORIZATION_ACTIONS.INCIDENT_MANAGE,
   paramsSchema: z.object({ id: z.string().trim().min(1).max(100) }).strict(),
   querySchema: z.object({}).strict(),
+  resourceExtractor: v2IncidentResource,
   bodySchema: IncidentReopenV2Schema,
   idempotent: true,
   idempotencyRequired: true,

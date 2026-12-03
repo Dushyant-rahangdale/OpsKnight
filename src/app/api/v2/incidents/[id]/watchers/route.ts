@@ -1,6 +1,7 @@
 import { z } from 'zod/v3';
 import prisma from '@/lib/prisma';
 import { defineV2Route } from '@/lib/api-v2/endpoint';
+import { v2IncidentResource } from '@/lib/api-v2/incident-lifecycle';
 import { logV2Audit } from '@/lib/api-v2/audit';
 import { AUTHORIZATION_ACTIONS } from '@/lib/authorization-policy';
 import { incidentReadWhere } from '@/lib/authorization-filters';
@@ -48,6 +49,7 @@ export const POST = defineV2Route({
   paramsSchema: z.object({ id: z.string().trim().min(1).max(100) }).strict(),
   querySchema: z.object({}).strict(),
   bodySchema: IncidentWatcherSchema.omit({ incidentId: true }).strict(),
+  resourceExtractor: v2IncidentResource,
   idempotent: true,
   idempotencyRequired: true,
   handler: async ({ params, body, actor, apiKey, tx }) => {

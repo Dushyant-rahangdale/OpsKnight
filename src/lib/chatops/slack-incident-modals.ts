@@ -9,7 +9,14 @@ import { logger } from '@/lib/logger';
 import { normalizeError } from '@/lib/errors';
 import { enqueueChatOpsIntent } from '@/lib/chatops/intents';
 import { escapeSlack } from '@/lib/chatops/squire/render';
-import { SLACK_MODAL_ACTIONS, type SlackModalAction } from '@/lib/chatops/slack-action-map';
+import {
+  SLACK_CONFIRM_ACTIONS,
+  SLACK_MODAL_ACTIONS,
+  type SlackConfirmAction,
+  type SlackModalAction,
+} from '@/lib/chatops/slack-action-map';
+import { MAX_REOPEN_REASON_LENGTH } from '@/lib/incidents/reopen-reason';
+import { isOpsKnightIncidentCard, SLACK_INCIDENT_CARD_BLOCK_ID } from '@/lib/slack/incident-card';
 import { resolveOpsKnightUser, workspaceBotToken } from '@/lib/chatops/slash-commands';
 import {
   chatOpsLifecycleErrorMessage,
@@ -26,6 +33,7 @@ export const SLACK_INCIDENT_MODAL_CALLBACK_IDS: Record<SlackModalAction, string>
 };
 const PERSON = { block: 'modal_person', action: 'value' } as const;
 const NOTE = { block: 'modal_note', action: 'value' } as const;
+const REASON = { block: 'modal_reason', action: 'value' } as const;
 
 const plain = (text: string) => ({ type: 'plain_text' as const, text: text.slice(0, 75) });
 
@@ -34,6 +42,10 @@ const metadataSchema = z.object({
   channelId: z.string().max(64).optional(),
   messageTs: z.string().max(32).optional(),
   responseUrl: z.string().max(500).optional(),
+  /** The card's thread, so the clicker's ephemeral confirmation lands where they clicked. */
+  threadTs: z.string().max(32).optional(),
+  /** The clicked message was an OpsKnight incident card, so the result may replace it. */
+  card: z.boolean().optional(),
 });
 type ModalMetadata = z.infer<typeof metadataSchema>;
 
@@ -84,13 +96,79 @@ export function buildIncidentActionModal(action: SlackModalAction, metadata: Mod
   };
 }
 
+const CONFIRM_MODALS = new Map<
+  SlackConfirmAction,
+  { callbackId: string; title: string; submit: string; text: string }
+>([
+  [
+    'reopen',
+    {
+      callbackId: 'opsknight_incident_reopen',
+      title: 'Reopen incident',
+      submit: 'Reopen',
+      text: 'Escalation starts again from the first level and responders are notified.',
+    },
+  ],
+  [
+    'declare_major',
+    {
+      callbackId: 'opsknight_incident_declare_major',
+      title: 'Declare major incident',
+      submit: 'Declare',
+      text: 'Raises the incident to P1 and high urgency and notifies responders.',
+    },
+  ],
+  [
+    'stand_down_major',
+    {
+      callbackId: 'opsknight_incident_stand_down_major',
+      title: 'Stand down major',
+      submit: 'Stand down',
+      text: 'The incident stays open but is no longer a major incident.',
+    },
+  ],
+]);
+
+/** Reopen (with an optional reason, as on Teams and the web) and Declare / Stand down major. */
+export function buildIncidentConfirmModal(action: SlackConfirmAction, metadata: ModalMetadata) {
+  const copy = CONFIRM_MODALS.get(action)!;
+  return {
+    type: 'modal',
+    callback_id: copy.callbackId,
+    title: plain(copy.title),
+    submit: plain(copy.submit),
+    close: plain('Cancel'),
+    private_metadata: JSON.stringify(metadata),
+    blocks: [
+      { type: 'section', text: { type: 'plain_text', text: copy.text } },
+      ...(action === 'reopen'
+        ? [
+            {
+              type: 'input',
+              block_id: REASON.block,
+              optional: true,
+              label: plain('Reason'),
+              element: {
+                type: 'plain_text_input',
+                action_id: REASON.action,
+                multiline: true,
+                max_length: MAX_REOPEN_REASON_LENGTH,
+              },
+            },
+          ]
+        : []),
+    ],
+  };
+}
+
 type BlockActionsPayload = {
   team?: { id?: unknown };
   trigger_id?: unknown;
   response_url?: unknown;
   channel?: { id?: unknown };
-  container?: { channel_id?: unknown; message_ts?: unknown };
-  actions?: Array<{ selected_option?: { value?: unknown } }>;
+  container?: { channel_id?: unknown; message_ts?: unknown; thread_ts?: unknown };
+  message?: unknown;
+  actions?: Array<{ value?: unknown; selected_option?: { value?: unknown } }>;
 };
 
 const asString = (value: unknown) => (typeof value === 'string' ? value : undefined);
@@ -104,17 +182,22 @@ export async function openIncidentActionModal(payload: BlockActionsPayload): Pro
     Response.json({ response_type: 'ephemeral', replace_original: false, text });
   let selected: { action?: unknown; incidentId?: unknown } = {};
   try {
-    selected = JSON.parse(asString(payload.actions?.[0]?.selected_option?.value) ?? '{}');
+    // Overflow options carry `selected_option.value`; the Reopen button carries `value`.
+    const raw = payload.actions?.[0]?.selected_option?.value ?? payload.actions?.[0]?.value;
+    selected = JSON.parse(asString(raw) ?? '{}');
   } catch {
     // handled below
   }
   const action = SLACK_MODAL_ACTIONS.find(candidate => candidate === selected.action);
+  const confirmAction = SLACK_CONFIRM_ACTIONS.find(candidate => candidate === selected.action);
   const incidentId = asString(selected.incidentId);
   const teamId = asString(payload.team?.id);
   const triggerId = asString(payload.trigger_id);
-  if (!action || !incidentId || !teamId || !triggerId) {
+  if ((!action && !confirmAction) || !incidentId || !teamId || !triggerId) {
     return refuse('⚠️ This menu is no longer valid. Open the incident in OpsKnight.');
   }
+  const messageTs = asString(payload.container?.message_ts);
+  const threadTs = asString(payload.container?.thread_ts);
   const metadata: ModalMetadata = {
     incidentId,
     ...(asString(payload.channel?.id ?? payload.container?.channel_id)
@@ -124,6 +207,9 @@ export async function openIncidentActionModal(payload: BlockActionsPayload): Pro
       ? { messageTs: asString(payload.container?.message_ts) }
       : {}),
     ...(asString(payload.response_url) ? { responseUrl: asString(payload.response_url) } : {}),
+    // A card that is itself a thread reply: its thread_ts differs from its own ts.
+    ...(threadTs && threadTs !== messageTs ? { threadTs } : {}),
+    ...(isOpsKnightIncidentCard(payload.message) ? { card: true } : {}),
   };
   const fallback = refuse(
     '⚠️ Could not open the form. Try again, or use the incident in OpsKnight.'
@@ -136,7 +222,9 @@ export async function openIncidentActionModal(payload: BlockActionsPayload): Pro
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({
         trigger_id: triggerId,
-        view: buildIncidentActionModal(action, metadata),
+        view: confirmAction
+          ? buildIncidentConfirmModal(confirmAction, metadata)
+          : buildIncidentActionModal(action!, metadata),
       }),
       signal: AbortSignal.timeout(2_000),
     });
@@ -396,4 +484,121 @@ export async function handleIncidentModalSubmission(payload: IncidentModalSubmis
     if (payload.__opsknightIntentId && normalizeError(error).retryable) throw error;
     return ephemeralReply(`⚠️ ${chatOpsLifecycleErrorMessage(error)}`);
   }
+}
+
+export function incidentConfirmActionForCallback(callbackId: unknown): SlackConfirmAction | null {
+  return [...CONFIRM_MODALS].find(([, modal]) => modal.callbackId === callbackId)?.[0] ?? null;
+}
+
+// Blank is the same as absent; same 500-character cap as Teams and the web reopen dialog.
+const reasonSchema = z.preprocess(
+  v => (typeof v === 'string' ? v.trim() || undefined : undefined),
+  z
+    .string()
+    .max(
+      MAX_REOPEN_REASON_LENGTH,
+      `Keep the reason to ${MAX_REOPEN_REASON_LENGTH} characters or fewer.`
+    )
+    .optional()
+);
+
+/**
+ * Actions route: a submitted Reopen or Declare / Stand down modal. It is queued as the same
+ * block_actions payload a card button sends, so the worker runs it through the button path
+ * (workspace check, linked actor, permission check, card refresh) with no second implementation.
+ */
+export async function acceptIncidentConfirmSubmission(
+  action: SlackConfirmAction,
+  payload: {
+    team?: { id?: unknown };
+    enterprise?: { id?: unknown } | null;
+    user?: { id?: unknown };
+    view?: { state?: { values?: ViewValues }; private_metadata?: unknown };
+  },
+  signature: string
+): Promise<Response> {
+  const field = payload.view?.state?.values?.[REASON.block]?.[REASON.action];
+  const reason = reasonSchema.safeParse(field?.value);
+  if (!reason.success) {
+    return Response.json({
+      response_action: 'errors',
+      errors: { [REASON.block]: reason.error.issues[0]?.message ?? 'Invalid reason.' },
+    });
+  }
+  const teamId = asString(payload.team?.id);
+  const userId = asString(payload.user?.id);
+  let metadata: ModalMetadata | null = null;
+  try {
+    const meta = metadataSchema.safeParse(
+      JSON.parse(asString(payload.view?.private_metadata) ?? '')
+    );
+    if (meta.success) metadata = meta.data;
+  } catch {
+    // reported below
+  }
+  if (!teamId || !userId || !metadata) {
+    // Reopen has a reason field to hang the error on; the major modals have none, so close them.
+    return action === 'reopen'
+      ? Response.json({
+          response_action: 'errors',
+          errors: {
+            [REASON.block]: 'This form expired. Close it and open it again from the card.',
+          },
+        })
+      : new Response(null, { status: 200 });
+  }
+  const enterpriseId = asString(payload.enterprise?.id);
+  const channelId = metadata.channelId;
+  try {
+    await enqueueChatOpsIntent({
+      kind: 'INTERACTIVE_ACTION',
+      signature,
+      workspaceId: teamId,
+      channelId: channelId ?? '',
+      slackUserId: userId,
+      payload: {
+        __kind: 'INTERACTIVE_ACTION',
+        type: 'block_actions',
+        actions: [
+          {
+            action_id: `${action}_incident`,
+            value: JSON.stringify({
+              action,
+              incidentId: metadata.incidentId,
+              ...(reason.data ? { reason: reason.data } : {}),
+            }),
+          },
+        ],
+        user: { id: userId },
+        team: { id: teamId },
+        ...(enterpriseId ? { enterprise: { id: enterpriseId } } : {}),
+        ...(channelId ? { channel: { id: channelId } } : {}),
+        ...(channelId
+          ? {
+              container: {
+                channel_id: channelId,
+                ...(metadata.messageTs ? { message_ts: metadata.messageTs } : {}),
+                ...(metadata.threadTs ? { thread_ts: metadata.threadTs } : {}),
+              },
+            }
+          : {}),
+        ...(metadata.responseUrl ? { response_url: metadata.responseUrl } : {}),
+        // Only the card marker survives the modal; the reply re-renders the card from the database.
+        ...(metadata.card
+          ? { message: { blocks: [{ type: 'header', block_id: SLACK_INCIDENT_CARD_BLOCK_ID }] } }
+          : {}),
+      },
+    });
+  } catch (error) {
+    logger.error('[ChatOps] Could not queue an incident confirm submission', {
+      error: error instanceof Error ? error.name : 'error',
+    });
+    return action === 'reopen'
+      ? Response.json({
+          response_action: 'errors',
+          errors: { [REASON.block]: 'OpsKnight could not save this right now. Try again.' },
+        })
+      : new Response(null, { status: 503 });
+  }
+  return new Response(null, { status: 200 });
 }

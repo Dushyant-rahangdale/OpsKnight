@@ -1782,7 +1782,13 @@ export function triggeredPageRevocation(
     statusAtPage?: string;
     pagedAt?: string;
   },
-  incident: { status: string; escalationGeneration: number; acknowledgedAt?: Date | null }
+  incident: {
+    status: string;
+    escalationGeneration: number;
+    acknowledgedAt?: Date | null;
+    /** Latest reopen, when the caller looked it up (only needed for a responder page's delayed step). */
+    reopenedAt?: Date | null;
+  }
 ): string | null {
   if (page.responderPage) {
     if (incident.status === 'RESOLVED') return 'Incident is now RESOLVED';
@@ -1794,6 +1800,9 @@ export function triggeredPageRevocation(
     const statusAtPage = page.statusAtPage ?? 'OPEN';
     if (incident.status !== statusAtPage) return `Incident is now ${incident.status}`;
     const pagedAt = page.pagedAt ? Date.parse(page.pagedAt) : NaN;
+    // Resolved and reopened during the delay: the status matches again, but this is a new episode.
+    if (incident.reopenedAt && Number.isFinite(pagedAt) && incident.reopenedAt.getTime() > pagedAt)
+      return 'Incident was reopened after the page';
     if (
       incident.status === 'ACKNOWLEDGED' &&
       incident.acknowledgedAt &&
@@ -1853,13 +1862,24 @@ async function incidentPayloadSuperseded(
       currentEscalationStep: true,
       escalationGeneration: true,
       assigneeId: true,
+      visibility: true,
     },
   });
   if (!incident) return 'Incident no longer exists';
   const expectedAt = new Date(incidentPayload.eventAt).getTime();
   if (!Number.isFinite(expectedAt)) return 'Incident notification has an invalid event instant';
   if (incidentPayload.eventType === 'triggered') {
-    const revoked = triggeredPageRevocation(incidentPayload, incident);
+    const reopenedAt =
+      incidentPayload.responderPage && incidentPayload.ruleDelayMinutes
+        ? ((
+            await prisma.incidentEvent.findFirst({
+              where: { incidentId: incidentPayload.incidentId, type: 'REOPENED' },
+              orderBy: { createdAt: 'desc' },
+              select: { createdAt: true },
+            })
+          )?.createdAt ?? null)
+        : null;
+    const revoked = triggeredPageRevocation(incidentPayload, { ...incident, reopenedAt });
     if (revoked) return revoked;
     // A hand-made responder page is deliberately not tied to the owner, so reassignment keeps it.
     if (
@@ -1867,6 +1887,22 @@ async function incidentPayloadSuperseded(
       ruleStepReassignedAway(incidentPayload, incident.assigneeId)
     ) {
       return 'Incident was reassigned away from this responder';
+    }
+    // Access is checked at page time; a step sent minutes later checks it again (deactivated, or
+    // the incident went private and they cannot open it).
+    if (incidentPayload.ruleDelayMinutes) {
+      const recipient = await prisma.user.findUnique({
+        where: { id: incidentPayload.userId },
+        select: { status: true },
+      });
+      if (recipient?.status !== 'ACTIVE') return 'Responder is no longer active';
+      const { privateIncidentNonReaders } = await import('./escalation/responder-page');
+      const blocked = await privateIncidentNonReaders(
+        incidentPayload.incidentId,
+        incident.visibility,
+        [incidentPayload.userId]
+      );
+      if (blocked.length > 0) return 'Responder can no longer open this private incident';
     }
     return null;
   }

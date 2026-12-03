@@ -2979,8 +2979,8 @@ const operations: Operation[] = [
           ? object({
               ...(lifecycle.properties as Record<string, Schema>),
               note: { ...string(500), description: 'Reason, kept in the timeline.' },
-              assigneeId: { ...id, description: 'New owner (user).' },
-              teamId: { ...id, description: 'Or new owner team; not both.' },
+              assigneeId: { ...id, maxLength: 100, description: 'New owner (user).' },
+              teamId: { ...id, maxLength: 100, description: 'Or new owner team; not both.' },
             })
           : lifecycle,
   })),

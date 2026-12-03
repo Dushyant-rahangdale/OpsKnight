@@ -5,8 +5,10 @@ import {
   chatOpsLifecycleErrorMessage,
   executeChatOpsLifecycleCommand,
   executeChatOpsAssignment,
+  executeChatOpsMajor,
   executeChatOpsReopen,
 } from '@/lib/incidents/chatops-lifecycle';
+import { refreshedIncidentCardResponse } from '@/lib/slack/card-response';
 
 const { runSerializableTransaction, enqueueIncidentUpdateSideEffects } = vi.hoisted(() => ({
   runSerializableTransaction: vi.fn(),
@@ -50,12 +52,14 @@ vi.mock('@/lib/incidents/chatops-lifecycle', () => ({
   executeChatOpsLifecycleCommand: vi.fn(),
   executeChatOpsAssignment: vi.fn().mockResolvedValue({ changed: true }),
   executeChatOpsReopen: vi.fn(),
+  executeChatOpsMajor: vi.fn(),
   chatOpsLifecycleErrorMessage: vi.fn(error =>
     error instanceof Error ? error.message : 'Unable to update incident.'
   ),
 }));
 
 vi.mock('@/lib/db-utils', () => ({ runSerializableTransaction }));
+vi.mock('@/lib/slack/card-response', () => ({ refreshedIncidentCardResponse: vi.fn() }));
 vi.mock('@/lib/event-outbox', () => ({ enqueueIncidentUpdateSideEffects }));
 
 vi.mock('@/lib/chatops/war-room', () => ({
@@ -197,6 +201,71 @@ describe('Slack interactive lifecycle actions', () => {
       provider: 'SLACK',
       eventMessage: 'Reopened via Slack button by Alice',
     });
+  });
+
+  it('passes the Reopen modal reason to the reopen command and its timeline entry', async () => {
+    vi.mocked(executeChatOpsReopen).mockResolvedValue({
+      incidentId: 'inc-1',
+      command: 'REOPEN',
+      source: 'CHATOPS',
+      previousStatus: 'RESOLVED',
+      status: 'OPEN',
+      changed: true,
+      assignment: null,
+    });
+
+    await handleSlackActionRequest(payload('reopen', { reason: '  fix regressed  ' }));
+
+    expect(executeChatOpsReopen).toHaveBeenCalledWith({
+      incidentId: 'inc-1',
+      actor: { id: 'user-1', name: 'Alice' },
+      reason: 'fix regressed',
+      provider: 'SLACK',
+      eventMessage: 'Reopened via Slack button by Alice: fix regressed',
+    });
+  });
+
+  it('declares and stands down a major incident through the ChatOps major command', async () => {
+    vi.mocked(executeChatOpsMajor).mockResolvedValue({ changed: true } as never);
+    const declared = await (await handleSlackActionRequest(payload('declare_major'))).json();
+    expect(declared.text).toContain('Major incident declared by <@U123>');
+    expect(executeChatOpsMajor).toHaveBeenCalledWith({
+      incidentId: 'inc-1',
+      actor: { id: 'user-1', name: 'Alice' },
+      major: true,
+      provider: 'SLACK',
+    });
+
+    vi.mocked(executeChatOpsMajor).mockResolvedValue({ changed: false } as never);
+    const again = await (await handleSlackActionRequest(payload('stand_down_major'))).json();
+    expect(again).toMatchObject({ response_type: 'ephemeral', replace_original: false });
+    expect(vi.mocked(executeChatOpsMajor).mock.calls[1][0]).toMatchObject({ major: false });
+
+    vi.mocked(executeChatOpsMajor).mockRejectedValue(new Error('You do not have permission.'));
+    const denied = await (await handleSlackActionRequest(payload('declare_major'))).json();
+    expect(denied.text).toContain('You do not have permission.');
+  });
+
+  it('confirms to the clicker inside the thread when the card is a thread reply', async () => {
+    vi.mocked(refreshedIncidentCardResponse).mockResolvedValue({ replace_original: true });
+    const card = { blocks: [{ type: 'header', block_id: 'opsknight_incident_card' }] };
+    const inThread = {
+      ...payload('ack'),
+      message: card,
+      container: { channel_id: 'C123', message_ts: '1.5', thread_ts: '1.0' },
+    };
+    await handleSlackActionRequest(inThread);
+    expect(vi.mocked(refreshedIncidentCardResponse).mock.calls[0][0]).toMatchObject({
+      channelId: 'C123',
+      threadTs: '1.0',
+    });
+
+    // A top-level card (its own thread parent) keeps the confirmation in the channel.
+    await handleSlackActionRequest({
+      ...inThread,
+      container: { channel_id: 'C123', message_ts: '1.0', thread_ts: '1.0' },
+    });
+    expect(vi.mocked(refreshedIncidentCardResponse).mock.calls[1][0].threadTs).toBeUndefined();
   });
 
   it('tells the second clicker the incident was already reopened', async () => {

@@ -15914,7 +15914,14 @@
                 "type": "object",
                 "properties": {
                   "note": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "Appended to the timeline entry, which names who acknowledged."
+                  },
+                  "expectedStatus": {
+                    "type": "string",
+                    "enum": ["OPEN", "ACKNOWLEDGED", "RESOLVED", "SNOOZED", "SUPPRESSED"],
+                    "description": "Compare-and-set: 409 unless the incident is still in this status."
                   }
                 }
               },
@@ -16032,31 +16039,84 @@
                 "additionalProperties": false,
                 "properties": {
                   "target": {
-                    "type": "object",
                     "description": "What to escalate to. Omit for NEXT_LEVEL. USER needs userId, TEAM teamId, SCHEDULE scheduleId, POLICY policyId.",
-                    "required": ["type"],
-                    "properties": {
-                      "type": {
-                        "type": "string",
-                        "enum": ["NEXT_LEVEL", "USER", "TEAM", "SCHEDULE", "POLICY"]
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["type"],
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": ["NEXT_LEVEL"]
+                          }
+                        }
                       },
-                      "userId": {
-                        "type": "string",
-                        "maxLength": 191
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["type", "userId"],
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": ["USER"]
+                          },
+                          "userId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 191
+                          }
+                        }
                       },
-                      "teamId": {
-                        "type": "string",
-                        "maxLength": 191
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["type", "teamId"],
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": ["TEAM"]
+                          },
+                          "teamId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 191
+                          }
+                        }
                       },
-                      "scheduleId": {
-                        "type": "string",
-                        "maxLength": 191
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["type", "scheduleId"],
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": ["SCHEDULE"]
+                          },
+                          "scheduleId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 191
+                          }
+                        }
                       },
-                      "policyId": {
-                        "type": "string",
-                        "maxLength": 191
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["type", "policyId"],
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": ["POLICY"]
+                          },
+                          "policyId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 191
+                          }
+                        }
                       }
-                    }
+                    ]
                   }
                 }
               }
@@ -16166,6 +16226,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "expectedStatus": {
+                    "type": "string",
+                    "enum": ["OPEN", "ACKNOWLEDGED", "RESOLVED", "SNOOZED", "SUPPRESSED"],
+                    "description": "Compare-and-set: 409 unless the incident is still in this status."
+                  },
                   "resolutionNote": {
                     "type": "string"
                   },
@@ -60107,11 +60172,13 @@
                   "assigneeId": {
                     "type": "string",
                     "minLength": 1,
+                    "maxLength": 100,
                     "description": "New owner (user)."
                   },
                   "teamId": {
                     "type": "string",
                     "minLength": 1,
+                    "maxLength": 100,
                     "description": "Or new owner team; not both."
                   }
                 },

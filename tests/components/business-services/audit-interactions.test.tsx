@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 const refresh = vi.fn();
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ refresh, push, replace: vi.fn() }),
+  useRouter: () => ({ refresh, push, replace: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => '/services/business/x',
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -475,12 +475,14 @@ describe('DetailTabs', () => {
     expect(screen.getByText('overview body')).toBeInTheDocument();
   });
 
-  it('shows a loading placeholder, not a blank card, while a server tab loads', () => {
+  it('keeps the current panel, not a blank card, while a server tab loads', () => {
+    push.mockImplementationOnce(() => new Promise(() => {}));
     render(<DetailTabs tabs={tabs} navigationMode="server" label="Sections" />);
     act(() => {
       fireEvent.mouseDown(screen.getByRole('tab', { name: 'Members' }));
       fireEvent.click(screen.getByRole('tab', { name: 'Members' }));
     });
-    expect(screen.getByRole('status', { name: 'Loading Members' })).toBeInTheDocument();
+    expect(screen.getByText('overview body')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Members' })).toHaveAttribute('aria-busy', 'true');
   });
 });
