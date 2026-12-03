@@ -153,9 +153,12 @@ async function tempoTraces(context: AdapterContext, query: TracesQuery) {
       otlpSpans(body).map(span => ({ ...span, traceId: query.traceId! }))
     );
   }
+  const q = query.query || '{ status = error }';
+  // Search answers carry root summaries only; a trace matched a status=error filter because it has an error.
+  const erroring = /status\s*=\s*error/.test(q);
   const body = await http.getJson('/api/search', {
     query: {
-      q: query.query || '{ status = error }',
+      q,
       start: seconds(query.window.start),
       end: seconds(query.window.end),
       limit: 5,
@@ -171,7 +174,7 @@ async function tempoTraces(context: AdapterContext, query: TracesQuery) {
       name: trace.rootTraceName,
       startMs: Number(String(trace.startTimeUnixNano ?? '0').slice(0, -6)),
       durationMs: Number(trace.durationMs ?? 0),
-      error: false,
+      error: erroring,
     };
   });
   return summarizeTraces(query.window, roots);

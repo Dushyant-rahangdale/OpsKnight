@@ -464,6 +464,56 @@ describe('connector adapters: success paths, one per kind and capability', () =>
     expect(failed).toMatchObject({ isError: true, text: 'bad arg' });
   });
 
+  it('Kubernetes: init crashes, current OOM kills, evictions and unschedulable pods; warning events only', async () => {
+    const pods = [
+      {
+        metadata: { name: 'api-init' },
+        status: {
+          phase: 'Pending',
+          initContainerStatuses: [
+            { state: { waiting: { reason: 'CrashLoopBackOff' } }, restartCount: 4 },
+          ],
+          containerStatuses: [{ ready: false, state: { waiting: { reason: 'PodInitializing' } } }],
+        },
+      },
+      {
+        metadata: { name: 'api-oom' },
+        status: {
+          phase: 'Running',
+          containerStatuses: [
+            { ready: false, restartCount: 1, state: { terminated: { reason: 'OOMKilled' } } },
+          ],
+        },
+      },
+      { metadata: { name: 'api-evicted' }, status: { phase: 'Failed', reason: 'Evicted' } },
+      {
+        metadata: { name: 'api-pending' },
+        status: {
+          phase: 'Pending',
+          conditions: [{ type: 'PodScheduled', status: 'False', reason: 'Unschedulable' }],
+        },
+      },
+      {
+        metadata: { name: 'job-done' },
+        status: { phase: 'Succeeded', containerStatuses: [{ ready: false }] },
+      },
+    ];
+    const { fetch, calls } = fakeFetch(call =>
+      json({ items: call.url.pathname.endsWith('/pods') ? pods : [] })
+    );
+    const state = await CONNECTOR_ADAPTERS.KUBERNETES.kubernetes!(context('KUBERNETES', fetch), {
+      namespace: 'shop',
+    });
+    const byName = Object.fromEntries(state.pods.map(item => [item.name, item]));
+    expect(byName['api-init']).toMatchObject({ reason: 'Init:CrashLoopBackOff', restarts: 4 });
+    expect(byName['api-oom']).toMatchObject({ lastTermination: 'OOMKilled' });
+    expect(byName['api-evicted']).toMatchObject({ reason: 'Evicted' });
+    expect(byName['api-pending']).toMatchObject({ reason: 'Unschedulable' });
+    expect(byName['job-done']).toBeUndefined();
+    const events = calls.find(call => call.url.pathname.endsWith('/events'))!;
+    expect(events.url.searchParams.get('fieldSelector')).toBe('type=Warning');
+  });
+
   it('Elastic: one trace by id filters on trace.id across 8.x and 7.x APM indices', async () => {
     const { fetch, calls } = fakeFetch(() => json({ hits: { hits: [] } }));
     await CONNECTOR_ADAPTERS.ELASTIC.traces!(context('ELASTIC', fetch), {
@@ -571,7 +621,9 @@ describe('connector adapters: success paths, one per kind and capability', () =>
     );
     const summary = await CONNECTOR_ADAPTERS.SENTRY.errors!(context('SENTRY', fetch), { window });
     expect(calls[0].url.pathname).toBe('/api/0/organizations/acme/issues/');
-    expect(calls[0].url.searchParams.get('query')).toBe(`lastSeen:>=${window.start.toISOString()}`);
+    expect(calls[0].url.searchParams.get('query')).toBe(
+      `is:unresolved lastSeen:>=${window.start.toISOString()}`
+    );
     expect(summary.issues[0]).toMatchObject({ id: 'API-1', events: 42, usersAffected: 7 });
   });
 
@@ -847,6 +899,29 @@ describe('normalisation bounds', () => {
     expect(summary.filesChanged).toBe(60);
     expect(summary.patch.length).toBeLessThan(LIMITS.patchChars + 100);
     expect(summary.truncated).toBe(true);
+  });
+
+  it("a diff says it is partial when the vendor listed only a page, and keeps the change's real totals", () => {
+    const pr = summarizeDiff({
+      provider: 'github',
+      ref: '#1',
+      title: 't',
+      url: 'u',
+      files: [{ path: 'a', additions: 1, deletions: 0 }],
+      totalFiles: 120,
+      totalAdditions: 900,
+      totalDeletions: 40,
+    });
+    expect(pr).toMatchObject({ filesChanged: 120, additions: 900, deletions: 40, truncated: true });
+    const page = summarizeDiff({
+      provider: 'github',
+      ref: 'c',
+      title: 't',
+      url: 'u',
+      files: [{ path: 'a', patch: '+x' }],
+      more: true,
+    });
+    expect(page.truncated).toBe(true);
   });
 
   it('reads OTLP v2 envelopes too', () => {

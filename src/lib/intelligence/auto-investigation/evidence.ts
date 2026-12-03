@@ -376,7 +376,7 @@ export async function readMetric(
 }
 
 /** Where a person can see the same data in the vendor's own UI (only for an http(s) address). */
-function deepLink(
+export function deepLink(
   connection: { kind: ObservabilityKind; baseUrl: string; org: string | null },
   recipe: Recipe,
   query: string,
@@ -393,7 +393,10 @@ function deepLink(
   const q = encodeURIComponent(query);
   switch (connection.kind) {
     case 'DATADOG': {
-      const app = root.replace('://api.', '://app.');
+      // US1/EU/Gov: api.X -> app.X. US3/US5/AP1/AP2 serve their UI at the site host itself (us3.datadoghq.com).
+      const app = /^https?:\/\/api\.(us3|us5|ap1|ap2)\./.test(root)
+        ? root.replace('://api.', '://')
+        : root.replace('://api.', '://app.');
       if (recipe.capability === 'logs') return `${app}/logs?query=${q}`;
       if (recipe.capability === 'traces') return `${app}/apm/traces?query=${q}`;
       return service
@@ -403,15 +406,19 @@ function deepLink(
     case 'PROMETHEUS':
       return `${root}/graph?g0.expr=${q}&g0.tab=0`;
     case 'GRAFANA':
+      return `${root}/explore`;
+    // Loki and Tempo are APIs without a UI: an /explore link there is dead.
     case 'LOKI':
     case 'TEMPO':
-      return `${root}/explore`;
+      return undefined;
     case 'SENTRY':
       return connection.org
         ? `${root}/organizations/${encodeURIComponent(connection.org)}/issues/?query=${q}`
         : undefined;
     case 'NEW_RELIC':
-      return 'https://one.newrelic.com/data-exploration';
+      return base.hostname.includes('.eu.')
+        ? 'https://one.eu.newrelic.com/data-exploration'
+        : 'https://one.newrelic.com/data-exploration';
     default:
       return undefined;
   }

@@ -9,6 +9,7 @@ import {
 } from '@/lib/intelligence/auto-investigation/alert-context';
 import {
   alertQueryRecipe,
+  deepLink,
   evidenceDigest,
   gapLines,
   kpiSection,
@@ -316,6 +317,25 @@ describe('CI alerts', () => {
     expect(fired({ job: 'api' })).toBe('job="api"');
     expect(fired({ job: 'a"} or vector(1)' })).toBeNull();
     expect(fired({ service: 'x' })).toBeNull();
+  });
+
+  it("links to each vendor's own UI host for its site or region", () => {
+    const recipe = { capability: 'metrics' } as never;
+    const link = (kind: string, baseUrl: string) =>
+      deepLink({ kind: kind as never, baseUrl, org: null }, recipe, 'q', 'checkout');
+    expect(link('DATADOG', 'https://api.datadoghq.com')).toBe(
+      'https://app.datadoghq.com/apm/services/checkout'
+    );
+    expect(link('DATADOG', 'https://api.us3.datadoghq.com')).toBe(
+      'https://us3.datadoghq.com/apm/services/checkout'
+    );
+    expect(link('DATADOG', 'https://api.datadoghq.eu')).toBe(
+      'https://app.datadoghq.eu/apm/services/checkout'
+    );
+    expect(link('NEW_RELIC', 'https://api.eu.newrelic.com')).toBe(
+      'https://one.eu.newrelic.com/data-exploration'
+    );
+    expect(link('LOKI', 'https://loki.example.com')).toBeUndefined();
   });
 
   it('finds the run in what the GitLab and GitHub mappers actually store', () => {
