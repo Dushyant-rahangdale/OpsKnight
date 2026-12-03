@@ -492,6 +492,21 @@ describe('base14 Scout adapter', () => {
     expect(deps).toMatchObject({ total: 80, truncated: true });
     expect(deps.dependencies as unknown[]).toHaveLength(50);
   });
+
+  it('reads a service Scout has no spans for as no dependencies, not a failure', async () => {
+    const now = Date.now();
+    const window = { start: new Date(now - 60_000), end: new Date(now) };
+    const { fetch } = scoutFetch(() => json({ error: 'service not found' }, 404));
+    const deps = await scout.apm!(context('BASE14_SCOUT', fetch), {
+      view: 'dependencies',
+      service: 'checkout',
+      window,
+    });
+    expect(deps).toMatchObject({ total: 0, truncated: false });
+    await expect(
+      scout.apm!(context('BASE14_SCOUT', fetch), { view: 'topology', window })
+    ).rejects.toThrow(ConnectorError);
+  });
 });
 
 describe('connection input for the new kinds', () => {
