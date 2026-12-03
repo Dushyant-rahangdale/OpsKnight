@@ -369,7 +369,8 @@ export class SquireEvidenceRegistry {
       // The metric catalog and a prepared link: no workspace record to verify or cite.
       case 'list_report_metrics':
       case 'prepare_dashboard_change':
-        return { data: result };
+        // Keep the trim marker: a cut catalog must not read as "these are all the metrics".
+        return { ...(truncated ? { truncated: true } : {}), data: result };
       // Knowledge memory (F4): each passage is cited as the record it came from.
       case 'search_knowledge':
         rows(object.items).forEach(data => {

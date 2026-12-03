@@ -21,6 +21,16 @@ type Observed = {
 describe('SquireEvidenceRegistry.observe', () => {
   // Every analytics tool must be known here: an unknown tool is refused as unverifiable, which hid every
   // analytics number from Squire on staging.
+  it('keeps the truncated marker when the metric catalog is cut', async () => {
+    const metrics = Array.from({ length: 200 }, (_, i) => ({
+      id: `metric${i}`,
+      label: 'x'.repeat(60),
+      definition: 'y'.repeat(120),
+    }));
+    const out = (await registry().observe('list_report_metrics', {}, { metrics })) as Observed;
+    expect(out.truncated).toBe(true);
+  });
+
   it('passes every analytics tool through, citing the incidents behind a number', async () => {
     const { ANALYTICS_TOOL_DATA_CLASS } = await import('@/lib/intelligence/squire/tools-analytics');
     for (const tool of Object.keys(ANALYTICS_TOOL_DATA_CLASS)) {
