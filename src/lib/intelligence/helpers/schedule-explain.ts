@@ -55,9 +55,12 @@ export async function explainSchedule(
 
   const lines: string[] = [];
   lines.push(
-    gapDays.length
-      ? `Coverage has gaps on ${gapDays.length} of the next 14 days (first ${gapDays[0]}).`
-      : 'No coverage gaps in the next 14 days.'
+    // No coverage result (no layers, or the read failed) proves nothing, so it is never "no gaps".
+    !coverage
+      ? 'Coverage could not be checked: the schedule may have no layers yet.'
+      : gapDays.length
+        ? `Coverage has gaps on ${gapDays.length} of the next 14 days (first ${gapDays[0]}).`
+        : 'No coverage gaps in the next 14 days.'
   );
   if (doubled)
     lines.push(`One person is both primary and backup for ${doubled} hours in that time.`);
@@ -82,7 +85,9 @@ export async function explainSchedule(
   // The same story without names: counts and shares only.
   const facts = [
     `Schedule: ${readable.name}`,
-    `Coverage gaps in the next 14 days: ${gapDays.length}${gapDays.length ? ` (first ${gapDays[0]})` : ''}`,
+    coverage
+      ? `Coverage gaps in the next 14 days: ${gapDays.length}${gapDays.length ? ` (first ${gapDays[0]})` : ''}`
+      : 'Coverage: unknown (the schedule may have no layers)',
     doubled ? `Hours where one person is both primary and backup: ${doubled}` : '',
     load
       ? `Last ${load.windowDays} days, pages the ${people.length} visible of ${load.rotationSize} members received across all their schedules (not only this one): ${totals.pages}, ${totals.night} at night, ${totals.weekend} at weekends`

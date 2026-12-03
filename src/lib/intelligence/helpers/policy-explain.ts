@@ -49,7 +49,8 @@ export async function explainPolicy(
     },
   });
   if (!policy) return null;
-  const outcomes = await loadPolicyStepOutcomes(policyId, now).catch(() => null);
+  // A failed read must not look like a quiet month; the action answers "unavailable" instead.
+  const outcomes = await loadPolicyStepOutcomes(policyId, now);
   // As on the policy page: a level that reaches only one person shows its numbers only to readers of that
   // person's load (themselves, their team owner, an admin).
   const targets = await prisma.escalationRule.findMany({

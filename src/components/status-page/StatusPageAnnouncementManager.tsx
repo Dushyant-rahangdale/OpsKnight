@@ -1041,6 +1041,7 @@ export default function StatusPageAnnouncementManager({
                     statusPageId={statusPageId}
                     type={type}
                     serviceIds={affectedServiceIds}
+                    businessServiceIds={affectedBusinessServiceIds}
                     onDraft={draft => {
                       setTitle(draft.title);
                       setMessage(draft.message);

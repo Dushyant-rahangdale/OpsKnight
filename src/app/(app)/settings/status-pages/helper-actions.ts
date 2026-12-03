@@ -65,7 +65,9 @@ const announcementDraftSchema = z.object({
   statusPageId: idSchema,
   type: z.enum(['INCIDENT', 'MAINTENANCE', 'UPDATE', 'WARNING', 'INFO']),
   notes: z.string().trim().min(3).max(1_000),
-  serviceIds: z.array(idSchema).max(50).default([]),
+  // The form can select every service on the page; the draft summarises past 30 names.
+  serviceIds: z.array(idSchema).max(5_000).default([]),
+  businessServiceIds: z.array(idSchema).max(5_000).default([]),
 });
 
 /** Whether the announcement form offers "Draft from a description". Same gate as creating an announcement. */

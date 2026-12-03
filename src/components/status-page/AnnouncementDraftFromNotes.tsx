@@ -16,11 +16,13 @@ export default function AnnouncementDraftFromNotes({
   statusPageId,
   type,
   serviceIds,
+  businessServiceIds,
   onDraft,
 }: {
   statusPageId: string;
   type: string;
   serviceIds: string[];
+  businessServiceIds: string[];
   onDraft: (draft: { title: string; message: string }) => void;
 }) {
   const [available, setAvailable] = useState(false);
@@ -41,7 +43,7 @@ export default function AnnouncementDraftFromNotes({
   const draft = () => {
     if (notes.trim().length < 3 || state === 'loading') return;
     setState('loading');
-    draftAnnouncementAction({ statusPageId, type, notes, serviceIds })
+    draftAnnouncementAction({ statusPageId, type, notes, serviceIds, businessServiceIds })
       .then(result => {
         if (!result) return setState('failed');
         onDraft(result);

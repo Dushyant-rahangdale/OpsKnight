@@ -10,6 +10,7 @@ const db = {
   escalationRule: { findMany: vi.fn() },
   service: { findFirst: vi.fn(), findMany: vi.fn() },
   statusPage: { findUnique: vi.fn() },
+  businessService: { findMany: vi.fn() },
   postmortem: { findMany: vi.fn() },
   actionItem: { count: vi.fn(), findMany: vi.fn() },
   inboundDelivery: { groupBy: vi.fn(), count: vi.fn() },
@@ -35,6 +36,9 @@ vi.mock('@/lib/intelligence/helpers/on-demand', () => ({
   onDemandModelAvailable: async () => aiOn,
 }));
 let rotationSize = 2;
+const COVERAGE = { gapDays: ['2026-12-05'], samePersonHours: [], rotation: { above: 1 } };
+let coverage: typeof COVERAGE | null = COVERAGE;
+let outcomesFail = false;
 vi.mock('@/lib/oncall-load/store', () => ({
   loadScheduleLoad: async () => ({
     windowDays: 28,
@@ -45,17 +49,16 @@ vi.mock('@/lib/oncall-load/store', () => ({
       { name: 'Bob Example', pages: 1, nightPages: 0, weekendPages: 0, vsRotationMean: 0.2 },
     ],
   }),
-  loadScheduleInsightInput: async () => ({
-    gapDays: ['2026-12-05'],
-    samePersonHours: [],
-    rotation: { above: 1 },
-  }),
+  loadScheduleInsightInput: async () => coverage,
 }));
 vi.mock('@/lib/escalation/step-outcomes', () => ({
-  loadPolicyStepOutcomes: async () => ({
-    capped: false,
-    steps: [{ step: 0, paged: 10, acked: 4, timedOut: 6, nightPaged: 0, nightTimedOut: 0 }],
-  }),
+  loadPolicyStepOutcomes: async () => {
+    if (outcomesFail) throw new Error('read failed');
+    return {
+      capped: false,
+      steps: [{ step: 0, paged: 10, acked: 4, timedOut: 6, nightPaged: 0, nightTimedOut: 0 }],
+    };
+  },
 }));
 let readablePeople = new Set<string>(['alice']);
 vi.mock('@/lib/intelligence/ops-insights/producers/escalation-policy', () => ({
@@ -112,6 +115,8 @@ beforeEach(() => {
   aiOn = true;
   readablePeople = new Set(['alice']);
   rotationSize = 2;
+  coverage = COVERAGE;
+  outcomesFail = false;
   phraseOnDemand.mockReset().mockResolvedValue('Phrased.');
   for (const model of Object.values(db))
     if (typeof model === 'object')
@@ -128,6 +133,15 @@ describe('Explain this rotation', () => {
     expect(factsOf()).not.toMatch(/Alice|Bob/);
     expect(factsOf()).toContain('Busiest person: 90% of pages');
     expect(phraseOnDemand.mock.calls[0][1]).toMatchObject({ scope: 'user:u1' });
+  });
+
+  it('never claims gap-free coverage when coverage could not be read', async () => {
+    db.onCallSchedule.findFirst.mockResolvedValue({ id: 'sc1', name: 'Primary' });
+    coverage = null;
+    const result = await explainSchedule(actor, 'sc1');
+    expect(result?.detail).toContain('Coverage could not be checked');
+    expect(result?.detail).not.toContain('No coverage gaps');
+    expect(factsOf()).toContain('Coverage: unknown');
   });
 
   it('names nobody as busiest when some members are hidden from the viewer', async () => {
@@ -165,6 +179,13 @@ const singlePersonPolicy = {
 };
 
 describe('Review this policy', () => {
+  it('fails instead of reporting zero activity when outcomes cannot be read', async () => {
+    db.escalationPolicy.findUnique.mockResolvedValue(singlePersonPolicy);
+    outcomesFail = true;
+    await expect(explainPolicy(actor, 'p1')).rejects.toThrow('read failed');
+    expect(phraseOnDemand).not.toHaveBeenCalled();
+  });
+
   it('hides a level’s numbers from a reader who may not see that person’s load', async () => {
     db.escalationPolicy.findUnique.mockResolvedValue(singlePersonPolicy);
     db.escalationRule.findMany.mockResolvedValue([{ id: 'r1' }]);
@@ -265,6 +286,24 @@ describe('Find recurring themes', () => {
     expect(db.actionItem.findMany.mock.calls[0][0].select).not.toHaveProperty('owner');
     // Free text can name people: only a provider cleared for Personal data may read it.
     expect(phraseOnDemand.mock.calls[0][1]).toMatchObject({ dataClass: 'PERSONAL' });
+  });
+
+  it('includes business services and summarises a long service list', async () => {
+    db.statusPage.findUnique.mockResolvedValue({ name: 'Public' });
+    db.service.findMany.mockResolvedValue(
+      Array.from({ length: 40 }, (_, index) => ({ name: `svc-${index}` }))
+    );
+    db.businessService.findMany.mockResolvedValue([{ name: 'Online store' }]);
+    await draftAnnouncement(actor, {
+      statusPageId: 'sp1',
+      type: 'INCIDENT',
+      notes: 'checkout errors',
+      serviceIds: Array.from({ length: 40 }, (_, index) => `s${index}`),
+      businessServiceIds: ['b1'],
+    });
+    expect(factsOf()).toContain('Affected business services: Online store');
+    expect(factsOf()).toContain('svc-29 and 10 more (40 in total)');
+    expect(factsOf()).not.toContain('svc-30');
   });
 
   it('says nothing with no postmortems and no overdue items', async () => {
