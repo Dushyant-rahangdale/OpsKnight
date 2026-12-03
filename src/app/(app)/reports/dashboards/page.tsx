@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import DashboardsHub from '@/components/reports/DashboardsHub';
 import { requirePageAccess } from '@/lib/access/server';
 import { getAiSettings } from '@/lib/intelligence/ai/settings';
+import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
 import { CAPABILITIES } from '@/lib/authorization';
 import { actorHasCapability } from '@/lib/authorization-policy';
 import { getCurrentAuthorizationActor } from '@/lib/rbac';
@@ -20,9 +21,10 @@ export const metadata: Metadata = {
 export default async function DashboardsPage() {
   await requirePageAccess('/reports/dashboards');
   const actor = await getCurrentAuthorizationActor();
-  const [dashboards, ai] = await Promise.all([
+  const [dashboards, ai, helpersOn] = await Promise.all([
     listDashboards(actor),
     getAiSettings().catch(() => ({ enabled: false })),
+    opsHelpersOn().catch(() => false),
   ]);
   // Offer a ready-made dashboard when most of it would render for this person.
   const templates = DASHBOARD_TEMPLATES.filter(template => {
@@ -47,7 +49,7 @@ export default async function DashboardsPage() {
         widgets: widgets.map(({ metricKey, position }) => ({ metricKey, position })),
       }))}
       canManage={actorHasCapability(actor, CAPABILITIES.REPORT_MANAGE)}
-      aiBuilder={Boolean(ai.enabled)}
+      aiBuilder={Boolean(ai.enabled) && helpersOn}
     />
   );
 }

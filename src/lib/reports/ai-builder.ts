@@ -12,6 +12,7 @@ import {
 } from '@/lib/intelligence/ai/redact';
 import { cachedGenerateStructured } from '@/lib/intelligence/ai/result-cache';
 import { getAiSettings } from '@/lib/intelligence/ai/settings';
+import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
 import { readableOptions } from '@/lib/intelligence/helpers/analytics-query-loader';
 import {
   analyticsHref,
@@ -98,7 +99,8 @@ function closestTemplate(text: string) {
 
 async function askModel(actor: AuthorizationActor, text: string, catalog: CatalogEntry[]) {
   try {
-    if (!(await getAiSettings()).enabled) return null;
+    // Same switches as the other Analytics helpers; without them the closest template is used.
+    if (!(await getAiSettings()).enabled || !(await opsHelpersOn())) return null;
     registerAiGateway();
     const port = await resolveLanguageModel('CLASSIFY', 'INTERNAL');
     if (!port) return null;

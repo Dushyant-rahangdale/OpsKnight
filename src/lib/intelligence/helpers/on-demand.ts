@@ -3,7 +3,7 @@ import type { AuthorizationActor } from '@/lib/authorization-policy';
 import { registerAiGateway } from '../ai/gateway';
 import { outputTokensFor, type AiFeature } from '../ai/output-limits';
 import { resolveLanguageModel, type AiCapability } from '../ai/port';
-import { redactSecrets } from '../ai/redact';
+import { redactPersonalData, redactSecrets } from '../ai/redact';
 import { cachedGenerate } from '../ai/result-cache';
 import { getAiSettings } from '../ai/settings';
 import { getIntelligenceSettings } from '../settings/service';
@@ -51,7 +51,8 @@ export async function phraseOnDemand(
         },
         messages: [
           { role: 'system', content: input.instruction, dataClass: 'INTERNAL' },
-          { role: 'user', content: input.facts, dataClass: 'INTERNAL' },
+          // Facts can quote incident titles: strip emails, phones and IPs before they leave.
+          { role: 'user', content: redactPersonalData(input.facts), dataClass: 'INTERNAL' },
         ],
         maxOutputTokens: outputTokensFor(input.feature),
       },
