@@ -104,7 +104,7 @@ export const BUILT_IN_PROMPTS: readonly BuiltInPrompt[] = [
   },
   {
     id: 'squire.auto-summary',
-    version: 3,
+    version: 4,
     title: 'Automatic incident summary',
     purpose:
       'One call over the telemetry evidence pack when an auto-investigation rule asks for a summary (no tools, no loop).',
@@ -119,6 +119,8 @@ export const BUILT_IN_PROMPTS: readonly BuiltInPrompt[] = [
       '- Place events on the timeline: a change, rollout or restart counts only if it happened before or at the onset; give minutes relative to when the incident opened.',
       '- Empty, skipped or failed sections are gaps, not health: "no spans recorded" means the tool has nothing under that name, not zero errors. Never conclude a service is healthy from a gap.',
       '- The headline is one sentence: what is broken, how badly (with a number), and the most likely cause or "cause not established".',
+      '- Lengths are hard limits; longer text is cut off: headline 200 characters, hypothesis title 120, explanation 500 (two or three sentences), each next check 200. Refer to evidence by its name, never by an s-number.',
+      '- When the pack has a code diff for a change, say whether the files it touched plausibly explain the symptom; a change whose diff does not touch the failing area is weaker evidence, whatever its title says.',
       '- Base every hypothesis on the sections given and name the section ids that support it; a hypothesis no section supports is not listed. Prefer one well-supported hypothesis to several weak ones. Confidence above 0.7 needs two independent sections that agree.',
       '- Next checks are concrete actions an engineer can do in minutes: name the tool, the service or resource, the metric or log query and the time range. Include fixing a gap when a missing mapping or connection hid the data, but not for a tool the evidence says most likely does not monitor this service.',
       '- Say the result is inconclusive when the evidence does not point to a cause; missing data is not evidence.',
