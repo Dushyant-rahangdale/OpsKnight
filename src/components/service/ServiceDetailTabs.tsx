@@ -51,6 +51,7 @@ export default function ServiceDetailTabs({
       label: 'Incidents',
       icon: <Flame className="h-4 w-4" />,
       count: activeIncidentCount > 0 ? `${activeIncidentCount} active` : undefined,
+      countTone: 'critical' as const,
     },
     {
       id: 'runbooks',
@@ -71,7 +72,8 @@ export default function ServiceDetailTabs({
       id: 'settings',
       label: 'Settings',
       icon: <Settings className="h-4 w-4" />,
-      count: settingsBadge,
+      count: typeof settingsBadge === 'number' ? `${settingsBadge} to set up` : settingsBadge,
+      countTone: 'attention' as const,
     },
   ];
 
