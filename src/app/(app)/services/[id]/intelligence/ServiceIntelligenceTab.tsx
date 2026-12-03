@@ -15,8 +15,10 @@ import {
   getServiceRecurringProblems,
   getServiceSloAlerts,
   getServiceSloBurn,
+  type ServiceDependencyNeighbourhood,
   type ServiceIntelligenceAccess,
 } from '@/lib/intelligence/surfaces/service-intelligence';
+import { explainDependencyEvidence } from '@/lib/intelligence/helpers/dependency-explain';
 import {
   OverviewSection,
   SectionError,
@@ -36,6 +38,10 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/shadcn/button';
 import type { IntelligenceModeValue } from '@/lib/intelligence/contract';
 import { policyModeWord } from '@/lib/intelligence/copy';
+import InsightsPanel from '@/components/intelligence/insights/InsightsPanel';
+import { listInsightsForScope } from '@/lib/intelligence/ops-insights/view';
+import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
+import { CAPABILITIES, hasCapability } from '@/lib/authorization';
 
 /**
  * The service page's Intelligence tab. Rendered (and its data loaded) only while the tab is selected, so
@@ -61,6 +67,32 @@ function section<T>(
   );
 }
 
+/** One evidence sentence per suggested edge; the edges were already limited to services the viewer may read. */
+async function withEvidenceExplanations(data: ServiceDependencyNeighbourhood) {
+  const ids = data.edges.filter(edge => edge.status === 'SUGGESTED').map(edge => edge.id);
+  const rows = ids.length
+    ? await prisma.serviceDependency.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, evidence: true },
+      })
+    : [];
+  const evidence = new Map(rows.map(row => [row.id, row.evidence]));
+  const names = new Map(data.neighbours.map(node => [node.id, node.name]));
+  const explanations = new Map<string, string>();
+  for (const edge of data.edges) {
+    if (!evidence.has(edge.id)) continue;
+    const neighbour = names.get(edge.neighbourId) ?? 'the other service';
+    const text = explainDependencyEvidence(
+      evidence.get(edge.id),
+      edge.direction === 'UPSTREAM'
+        ? { upstream: neighbour, downstream: data.focus.name }
+        : { upstream: data.focus.name, downstream: neighbour }
+    );
+    if (text) explanations.set(edge.id, text);
+  }
+  return { data, explanations };
+}
+
 function modeMeaning(mode: IntelligenceModeValue): string {
   switch (mode) {
     case 'OFF':
@@ -83,32 +115,71 @@ export default async function ServiceIntelligenceTab({
 }) {
   const { service, canManage } = access;
   const now = new Date();
-  const [dependencies, burn, sloAlerts, quality, changes, noise, gate, recurring, facts, jira] =
-    await Promise.all([
-      loadSection('dependencies', () => getServiceDependencyNeighbourhood(access)),
-      loadSection('SLO burn', () => getServiceSloBurn(access, now)),
-      loadSection('SLO alerts', () => getServiceSloAlerts(access, now)),
-      loadSection('alert quality', () => getServiceAlertQuality(access, now)),
-      loadSection('recent changes', () => getServiceRecentChanges(access, now)),
-      loadSection('noise controls', () => getServiceNoiseStatus(access, now)),
-      loadSection('grouping mode', () => getServiceAutoGate(access, now)),
-      loadSection('recurring problems', () => getServiceRecurringProblems(access, now)),
-      loadSection('learned facts', () => getServiceLearnedFactCount(access)),
-      canManage
-        ? prisma.jiraConfig
-            .findUnique({ where: { id: 'default' }, select: { enabled: true } })
-            .catch(() => null)
-        : Promise.resolve(null),
-    ]);
+  const [
+    dependencies,
+    burn,
+    sloAlerts,
+    quality,
+    changes,
+    noise,
+    gate,
+    recurring,
+    facts,
+    jira,
+    insights,
+    aiStatus,
+  ] = await Promise.all([
+    loadSection('dependencies', async () =>
+      withEvidenceExplanations(await getServiceDependencyNeighbourhood(access))
+    ),
+    loadSection('SLO burn', () => getServiceSloBurn(access, now)),
+    loadSection('SLO alerts', () => getServiceSloAlerts(access, now)),
+    loadSection('alert quality', () => getServiceAlertQuality(access, now)),
+    loadSection('recent changes', () => getServiceRecentChanges(access, now)),
+    loadSection('noise controls', () => getServiceNoiseStatus(access, now)),
+    loadSection('grouping mode', () => getServiceAutoGate(access, now)),
+    loadSection('recurring problems', () => getServiceRecurringProblems(access, now)),
+    loadSection('learned facts', () => getServiceLearnedFactCount(access)),
+    canManage
+      ? prisma.jiraConfig
+          .findUnique({ where: { id: 'default' }, select: { enabled: true } })
+          .catch(() => null)
+      : Promise.resolve(null),
+    loadSection('insights', () =>
+      listInsightsForScope(access.actor, { type: 'SERVICE', id: service.id })
+    ),
+    getAiPublicStatus().catch(() => null),
+  ]);
+
+  // What OpsKnight noticed about this service, with an on-demand plain-language read when AI is on.
+  const insightsPanel =
+    insights.ok && insights.data.length > 0 ? (
+      <OverviewSection
+        key="insights"
+        id="service-insights"
+        title="Insights"
+        description="What OpsKnight noticed about this service. Each one says what to check or change."
+        className="xl:col-span-2"
+      >
+        <InsightsPanel
+          insights={insights.data}
+          canDecide={hasCapability(access.actor.role, CAPABILITIES.INTELLIGENCE_FEEDBACK)}
+          squireName={aiStatus?.squireEnabled ? aiStatus.squireName : null}
+          label={`Insights for ${service.name}`}
+          phraseScope={aiStatus?.aiEnabled ? { type: 'SERVICE', id: service.id } : undefined}
+        />
+      </OverviewSection>
+    ) : null;
 
   // Panels are hook-free server components, so calling them here tells us which ones are silent.
   const panels = [
+    insightsPanel,
     section('slo-burn', 'SLO burn', burn, data =>
       // Alert state is an enhancement: if it fails to load the burn panel still renders.
       SloBurnPanel({ burn: data, alerts: sloAlerts.ok ? sloAlerts.data : [] })
     ),
-    section('dependencies', 'Dependencies', dependencies, data =>
-      DependenciesPanel({ data, canManage })
+    section('dependencies', 'Dependencies', dependencies, ({ data, explanations }) =>
+      DependenciesPanel({ data, canManage, explanations })
     ),
     section('alert-quality', 'Alert quality', quality, data =>
       AlertQualityPanel({

@@ -63,6 +63,7 @@ export const squireRequestSchema = z
           'postmortem',
           'escalation_policy',
           'status_page',
+          'business_service',
           'analytics',
           'dashboard',
         ]),
@@ -194,7 +195,15 @@ export const AI_PROVIDER_LABELS: Record<string, string> = {
 
 /** A link the answer relied on, checked to be readable by the person before it is shown. */
 export interface SquireCitation {
-  kind: 'incident' | 'runbook' | 'change' | 'alert' | 'service' | 'schedule' | 'postmortem';
+  kind:
+    | 'incident'
+    | 'runbook'
+    | 'change'
+    | 'alert'
+    | 'service'
+    | 'schedule'
+    | 'postmortem'
+    | 'business_service';
   id: string;
   label: string;
   href: string;

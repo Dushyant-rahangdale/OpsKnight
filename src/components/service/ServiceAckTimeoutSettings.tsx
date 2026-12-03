@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState, useTransition, type ReactNode } from 'react';
 import { SettingsRow, settingsRowDescribedBy } from '@/components/settings/layout/SettingsRow';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
 import { Badge } from '@/components/ui/shadcn/badge';
@@ -14,6 +14,8 @@ interface ServiceAckTimeoutSettingsProps {
   serviceId: string;
   ackTimeoutMinutes: number | null;
   canManage: boolean;
+  /** "Suggest targets from history"; the page passes it only while AI helpers are on. */
+  suggest?: ReactNode;
 }
 
 const DEFAULT_MINUTES = 30;
@@ -22,6 +24,7 @@ export default function ServiceAckTimeoutSettings({
   serviceId,
   ackTimeoutMinutes,
   canManage,
+  suggest,
 }: ServiceAckTimeoutSettingsProps) {
   const [saved, setSaved] = useState<number | null>(ackTimeoutMinutes);
   const [enabled, setEnabled] = useState(ackTimeoutMinutes !== null);
@@ -121,6 +124,7 @@ export default function ServiceAckTimeoutSettings({
           />
         </SettingsRow>
       )}
+      {suggest && <div className="py-4">{suggest}</div>}
     </SettingsSection>
   );
 }

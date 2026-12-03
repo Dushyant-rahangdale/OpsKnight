@@ -30,6 +30,10 @@ import { riskBand } from '@/components/intelligence/overview/ChangePanel';
 import JiraIssueButton from '@/components/intelligence/overview/JiraIssueButton';
 import { cn } from '@/lib/utils';
 import DependencyReviewButtons from './DependencyReviewButtons';
+import DependencyBatchReview from './DependencyBatchReview';
+
+/** Matches the server cap on one "Approve all" / "Reject all" click. */
+const MAX_BATCH_REVIEW = 25;
 import ServiceDependencyGraph from './ServiceDependencyGraph';
 
 /**
@@ -48,9 +52,12 @@ const plural = (value: number, word: string) => `${count(value)} ${word}${value 
 export function DependenciesPanel({
   data,
   canManage,
+  explanations,
 }: {
   data: ServiceDependencyNeighbourhood;
   canManage: boolean;
+  /** Suggested edge id → one plain sentence from its evidence. */
+  explanations?: ReadonlyMap<string, string>;
 }) {
   if (data.edges.length === 0) return null;
   const names = new Map(data.neighbours.map(node => [node.id, node]));
@@ -100,19 +107,34 @@ export function DependenciesPanel({
       )}
       {suggested.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-sm font-medium">Suggested dependencies</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-medium">Suggested dependencies</h3>
+            {canManage && suggested.length > 1 && (
+              <DependencyBatchReview
+                serviceId={data.focus.id}
+                dependencyIds={suggested.slice(0, MAX_BATCH_REVIEW).map(edge => edge.id)}
+              />
+            )}
+          </div>
           <ul aria-label="Suggested dependencies" className="divide-y divide-border">
             {suggested.map(edge => (
               <li
                 key={edge.id}
                 className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2"
               >
-                <p className="min-w-0 text-sm">
-                  <span className="wrap-break-word">{sentence(edge)}</span>
-                  <span className="ml-2 text-xs text-muted-foreground">
-                    Suggested · {formatPercent(edge.confidence)} confidence
-                  </span>
-                </p>
+                <div className="min-w-0 text-sm">
+                  <p>
+                    <span className="wrap-break-word">{sentence(edge)}</span>
+                    <span className="ml-2 text-xs text-muted-foreground">
+                      Suggested · {formatPercent(edge.confidence)} confidence
+                    </span>
+                  </p>
+                  {explanations?.get(edge.id) && (
+                    <p className="mt-0.5 text-xs text-muted-foreground wrap-break-word">
+                      {explanations.get(edge.id)}
+                    </p>
+                  )}
+                </div>
                 {canManage && (
                   <DependencyReviewButtons
                     serviceId={data.focus.id}

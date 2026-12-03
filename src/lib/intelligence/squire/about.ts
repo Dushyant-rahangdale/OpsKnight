@@ -108,6 +108,7 @@ const PAGE_PATH: Partial<Record<ResolvedPageContext['kind'], string>> = {
   change: '/changes/',
   postmortem: '/postmortems/',
   escalation_policy: '/policies/',
+  business_service: '/services/business/',
 };
 
 const MENTION_PATH: Record<Exclude<SquireMentionKind, 'person'>, string> = {
@@ -137,5 +138,5 @@ export function viewingLine(page: ResolvedPageContext): string {
     return `The user is viewing the ${page.name} ${page.path}. "This" means it. ${page.detail ?? ''}`.trim();
   }
   const path = PAGE_PATH[page.kind];
-  return `The user is viewing the ${page.kind.replace('_', ' ')} "${page.name}"${path ? ` ${path}${page.id}` : ''}${page.serviceName ? ` (service ${page.serviceName})` : ''}. "This" means it.`;
+  return `The user is viewing the ${page.kind.replaceAll('_', ' ')} "${page.name}"${path ? ` ${path}${page.id}` : ''}${page.serviceName ? ` (service ${page.serviceName})` : ''}. "This" means it.`;
 }

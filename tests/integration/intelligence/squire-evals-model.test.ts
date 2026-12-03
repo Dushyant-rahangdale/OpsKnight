@@ -177,6 +177,21 @@ describe('Squire scripted-model evaluation', () => {
     const hiddenService = await createTestService('Hidden Payroll', outsiders.id, {
       name: 'Hidden Payroll',
     });
+    const store = await db.businessService.create({
+      data: {
+        name: 'Online Store',
+        ownerTeamId: team.id,
+        criticality: 'TIER_0',
+        members: { create: [{ serviceId: service.id, critical: true }] },
+      },
+    });
+    const hiddenStore = await db.businessService.create({
+      data: {
+        name: 'Hidden Payroll Portal',
+        ownerTeamId: outsiders.id,
+        members: { create: [{ serviceId: hiddenService.id }] },
+      },
+    });
     const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
 
     const incident = await createTestIncident('Checkout pool exhausted', service.id, {
@@ -414,6 +429,8 @@ describe('Squire scripted-model evaluation', () => {
       hidden: hidden.id,
       service: service.id,
       hiddenService: hiddenService.id,
+      businessService: store.id,
+      hiddenBusinessService: hiddenStore.id,
       change: change.id,
       alert: alert.id,
       teammate: teammate.id,

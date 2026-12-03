@@ -12,6 +12,8 @@ import { getIntelligenceSettings } from '../settings/service';
 export interface OnDemandDetail {
   detail: string;
   phrasing: string | null;
+  /** Deterministic follow-ups (e.g. the settings section to fix), shown under the answer. */
+  links?: { label: string; href: string }[];
 }
 
 /** The small-helpers switch (off by default) that every on-demand helper sits behind. */
@@ -22,7 +24,7 @@ export async function opsHelpersOn(): Promise<boolean> {
 
 /**
  * One interactive, cached model call that rewrites `facts` under `instruction`. Null when AI is off, no
- * provider is cleared for internal data, or anything fails: callers then show their deterministic text.
+ * provider is cleared for the facts' data class, or anything fails: callers then show their deterministic text.
  */
 export async function phraseOnDemand(
   actor: AuthorizationActor,
@@ -39,10 +41,10 @@ export async function phraseOnDemand(
     dataClass?: Extract<AiDataClass, 'INTERNAL' | 'PERSONAL'>;
   }
 ): Promise<string | null> {
+  const dataClass = input.dataClass ?? 'INTERNAL';
   try {
     if (!(await getAiSettings()).enabled) return null;
     registerAiGateway();
-    const dataClass = input.dataClass ?? 'INTERNAL';
     const port = await resolveLanguageModel(input.capability, dataClass);
     if (!port) return null;
     const result = await cachedGenerate(

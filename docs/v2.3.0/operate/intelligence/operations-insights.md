@@ -260,6 +260,9 @@ they only fill a form you then review.
 | Command palette                                      | Below the usual matches, **From past incidents and runbooks** shows up to five passages from incidents, postmortems and runbooks that match a question of three words or more, such as "payments timeout after deploy". Requires the knowledge index to be on.                           |
 | **Analytics** overview cards (incidents, MTTA, MTTR) | One line names the services that moved the number most against the previous period of the same length, for example "Most of the rise: Payments +10, Checkout +2". **Why?** shows the numbers behind it and, when an AI provider is set up, a two-sentence explanation.                   |
 
+Services and business services have their own helpers, such as a health brief, targets from history and
+stakeholder drafts. See [AI assistance on services and business services](../../guides/services/service-ai-assist).
+
 The analytics line reads the daily rollups, so it covers complete days only and leaves today out. It
 counts only services you can open, so two people can see different lines on the same card.
 

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle2, ChevronRight, Circle, Clock, ShieldCheck } from 'lucide-react';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
@@ -39,6 +40,12 @@ export type ServiceOverviewProps = {
   policy: { href: string; name: string; steps: OverviewEscalationStep[] } | null;
   escalationHref: string;
   about: { label: string; value: string }[];
+  /** The on-demand health brief; the page passes it only while AI helpers are on. */
+  insight?: ReactNode;
+  /** "Ask <assistant>" beside the brief, when the assistant is on for this viewer. */
+  insightAction?: ReactNode;
+  /** "Suggest a setup from similar services", shown under an unfinished checklist. */
+  setupSuggest?: ReactNode;
 };
 
 /** The service at a glance: what is broken, who gets paged, and what is left to set up. */
@@ -52,6 +59,9 @@ export function ServiceOverview({
   policy,
   escalationHref,
   about,
+  insight,
+  insightAction,
+  setupSuggest,
 }: ServiceOverviewProps) {
   const doneCount = setup.filter(step => step.done).length;
   const setupComplete = doneCount === setup.length;
@@ -59,6 +69,15 @@ export function ServiceOverview({
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="order-2 min-w-0 space-y-6 lg:order-1">
+        {insight && (
+          <SettingsSection
+            title="Health brief"
+            description="How this service has done over the last 30 days, and what to fix first."
+            action={insightAction}
+          >
+            <div className="py-4">{insight}</div>
+          </SettingsSection>
+        )}
         <SettingsSection
           title="Active incidents"
           description={
@@ -226,6 +245,9 @@ export function ServiceOverview({
               </li>
             ))}
           </ul>
+          {setupSuggest && !setupComplete && (
+            <div className="border-t border-border px-4 py-4 md:px-6">{setupSuggest}</div>
+          )}
         </SettingsSection>
 
         {about.length > 0 && (

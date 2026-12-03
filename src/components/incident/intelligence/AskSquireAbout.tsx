@@ -22,13 +22,18 @@ export default function AskSquireAbout({
   /** What the question is about, for the accessible name: "Ask Pip about <subject>". */
   subject: string;
   evidence: SquireEvidenceHandle;
-  incidentId: string;
+  /** The incident on screen; omit on a service or business-service page. */
+  incidentId?: string;
 }) {
   return (
     <button
       type="button"
       onClick={() =>
-        openSquire({ question: question.slice(0, MAX_QUESTION), evidence, incidentId })
+        openSquire({
+          question: question.slice(0, MAX_QUESTION),
+          evidence,
+          ...(incidentId ? { incidentId } : {}),
+        })
       }
       aria-label={`Ask ${assistantName} about ${subject}`}
       className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8"

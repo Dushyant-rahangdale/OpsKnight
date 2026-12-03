@@ -1,4 +1,5 @@
 /* eslint-disable security/detect-object-injection -- status is a typed enum value, never request input */
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import type { BsStatus } from '@/lib/business-services/contract';
 import { SectionCard } from '@/components/analytics/SectionCard';
@@ -15,9 +16,12 @@ export type WhyReason = { text: string; href?: string };
 export default function WhyStatusCard({
   status,
   reasons,
+  explain,
 }: {
   status: BsStatus;
   reasons: readonly WhyReason[];
+  /** The on-demand plain-language explanation; passed only while AI helpers are on. */
+  explain?: ReactNode;
 }) {
   return (
     <SectionCard
@@ -59,6 +63,7 @@ export default function WhyStatusCard({
           </li>
         ))}
       </ul>
+      {explain && reasons.length > 0 && <div className="mt-3">{explain}</div>}
     </SectionCard>
   );
 }

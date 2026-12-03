@@ -81,6 +81,8 @@ describe('Squire evaluation catalogue', () => {
             '$resolved',
             '$hidden',
             '$hiddenService',
+            '$businessService',
+            '$hiddenBusinessService',
             '$service',
             '$change',
             '$alert',

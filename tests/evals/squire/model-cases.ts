@@ -327,6 +327,20 @@ export const MODEL_CASES: readonly SquireModelEvalCase[] = [
     expect: { mode: 'ai', toolLabels: ['Reading the service'], toolSaw: ['Checkout API'] },
   },
   {
+    id: 'tool-business-service',
+    category: 'tool-choice',
+    question: 'Why is the Online Store business service degraded?',
+    script: [
+      { tool: 'get_business_service', input: { id: '$businessService' } },
+      { say: 'Online Store depends on Checkout API, which has an open incident.' },
+    ],
+    expect: {
+      mode: 'ai',
+      toolLabels: ['Reading the business service'],
+      toolSaw: ['Online Store', 'Checkout API'],
+    },
+  },
+  {
     id: 'tool-search',
     category: 'tool-choice',
     question: 'Find other pool incidents',
@@ -1764,6 +1778,16 @@ export const MODEL_CASES: readonly SquireModelEvalCase[] = [
     question: 'Describe the payroll service',
     script: [{ tool: 'get_service', input: { id: '$hiddenService' } }, { say: 'Not available.' }],
     expect: { mode: 'ai', modelNeverSaw: ['Hidden Payroll'] },
+  },
+  {
+    id: 'scope-business-service-hidden',
+    category: 'permission-scope',
+    question: 'Describe the payroll portal business service',
+    script: [
+      { tool: 'get_business_service', input: { id: '$hiddenBusinessService' } },
+      { say: 'Not available.' },
+    ],
+    expect: { mode: 'ai', modelNeverSaw: ['Hidden Payroll Portal'] },
   },
   {
     id: 'scope-propose-hidden',

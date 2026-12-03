@@ -2,6 +2,7 @@ import 'server-only';
 import type { EvidenceSnapshot } from './evidence';
 type Collect = (source: EvidenceSnapshot) => void;
 import prisma from '@/lib/prisma';
+import { businessServiceReadWhere } from '@/lib/business-services/commands';
 import { LIFECYCLE_EVENT_WHERE } from '@/lib/incidents/event-filters';
 import { readIncidentAnalysisState } from '../analysis/view';
 import { redactSecrets } from '../ai/redact';
@@ -612,6 +613,20 @@ export async function resolvePageContext(
           select: { id: true, name: true },
         });
         return row ? { kind: 'status_page', id: row.id, name: row.name } : null;
+      }
+      case 'business_service': {
+        const row = await prisma.businessService.findFirst({
+          where: { AND: [{ id: context.id }, businessServiceReadWhere(actor)] },
+          select: { id: true, name: true, ownerTeamId: true },
+        });
+        return row
+          ? {
+              kind: 'business_service',
+              id: row.id,
+              name: row.name,
+              teamIds: row.ownerTeamId ? [row.ownerTeamId] : [],
+            }
+          : null;
       }
     }
   } catch {

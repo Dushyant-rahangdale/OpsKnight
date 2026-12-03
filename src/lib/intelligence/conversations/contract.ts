@@ -19,6 +19,7 @@ export const sourceReferenceSchema = z
       'schedule',
       'person',
       'status_page',
+      'business_service',
       'postmortem',
       'observability',
     ]),
@@ -41,11 +42,21 @@ export const SOURCE_PAGE_PREFIXES = {
   service: '/services/',
   schedule: '/schedules/',
   postmortem: '/postmortems/',
+  business_service: '/services/business/',
 } as const satisfies Partial<Record<SourceReference['kind'], string>>;
 
 export const savedCitationSchema = z
   .object({
-    kind: z.enum(['incident', 'runbook', 'change', 'alert', 'service', 'schedule', 'postmortem']),
+    kind: z.enum([
+      'incident',
+      'runbook',
+      'change',
+      'alert',
+      'service',
+      'schedule',
+      'postmortem',
+      'business_service',
+    ]),
     id: z.string().min(1).max(64),
     label: z.string().max(200),
     href: z.string().max(256),
@@ -87,6 +98,7 @@ export const TURN_CONTEXT_KINDS = [
   'postmortem',
   'escalation_policy',
   'status_page',
+  'business_service',
   'analytics',
   'dashboard',
   // A question asked with no page context. Explicit, so it is never mistaken for an older turn (which has no

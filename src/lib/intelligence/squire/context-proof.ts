@@ -39,6 +39,7 @@ const proofSchema = z
               'schedule',
               'person',
               'status_page',
+              'business_service',
               'postmortem',
               'observability',
             ]),
