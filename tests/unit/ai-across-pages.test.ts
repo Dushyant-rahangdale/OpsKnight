@@ -7,6 +7,7 @@ let aiOn = true;
 const db = {
   onCallSchedule: { findFirst: vi.fn() },
   escalationPolicy: { findUnique: vi.fn() },
+  escalationRule: { findMany: vi.fn() },
   service: { findFirst: vi.fn(), findMany: vi.fn() },
   statusPage: { findUnique: vi.fn() },
   postmortem: { findMany: vi.fn() },
@@ -55,6 +56,14 @@ vi.mock('@/lib/escalation/step-outcomes', () => ({
     steps: [{ step: 0, paged: 10, acked: 4, timedOut: 6, nightPaged: 0, nightTimedOut: 0 }],
   }),
 }));
+let readablePeople = new Set<string>(['alice']);
+vi.mock('@/lib/intelligence/ops-insights/producers/escalation-policy', () => ({
+  POLICY_STEP_TARGET_SELECT: {},
+  policyStepPeople: async (_tx: unknown, steps: unknown[]) => steps.map(() => 'alice'),
+}));
+vi.mock('@/lib/intelligence/ops-insights/view', () => ({
+  readableOpsInsightScopes: async () => readablePeople,
+}));
 vi.mock('@/lib/intelligence/ops-insights/producers/integration-health', () => ({
   integrationHealthSql: () => 'sql',
 }));
@@ -100,6 +109,7 @@ const factsOf = () => phraseOnDemand.mock.calls[0][1].facts as string;
 beforeEach(() => {
   helpersOn = true;
   aiOn = true;
+  readablePeople = new Set(['alice']);
   phraseOnDemand.mockReset().mockResolvedValue('Phrased.');
   for (const model of Object.values(db))
     if (typeof model === 'object')
@@ -127,8 +137,35 @@ describe('Explain this rotation', () => {
   });
 });
 
+const singlePersonPolicy = {
+  name: 'Default',
+  repeatCount: 0,
+  steps: [
+    {
+      stepOrder: 0,
+      delayMinutes: 0,
+      targetType: 'USER',
+      targetUser: { name: 'Alice Example', email: 'alice@example.com' },
+      targetTeam: null,
+      targetSchedule: null,
+    },
+  ],
+};
+
 describe('Review this policy', () => {
+  it('hides a level’s numbers from a reader who may not see that person’s load', async () => {
+    db.escalationPolicy.findUnique.mockResolvedValue(singlePersonPolicy);
+    db.escalationRule.findMany.mockResolvedValue([{ id: 'r1' }]);
+    readablePeople = new Set();
+    const result = await explainPolicy(actor, 'p1');
+    expect(result?.detail).toContain('performance not shown');
+    expect(result?.detail).not.toContain('timed out 60%');
+    expect(result?.detail).not.toContain('does not repeat');
+    expect(factsOf()).not.toContain('60%');
+  });
+
   it('reports level outcomes and the no-repeat risk without target names in the facts', async () => {
+    db.escalationRule.findMany.mockResolvedValue([{ id: 'r1' }]);
     db.escalationPolicy.findUnique.mockResolvedValue({
       name: 'Default',
       repeatCount: 0,
@@ -275,5 +312,6 @@ describe('Draft an announcement', () => {
     expect(result).toEqual({ title: 'Maintenance', message: 'Checkout may be slow on Sunday.' });
     expect(factsOf()).toContain('Affected services: Checkout');
     expect(factsOf()).toContain('Kind: scheduled maintenance');
+    expect(phraseOnDemand.mock.calls[0][1]).toMatchObject({ dataClass: 'PERSONAL' });
   });
 });

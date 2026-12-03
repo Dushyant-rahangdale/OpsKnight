@@ -9,6 +9,8 @@ import StatusPageAnnouncementManager, {
 vi.mock('@/app/(app)/settings/status-pages/helper-actions', () => ({
   loadStatusDraftsAction: vi.fn().mockResolvedValue([]),
   saveUpdateCadenceAction: vi.fn(),
+  announcementDraftAvailableAction: vi.fn().mockResolvedValue(false),
+  draftAnnouncementAction: vi.fn(),
 }));
 
 const mockAnnouncements: AnnouncementItem[] = [

@@ -28,9 +28,9 @@ export function parseAnnouncementDraft(text: string): { title: string; message: 
   return title && message ? { title, message } : null;
 }
 
-/** Whether "Draft from a description" can be offered: small helpers on and a model that may take the notes. */
+/** Whether "Draft from a description" can be offered: small helpers on and a model cleared for Personal data. */
 export async function announcementDraftAvailable(): Promise<boolean> {
-  return (await opsHelpersOn()) && (await onDemandModelAvailable('SUMMARIZE'));
+  return (await opsHelpersOn()) && (await onDemandModelAvailable('SUMMARIZE', 'PERSONAL'));
 }
 
 /**
@@ -67,6 +67,8 @@ export async function draftAnnouncement(
     prompt: ANNOUNCEMENT_DRAFT_PROMPT,
     instruction: INSTRUCTION,
     facts,
+    // The notes are free text and can name people, so only a provider cleared for Personal data.
+    dataClass: 'PERSONAL',
   });
   return text ? parseAnnouncementDraft(text) : null;
 }

@@ -3,6 +3,11 @@ import prisma from '@/lib/prisma';
 import { CAPABILITIES } from '@/lib/authorization';
 import { actorHasCapability, type AuthorizationActor } from '@/lib/authorization-policy';
 import { loadPolicyStepOutcomes } from '@/lib/escalation/step-outcomes';
+import {
+  POLICY_STEP_TARGET_SELECT,
+  policyStepPeople,
+} from '@/lib/intelligence/ops-insights/producers/escalation-policy';
+import { readableOpsInsightScopes } from '@/lib/intelligence/ops-insights/view';
 import { opsHelpersOn, phraseOnDemand, type OnDemandDetail } from './on-demand';
 
 export const POLICY_EXPLAIN_PROMPT = { id: 'policies.explain', version: 1 } as const;
@@ -45,7 +50,27 @@ export async function explainPolicy(
   });
   if (!policy) return null;
   const outcomes = await loadPolicyStepOutcomes(policyId, now).catch(() => null);
-  const byStep = new Map((outcomes?.steps ?? []).map(step => [step.step, step]));
+  // As on the policy page: a level that reaches only one person shows its numbers only to readers of that
+  // person's load (themselves, their team owner, an admin).
+  const targets = await prisma.escalationRule.findMany({
+    where: { policyId },
+    orderBy: { stepOrder: 'asc' },
+    select: POLICY_STEP_TARGET_SELECT,
+  });
+  const people = await policyStepPeople(prisma, targets);
+  const readablePeople = await readableOpsInsightScopes(
+    actor,
+    'USER',
+    people.filter((person): person is string => person !== null)
+  );
+  const hidden = (index: number) => {
+    // eslint-disable-next-line security/detect-object-injection -- index is an array position
+    const person = targets.length === policy.steps.length ? people[index] : undefined;
+    return person === undefined || (person !== null && !readablePeople.has(person));
+  };
+  const byStep = new Map(
+    (outcomes?.steps ?? []).filter(step => !hidden(step.step)).map(step => [step.step, step])
+  );
 
   const target = (step: (typeof policy.steps)[number]) =>
     step.targetType === 'USER'
@@ -69,9 +94,11 @@ export async function explainPolicy(
     // Outcomes are keyed by the zero-based step index the escalation ran at.
     const stats = byStep.get(index);
     const after = index === 0 ? 'first' : `after ${step.delayMinutes} min`;
-    const perf = stats?.paged
-      ? `paged ${stats.paged}×, acknowledged ${pct(stats.acked, stats.paged)}, timed out ${pct(stats.timedOut, stats.paged)}${stats.nightPaged ? `, at night timed out ${pct(stats.nightTimedOut, stats.nightPaged)}` : ''}`
-      : 'not paged in the last 30 days';
+    const perf = hidden(index)
+      ? 'performance not shown (one person you may not see the load of)'
+      : stats?.paged
+        ? `paged ${stats.paged}×, acknowledged ${pct(stats.acked, stats.paged)}, timed out ${pct(stats.timedOut, stats.paged)}${stats.nightPaged ? `, at night timed out ${pct(stats.nightTimedOut, stats.nightPaged)}` : ''}`
+        : 'not paged in the last 30 days';
     lines.push(`Level ${index + 1} (${after}): ${target(step)}; ${perf}.`);
     facts.push(`Level ${index + 1} (${after}) targets ${kind(step)}; ${perf}`);
   }
