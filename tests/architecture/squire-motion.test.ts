@@ -47,6 +47,12 @@ describe('Squire motion stays cheap', () => {
     expect(bar).not.toMatch(/\.sqbar-stage\.lit[^{]*\{[^}]*filter\s*:/);
   });
 
+  it('keeps the mascot depth (shadow and lantern glow) as static layers, not filters', () => {
+    const bar = css[0]!.text;
+    expect(bar).toMatch(/\.sqbar-actor::before\s*\{[^}]*radial-gradient/);
+    expect(bar).toMatch(/\.sqbar-stage\.lit \.sqbar-actor::after\s*\{\s*opacity:\s*1/);
+  });
+
   it('plays the pop (ring, flash, squash) once rather than looping it', () => {
     const bar = css[0]!.text;
     for (const animation of ['sqbar-pop-ring', 'sqbar-pop-flash', 'sqbar-popper-squash']) {
