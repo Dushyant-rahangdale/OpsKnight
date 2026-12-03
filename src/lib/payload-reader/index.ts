@@ -31,6 +31,19 @@ export function readPayload(raw: unknown, options: { sourceHint?: string } = {})
   return { format, source: { id: reader.id, name: reader.name }, ...merge(base, specific) };
 }
 
+/**
+ * An incident description fit for a chat card: plain text as is; a stored alert payload (JSON) as its human
+ * line (message, else condition), or null when it has none, never the raw JSON dump.
+ */
+export function readableDescription(text: string | null | undefined): string | null {
+  const trimmed = text?.trim();
+  if (!trimmed) return null;
+  if (!/^[{[]/.test(trimmed)) return trimmed;
+  const readable = readPayload(trimmed);
+  if (readable.format !== 'json') return trimmed;
+  return readable.message?.trim() || readable.condition?.trim() || null;
+}
+
 function pickReader(data: unknown, hint?: string): SourceReader | null {
   if (hint) {
     const hinted = SOURCE_READERS.find(r => r.id === hint);

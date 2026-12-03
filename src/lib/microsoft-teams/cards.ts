@@ -1,4 +1,5 @@
 import { sanitizeUrl } from '@/lib/html-sanitize';
+import { readableDescription } from '@/lib/payload-reader';
 import { INCIDENT_PRIORITIES, getIncidentPriorityDefinition } from '@/lib/incidents/priority';
 import { CHATOPS_ACTIONS, type ChatOpsActionKind } from '@/lib/chatops/action-contract';
 import { TEAMS_CHATOPS_VERBS } from './action-schema';
@@ -552,7 +553,7 @@ export function buildMicrosoftTeamsIncidentCard(
   ]
     .filter(Boolean)
     .join(' · ');
-  const description = safeIncidentDescription(incident.description);
+  const description = safeIncidentDescription(readableDescription(incident.description));
 
   const people: Array<Record<string, unknown>> = [];
   if (incident.assigneeName)
