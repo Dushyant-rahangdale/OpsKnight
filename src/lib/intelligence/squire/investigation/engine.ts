@@ -40,11 +40,19 @@ export const INVESTIGATION_LIMITS = {
   conclusionReserve: 6_000,
   /** Characters of one tool result shown to the models; the gateway envelope bounds it again. */
   observationChars: 2_500,
+  /** The evidence pack is every connected tool's read in one result: cut at 2,500 it lost the Kubernetes section. */
+  evidenceObservationChars: 6_000,
   /** Characters of all observations shown to the models; older ones are reduced to one line each. */
   contextChars: 24_000,
   /** With a caller deadline, planning stops this long before it so the conclusion still fits. */
   conclusionMs: 20_000,
 } as const;
+
+/** Characters of one result of `tool` shown to the models. */
+export const observationCharsFor = (tool: string) =>
+  tool === 'get_telemetry_evidence'
+    ? INVESTIGATION_LIMITS.evidenceObservationChars
+    : INVESTIGATION_LIMITS.observationChars;
 
 /** Roughly four characters per token, matching the gateway's own estimate. */
 export const estimateTokens = (text: string) => Math.ceil(text.length / 4);
@@ -594,15 +602,13 @@ export async function* runInvestigation(
     for (const result of results) {
       const enveloped = input.envelope(result.value);
       const text = typeof enveloped === 'string' ? enveloped : JSON.stringify(enveloped);
+      const max = observationCharsFor(result.call.tool);
       observations.push({
         step: index,
         tool: result.call.tool,
         input: oneLine(result.call.raw, 160),
         ok: result.ok,
-        text:
-          text.length > INVESTIGATION_LIMITS.observationChars
-            ? `${text.slice(0, INVESTIGATION_LIMITS.observationChars)}… [truncated]`
-            : text,
+        text: text.length > max ? `${text.slice(0, max)}… [truncated]` : text,
       });
     }
     step.status = results.every(result => !result.ok) ? 'failed' : 'done';
