@@ -11,7 +11,7 @@ import { opsHelpersOn, phraseOnDemand, type OnDemandDetail } from './on-demand';
 import type { ServiceNextStep } from './service-health';
 
 /** Bump when the instruction or the facts change, so cached answers are not reused. */
-export const SERVICE_TUNING_PROMPT = { id: 'service.tuning', version: 5 } as const;
+export const SERVICE_TUNING_PROMPT = { id: 'service.tuning', version: 6 } as const;
 const WINDOW_DAYS = 90;
 export const MIN_TUNING_INCIDENTS = 5;
 // Fewer samples than this make a per-urgency percentile meaningless.
@@ -202,7 +202,9 @@ export function serviceTuningFacts(stats: ServiceTuningStats, withSteps = true):
     );
   }
   if (stats.medianAck !== null)
-    parts.push(`Median time to acknowledge: ${formatTarget(stats.medianAck)}.`);
+    parts.push(
+      `Median time to acknowledge, among acknowledged incidents: ${formatTarget(stats.medianAck)}.`
+    );
   if (stats.quietP90 !== null)
     parts.push(
       `After acknowledgement, 90% of resolved incidents never went more than ${formatTarget(stats.quietP90)} without a note or resolution.`

@@ -727,7 +727,8 @@ export default async function BusinessServiceOverviewPage({
           status={own.status}
           reasons={whyReasons}
           explain={
-            (await opsHelpersOn().catch(() => false)) ? (
+            // Only when health itself has reasons: the "no members" line alone has nothing to explain.
+            own.reasons.length > 0 && (await opsHelpersOn().catch(() => false)) ? (
               <OnDemandExplain
                 label="Explain in plain words"
                 load={businessServiceNarrativeAction.bind(null, item.id)}
