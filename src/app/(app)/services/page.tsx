@@ -202,7 +202,8 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
   }
 
   const isIncidentCountSort = sortBy === 'incidents_desc' || sortBy === 'incidents_asc';
-  const ATTENTION_RANK_LIMIT = 2_000;
+  // Ranking reads three small fields per service, so the whole filtered set is ranked up to this bound.
+  const ATTENTION_RANK_LIMIT = 20_000;
   const matchingServices = await prisma.service.count({ where });
   // "Needs attention" ranks at most ATTENTION_RANK_LIMIT services, so page only over what was ranked.
   const totalFilteredItems =
@@ -237,7 +238,7 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
   // "Needs attention": score every matching service from three grouped reads, then page the ranking.
   const attentionReasons = new Map<string, string[]>();
   if (sortBy === 'attention') {
-    // shortcut: ranks at most 2,000 services; past that, rank in SQL.
+    // shortcut: ranks at most ATTENTION_RANK_LIMIT services; past that, rank in SQL.
     const [candidates, byUrgency, unassigned] = await Promise.all([
       prisma.service.findMany({
         where,
