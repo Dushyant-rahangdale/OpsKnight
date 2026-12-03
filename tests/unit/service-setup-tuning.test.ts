@@ -111,7 +111,7 @@ describe('tuning from history', () => {
         label: 'High urgency SLA: acknowledge within 10 min, resolve within 2 h',
         section: 'response',
       },
-      { label: 'Set the acknowledgement timeout to 15 minutes', section: 'lifecycle' },
+      { label: 'Set the acknowledgement timeout to 120 minutes', section: 'lifecycle' },
     ]);
     const facts = serviceTuningFacts(stats);
     expect(facts).toContain('High urgency: 4 incidents, 75% acknowledged within 6 min');
@@ -139,12 +139,28 @@ describe('tuning from history', () => {
   it('suggests support hours from where incidents fall, and skips an unchanged timeout', () => {
     const night = [0, 1, 2, 3, 4].map(i => incident(`2026-11-03T0${i}:00:00Z`, 10, 60));
     const steps = serviceTuningSteps(
-      serviceTuningStats('Checkout', night, { ...current, ackTimeoutMinutes: 30 })
+      // Each incident goes 50 min quiet between acknowledgement and resolution, so 60 is already right.
+      serviceTuningStats('Checkout', night, { ...current, ackTimeoutMinutes: 60 })
     );
     expect(steps.map(step => step.label)).toEqual([
       'High urgency SLA: acknowledge within 10 min, resolve within 1 h',
       'Keep support hours around the clock',
     ]);
+  });
+
+  it('sets the ack timeout from quiet stretches after acknowledgement, which notes break up', () => {
+    // Acknowledged in 5 min, a note every 20 min, resolved after 2 h: never quiet longer than 20 min.
+    const rows = [0, 1, 2, 3, 4].map(i => {
+      const row = incident(`2026-11-02T1${i}:00:00Z`, 5, 125);
+      const ack = row.acknowledgedAt!.getTime();
+      return { ...row, noteTimes: [1, 2, 3, 4, 5].map(n => new Date(ack + n * 20 * 60_000)) };
+    });
+    const stats = serviceTuningStats('Checkout', rows, current);
+    expect(stats.quietP90).toBe(20);
+    expect(serviceTuningSteps(stats).map(step => step.label)).toContain(
+      'Set the acknowledgement timeout to 30 minutes'
+    );
+    expect(serviceTuningFacts(stats)).toContain('never went more than 20 min without a note');
   });
 });
 

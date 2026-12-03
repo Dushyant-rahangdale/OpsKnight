@@ -42,6 +42,7 @@ const WORDS: Record<SquireEntityKind, string> = {
 };
 /** Kinds people name in words ("the payments service"); alerts, changes and people are named by id. */
 const NAMED: SquireEntityKind[] = [
+  'business_service',
   'service',
   'team',
   'schedule',
@@ -169,6 +170,8 @@ export function detectEntityReferences(message: string): EntityRef[] {
         const name = (match[1] ?? match[2])?.trim();
         if (!name || NOT_A_NAME.test(name.split(/\s+/)[0].toLowerCase()) || KIND_WORD.test(name))
           continue;
+        // "the Checkout business service" names a business service, not a service called "Checkout business".
+        if (kind === 'service' && /\bbusiness$/i.test(name)) continue;
         add({ kind, name, raw: match[0].trim() });
       }
   // As many as "@" mentions allow: each one may cost a read per kind.
@@ -213,7 +216,13 @@ async function idsByName(kind: SquireEntityKind, name: string): Promise<string[]
                 select,
                 take: 5,
               })
-            : [];
+            : kind === 'business_service'
+              ? await prisma.businessService.findMany({
+                  where: { name: contains(name) },
+                  select,
+                  take: 5,
+                })
+              : [];
   return rows.map(row => row.id);
 }
 

@@ -11,7 +11,7 @@ import { opsHelpersOn, phraseOnDemand, type OnDemandDetail } from './on-demand';
 import type { ServiceNextStep } from './service-health';
 
 /** Bump when the instruction or the facts change, so cached answers are not reused. */
-export const SERVICE_TUNING_PROMPT = { id: 'service.tuning', version: 3 } as const;
+export const SERVICE_TUNING_PROMPT = { id: 'service.tuning', version: 4 } as const;
 const WINDOW_DAYS = 90;
 export const MIN_TUNING_INCIDENTS = 5;
 // Fewer samples than this make a per-urgency percentile meaningless.
@@ -25,6 +25,8 @@ export type TuningIncident = {
   createdAt: Date;
   acknowledgedAt: Date | null;
   resolvedAt: Date | null;
+  /** Note times; a note is the activity that keeps an acknowledgement alive. */
+  noteTimes?: Date[];
 };
 
 export type ServiceTuningStats = {
@@ -37,6 +39,11 @@ export type ServiceTuningStats = {
     resolveP75: number | null;
   }[];
   medianAck: number | null;
+  /**
+   * The quiet stretch (minutes) 90% of acknowledged, resolved incidents never exceeded: the longest gap between
+   * acknowledgement, notes and resolution. This is what the acknowledgement timeout measures.
+   */
+  quietP90: number | null;
   /** Share (0–100) opened outside business hours in the workspace's business-hours time zone. */
   outsideHoursPct: number;
   timeZone: string;
@@ -64,6 +71,23 @@ const minutesBetween = (from: Date, to: Date | null) =>
   to ? Math.max(0, (to.getTime() - from.getTime()) / 60_000) : null;
 const durations = (rows: TuningIncident[], end: (row: TuningIncident) => Date | null) =>
   rows.map(row => minutesBetween(row.createdAt, end(row))).filter((v): v is number => v !== null);
+/** Longest gap between acknowledgement, each later note and resolution; null unless acknowledged and resolved. */
+const longestQuiet = (row: TuningIncident) => {
+  if (!row.acknowledgedAt || !row.resolvedAt) return null;
+  const ack = row.acknowledgedAt.getTime();
+  const times = [
+    ack,
+    ...(row.noteTimes ?? [])
+      .map(t => t.getTime())
+      .filter(t => t > ack && t < row.resolvedAt!.getTime()),
+    row.resolvedAt.getTime(),
+  ].sort((a, b) => a - b);
+  let longest = 0;
+  for (let i = 1; i < times.length; i += 1)
+    longest = Math.max(longest, (times.at(i)! - times.at(i - 1)!) / 60_000);
+  return longest;
+};
+
 /**
  * The time within which 75% of `rows` reached `end`. An incident that never got there counts as a miss, not
  * as missing data, so the target is never better than what really happened. Null below the sample minimum or
@@ -107,6 +131,10 @@ export function serviceTuningStats(
       durations(incidents, row => row.acknowledgedAt),
       0.5
     ),
+    quietP90: (() => {
+      const gaps = incidents.map(longestQuiet).filter((v): v is number => v !== null);
+      return gaps.length >= MIN_TUNING_INCIDENTS ? percentile(gaps, 0.9) : null;
+    })(),
     outsideHoursPct: incidents.length ? Math.round((outside / incidents.length) * 100) : 0,
     current,
   };
@@ -138,9 +166,9 @@ export function serviceTuningSteps(stats: ServiceTuningStats): ServiceNextStep[]
     steps.push({ label: 'Keep support hours around the clock', section: 'response' });
   else if (stats.outsideHoursPct <= 10)
     steps.push({ label: 'Consider weekday business-hours support', section: 'response' });
-  if (stats.medianAck !== null) {
-    // Twice the usual time to acknowledge, so a normal response does not trip the timeout.
-    const timeout = Math.min(1440, roundTarget(Math.max(15, stats.medianAck * 2)));
+  if (stats.quietP90 !== null) {
+    // Longer than 90% of real quiet stretches after acknowledgement, so normal work does not reopen incidents.
+    const timeout = Math.min(1440, roundTarget(Math.max(15, stats.quietP90)));
     if (timeout !== stats.current.ackTimeoutMinutes)
       steps.push({
         label: `Set the acknowledgement timeout to ${timeout} minutes`,
@@ -172,6 +200,10 @@ export function serviceTuningFacts(stats: ServiceTuningStats, withSteps = true):
   }
   if (stats.medianAck !== null)
     parts.push(`Median time to acknowledge: ${formatTarget(stats.medianAck)}.`);
+  if (stats.quietP90 !== null)
+    parts.push(
+      `After acknowledgement, 90% of resolved incidents never went more than ${formatTarget(stats.quietP90)} without a note or resolution.`
+    );
   parts.push(
     `${stats.outsideHoursPct}% opened outside business hours (${stats.timeZone}).`,
     `Current SLA policy targets: acknowledge ${formatTarget(stats.current.targetAckMinutes)}, resolve ${formatTarget(stats.current.targetResolveMinutes)}; acknowledgement timeout ${stats.current.ackTimeoutMinutes === null ? 'off' : `${stats.current.ackTimeoutMinutes} minutes`}.`
@@ -208,7 +240,14 @@ export async function serviceTuningSuggestions(
         { serviceId, createdAt: { gte: new Date(Date.now() - WINDOW_DAYS * 86_400_000) } },
       ],
     },
-    select: { urgency: true, createdAt: true, acknowledgedAt: true, resolvedAt: true },
+    select: {
+      urgency: true,
+      createdAt: true,
+      acknowledgedAt: true,
+      resolvedAt: true,
+      // shortcut: the latest 50 notes per incident; dropping older ones can only lengthen a gap (safer timeout).
+      notes: { select: { createdAt: true }, orderBy: { createdAt: 'desc' }, take: 50 },
+    },
     orderBy: { createdAt: 'desc' },
     // shortcut: percentiles over the latest 2000 only; a busier service would need SQL percentiles.
     take: 2000,
@@ -220,7 +259,7 @@ export async function serviceTuningSuggestions(
   );
   const stats = serviceTuningStats(
     neutralizeInstructions(service.name),
-    incidents,
+    incidents.map(({ notes, ...row }) => ({ ...row, noteTimes: notes.map(n => n.createdAt) })),
     {
       targetAckMinutes: policy ? Math.round(policy.ackTargetMs / 60_000) : service.targetAckMinutes,
       targetResolveMinutes: policy
