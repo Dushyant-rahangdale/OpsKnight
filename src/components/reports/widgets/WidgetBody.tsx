@@ -177,7 +177,8 @@ function NumberView({
         </p>
       )}
       {data.why && <MetricChangeWhy {...data.why} />}
-      {data.spark && rows >= 2 && <Sparkline values={data.spark} />}
+      {/* A two-row card has room for one extra line: the Unusual note takes the sparkline's place. */}
+      {data.spark && rows >= (data.unusual ? 3 : 2) && <Sparkline values={data.spark} />}
     </div>
   );
 }
