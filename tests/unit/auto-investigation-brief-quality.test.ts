@@ -474,7 +474,7 @@ describe('CloudWatch alarms', () => {
       },
     };
     const parsed = validatePayload(CloudWatchAlarmSchema, message);
-    expect(parsed.success).toBe(true);
+    if (!parsed.success) throw new Error(JSON.stringify(parsed.errors));
     const event = transformCloudWatchToEvent(parsed.data as CloudWatchAlarmMessage);
     expect(alertContext({ payload: event.payload }).query).toEqual({
       dialect: 'cloudwatch',
