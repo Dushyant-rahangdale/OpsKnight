@@ -8,7 +8,7 @@ import { enabledOpsInsightAreas } from '../ops-insights/contract';
 import { registerAiGateway, AiGatewayError } from '../ai/gateway';
 import { BACKGROUND_EMBEDDING_ACTOR } from '../ai/contract';
 import { resolveEmbeddingModel } from '../ai/port';
-import { normalizeVector } from '../semantic/vector';
+import { MAX_DIMENSIONS, MIN_DIMENSIONS, normalizeVector } from '../semantic/vector';
 import {
   buildChunks,
   DERIVED_KNOWLEDGE_KINDS,
@@ -501,14 +501,43 @@ export async function embedPendingChunks(
       })
     );
     if (pending.length === 0 || signal?.aborted) return { embedded: 0, full: false };
-    const { vectors } = await port.embed(
-      pending.map(chunk => `${chunk.title}\n${chunk.text}`),
-      { actorId: BACKGROUND_EMBEDDING_ACTOR, signal }
+    // Identical title and text give the same vector: reuse a filled one for this model, embed each new hash once.
+    const hashes = [...new Set(pending.map(chunk => chunk.contentHash))];
+    const existing = await withDbBudget(
+      budget,
+      tx =>
+        tx.$queryRaw<Array<{ contentHash: string; embedding: number[] }>>`
+        SELECT h.hash AS "contentHash", c.embedding
+        FROM unnest(${hashes}::text[]) AS h(hash)
+        CROSS JOIN LATERAL (
+          SELECT k.embedding FROM "KnowledgeChunk" k
+          WHERE k."contentHash" = h.hash AND k."embeddingModel" = ${model}
+            AND array_length(k.embedding, 1) BETWEEN ${MIN_DIMENSIONS} AND ${MAX_DIMENSIONS}
+          LIMIT 1
+        ) c`
     );
+    const vectorByHash = new Map<string, number[]>();
+    for (const row of existing) {
+      const vector = normalizeVector(row.embedding);
+      if (vector) vectorByHash.set(row.contentHash, vector);
+    }
+    const toEmbed = hashes
+      .filter(hash => !vectorByHash.has(hash))
+      .map(hash => pending.find(chunk => chunk.contentHash === hash)!);
+    if (toEmbed.length > 0) {
+      const { vectors } = await port.embed(
+        toEmbed.map(chunk => `${chunk.title}\n${chunk.text}`),
+        { actorId: BACKGROUND_EMBEDDING_ACTOR, signal }
+      );
+      for (const [index, chunk] of toEmbed.entries()) {
+        const vector = normalizeVector(vectors.at(index) ?? []);
+        if (vector) vectorByHash.set(chunk.contentHash, vector);
+      }
+    }
     let embedded = 0;
     await withDbBudget(budget, async tx => {
-      for (const [index, chunk] of pending.entries()) {
-        const vector = normalizeVector(vectors.at(index) ?? []);
+      for (const chunk of pending) {
+        const vector = vectorByHash.get(chunk.contentHash);
         // A chunk whose text changed meanwhile keeps waiting for a vector of its new text.
         const updated = await tx.knowledgeChunk.updateMany({
           where: { id: chunk.id, contentHash: chunk.contentHash },

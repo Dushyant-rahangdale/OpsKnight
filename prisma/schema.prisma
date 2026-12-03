@@ -7422,6 +7422,7 @@ model KnowledgeChunk {
   @@index([teamId], map: "idx_knowledge_chunk_team")
   @@index([sourceCreatedAt], map: "idx_knowledge_chunk_retention")
   @@index([embeddingModel], map: "idx_knowledge_chunk_embedding_model")
+  @@index([contentHash, embeddingModel], map: "idx_knowledge_chunk_content_hash")
   @@index([incidentId], map: "idx_knowledge_chunk_incident")
   @@index([postmortemId], map: "idx_knowledge_chunk_postmortem")
   @@index([incidentNoteId], map: "idx_knowledge_chunk_note")

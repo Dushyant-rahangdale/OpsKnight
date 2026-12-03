@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * Trigram indexes for the assistant's name and title matching (incident search by keyword, fuzzy service
- * names). Built online with CREATE INDEX CONCURRENTLY and only when the pg_trgm extension is installed; an
- * install without the extension keeps working with plain substring matching. Safe to run at every start.
+ * Search indexes for the assistant, built online with CREATE INDEX CONCURRENTLY (which a Prisma migration can't
+ * run). The plain indexes are always built. The trigram indexes (incident search by keyword, fuzzy service
+ * names) are built only when the pg_trgm extension is installed; an install without it keeps working with
+ * plain substring matching. Safe to run at every start.
  *
  *   node scripts/create-squire-search-indexes.cjs
  */
@@ -17,6 +18,14 @@ if (!rawDatabaseUrl) {
 const databaseUrl = new URL(rawDatabaseUrl);
 databaseUrl.searchParams.set('connection_limit', '1');
 const prisma = createPrismaClient({ url: databaseUrl.toString() });
+
+// Need no extension. The knowledge embedding pass looks up a stored vector by text and model through this one.
+const PLAIN_INDEXES = [
+  {
+    name: 'idx_knowledge_chunk_content_hash',
+    sql: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "idx_knowledge_chunk_content_hash" ON "KnowledgeChunk" ("contentHash", "embeddingModel")`,
+  },
+];
 
 // The first two serve the assistant's name and title matching. The last two are the similar-incident and
 // knowledge-search indexes that migrations create only when pg_trgm already existed; building them here (same
@@ -68,17 +77,22 @@ async function ensureTrigram() {
 }
 
 async function main() {
-  if (!(await ensureTrigram())) return;
+  const trigram = await ensureTrigram();
+  const indexes = [...PLAIN_INDEXES, ...(trigram ? INDEXES : [])];
   const invalid = await prisma.$queryRawUnsafe(`
     SELECT c.relname AS name FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
-    WHERE NOT i.indisvalid AND c.relname = ANY(ARRAY[${INDEXES.map(index => `'${index.name}'`).join(',')}])`);
+    WHERE NOT i.indisvalid AND c.relname = ANY(ARRAY[${indexes.map(index => `'${index.name}'`).join(',')}])`);
   for (const row of invalid) {
     console.warn(`⚠️  Dropping invalid index ${row.name} from an interrupted build`);
     await prisma.$executeRawUnsafe(`DROP INDEX CONCURRENTLY IF EXISTS "${row.name}"`);
   }
   await prisma.$executeRawUnsafe(`SET lock_timeout = '5s'`);
-  for (const index of INDEXES) await prisma.$executeRawUnsafe(index.sql);
-  console.log('✅ Trigram search indexes are ready.');
+  for (const index of indexes) await prisma.$executeRawUnsafe(index.sql);
+  console.log(
+    trigram
+      ? '✅ Assistant search indexes are ready.'
+      : '✅ Assistant search indexes are ready (no trigram).'
+  );
 }
 
 main()
