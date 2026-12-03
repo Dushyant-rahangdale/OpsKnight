@@ -40,6 +40,8 @@ import {
  */
 
 const text = (max: number) => z.string().max(max);
+/** A read's section, its gap, and how long the vendor asked us to wait after a rate limit. */
+type RecipeResult = { section: EvidenceSection; gap?: Gap; retryAfterMs?: number };
 export const evidenceSectionSchema = z
   .object({
     recipeId: text(40),
@@ -126,6 +128,8 @@ export interface EvidenceRequest {
     source: AlertSource | null;
     /** Other names the service may go by (catalog alias, OpsKnight service slug), tried when a read finds nothing. */
     alternates?: readonly string[];
+    /** The alert's own job/instance label matchers (filled from the lead alert when not given). */
+    matchers?: string | null;
   };
   options: { signals: readonly EvidenceSignal[]; lookbackMinutes: number; baseline: boolean };
   /** The lead alert's stored payload (Uptime Kuma checks read their state from it, no network). */
@@ -214,6 +218,8 @@ interface Binding {
   source: EvidenceSection['binding'];
   selector: TelemetrySelector;
   recipes: Recipe[] | null;
+  /** Set by a retry: the Prometheus label that names the service (default service_name). */
+  serviceLabel?: 'job';
 }
 
 /** Explicit bindings first (exact environment before "any"), then every other connection the team may use. */
@@ -370,7 +376,7 @@ export async function readMetric(
 }
 
 /** Where a person can see the same data in the vendor's own UI (only for an http(s) address). */
-function deepLink(
+export function deepLink(
   connection: { kind: ObservabilityKind; baseUrl: string; org: string | null },
   recipe: Recipe,
   query: string,
@@ -387,7 +393,10 @@ function deepLink(
   const q = encodeURIComponent(query);
   switch (connection.kind) {
     case 'DATADOG': {
-      const app = root.replace('://api.', '://app.');
+      // US1/EU/Gov: api.X -> app.X. US3/US5/AP1/AP2 serve their UI at the site host itself (us3.datadoghq.com).
+      const app = /^https?:\/\/api\.(us3|us5|ap1|ap2)\./.test(root)
+        ? root.replace('://api.', '://')
+        : root.replace('://api.', '://app.');
       if (recipe.capability === 'logs') return `${app}/logs?query=${q}`;
       if (recipe.capability === 'traces') return `${app}/apm/traces?query=${q}`;
       return service
@@ -397,15 +406,19 @@ function deepLink(
     case 'PROMETHEUS':
       return `${root}/graph?g0.expr=${q}&g0.tab=0`;
     case 'GRAFANA':
+      return `${root}/explore`;
+    // Loki and Tempo are APIs without a UI: an /explore link there is dead.
     case 'LOKI':
     case 'TEMPO':
-      return `${root}/explore`;
+      return undefined;
     case 'SENTRY':
       return connection.org
         ? `${root}/organizations/${encodeURIComponent(connection.org)}/issues/?query=${q}`
         : undefined;
     case 'NEW_RELIC':
-      return 'https://one.newrelic.com/data-exploration';
+      return base.hostname.includes('.eu.')
+        ? 'https://one.eu.newrelic.com/data-exploration'
+        : 'https://one.newrelic.com/data-exploration';
     default:
       return undefined;
   }
@@ -564,7 +577,7 @@ async function runRecipe(
   deps: EvidenceDependencies,
   broken: Set<string>,
   code: CodeContext = { refs: [], repositories: [], namespaces: [] }
-): Promise<{ section: EvidenceSection; gap?: Gap }> {
+): Promise<RecipeResult> {
   const kind = connection.connection.kind;
   // eslint-disable-next-line security/detect-object-injection -- kind is a member of the closed union
   const adapter = (deps.adapters ?? CONNECTOR_ADAPTERS)[kind];
@@ -596,6 +609,8 @@ async function runRecipe(
     env: named(binding.selector.env ?? request.resolution.env, SELECTOR_NAME),
     matchers: binding.selector.matchers ?? null,
     entity: named(binding.selector.entity ?? request.resolution.entity, ENTITY_NAME),
+    alertMatchers: request.resolution.matchers ?? null,
+    serviceLabel: binding.serviceLabel,
   };
   let query = '';
   // A rollout in the window names its namespace: better than guessing it from the environment.
@@ -852,15 +867,23 @@ async function runRecipe(
               summary: 'No commit or pull request in the window points at this connection.',
             },
           };
+        let failure: unknown;
         const diffs = await Promise.all(
           refs.map(ref =>
             cached(`${connection.connection.id}|diff|${ref.url}`, () =>
               adapter.diff!(context, ref)
-            ).catch(() => null)
+            ).catch((error: unknown) => {
+              failure ??= error;
+              return null;
+            })
           )
         );
         const read = diffs.filter((diff): diff is NonNullable<typeof diff> => diff !== null);
-        if (!read.length) throw new ConnectorError('HTTP_ERROR', 'The diff could not be read');
+        // Nothing read: surface the backend's own failure (status, 404, rate limit), not a status-less error.
+        if (!read.length)
+          throw failure instanceof ConnectorError
+            ? failure
+            : new ConnectorError('HTTP_ERROR', 'The diff could not be read');
         Object.assign(base, { link: read[0]!.url.slice(0, 500) });
         return {
           section: {
@@ -922,9 +945,15 @@ async function runRecipe(
           const result = await cached(
             `${connection.connection.id}|pipelines|${repo.repository}|${bucket(windows.current.end)}`,
             () => adapter.pipelines!(context, { repository: repo.repository })
-          ).catch(() => null);
-          if (!result) {
-            lines.push(`${clip(repo.repository, 80)}: could not be read with this connection`);
+          ).catch((error: unknown) => error as Error);
+          if (result instanceof Error) {
+            const code =
+              result instanceof ConnectorError
+                ? ` (${result.status ? `HTTP ${result.status}` : result.code})`
+                : '';
+            lines.push(
+              `${clip(repo.repository, 80)}: could not be read with this connection${code}`
+            );
             continue;
           }
           const inWindow = result.runs.filter(run => {
@@ -1011,6 +1040,20 @@ async function runRecipe(
           adapter.mcp!(context, { tool: query, arguments: args })
         );
         const text = typeof result.text === 'string' ? result.text : JSON.stringify(result);
+        // The tool ran but reported an error: a failed read, with the tool's own words.
+        if (result.isError)
+          return {
+            section: {
+              ...base,
+              status: 'error',
+              reason: 'TOOL_ERROR',
+              summary: `The tool reported an error: ${maskVolatileText(text)}`.slice(
+                0,
+                AUTO_INVESTIGATION_LIMITS.sectionChars
+              ),
+            },
+            gap: { reason: 'ERROR', detail: `${base.label}: TOOL_ERROR`.slice(0, 200) },
+          };
         return {
           section: {
             ...base,
@@ -1023,19 +1066,38 @@ async function runRecipe(
   } catch (error) {
     if (request.signal?.aborted) throw error;
     const raw = error instanceof ConnectorError ? error.code : 'FAILED';
-    // The status tells a refused token (401/403) from a missing run (404); a 429 also backs the connection off.
+    // The status tells a refused token (401/403) from a rate limit (429); a 429 also backs the connection off.
     const code =
       raw === 'HTTP_ERROR' && error instanceof ConnectorError && error.status
         ? `HTTP_${error.status}`
         : raw;
+    const detail = error instanceof ConnectorError ? error.extra.detail : undefined;
+    // 404: the service, trace, run, app or index is not there in this window. That is no data, not a failure.
+    if (code === 'HTTP_404')
+      return {
+        section: {
+          ...base,
+          status: 'empty',
+          reason: 'NOT_FOUND',
+          summary: `Nothing found (HTTP 404${detail ? `: ${detail}` : ''}).`.slice(0, 300),
+        },
+      };
     if (code === 'TIMEOUT' || code === 'UNREACHABLE' || code === 'BLOCKED' || code === 'HTTP_429')
       broken.add(connection.connection.id);
     return {
-      section: { ...base, status: 'error', reason: code, summary: `Read failed (${code}).` },
+      section: {
+        ...base,
+        status: 'error',
+        reason: code,
+        summary: `Read failed (${code}${detail ? `: ${detail}` : ''}).`.slice(0, 300),
+      },
       gap: {
         reason: code === 'UNSUPPORTED' ? 'UNSUPPORTED' : 'ERROR',
-        detail: `${base.label}: ${code}`.slice(0, 200),
+        detail: `${base.label}: ${code}${detail ? ` ${detail}` : ''}`.slice(0, 200),
       },
+      ...(error instanceof ConnectorError && error.extra.retryAfterMs
+        ? { retryAfterMs: error.extra.retryAfterMs }
+        : {}),
     };
   }
 }
@@ -1091,6 +1153,11 @@ function commitUrlOf(
   labels: Record<string, unknown>
 ) {
   if (!row.version || !SHA.test(row.version)) return null;
+  // The repository's own URL wins: a deploy's url is often the deployed site or a CI log on another host.
+  if (typeof labels.repositoryUrl === 'string' && labels.repositoryUrl.startsWith('https://')) {
+    const gitlab = typeof labels.project === 'string' && !labels.appNamespace;
+    return `${labels.repositoryUrl}/${gitlab || /gitlab/i.test(labels.repositoryUrl) ? '-/' : ''}commit/${row.version}`;
+  }
   let origin = 'https://github.com';
   try {
     if (row.url) origin = new URL(row.url).origin;
@@ -1294,7 +1361,7 @@ async function readAnyName(
   deps: EvidenceDependencies,
   broken: Set<string>,
   code: CodeContext
-): Promise<{ section: EvidenceSection; gap?: Gap }> {
+): Promise<RecipeResult> {
   const result = await runRecipe(recipe, binding, lane, request, windows, deps, broken, code);
   if (result.section.status !== 'empty' || !usesService(recipe) || binding.selector.matchers)
     return result;
@@ -1330,6 +1397,35 @@ async function readAnyName(
         },
       };
     if (next.section.status !== 'empty') break;
+  }
+  // OTLP ingest into Prometheus names the service in `job`, not `service_name`: one more try under that label.
+  if (
+    !binding.serviceLabel &&
+    (lane.connection.kind === 'PROMETHEUS' || lane.connection.kind === 'GRAFANA') &&
+    recipe.query?.includes('{{promSelector}}') &&
+    firstName
+  ) {
+    const byJob = await runRecipe(
+      recipe,
+      { ...binding, serviceLabel: 'job' },
+      lane,
+      request,
+      windows,
+      deps,
+      broken,
+      code
+    );
+    if (byJob.section.status === 'ok')
+      return {
+        ...byJob,
+        section: {
+          ...byJob.section,
+          summary: `Read by the job label (no service_name label). ${byJob.section.summary}`.slice(
+            0,
+            AUTO_INVESTIGATION_LIMITS.sectionChars
+          ),
+        },
+      };
   }
   return tried.length > 1
     ? {
@@ -1373,6 +1469,8 @@ export async function collectEvidence(
   }
   // What fired comes first: the condition, value and start time the alert itself reports.
   const fired = alertContext(request.leadAlert ?? null);
+  if (request.resolution.matchers === undefined && fired.matchers)
+    request = { ...request, resolution: { ...request.resolution, matchers: fired.matchers } };
   if (fired.lines.length)
     sections.push({
       recipeId: 'alert',
@@ -1432,7 +1530,7 @@ export async function collectEvidence(
         .catch(() => [])
     ).map(row => row.key)
   );
-  const jobs: Array<() => Promise<{ section: EvidenceSection; gap?: Gap }>> = [];
+  const jobs: Array<() => Promise<RecipeResult>> = [];
   const used: Array<{ id: string; connectionId: string }> = [];
   for (const binding of bindings) {
     if (backingOff.has(backoffKey(binding.connectionId))) {
@@ -1584,7 +1682,10 @@ export async function collectEvidence(
     const reason = result.section.reason;
     if (!id || result.section.status !== 'error' || !reason) continue;
     if (reason === 'HTTP_429')
-      backoffs.set(id, { until: new Date(Date.now() + BACKOFF_MS.rateLimited), reason });
+      backoffs.set(id, {
+        until: new Date(Date.now() + (result.retryAfterMs ?? BACKOFF_MS.rateLimited)),
+        reason,
+      });
     else if (reason === 'TIMEOUT' || reason === 'UNREACHABLE')
       backoffs.set(id, { until: new Date(Date.now() + BACKOFF_MS.failing), reason });
   }

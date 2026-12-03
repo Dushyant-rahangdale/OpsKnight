@@ -92,8 +92,17 @@ function client(context: AdapterContext) {
   );
 }
 
-const logsUrl = (region: string) => `https://logs.${region}.amazonaws.com/`;
-const xrayUrl = (region: string) => `https://xray.${region}.amazonaws.com/`;
+/** AWS endpoints: China regions live under amazonaws.com.cn. */
+export const awsHost = (service: string, region: string) =>
+  `https://${service}.${region}.${region.startsWith('cn-') ? 'amazonaws.com.cn' : 'amazonaws.com'}`;
+const logsUrl = (region: string) => `${awsHost('logs', region)}/`;
+const xrayUrl = (region: string) => `${awsHost('xray', region)}/`;
+/** GetMetricData periods: standard-resolution metrics take multiples of 60 seconds only. */
+export const metricPeriod = (step: number) => Math.max(60, Math.ceil(step / 60) * 60);
+/** X-Ray ids are 1-<8 hex time>-<24 hex>; an OTel 32-hex trace id maps onto that. */
+export const xrayTraceId = (id: string) =>
+  /^[0-9a-f]{32}$/i.test(id) ? `1-${id.slice(0, 8)}-${id.slice(8)}` : id;
+const LOG_PAGES = 5;
 const METRICS_TARGET = 'GraniteServiceVersion20100801';
 
 async function cloudwatchSeries(
@@ -104,7 +113,11 @@ async function cloudwatchSeries(
     '/',
     {
       MetricDataQueries: [
-        { Id: 'q1', Expression: query.query, Period: autoStep(query.window, query.stepSeconds) },
+        {
+          Id: 'q1',
+          Expression: query.query,
+          Period: metricPeriod(autoStep(query.window, query.stepSeconds)),
+        },
       ],
       StartTime: seconds(query.window.start),
       EndTime: seconds(query.window.end),
@@ -163,24 +176,35 @@ export const cloudwatchAdapter: ConnectorAdapter = {
     const group = context.connection.project;
     if (!group)
       throw new ConnectorError('UNSUPPORTED', 'Set the log group on the connection to search logs');
-    const body = await client(context).postJson(
-      '/',
-      {
-        logGroupName: group,
-        filterPattern: query.query,
-        startTime: query.window.start.getTime(),
-        endTime: query.window.end.getTime(),
-        limit: query.limit,
-      },
-      {
-        absoluteUrl: logsUrl(context.connection.region!),
-        headers: {
-          'content-type': 'application/x-amz-json-1.1',
-          'x-amz-target': 'Logs_20140328.FilterLogEvents',
-        },
-      }
-    );
-    const lines = asArray(asRecord(body).events).map(item => {
+    // A partial or empty page does not end the results: follow nextToken for a few pages.
+    const events: unknown[] = [];
+    let nextToken: string | undefined;
+    for (let page = 0; page < LOG_PAGES && events.length < query.limit; page += 1) {
+      const body = asRecord(
+        await client(context).postJson(
+          '/',
+          {
+            logGroupName: group,
+            filterPattern: query.query,
+            startTime: query.window.start.getTime(),
+            endTime: query.window.end.getTime(),
+            limit: query.limit - events.length,
+            ...(nextToken ? { nextToken } : {}),
+          },
+          {
+            absoluteUrl: logsUrl(context.connection.region!),
+            headers: {
+              'content-type': 'application/x-amz-json-1.1',
+              'x-amz-target': 'Logs_20140328.FilterLogEvents',
+            },
+          }
+        )
+      );
+      events.push(...asArray(body.events));
+      nextToken = typeof body.nextToken === 'string' ? body.nextToken : undefined;
+      if (!nextToken) break;
+    }
+    const lines = events.slice(0, query.limit).map(item => {
       const event = asRecord(item);
       return {
         at: Number(event.timestamp),
@@ -193,6 +217,46 @@ export const cloudwatchAdapter: ConnectorAdapter = {
 
   /** X-Ray trace summaries in the window; a recipe's query is an X-Ray filter expression. */
   async traces(context, query) {
+    if (query.traceId) {
+      // One trace by id: its segments (BatchGetTraces), each segment document as a span.
+      const body = asRecord(
+        await client(context).postJson(
+          '',
+          { TraceIds: [xrayTraceId(query.traceId)] },
+          {
+            absoluteUrl: `${xrayUrl(context.connection.region!)}Traces`,
+            headers: { 'content-type': 'application/json' },
+          }
+        )
+      );
+      const spans: RawSpan[] = asArray(asRecord(asArray(body.Traces)[0]).Segments)
+        .slice(0, 200)
+        .flatMap(item => {
+          let doc: Record<string, unknown>;
+          try {
+            doc = asRecord(JSON.parse(String(asRecord(item).Document ?? '')));
+          } catch {
+            return [];
+          }
+          const start = Number(doc.start_time) * 1_000;
+          const end = Number(doc.end_time) * 1_000;
+          return Number.isFinite(start)
+            ? [
+                {
+                  traceId: query.traceId!,
+                  spanId: String(doc.id ?? ''),
+                  parentId: typeof doc.parent_id === 'string' ? doc.parent_id : null,
+                  service: doc.name,
+                  name: asRecord(asRecord(doc.http).request).url ?? doc.name,
+                  startMs: start,
+                  durationMs: Number.isFinite(end) ? end - start : 0,
+                  error: Boolean(doc.fault || doc.error),
+                },
+              ]
+            : [];
+        });
+      return summarizeTraces(query.window, spans);
+    }
     const body = asRecord(
       await client(context).postJson(
         '',

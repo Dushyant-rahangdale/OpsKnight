@@ -1,6 +1,7 @@
 import 'server-only';
 import { guardedFetchFor } from '../ai/gateway';
 import { CONNECTOR_BOUNDS } from './contract';
+import { redactSecrets } from '../ai/redact';
 
 /**
  * The only way connector code reaches the network. Every request goes through the AI gateway's guarded fetch:
@@ -25,11 +26,74 @@ export class ConnectorError extends Error {
   constructor(
     readonly code: ConnectorErrorCode,
     message: string,
-    readonly status?: number
+    readonly status?: number,
+    /** The vendor's own short error text (redacted), and how long it asked us to wait. */
+    readonly extra: { detail?: string; retryAfterMs?: number } = {}
   ) {
     super(message);
     this.name = 'ConnectorError';
   }
+}
+
+/** The vendor's error text from an error body: AWS __type/message, KQL/ES error objects, GraphQL errors. */
+export function vendorMessage(text: string): string | undefined {
+  const field = (value: unknown, key: string): unknown =>
+    // eslint-disable-next-line security/detect-object-injection -- key is one of the fixed literals below
+    value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined;
+  let candidates: unknown[];
+  try {
+    const body: unknown = JSON.parse(text);
+    const error = field(body, 'error');
+    const first = (field(body, 'errors') as unknown[] | undefined)?.[0];
+    const typed = [field(error, 'type'), field(error, 'reason')].filter(Boolean).join(': ');
+    candidates = [
+      field(field(error, 'innererror'), 'message'),
+      field(error, 'message'),
+      typed,
+      error,
+      field(first, 'message'),
+      first,
+      field(body, 'message'),
+      field(body, 'Message'),
+      field(body, 'detail'),
+      field(body, '__type'),
+    ];
+  } catch {
+    candidates = [/^\s*</.test(text) ? undefined : text];
+  }
+  const found = candidates.find(
+    (value): value is string => typeof value === 'string' && value.trim() !== ''
+  );
+  return found ? redactSecrets(found.replace(/\s+/g, ' ').trim()).slice(0, 200) : undefined;
+}
+
+const MAX_WAIT_MS = 15 * 60_000;
+/** Retry-After (seconds or a date), or a rate-limit reset header (epoch seconds, or seconds from now). */
+export function retryAfterMs(headers: Headers, now = Date.now()): number | undefined {
+  const after = headers.get('retry-after');
+  const reset = headers.get('x-ratelimit-reset') ?? headers.get('ratelimit-reset');
+  let ms: number | undefined;
+  if (after)
+    ms = /^\d+$/.test(after.trim()) ? Number(after) * 1000 : Date.parse(after) - now || undefined;
+  else if (reset && /^\d+$/.test(reset.trim())) {
+    const value = Number(reset);
+    ms = value > 1e9 ? value * 1000 - now : value * 1000;
+  }
+  return ms !== undefined && Number.isFinite(ms) && ms > 0 ? Math.min(ms, MAX_WAIT_MS) : undefined;
+}
+
+/**
+ * A rate limit is 429, or a 403/400 that says so: GitHub's primary and secondary limits (403 with
+ * x-ratelimit-remaining 0, retry-after, or "rate limit" text) and AWS throttling (400 ThrottlingException).
+ */
+function isRateLimited(status: number, headers: Headers, text: string): boolean {
+  if (status === 429) return true;
+  if (status !== 403 && status !== 400) return false;
+  return (
+    headers.get('x-ratelimit-remaining') === '0' ||
+    headers.has('retry-after') ||
+    /rate.?limit|throttl|too many requests/i.test(text.slice(0, 2_000))
+  );
 }
 
 export function connectorFetchFor(connection: {
@@ -172,11 +236,18 @@ export function createConnectorHttp(options: {
         redirect: 'error',
       });
       if (!response.ok) {
-        await response.body?.cancel().catch(() => undefined);
+        // The error body says why (a bad query, a missing table, throttling); read a little of it.
+        const text = await readBounded(response, 4_096).catch(() => '');
+        const status = isRateLimited(response.status, response.headers, text)
+          ? 429
+          : response.status;
+        const detail = vendorMessage(text);
         throw new ConnectorError(
           'HTTP_ERROR',
-          `The connection answered with status ${response.status}`,
-          response.status
+          // The message stays generic (it reaches logs and UIs); the vendor text travels only in `extra`.
+          `The connection answered with status ${status}`,
+          status,
+          { detail, retryAfterMs: retryAfterMs(response.headers) }
         );
       }
       if (seen) {

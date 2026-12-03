@@ -718,7 +718,7 @@ describe('observability tools inside a Squire turn', () => {
     expect(backend.requests).toHaveLength(before);
   });
 
-  it('turns connector failures into neutral tool errors', async () => {
+  it('turns connector failures into tool errors by status, with the backend’s own short reason', async () => {
     const admin = await createTestUser({ role: 'ADMIN' });
     await setupAi(admin.id);
     await addConnection(admin.id);
@@ -729,7 +729,8 @@ describe('observability tools inside a Squire turn', () => {
       observability: await listEligibleConnections(actor),
     }).find(item => item.name === 'query_metrics')!;
     expect(await tool.execute!({ query: 'up' })).toEqual({
-      error: 'The connection rejected the query. Check the query syntax for this backend.',
+      // A 500 is not a query syntax problem; the redacted vendor text tells the model what went wrong.
+      error: 'The backend failed (HTTP 500). Try again later. The backend said: denied',
     });
     expect(await tool.execute!({ query: 'up', minutes: 99_999 })).toEqual({
       error: 'Invalid input',

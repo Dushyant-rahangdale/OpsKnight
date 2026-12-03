@@ -84,7 +84,7 @@ describe('recorded vendor fixtures', () => {
       query: 'service.name:"checkout"',
       window: WINDOW,
     });
-    expect(ctx.urls[0].pathname).toBe('/traces-apm*/_search');
+    expect(ctx.urls[0].pathname).toBe('/traces-apm*,apm-*/_search');
     expect(traces.traces[0]).toMatchObject({ rootService: 'checkout', errorCount: 2 });
   });
 

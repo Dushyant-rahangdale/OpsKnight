@@ -1107,9 +1107,12 @@ export const GitLabPayloadSchema = z
     deployment_status: z.string().optional(),
     environment: z.string().optional(),
     stages: z.array(z.string()).optional(),
+    // Job events send the commit's pipeline id as a number here, and the sha separately.
+    pipeline_id: z.number().optional(),
     commit: z
       .object({
-        id: z.string().optional(),
+        id: z.union([z.string(), z.number()]).optional(),
+        sha: z.string().optional(),
         message: z.string().optional(),
         title: z.string().optional(),
         timestamp: z.string().optional(),

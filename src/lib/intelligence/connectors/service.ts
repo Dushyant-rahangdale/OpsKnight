@@ -12,6 +12,7 @@ import {
 } from '@/lib/authorization-policy';
 import { validateProviderEndpoint } from '../ai/settings';
 import { parseOrThrow, type IntelligenceActor } from '../settings/service';
+import { awsHost } from './adapters/cloudwatch';
 import { CONNECTOR_ADAPTERS } from './adapters';
 import type { AdapterContext, ConnectorCredential, ResolvedConnection } from './adapters/types';
 import {
@@ -85,7 +86,7 @@ export async function listObservabilityConnections(
 
 function endpointFor(parsed: ObservabilityConnectionInput): string {
   if (parsed.baseUrl) return parsed.baseUrl;
-  if (parsed.kind === 'CLOUDWATCH') return `https://monitoring.${parsed.region}.amazonaws.com`;
+  if (parsed.kind === 'CLOUDWATCH') return awsHost('monitoring', parsed.region ?? '');
   const fallback = KIND_DEFAULT_BASE_URL[parsed.kind];
   if (!fallback) throw invalid('baseUrl', 'A base URL is required');
   return fallback;

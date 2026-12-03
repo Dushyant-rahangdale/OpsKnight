@@ -86,6 +86,30 @@ const ERROR_MESSAGES: Record<ConnectorError['code'], string> = {
   ABORTED: 'The request was cancelled.',
 };
 
+/** Says what went wrong, by status, with the vendor's own words: a refused token is not a syntax error. */
+export function connectorErrorMessage(error: unknown): string {
+  if (!(error instanceof ConnectorError)) return ERROR_MESSAGES.UNREACHABLE;
+  // Adapter-written: names the missing argument (e.g. "A service=<name> filter is required").
+  if (error.code === 'UNSUPPORTED') return error.message.slice(0, 300) || ERROR_MESSAGES.UNSUPPORTED;
+  const detail = error.extra.detail ? ` The backend said: ${error.extra.detail}` : '';
+  if (error.code !== 'HTTP_ERROR')
+    return ERROR_MESSAGES[error.code];
+  const wait = error.extra.retryAfterMs
+    ? ` Retry in about ${Math.ceil(error.extra.retryAfterMs / 1000)} s.`
+    : '';
+  const byStatus =
+    error.status === 401 || error.status === 403
+      ? 'The connection refused the credential (HTTP ' + error.status + '); the token may lack access.'
+      : error.status === 404
+        ? 'Not found in this connection (HTTP 404): the name, id or index may not exist in this window.'
+        : error.status === 429
+          ? 'The backend is rate limiting this connection (HTTP 429).' + wait
+          : error.status && error.status >= 500
+            ? `The backend failed (HTTP ${error.status}). Try again later.`
+            : `The connection rejected the query (HTTP ${error.status ?? '?'}). Check the query for this backend.`;
+  return `${byStatus}${detail}`.slice(0, 400);
+}
+
 const windowFields = {
   incidentId: { type: 'string', minLength: 1, maxLength: 64 },
   start: { type: 'string', maxLength: 40, description: 'ISO 8601 date-time' },
@@ -323,8 +347,7 @@ export function buildObservabilityTools(
         code,
         status: error instanceof ConnectorError ? error.status : undefined,
       });
-      // eslint-disable-next-line security/detect-object-injection -- code is a member of the closed union
-      return { error: ERROR_MESSAGES[code] };
+      return { error: connectorErrorMessage(error) };
     }
   };
 

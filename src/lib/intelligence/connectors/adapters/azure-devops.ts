@@ -147,14 +147,25 @@ async function pipelines(context: AdapterContext, query: AzurePipelineQuery) {
   let logTail: string[] = [];
   let logTruncated = false;
   if (logged) {
-    const log = await http.getJson(
-      `${build}/${failed.id}/logs/${Number(asRecord(logged.log).id)}`,
-      {
-        query: { 'api-version': API_VERSION },
-      }
+    const logId = Number(asRecord(logged.log).id);
+    // Only the tail: a whole build log can pass the response cap and fail the read of everything above.
+    const listed = await http
+      .getJson(`${build}/${failed.id}/logs`, { query: { 'api-version': API_VERSION } })
+      .catch(() => null);
+    const lineCount = Number(
+      asArray(asRecord(listed).value)
+        .map(asRecord)
+        .find(entry => entry.id === logId)?.lineCount
     );
+    const startLine =
+      Number.isFinite(lineCount) && lineCount > LOG_LINES ? lineCount - LOG_LINES + 1 : undefined;
+    const log = await http
+      .getJson(`${build}/${failed.id}/logs/${logId}`, {
+        query: { 'api-version': API_VERSION, ...(startLine ? { startLine } : {}) },
+      })
+      .catch(() => null);
     const lines = asArray(asRecord(log).value).map(line => clipText(line, 240));
-    logTruncated = lines.length > LOG_LINES;
+    logTruncated = Boolean(startLine) || lines.length > LOG_LINES || log === null;
     logTail = lines.slice(-LOG_LINES);
   }
   return {

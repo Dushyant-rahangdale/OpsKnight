@@ -388,7 +388,12 @@ export function summarizeDiff(input: {
   title: unknown;
   url: string;
   files: readonly RawDiffFile[];
+  /** The change's real size when the vendor lists only a page of its files. */
   totalFiles?: number;
+  totalAdditions?: number;
+  totalDeletions?: number;
+  /** The vendor has more files than it returned (a full page came back). */
+  more?: boolean;
 }): DiffSummary {
   const files = input.files.map(file => {
     const patch = typeof file.patch === 'string' ? file.patch : '';
@@ -414,10 +419,14 @@ export function summarizeDiff(input: {
     title: clip(input.title, 200),
     url: clip(input.url, 500),
     filesChanged: input.totalFiles ?? files.length,
-    additions: files.reduce((sum, file) => sum + file.additions, 0),
-    deletions: files.reduce((sum, file) => sum + file.deletions, 0),
+    additions: input.totalAdditions ?? files.reduce((sum, file) => sum + file.additions, 0),
+    deletions: input.totalDeletions ?? files.reduce((sum, file) => sum + file.deletions, 0),
     files: files.slice(0, LIMITS.diffFiles).map(({ patch: _patch, ...file }) => file),
     patch: truncatedPatch ? `${patch.slice(0, LIMITS.patchChars)}\n… [patch truncated]` : patch,
-    truncated: truncatedPatch || files.length > LIMITS.diffFiles,
+    truncated:
+      truncatedPatch ||
+      files.length > LIMITS.diffFiles ||
+      Boolean(input.more) ||
+      (input.totalFiles ?? 0) > files.length,
   };
 }
