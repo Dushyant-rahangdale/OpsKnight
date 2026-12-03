@@ -55,7 +55,7 @@ const TEMPLATE = /^\/reports\/dashboards\/templates\/([A-Za-z0-9_-]{1,64})(?:\/|
 const DASHBOARD = /^\/reports\/dashboards\/([A-Za-z0-9_-]{1,64})(?:\/|$)/;
 const ANALYTICS = /^\/reports(?:\/(dashboards|business-impact|schedules))?\/?$/;
 /** UI flags in an Analytics URL that are not filters. */
-const NOT_FILTERS = ['edit', 'present', 'rotate'];
+const NOT_FILTERS = ['edit', 'present', 'rotate', 'add', 'schedule'];
 export const PAGE_FILTERS_MAX = 2_000;
 
 function analyticsContext(pathname: string): SquirePageContext | undefined {
