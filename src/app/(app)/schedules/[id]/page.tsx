@@ -61,6 +61,9 @@ import ScheduleLinkedPolicies, {
 } from '@/components/schedules/ScheduleLinkedPolicies';
 import DeleteScheduleCard from '@/components/schedules/DeleteScheduleCard';
 import DetailHeroBanner from '@/components/ui/DetailHeroBanner';
+import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
+import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
+import { explainScheduleAction } from '../helper-actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/shadcn/alert';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { Button } from '@/components/ui/shadcn/button';
@@ -121,12 +124,13 @@ export default async function ScheduleDetailPage({
   const historyPageSize = 8;
   const requestedHistoryPage = parsePageParam(query?.history);
 
-  const [authResult, schedule, onCallInsightsOn] = await Promise.all([
+  const [authResult, schedule, onCallInsightsOn, helpersOn] = await Promise.all([
     assertCanViewSchedule(id).catch(() => null),
     getScheduleDetails(id),
     getIntelligenceSettings()
       .then(settings => enabledOpsInsightAreas(settings).includes('onCall'))
       .catch(() => false),
+    opsHelpersOn().catch(() => false),
   ]);
 
   if (!authResult && schedule) await denyResourceAccess({ resource: 'schedule', id });
@@ -832,6 +836,13 @@ export default async function ScheduleDetailPage({
           },
         ]}
       />
+
+      {helpersOn && (
+        <OnDemandExplain
+          label="Explain this rotation"
+          load={explainScheduleAction.bind(null, schedule.id)}
+        />
+      )}
 
       <ScheduleDetailTabs
         defaultTab={query?.tab}

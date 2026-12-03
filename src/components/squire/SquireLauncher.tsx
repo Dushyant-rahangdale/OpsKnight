@@ -129,7 +129,29 @@ const PAGE_SUGGESTIONS: Partial<Record<SquirePageKind, { title: string; items: s
       'Runbooks for this service',
     ],
   },
-  schedule: { title: 'For this schedule', items: ['Who is on call?', 'Who is on call tomorrow?'] },
+  schedule: {
+    title: 'For this schedule',
+    items: ['Who is on call?', 'Who is on call tomorrow?', 'Are there gaps in coverage this week?'],
+  },
+  escalation_policy: {
+    title: 'For this policy',
+    items: [
+      'Who gets paged at each level?',
+      'What happens if nobody acknowledges?',
+      'Which services use this policy?',
+    ],
+  },
+  status_page: {
+    title: 'For this status page',
+    items: [
+      'Which open incidents affect this page?',
+      'Draft a status update for the open incident',
+    ],
+  },
+  postmortem: {
+    title: 'For this postmortem',
+    items: ['Summarise this postmortem', 'Which action items are still open?'],
+  },
   analytics: {
     title: 'About these numbers',
     items: [

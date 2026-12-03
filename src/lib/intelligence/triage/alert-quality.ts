@@ -79,7 +79,9 @@ export function scoreAlertQuality(input: {
 export async function getAlertQualityLeaderboard(
   actor: AuthorizationActor,
   now: Date = new Date(),
-  client: typeof prisma = prisma
+  client: typeof prisma = prisma,
+  /** Only this service (still under the actor's read rules), so it is scored even outside the top rows. */
+  onlyServiceId?: string
 ): Promise<AlertQualityRow[]> {
   if (!hasCapability(actor.role, CAPABILITIES.INTELLIGENCE_READ)) return [];
   let readable: Prisma.ServiceWhereInput;
@@ -89,7 +91,7 @@ export async function getAlertQualityLeaderboard(
     return [];
   }
   const services = await client.service.findMany({
-    where: readable,
+    where: onlyServiceId ? { AND: [readable, { id: onlyServiceId }] } : readable,
     take: MAX_SERVICES,
     select: { id: true, name: true, teamId: true, team: { select: { name: true } } },
   });

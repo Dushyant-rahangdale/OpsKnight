@@ -26,6 +26,9 @@ import {
   countPolicyIncidentsMidEscalation,
 } from '../actions';
 import DetailHeroBanner from '@/components/ui/DetailHeroBanner';
+import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
+import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
+import { explainPolicyAction } from '../helper-actions';
 import {
   Card,
   CardContent,
@@ -161,6 +164,7 @@ export default async function PolicyDetailPage({
   if (!policy) notFound();
 
   const canManagePolicies = permissions.isAdmin;
+  const helpersOn = await opsHelpersOn().catch(() => false);
   // Quiet by default: nothing here while escalation insights are off, and a failed read only hides them.
   const intelligence = await loadPolicyIntelligence(
     await getCurrentAuthorizationActor(),
@@ -474,6 +478,10 @@ export default async function PolicyDetailPage({
           ) : undefined
         }
       />
+
+      {helpersOn && (
+        <OnDemandExplain label="Review this policy" load={explainPolicyAction.bind(null, id)} />
+      )}
 
       {/* Clean Tabbed Workspace Layout */}
       <PolicyDetailTabs

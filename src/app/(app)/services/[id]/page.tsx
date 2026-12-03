@@ -32,6 +32,9 @@ import {
 import { formatDateTime, getUserTimeZone } from '@/lib/timezone';
 import { incidentReadWhere, serviceReadWhere } from '@/lib/authorization-filters';
 import { deleteService, updateService, deleteIntegration } from '../actions';
+import { explainIntegrationsAction } from './integration-helper-actions';
+import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
+import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
 import { parsePageParam, calculatePaginationBounds } from '@/lib/pagination-parser';
 import { logger } from '@/lib/logger';
 import { resolveIntegrationKeysForDisplay } from '@/lib/integrations/display-key';
@@ -1017,6 +1020,9 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
       ? await resolveIntegrationKeysForDisplay(service.integrations ?? [])
       : new Map<string, string | null>();
 
+  const integrationHelpersOn =
+    showsSection('integrations') && (await opsHelpersOn().catch(() => false));
+
   // --- SETTINGS: INGEST INTEGRATIONS ---
   const integrationsContent = (
     <div className="space-y-4">
@@ -1032,6 +1038,12 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
           service.
         </p>
       </div>
+      {integrationHelpersOn && (
+        <OnDemandExplain
+          label="Why no alerts?"
+          load={explainIntegrationsAction.bind(null, service.id)}
+        />
+      )}
 
       {service.integrations && service.integrations.length > 0 ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
