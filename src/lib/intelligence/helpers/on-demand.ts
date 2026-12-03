@@ -65,7 +65,12 @@ export async function phraseOnDemand(
       },
       { prompt: input.prompt, ...(input.scope ? { scope: input.scope } : {}) }
     );
-    return redactSecrets(result.text.trim()).slice(0, 1_200) || null;
+    // The panels render plain text, so markdown emphasis and headings would show as literal symbols.
+    const plain = result.text
+      .replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, '$1$2')
+      .replace(/^#{1,6}\s+/gm, '')
+      .trim();
+    return redactSecrets(plain).slice(0, 1_200) || null;
   } catch {
     return null;
   }

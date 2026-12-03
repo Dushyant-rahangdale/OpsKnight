@@ -43,6 +43,16 @@ describe('phraseOnDemand', () => {
     expect(request.messages[1]).toMatchObject({ role: 'user', dataClass: 'PERSONAL' });
   });
 
+  it('drops markdown emphasis and headings, which the panels would show as symbols', async () => {
+    resolve.mockResolvedValue({});
+    generate.mockResolvedValue({
+      text: '## Summary\nUnder strain. **Next step:** review __targets__.',
+    });
+    expect(await phraseOnDemand(actor, input)).toBe(
+      'Summary\nUnder strain. Next step: review targets.'
+    );
+  });
+
   it('defaults to internal data', async () => {
     resolve.mockResolvedValue(null);
     expect(await phraseOnDemand(actor, input)).toBeNull();
