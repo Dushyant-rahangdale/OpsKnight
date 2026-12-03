@@ -253,6 +253,19 @@ describe('Why no alerts?', () => {
     expect(result?.detail).toContain('No alert source is connected');
     expect(db.inboundDelivery.groupBy).not.toHaveBeenCalled();
   });
+
+  it('states explicitly that every source is on and nothing failed', async () => {
+    db.service.findFirst.mockResolvedValue({
+      name: 'Checkout',
+      integrations: [{ id: 'i1', name: 'Datadog', type: 'DATADOG', enabled: true }],
+    });
+    db.$queryRaw.mockResolvedValue([{ lastAlertAt: new Date(), last24h: 5, priorWeek: 35 }]);
+    db.inboundDelivery.groupBy.mockResolvedValue([]);
+    db.inboundDelivery.count.mockResolvedValue(0);
+    const result = await explainIntegrations(actor, 's1');
+    expect(result?.detail).toContain('1 alert source(s) connected, all turned on');
+    expect(result?.detail).toContain('No delivery failed in the last 24 hours and none is waiting');
+  });
 });
 
 describe('Find recurring themes', () => {

@@ -63,10 +63,13 @@ export async function explainIntegrations(
   if (!service.integrations.length) lines.push('No alert source is connected to this service.');
   else {
     lines.push(
-      `${service.integrations.length} alert source(s) connected${disabled ? `, ${disabled} turned off` : ''}.`
+      `${service.integrations.length} alert source(s) connected${disabled ? `, ${disabled} turned off` : ', all turned on'}.`
     );
     if (!enabled.length) lines.push('Every source is turned off, so no alert can arrive.');
   }
+  // Say "none" explicitly: an absent line reads as unknown, not as healthy.
+  if (service.integrations.length && !failedTotal && !pending)
+    lines.push('No delivery failed in the last 24 hours and none is waiting to be processed.');
   for (const integration of service.integrations) {
     const count = failedBy.get(integration.id);
     if (count)
@@ -82,7 +85,7 @@ export async function explainIntegrations(
     );
   } else lines.push('This service has never received an alert.');
   if (service.integrations.length && enabled.length && !failedTotal && !pending && health?.last24h)
-    lines.push('Alerts are arriving and no delivery failed in the last 24 hours.');
+    lines.push('Alerts are arriving.');
 
   const phrasing = await phraseOnDemand(actor, {
     feature: 'integrations.explain',
