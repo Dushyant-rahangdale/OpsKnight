@@ -582,7 +582,7 @@ export default function InsightsSections({
         </Section>
       )}
 
-      {insights.mode !== 'OFF' && sections.length > 0 && (
+      {insights.mode !== 'OFF' && sections.some(id => id !== 'summary' && id !== 'impact') && (
         <p className="flex items-start gap-2 px-1 text-xs text-muted-foreground">
           <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           Suggestions come from past incidents, changes and dependencies. They are hints for
