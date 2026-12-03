@@ -27,6 +27,7 @@ import {
 import { shortcutLabel } from './squire-voice';
 import { SQUIRE_CELEBRATE_EVENT, type SquireCelebrationDetail } from './squire-bus';
 import './squire-bar.css';
+import { fireConfetti } from './squire-confetti';
 
 /**
  * Squire on duty: on desktop the mascot stands guard in the reserved corner of the status bar,
@@ -142,6 +143,12 @@ function NoteToneIcon({ note }: { note: SquireNote }) {
   return <CalendarClock className="mt-0.5 size-4 shrink-0 text-status-shift" aria-hidden="true" />;
 }
 
+/** Throw the popper's confetti from the nozzle (the shockwave ring is centred on it), wherever the arm has put it. */
+function throwConfetti(stage: HTMLElement | null) {
+  const point = stage?.querySelector('.oksq-pop-ring')?.getBoundingClientRect() ?? stage?.getBoundingClientRect();
+  if (point) fireConfetti({ x: point.left + point.width / 2, y: point.top + point.height / 2 });
+}
+
 export default function SquireBarCompanion({
   name,
   open,
@@ -244,12 +251,32 @@ export default function SquireBarCompanion({
     []
   );
 
+  // Leaving the page ends any round in flight instead of letting it walk on and set state afterwards.
+  useEffect(() => {
+    const pending = waiters.current;
+    return () => {
+      cancelled.current = true;
+      for (const done of [...pending]) done();
+    };
+  }, []);
+
   // Track the status bar: it exists only on desktop layouts and moves with the sidebar.
   useEffect(() => {
     const element = document.getElementById('status-bar');
     if (!element) return;
     document.documentElement.dataset.squireBar = 'on';
-    const measure = () => setBar(element.getBoundingClientRect());
+    // Keep the previous object when nothing moved, so a resize that changes nothing here re-renders nothing.
+    const measure = () =>
+      setBar(previous => {
+        const next = element.getBoundingClientRect();
+        return previous &&
+          previous.left === next.left &&
+          previous.top === next.top &&
+          previous.width === next.width &&
+          previous.height === next.height
+          ? previous
+          : next;
+      });
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
@@ -449,7 +476,11 @@ export default function SquireBarCompanion({
         if (stop()) return true;
         setFacing('right');
         setPose('party');
-        await wait(3_200);
+        // The pop lands about 270 ms into the pose, when the ring and flash peak.
+        await wait(270);
+        if (stop()) return true;
+        throwConfetti(stageRef.current);
+        await wait(2_930);
         if (stop()) return true;
         setProp('shield');
         await walkTo(home);
@@ -655,7 +686,7 @@ export default function SquireBarCompanion({
     }
     const touch = () => {
       lastActivity.current = Date.now();
-      setDozingState(false);
+      if (dozingRef.current) setDozingState(false);
     };
     const events = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'scroll'] as const;
     for (const event of events)

@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { celebrateSquire, parseSquireOpenDetail, subscribeSquireOpen } from './squire-bus';
 export { openSquire } from './squire-bus';
 import { usePathname } from 'next/navigation';
@@ -49,7 +50,9 @@ import SquireAvailabilityNotice, {
   type SquireRateLimit,
 } from './SquireAvailabilityNotice';
 import { DOCK_PANEL_CLASS, DOCK_WRAPPER_CLASS } from './dock';
-import SquireBarCompanion from './SquireBarCompanion';
+// The status-bar mascot (about 85 KB of code and styles) is its own chunk, fetched once the browser is idle,
+// so it never competes with the page's first paint and hydration.
+const SquireBarCompanion = dynamic(() => import('./SquireBarCompanion'), { ssr: false });
 import { useSquireSurfaces } from './use-squire-surfaces';
 import SquirePinnedBriefing from './SquirePinnedBriefing';
 import { SquireEvidenceChip } from './SquireSurfaceControls';
@@ -310,6 +313,17 @@ export default function SquireLauncher({
     [incidentId, pathname]
   );
   const [open, setOpen] = useState(false);
+  // Mount the status-bar mascot when the browser is idle (or after a short wait where that is unsupported).
+  const [barReady, setBarReady] = useState(false);
+  useEffect(() => {
+    const ready = () => setBarReady(true);
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(ready, { timeout: 3_000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = setTimeout(ready, 800);
+    return () => clearTimeout(id);
+  }, []);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState('');
   const [mentions, setMentions] = useState<SquireMention[]>([]);
@@ -1399,7 +1413,7 @@ export default function SquireLauncher({
       data-side={side}
       data-presentation={fullscreen ? 'fullscreen' : dock.docked && open ? 'docked' : 'panel'}
     >
-      {launcher === 'FLOATING' && !fullscreen && (
+      {launcher === 'FLOATING' && !fullscreen && barReady && (
         <SquireBarCompanion
           name={name}
           open={open}

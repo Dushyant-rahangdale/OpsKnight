@@ -1139,7 +1139,7 @@ describe('answers that finish in the background', () => {
     }
   });
 
-  it('refreshes quick-prompts live when status-bar signals update without reload', () => {
+  it('refreshes quick-prompts live when status-bar signals update without reload', async () => {
     const bar = document.createElement('div');
     bar.id = 'status-bar';
     document.body.appendChild(bar);
@@ -1151,6 +1151,10 @@ describe('answers that finish in the background', () => {
           health={{ ...EMPTY_HEALTH, asOf: 100 }}
         />
       );
+      // The status-bar mascot loads as its own chunk once the browser is idle.
+      await waitFor(() => expect(document.querySelector('.sqbar-actor')).not.toBeNull(), {
+        timeout: 4_000,
+      });
       const actor = document.querySelector('.sqbar-actor')!;
       fireEvent.pointerOver(actor);
       expect(screen.getByRole('button', { name: 'Who is on call?' })).toBeInTheDocument();
