@@ -181,7 +181,8 @@ export function cloudwatchAlarmQuery(trigger: unknown): string | null {
       const d = record(item);
       return { name: d.name ?? d.Name, value: d.value ?? d.Value };
     })
-    .slice(0, 10);
+    // CloudWatch allows 30 dimensions; SCHEMA() matches the exact key set, so none may be dropped.
+    .slice(0, 30);
   if (
     dimensions.some(
       d =>
