@@ -34,7 +34,7 @@ import { mergeFilterQuery } from './dashboard-model';
 import { getDashboard } from './dashboards';
 import { resolveWidgets } from './resolve';
 import { summarizeDashboard, summaryText } from './summary';
-import { scheduleSummary } from '@/lib/intelligence/helpers/dashboard-summary';
+import { modelFactsFor, scheduleSummary } from '@/lib/intelligence/helpers/dashboard-summary';
 import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
 
 /**
@@ -378,8 +378,12 @@ async function deliverOne(
     const summary = summarizeDashboard(dashboard.widgets, results);
     const period = `${RANGE_WORDS[params.range] ?? 'Selected period'} · ${timeZone ?? 'UTC'}`;
     // Written from this actor's own numbers, so it never repeats what they may not see.
+    // The model never gets widgets that name people (the call is Internal data).
     const aiSummary = withAi
-      ? await scheduleSummary(actor, `${dashboard.name}, ${period}:\n${summaryText(summary)}`)
+      ? await scheduleSummary(
+          actor,
+          modelFactsFor(`${dashboard.name}, ${period}:`, dashboard.widgets, results)
+        )
       : null;
     return { dashboard, filters, summary, period, aiSummary };
   };

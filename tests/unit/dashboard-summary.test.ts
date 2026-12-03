@@ -20,7 +20,10 @@ vi.mock('@/lib/reports/dashboards', () => ({
           name: 'Ops',
           filters: 'range=7d',
           href: '/reports/dashboards/d1',
-          widgets: [{ id: 'w1', metricKey: 'incidents', title: null, position: {}, config: {} }],
+          widgets: [
+            { id: 'w1', metricKey: 'incidents', title: null, position: {}, config: {} },
+            { id: 'w2', metricKey: 'responderLoad', title: null, position: {}, config: {} },
+          ],
         }
       : null,
 }));
@@ -29,6 +32,16 @@ vi.mock('@/lib/reports/resolve', () => ({
     w1: {
       ok: true,
       data: { kind: 'number', value: 42, previous: 30 },
+      unit: 'count',
+      asOf: '2026-12-03T00:00:00.000Z',
+    },
+    w2: {
+      ok: true,
+      data: {
+        kind: 'table',
+        columns: [{ key: 'name', label: 'Responder', unit: 'text' }],
+        rows: [{ id: 'u9', cells: { name: 'Alice Example' } }],
+      },
       unit: 'count',
       asOf: '2026-12-03T00:00:00.000Z',
     },
@@ -54,6 +67,10 @@ describe('Summarise this dashboard', () => {
       feature: 'reports.dashboard-summary',
       scope: 'user:u1',
     });
+    // The person sees the responder table; the model (Internal data) never gets the names.
+    expect(result?.detail).toContain('Alice Example');
+    expect(phraseOnDemand.mock.calls[0][1].facts).not.toContain('Alice Example');
+    expect(phraseOnDemand.mock.calls[0][1].facts).toContain('Incidents: 42');
   });
 
   it('treats empty filters as the default period on screen, not the saved one', async () => {

@@ -459,8 +459,10 @@ const ANALYTICS_PAGES: Readonly<Record<string, { name: string; path: string }>> 
 function analyticsScreen(filters: string | undefined, saved = ''): string {
   // Filters sent (even empty) are what is on screen; none at all means the dashboard's saved ones.
   const query = canonicalFilters(filters !== undefined ? filters : saved);
-  const rest = new URLSearchParams(query);
-  for (const key of ['range', 'window', 'from', 'to', 'compare']) rest.delete(key);
+  const periodKeys = ['range', 'window', 'from', 'to', 'compare'];
+  const rest = new URLSearchParams(
+    [...new URLSearchParams(query)].filter(([key]) => !periodKeys.includes(key))
+  );
   return `Period on screen: ${filtersPeriodLabel(query)}. Filters: ${rest.toString() || 'none'}.`;
 }
 

@@ -949,7 +949,9 @@ export function buildSquireTools(
   // Automation (J1.6): read tools for people who may read automation.
   tools.push(...buildAutomationTools(actor));
   // Analytics: the numbers the Analytics pages show, for people who may read reports.
-  tools.push(...buildAnalyticsTools(actor, { page: options.analyticsPage }));
+  tools.push(
+    ...buildAnalyticsTools(actor, { page: options.analyticsPage, personal: options.personal })
+  );
   // Product documentation for how-to questions.
   tools.push(buildDocsTool());
   // Tools the caller supplies (the chat turn adds the operation catalog), wrapped like every other below.

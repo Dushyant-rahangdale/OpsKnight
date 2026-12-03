@@ -9,7 +9,7 @@ import {
   impactReportSearch,
   parseImpactReportParams,
 } from '@/lib/business-services/impact-report';
-import { CATALOG, getCatalogEntry } from '@/lib/reports/catalog';
+import { CATALOG, getCatalogEntry, isPersonalMetric } from '@/lib/reports/catalog';
 import {
   filtersPeriodLabel,
   mergeFilterQuery,
@@ -20,7 +20,11 @@ import { canSeeAccess, resolveWidgets } from '@/lib/reports/resolve';
 import { summarizeDashboard } from '@/lib/reports/summary';
 import type { AiDataClass, AiToolDefinition } from '../ai/port';
 import { CHANGE_METRICS } from '../helpers/metric-change';
-import { loadMetricChanges, METRIC_CHANGE_MAX_WINDOW_DAYS } from '../helpers/metric-change-loader';
+import {
+  loadMetricChanges,
+  METRIC_CHANGE_MAX_WINDOW_DAYS,
+  metricChangeWindow,
+} from '../helpers/metric-change-loader';
 
 /**
  * Squire's Analytics tools: the same numbers the Analytics pages show, read as the asking person through
@@ -107,14 +111,22 @@ async function numbersFor(
 
 export function buildAnalyticsTools(
   actor: AuthorizationActor,
-  options: { page?: AnalyticsPage | null } = {}
+  options: {
+    page?: AnalyticsPage | null;
+    /** The provider may receive Personal data; otherwise metrics that name people are left out. */
+    personal?: boolean;
+  } = {}
 ): AiToolDefinition[] {
   if (!actorHasCapability(actor, CAPABILITIES.REPORT_READ)) return [];
   // Canonical filters drop the default period, so `range=30d` becomes ''. Whether the page sent filters at
   // all is kept apart: an explicit default period on screen must not fall back to a dashboard's saved one.
   const pageHasFilters = options.page?.filters !== undefined;
   const pageFilters = pageHasFilters ? canonical(options.page!.filters!) : '';
-  const visible = () => CATALOG.filter(entry => canSeeAccess(actor, entry.access));
+  const personal = options.personal === true;
+  // Readable by this person and, for metrics that name people, only when the provider is cleared for it.
+  const usable = (entry: { access: Parameters<typeof canSeeAccess>[1]; personal?: true }) =>
+    canSeeAccess(actor, entry.access) && (personal || !entry.personal);
+  const visible = () => CATALOG.filter(usable);
 
   return [
     {
@@ -176,8 +188,7 @@ export function buildAnalyticsTools(
         const widgets: DashboardWidgetView[] = [];
         for (const [index, metric] of [...new Set(parsed.data.metrics)].entries()) {
           const entry = getCatalogEntry(metric);
-          if (!entry || entry.shape === 'note' || !canSeeAccess(actor, entry.access))
-            unknown.push(metric);
+          if (!entry || entry.shape === 'note' || !usable(entry)) unknown.push(metric);
           else widgets.push(viewFor(`m${index}`, entry.id));
         }
         if (!widgets.length)
@@ -215,10 +226,23 @@ export function buildAnalyticsTools(
           .strict()
           .safeParse(input);
         if (!parsed.success) return { error: 'Invalid input' };
-        const windowDays = parsed.data.windowDays ?? 30;
+        // Default to what is on screen: the page's filters, or the open dashboard's saved ones.
+        let screen = pageFilters;
+        if (!pageHasFilters && options.page?.kind === 'dashboard') {
+          screen = (await readableDashboardView(actor, options.page.id))?.filters ?? '';
+        }
+        const onScreen = metricChangeWindow(parseAnalyticsParams(new URLSearchParams(screen)));
+        if (!onScreen && !parsed.data.windowDays && screen)
+          return {
+            explanation: null,
+            reason:
+              'This breakdown works for a preset period of up to 90 days and at most one team, compared with the previous period. The filters on screen go beyond that, so it cannot be broken down without widening the scope.',
+          };
+        const windowDays = parsed.data.windowDays ?? onScreen?.windowDays ?? 30;
+        const teamId = parsed.data.teamId ?? onScreen?.teamId;
         const changes = await loadMetricChanges(actor, {
           windowDays,
-          ...(parsed.data.teamId ? { teamId: parsed.data.teamId } : {}),
+          ...(teamId ? { teamId } : {}),
         });
         const change = changes[parsed.data.metric];
         if (!change)
@@ -259,11 +283,20 @@ export function buildAnalyticsTools(
         const isScreen = id === onScreen;
         const view = await readableDashboardView(actor, id);
         if (!view) return NOT_FOUND;
+        const left = personal
+          ? []
+          : view.widgets.filter(widget => isPersonalMetric(widget.metricKey));
+        const widgets = view.widgets.filter(widget => !left.includes(widget));
         // The filters on screen win for the open dashboard; another dashboard uses its saved ones.
         const query = isScreen && pageHasFilters ? pageFilters : view.filters;
         return {
           dashboard: view.name,
-          ...(await numbersFor(actor, query, view.widgets)),
+          ...(await numbersFor(actor, query, widgets)),
+          ...(left.length
+            ? {
+                leftOut: `${left.length} widget(s) that name people, because the AI provider is not cleared for personal data.`,
+              }
+            : {}),
           link: `${view.href}${query ? `?${query}` : ''}`,
         };
       },

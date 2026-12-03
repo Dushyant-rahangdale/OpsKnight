@@ -98,6 +98,8 @@ export type CatalogEntry = Omit<MetricDefinition, 'unit'> & {
   windowNote?: string;
   /** Gauge target default (percent metrics). */
   target?: number;
+  /** Returns people's names: kept from AI providers not cleared for Personal data. */
+  personal?: true;
 };
 
 const NUMBER = { w: 3, h: 2 };
@@ -231,6 +233,7 @@ export const CATALOG: CatalogEntry[] = [
   {
     id: 'responderLoad',
     label: 'Responder load',
+    personal: true,
     description:
       'Per person: incidents by working, evening and overnight hours, on-call and handling hours.',
     unit: 'count',
@@ -792,6 +795,11 @@ export const CATALOG: CatalogEntry[] = [
 ];
 
 const BY_ID = new Map(CATALOG.map(entry => [entry.id, entry]));
+
+/** Whether a metric's result names people (Personal data for AI providers). */
+export function isPersonalMetric(metricKey: string): boolean {
+  return getCatalogEntry(metricKey)?.personal === true;
+}
 
 export function getCatalogEntry(id: string): CatalogEntry | undefined {
   return BY_ID.get(id);

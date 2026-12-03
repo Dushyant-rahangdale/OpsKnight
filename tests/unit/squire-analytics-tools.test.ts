@@ -35,8 +35,8 @@ vi.mock('@/lib/reports/dashboards', () => ({
       : null;
   },
 }));
-vi.mock('@/lib/intelligence/helpers/metric-change-loader', () => ({
-  METRIC_CHANGE_MAX_WINDOW_DAYS: 90,
+vi.mock('@/lib/intelligence/helpers/metric-change-loader', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/intelligence/helpers/metric-change-loader')>()),
   loadMetricChanges: (...args: unknown[]) => loadMetricChanges(...args),
 }));
 vi.mock('@/lib/analytics/drilldown', () => ({
@@ -58,8 +58,10 @@ const { SQUIRE_TOOL_DATA_CLASS } = await import('@/lib/intelligence/squire/tools
 
 const actor = { id: 'u1', status: 'ACTIVE' } as never;
 type Page = { kind: 'analytics' | 'dashboard'; id: string; filters?: string };
-const tool = (name: string, page?: Page) => {
-  const found = buildAnalyticsTools(actor, { page }).find(candidate => candidate.name === name)!;
+const tool = (name: string, page?: Page, personal = false) => {
+  const found = buildAnalyticsTools(actor, { page, personal }).find(
+    candidate => candidate.name === name
+  )!;
   return { execute: (input: unknown) => found.execute!(input) };
 };
 const numberResult = (value: number, previous: number) => ({
@@ -250,5 +252,54 @@ describe('Squire analytics tools', () => {
       days: 90,
       teamId: 't1',
     });
+  });
+
+  it('keeps metrics that name people from a provider not cleared for Personal data', async () => {
+    const blocked = (await tool('query_report_metrics').execute({
+      metrics: ['responderLoad'],
+    })) as Record<string, unknown>;
+    expect(blocked.unknown).toEqual(['responderLoad']);
+    expect(resolveWidgets).not.toHaveBeenCalled();
+    resolveWidgets.mockResolvedValue({});
+    await tool('query_report_metrics', undefined, true).execute({ metrics: ['responderLoad'] });
+    expect(resolveWidgets).toHaveBeenCalledTimes(1);
+
+    resolveWidgets.mockReset();
+    resolveWidgets.mockResolvedValue({});
+    getDashboard.mockResolvedValueOnce({
+      id: 'd1',
+      name: 'On call',
+      filters: '',
+      widgets: [
+        { id: 'w1', metricKey: 'incidents', title: null, position: {}, config: {} },
+        { id: 'w2', metricKey: 'responderLoad', title: null, position: {}, config: {} },
+      ],
+    });
+    const dashboard = (await tool('get_dashboard_data').execute({ dashboardId: 'd1' })) as {
+      leftOut?: string;
+    };
+    expect(resolveWidgets.mock.calls[0][2].map((widget: { id: string }) => widget.id)).toEqual([
+      'w1',
+    ]);
+    expect(dashboard.leftOut).toContain('name people');
+  });
+
+  it('explains a change for the period and team on screen, and says when it cannot', async () => {
+    loadMetricChanges.mockResolvedValue({});
+    await tool('explain_metric_change', {
+      kind: 'analytics',
+      id: 'overview',
+      filters: 'range=7d&team=t1',
+    }).execute({ metric: 'mttr' });
+    expect(loadMetricChanges).toHaveBeenLastCalledWith(actor, { windowDays: 7, teamId: 't1' });
+    loadMetricChanges.mockClear();
+    const refused = (await tool('explain_metric_change', {
+      kind: 'analytics',
+      id: 'overview',
+      filters: 'range=7d&urgency=HIGH',
+    }).execute({ metric: 'mttr' })) as { explanation: unknown; reason: string };
+    expect(refused.explanation).toBeNull();
+    expect(refused.reason).toContain('without widening the scope');
+    expect(loadMetricChanges).not.toHaveBeenCalled();
   });
 });
