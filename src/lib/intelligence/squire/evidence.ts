@@ -355,6 +355,22 @@ export class SquireEvidenceRegistry {
       case 'incident_analytics':
         rows(object.noisiestServices).forEach(data => add('service', data));
         break;
+      // ---- Analytics tools (tools-analytics.ts) ----
+      // Aggregates computed by the report engine under the person's own access, like incident_analytics:
+      // the numbers are the evidence, each answer links to its view; the incidents behind a number are cited.
+      case 'query_report_metrics':
+      case 'explain_metric_change':
+      case 'get_dashboard_data':
+      case 'get_business_impact':
+        break;
+      case 'list_incidents_behind_metric':
+        rows(object.incidents).forEach(data => add('incident', data));
+        break;
+      // The metric catalog and a prepared link: no workspace record to verify or cite.
+      case 'list_report_metrics':
+      case 'prepare_dashboard_change':
+        // Keep the trim marker: a cut catalog must not read as "these are all the metrics".
+        return { ...(truncated ? { truncated: true } : {}), data: result };
       // Knowledge memory (F4): each passage is cited as the record it came from.
       case 'search_knowledge':
         rows(object.items).forEach(data => {

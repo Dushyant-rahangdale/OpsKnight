@@ -132,7 +132,7 @@ export function buildAnalyticsTools(
     {
       name: 'list_report_metrics',
       description:
-        'List the Analytics metrics this person can read (id, label, unit, family, definition). Call it to find the right metric id before query_report_metrics. Optional family filter: incidents, responders, noise, reliability, business, change, ai, automation, comms, platform.',
+        'List the Analytics metrics this person can read (id, label, unit, family, definition). Call it to find the right metric id before query_report_metrics. Optional family filter: incidents, responders, noise, reliability, business, change, ai, automation, comms, platform. The full list can be cut short (the result then says truncated): pass a family to see all of its metrics.',
       kind: 'READ',
       inputSchema: {
         type: 'object',

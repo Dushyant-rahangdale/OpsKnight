@@ -67,18 +67,22 @@ export async function loadWorkspaceContext(actor: AuthorizationActor, teamFilter
   };
 }
 
+/**
+ * Query keys that drive the page, not the numbers: edit mode, TV mode and playlist, and the links Squire
+ * prepares (`add` widgets, open the `schedule` dialog). They never count as filters.
+ */
+const UI_FLAGS: readonly string[] = ['edit', 'present', 'rotate', 'add', 'schedule'];
+
 /** With no filters in the URL, open the dashboard's saved filters (so the filter bar shows them). */
 export function redirectToSavedFilters(
   path: string,
   raw: Record<string, string | string[] | undefined>,
   saved: string
 ) {
-  const keys = Object.keys(raw).filter(
-    key => key !== 'edit' && key !== 'present' && key !== 'rotate'
-  );
+  const keys = Object.keys(raw).filter(key => !UI_FLAGS.includes(key));
   if (keys.length === 0 && saved) {
     const extra = new URLSearchParams();
-    for (const key of ['edit', 'present', 'rotate']) {
+    for (const key of UI_FLAGS) {
       // eslint-disable-next-line security/detect-object-injection -- fixed keys
       const value = raw[key];
       if (typeof value === 'string') extra.set(key, value);
@@ -92,7 +96,7 @@ export function redirectToSavedFilters(
 export function filterQuery(raw: Record<string, string | string[] | undefined>): string {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(raw)) {
-    if (key === 'edit' || key === 'present' || key === 'rotate') continue;
+    if (UI_FLAGS.includes(key)) continue;
     for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value])
       query.append(key, item);
   }
