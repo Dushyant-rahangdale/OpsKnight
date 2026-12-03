@@ -219,8 +219,13 @@ describe('right-side signals', () => {
     });
     expect(splitSignals(signals, 1).inline.map(signal => signal.key)).toEqual(['unassigned']);
     expect(
-      buildSignals({ ...EMPTY_HEALTH, slaAtRisk: 500, slaAtRiskCapped: true }, 'UTC')[0].label
+      buildSignals({ ...EMPTY_HEALTH, slaAtRisk: 500, activeScanCapped: true }, 'UTC')[0].label
     ).toBe('500+ SLA at risk');
+    const capped = buildSignals(
+      { ...EMPTY_HEALTH, unassignedCritical: 3, activeScanCapped: true },
+      'UTC'
+    );
+    expect(capped[0].label).toBe('3+ high-urgency unassigned');
   });
 
   it('words and links the coverage gap, ranked right after SLA', () => {

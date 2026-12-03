@@ -28,8 +28,8 @@ export type StatusPageSeverity = 'DEGRADED' | 'PARTIAL_OUTAGE' | 'MAJOR_OUTAGE';
 export type WorkspaceHealth = {
   awaitingAck: number;
   slaAtRisk: number;
-  /** The SLA scan hit its row cap, so `slaAtRisk` is a lower bound. */
-  slaAtRiskCapped?: boolean;
+  /** The active-incident scan hit its row cap, so `slaAtRisk` and `unassignedCritical` are lower bounds. */
+  activeScanCapped?: boolean;
   maintenance: ActiveMaintenance | null;
   coverageGap: { count: number; scheduleId: string; scheduleName: string } | null;
   warRooms: { count: number; incidentId: string; title: string; since: string } | null;
@@ -52,7 +52,7 @@ export type WorkspaceHealth = {
 export const EMPTY_HEALTH: WorkspaceHealth = {
   awaitingAck: 0,
   slaAtRisk: 0,
-  slaAtRiskCapped: false,
+  activeScanCapped: false,
   maintenance: null,
   coverageGap: null,
   warRooms: null,
@@ -107,7 +107,7 @@ export function buildSignals(health: WorkspaceHealth, timeZone: string): Signal[
   if (unassigned > 0)
     out.push({
       key: 'unassigned',
-      label: `${unassigned} high-urgency unassigned`,
+      label: `${unassigned}${health.activeScanCapped ? '+' : ''} high-urgency unassigned`,
       detail: `${plural(unassigned, 'high-urgency incident is', 'high-urgency incidents are')} open with no one assigned`,
       href: UNASSIGNED_CRITICAL_HREF,
       tone: 'critical',
@@ -127,7 +127,7 @@ export function buildSignals(health: WorkspaceHealth, timeZone: string): Signal[
   if (health.slaAtRisk > 0)
     out.push({
       key: 'sla',
-      label: slaAtRiskLabel(health.slaAtRisk, health.slaAtRiskCapped),
+      label: slaAtRiskLabel(health.slaAtRisk, health.activeScanCapped),
       detail: slaAtRiskDetail(health.slaAtRisk),
       href: SLA_AT_RISK_HREF,
       tone: 'critical',
