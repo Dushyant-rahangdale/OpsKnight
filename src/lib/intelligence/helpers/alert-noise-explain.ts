@@ -56,6 +56,8 @@ export async function explainAlertNoise(
 
   const since = new Date(now.getTime() - KPI_DAYS * DAY_MS);
   const lines: string[] = [];
+  // Dedup keys can be derived from free alert text (which can name people), so the model gets counts only.
+  const facts: string[] = [];
   for (const target of targets) {
     const [kpis, repeats] = await Promise.all([
       getNoiseControlKpis({ days: KPI_DAYS, serviceId: target.serviceId, now }),
@@ -80,6 +82,12 @@ export async function explainAlertNoise(
       `last ${KPI_DAYS} days: ${kpis.alerts} alerts became ${kpis.incidents} incidents; noise controls held back ${kpis.pagesAvoided} page(s)${kpis.shadowWouldAvoid ? `, and rules in shadow mode would hold back ${kpis.shadowWouldAvoid} more` : ''}`
     );
     const repeating = repeats.filter(row => row._count._all > 1);
+    const counted = [...parts];
+    if (repeating.length)
+      counted.push(
+        `its most repeated alert keys arrived ${repeating.map(row => `${row._count._all}×`).join(', ')}`
+      );
+    facts.push(`${target.serviceName}: ${counted.join('; ')}.`);
     if (repeating.length)
       parts.push(
         `most repeated alerts: ${repeating.map(row => `${String(row.dedupKey).slice(0, 80)} (${row._count._all}×)`).join(', ')}`
@@ -92,7 +100,7 @@ export async function explainAlertNoise(
     capability: 'DIAGNOSE',
     prompt: ALERT_NOISE_PROMPT,
     instruction: INSTRUCTION,
-    facts: lines.join('\n'),
+    facts: facts.join('\n'),
     // Which services are ranked depends on the viewer.
     scope: `user:${actor.id}`,
   });

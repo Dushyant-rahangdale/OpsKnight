@@ -49,7 +49,7 @@ export async function draftAnnouncement(
   if (!page) return null;
   const services = input.serviceIds.length
     ? await prisma.service.findMany({
-        where: { id: { in: input.serviceIds.slice(0, 20) } },
+        where: { id: { in: input.serviceIds } },
         select: { name: true },
       })
     : [];

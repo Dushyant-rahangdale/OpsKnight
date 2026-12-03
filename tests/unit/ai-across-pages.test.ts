@@ -34,10 +34,11 @@ vi.mock('@/lib/intelligence/helpers/on-demand', () => ({
   phraseOnDemand: (...args: unknown[]) => phraseOnDemand(...args),
   onDemandModelAvailable: async () => aiOn,
 }));
+let rotationSize = 2;
 vi.mock('@/lib/oncall-load/store', () => ({
   loadScheduleLoad: async () => ({
     windowDays: 28,
-    rotationSize: 2,
+    rotationSize,
     rotation: { fairnessIndex: 0.6 },
     people: [
       { name: 'Alice Example', pages: 9, nightPages: 4, weekendPages: 1, vsRotationMean: 1.8 },
@@ -110,6 +111,7 @@ beforeEach(() => {
   helpersOn = true;
   aiOn = true;
   readablePeople = new Set(['alice']);
+  rotationSize = 2;
   phraseOnDemand.mockReset().mockResolvedValue('Phrased.');
   for (const model of Object.values(db))
     if (typeof model === 'object')
@@ -126,6 +128,16 @@ describe('Explain this rotation', () => {
     expect(factsOf()).not.toMatch(/Alice|Bob/);
     expect(factsOf()).toContain('Busiest person: 90% of pages');
     expect(phraseOnDemand.mock.calls[0][1]).toMatchObject({ scope: 'user:u1' });
+  });
+
+  it('names nobody as busiest when some members are hidden from the viewer', async () => {
+    db.onCallSchedule.findFirst.mockResolvedValue({ id: 'sc1', name: 'Primary' });
+    rotationSize = 3;
+    const result = await explainSchedule(actor, 'sc1');
+    expect(result?.detail).toContain('the 2 of 3 members you can see');
+    expect(result?.detail).toContain('across all their schedules');
+    expect(result?.detail).not.toContain('took the most');
+    expect(factsOf()).not.toContain('Busiest person');
   });
 
   it('says nothing for an unreadable schedule or while helpers are off', async () => {
@@ -271,6 +283,9 @@ describe('Why is this source noisy?', () => {
       'Checkout: last 30 days: 20 incidents, 70% closed within 5 minutes'
     );
     expect(result?.detail).toContain('disk-full (12×)');
+    // Keys can come from free alert text: the person sees them, the model gets counts only.
+    expect(factsOf()).not.toContain('disk-full');
+    expect(factsOf()).toContain('12×');
     // Scored on its own, not looked up in the truncated top rows.
     expect(leaderboard.mock.calls[0][3]).toBe('s1');
   });

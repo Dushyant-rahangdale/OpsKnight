@@ -56,8 +56,8 @@ export async function phraseOnDemand(
         },
         messages: [
           { role: 'system', content: input.instruction, dataClass },
-          // Facts can quote incident titles: strip emails, phones and IPs before they leave.
-          { role: 'user', content: redactPersonalData(input.facts), dataClass },
+          // Facts can quote incident titles or typed notes: strip secrets, emails, phones and IPs before they leave.
+          { role: 'user', content: redactPersonalData(redactSecrets(input.facts)), dataClass },
         ],
         maxOutputTokens: outputTokensFor(input.feature),
       },
