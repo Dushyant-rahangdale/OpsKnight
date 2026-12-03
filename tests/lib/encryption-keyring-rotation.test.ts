@@ -36,17 +36,18 @@ function setKeys(env: { ENCRYPTION_KEY?: string; ENCRYPTION_KEYS?: string }) {
 }
 
 describe('encryption keyring rotation across 1.x -> 2.0', () => {
-  const saved: Partial<Record<(typeof ENV_KEYS)[number], string | undefined>> = {};
+  const saved = new Map<string, string | undefined>();
 
   beforeEach(() => {
-    for (const key of ENV_KEYS) saved[key] = process.env[key];
+    for (const key of ENV_KEYS) saved.set(key, Reflect.get(process.env, key));
     (process.env as Record<string, string>).NODE_ENV = 'production';
   });
 
   afterEach(() => {
     for (const key of ENV_KEYS) {
-      if (saved[key] === undefined) delete process.env[key];
-      else (process.env as Record<string, string>)[key] = saved[key]!;
+      const value = saved.get(key);
+      if (value === undefined) Reflect.deleteProperty(process.env, key);
+      else Reflect.set(process.env, key, value);
     }
   });
 
@@ -96,6 +97,19 @@ describe('encryption keyring rotation across 1.x -> 2.0', () => {
 
     setKeys({ ENCRYPTION_KEYS: `k1:${composeDefault}` });
     expect(getEncryptionKeyringEntries()).toEqual([]);
+  });
+
+  it('warns about a weak historical key once, not on every encrypt and decrypt', async () => {
+    const { logger } = await import('@/lib/logger');
+    const composeDefault = '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08';
+    (process.env as Record<string, string>).NODE_ENV = 'production';
+    setKeys({ ENCRYPTION_KEYS: `k2:${NEW_KEY}`, ENCRYPTION_KEY: composeDefault });
+    vi.mocked(logger.warn).mockClear();
+    for (let i = 0; i < 3; i += 1) getEncryptionKeyringEntries();
+    const weak = vi
+      .mocked(logger.warn)
+      .mock.calls.filter(([message]) => String(message).includes('known weak key'));
+    expect(weak).toHaveLength(1);
   });
 
   it('fails closed when the historical key is no longer configured', async () => {

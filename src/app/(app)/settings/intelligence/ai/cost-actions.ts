@@ -34,11 +34,10 @@ function failure(error: unknown, fallback: string): CostActionState {
         message: 'This budget changed since you opened the page. Refresh and try again.',
         ok: false,
       };
+    // Field messages are written for people; the internal field key ("limit:") is not.
     const detail = error.fields?.[0];
     return {
-      message: detail
-        ? `${error.userMessage} (${detail.field}: ${detail.message})`
-        : error.userMessage,
+      message: detail ? `${detail.message.replace(/\.$/, '')}.` : error.userMessage,
       ok: false,
     };
   }

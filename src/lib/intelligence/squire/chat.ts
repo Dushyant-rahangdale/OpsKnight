@@ -686,7 +686,7 @@ async function* squireTurn(
                 limit === 'rate'
                   ? 'You have reached the per-minute AI limit. Showing a basic answer; try again in a minute.'
                   : limit === 'budget'
-                    ? "Today's AI budget is used up. Showing a basic answer."
+                    ? "Today's AI budget is used up (your share or the workspace's). Showing a basic answer."
                     : 'AI is unavailable right now. Showing a basic answer.',
             };
             yield* basicAnswer(
@@ -819,7 +819,11 @@ async function* squireTurn(
       settings.enabled
         ? dataClass === 'SENSITIVE'
           ? 'No AI provider is allowed to receive Sensitive data, which this conversation holds'
-          : 'No enabled AI provider is allowed to receive Internal data'
+          : `No enabled AI provider is allowed to receive ${dataClass === 'PERSONAL' ? 'Personal' : 'Internal'} data${
+              settings.allowedDataRegions.length
+                ? ` in the allowed data regions (${settings.allowedDataRegions.join(', ')})`
+                : ''
+            }`
         : undefined,
       scope
     );

@@ -656,6 +656,17 @@ describe('investigation trigger', () => {
     expect(diagnosticCue('figure out why checkout broke')).toBe('yes');
   });
 
+  it('answers questions about the past from history instead of investigating', () => {
+    expect(
+      diagnosticCue('Have we seen errors on FIX Taker Quote before, and how were they fixed?')
+    ).toBe('no');
+    expect(diagnosticCue('Have we seen this before?')).toBe('no');
+    expect(diagnosticCue('how was it fixed last time?')).toBe('no');
+    expect(diagnosticCue('any similar incidents with 5xx errors?')).toBe('no');
+    // Explicit wording still investigates.
+    expect(diagnosticCue('investigate why this happened before')).toBe('yes');
+  });
+
   it('never investigates "why" questions about ownership or routing', () => {
     expect(diagnosticCue('why was I paged?')).toBe('no');
     expect(diagnosticCue('Why is this assigned to me?')).toBe('no');

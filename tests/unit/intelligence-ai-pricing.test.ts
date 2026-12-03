@@ -135,6 +135,7 @@ describe('cost computation', () => {
     expect(formatUsd(1_234)).toBe('$0.0012');
     expect(formatUsd(0)).toBe('$0.00');
     expect(formatUsd(null)).toBe('$0.00');
+    expect(formatUsd(20)).toBe('<$0.0001');
     expect(formatUsd(BigInt(5_000_000))).toBe('$5.00');
     expect(usdToMicros(2.5)).toBe(2_500_000);
   });

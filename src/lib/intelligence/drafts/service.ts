@@ -93,7 +93,15 @@ async function buildIncidentBrief(
 }
 
 type DraftResult<T> =
-  | { ok: true; value: T; promptVersion: number; model: string; degraded?: boolean }
+  | {
+      ok: true;
+      value: T;
+      promptVersion: number;
+      model: string;
+      degraded?: boolean;
+      /** Served from the result cache: nothing it reads changed, so no model was called. */
+      reused?: boolean;
+    }
   | { ok: false; reason: DraftFailure };
 
 async function generate<T>(
@@ -142,6 +150,7 @@ async function generate<T>(
       promptVersion: prompt.meta.version,
       model: result.served.model,
       ...(result.degraded ? { degraded: true } : {}),
+      ...('cached' in result && result.cached ? { reused: true } : {}),
     };
   } catch (error) {
     if (error instanceof AiGatewayError) {

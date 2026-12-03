@@ -212,11 +212,17 @@ export default async function GroupingQualitySection({
               title="Reviewed decisions"
               description={
                 measurement?.completedAt
-                  ? `Last ${measurement.kind.toLowerCase()} evaluation: ${measurement.completedAt.toISOString()}`
+                  ? `Last ${measurement.kind.toLowerCase()} evaluation: ${measurement.completedAt.toLocaleString('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' })} UTC`
                   : 'No completed measurement yet.'
               }
             >
-              {metrics ? (
+              {metrics && metrics.sampleCount === 0 ? (
+                // With no reviewed pair every rate is undefined, not 0%.
+                <p className="py-3 text-sm text-muted-foreground">
+                  No reviewed pairs yet, so there is nothing to measure. Precision and recall appear
+                  once responders review grouping outcomes.
+                </p>
+              ) : metrics ? (
                 <div className="space-y-4 py-3">
                   <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     {[
@@ -286,8 +292,9 @@ export default async function GroupingQualitySection({
         {feedback && feedback.total > 0 ? (
           <div className="space-y-3 text-sm">
             <p>
-              <strong>{feedback.total}</strong> ratings: {feedback.up} helpful, {feedback.down} not
-              helpful ({percent(feedback.up / feedback.total)} positive).
+              <strong>{feedback.total}</strong> {feedback.total === 1 ? 'rating' : 'ratings'}:{' '}
+              {feedback.up} helpful, {feedback.down} not helpful (
+              {percent(feedback.up / feedback.total)} positive).
             </p>
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
@@ -295,7 +302,8 @@ export default async function GroupingQualitySection({
                 <ul className="mt-1 space-y-1">
                   {feedback.byMode.map(row => (
                     <li key={row.mode}>
-                      {row.mode}: {row.up} / {row.down}
+                      {row.mode === 'ai' ? 'AI' : row.mode === 'basic' ? 'Basic' : row.mode}:{' '}
+                      {row.up} helpful, {row.down} not helpful
                     </li>
                   ))}
                 </ul>
@@ -305,9 +313,11 @@ export default async function GroupingQualitySection({
                 <ul className="mt-1 space-y-1">
                   {feedback.byIntent.map(row => (
                     <li key={row.intent}>
-                      {row.intent.toLowerCase().replace(/_/g, ' ')}: {row.up} / {row.down}
+                      {row.intent.toLowerCase().replace(/_/g, ' ')}: {row.up} helpful, {row.down}{' '}
+                      not helpful
                     </li>
                   ))}
+                  {feedback.byIntent.length === 0 && <li>Not recorded for these ratings.</li>}
                 </ul>
               </div>
               <div>

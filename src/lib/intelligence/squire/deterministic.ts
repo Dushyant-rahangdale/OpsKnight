@@ -6,6 +6,7 @@ import { businessServiceReadWhere } from '@/lib/business-services/commands';
 import { LIFECYCLE_EVENT_WHERE } from '@/lib/incidents/event-filters';
 import { readIncidentAnalysisState } from '../analysis/view';
 import { redactSecrets } from '../ai/redact';
+import { readableDescription } from '@/lib/payload-reader';
 import { getAiSettings } from '../ai/settings';
 import {
   incidentReadWhere,
@@ -294,7 +295,10 @@ async function describeIncident(
       : 'Unassigned.';
   return [
     head,
-    detail?.description ? `What fired: ${short(detail.description)}` : null,
+    // A stored alert payload reads as its message, never as a raw JSON dump.
+    readableDescription(detail?.description)
+      ? `What fired: ${short(readableDescription(detail?.description) ?? '')}`
+      : null,
     `Opened ${when(incident.createdAt)}, ${ago(Date.now() - incident.createdAt.getTime())}.${detail?._count.alerts ? ` ${detail._count.alerts} alert${detail._count.alerts === 1 ? '' : 's'} grouped into it.` : ''}`,
     `${state} ${owner}`,
     `/incidents/${incident.id}`,

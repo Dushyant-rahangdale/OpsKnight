@@ -127,6 +127,8 @@ export type IncidentSummaryState =
       model: string;
       promptVersion: number;
       degraded?: boolean;
+      /** Nothing changed since the last summary, so it was reused without a model call. */
+      reused?: boolean;
     }
   | { status: 'error'; message: string; /** A second try can fix it. */ retryable?: boolean };
 
@@ -142,6 +144,7 @@ export async function summarizeIncidentAction(incidentId: string): Promise<Incid
           model: result.model,
           promptVersion: result.promptVersion,
           ...(result.degraded ? { degraded: true } : {}),
+          ...(result.reused ? { reused: true } : {}),
         }
       : {
           status: 'error',
