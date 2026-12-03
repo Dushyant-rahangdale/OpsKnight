@@ -204,6 +204,8 @@ export function alertContext(alert: { labels?: unknown; payload?: unknown } | nu
     annotations.description,
     annotations.message
   );
+  // The firing instance's own text (error message, symbol, session…), when the condition is the rule's generic text.
+  const instance = first(annotations.description, annotations.message);
   const value = first(
     details.value,
     details.valueString,
@@ -253,6 +255,7 @@ export function alertContext(alert: { labels?: unknown; payload?: unknown } | nu
     first(payload.summary, details.title, details.ruleName, monitor.name) &&
       `Alert: ${first(payload.summary, details.title, details.ruleName, monitor.name)}`,
     condition && `Condition: ${condition}`,
+    instance && instance !== condition && `Details: ${instance}`,
     !condition && query && `Query: ${query.text.slice(0, MAX_LINE)}`,
     value && `Value when it fired: ${value}`,
     startsAt && `Started: ${startsAt.toISOString()}`,

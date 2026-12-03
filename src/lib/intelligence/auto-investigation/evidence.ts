@@ -1212,6 +1212,17 @@ function changesSection(request: EvidenceRequest, changes: WindowChange[]): Evid
   };
 }
 
+/** A coarse, signed size class of a percentage move, so jitter between two looks does not change the digest. */
+const moveClass = (value: number | null | undefined) =>
+  value === null || value === undefined
+    ? null
+    : Math.sign(value) * Math.floor(Math.log2(1 + Math.abs(value) / 25));
+
+/**
+ * What a pack says, for reusing a conclusion across incidents of the same alert: which reads answered, how far
+ * each metric moved (against last week and since onset), and the shape of every text finding with ids and
+ * numbers masked (pod restarts OOMKilled vs ImagePullBackOff, a new log template, a new deploy).
+ */
 export function evidenceDigest(sections: readonly EvidenceSection[]): string {
   return createHash('sha256')
     .update(
@@ -1219,7 +1230,12 @@ export function evidenceDigest(sections: readonly EvidenceSection[]): string {
         sections.map(section => [
           section.recipeId,
           section.status,
-          section.metric?.deltaPct ?? null,
+          moveClass(section.metric?.deltaPct),
+          moveClass(section.metric?.onsetDeltaPct),
+          // The alert's own text is not compared: reuse already requires the same alert fingerprint.
+          section.status === 'ok' && !section.metric && section.recipeId !== 'alert'
+            ? section.summary.replace(/[A-Za-z0-9]*\d[A-Za-z0-9]*/g, '#')
+            : null,
         ])
       )
     )
@@ -1621,18 +1637,65 @@ export function rankSections(sections: EvidenceSection[]): EvidenceSection[] {
 /** Log or tool text cannot open a section of its own: line-leading heading marks are dropped. */
 const unheaded = (text: string) => text.replace(/^[ \t]*#+/gm, '');
 
-export function evidenceBrief(pack: EvidencePack): string {
-  const lines = pack.sections.map(
-    section =>
-      `## ${section.label} [${section.status}]${section.reason ? ` (${section.reason})` : ''}\n${unheaded(section.summary)}`
+/**
+ * Empty, skipped and failed reads, one line each, except that a connection with nothing at all for this service
+ * collapses to one line: when it was only inferred (no binding), it most likely does not monitor the service,
+ * and listing each of its reads makes "fix this tool" look like the next step.
+ */
+export function gapLines(sections: readonly EvidenceSection[]): string[] {
+  const answered = new Set(
+    sections.flatMap(section =>
+      section.status === 'ok' && section.connection ? [section.connection.id] : []
+    )
   );
-  const gaps = pack.missing.map(gap => `- ${gap.reason}: ${gap.detail}`);
+  const lines: string[] = [];
+  const silent = new Map<string, { name: string; inferred: boolean; reads: number }>();
+  for (const section of sections) {
+    if (section.status === 'ok') continue;
+    if (section.connection && !answered.has(section.connection.id)) {
+      const entry = silent.get(section.connection.id) ?? {
+        name: section.connection.name,
+        inferred: section.binding === 'INFERRED',
+        reads: 0,
+      };
+      entry.reads += 1;
+      silent.set(section.connection.id, entry);
+      continue;
+    }
+    lines.push(
+      `${section.label}: ${section.status}${section.reason ? ` (${section.reason})` : ''}. ${clip(section.summary, 160)}`
+    );
+  }
+  for (const entry of silent.values())
+    lines.push(
+      `${entry.name}: nothing for this service in ${entry.reads} read${entry.reads === 1 ? '' : 's'}${
+        entry.inferred
+          ? '; it is not bound to this service, so it most likely does not monitor it.'
+          : '; it is bound to this service, so the data is missing there.'
+      }`
+    );
+  return lines;
+}
+
+/** Gaps with no section of their own: a connection skipped before any read (rate limited, disabled, not allowed). */
+export const connectionGaps = (pack: EvidencePack): string[] =>
+  pack.missing
+    .filter(gap => gap.reason !== 'ERROR' && gap.reason !== 'UNRESOLVED')
+    .map(gap => `${gap.reason}: ${gap.detail}`);
+
+export function evidenceBrief(pack: EvidencePack): string {
+  const lines = pack.sections
+    .filter(section => section.status === 'ok')
+    .map(section => `## ${section.label}\n${unheaded(section.summary)}`);
+  const gaps = [...gapLines(pack.sections), ...connectionGaps(pack)].map(
+    line => `- ${unheaded(line)}`
+  );
   return [
     `Window ${pack.window.start} → ${pack.window.end}${pack.baselineWindow ? ', baseline one week earlier' : ''}.`,
     ...(pack.openedAt ? [`Incident opened ${pack.openedAt}.`] : []),
     `Resolved service: ${pack.resolution.service ?? 'unknown'}; environment: ${pack.resolution.env ?? 'unknown'}.`,
     ...lines,
-    ...(gaps.length ? ['## Missing data', ...gaps] : []),
+    ...(gaps.length ? ['## Empty or failed reads', ...gaps] : []),
   ].join('\n\n');
 }
 

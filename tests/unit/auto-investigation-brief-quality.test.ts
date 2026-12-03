@@ -9,6 +9,8 @@ import {
 } from '@/lib/intelligence/auto-investigation/alert-context';
 import {
   alertQueryRecipe,
+  evidenceDigest,
+  gapLines,
   kpiSection,
   kubernetesText,
   runSection,
@@ -49,6 +51,23 @@ describe('what fired', () => {
       'Started: 2026-12-02T14:49:00.000Z',
       'Owner team label: application-services',
     ]);
+  });
+
+  it('shows the firing instance details next to a generic condition', () => {
+    const fired = alertContext({
+      payload: {
+        summary: 'Service ERRORs',
+        custom_details: {
+          annotations: {
+            condition: 'Services logged between 1 and 9 ERROR lines in the last 5m.',
+            description: 'taker-quote on session S1 for XAU/USD: Received an invalid snapshot',
+          },
+        },
+      },
+    });
+    expect(fired.lines).toContain(
+      'Details: taker-quote on session S1 for XAU/USD: Received an invalid snapshot'
+    );
   });
 
   it('reads the PromQL rule and namespace from an Alertmanager alert', () => {
@@ -311,5 +330,80 @@ describe('CloudWatch alarms', () => {
       })
     ).toBeNull();
     expect(metricFromCondition('Threshold Crossed: 1 datapoint was greater')).toBeNull();
+  });
+});
+
+describe('gaps', () => {
+  it('collapses a tool with nothing for the service into one line, keeps gaps on tools that answered', () => {
+    const conn = (id: string, name: string) => ({ id, name, kind: 'X' });
+    const section = (
+      label: string,
+      status: 'ok' | 'empty' | 'error',
+      connection: ReturnType<typeof conn> | null,
+      binding: 'INFERRED' | 'MANUAL' = 'INFERRED'
+    ) => ({
+      recipeId: 'r',
+      signal: 'golden' as const,
+      label,
+      connection,
+      binding,
+      status,
+      summary: status === 'ok' ? 'numbers' : 'No data in the window.',
+    });
+    const prom = conn('p', 'Prometheus');
+    const scout = conn('s', 'Scout');
+    const dd = conn('d', 'Datadog');
+    const lines = gapLines([
+      section('Error ratio (Prometheus)', 'ok', prom),
+      section('Targets up (Prometheus)', 'empty', prom),
+      section('KPIs (Scout)', 'empty', scout),
+      section('Dependencies (Scout)', 'error', scout),
+      section('Requests (Datadog)', 'empty', dd, 'MANUAL'),
+      section('Changes', 'empty', null),
+    ]);
+    expect(lines).toEqual([
+      'Targets up (Prometheus): empty. No data in the window.',
+      'Changes: empty. No data in the window.',
+      'Scout: nothing for this service in 2 reads; it is not bound to this service, so it most likely does not monitor it.',
+      'Datadog: nothing for this service in 1 read; it is bound to this service, so the data is missing there.',
+    ]);
+  });
+});
+
+describe('conclusion reuse', () => {
+  const pack = (k8s: string, onset: number) => [
+    {
+      recipeId: 'error-ratio',
+      signal: 'golden' as const,
+      label: 'Server error ratio',
+      connection: null,
+      binding: 'INFERRED' as const,
+      status: 'ok' as const,
+      summary: 'mean 0.1',
+      metric: { mean: 0.1, last: 0.2, max: 0.3, onsetDeltaPct: onset },
+    },
+    {
+      recipeId: 'workloads',
+      signal: 'changes' as const,
+      label: 'Workload rollouts',
+      connection: null,
+      binding: 'INFERRED' as const,
+      status: 'ok' as const,
+      summary: k8s,
+    },
+  ];
+  it('matches the same failure with new pod ids and jitter, never a different failure', () => {
+    const oom = evidenceDigest(
+      pack('worker-85bf944d58-r6rrl 5 restarts, last exit OOMKilled', 874)
+    );
+    expect(
+      evidenceDigest(pack('worker-7c9d1a2b33-x1yz9 6 restarts, last exit OOMKilled', 812))
+    ).toBe(oom);
+    expect(
+      evidenceDigest(pack('checkout-d54d78984-zljmn 0 restarts, ImagePullBackOff', 874))
+    ).not.toBe(oom);
+    expect(
+      evidenceDigest(pack('worker-85bf944d58-r6rrl 5 restarts, last exit OOMKilled', 40))
+    ).not.toBe(oom);
   });
 });

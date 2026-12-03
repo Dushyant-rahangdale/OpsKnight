@@ -41,6 +41,8 @@ const inputRefsSchema = z
     incidents: z.array(z.string().max(64)).max(20),
     changes: z.array(z.string().max(64)).max(20),
     runbooks: z.array(z.string().max(64)).max(20),
+    /** Observability connections whose evidence the model saw (absent in notes written before evidence). */
+    connections: z.array(z.string().max(64)).max(40).optional(),
   })
   .strict();
 
@@ -300,17 +302,19 @@ export function filterProactiveRefs(
 }
 
 export function aiInputsVisible(
-  inputs: { incidents: string[]; changes: string[]; runbooks: string[] },
+  inputs: { incidents: string[]; changes: string[]; runbooks: string[]; connections?: string[] },
   visible: {
     incidents: ReadonlySet<string>;
     changes: ReadonlySet<string>;
     runbooks: ReadonlySet<string>;
+    connections?: ReadonlySet<string>;
   }
 ): boolean {
   return (
     inputs.incidents.every(id => visible.incidents.has(id)) &&
     inputs.changes.every(id => visible.changes.has(id)) &&
-    inputs.runbooks.every(id => visible.runbooks.has(id))
+    inputs.runbooks.every(id => visible.runbooks.has(id)) &&
+    (inputs.connections ?? []).every(id => visible.connections?.has(id) ?? false)
   );
 }
 

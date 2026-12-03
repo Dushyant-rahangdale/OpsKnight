@@ -516,6 +516,114 @@ describe('proactive Squire with a model', () => {
     expect(restricted?.briefing?.refs.similar).toEqual([]);
   });
 
+  it("briefs from Squire's evidence, never from a team-restricted connection, and waits while it reads", async () => {
+    const { service, teamA, teamB, admin, member } = await setup({ ai: true });
+    await updateSquireServicePolicy(
+      service.id,
+      {
+        briefingEnabled: true,
+        nudgeAfterMinutes: null,
+        postmortemDraftEnabled: false,
+        expectedRevision: 0,
+      },
+      admin.id
+    );
+    const open = await db.observabilityConnection.create({
+      data: {
+        name: 'Scout',
+        kind: 'BASE14_SCOUT',
+        baseUrl: 'https://api.base14.io',
+        enabled: true,
+      },
+    });
+    const restricted = await db.observabilityConnection.create({
+      data: {
+        name: 'Private DD',
+        kind: 'DATADOG',
+        baseUrl: 'https://api.datadoghq.com',
+        enabled: true,
+        allowedTeamIds: [teamB.id],
+      },
+    });
+    const fresh = await analysedIncident(service.id, teamA.id, 2 * MIN);
+    const decision = await db.autoInvestigationDecision.create({
+      data: {
+        incidentId: fresh.incident.id,
+        trigger: 'CREATED',
+        mode: 'ON',
+        depth: 'SUMMARY',
+        urgency: 'HIGH',
+        facts: {},
+        outcome: 'RUNNING',
+      },
+    });
+    expect(await runProactiveJob(`BRIEFING:${fresh.incident.id}`, 10, budget)).toBe('waiting');
+
+    const section = (
+      label: string,
+      connection: { id: string; name: string; kind: string } | null,
+      summary: string
+    ) => ({
+      recipeId: 'x',
+      signal: 'golden',
+      label,
+      connection,
+      binding: 'INFERRED',
+      status: 'ok',
+      summary,
+    });
+    const window = { start: past(30 * MIN).toISOString(), end: new Date().toISOString() };
+    await db.squireProactiveNote.create({
+      data: {
+        incidentId: fresh.incident.id,
+        kind: 'EVIDENCE',
+        mode: 'BASIC',
+        generation: 1,
+        content: {
+          v: 1,
+          generatedAt: window.end,
+          window,
+          baselineWindow: null,
+          resolution: { service: 'checkout', env: 'prod', entity: null, source: 'BASE14' },
+          sections: [
+            section('What fired', null, 'Condition: checkout.errors over * was > 50'),
+            section(
+              'Service KPIs (Scout)',
+              { id: open.id, name: 'Scout', kind: 'BASE14_SCOUT' },
+              'error rate 12.4% (week ago 0.3%)'
+            ),
+            section(
+              'Requests (Private DD)',
+              { id: restricted.id, name: 'Private DD', kind: 'DATADOG' },
+              'secret team numbers'
+            ),
+          ],
+          missing: [],
+          digest: 'd',
+        },
+      },
+    });
+    await db.autoInvestigationDecision.update({
+      where: { id: decision.id },
+      data: { outcome: 'DONE' },
+    });
+    model.script.push({ content: JSON.stringify(SUMMARY) });
+    expect(await runProactiveJob(`BRIEFING:${fresh.incident.id}`, 11, budget)).toBe('written');
+    const sent = JSON.stringify(model.requests.at(-1)!.body);
+    expect(sent).toContain('checkout.errors over * was > 50');
+    expect(sent).toContain('error rate 12.4% (week ago 0.3%)');
+    expect(sent).not.toContain('secret team numbers');
+
+    // The AI text quoted that connection's numbers: once it is disabled, viewers get the basic briefing.
+    expect(
+      (await getProactiveNotesForActor(fresh.incident.id, await actorOf(member.id)))?.briefing?.mode
+    ).toBe('AI');
+    await db.observabilityConnection.update({ where: { id: open.id }, data: { enabled: false } });
+    expect(
+      (await getProactiveNotesForActor(fresh.incident.id, await actorOf(member.id)))?.briefing
+    ).toMatchObject({ mode: 'BASIC', ai: null });
+  });
+
   it('gives a chat turn the shared incident summary instead of rebuilding the timeline', async () => {
     const { service, teamA, admin, member } = await setup({ ai: true });
     await updateSquireServicePolicy(
