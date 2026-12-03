@@ -15,6 +15,7 @@ import {
   type ProactiveRefs,
 } from './proactive-content';
 import { getAutoInvestigationForActor } from '../auto-investigation/view';
+import { connectionReadWhere } from '../connectors/service';
 import type { InvestigationDigest } from './proactive-digest';
 import {
   verificationContentSchema,
@@ -164,10 +165,11 @@ export async function getProactiveNotesForActor(
     incidents: new Set<string>(),
     changes: new Set<string>(),
     runbooks: new Set<string>(),
+    connections: new Set<string>(),
   };
   const collect = (
     refs: ProactiveRefs,
-    inputs?: { incidents: string[]; changes: string[]; runbooks: string[] }
+    inputs?: { incidents: string[]; changes: string[]; runbooks: string[]; connections?: string[] }
   ) => {
     refs.similar.forEach(item => wanted.incidents.add(item.id));
     refs.changes.forEach(item => wanted.changes.add(item.id));
@@ -175,6 +177,7 @@ export async function getProactiveNotesForActor(
     inputs?.incidents.forEach(id => wanted.incidents.add(id));
     inputs?.changes.forEach(id => wanted.changes.add(id));
     inputs?.runbooks.forEach(id => wanted.runbooks.add(id));
+    inputs?.connections?.forEach(id => wanted.connections.add(id));
   };
   if (briefing?.success) collect(briefing.data.refs, briefing.data.ai?.inputRefs);
   if (draft?.success) collect(draft.data.refs, draft.data.ai?.inputRefs);
@@ -187,7 +190,9 @@ export async function getProactiveNotesForActor(
   } catch {
     services = null;
   }
-  const [incidents, changes, runbooks] = await Promise.all([
+  // A connection that was disabled, deleted or restricted since the note was written withholds the AI text.
+  const connectionScope = wanted.connections.size ? connectionReadWhere(actor) : null;
+  const [incidents, changes, runbooks, connections] = await Promise.all([
     wanted.incidents.size
       ? ids(() =>
           prisma.incident.findMany({
@@ -222,8 +227,16 @@ export async function getProactiveNotesForActor(
           })
         )
       : new Set<string>(),
+    connectionScope
+      ? ids(() =>
+          prisma.observabilityConnection.findMany({
+            where: { AND: [{ id: { in: [...wanted.connections] } }, connectionScope] },
+            select: { id: true },
+          })
+        )
+      : new Set<string>(),
   ]);
-  const visible = { incidents, changes, runbooks };
+  const visible = { incidents, changes, runbooks, connections };
   const open = incident.status === 'OPEN' || incident.status === 'ACKNOWLEDGED';
 
   let briefingView: BriefingView | null = null;

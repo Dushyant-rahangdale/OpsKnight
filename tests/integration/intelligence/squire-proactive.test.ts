@@ -517,7 +517,7 @@ describe('proactive Squire with a model', () => {
   });
 
   it("briefs from Squire's evidence, never from a team-restricted connection, and waits while it reads", async () => {
-    const { service, teamA, teamB, admin } = await setup({ ai: true });
+    const { service, teamA, teamB, admin, member } = await setup({ ai: true });
     await updateSquireServicePolicy(
       service.id,
       {
@@ -613,6 +613,15 @@ describe('proactive Squire with a model', () => {
     expect(sent).toContain('checkout.errors over * was > 50');
     expect(sent).toContain('error rate 12.4% (week ago 0.3%)');
     expect(sent).not.toContain('secret team numbers');
+
+    // The AI text quoted that connection's numbers: once it is disabled, viewers get the basic briefing.
+    expect(
+      (await getProactiveNotesForActor(fresh.incident.id, await actorOf(member.id)))?.briefing?.mode
+    ).toBe('AI');
+    await db.observabilityConnection.update({ where: { id: open.id }, data: { enabled: false } });
+    expect(
+      (await getProactiveNotesForActor(fresh.incident.id, await actorOf(member.id)))?.briefing
+    ).toMatchObject({ mode: 'BASIC', ai: null });
   });
 
   it('gives a chat turn the shared incident summary instead of rebuilding the timeline', async () => {

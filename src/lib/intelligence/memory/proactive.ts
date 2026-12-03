@@ -249,6 +249,8 @@ interface Gathered {
   now: Date;
   /** Squire's evidence pack as model input, limited to sections every incident reader may see. */
   evidence: string | null;
+  /** The connections that evidence came from, recorded so the AI text is re-checked when it is shown. */
+  evidenceConnections: string[];
   /** An auto-investigation is still reading evidence for this incident. */
   evidencePending: boolean;
 }
@@ -329,6 +331,7 @@ async function gather(tx: Tx, incidentId: string): Promise<Gathered | null> {
           await tx.observabilityConnection.findMany({
             where: {
               id: { in: pack.sections.flatMap(section => section.connection?.id ?? []) },
+              enabled: true,
               allowedTeamIds: { isEmpty: true },
             },
             select: { id: true },
@@ -443,6 +446,9 @@ async function gather(tx: Tx, incidentId: string): Promise<Gathered | null> {
     analysed: Boolean(snapshot),
     hasPostmortem: Boolean(incident.postmortem),
     evidence: readable?.sections.length ? evidenceBrief(readable).slice(0, 12_000) : null,
+    evidenceConnections: [
+      ...new Set(readable?.sections.flatMap(section => section.connection?.id ?? []) ?? []),
+    ],
     evidencePending: !pack && Boolean(running),
     lastUpdateAt: new Date(Math.max(...updates.map(date => date.getTime()))),
     refs,
@@ -546,7 +552,10 @@ export async function runProactiveJob(
         currentState: ai.value.currentState,
         possibleCauses: ai.value.possibleCauses,
         nextSteps: ai.value.nextSteps,
-        inputRefs: inputRefsOf(refs),
+        inputRefs: {
+          ...inputRefsOf(refs),
+          ...(gathered.evidence ? { connections: gathered.evidenceConnections } : {}),
+        },
       };
     }
     content = briefing as unknown as Prisma.InputJsonValue;
