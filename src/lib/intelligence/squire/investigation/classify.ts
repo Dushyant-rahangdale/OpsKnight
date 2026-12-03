@@ -13,6 +13,13 @@ const ROUTING_WHY =
 /** Symptom words that may or may not want a full investigation; a cheap classifier decides. */
 const SYMPTOM =
   /\b(?:slow|failing|fails|failed|errors?|5\d\d|latency|timeouts?|timing out|down|outage|spik\w*|degrad\w*|crash\w*|unhealthy|broken|flapping|related|correlat\w*)\b/i;
+/**
+ * Questions about the past ("have we seen this before?", "how was it fixed last time?") are answered from
+ * similar incidents and the knowledge index, never by a fresh investigation of the current one. Explicit
+ * investigation wording still wins.
+ */
+const HISTORY =
+  /\b(?:seen\b[^?.!]{0,40}\bbefore|happened before|(?:fix|resolv|solv|handl)\w* (?:it |them |this |that )?(?:last time|before|previously)|(?:how|what) (?:was|were|did) (?:it|they|we|that|this|those) [^?.!]{0,20}(?:fix|resolv|solv|handl)\w*|last time|previous(?:ly)?|in the past|similar (?:incidents?|outages?))\b/i;
 /** Requests for a single fact or an action are never investigations. */
 const NOT_DIAGNOSTIC =
   // eslint-disable-next-line security/detect-unsafe-regex -- anchored, fixed alternatives with no nested quantifiers
@@ -24,6 +31,7 @@ export type DiagnosticCue = 'yes' | 'maybe' | 'no';
 export function diagnosticCue(message: string): DiagnosticCue {
   if (NOT_DIAGNOSTIC.test(message) || ROUTING_WHY.test(message)) return 'no';
   if (EXPLICIT.test(message)) return 'yes';
+  if (HISTORY.test(message)) return 'no';
   if (WHY.test(message)) return 'maybe';
   if (SYMPTOM.test(message) && /\?|\b(?:is|are|could|might|why|what|how)\b/i.test(message))
     return 'maybe';
