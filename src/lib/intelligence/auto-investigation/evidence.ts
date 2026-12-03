@@ -867,15 +867,23 @@ async function runRecipe(
               summary: 'No commit or pull request in the window points at this connection.',
             },
           };
+        let failure: unknown;
         const diffs = await Promise.all(
           refs.map(ref =>
             cached(`${connection.connection.id}|diff|${ref.url}`, () =>
               adapter.diff!(context, ref)
-            ).catch(() => null)
+            ).catch((error: unknown) => {
+              failure ??= error;
+              return null;
+            })
           )
         );
         const read = diffs.filter((diff): diff is NonNullable<typeof diff> => diff !== null);
-        if (!read.length) throw new ConnectorError('HTTP_ERROR', 'The diff could not be read');
+        // Nothing read: surface the backend's own failure (status, 404, rate limit), not a status-less error.
+        if (!read.length)
+          throw failure instanceof ConnectorError
+            ? failure
+            : new ConnectorError('HTTP_ERROR', 'The diff could not be read');
         Object.assign(base, { link: read[0]!.url.slice(0, 500) });
         return {
           section: {
@@ -937,9 +945,15 @@ async function runRecipe(
           const result = await cached(
             `${connection.connection.id}|pipelines|${repo.repository}|${bucket(windows.current.end)}`,
             () => adapter.pipelines!(context, { repository: repo.repository })
-          ).catch(() => null);
-          if (!result) {
-            lines.push(`${clip(repo.repository, 80)}: could not be read with this connection`);
+          ).catch((error: unknown) => error as Error);
+          if (result instanceof Error) {
+            const code =
+              result instanceof ConnectorError
+                ? ` (${result.status ? `HTTP ${result.status}` : result.code})`
+                : '';
+            lines.push(
+              `${clip(repo.repository, 80)}: could not be read with this connection${code}`
+            );
             continue;
           }
           const inWindow = result.runs.filter(run => {

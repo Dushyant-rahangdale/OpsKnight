@@ -512,7 +512,10 @@ describe('squire auto-investigation', () => {
         payload: {
           summary: 'Workflow failed: Tests',
           custom_details: {
-            repository: { full_name: 'acme/checkout', html_url: 'https://github.com/acme/checkout' },
+            repository: {
+              full_name: 'acme/checkout',
+              html_url: 'https://github.com/acme/checkout',
+            },
             workflow_run: {
               id: 7,
               name: 'Tests',
@@ -555,7 +558,9 @@ describe('squire auto-investigation', () => {
           filesChanged: 1,
           additions: 3,
           deletions: 1,
-          files: [{ path: 'src/payments/client.ts', status: 'modified', additions: 3, deletions: 1 }],
+          files: [
+            { path: 'src/payments/client.ts', status: 'modified', additions: 3, deletions: 1 },
+          ],
           patch: '',
           truncated: false,
         };
@@ -586,6 +591,60 @@ describe('squire auto-investigation', () => {
     expect(pack.sections.find(section => section.recipeId === 'ci-runs')).toMatchObject({
       status: 'error',
       reason: 'HTTP_403',
+    });
+  });
+
+  it('a diff the token may not read shows the backend status, not a status-less error', async () => {
+    const { audit, service } = await setup();
+    const incident = await createTestIncident('Workflow failed: Tests', service.id, {
+      teamId: (await db.service.findUniqueOrThrow({ where: { id: service.id } })).teamId,
+      urgency: 'HIGH',
+      createdAt: past(5 * MIN),
+    });
+    await db.alert.create({
+      data: {
+        serviceId: service.id,
+        incidentId: incident.id,
+        severity: 'critical',
+        payload: {
+          summary: 'Workflow failed: Tests',
+          custom_details: {
+            repository: {
+              full_name: 'acme/checkout',
+              html_url: 'https://github.com/acme/checkout',
+            },
+            workflow_run: { id: 7, name: 'Tests', conclusion: 'failure', head_sha: 'a'.repeat(40) },
+          },
+        },
+      },
+    });
+    await db.observabilityConnection.create({
+      data: {
+        name: 'GitHub',
+        kind: 'GITHUB',
+        baseUrl: 'https://api.github.com',
+        org: 'acme',
+        enabled: true,
+      },
+    });
+    const fakeGitHub: ConnectorAdapter = {
+      async test() {},
+      async diff() {
+        throw new ConnectorError('HTTP_ERROR', 'The connection answered with status 401', 401);
+      },
+    };
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'EVIDENCE' })]);
+    await runAutoInvestigationWith(incident.id, { ...deps, adapters: { GITHUB: fakeGitHub } });
+    const pack = (
+      await db.squireProactiveNote.findUniqueOrThrow({
+        where: { incidentId_kind: { incidentId: incident.id, kind: 'EVIDENCE' } },
+      })
+    ).content as {
+      sections: Array<{ connection: { name: string } | null; status: string; reason?: string }>;
+    };
+    expect(pack.sections.find(section => section.connection?.name === 'GitHub')).toMatchObject({
+      status: 'error',
+      reason: 'HTTP_401',
     });
   });
 
