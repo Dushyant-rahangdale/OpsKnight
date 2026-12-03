@@ -40,6 +40,8 @@ import {
  */
 
 const text = (max: number) => z.string().max(max);
+/** A read's section, its gap, and how long the vendor asked us to wait after a rate limit. */
+type RecipeResult = { section: EvidenceSection; gap?: Gap; retryAfterMs?: number };
 export const evidenceSectionSchema = z
   .object({
     recipeId: text(40),
@@ -564,7 +566,7 @@ async function runRecipe(
   deps: EvidenceDependencies,
   broken: Set<string>,
   code: CodeContext = { refs: [], repositories: [], namespaces: [] }
-): Promise<{ section: EvidenceSection; gap?: Gap }> {
+): Promise<RecipeResult> {
   const kind = connection.connection.kind;
   // eslint-disable-next-line security/detect-object-injection -- kind is a member of the closed union
   const adapter = (deps.adapters ?? CONNECTOR_ADAPTERS)[kind];
@@ -1023,19 +1025,38 @@ async function runRecipe(
   } catch (error) {
     if (request.signal?.aborted) throw error;
     const raw = error instanceof ConnectorError ? error.code : 'FAILED';
-    // The status tells a refused token (401/403) from a missing run (404); a 429 also backs the connection off.
+    // The status tells a refused token (401/403) from a rate limit (429); a 429 also backs the connection off.
     const code =
       raw === 'HTTP_ERROR' && error instanceof ConnectorError && error.status
         ? `HTTP_${error.status}`
         : raw;
+    const detail = error instanceof ConnectorError ? error.extra.detail : undefined;
+    // 404: the service, trace, run, app or index is not there in this window. That is no data, not a failure.
+    if (code === 'HTTP_404')
+      return {
+        section: {
+          ...base,
+          status: 'empty',
+          reason: 'NOT_FOUND',
+          summary: `Nothing found (HTTP 404${detail ? `: ${detail}` : ''}).`.slice(0, 300),
+        },
+      };
     if (code === 'TIMEOUT' || code === 'UNREACHABLE' || code === 'BLOCKED' || code === 'HTTP_429')
       broken.add(connection.connection.id);
     return {
-      section: { ...base, status: 'error', reason: code, summary: `Read failed (${code}).` },
+      section: {
+        ...base,
+        status: 'error',
+        reason: code,
+        summary: `Read failed (${code}${detail ? `: ${detail}` : ''}).`.slice(0, 300),
+      },
       gap: {
         reason: code === 'UNSUPPORTED' ? 'UNSUPPORTED' : 'ERROR',
-        detail: `${base.label}: ${code}`.slice(0, 200),
+        detail: `${base.label}: ${code}${detail ? ` ${detail}` : ''}`.slice(0, 200),
       },
+      ...(error instanceof ConnectorError && error.extra.retryAfterMs
+        ? { retryAfterMs: error.extra.retryAfterMs }
+        : {}),
     };
   }
 }
@@ -1294,7 +1315,7 @@ async function readAnyName(
   deps: EvidenceDependencies,
   broken: Set<string>,
   code: CodeContext
-): Promise<{ section: EvidenceSection; gap?: Gap }> {
+): Promise<RecipeResult> {
   const result = await runRecipe(recipe, binding, lane, request, windows, deps, broken, code);
   if (result.section.status !== 'empty' || !usesService(recipe) || binding.selector.matchers)
     return result;
@@ -1432,7 +1453,7 @@ export async function collectEvidence(
         .catch(() => [])
     ).map(row => row.key)
   );
-  const jobs: Array<() => Promise<{ section: EvidenceSection; gap?: Gap }>> = [];
+  const jobs: Array<() => Promise<RecipeResult>> = [];
   const used: Array<{ id: string; connectionId: string }> = [];
   for (const binding of bindings) {
     if (backingOff.has(backoffKey(binding.connectionId))) {
@@ -1584,7 +1605,10 @@ export async function collectEvidence(
     const reason = result.section.reason;
     if (!id || result.section.status !== 'error' || !reason) continue;
     if (reason === 'HTTP_429')
-      backoffs.set(id, { until: new Date(Date.now() + BACKOFF_MS.rateLimited), reason });
+      backoffs.set(id, {
+        until: new Date(Date.now() + (result.retryAfterMs ?? BACKOFF_MS.rateLimited)),
+        reason,
+      });
     else if (reason === 'TIMEOUT' || reason === 'UNREACHABLE')
       backoffs.set(id, { until: new Date(Date.now() + BACKOFF_MS.failing), reason });
   }
