@@ -5,6 +5,10 @@ import prisma from '@/lib/prisma';
 import { assertAdmin, getCurrentAuthorizationActor } from '@/lib/rbac';
 import { loadStatusDrafts } from '@/lib/intelligence/helpers/status-draft-loader';
 import type { StatusDraft } from '@/lib/intelligence/helpers/status-draft';
+import {
+  announcementDraftAvailable,
+  draftAnnouncement,
+} from '@/lib/intelligence/helpers/announcement-draft';
 
 const idSchema = z.string().min(1).max(64);
 
@@ -55,4 +59,38 @@ export async function saveUpdateCadenceAction(
     UPDATE "StatusPage" SET "updateCadenceMinutes" = ${parsed.data.minutes}
     WHERE "id" = ${parsed.data.statusPageId}`;
   return updated === 1 ? { ok: true } : { ok: false, error: 'Status page not found.' };
+}
+
+const announcementDraftSchema = z.object({
+  statusPageId: idSchema,
+  type: z.enum(['INCIDENT', 'MAINTENANCE', 'UPDATE', 'WARNING', 'INFO']),
+  notes: z.string().trim().min(3).max(1_000),
+  serviceIds: z.array(idSchema).max(50).default([]),
+});
+
+/** Whether the announcement form offers "Draft from a description". Same gate as creating an announcement. */
+export async function announcementDraftAvailableAction(): Promise<boolean> {
+  try {
+    await assertAdmin();
+    return await announcementDraftAvailable();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A title and message drafted from the operator's short description. Only fills the form, which is still
+ * reviewed and published as usual. A helper, never a gate: any failure answers null.
+ */
+export async function draftAnnouncementAction(
+  input: unknown
+): Promise<{ title: string; message: string } | null> {
+  const parsed = announcementDraftSchema.safeParse(input);
+  if (!parsed.success) return null;
+  try {
+    await assertAdmin();
+    return await draftAnnouncement(await getCurrentAuthorizationActor(), parsed.data);
+  } catch {
+    return null;
+  }
 }

@@ -253,15 +253,34 @@ A separate switch, **Settings → Intelligence → Show small helpers** (off by 
 that work from your existing data with no AI provider. None of them creates, saves or publishes anything;
 they only fill a form you then review.
 
-| Where                                              | What you get                                                                                                                                                                                                                                                                             |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Create incident**                                | After you type a title of at least eight characters and pause, suggestions appear under it: a service and an urgency when most similar past incidents agree, and a link to an unresolved incident that may already cover the same problem. Selecting a suggestion only fills that field. |
-| Status page **Announcements → New**                | **Start from an open incident that affects this page** lists open incidents on the page's components or on services those components depend on. Choosing one fills the title, message, type and affected components; review and publish as usual.                                        |
-| Command palette                                    | Below the usual matches, **From past incidents and runbooks** shows up to five passages from incidents, postmortems and runbooks that match a question of three words or more, such as "payments timeout after deploy". Requires the knowledge index to be on.                           |
+| Where                                                | What you get                                                                                                                                                                                                                                                                             |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Create incident**                                  | After you type a title of at least eight characters and pause, suggestions appear under it: a service and an urgency when most similar past incidents agree, and a link to an unresolved incident that may already cover the same problem. Selecting a suggestion only fills that field. |
+| Status page **Announcements → New**                  | **Start from an open incident that affects this page** lists open incidents on the page's components or on services those components depend on. Choosing one fills the title, message, type and affected components; review and publish as usual.                                        |
+| Command palette                                      | Below the usual matches, **From past incidents and runbooks** shows up to five passages from incidents, postmortems and runbooks that match a question of three words or more, such as "payments timeout after deploy". Requires the knowledge index to be on.                           |
 | **Analytics** overview cards (incidents, MTTA, MTTR) | One line names the services that moved the number most against the previous period of the same length, for example "Most of the rise: Payments +10, Checkout +2". **Why?** shows the numbers behind it and, when an AI provider is set up, a two-sentence explanation.                   |
 
 The analytics line reads the daily rollups, so it covers complete days only and leaves today out. It
 counts only services you can open, so two people can see different lines on the same card.
+
+### Explain buttons on other pages
+
+With **Show small helpers** on, these pages also get a button. Nothing is computed until you select
+it. The numbers it used are always shown under **Show the facts**. When an AI provider is set up, a
+short plain-language answer is written from those numbers. Nothing is changed or saved.
+
+| Where                                  | Button                                                                                 | What it reads                                                                                                                                                                                                                |
+| -------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A schedule                             | **Explain this rotation**                                                              | Gaps in the next 14 days, and who took the pages, nights and weekends in the last 28 days.                                                                                                                                   |
+| An escalation policy                   | **Review this policy**                                                                 | Each level's target, and how often it was paged, acknowledged and timed out in the last 30 days (also at night). Also flags a single person with no backup, or a last level that times out on a policy that does not repeat. |
+| A service, **Settings → Integrations** | **Why no alerts?**                                                                     | Connected and turned-off sources, deliveries that failed in the last 24 hours or are still being processed, and the last 24 hours of alerts against the week before.                                                         |
+| **Postmortems**                        | **Find recurring themes**                                                              | Up to 40 postmortems from the last 90 days that you can read (title and root cause), plus overdue follow-up action items. Action-item owners are never read.                                                                 |
+| **Alerts**                             | **Why are my sources noisy?** (or **Why is this source noisy?** with a service filter) | The 30-day alert-quality ratios, this week's most repeated alerts, and what the noise controls held back. Administrators also get a link to **Add a suppression rule**.                                                      |
+| Status page **Announcements → New**    | **Draft from a description**                                                           | A few words you type, plus the type and services you chose. It fills the title and message for you to review. Shown only when an AI provider is set up.                                                                      |
+
+People's names are never sent to the AI provider. For example, a rotation is described as "the
+busiest person took 90% of pages", while the facts you see under **Show the facts** name that person.
+Everything follows your own access, and the answers use the workspace AI budget.
 
 ## Who sees what
 

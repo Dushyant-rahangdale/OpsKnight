@@ -21,6 +21,7 @@ import { Button, FormField } from '@/components/ui';
 import { Badge } from '@/components/ui/shadcn/badge';
 import StatusPageSectionCard from '@/components/status-page/StatusPageSectionCard';
 import StatusDraftSuggestions from '@/components/status-page/StatusDraftSuggestions';
+import AnnouncementDraftFromNotes from '@/components/status-page/AnnouncementDraftFromNotes';
 import StatusUpdateCadence from '@/components/status-page/StatusUpdateCadence';
 import {
   Dialog,
@@ -1032,6 +1033,17 @@ export default function StatusPageAnnouncementManager({
                       setAffectedServiceIds(
                         draft.affected.map(c => c.serviceId).filter(id => offered.has(id))
                       );
+                    }}
+                  />
+                )}
+                {isCreateOpen && (
+                  <AnnouncementDraftFromNotes
+                    statusPageId={statusPageId}
+                    type={type}
+                    serviceIds={affectedServiceIds}
+                    onDraft={draft => {
+                      setTitle(draft.title);
+                      setMessage(draft.message);
                     }}
                   />
                 )}

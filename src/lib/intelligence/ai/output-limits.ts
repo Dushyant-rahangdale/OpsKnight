@@ -37,6 +37,14 @@ export const AI_OUTPUT_TOKENS = {
   'reports.dashboard-summary': 220,
   // The AI summary at the top of a scheduled report email.
   'reports.schedule-summary': 220,
+  // "Explain this …" helpers on schedules, policies, integrations, postmortems and alerts.
+  'schedules.explain': 220,
+  'policies.explain': 220,
+  'integrations.explain': 220,
+  'postmortems.themes': 220,
+  'alerts.noise-explain': 220,
+  // An announcement or maintenance notice drafted from a short description (title and message).
+  'status-pages.announcement-draft': 400,
 } as const;
 
 export type AiFeature = keyof typeof AI_OUTPUT_TOKENS;

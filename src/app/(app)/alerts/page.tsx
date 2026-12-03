@@ -9,6 +9,9 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import AlertsTable from '@/components/intelligence/lists/AlertsTable';
+import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
+import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
+import { explainAlertNoiseAction } from './helper-actions';
 import ListFilterBar from '@/components/intelligence/lists/ListFilterBar';
 import { ListPagination } from '@/components/intelligence/lists/shared';
 import { NO_VALUE, SectionError } from '@/components/intelligence/overview/primitives';
@@ -66,9 +69,10 @@ export default async function AlertsPage({
   const canManage = hasCapability(user.role as AppRole, CAPABILITIES.INTELLIGENCE_MANAGE);
   const actor = await getCurrentAuthorizationActor();
   const filters = parseAlertListFilters((await searchParams) ?? {});
-  const [result, total] = await Promise.all([
+  const [result, total, helpersOn] = await Promise.all([
     loadSection('alerts', () => listAlertsForActor(actor, filters)),
     loadSection('alert count', () => countAlertsForActor(actor, filters)),
+    opsHelpersOn().catch(() => false),
   ]);
 
   const query = {
@@ -129,6 +133,23 @@ export default async function AlertsPage({
           },
         ]}
       />
+
+      {helpersOn && (
+        <div className="space-y-1">
+          <OnDemandExplain
+            label={filters.serviceId ? 'Why is this source noisy?' : 'Why are my sources noisy?'}
+            load={explainAlertNoiseAction.bind(null, filters.serviceId ?? null)}
+          />
+          {canManage && (
+            <Link
+              href="/settings/intelligence/noise-controls#suppression-rules"
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              Add a suppression rule
+            </Link>
+          )}
+        </div>
+      )}
 
       <ListFilterBar
         basePath="/alerts"

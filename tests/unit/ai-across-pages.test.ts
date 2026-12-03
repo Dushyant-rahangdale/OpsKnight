@@ -1,0 +1,268 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const phraseOnDemand = vi.fn();
+let helpersOn = true;
+let aiOn = true;
+
+const db = {
+  onCallSchedule: { findFirst: vi.fn() },
+  escalationPolicy: { findUnique: vi.fn() },
+  service: { findFirst: vi.fn(), findMany: vi.fn() },
+  statusPage: { findUnique: vi.fn() },
+  postmortem: { findMany: vi.fn() },
+  actionItem: { count: vi.fn(), findMany: vi.fn() },
+  inboundDelivery: { groupBy: vi.fn(), count: vi.fn() },
+  alert: { groupBy: vi.fn() },
+  $queryRaw: vi.fn(),
+};
+
+vi.mock('server-only', () => ({}));
+vi.mock('@/lib/prisma', () => ({ default: db }));
+vi.mock('@/lib/authorization-policy', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/authorization-policy')>()),
+  actorHasCapability: () => true,
+}));
+vi.mock('@/lib/authorization-filters', () => ({
+  scheduleReadWhere: () => ({}),
+  serviceReadWhere: () => ({}),
+  postmortemReadWhere: () => ({}),
+  actionItemReadWhere: () => ({}),
+}));
+vi.mock('@/lib/intelligence/helpers/on-demand', () => ({
+  opsHelpersOn: async () => helpersOn,
+  phraseOnDemand: (...args: unknown[]) => phraseOnDemand(...args),
+}));
+vi.mock('@/lib/intelligence/ai/settings', () => ({
+  getAiSettings: async () => ({ enabled: aiOn }),
+}));
+vi.mock('@/lib/oncall-load/store', () => ({
+  loadScheduleLoad: async () => ({
+    windowDays: 28,
+    rotationSize: 2,
+    rotation: { fairnessIndex: 0.6 },
+    people: [
+      { name: 'Alice Example', pages: 9, nightPages: 4, weekendPages: 1, vsRotationMean: 1.8 },
+      { name: 'Bob Example', pages: 1, nightPages: 0, weekendPages: 0, vsRotationMean: 0.2 },
+    ],
+  }),
+  loadScheduleInsightInput: async () => ({
+    gapDays: ['2026-12-05'],
+    samePersonHours: [],
+    rotation: { above: 1 },
+  }),
+}));
+vi.mock('@/lib/escalation/step-outcomes', () => ({
+  loadPolicyStepOutcomes: async () => ({
+    capped: false,
+    steps: [{ step: 0, paged: 10, acked: 4, timedOut: 6, nightPaged: 0, nightTimedOut: 0 }],
+  }),
+}));
+vi.mock('@/lib/intelligence/ops-insights/producers/integration-health', () => ({
+  integrationHealthSql: () => 'sql',
+}));
+vi.mock('@/lib/intelligence/noise-controls/kpis', () => ({
+  getNoiseControlKpis: async () => ({
+    alerts: 50,
+    incidents: 20,
+    pagesAvoided: 3,
+    shadowWouldAvoid: 0,
+  }),
+}));
+vi.mock('@/lib/intelligence/triage/alert-quality', () => ({
+  ALERT_QUALITY_WINDOW_DAYS: 30,
+  MIN_INCIDENTS_FOR_QUALITY: 5,
+  getAlertQualityLeaderboard: async () => [
+    {
+      serviceId: 's1',
+      serviceName: 'Checkout',
+      incidents: 20,
+      quickResolvedRatio: 0.7,
+      neverAcknowledgedRatio: 0.5,
+      flappingRatio: 0,
+      noiseScore: 0.6,
+      flagged: true,
+    },
+  ],
+}));
+
+const { explainSchedule } = await import('@/lib/intelligence/helpers/schedule-explain');
+const { explainPolicy } = await import('@/lib/intelligence/helpers/policy-explain');
+const { explainIntegrations } = await import('@/lib/intelligence/helpers/integration-explain');
+const { postmortemThemes } = await import('@/lib/intelligence/helpers/postmortem-themes');
+const { explainAlertNoise } = await import('@/lib/intelligence/helpers/alert-noise-explain');
+const { draftAnnouncement, parseAnnouncementDraft } =
+  await import('@/lib/intelligence/helpers/announcement-draft');
+
+const actor = { id: 'u1', status: 'ACTIVE', role: 'ADMIN' } as never;
+const factsOf = () => phraseOnDemand.mock.calls[0][1].facts as string;
+
+beforeEach(() => {
+  helpersOn = true;
+  aiOn = true;
+  phraseOnDemand.mockReset().mockResolvedValue('Phrased.');
+  for (const model of Object.values(db))
+    if (typeof model === 'object')
+      for (const fn of Object.values(model)) (fn as ReturnType<typeof vi.fn>).mockReset();
+  db.$queryRaw.mockReset();
+});
+
+describe('Explain this rotation', () => {
+  it('shows names to the person and sends only shares to the model', async () => {
+    db.onCallSchedule.findFirst.mockResolvedValue({ id: 'sc1', name: 'Primary' });
+    const result = await explainSchedule(actor, 'sc1');
+    expect(result?.detail).toContain('Alice Example took the most: 9 pages (90%)');
+    expect(result?.detail).toContain('gaps on 1 of the next 14 days');
+    expect(factsOf()).not.toMatch(/Alice|Bob/);
+    expect(factsOf()).toContain('Busiest person: 90% of pages');
+    expect(phraseOnDemand.mock.calls[0][1]).toMatchObject({ scope: 'user:u1' });
+  });
+
+  it('says nothing for an unreadable schedule or while helpers are off', async () => {
+    db.onCallSchedule.findFirst.mockResolvedValue(null);
+    expect(await explainSchedule(actor, 'sc1')).toBeNull();
+    helpersOn = false;
+    expect(await explainSchedule(actor, 'sc1')).toBeNull();
+    expect(phraseOnDemand).not.toHaveBeenCalled();
+  });
+});
+
+describe('Review this policy', () => {
+  it('reports level outcomes and the no-repeat risk without target names in the facts', async () => {
+    db.escalationPolicy.findUnique.mockResolvedValue({
+      name: 'Default',
+      repeatCount: 0,
+      steps: [
+        {
+          stepOrder: 0,
+          delayMinutes: 0,
+          targetType: 'USER',
+          targetUser: { name: 'Alice Example', email: 'alice@example.com' },
+          targetTeam: null,
+          targetSchedule: null,
+        },
+      ],
+    });
+    const result = await explainPolicy(actor, 'p1');
+    expect(result?.detail).toContain(
+      'Level 1 (first): Alice Example; paged 10×, acknowledged 40%, timed out 60%'
+    );
+    expect(result?.detail).toContain('Only one person is paged');
+    expect(result?.detail).toContain('does not repeat');
+    expect(factsOf()).not.toMatch(/Alice|alice@/);
+    expect(factsOf()).toContain('targets one person');
+  });
+});
+
+describe('Why no alerts?', () => {
+  it('names a turned-off source and failed deliveries', async () => {
+    db.service.findFirst.mockResolvedValue({
+      name: 'Checkout',
+      integrations: [
+        { id: 'i1', name: 'Datadog', type: 'DATADOG', enabled: false },
+        { id: 'i2', name: 'Grafana', type: 'GRAFANA', enabled: true },
+      ],
+    });
+    db.$queryRaw.mockResolvedValue([
+      { lastAlertAt: new Date(Date.now() - 72 * 3_600_000), last24h: 0, priorWeek: 70 },
+    ]);
+    db.inboundDelivery.groupBy.mockResolvedValue([{ integrationId: 'i2', _count: { _all: 4 } }]);
+    db.inboundDelivery.count.mockResolvedValue(0);
+    const result = await explainIntegrations(actor, 's1');
+    expect(result?.detail).toContain('2 alert source(s) connected, 1 turned off');
+    expect(result?.detail).toContain('Grafana (GRAFANA): 4 failed delivery(ies)');
+    expect(result?.detail).toContain(
+      'Last alert 3 days ago; 0 in the last 24 hours vs about 10 a day'
+    );
+  });
+
+  it('says so when no source is connected', async () => {
+    db.service.findFirst.mockResolvedValue({ name: 'Checkout', integrations: [] });
+    db.$queryRaw.mockResolvedValue([{ lastAlertAt: null, last24h: 0, priorWeek: 0 }]);
+    const result = await explainIntegrations(actor, 's1');
+    expect(result?.detail).toContain('No alert source is connected');
+    expect(db.inboundDelivery.groupBy).not.toHaveBeenCalled();
+  });
+});
+
+describe('Find recurring themes', () => {
+  it('sends titles and root causes, never owners, and counts overdue items', async () => {
+    db.postmortem.findMany.mockResolvedValue([
+      {
+        title: 'DB failover',
+        rootCause: 'Connection pool exhausted',
+        incident: { service: { name: 'Checkout' } },
+      },
+      {
+        title: 'Slow checkout',
+        rootCause: 'Connection pool too small',
+        incident: { service: { name: 'Checkout' } },
+      },
+    ]);
+    db.actionItem.count.mockResolvedValue(2);
+    db.actionItem.findMany.mockResolvedValue([
+      {
+        title: 'Raise pool size',
+        priority: 'HIGH',
+        dueDate: new Date(Date.now() - 5 * 86_400_000),
+      },
+    ]);
+    const result = await postmortemThemes(actor);
+    expect(result?.detail).toContain(
+      '2 postmortem(s) in the last 90 days you can read; most on Checkout (2)'
+    );
+    expect(result?.detail).toContain('2 follow-up action item(s) are overdue');
+    expect(factsOf()).toContain('root cause: Connection pool exhausted');
+    expect(db.actionItem.findMany.mock.calls[0][0].select).not.toHaveProperty('owner');
+  });
+
+  it('says nothing with no postmortems and no overdue items', async () => {
+    db.postmortem.findMany.mockResolvedValue([]);
+    db.actionItem.count.mockResolvedValue(0);
+    db.actionItem.findMany.mockResolvedValue([]);
+    expect(await postmortemThemes(actor)).toBeNull();
+  });
+});
+
+describe('Why is this source noisy?', () => {
+  it('explains a ranked service with its ratios and repeats', async () => {
+    db.alert.groupBy.mockResolvedValue([{ dedupKey: 'disk-full', _count: { _all: 12 } }]);
+    const result = await explainAlertNoise(actor, 's1');
+    expect(result?.detail).toContain(
+      'Checkout: last 30 days: 20 incidents, 70% closed within 5 minutes'
+    );
+    expect(result?.detail).toContain('disk-full (12×)');
+  });
+
+  it('refuses a service the person cannot read', async () => {
+    db.service.findFirst.mockResolvedValue(null);
+    expect(await explainAlertNoise(actor, 'hidden')).toBeNull();
+    expect(phraseOnDemand).not.toHaveBeenCalled();
+  });
+});
+
+describe('Draft an announcement', () => {
+  it('parses the model answer into a title and message', () => {
+    expect(parseAnnouncementDraft('Title: DB upgrade\nMessage: Checkout may be slow.')).toEqual({
+      title: 'DB upgrade',
+      message: 'Checkout may be slow.',
+    });
+    expect(parseAnnouncementDraft('Sure! Here is a draft.')).toBeNull();
+  });
+
+  it('drafts from the notes and the chosen services', async () => {
+    db.statusPage.findUnique.mockResolvedValue({ name: 'Public' });
+    db.service.findMany.mockResolvedValue([{ name: 'Checkout' }]);
+    phraseOnDemand.mockResolvedValue(
+      'Title: Maintenance\nMessage: Checkout may be slow on Sunday.'
+    );
+    const result = await draftAnnouncement(actor, {
+      statusPageId: 'sp1',
+      type: 'MAINTENANCE',
+      notes: 'db upgrade sunday',
+      serviceIds: ['s1'],
+    });
+    expect(result).toEqual({ title: 'Maintenance', message: 'Checkout may be slow on Sunday.' });
+    expect(factsOf()).toContain('Affected services: Checkout');
+    expect(factsOf()).toContain('Kind: scheduled maintenance');
+  });
+});
