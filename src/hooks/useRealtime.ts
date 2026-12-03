@@ -84,24 +84,25 @@ function useRealtimeConnection(mode: RealtimeMode) {
   const authorizationRevoked = useRef(false);
   const lastEventAt = useRef(0);
 
+  const disconnect = useCallback(() => {
+    eventSourceRef.current?.close();
+    eventSourceRef.current = null;
+    if (reconnectTimeoutRef.current) {
+      clearTimeout(reconnectTimeoutRef.current);
+      reconnectTimeoutRef.current = null;
+    }
+    setIsConnected(false);
+  }, []);
+
+  /** Reconnect now, skipping any backoff wait; a no-op once authorization was revoked. */
+  const reconnect = useCallback(() => {
+    if (authorizationRevoked.current || document.visibilityState === 'hidden') return;
+    reconnectAttempts.current = 0;
+    disconnect();
+    setReconnectTrigger(prev => prev + 1);
+  }, [disconnect]);
+
   useEffect(() => {
-    const disconnect = () => {
-      eventSourceRef.current?.close();
-      eventSourceRef.current = null;
-      if (reconnectTimeoutRef.current) {
-        clearTimeout(reconnectTimeoutRef.current);
-        reconnectTimeoutRef.current = null;
-      }
-      setIsConnected(false);
-    };
-
-    const reconnect = () => {
-      if (authorizationRevoked.current || document.visibilityState === 'hidden') return;
-      reconnectAttempts.current = 0;
-      disconnect();
-      setReconnectTrigger(prev => prev + 1);
-    };
-
     const handleOnline = () => reconnect();
     const handleOffline = () => disconnect();
     const handleVisibility = () => {
@@ -120,7 +121,7 @@ function useRealtimeConnection(mode: RealtimeMode) {
       window.removeEventListener('offline', handleOffline);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, []);
+  }, [disconnect, reconnect]);
 
   useEffect(() => {
     let mounted = true;
@@ -249,6 +250,7 @@ function useRealtimeConnection(mode: RealtimeMode) {
     isRevoked,
     changeGeneration,
     changeCount,
+    reconnect,
   };
 }
 

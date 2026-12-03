@@ -18,6 +18,7 @@ import {
   myWorkLabel,
   nextOnCallChange,
   onCallLabel,
+  onCallTitle,
   type StatusBarShift,
 } from '@/lib/status-bar';
 
@@ -61,7 +62,7 @@ describe('on-call state and labels', () => {
     ];
     const state = deriveOnCall(shifts, NOW);
     expect(state).toMatchObject({ kind: 'off', scheduleId: 'next' });
-    expect(onCallLabel(state!, NOW, 'UTC')).toBe('Off call · next Sun 09:00');
+    expect(onCallLabel(state!, NOW, 'UTC')).toBe('Off call · Primary · next Sun 09:00');
   });
 
   it('returns null when the user is in no rotation', () => {
@@ -76,6 +77,24 @@ describe('on-call state and labels', () => {
       NOW
     );
     expect(state).toMatchObject({ kind: 'on', scheduleId: 'a' });
+  });
+
+  it('counts the other schedules the viewer is on call for, so none is hidden', () => {
+    const state = deriveOnCall(
+      [
+        shift({ scheduleId: 'b', scheduleName: 'Database', end: '2026-11-20T20:00:00Z' }),
+        shift({ scheduleId: 'a' }),
+        shift({ scheduleId: 'c', scheduleName: 'Database', end: '2026-11-20T21:00:00Z' }),
+      ],
+      NOW
+    );
+    expect(state).toMatchObject({ kind: 'on', scheduleId: 'a', alsoOn: ['Database'] });
+    const label = onCallLabel(state!, NOW, 'UTC');
+    expect(label).toBe('On call · Primary +1 · until 18:00');
+    expect(onCallTitle(state!, label)).toBe(`${label} (also on call for Database)`);
+    const single = deriveOnCall([shift({})], NOW)!;
+    expect(single).not.toHaveProperty('alsoOn');
+    expect(onCallTitle(single, 'x')).toBe('x');
   });
 
   it('formats times in the user timezone', () => {
@@ -109,15 +128,18 @@ describe('nextOnCallChange', () => {
 describe('counts and misc labels', () => {
   it('hides my work when both counts are zero', () => {
     expect(myWorkLabel({ assigned: 0, unacked: 0 })).toBeNull();
-    expect(myWorkLabel({ assigned: 3, unacked: 1 })).toBe('3 assigned · 1 unacked');
-    expect(myWorkLabel({ assigned: 2, unacked: 0 })).toBe('2 assigned · 0 unacked');
+    expect(myWorkLabel({ assigned: 3, unacked: 1 })).toBe('3 mine · 1 unacked');
+    expect(myWorkLabel({ assigned: 2, unacked: 0 })).toBe('2 mine · 0 unacked');
   });
 
   it('words the awaiting-ack and delivery items', () => {
     expect(awaitingAckLabel(3)).toBe('3 awaiting ack');
-    expect(awaitingAckDetail(1)).toBe('1 incident is open and unacknowledged');
-    expect(awaitingAckDetail(3)).toBe('3 incidents are open and unacknowledged');
+    expect(awaitingAckDetail(1)).toBe('1 incident is open and unacknowledged across the workspace');
+    expect(awaitingAckDetail(3)).toBe(
+      '3 incidents are open and unacknowledged across the workspace'
+    );
     expect(slaAtRiskLabel(2)).toBe('2 SLA at risk');
+    expect(slaAtRiskLabel(500, true)).toBe('500+ SLA at risk');
     expect(slaAtRiskDetail(1)).toContain('1 incident is close to');
     const one = {
       count: 1,
@@ -181,6 +203,24 @@ describe('right-side signals', () => {
     expect(by.statusPage).toMatchObject({ tone: 'elevated', href: '/settings/status-pages' });
     expect(by.runbooks).toMatchObject({ tone: 'info', label: '1 runbook running' });
     expect(by.ingestion).toMatchObject({ tone: 'critical', label: 'Ingestion delayed' });
+  });
+
+  it('leads with high-urgency unassigned incidents and links to exactly those', () => {
+    const signals = buildSignals(
+      { ...EMPTY_HEALTH, unassignedCritical: 2, slaAtRisk: 1, ingestionDelayed: true },
+      'UTC'
+    );
+    expect(signals[0]).toMatchObject({
+      key: 'unassigned',
+      label: '2 high-urgency unassigned',
+      detail: '2 high-urgency incidents are open with no one assigned',
+      href: '/incidents?status=OPEN&urgency=HIGH&assignee=unassigned',
+      tone: 'critical',
+    });
+    expect(splitSignals(signals, 1).inline.map(signal => signal.key)).toEqual(['unassigned']);
+    expect(
+      buildSignals({ ...EMPTY_HEALTH, slaAtRisk: 500, slaAtRiskCapped: true }, 'UTC')[0].label
+    ).toBe('500+ SLA at risk');
   });
 
   it('words and links the coverage gap, ranked right after SLA', () => {

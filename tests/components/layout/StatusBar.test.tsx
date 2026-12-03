@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { EMPTY_HEALTH, type WorkspaceHealth } from '@/lib/status-bar';
 import StatusBar, { type StatusBarProps } from '@/components/layout/StatusBar';
 
@@ -8,6 +8,7 @@ type FakeRealtime = {
   isRevoked: boolean;
   connectionEpoch: number;
   changeGeneration: string | null;
+  reconnect?: () => void;
 };
 
 let realtime: FakeRealtime | null;
@@ -81,9 +82,7 @@ describe('StatusBar', () => {
       screen.getByRole('link', { name: /On call · Primary · until 18:00/ }).getAttribute('href')
     ).toBe('/schedules/sched-1');
     expect(
-      screen
-        .getByRole('link', { name: /My incidents: 3 assigned · 1 unacked/ })
-        .getAttribute('href')
+      screen.getByRole('link', { name: /My incidents: 3 mine · 1 unacked/ }).getAttribute('href')
     ).toBe('/incidents?filter=mine');
     expect(screen.queryByRole('link', { name: /release notes/ })).toBeNull();
     expect(screen.queryByText('10:00 UTC')).toBeNull();
@@ -184,7 +183,10 @@ describe('StatusBar', () => {
       '/settings/system/health'
     );
     // Non-admin status page has no link but keeps its accessible name.
-    expect(screen.getByRole('group', { name: /Status page: Partial outage \+1/ })).toBeTruthy();
+    // Without a settings link it is plain text, with the detail kept for screen readers.
+    const page = screen.getByText('Status page: Partial outage +1').closest('span')!;
+    expect(page.closest('a')).toBeNull();
+    expect(page.parentElement!.textContent).toContain(': ');
     expect(screen.queryByRole('link', { name: /runbooks running/ })).toBeNull();
     expect(screen.getByRole('button', { name: '1 more active signals' })).toBeTruthy();
   });
@@ -228,7 +230,7 @@ describe('StatusBar', () => {
   it('hides on-call with no rotation and my work when both counts are 0', () => {
     render(<StatusBar {...props({ shifts: [], counts: { assigned: 0, unacked: 0 } })} />);
     expect(screen.queryByText(/On call|Off call/)).toBeNull();
-    expect(screen.queryByText(/assigned/)).toBeNull();
+    expect(screen.queryByText(/mine/)).toBeNull();
   });
 
   it('shows off call with the next shift', () => {
@@ -247,7 +249,7 @@ describe('StatusBar', () => {
         })}
       />
     );
-    expect(screen.getByText('Off call · next Sun 09:00')).toBeTruthy();
+    expect(screen.getByText('Off call · Secondary · next Sun 09:00')).toBeTruthy();
   });
 
   it('re-derives on-call at the shift end without polling', () => {
@@ -270,6 +272,41 @@ describe('StatusBar', () => {
     realtime = state;
     render(<StatusBar {...props()} />);
     expect(screen.getByText(label)).toBeTruthy();
+  });
+
+  it('offers a retry only while reconnecting, which skips the backoff wait', () => {
+    const reconnect = vi.fn();
+    realtime = { ...live(), isConnected: false, reconnect };
+    const { rerender } = render(<StatusBar {...props()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Reconnecting… Retry now' }));
+    expect(reconnect).toHaveBeenCalledTimes(1);
+    for (const state of [
+      { ...live(), reconnect },
+      { ...live(), isConnected: false, isRevoked: true, reconnect },
+    ]) {
+      realtime = state;
+      rerender(<StatusBar {...props()} />);
+      expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+    }
+  });
+
+  it('flags stale counts after a failed refresh and polls until one succeeds', async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({}) });
+    const { rerender } = render(<StatusBar {...props()} />);
+    realtime = { ...live(), changeGeneration: '2' };
+    rerender(<StatusBar {...props()} />);
+    await act(async () => {
+      vi.advanceTimersByTime(2_600);
+    });
+    expect(screen.getByText('Stale counts')).toBeTruthy();
+    expect(screen.getByText(/3 mine/)).toBeTruthy();
+    // Live, but stale: the fallback poll runs and clears the flag once a refresh lands.
+    await act(async () => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText('Stale counts')).toBeNull();
+    expect(screen.getByText(/5 mine/)).toBeTruthy();
   });
 
   it('pulses only while reconnecting', () => {
@@ -318,7 +355,7 @@ describe('StatusBar', () => {
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith('/api/status-bar');
-    expect(screen.getByText(/5 assigned/)).toBeTruthy();
+    expect(screen.getByText(/5 mine/)).toBeTruthy();
     expect(screen.getByText('7 awaiting ack')).toBeTruthy();
     expect(screen.getByText('2 SLA at risk')).toBeTruthy();
   });

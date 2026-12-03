@@ -148,6 +148,7 @@ export async function getWorkspaceHealth(actor: AuthorizationActor): Promise<Wor
     ...EMPTY_HEALTH,
     awaitingAck,
     slaAtRisk,
+    slaAtRiskCapped: active.length >= SLA_SCAN_CAP,
     coverageGap:
       coverage?.first && coverage.count > 0
         ? {
