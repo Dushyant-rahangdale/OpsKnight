@@ -49,7 +49,7 @@ export function fireConfetti(
   for (let i = 0; i < CONFETTI_COUNT; i += 1) {
     const shape = SHAPES.at(Math.floor(random() * SHAPES.length));
     const piece = document.createElement('div');
-    piece.style.cssText = `position:absolute;left:0;top:0;opacity:0;${shape}background:${CONFETTI_COLORS.at(i % CONFETTI_COLORS.length)};`;
+    piece.style.cssText = `position:absolute;left:0;top:0;opacity:0;${shape}background:linear-gradient(135deg,rgb(255 255 255/0.42),rgb(255 255 255/0) 58%),${CONFETTI_COLORS.at(i % CONFETTI_COLORS.length)};`;
     root.append(piece);
 
     // A fan thrown upward: each piece peaks at its own height, drifts sideways, then falls.
