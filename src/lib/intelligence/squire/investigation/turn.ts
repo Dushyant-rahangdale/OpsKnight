@@ -11,6 +11,7 @@ import {
   type LanguageModelPort,
 } from '../../ai/port';
 import { redactSecrets } from '../../ai/redact';
+import { AI_SETTINGS_BOUNDS, AI_SETTINGS_DEFAULTS } from '../../ai/contract';
 import type { AiSettingsView } from '../../ai/settings';
 import type { SquireEvent } from '../contract';
 import type { EligibleConnection } from '../../connectors/service';
@@ -18,7 +19,6 @@ import type { SquireEvidenceRegistry } from '../evidence';
 import { buildSquireTools, SQUIRE_TOOL_DATA_CLASS } from '../tools';
 import { traceReadTool } from '../tracing';
 import {
-  INVESTIGATION_LIMITS,
   InvestigationStartError,
   observationCharsFor,
   runInvestigation,
@@ -32,15 +32,63 @@ const CHUNK = 48;
  */
 const resultBytes = (tool: string) => observationCharsFor(tool) - 700;
 
-/** The per-question token ceiling: the fixed cap, or a tenth of the daily budget when that is smaller. */
 const NOT_FOR_DIAGNOSIS: ReadonlySet<string> = new Set(['search_product_docs', 'get_catch_up']);
 
-export function investigationCeiling(settings: Pick<AiSettingsView, 'dailyTokenBudget'>): number {
+export type InvestigationSettings = Pick<
+  AiSettingsView,
+  | 'dailyTokenBudget'
+  | 'userDailyTokenBudget'
+  | 'squireQuestionTokenBudget'
+  | 'squireInvestigationMaxSteps'
+>;
+
+/**
+ * The per-question token ceiling: the administrator's per-question budget, never more than a whole day's
+ * budget (everyone's, or one person's), so a single question can always finish inside the daily limits.
+ */
+export function investigationCeiling(settings: InvestigationSettings): number {
+  const question =
+    settings.squireQuestionTokenBudget ?? AI_SETTINGS_DEFAULTS.squireQuestionTokenBudget;
   return Math.max(
-    8_000,
-    Math.min(INVESTIGATION_LIMITS.tokenCeiling, Math.floor(settings.dailyTokenBudget / 10))
+    AI_SETTINGS_BOUNDS.squireQuestionTokenBudget.min,
+    Math.min(question, settings.dailyTokenBudget, settings.userDailyTokenBudget)
   );
 }
+
+/** The administrator's step limit for one investigation. */
+export function investigationMaxSteps(settings: InvestigationSettings): number {
+  return settings.squireInvestigationMaxSteps ?? AI_SETTINGS_DEFAULTS.squireInvestigationMaxSteps;
+}
+
+type CeilingBound = 'question' | 'rule' | 'person' | 'workspace';
+
+/** The token ceiling of this question, and which limit set it (so the person can be told what to change). */
+function questionCeiling(input: {
+  settings: InvestigationSettings;
+  tokenCeiling?: number;
+  allowance?: { workspace: number; person: number | null };
+}): { tokens: number; bound: CeilingBound } {
+  const candidates: Array<[number, CeilingBound]> = [
+    [investigationCeiling(input.settings), 'question'],
+    [input.tokenCeiling ?? Number.POSITIVE_INFINITY, 'rule'],
+    [input.allowance?.person ?? Number.POSITIVE_INFINITY, 'person'],
+    [input.allowance?.workspace ?? Number.POSITIVE_INFINITY, 'workspace'],
+  ];
+  const [tokens, bound] = candidates.reduce((low, next) => (next[0] < low[0] ? next : low));
+  return { tokens: Math.max(0, Math.floor(tokens)), bound };
+}
+
+/** Said when a token limit stopped planning: which one, and who can change it. */
+const BUDGET_NOTICES: Record<CeilingBound, string | null> = {
+  question:
+    'This question reached its investigation token budget. An administrator can raise "Tokens per investigation" in Settings → Intelligence → AI.',
+  // An auto-investigation rule's own budget: shown on the rule, not to a person in chat.
+  rule: null,
+  person:
+    'Your daily AI allowance is nearly used, so this investigation was kept short. It resets at 00:00 UTC; an administrator can raise "Daily tokens per person" in Settings → Intelligence → AI.',
+  workspace:
+    'The workspace\'s daily AI budget is nearly used, so this investigation was kept short. It resets at 00:00 UTC; an administrator can raise "Daily token budget" in Settings → Intelligence → AI.',
+};
 
 /** A routed port for the capability, or the conversation's own port when no route resolves. */
 export async function portFor(
@@ -64,7 +112,7 @@ export async function* streamInvestigation(input: {
   context: Omit<AiRequestContext, 'capability'>;
   dataClass: AiDataClass;
   chatPort: LanguageModelPort;
-  settings: Pick<AiSettingsView, 'dailyTokenBudget'>;
+  settings: InvestigationSettings;
   evidence: SquireEvidenceRegistry;
   labels: Readonly<Record<string, string>>;
   suggestions: string[];
@@ -80,9 +128,17 @@ export async function* streamInvestigation(input: {
   /** When the answer is needed (epoch ms) or how long it may take: planning stops in time to conclude. */
   deadlineAt?: number;
   deadlineMs?: number;
-  /** Lower caps than the defaults (an auto-investigation rule's budget). */
+  /**
+   * Lower caps than the settings: an auto-investigation rule's budget, or what is left of today's budgets.
+   * The lower of these and the administrator's limits applies.
+   */
   tokenCeiling?: number;
   maxSteps?: number;
+  /**
+   * What is left of today's budgets for this person (`todayAllowance`). The question never plans past it, and
+   * when it is what stops planning the person is told which budget ran low and who can raise it.
+   */
+  allowance?: { workspace: number; person: number | null };
   /** An evidence pack exists for the incident: read it in the first, planner-free step. */
   seedEvidence?: boolean;
   /** Planner and conclusion model routes (an auto-investigation rule may choose others). */
@@ -119,6 +175,7 @@ export async function* streamInvestigation(input: {
     portFor(input.routes?.planner ?? 'CLASSIFY', input.dataClass, input.chatPort),
     portFor(input.routes?.diagnosis ?? 'DIAGNOSE', input.dataClass, input.chatPort),
   ]);
+  const ceiling = questionCeiling(input);
   const run = runInvestigation({
     question: input.question,
     preamble: input.preamble,
@@ -135,11 +192,11 @@ export async function* streamInvestigation(input: {
     labels: input.labels,
     ledger: input.evidence,
     envelope: capOutput,
-    tokenCeiling: Math.min(
-      investigationCeiling(input.settings),
-      input.tokenCeiling ?? Number.POSITIVE_INFINITY
+    tokenCeiling: ceiling.tokens,
+    maxSteps: Math.min(
+      investigationMaxSteps(input.settings),
+      input.maxSteps ?? Number.POSITIVE_INFINITY
     ),
-    ...(input.maxSteps !== undefined ? { maxSteps: input.maxSteps } : {}),
     ...(input.onUsage ? { onUsage: input.onUsage } : {}),
     ...(input.deadlineAt !== undefined ? { deadlineAt: input.deadlineAt } : {}),
     ...(input.deadlineMs !== undefined ? { deadlineMs: input.deadlineMs } : {}),
@@ -172,6 +229,9 @@ export async function* streamInvestigation(input: {
     return;
   }
   const answer = redactSecrets(outcome.answer);
+  // eslint-disable-next-line security/detect-object-injection -- bound is a member of a closed union
+  const limitNotice = outcome.stop === 'budget' ? BUDGET_NOTICES[ceiling.bound] : null;
+  if (limitNotice) yield { type: 'notice', text: limitNotice };
   if (outcome.partial)
     yield {
       type: 'notice',

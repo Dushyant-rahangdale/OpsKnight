@@ -91,6 +91,8 @@ async function runInvestigation(
   try {
     const answer = await collectSquireTurn(turn.person, turn.input, {
       timeoutMs: SQUIRE_INVESTIGATION_RUN_MS,
+      // The whole run bound applies once the turn is an investigation too (the default would cut it at 150s).
+      investigationTimeoutMs: SQUIRE_INVESTIGATION_RUN_MS,
       scope: { readTools: turn.readTools },
       onEvent: event => {
         if (event.type !== 'investigation') return;

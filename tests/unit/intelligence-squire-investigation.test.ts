@@ -6,6 +6,7 @@ import type {
 } from '@/lib/intelligence/ai/port';
 import {
   INVESTIGATION_LIMITS,
+  charged,
   estimateTokens,
   renderDiagnosis,
   runInvestigation,
@@ -101,6 +102,7 @@ function harness(options: { delayMs?: number; fail?: Set<string> } = {}) {
       'get_recent_changes',
       'get_service',
       'get_slo_status',
+      'get_telemetry_evidence',
       'list_alerts',
     ].map(tool),
   };
@@ -237,28 +239,67 @@ describe('investigation loop', () => {
     expect(outcome.answer).toContain('No hypothesis was supported by evidence');
   });
 
-  it('stops at 12 steps and returns a partial answer from the evidence read', async () => {
+  it('stops at the step limit and still concludes from the evidence read', async () => {
     const h = harness({ delayMs: 0 });
-    const plans: Plan[] = Array.from({ length: 20 }, (_, i) => ({
+    const plans: Plan[] = Array.from({ length: 40 }, (_, i) => ({
       thought: `step ${i + 1}`,
       calls: [call('get_service', { id: `s${i}` })],
       done: false,
     }));
     const planner = scriptedPort(plans, [10, 10]);
-    const diagnoser = scriptedPort([]);
+    const diagnoser = scriptedPort([
+      {
+        summary: 'Checkout errors follow the deploy.',
+        hypotheses: [],
+        nextChecks: ['Roll back the deploy'],
+      },
+    ]);
     const { steps, outcome } = await drain(
       runInvestigation(inputFor(h, planner, diagnoser, { maxSteps: 50 }))
     );
+    // A caller's limit is capped at the settings bound.
+    expect(planner.requests).toHaveLength(INVESTIGATION_LIMITS.maxStepsCap);
+    const planned = steps.filter(step => step.title !== 'Weighing the evidence');
+    expect(new Set(planned.map(step => step.index)).size).toBe(30);
+    expect(diagnoser.requests).toHaveLength(1);
+    expect(outcome).toMatchObject({ partial: false, stop: 'steps', reads: 30 });
+    expect(outcome.answer).toContain('Planning stopped because the step limit was reached');
+    expect(outcome.answer).toContain('investigation steps');
+  });
+
+  it('uses the default step limit when the caller sets none', async () => {
+    const h = harness({ delayMs: 0 });
+    const plans: Plan[] = Array.from({ length: 40 }, (_, i) => ({
+      thought: `step ${i + 1}`,
+      calls: [call('get_service', { id: `s${i}` })],
+      done: false,
+    }));
+    const planner = scriptedPort(plans, [10, 10]);
+    const diagnoser = scriptedPort([{ summary: 's', hypotheses: [], nextChecks: [] }]);
+    await drain(runInvestigation(inputFor(h, planner, diagnoser)));
     expect(planner.requests).toHaveLength(INVESTIGATION_LIMITS.maxSteps);
-    expect(new Set(steps.map(step => step.index)).size).toBe(12);
-    expect(outcome).toMatchObject({ partial: true, stop: 'steps', reads: 12 });
-    expect(diagnoser.requests).toHaveLength(0);
+  });
+
+  it('returns a partial answer when the step limit is reached and the conclusion fails', async () => {
+    const h = harness({ delayMs: 0 });
+    const plans: Plan[] = Array.from({ length: 5 }, (_, i) => ({
+      thought: `step ${i + 1}`,
+      calls: [call('get_service', { id: `s${i}` })],
+      done: false,
+    }));
+    const { outcome } = await drain(
+      runInvestigation(
+        inputFor(h, scriptedPort(plans, [10, 10]), scriptedPort([new Error('bad output')]), {
+          maxSteps: 3,
+        })
+      )
+    );
+    expect(outcome).toMatchObject({ partial: true, stop: 'diagnosis_failed' });
     expect(outcome.answer).toContain('## Investigation (partial)');
-    expect(outcome.answer).toContain('the step limit (12) was reached');
     expect(outcome.answer).toContain(`[Alert ${h.entries[0].id}](${h.entries[0].href})`);
   });
 
-  it('stops under the token ceiling and never calls the diagnosis model it cannot afford', async () => {
+  it('stops planning at the token ceiling and concludes within it', async () => {
     const h = harness();
     const planner = scriptedPort(
       Array.from({ length: 5 }, (_, i) => ({
@@ -268,16 +309,65 @@ describe('investigation loop', () => {
       })),
       [5_000, 1_000]
     );
+    const diagnoser = scriptedPort(
+      [{ summary: 's', hypotheses: [], nextChecks: [] }],
+      [3_000, 500]
+    );
+    const { outcome } = await drain(
+      runInvestigation(inputFor(h, planner, diagnoser, { tokenCeiling: 20_000 }))
+    );
+    expect(planner.requests.length).toBeLessThan(5);
+    expect(diagnoser.requests).toHaveLength(1);
+    expect(outcome).toMatchObject({ partial: false, stop: 'budget' });
+    expect(outcome.tokens).toBeLessThanOrEqual(20_000);
+    expect(outcome.answer).toContain('Planning stopped because the per-question token budget');
+    expect(outcome.answer).toContain('tokens per investigation');
+  });
+
+  it('never calls the diagnosis model it cannot afford', async () => {
+    const h = harness();
+    // Each planning call reports far more than estimated, so nothing is left for the conclusion.
+    const planner = scriptedPort(
+      [
+        { thought: 't0', calls: [call('get_service', { id: 's0' })], done: false },
+        { thought: 't1', calls: [call('get_service', { id: 's1' })], done: false },
+      ],
+      [18_000, 1_000]
+    );
     const diagnoser = scriptedPort([]);
     const { outcome } = await drain(
       runInvestigation(inputFor(h, planner, diagnoser, { tokenCeiling: 20_000 }))
     );
-    expect(outcome.stop).toBe('budget');
-    expect(outcome.partial).toBe(true);
-    expect(outcome.tokens).toBeLessThanOrEqual(20_000);
-    expect(planner.requests.length).toBeLessThan(5);
     expect(diagnoser.requests).toHaveLength(0);
+    expect(outcome).toMatchObject({ partial: true, stop: 'budget' });
     expect(outcome.answer).toContain('token budget was reached');
+    expect(outcome.answer).toContain('an administrator can raise the investigation limits');
+  });
+
+  it('reads the evidence pack once, and keeps it in view instead of reading it again', async () => {
+    const h = harness({ delayMs: 0 });
+    const planner = scriptedPort([
+      { thought: 'pack', calls: [call('get_telemetry_evidence', { id: 'i1' })], done: false },
+      {
+        thought: 'pack again',
+        calls: [call('get_telemetry_evidence', { id: 'i1', window: 60 })],
+        done: false,
+      },
+    ]);
+    const diagnoser = scriptedPort([{ summary: 's', hypotheses: [], nextChecks: [] }]);
+    const { outcome } = await drain(runInvestigation(inputFor(h, planner, diagnoser)));
+    expect(h.calls.filter(item => item.tool === 'get_telemetry_evidence')).toHaveLength(1);
+    // The repeat leaves nothing new to read, so the run concludes.
+    expect(outcome).toMatchObject({ stop: 'concluded', reads: 1 });
+    const planned = JSON.stringify(planner.requests[1].messages);
+    expect(planned).toContain('never repeat one');
+  });
+
+  it("counts cache reads against the ceiling at the daily budgets' weight", () => {
+    expect(charged({ inputTokens: 10_000, outputTokens: 500, cacheReadTokens: 8_000 })).toBe(
+      10_000 + 500 - 7_200
+    );
+    expect(charged({ inputTokens: 1_000, outputTokens: 100 })).toBe(1_100);
   });
 
   it('reserves the whole diagnosis allowance before concluding', async () => {

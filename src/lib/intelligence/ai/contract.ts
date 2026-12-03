@@ -37,6 +37,9 @@ export const AI_SETTINGS_BOUNDS = {
   requestTimeoutMs: { min: 1_000, max: 120_000 },
   backgroundAiBudgetPercent: { min: 0, max: 80 },
   proactiveNotesPerServiceDaily: { min: 0, max: 1_000 },
+  /** One investigation question: planning, reads and the conclusion together. */
+  squireQuestionTokenBudget: { min: 8_000, max: 2_000_000 },
+  squireInvestigationMaxSteps: { min: 3, max: 30 },
 } as const;
 
 export const AI_SETTINGS_DEFAULTS = {
@@ -48,9 +51,10 @@ export const AI_SETTINGS_DEFAULTS = {
   squireAnimations: true,
   allowExternalFallback: false,
   requestsPerMinutePerUser: 20,
-  dailyTokenBudget: 500_000,
+  // Sized for investigations (up to ~150k tokens a question): about 20 deep questions per person a day.
+  dailyTokenBudget: 20_000_000,
   backgroundEmbeddingBudgetPercent: 20,
-  userDailyTokenBudget: 100_000,
+  userDailyTokenBudget: 3_000_000,
   maxOutputTokens: 1_024,
   requestTimeoutMs: 30_000,
   allowedDataRegions: [] as string[],
@@ -64,6 +68,8 @@ export const AI_SETTINGS_DEFAULTS = {
   spendControlsEnabled: false,
   backgroundAiBudgetPercent: 30,
   proactiveNotesPerServiceDaily: 20,
+  squireQuestionTokenBudget: 150_000,
+  squireInvestigationMaxSteps: 15,
 } as const;
 
 /** Shared internal identity; interactive semantic queries continue to use the person's identity. */
@@ -103,6 +109,9 @@ export function backgroundAiTokenBudget(limits: {
 
 /** From this share of a daily budget, AI degrades: small model, shorter answers, background paused. */
 export const AI_DEGRADE_AT = 0.8;
+
+/** Weight of one cache-read token against every token budget (daily, per-user, team, capability, question). */
+export const CACHE_READ_BUDGET_WEIGHT = 0.1;
 
 export { AI_LEAN_NOTICE } from './notices';
 
@@ -166,6 +175,9 @@ export const aiSettingsInputSchema = z
     proactiveNotesPerServiceDaily: intIn(
       AI_SETTINGS_BOUNDS.proactiveNotesPerServiceDaily
     ).optional(),
+    // Investigation depth. Optional: a client that does not send them keeps the saved values.
+    squireQuestionTokenBudget: intIn(AI_SETTINGS_BOUNDS.squireQuestionTokenBudget).optional(),
+    squireInvestigationMaxSteps: intIn(AI_SETTINGS_BOUNDS.squireInvestigationMaxSteps).optional(),
     expectedRevision: z.number().int().nonnegative(),
   })
   .strict();

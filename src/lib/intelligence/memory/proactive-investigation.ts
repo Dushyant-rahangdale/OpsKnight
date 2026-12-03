@@ -4,6 +4,7 @@ import { CAPABILITIES, type Capability } from '@/lib/authorization';
 import type { AuthorizationActor } from '@/lib/authorization-policy';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { registerAiGateway } from '../ai/gateway';
+import { todayAllowance } from '../ai/budget';
 import { resolveLanguageModel, type AiDataClass } from '../ai/port';
 import { getGuidance } from '../ai/prompts';
 import { getAiSettings } from '../ai/settings';
@@ -196,6 +197,10 @@ export async function investigateIncident(
     // A slow run concludes from what it read instead of being aborted by the job budget (and retried).
     ...(deadline !== undefined ? { deadlineAt: deadline } : {}),
     ...limits,
+    // Never plan past what is left of today's workspace budget; the gateway still admits every call.
+    ...(await todayAllowance(proactiveAiActor(incidentId), settings)
+      .then(allowance => ({ allowance }))
+      .catch(() => ({}))),
     seedEvidence: Boolean(pack),
     finish: async () => ({ type: 'done' }),
     // The planner could not start: no ordinary chat answer here, the next scan may try again.

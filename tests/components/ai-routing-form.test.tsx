@@ -34,3 +34,34 @@ it('falls back to the priority order wording while spend controls are off', () =
   render(<AiRoutingForm {...props} routing={{}} />);
   expect(screen.getByTestId('route-source-CLASSIFY')).toHaveTextContent('Default: priority order');
 });
+
+it('shows the investigation limits with their saved values', () => {
+  render(
+    <AiRoutingForm
+      {...props}
+      routing={{}}
+      questionTokenBudget={200_000}
+      investigationMaxSteps={20}
+      dailyTokenBudget={20_000_000}
+      userDailyTokenBudget={3_000_000}
+    />
+  );
+  expect(screen.getByLabelText('Tokens per investigation')).toHaveValue(200_000);
+  expect(screen.getByLabelText('Investigation steps')).toHaveValue(20);
+  expect(screen.getByTestId('investigation-budget-guidance')).toHaveTextContent(
+    'about 15 questions per person and 100 for the whole workspace'
+  );
+});
+
+it('warns when one investigation could use more than a person has in a day', () => {
+  render(
+    <AiRoutingForm
+      {...props}
+      routing={{}}
+      questionTokenBudget={500_000}
+      dailyTokenBudget={20_000_000}
+      userDailyTokenBudget={300_000}
+    />
+  );
+  expect(screen.getByRole('status')).toHaveTextContent('Higher than "Daily tokens per person"');
+});

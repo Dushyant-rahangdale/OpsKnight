@@ -6660,11 +6660,11 @@ model AiSettings {
   squireMobileEnabled     Boolean  @default(false)
   allowExternalFallback   Boolean  @default(false)
   requestsPerMinutePerUser Int     @default(20)
-  dailyTokenBudget        Int      @default(500000)
+  dailyTokenBudget        Int      @default(20000000)
   // A sub-limit inside the global budget; background backfills cannot consume it all.
   backgroundEmbeddingBudgetPercent Int @default(20)
   // Per person per UTC day, so one heavy user cannot spend the whole budget for everyone.
-  userDailyTokenBudget    Int      @default(100000)
+  userDailyTokenBudget    Int      @default(3000000)
   maxOutputTokens         Int      @default(1024)
   requestTimeoutMs        Int      @default(30000)
   // Optional per-capability routing: {"DIAGNOSE": {"providerId": "...", "model": "..."}}. Null uses the
@@ -6672,6 +6672,9 @@ model AiSettings {
   capabilityRouting       Json?
   // Multi-step investigation mode for diagnostic questions (plan, parallel reads, ranked hypotheses).
   squireInvestigationEnabled Boolean @default(false)
+  // Investigation depth: the token budget of one question (planning, reads and the conclusion) and its steps.
+  squireQuestionTokenBudget Int     @default(150000)
+  squireInvestigationMaxSteps Int   @default(15)
   // Reuse an earlier AI answer when the exact same input is asked again in the same scope. Opt-in.
   resultCacheEnabled      Boolean  @default(false)
   // Spend controls (off by default): default model routing, the background allowance and degradation.

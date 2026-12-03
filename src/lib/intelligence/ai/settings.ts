@@ -50,6 +50,10 @@ export interface AiSettingsView {
   capabilityRouting?: CapabilityRouting;
   /** Multi-step investigation mode for diagnostic questions; off unless an administrator enables it. */
   squireInvestigationEnabled?: boolean;
+  /** Token budget of one investigation question (planning, reads, conclusion). */
+  squireQuestionTokenBudget?: number;
+  /** Planning steps one investigation may take. */
+  squireInvestigationMaxSteps?: number;
   /** Reuse an earlier AI answer for an identical input in the same scope; off unless enabled. */
   resultCacheEnabled?: boolean;
   /**
@@ -87,6 +91,8 @@ const SETTINGS_SELECT = {
   requestTimeoutMs: true,
   capabilityRouting: true,
   squireInvestigationEnabled: true,
+  squireQuestionTokenBudget: true,
+  squireInvestigationMaxSteps: true,
   resultCacheEnabled: true,
   spendControlsEnabled: true,
   backgroundAiBudgetPercent: true,

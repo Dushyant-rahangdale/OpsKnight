@@ -17,10 +17,18 @@ export async function updateAiRouting(
   input: unknown,
   actor: IntelligenceActor
 ): Promise<AiSettingsView> {
-  const { expectedRevision, capabilityRouting, squireInvestigationEnabled } = parseOrThrow(
-    aiRoutingInputSchema,
-    input
-  );
+  const {
+    expectedRevision,
+    capabilityRouting,
+    squireInvestigationEnabled,
+    squireQuestionTokenBudget,
+    squireInvestigationMaxSteps,
+  } = parseOrThrow(aiRoutingInputSchema, input);
+  // Omitted limits keep what is saved (older clients do not send them).
+  const limits = {
+    ...(squireQuestionTokenBudget !== undefined ? { squireQuestionTokenBudget } : {}),
+    ...(squireInvestigationMaxSteps !== undefined ? { squireInvestigationMaxSteps } : {}),
+  };
   const providerIds = [
     ...new Set(
       Object.values(capabilityRouting).flatMap(route => (route ? [route.providerId] : []))
@@ -65,12 +73,14 @@ export async function updateAiRouting(
       create: {
         capabilityRouting: stored,
         squireInvestigationEnabled,
+        ...limits,
         revision: 1,
         updatedBy: actor.actorId,
       },
       update: {
         capabilityRouting: stored,
         squireInvestigationEnabled,
+        ...limits,
         revision: { increment: 1 },
         updatedBy: actor.actorId,
       },
@@ -88,11 +98,15 @@ export async function updateAiRouting(
         oldValue: {
           capabilityRouting: { ...previous.capabilityRouting },
           squireInvestigationEnabled: previous.squireInvestigationEnabled ?? false,
+          squireQuestionTokenBudget: previous.squireQuestionTokenBudget,
+          squireInvestigationMaxSteps: previous.squireInvestigationMaxSteps,
           revision: previous.revision,
         },
         newValue: {
           capabilityRouting: { ...next.capabilityRouting },
           squireInvestigationEnabled: next.squireInvestigationEnabled ?? false,
+          squireQuestionTokenBudget: next.squireQuestionTokenBudget,
+          squireInvestigationMaxSteps: next.squireInvestigationMaxSteps,
           revision: next.revision,
         },
       },

@@ -1,4 +1,5 @@
 import { z } from 'zod/v4';
+import { AI_SETTINGS_BOUNDS } from './contract';
 import type { AiCapability } from './port';
 import type { ProviderKind } from './pricing';
 
@@ -163,6 +164,19 @@ export function applyDefaultTiers<P extends { kind: ProviderKind; model: string 
 export const aiRoutingInputSchema = z
   .object({
     squireInvestigationEnabled: z.boolean(),
+    // Optional: a client that does not send the investigation limits keeps the saved values.
+    squireQuestionTokenBudget: z
+      .number()
+      .int()
+      .min(AI_SETTINGS_BOUNDS.squireQuestionTokenBudget.min)
+      .max(AI_SETTINGS_BOUNDS.squireQuestionTokenBudget.max)
+      .optional(),
+    squireInvestigationMaxSteps: z
+      .number()
+      .int()
+      .min(AI_SETTINGS_BOUNDS.squireInvestigationMaxSteps.min)
+      .max(AI_SETTINGS_BOUNDS.squireInvestigationMaxSteps.max)
+      .optional(),
     capabilityRouting: capabilityRoutingSchema,
     expectedRevision: z.number().int().nonnegative(),
   })

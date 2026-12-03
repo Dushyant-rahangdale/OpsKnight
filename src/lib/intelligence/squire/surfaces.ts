@@ -96,7 +96,13 @@ export async function collectSquireTurn(
     )
   );
   let cut = false;
-  const events = streamSquire(actor, parsed.data, controller.signal, options.scope);
+  // An investigation plans only until shortly before the cut-off, then concludes from what it read.
+  const deadlineAt =
+    started + (options.investigationTimeoutMs ?? SQUIRE_INVESTIGATION_TIMEOUT_MS) - 2_000;
+  const events = streamSquire(actor, parsed.data, controller.signal, {
+    ...options.scope,
+    deadlineAt,
+  });
   try {
     for (;;) {
       const next = await Promise.race([events.next(), woundDown]);

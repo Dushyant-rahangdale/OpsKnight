@@ -17,6 +17,7 @@ import { CAPABILITIES, hasCapability } from '@/lib/authorization';
 import { incidentReadWhere, runbookReadWhere } from '@/lib/authorization-filters';
 import type { AuthorizationActor } from '@/lib/authorization-policy';
 import { registerAiGateway } from '../ai/gateway';
+import { exhaustedBudget, todayAllowance } from '../ai/budget';
 import {
   resolveLanguageModel,
   highestDataClass,
@@ -191,6 +192,18 @@ export interface SquireTurnScope {
    * (proposal tools are unaffected: they only describe a change the person confirms in OpsKnight).
    */
   readTools?: ReadonlySet<string>;
+  /**
+   * When a surface needs the answer (epoch ms; Slack, Teams, MCP). An investigation stops planning in time to
+   * conclude from what it read, instead of being cut off with no conclusion.
+   */
+  deadlineAt?: number;
+}
+
+/** Which daily budget ran out, what happens now, and who can raise it. */
+export function budgetExhaustedNotice(which: 'person' | 'workspace'): string {
+  return which === 'person'
+    ? 'You have used your daily AI allowance. Showing a basic answer until it resets at 00:00 UTC. Ask an administrator to raise "Daily tokens per person" in Settings → Intelligence → AI if you need more.'
+    : 'The workspace\'s daily AI budget is used up. Showing a basic answer until it resets at 00:00 UTC. An administrator can raise "Daily token budget" in Settings → Intelligence → AI.';
 }
 
 /** Whether the turn may use any of these read tools. */
@@ -686,7 +699,7 @@ async function* squireTurn(
                 limit === 'rate'
                   ? 'You have reached the per-minute AI limit. Showing a basic answer; try again in a minute.'
                   : limit === 'budget'
-                    ? "Today's AI budget is used up (your share or the workspace's). Showing a basic answer."
+                    ? budgetExhaustedNotice(await exhaustedBudget(actor.id, settings))
                     : 'AI is unavailable right now. Showing a basic answer.',
             };
             yield* basicAnswer(
@@ -786,6 +799,11 @@ async function* squireTurn(
             observability,
             knowledge,
             ...(scope.readTools ? { readTools: scope.readTools } : {}),
+            ...(scope.deadlineAt !== undefined ? { deadlineAt: scope.deadlineAt } : {}),
+            // A planning hint; the gateway still admits every call. Unknown usage plans to the settings alone.
+            ...(await todayAllowance(actor.id, settings)
+              .then(allowance => ({ allowance }))
+              .catch(() => ({}))),
             finish: answer =>
               contextProofs(
                 actor,
