@@ -282,6 +282,48 @@ export async function draftDashboardAction(text: string): Promise<
   });
 }
 
+/** A draft from a link Squire prepared (metric ids, title, period): shown as a draft, saved only on Create. */
+export async function draftFromLinkAction(input: unknown): Promise<
+  Result<{
+    draft: {
+      name: string;
+      filters: string;
+      source: 'ai' | 'template';
+      templateId?: string;
+      widgets: DashboardFields['widgets'];
+    };
+  }>
+> {
+  return run('draft', async () => {
+    const { draftFromMetrics } = await import('@/lib/reports/ai-builder');
+    const actor = await getCurrentAuthorizationActor();
+    const { actorHasCapability } = await import('@/lib/authorization-policy');
+    const { CAPABILITIES } = await import('@/lib/authorization');
+    if (!actorHasCapability(actor, CAPABILITIES.REPORT_MANAGE)) {
+      throw new AppError({
+        code: 'AUTHORIZATION_DENIED',
+        userMessage: 'You need permission to manage reports.',
+      });
+    }
+    const parsed = z
+      .object({
+        title: z.string().trim().max(80).default(''),
+        metrics: z.array(z.string().trim().min(1).max(64)).min(1).max(16),
+        range: z.string().max(10).nullish(),
+        filters: z.string().max(2000).optional(),
+      })
+      .parse(input);
+    const draft = draftFromMetrics(actor, parsed);
+    if (!draft) {
+      throw new AppError({
+        code: 'VALIDATION_FAILED',
+        userMessage: 'None of those metrics are available to you.',
+      });
+    }
+    return { draft };
+  });
+}
+
 // ---------------------------------------------------------------- refresh
 
 /**

@@ -39,8 +39,11 @@ const { buildAnalyticsTools, ANALYTICS_TOOL_DATA_CLASS } =
 const { SQUIRE_TOOL_DATA_CLASS } = await import('@/lib/intelligence/squire/tools');
 
 const actor = { id: 'u1', status: 'ACTIVE' } as never;
-const tool = (name: string, page?: Parameters<typeof buildAnalyticsTools>[1]['page']) =>
-  buildAnalyticsTools(actor, { page }).find(candidate => candidate.name === name)!;
+type Page = { kind: 'analytics' | 'dashboard'; id: string; filters?: string };
+const tool = (name: string, page?: Page) => {
+  const found = buildAnalyticsTools(actor, { page }).find(candidate => candidate.name === name)!;
+  return { execute: (input: unknown) => found.execute!(input) };
+};
 const numberResult = (value: number, previous: number) => ({
   ok: true,
   data: { kind: 'number', value, previous },
@@ -149,5 +152,49 @@ describe('Squire analytics tools', () => {
         }
       ).explanation
     ).toBeNull();
+  });
+
+  it('prepares dashboard changes as links to review, never saving anything', async () => {
+    isAdmin = false;
+    expect(
+      await tool('prepare_dashboard_change').execute({ change: 'create', metrics: ['incidents'] })
+    ).toEqual({ error: 'Changing dashboards needs permission to manage reports.' });
+    // REPORT_MANAGE comes from the same switch as admin in this mock.
+    isAdmin = true;
+    const created = (await tool('prepare_dashboard_change', {
+      kind: 'analytics',
+      id: 'overview',
+      filters: 'team=t1',
+    }).execute({
+      change: 'create',
+      title: 'Payments',
+      metrics: ['incidents', 'mttrP50', 'nope'],
+      period: '7d',
+    })) as { link: string };
+    expect(created.link).toBe(
+      '/reports/dashboards?draft=1&metrics=incidents%2CmttrP50&title=Payments&range=7d&filters=team%3Dt1'
+    );
+    getDashboard.mockResolvedValueOnce({ id: 'd1', name: 'Ops', canEdit: false });
+    expect(
+      await tool('prepare_dashboard_change', { kind: 'dashboard', id: 'd1' }).execute({
+        change: 'add_widgets',
+        metrics: ['incidents'],
+      })
+    ).toEqual({ error: 'Only the dashboard owner can add widgets to it.' });
+    getDashboard.mockResolvedValueOnce({ id: 'd1', name: 'Ops', canEdit: true });
+    expect(
+      (
+        (await tool('prepare_dashboard_change', { kind: 'dashboard', id: 'd1' }).execute({
+          change: 'add_widgets',
+          metrics: ['mttaP90'],
+        })) as { link: string }
+      ).link
+    ).toBe('/reports/dashboards/d1?edit=1&add=mttaP90');
+    expect(
+      await tool('prepare_dashboard_change', {
+        kind: 'dashboard',
+        id: 'template:executive-overview',
+      }).execute({ change: 'schedule' })
+    ).toEqual({ error: 'Open or name a saved dashboard; ready-made ones are copied first.' });
   });
 });

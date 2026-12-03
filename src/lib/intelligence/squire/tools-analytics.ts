@@ -36,6 +36,7 @@ export const ANALYTICS_TOOL_DATA_CLASS: Readonly<Record<string, AiDataClass>> = 
   get_dashboard_data: 'INTERNAL',
   list_incidents_behind_metric: 'INTERNAL',
   get_business_impact: 'INTERNAL',
+  prepare_dashboard_change: 'INTERNAL',
 };
 
 export const ANALYTICS_TOOL_LABELS: Readonly<Record<string, string>> = {
@@ -45,6 +46,7 @@ export const ANALYTICS_TOOL_LABELS: Readonly<Record<string, string>> = {
   get_dashboard_data: 'Reading the dashboard',
   list_incidents_behind_metric: 'Reading the incidents behind a number',
   get_business_impact: 'Reading the business impact',
+  prepare_dashboard_change: 'Preparing the dashboard change',
 };
 
 /** The Analytics page Squire was opened on, so "these numbers" and "this dashboard" mean what is on screen. */
@@ -372,6 +374,76 @@ export function buildAnalyticsTools(
           })),
           ...(report.truncated ? { truncated: true } : {}),
           link: `/reports/business-impact?days=${params.days}`,
+        };
+      },
+    },
+    {
+      name: 'prepare_dashboard_change',
+      description:
+        'Prepare a dashboard change for the person to confirm: create a new dashboard from metric ids, add widgets to a dashboard (the open one by default), or schedule a dashboard by email or chat. Returns a link that opens the change ready to review; nothing is saved until the person saves it there. Give the link with one sentence saying what it opens. Only for people who manage reports.',
+      kind: 'READ',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          change: { type: 'string', enum: ['create', 'add_widgets', 'schedule'] },
+          dashboardId: { type: 'string', minLength: 1, maxLength: 80 },
+          title: { type: 'string', maxLength: 80 },
+          metrics: {
+            type: 'array',
+            items: { type: 'string', maxLength: 64 },
+            maxItems: 16,
+          },
+          period: { type: 'string', enum: [...ANALYTICS_RANGES] },
+        },
+        required: ['change'],
+        additionalProperties: false,
+      },
+      execute: async input => {
+        const parsed = z
+          .object({
+            change: z.enum(['create', 'add_widgets', 'schedule']),
+            dashboardId: z.string().trim().min(1).max(80).optional(),
+            title: z.string().trim().max(80).optional(),
+            metrics: z.array(z.string().trim().min(1).max(64)).max(16).optional(),
+            period: rangeSchema,
+          })
+          .strict()
+          .safeParse(input);
+        if (!parsed.success) return { error: 'Invalid input' };
+        if (!actorHasCapability(actor, CAPABILITIES.REPORT_MANAGE))
+          return { error: 'Changing dashboards needs permission to manage reports.' };
+        const metrics = [...new Set(parsed.data.metrics ?? [])].filter(metric => {
+          const entry = getCatalogEntry(metric);
+          return entry && entry.shape !== 'note' && canSeeAccess(actor, entry.access);
+        });
+        if (parsed.data.change === 'create') {
+          if (!metrics.length) return { error: 'Pick metric ids from list_report_metrics first.' };
+          const query = new URLSearchParams({ draft: '1', metrics: metrics.join(',') });
+          if (parsed.data.title) query.set('title', parsed.data.title);
+          if (parsed.data.period) query.set('range', parsed.data.period);
+          if (pageFilters) query.set('filters', pageFilters);
+          return {
+            link: `/reports/dashboards?${query.toString()}`,
+            opens:
+              'A draft dashboard to review; it is created only when the person chooses Create.',
+          };
+        }
+        const onScreen = options.page?.kind === 'dashboard' ? options.page.id : undefined;
+        const id = parsed.data.dashboardId ?? onScreen;
+        if (!id || id.startsWith('template:'))
+          return { error: 'Open or name a saved dashboard; ready-made ones are copied first.' };
+        const dashboard = await getDashboard(actor, id);
+        if (!dashboard) return NOT_FOUND;
+        if (parsed.data.change === 'schedule')
+          return {
+            link: `/reports/dashboards/${dashboard.id}?schedule=1`,
+            opens: `The schedule dialog for “${dashboard.name}”; nothing is scheduled until the person saves it.`,
+          };
+        if (!dashboard.canEdit) return { error: 'Only the dashboard owner can add widgets to it.' };
+        if (!metrics.length) return { error: 'Pick metric ids from list_report_metrics first.' };
+        return {
+          link: `/reports/dashboards/${dashboard.id}?edit=1&add=${metrics.join(',')}`,
+          opens: `“${dashboard.name}” in edit mode with ${metrics.length} widget(s) added; they are saved only when the person chooses Save.`,
         };
       },
     },

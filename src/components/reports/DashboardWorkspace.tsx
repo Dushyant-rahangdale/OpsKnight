@@ -456,6 +456,39 @@ export default function DashboardWorkspace({
     if (new URLSearchParams(window.location.search).get('present') === '1') setPresenting(true);
   }, []);
 
+  // Links prepared by Squire: ?add=<metric ids> adds those widgets in edit mode (unsaved until Save),
+  // ?schedule=1 opens the schedule dialog. Nothing is saved without the person.
+  useEffect(() => {
+    const search = new URLSearchParams(window.location.search);
+    const add = search.get('add');
+    const schedule = search.get('schedule') === '1';
+    if (!add && !schedule) return;
+    if (schedule && dashboard.id) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reads browser-only state after mount (hydration-safe)
+      setScheduleOpen(true);
+    }
+    if (add && editing) {
+      let next = widgets;
+      for (const metricKey of new Set(add.split(',').slice(0, 16))) {
+        const entry = getCatalogEntry(metricKey);
+        if (!entry || entry.shape === 'note') continue;
+        const position = firstFreeSpot(next, entry.size.w, entry.size.h);
+        next = [...next, { id: newId(), metricKey: entry.id, title: null, position, config: {} }];
+      }
+      if (next !== widgets) change(next);
+    }
+    search.delete('add');
+    search.delete('schedule');
+    const rest = search.toString();
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${window.location.pathname}${rest ? `?${rest}` : ''}`
+    );
+    // Once, on arrival: the link describes what to do when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     const exit = () => {
       if (!document.fullscreenElement) setPresenting(false);

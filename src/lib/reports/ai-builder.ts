@@ -166,6 +166,38 @@ export function sanitizeDraft(
   };
 }
 
+/**
+ * A draft from metric ids already chosen (Squire prepares these): the same catalog and access checks and
+ * layout as a described draft, with no model call. Shown as a draft; nothing is saved until Create.
+ */
+export function draftFromMetrics(
+  actor: AuthorizationActor,
+  input: { title: string; metrics: string[]; range?: string | null; filters?: string }
+): DashboardDraft | null {
+  const byId = new Map(
+    CATALOG.filter(entry => canSeeAccess(actor, entry.access)).map(entry => [entry.id, entry])
+  );
+  const draft = sanitizeDraft(
+    {
+      title: input.title,
+      range: input.range ?? null,
+      widgets: input.metrics.map(metric => ({ metric, viz: null })),
+    },
+    byId
+  );
+  if (!draft.picks.length) return null;
+  const query = toAnalyticsSearchParams(
+    parseAnalyticsParams(new URLSearchParams(input.filters ?? ''))
+  );
+  if (draft.range) query.set('range', draft.range);
+  return {
+    name: draft.title || 'New dashboard',
+    filters: query.toString(),
+    widgets: layout(draft.picks),
+    source: 'ai',
+  };
+}
+
 export async function draftDashboard(
   actor: AuthorizationActor,
   text: string
