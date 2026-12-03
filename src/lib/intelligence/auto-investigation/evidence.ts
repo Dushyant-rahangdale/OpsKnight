@@ -128,6 +128,8 @@ export interface EvidenceRequest {
     source: AlertSource | null;
     /** Other names the service may go by (catalog alias, OpsKnight service slug), tried when a read finds nothing. */
     alternates?: readonly string[];
+    /** The alert's own job/instance label matchers (filled from the lead alert when not given). */
+    matchers?: string | null;
   };
   options: { signals: readonly EvidenceSignal[]; lookbackMinutes: number; baseline: boolean };
   /** The lead alert's stored payload (Uptime Kuma checks read their state from it, no network). */
@@ -216,6 +218,8 @@ interface Binding {
   source: EvidenceSection['binding'];
   selector: TelemetrySelector;
   recipes: Recipe[] | null;
+  /** Set by a retry: the Prometheus label that names the service (default service_name). */
+  serviceLabel?: 'job';
 }
 
 /** Explicit bindings first (exact environment before "any"), then every other connection the team may use. */
@@ -598,6 +602,8 @@ async function runRecipe(
     env: named(binding.selector.env ?? request.resolution.env, SELECTOR_NAME),
     matchers: binding.selector.matchers ?? null,
     entity: named(binding.selector.entity ?? request.resolution.entity, ENTITY_NAME),
+    alertMatchers: request.resolution.matchers ?? null,
+    serviceLabel: binding.serviceLabel,
   };
   let query = '';
   // A rollout in the window names its namespace: better than guessing it from the environment.
@@ -1112,6 +1118,11 @@ function commitUrlOf(
   labels: Record<string, unknown>
 ) {
   if (!row.version || !SHA.test(row.version)) return null;
+  // The repository's own URL wins: a deploy's url is often the deployed site or a CI log on another host.
+  if (typeof labels.repositoryUrl === 'string' && labels.repositoryUrl.startsWith('https://')) {
+    const gitlab = typeof labels.project === 'string' && !labels.appNamespace;
+    return `${labels.repositoryUrl}/${gitlab || /gitlab/i.test(labels.repositoryUrl) ? '-/' : ''}commit/${row.version}`;
+  }
   let origin = 'https://github.com';
   try {
     if (row.url) origin = new URL(row.url).origin;
@@ -1352,6 +1363,35 @@ async function readAnyName(
       };
     if (next.section.status !== 'empty') break;
   }
+  // OTLP ingest into Prometheus names the service in `job`, not `service_name`: one more try under that label.
+  if (
+    !binding.serviceLabel &&
+    (lane.connection.kind === 'PROMETHEUS' || lane.connection.kind === 'GRAFANA') &&
+    recipe.query?.includes('{{promSelector}}') &&
+    firstName
+  ) {
+    const byJob = await runRecipe(
+      recipe,
+      { ...binding, serviceLabel: 'job' },
+      lane,
+      request,
+      windows,
+      deps,
+      broken,
+      code
+    );
+    if (byJob.section.status === 'ok')
+      return {
+        ...byJob,
+        section: {
+          ...byJob.section,
+          summary: `Read by the job label (no service_name label). ${byJob.section.summary}`.slice(
+            0,
+            AUTO_INVESTIGATION_LIMITS.sectionChars
+          ),
+        },
+      };
+  }
   return tried.length > 1
     ? {
         ...result,
@@ -1394,6 +1434,8 @@ export async function collectEvidence(
   }
   // What fired comes first: the condition, value and start time the alert itself reports.
   const fired = alertContext(request.leadAlert ?? null);
+  if (request.resolution.matchers === undefined && fired.matchers)
+    request = { ...request, resolution: { ...request.resolution, matchers: fired.matchers } };
   if (fired.lines.length)
     sections.push({
       recipeId: 'alert',

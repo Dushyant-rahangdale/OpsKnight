@@ -28,6 +28,20 @@ const label = (into: Record<string, string | number | boolean>, key: string, val
     Object.assign(into, { [key]: value });
 };
 
+/** A repository's https web URL (no credentials, query or trailing ".git"), or undefined. */
+export const httpsUrl = (value: unknown): string | undefined => {
+  const text = str(value, 300);
+  if (!text) return undefined;
+  try {
+    const url = new URL(text.replace(/\.git$/, ''));
+    return url.protocol === 'https:' && !url.username && !url.password
+      ? `${url.origin}${url.pathname.replace(/\/+$/, '')}`.slice(0, 128)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 /** Argo CD notification webhook (the default `app` template). Only finished syncs are recorded. */
 export function mapArgoCdChange(payload: unknown): MappedChange | null {
   const body = obj(payload);
@@ -41,10 +55,19 @@ export function mapArgoCdChange(payload: unknown): MappedChange | null {
   const phase = str(operation.phase) ?? str(body.phase);
   const finishedAt = str(operation.finishedAt) ?? str(body.finishedAt);
   if (phase && !['Succeeded', 'Failed', 'Error'].includes(phase)) return null;
-  const revision = str(sync.revision) ?? str(body.revision, 100);
+  // Multi-source apps report revisions[] and leave revision empty.
+  const revision =
+    str(sync.revision) ??
+    (Array.isArray(sync.revisions) ? str(sync.revisions[0], 100) : null) ??
+    str(body.revision, 100);
   const labels: Record<string, string | number | boolean> = {};
-  label(labels, 'namespace', metadata.namespace ?? obj(app.spec).project);
-  label(labels, 'project', obj(app.spec).project);
+  const spec = obj(app.spec);
+  // Where the app deploys, not where its Application object lives (usually "argocd").
+  label(labels, 'namespace', obj(spec.destination).namespace);
+  label(labels, 'appNamespace', metadata.namespace);
+  label(labels, 'project', spec.project);
+  const source = obj(spec.source ?? (Array.isArray(spec.sources) ? spec.sources[0] : undefined));
+  label(labels, 'repositoryUrl', httpsUrl(source.repoURL));
   label(labels, 'phase', phase);
   label(labels, 'syncStatus', sync.status);
   const destination = obj(obj(app.spec).destination);

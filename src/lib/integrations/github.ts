@@ -32,6 +32,7 @@ export type GitHubEvent = {
   check_run?: {
     id: number;
     name: string;
+    head_sha?: string;
     check_suite?: { head_branch?: string | null };
     status: 'queued' | 'in_progress' | 'completed';
     conclusion?:
@@ -51,6 +52,7 @@ export type GitHubEvent = {
     run_id?: number;
     name: string;
     head_branch?: string;
+    head_sha?: string;
     status: 'queued' | 'in_progress' | 'completed' | 'waiting';
     conclusion?:
       | 'success'
@@ -68,6 +70,8 @@ export type GitHubEvent = {
     id: number;
     environment: string;
     state?: string;
+    sha?: string;
+    ref?: string;
   };
   deployment_status?: {
     state: string;
@@ -207,6 +211,16 @@ export function transformGitHubToEvent(payload: GitHubEvent): {
     const repoName = payload.repository?.full_name || 'unknown';
     // Include the branch so a PR check success cannot resolve main's failure.
     const checkBranch = check.check_suite?.head_branch;
+    // The commit and branch let Squire read the change that failed.
+    const checkRun = {
+      id: check.id,
+      name: check.name,
+      status: check.status,
+      conclusion: check.conclusion,
+      html_url: check.html_url,
+      head_sha: check.head_sha,
+      head_branch: checkBranch,
+    };
     const checkDedupKey =
       `github-check-${repoName}-${check.name || check.id}${checkBranch ? `-${checkBranch}` : ''}`
         .toLowerCase()
@@ -223,13 +237,7 @@ export function transformGitHubToEvent(payload: GitHubEvent): {
           custom_details: {
             action: payload.action,
             repository: payload.repository,
-            check_run: {
-              id: check.id,
-              name: check.name,
-              status: check.status,
-              conclusion: check.conclusion,
-              html_url: check.html_url,
-            },
+            check_run: checkRun,
           },
         },
       };
@@ -246,13 +254,7 @@ export function transformGitHubToEvent(payload: GitHubEvent): {
           custom_details: {
             action: payload.action,
             repository: payload.repository,
-            check_run: {
-              id: check.id,
-              name: check.name,
-              status: check.status,
-              conclusion: check.conclusion,
-              html_url: check.html_url,
-            },
+            check_run: checkRun,
           },
         },
       };
@@ -269,13 +271,7 @@ export function transformGitHubToEvent(payload: GitHubEvent): {
           custom_details: {
             action: payload.action,
             repository: payload.repository,
-            check_run: {
-              id: check.id,
-              name: check.name,
-              status: check.status,
-              conclusion: check.conclusion,
-              html_url: check.html_url,
-            },
+            check_run: checkRun,
           },
         },
       };
@@ -292,13 +288,7 @@ export function transformGitHubToEvent(payload: GitHubEvent): {
         custom_details: {
           action: payload.action,
           repository: payload.repository,
-          check_run: {
-            id: check.id,
-            name: check.name,
-            status: check.status,
-            conclusion: check.conclusion,
-            html_url: check.html_url,
-          },
+          check_run: checkRun,
         },
       },
     };
@@ -317,6 +307,16 @@ export function transformGitHubToEvent(payload: GitHubEvent): {
 
     const repoName = payload.repository?.full_name || 'unknown';
     const branchPart = job.head_branch ? `-${job.head_branch}` : '';
+    const workflowJob = {
+      id: job.id,
+      run_id: job.run_id,
+      name: job.name,
+      status: job.status,
+      conclusion: job.conclusion,
+      html_url: job.html_url,
+      head_sha: job.head_sha,
+      head_branch: job.head_branch,
+    };
     const jobDedupKey = `github-job-${repoName}-${job.name || job.id}${branchPart}`
       .toLowerCase()
       .replace(/[^a-z0-9-_]/g, '-');
@@ -332,13 +332,7 @@ export function transformGitHubToEvent(payload: GitHubEvent): {
           custom_details: {
             action: payload.action,
             repository: payload.repository,
-            workflow_job: {
-              id: job.id,
-              name: job.name,
-              status: job.status,
-              conclusion: job.conclusion,
-              html_url: job.html_url,
-            },
+            workflow_job: workflowJob,
           },
         },
       };
@@ -355,13 +349,7 @@ export function transformGitHubToEvent(payload: GitHubEvent): {
           custom_details: {
             action: payload.action,
             repository: payload.repository,
-            workflow_job: {
-              id: job.id,
-              name: job.name,
-              status: job.status,
-              conclusion: job.conclusion,
-              html_url: job.html_url,
-            },
+            workflow_job: workflowJob,
           },
         },
       };
@@ -378,13 +366,7 @@ export function transformGitHubToEvent(payload: GitHubEvent): {
           custom_details: {
             action: payload.action,
             repository: payload.repository,
-            workflow_job: {
-              id: job.id,
-              name: job.name,
-              status: job.status,
-              conclusion: job.conclusion,
-              html_url: job.html_url,
-            },
+            workflow_job: workflowJob,
           },
         },
       };
@@ -401,13 +383,7 @@ export function transformGitHubToEvent(payload: GitHubEvent): {
         custom_details: {
           action: payload.action,
           repository: payload.repository,
-          workflow_job: {
-            id: job.id,
-            name: job.name,
-            status: job.status,
-            conclusion: job.conclusion,
-            html_url: job.html_url,
-          },
+          workflow_job: workflowJob,
         },
       },
     };
@@ -426,6 +402,13 @@ export function transformGitHubToEvent(payload: GitHubEvent): {
 
     const repoName = payload.repository?.full_name || 'unknown';
     // Keyed by environment so the next successful deploy resolves a failed one.
+    const deploymentDetails = {
+      id: deployment.id,
+      environment: deployment.environment,
+      state: deployment.state,
+      sha: deployment.sha,
+      ref: deployment.ref,
+    };
     const deploymentDedupKey = `github-deployment-${repoName}-${deployment.environment}`;
 
     if (isPending) {
@@ -439,11 +422,7 @@ export function transformGitHubToEvent(payload: GitHubEvent): {
           custom_details: {
             action: payload.action,
             repository: payload.repository,
-            deployment: {
-              id: deployment.id,
-              environment: deployment.environment,
-              state: deployment.state,
-            },
+            deployment: deploymentDetails,
           },
         },
       };
@@ -460,11 +439,7 @@ export function transformGitHubToEvent(payload: GitHubEvent): {
           custom_details: {
             action: payload.action,
             repository: payload.repository,
-            deployment: {
-              id: deployment.id,
-              environment: deployment.environment,
-              state: deployment.state,
-            },
+            deployment: deploymentDetails,
           },
         },
       };
@@ -481,11 +456,7 @@ export function transformGitHubToEvent(payload: GitHubEvent): {
           custom_details: {
             action: payload.action,
             repository: payload.repository,
-            deployment: {
-              id: deployment.id,
-              environment: deployment.environment,
-              state: deployment.state,
-            },
+            deployment: deploymentDetails,
           },
         },
       };
@@ -501,11 +472,7 @@ export function transformGitHubToEvent(payload: GitHubEvent): {
         custom_details: {
           action: payload.action,
           repository: payload.repository,
-          deployment: {
-            id: deployment.id,
-            environment: deployment.environment,
-            state: deployment.state,
-          },
+          deployment: deploymentDetails,
         },
       },
     };

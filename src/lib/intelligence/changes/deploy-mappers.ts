@@ -3,7 +3,7 @@
  * `mappers.ts`: null when the payload is not a finished change, never a throw on an unexpected shape.
  * Where the source says when the change began it is kept in the `startedAt` label.
  */
-import type { MappedChange } from './mappers';
+import { httpsUrl, type MappedChange } from './mappers';
 
 type Json = Record<string, unknown>;
 type Labels = MappedChange['labels'];
@@ -37,6 +37,8 @@ export function mapGitHubDeploymentChange(payload: unknown): MappedChange | null
   const environment = str(status.environment, 128) ?? str(deployment.environment, 128);
   const labels: Labels = {};
   label(labels, 'repository', repo);
+  // The commit link's host: target_url is often the deployed site or a CI log, never the repository.
+  label(labels, 'repositoryUrl', httpsUrl(repository.html_url));
   label(labels, 'environment', environment);
   label(labels, 'state', state);
   label(labels, 'ref', deployment.ref);
@@ -78,6 +80,7 @@ export function mapGitLabDeploymentChange(payload: unknown): MappedChange | null
   const sha = str(body.short_sha, 100);
   const labels: Labels = {};
   label(labels, 'project', path);
+  label(labels, 'repositoryUrl', httpsUrl(project.web_url));
   label(labels, 'environment', environment);
   label(labels, 'tier', body.environment_tier);
   label(labels, 'status', status);

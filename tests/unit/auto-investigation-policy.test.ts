@@ -323,6 +323,25 @@ describe('recipes', () => {
     ).toEqual({ missing: 'matchers' });
   });
 
+  it("fills {{matchers}} from the alert's own job/instance and can select the service by job", () => {
+    const base = { service: 'checkout.api', env: null, matchers: null, entity: null };
+    // The availability read used to be skipped for want of matchers; the alert carries them.
+    expect(
+      renderRecipe('min(up{{{matchers}}})', { ...base, alertMatchers: 'job="api",instance="10.0.0.1:9090"' })
+    ).toEqual({ query: 'min(up{job="api",instance="10.0.0.1:9090"})' });
+    // Alert matchers never replace the service selector of the golden signals.
+    expect(
+      renderRecipe('rate(x{{{promSelector}}}[5m])', { ...base, alertMatchers: 'job="kubernetes-pods"' })
+    ).toEqual({ query: 'rate(x{service_name="checkout.api"}[5m])' });
+    // OTLP ingest: service.name lands in job, optionally prefixed "namespace/".
+    expect(renderRecipe('rate(x{{{promSelector}}}[5m])', { ...base, serviceLabel: 'job' })).toEqual({
+      query: 'rate(x{job=~"(.+/)?checkout\\\\.api"}[5m])',
+    });
+    expect(
+      renderRecipe('min(up{{{matchers}}})', { ...base, alertMatchers: 'job="a"} or vector(1) #' })
+    ).toEqual({ missing: 'matchers' });
+  });
+
   it('ships defaults for the phase-one vendors', () => {
     for (const kind of [
       'BASE14_SCOUT',
