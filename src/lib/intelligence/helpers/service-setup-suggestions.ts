@@ -71,7 +71,7 @@ const PEER_SELECT = {
   integrations: { where: { enabled: true }, select: { type: true } },
   _count: {
     select: {
-      integrations: true,
+      integrations: { where: { enabled: true } },
       slackDestinations: { where: { enabled: true } },
       microsoftTeamsDestinations: { where: { enabled: true } },
       webhookIntegrations: { where: { enabled: true } },

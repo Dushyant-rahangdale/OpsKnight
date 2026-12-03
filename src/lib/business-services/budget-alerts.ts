@@ -6,12 +6,7 @@ import { logger } from '@/lib/logger';
 import { getBaseUrl } from '@/lib/env-validation';
 import { createInAppNotifications } from '@/lib/in-app-notifications';
 import { createCentralNotificationIntent } from '@/lib/notification-control-plane';
-import {
-  budgetForecastText,
-  forecastBudgetExhaustion,
-  type BurnState,
-  type ErrorBudget,
-} from './slo';
+import type { BurnState, ErrorBudget } from './slo';
 import { isErrorBudgetAlertsEnabled } from './reviews/config';
 import { errorBudgetFor } from './reviews/freeze-service';
 import { businessServiceChatTargets, enqueueBusinessServiceChat } from './chat-channels';
@@ -61,12 +56,7 @@ export function budgetAlertText(
   if (state === 'AT_RISK')
     return {
       title: `${name}: error budget at risk`,
-      message: [
-        `${left}% of the ${window} error budget for the ${slo.target}% SLO is left.`,
-        budgetForecastText(forecastBudgetExhaustion({ ...budget, windowDays: slo.windowDays })),
-      ]
-        .filter(Boolean)
-        .join(' '),
+      message: `${left}% of the ${window} error budget for the ${slo.target}% SLO is left.`,
     };
   return {
     title: `${name}: error budget recovered`,

@@ -24,7 +24,7 @@ export async function opsHelpersOn(): Promise<boolean> {
 
 /**
  * One interactive, cached model call that rewrites `facts` under `instruction`. Null when AI is off, no
- * provider is cleared for internal data, or anything fails: callers then show their deterministic text.
+ * provider is cleared for the facts' data class, or anything fails: callers then show their deterministic text.
  */
 export async function phraseOnDemand(
   actor: AuthorizationActor,
@@ -35,12 +35,15 @@ export async function phraseOnDemand(
     instruction: string;
     facts: string;
     scope?: string;
+    /** PERSONAL when the facts carry text people wrote (postmortem titles, a typed message). */
+    dataClass?: 'INTERNAL' | 'PERSONAL';
   }
 ): Promise<string | null> {
+  const dataClass = input.dataClass ?? 'INTERNAL';
   try {
     if (!(await getAiSettings()).enabled) return null;
     registerAiGateway();
-    const port = await resolveLanguageModel(input.capability, 'INTERNAL');
+    const port = await resolveLanguageModel(input.capability, dataClass);
     if (!port) return null;
     const result = await cachedGenerate(
       port,
@@ -49,11 +52,11 @@ export async function phraseOnDemand(
           actorId: actor.id,
           capability: input.capability,
           callSite: 'interactive',
-          dataClass: 'INTERNAL',
+          dataClass,
         },
         messages: [
           { role: 'system', content: input.instruction, dataClass: 'INTERNAL' },
-          { role: 'user', content: input.facts, dataClass: 'INTERNAL' },
+          { role: 'user', content: input.facts, dataClass },
         ],
         maxOutputTokens: outputTokensFor(input.feature),
       },

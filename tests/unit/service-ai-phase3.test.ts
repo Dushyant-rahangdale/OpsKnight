@@ -5,38 +5,44 @@ import { stakeholderDraftFacts } from '@/lib/intelligence/helpers/stakeholder-dr
 import { periodReviewFacts } from '@/lib/intelligence/helpers/period-review';
 
 describe('forecastBudgetExhaustion', () => {
-  it('projects the window average rate onto what is left', () => {
-    // 43.2 allowed, 40 used over 30 days: 1.33/day, 3.2 left => 2.4 days.
+  const quiet = Array(23).fill(0);
+  it('projects the last 7 days of burn onto what is left', () => {
+    // 43.2 allowed, 30 used; 3 min/day over the last week => 13.2 left lasts 4.4 days.
     expect(
-      forecastBudgetExhaustion({ allowedMinutes: 43.2, consumedMinutes: 40, windowDays: 30 })
-    ).toBeCloseTo(2.4);
+      forecastBudgetExhaustion({
+        allowedMinutes: 43.2,
+        consumedMinutes: 30,
+        windowDays: 30,
+        dailyMinutes: [...quiet, 3, 3, 3, 3, 3, 3, 3],
+      })
+    ).toBeCloseTo(4.4);
   });
 
-  it('is null with no burn, a spent budget, or a runway past the window', () => {
+  it('gives no forecast when the recent rate fits within the budget or nothing is left', () => {
+    const base = { allowedMinutes: 43.2, windowDays: 30 };
+    // 1 min/day over 30 days is 30 minutes: the rolling window never uses the budget up.
     expect(
-      forecastBudgetExhaustion({ allowedMinutes: 43, consumedMinutes: 0, windowDays: 30 })
+      forecastBudgetExhaustion({ ...base, consumedMinutes: 40, dailyMinutes: Array(30).fill(1) })
     ).toBeNull();
     expect(
-      forecastBudgetExhaustion({ allowedMinutes: 43, consumedMinutes: 50, windowDays: 30 })
+      forecastBudgetExhaustion({ ...base, consumedMinutes: 10, dailyMinutes: quiet })
     ).toBeNull();
     expect(
-      forecastBudgetExhaustion({ allowedMinutes: 43, consumedMinutes: 10, windowDays: 30 })
+      forecastBudgetExhaustion({ ...base, consumedMinutes: 50, dailyMinutes: Array(7).fill(9) })
     ).toBeNull();
-    expect(
-      forecastBudgetExhaustion({ allowedMinutes: 0, consumedMinutes: 0, windowDays: 30 })
-    ).toBeNull();
+    expect(forecastBudgetExhaustion({ ...base, consumedMinutes: 10, dailyMinutes: [] })).toBeNull();
   });
 
   it('words the forecast', () => {
     expect(budgetForecastText(null)).toBeNull();
     expect(budgetForecastText(0.4)).toBe(
-      'At the current rate the error budget runs out in less than a day.'
+      'At the rate seen over the last 7 days, the error budget runs out in less than a day.'
     );
     expect(budgetForecastText(1.2)).toBe(
-      'At the current rate the error budget runs out in about 1 day.'
+      'At the rate seen over the last 7 days, the error budget runs out in about 1 day.'
     );
     expect(budgetForecastText(6.6)).toBe(
-      'At the current rate the error budget runs out in about 7 days.'
+      'At the rate seen over the last 7 days, the error budget runs out in about 7 days.'
     );
   });
 });

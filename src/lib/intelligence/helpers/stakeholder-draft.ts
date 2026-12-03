@@ -92,5 +92,7 @@ export async function stakeholderDraft(
       now: new Date(),
     }),
     scope: `user:${actor.id}`,
+    // The current message may be the person's own words.
+    dataClass: 'PERSONAL',
   });
 }

@@ -134,9 +134,16 @@ function StatusCell({ service }: { service: ServiceListItem }) {
         </Badge>
       )}
       {service.attentionReasons?.length ? (
+        // The top reason on the badge says why this row ranks where it does; the rest are in the title.
         <Badge variant="warning" size="xs" title={service.attentionReasons.join('. ')}>
-          Needs attention
-          <span className="sr-only">: {service.attentionReasons.join('. ')}</span>
+          <span className="sr-only">Needs attention: </span>
+          {service.attentionReasons[0]}
+          {service.attentionReasons.length > 1 && (
+            <>
+              <span aria-hidden="true"> +{service.attentionReasons.length - 1}</span>
+              <span className="sr-only">. {service.attentionReasons.slice(1).join('. ')}</span>
+            </>
+          )}
         </Badge>
       ) : null}
     </span>

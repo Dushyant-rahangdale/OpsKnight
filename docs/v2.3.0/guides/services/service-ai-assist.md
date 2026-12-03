@@ -56,7 +56,7 @@ edit and send.
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Why this status**           | **Explain in plain words**: one stakeholder-safe paragraph on what is affected, why and for how long. Shown only when the status is not operational. No people are named.                                       |
 | **Members → Suggest members** | Services your critical members depend on (up to two hops) that are not members yet, ranked by how many members depend on them, and how many hand-marked incidents in 90 days would have been flagged with them. |
-| **Error budget** KPI          | When the budget would run out inside the window at the current rate: "At the current rate the error budget runs out in about N days". The same line is added to the at-risk alert.                              |
+| **Error budget** KPI          | When downtime over the last 7 days, if it continued, would exceed the budget: "At the rate seen over the last 7 days, the error budget runs out in about N days".                                               |
 | Squire                        | On a business-service page, Squire knows which business service you mean and can read its health, members and links.                                                                                            |
 
 ## Updates and reports

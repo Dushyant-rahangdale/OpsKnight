@@ -96,28 +96,33 @@ export function computeErrorBudget(input: {
 }
 
 /**
- * Days until the error budget is used up if downtime keeps coming at the window's average rate.
- * Null when nothing is burning, the budget is already spent, or it would last past the window
- * (in a rolling window older downtime drops out, so a longer forecast says nothing useful).
+ * Days until the error budget is used up if downtime keeps coming at the last week's rate. The window rolls,
+ * so old downtime drops out as new arrives: a rate that over a full window stays within the budget never
+ * uses it up, and gets no forecast. Ignoring the drop-off makes the estimate early, never late. Null when
+ * nothing is burning, the budget is already spent, or the recent rate fits within the budget.
  */
 export function forecastBudgetExhaustion(input: {
   allowedMinutes: number;
   consumedMinutes: number;
   windowDays: number;
+  /** Impact minutes per day, oldest first; the last seven days set the rate. */
+  dailyMinutes: readonly number[];
 }): number | null {
+  const recent = input.dailyMinutes.slice(-7);
+  if (!recent.length) return null;
+  const perDay = recent.reduce((sum, value) => sum + value, 0) / recent.length;
   const remaining = input.allowedMinutes - input.consumedMinutes;
-  const perDay = input.consumedMinutes / input.windowDays;
   if (!(perDay > 0) || !(remaining > 0)) return null;
-  const days = remaining / perDay;
-  return days < input.windowDays ? days : null;
+  if (perDay * input.windowDays <= input.allowedMinutes) return null;
+  return remaining / perDay;
 }
 
-/** "At the current rate the error budget runs out in about N days", or null without a forecast. */
+/** "At the rate seen over the last 7 days, the error budget runs out in about N days", or null without a forecast. */
 export function budgetForecastText(days: number | null): string | null {
   if (days === null) return null;
   const when =
     days < 1
       ? 'less than a day'
       : `about ${Math.round(days)} day${Math.round(days) === 1 ? '' : 's'}`;
-  return `At the current rate the error budget runs out in ${when}.`;
+  return `At the rate seen over the last 7 days, the error budget runs out in ${when}.`;
 }

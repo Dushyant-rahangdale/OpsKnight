@@ -3,12 +3,14 @@ import prisma from '@/lib/prisma';
 import type { AuthorizationActor } from '@/lib/authorization-policy';
 import { incidentReadWhere, serviceReadWhere } from '@/lib/authorization-filters';
 import { serviceSettingsHref } from '@/components/service/settings/sections';
+import { isIncidentAfterHours } from '@/lib/business-hours';
+import { getRetentionPolicy } from '@/lib/retention-policy';
 import { neutralizeInstructions } from '../ai/redact';
 import { opsHelpersOn, phraseOnDemand, type OnDemandDetail } from './on-demand';
 import type { ServiceNextStep } from './service-health';
 
 /** Bump when the instruction or the facts change, so cached answers are not reused. */
-export const SERVICE_TUNING_PROMPT = { id: 'service.tuning', version: 1 } as const;
+export const SERVICE_TUNING_PROMPT = { id: 'service.tuning', version: 2 } as const;
 const WINDOW_DAYS = 90;
 export const MIN_TUNING_INCIDENTS = 5;
 // Fewer samples than this make a per-urgency percentile meaningless.
@@ -34,8 +36,9 @@ export type ServiceTuningStats = {
     resolveP75: number | null;
   }[];
   medianAck: number | null;
-  /** Share (0–100) opened outside 08:00–18:00 UTC on weekdays. */
+  /** Share (0–100) opened outside business hours in the workspace's business-hours time zone. */
   outsideHoursPct: number;
+  timeZone: string;
   current: {
     targetAckMinutes: number;
     targetResolveMinutes: number;
@@ -64,15 +67,16 @@ const durations = (rows: TuningIncident[], end: (row: TuningIncident) => Date | 
 export function serviceTuningStats(
   name: string,
   incidents: TuningIncident[],
-  current: ServiceTuningStats['current']
+  current: ServiceTuningStats['current'],
+  timeZone = 'UTC'
 ): ServiceTuningStats {
-  const outside = incidents.filter(({ createdAt }) => {
-    const day = createdAt.getUTCDay();
-    const hour = createdAt.getUTCHours();
-    return day === 0 || day === 6 || hour < 8 || hour >= 18;
-  }).length;
+  // The same business-hours rule the SLA metrics use, in the workspace's time zone.
+  const outside = incidents.filter(({ createdAt }) =>
+    isIncidentAfterHours(createdAt, timeZone)
+  ).length;
   return {
     name,
+    timeZone,
     incidentCount: incidents.length,
     byUrgency: (['HIGH', 'MEDIUM', 'LOW'] as const)
       .map(urgency => {
@@ -134,7 +138,8 @@ export function serviceTuningSteps(stats: ServiceTuningStats): ServiceNextStep[]
   return steps;
 }
 
-export function serviceTuningFacts(stats: ServiceTuningStats): string {
+/** `withSteps`: the model gets the suggestions as text; the panel shows them as links instead. */
+export function serviceTuningFacts(stats: ServiceTuningStats, withSteps = true): string {
   if (stats.incidentCount < MIN_TUNING_INCIDENTS)
     return `Not enough history: ${stats.incidentCount} incident${stats.incidentCount === 1 ? '' : 's'} in the last ${WINDOW_DAYS} days, and suggestions need at least ${MIN_TUNING_INCIDENTS}.`;
   const parts = [
@@ -152,11 +157,12 @@ export function serviceTuningFacts(stats: ServiceTuningStats): string {
   if (stats.medianAck !== null)
     parts.push(`Median time to acknowledge: ${formatTarget(stats.medianAck)}.`);
   parts.push(
-    `${stats.outsideHoursPct}% opened outside 08:00–18:00 UTC on weekdays.`,
+    `${stats.outsideHoursPct}% opened outside business hours (${stats.timeZone}).`,
     `Current service targets: acknowledge ${formatTarget(stats.current.targetAckMinutes)}, resolve ${formatTarget(stats.current.targetResolveMinutes)}; acknowledgement timeout ${stats.current.ackTimeoutMinutes === null ? 'off' : `${stats.current.ackTimeoutMinutes} minutes`}.`
   );
   const steps = serviceTuningSteps(stats);
-  if (steps.length) parts.push(`Suggested: ${steps.map(step => step.label).join('; ')}.`);
+  if (withSteps && steps.length)
+    parts.push(`Suggested: ${steps.map(step => step.label).join('; ')}.`);
   return parts.join(' ');
 }
 
@@ -191,12 +197,18 @@ export async function serviceTuningSuggestions(
     // shortcut: percentiles over the latest 2000 only; a busier service would need SQL percentiles.
     take: 2000,
   });
-  const stats = serviceTuningStats(neutralizeInstructions(service.name), incidents, {
-    targetAckMinutes: service.targetAckMinutes,
-    targetResolveMinutes: service.targetResolveMinutes,
-    ackTimeoutMinutes: service.ackTimeoutMinutes,
-  });
-  const detail = serviceTuningFacts(stats);
+  const timeZone = (await getRetentionPolicy().catch(() => null))?.businessHoursTimeZone ?? 'UTC';
+  const stats = serviceTuningStats(
+    neutralizeInstructions(service.name),
+    incidents,
+    {
+      targetAckMinutes: service.targetAckMinutes,
+      targetResolveMinutes: service.targetResolveMinutes,
+      ackTimeoutMinutes: service.ackTimeoutMinutes,
+    },
+    timeZone
+  );
+  const detail = serviceTuningFacts(stats, false);
   const steps = serviceTuningSteps(stats);
   if (!steps.length) return { detail, phrasing: null };
   const phrasing = await phraseOnDemand(actor, {
@@ -204,7 +216,7 @@ export async function serviceTuningSuggestions(
     capability: 'SUMMARIZE',
     prompt: SERVICE_TUNING_PROMPT,
     instruction: INSTRUCTION,
-    facts: detail,
+    facts: serviceTuningFacts(stats),
     // Incident visibility differs per person, so an answer is reused only for the same viewer.
     scope: `user:${actor.id}`,
   });

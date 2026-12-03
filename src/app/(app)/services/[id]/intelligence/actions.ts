@@ -52,7 +52,8 @@ async function reviewOne(
 }
 
 function failed(error: unknown): DependencyReviewState {
-  if (error instanceof AppError) return { message: error.userMessage, ok: false };
+  if (error instanceof AppError)
+    return { message: error.fields?.[0]?.message ?? error.userMessage, ok: false };
   logger.error('[Intelligence] Service dependency review failed', {
     error: error instanceof Error ? error.message : String(error),
   });
@@ -109,17 +110,33 @@ export async function reviewServiceDependenciesAction(
     const { serviceId, dependencyIds, decision: choice } = parsed.data;
     const actor = await getCurrentAuthorizationActor();
     let done = 0;
+    let refused = 0;
+    let firstRefusal = '';
     try {
-      // Sequential on purpose: each approval checks for cycles against the edges approved before it.
-      for (const dependencyId of dependencyIds)
-        if (await reviewOne(actor, user.id, serviceId, dependencyId, choice)) done += 1;
+      // Sequential on purpose: each approval checks for cycles against the edges approved before it. An edge
+      // the rules refuse (a cycle) is counted and skipped, so the rest are still reviewed.
+      for (const dependencyId of dependencyIds) {
+        try {
+          if (await reviewOne(actor, user.id, serviceId, dependencyId, choice)) done += 1;
+        } catch (error) {
+          if (!(error instanceof AppError)) throw error;
+          refused += 1;
+          firstRefusal ||= error.fields?.[0]?.message ?? error.userMessage;
+        }
+      }
     } finally {
       revalidatePath(`/services/${serviceId}`);
     }
-    const skipped = dependencyIds.length - done;
+    const gone = dependencyIds.length - done - refused;
     const verb = choice === 'APPROVE' ? 'approved' : 'rejected';
     return {
-      message: `${done} suggestion${done === 1 ? '' : 's'} ${verb}.${skipped ? ` ${skipped} no longer existed.` : ''}`,
+      message: [
+        `${done} suggestion${done === 1 ? '' : 's'} ${verb}.`,
+        refused ? `${refused} skipped. ${firstRefusal}` : '',
+        gone ? `${gone} no longer existed.` : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
       ok: done > 0,
     };
   } catch (error) {

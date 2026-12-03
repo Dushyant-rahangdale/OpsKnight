@@ -116,7 +116,7 @@ describe('tuning from history', () => {
     const facts = serviceTuningFacts(stats);
     expect(facts).toContain('High urgency: 4 incidents, 75% acknowledged within 6 min');
     expect(facts).toContain('Low urgency: 1 incident, too few to set targets');
-    expect(facts).toContain('20% opened outside 08:00–18:00 UTC on weekdays');
+    expect(facts).toContain('20% opened outside business hours (UTC)');
   });
 
   it('suggests support hours from where incidents fall, and skips an unchanged timeout', () => {
@@ -128,5 +128,27 @@ describe('tuning from history', () => {
       'High urgency SLA: acknowledge within 10 min, resolve within 1 h',
       'Keep support hours around the clock',
     ]);
+  });
+});
+
+describe('tuning business hours', () => {
+  it('counts out-of-hours in the workspace time zone', () => {
+    // 17:00 UTC on a Wednesday is 09:00 in Los Angeles: in hours there, in hours in UTC too.
+    // 03:00 UTC on a Wednesday is 19:00 Tuesday in Los Angeles: out of hours there and in UTC.
+    // 20:00 UTC on a Wednesday is 12:00 in Los Angeles: in hours there, out of hours in UTC.
+    const at = (iso: string) => ({
+      urgency: 'HIGH' as const,
+      createdAt: new Date(iso),
+      acknowledgedAt: null,
+      resolvedAt: null,
+    });
+    const rows = [
+      at('2026-12-02T17:00:00Z'),
+      at('2026-12-02T03:00:00Z'),
+      at('2026-12-02T20:00:00Z'),
+    ];
+    const current = { targetAckMinutes: 15, targetResolveMinutes: 240, ackTimeoutMinutes: null };
+    expect(serviceTuningStats('S', rows, current, 'UTC').outsideHoursPct).toBe(67);
+    expect(serviceTuningStats('S', rows, current, 'America/Los_Angeles').outsideHoursPct).toBe(33);
   });
 });

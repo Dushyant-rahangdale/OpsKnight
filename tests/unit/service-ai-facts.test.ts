@@ -21,7 +21,6 @@ const metrics = (overrides: Partial<NonNullable<ServiceHealthInput['metrics']>> 
     reopenRate: 12,
     afterHoursRate: 0,
     alertsPerIncident: 6,
-    coverageGapDays: 2,
     recurringTitles: [
       { title: 'DB pool exhausted', count: 4 },
       { title: 'One-off', count: 1 },
@@ -47,7 +46,6 @@ describe('service health brief facts', () => {
     expect(facts).toContain('25% escalated past the first step');
     expect(facts).toContain('“DB pool exhausted” 4×');
     expect(facts).not.toContain('One-off');
-    expect(facts).toContain('gaps on 2 days');
     expect(facts).toContain('3 changes recorded in the last 24 hours');
     expect(facts).not.toContain('Setup gaps');
   });

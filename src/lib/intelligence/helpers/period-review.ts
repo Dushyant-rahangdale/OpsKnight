@@ -115,6 +115,8 @@ export async function periodReview(
     instruction: INSTRUCTION,
     facts: detail,
     scope: `user:${actor.id}`,
+    // Postmortem titles are written by people; without them the facts are internal counts.
+    dataClass: postmortems.length ? 'PERSONAL' : 'INTERNAL',
   });
   return { detail, phrasing };
 }

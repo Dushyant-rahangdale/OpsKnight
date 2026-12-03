@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { Megaphone, Sparkles } from 'lucide-react';
 import {
   Dialog,
@@ -102,6 +102,8 @@ export default function NotifyStakeholdersButton({
   const [aiAvailable, setAiAvailable] = useState(false);
   const [drafting, setDrafting] = useState(false);
   const [aiNote, setAiNote] = useState<string | null>(null);
+  // Bumped on every open and stage change: a draft that comes back after either is dropped, never applied.
+  const draftRun = useRef(0);
   const ids = businessServices.map(service => service.id).join(',');
 
   useEffect(() => {
@@ -124,6 +126,8 @@ export default function NotifyStakeholdersButton({
 
   // Reseed on every open: the linked services may have changed since the last time, and an old error is not news.
   const onOpenChange = (next: boolean) => {
+    draftRun.current += 1;
+    setDrafting(false);
     if (next) {
       setPhase(initialPhase);
       setMessage(templateFor(initialPhase, names));
@@ -137,11 +141,13 @@ export default function NotifyStakeholdersButton({
   const edited = message.trim() !== templateFor(phase, names).trim();
 
   const draftWithAi = () => {
+    const run = ++draftRun.current;
     setDrafting(true);
     setAiNote(null);
     stakeholderDraftAction(incidentId, phase, message)
       .catch(() => null)
       .then(draft => {
+        if (run !== draftRun.current) return;
         if (draft) setMessage(draft);
         setAiNote(
           draft
@@ -149,7 +155,9 @@ export default function NotifyStakeholdersButton({
             : 'No AI draft is available right now. The message is unchanged.'
         );
       })
-      .finally(() => setDrafting(false));
+      .finally(() => {
+        if (run === draftRun.current) setDrafting(false);
+      });
   };
 
   const send = () =>
@@ -202,6 +210,7 @@ export default function NotifyStakeholdersButton({
             <Label htmlFor="stakeholder-phase">Stage</Label>
             <Select
               value={phase}
+              disabled={drafting}
               onValueChange={value => {
                 setError(null);
                 if (edited && value !== phase) {
@@ -301,7 +310,7 @@ export default function NotifyStakeholdersButton({
           <Button type="button" variant="outline" onClick={() => setOpen(false)}>
             Cancel
           </Button>
-          <Button type="button" onClick={send} disabled={pending || !message.trim()}>
+          <Button type="button" onClick={send} disabled={pending || drafting || !message.trim()}>
             {pending ? 'Sending…' : 'Send update'}
           </Button>
         </DialogFooter>

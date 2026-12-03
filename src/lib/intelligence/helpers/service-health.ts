@@ -13,7 +13,7 @@ import { changeReadWhere } from '../lists/changes';
 import { opsHelpersOn, phraseOnDemand, type OnDemandDetail } from './on-demand';
 
 /** Bump when the instruction or the facts change, so cached briefs are not reused. */
-export const SERVICE_HEALTH_PROMPT = { id: 'service.health-brief', version: 1 } as const;
+export const SERVICE_HEALTH_PROMPT = { id: 'service.health-brief', version: 2 } as const;
 const WINDOW_DAYS = 30;
 
 const INSTRUCTION =
@@ -36,7 +36,6 @@ export type ServiceHealthInput = {
     | 'reopenRate'
     | 'afterHoursRate'
     | 'alertsPerIncident'
-    | 'coverageGapDays'
     | 'recurringTitles'
     | 'previousPeriod'
   > | null;
@@ -93,7 +92,8 @@ export function serviceNextSteps(input: ServiceHealthInput): ServiceNextStep[] {
 }
 
 /** The service's health as plain sentences; the model only rephrases these. */
-export function serviceHealthFacts(input: ServiceHealthInput): string {
+/** `withSteps`: the model gets the next steps as text; the panel shows them as links instead. */
+export function serviceHealthFacts(input: ServiceHealthInput, withSteps = true): string {
   const { metrics, setup } = input;
   const parts: string[] = [];
   if (!metrics) parts.push('Reliability figures for the last 30 days could not be loaded.');
@@ -137,10 +137,6 @@ export function serviceHealthFacts(input: ServiceHealthInput): string {
           .map(row => `“${neutralizeInstructions(row.title).slice(0, 80)}” ${row.count}×`)
           .join('; ')}.`
       );
-    if (metrics.coverageGapDays > 0)
-      parts.push(
-        `On-call coverage has gaps on ${plural(metrics.coverageGapDays, 'day')} in the window.`
-      );
   }
   if (input.changes24h)
     parts.push(`${plural(input.changes24h, 'change')} recorded in the last 24 hours.`);
@@ -154,7 +150,8 @@ export function serviceHealthFacts(input: ServiceHealthInput): string {
   ].filter(Boolean);
   if (missing.length) parts.push(`Setup gaps: ${missing.join(', ')}.`);
   const steps = serviceNextSteps(input);
-  if (steps.length) parts.push(`Next steps: ${steps.map(step => step.label).join('; ')}.`);
+  if (withSteps && steps.length)
+    parts.push(`Next steps: ${steps.map(step => step.label).join('; ')}.`);
   return parts.join(' ');
 }
 
@@ -184,7 +181,7 @@ export async function serviceHealthBrief(
       },
       _count: {
         select: {
-          integrations: true,
+          integrations: { where: { enabled: true } },
           slackDestinations: { where: { enabled: true } },
           microsoftTeamsDestinations: { where: { enabled: true } },
           webhookIntegrations: { where: { enabled: true } },
@@ -227,13 +224,13 @@ export async function serviceHealthBrief(
     },
     changes24h,
   };
-  const detail = serviceHealthFacts(input);
+  const detail = serviceHealthFacts(input, false);
   const phrasing = await phraseOnDemand(actor, {
     feature: 'service.health-brief',
     capability: 'SUMMARIZE',
     prompt: SERVICE_HEALTH_PROMPT,
     instruction: INSTRUCTION,
-    facts: detail,
+    facts: serviceHealthFacts(input),
     // Incident visibility differs per person, so a brief is reused only for the same viewer.
     scope: `user:${actor.id}`,
   });

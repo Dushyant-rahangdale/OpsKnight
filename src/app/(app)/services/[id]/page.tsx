@@ -1383,7 +1383,9 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
   );
 
   const tuningSuggest =
-    showsSection('response', 'lifecycle') && (await opsHelpersOn().catch(() => false)) ? (
+    canManageService &&
+    showsSection('response', 'lifecycle') &&
+    (await opsHelpersOn().catch(() => false)) ? (
       <OnDemandExplain
         label="Suggest targets from history"
         load={serviceTuningAction.bind(null, id)}

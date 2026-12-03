@@ -125,7 +125,10 @@ export function OverviewKpis({
 }) {
   const vs = (delta: ReturnType<typeof describeDelta>) =>
     previous ? <DeltaBadge delta={delta} compact /> : null;
-  const forecast = slo ? budgetForecastText(forecastBudgetExhaustion(slo)) : null;
+  const forecast =
+    slo && daily
+      ? budgetForecastText(forecastBudgetExhaustion({ ...slo, dailyMinutes: daily }))
+      : null;
   return (
     <ul className={KPI_GRID} aria-label="Key metrics">
       {slo && (

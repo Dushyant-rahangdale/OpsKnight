@@ -2,13 +2,25 @@
 
 import { useId, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight, ChevronDown, ListChecks, RotateCw, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
 import type { OnDemandDetail } from '@/lib/intelligence/helpers/on-demand';
+import { cn } from '@/lib/utils';
+
+type State = 'idle' | 'loading' | 'done' | 'error';
+
+/** The deterministic text as separate facts; a full stop inside a number ("1.6h") is never a break. */
+export function splitFacts(detail: string): string[] {
+  return detail
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9“"(])/)
+    .map(part => part.trim())
+    .filter(Boolean);
+}
 
 /**
  * A button that asks one on-demand helper and shows its answer below: the plain-language phrasing when an AI
- * provider wrote one, and the deterministic text always. Nothing is requested until a person clicks.
+ * provider wrote one, the facts it came from, and linked next steps. Nothing is requested until a person
+ * clicks; the answer is kept while the panel is closed and only fetched again on "Refresh".
  */
 export default function OnDemandExplain({
   label,
@@ -19,17 +31,42 @@ export default function OnDemandExplain({
   load: () => Promise<OnDemandDetail | null>;
 }) {
   const panelId = useId();
-  const [state, setState] = useState<'idle' | 'loading' | 'done'>('idle');
+  const [state, setState] = useState<State>('idle');
+  const [open, setOpen] = useState(false);
   const [answer, setAnswer] = useState<OnDemandDetail | null>(null);
 
-  const ask = () => {
-    if (state === 'loading') return;
+  const fetchAnswer = () => {
     setState('loading');
     load()
-      .then(setAnswer)
-      .catch(() => setAnswer(null))
-      .finally(() => setState('done'));
+      .then(result => {
+        setAnswer(result);
+        setState('done');
+      })
+      .catch(() => setState('error'));
   };
+
+  const toggle = () => {
+    if (state === 'loading') return;
+    if (open) return setOpen(false);
+    setOpen(true);
+    // An answer already read stays; a failed or never-run request is tried again.
+    if (state === 'idle' || state === 'error') fetchAnswer();
+  };
+
+  const facts = answer ? splitFacts(answer.detail) : [];
+  const factList = (
+    <ul className="space-y-1">
+      {facts.map((fact, index) => (
+        <li key={index} className="flex gap-2">
+          <span
+            aria-hidden="true"
+            className="mt-[0.45em] h-1 w-1 shrink-0 rounded-full bg-muted-foreground/50"
+          />
+          <span>{fact}</span>
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <div className="space-y-2 text-xs" data-testid="on-demand-explain">
@@ -37,54 +74,131 @@ export default function OnDemandExplain({
         type="button"
         variant="outline"
         size="sm"
-        className="min-h-11 gap-1.5"
+        className="min-h-11 gap-1.5 sm:min-h-9"
         aria-controls={panelId}
-        aria-expanded={state !== 'idle'}
+        aria-expanded={open}
         disabled={state === 'loading'}
-        onClick={ask}
+        onClick={toggle}
       >
-        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+        <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
         {label}
+        <ChevronDown
+          className={cn(
+            'h-3.5 w-3.5 transition-transform motion-reduce:transition-none',
+            open && 'rotate-180'
+          )}
+          aria-hidden="true"
+        />
       </Button>
-      {state !== 'idle' && (
-        <div
+      {open && (
+        <section
           id={panelId}
           aria-live="polite"
-          className="space-y-1 rounded-lg border bg-muted/30 p-3 text-muted-foreground"
+          aria-busy={state === 'loading'}
+          aria-label={label}
+          className="overflow-hidden rounded-lg border bg-card text-muted-foreground shadow-sm"
         >
-          {state === 'loading' && <p>Working it out…</p>}
-          {state === 'done' && !answer && <p>Nothing more to add right now.</p>}
-          {answer?.phrasing ? (
-            <>
-              <p className="text-foreground">{answer.phrasing}</p>
-              <p className="text-2xs">
-                Written by AI from the facts below. Check them before acting.
-              </p>
-              {/* The facts behind the phrasing, folded so the same numbers are not read twice. */}
-              <details>
-                <summary className="cursor-pointer select-none">Show the facts</summary>
-                <p className="mt-1">{answer.detail}</p>
-              </details>
-            </>
-          ) : (
-            answer && <p>{answer.detail}</p>
-          )}
-          {answer?.links?.length ? (
-            <ul className="space-y-1 pt-1">
-              {answer.links.map(link => (
-                <li key={link.href + link.label}>
-                  <Link
-                    href={link.href}
-                    className="inline-flex min-h-11 items-center gap-1 font-medium text-foreground underline-offset-4 hover:underline sm:min-h-0"
-                  >
-                    {link.label}
-                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                  </Link>
-                </li>
+          {state === 'loading' && (
+            <div className="space-y-2 p-3" role="status">
+              <span className="sr-only">Working it out…</span>
+              {['w-11/12', 'w-4/5', 'w-2/3'].map(width => (
+                <div
+                  key={width}
+                  aria-hidden="true"
+                  className={cn('h-3 rounded bg-muted motion-safe:animate-pulse', width)}
+                />
               ))}
-            </ul>
-          ) : null}
-        </div>
+            </div>
+          )}
+
+          {state === 'error' && (
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3" role="alert">
+              <p>This could not be loaded right now. Nothing was changed.</p>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 gap-1.5"
+                onClick={fetchAnswer}
+              >
+                <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Try again
+              </Button>
+            </div>
+          )}
+
+          {state === 'done' && !answer && <p className="p-3">Nothing more to add right now.</p>}
+
+          {state === 'done' && answer && (
+            <>
+              <div className="flex items-center justify-between gap-2 border-b bg-muted/40 px-3 py-1.5">
+                <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                  {answer.phrasing ? (
+                    <>
+                      <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                      AI summary
+                    </>
+                  ) : (
+                    <>
+                      <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
+                      From your data
+                    </>
+                  )}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 gap-1 px-2 text-2xs"
+                  onClick={fetchAnswer}
+                >
+                  <RotateCw className="h-3 w-3" aria-hidden="true" />
+                  Refresh
+                </Button>
+              </div>
+              <div className="space-y-3 p-3">
+                {answer.phrasing ? (
+                  <>
+                    <p className="text-sm leading-relaxed text-foreground">{answer.phrasing}</p>
+                    {/* The facts behind the phrasing, folded so the same numbers are not read twice. */}
+                    <details className="group">
+                      <summary className="cursor-pointer select-none font-medium text-foreground/80 hover:text-foreground">
+                        Show the facts ({facts.length})
+                      </summary>
+                      <div className="mt-2">{factList}</div>
+                    </details>
+                    <p className="text-2xs">
+                      Written by AI from these facts. Check them before acting.
+                    </p>
+                  </>
+                ) : (
+                  factList
+                )}
+                {answer.links?.length ? (
+                  <div className="space-y-1 border-t pt-2">
+                    <p className="font-medium text-foreground">Next steps</p>
+                    <ul className="-mx-1">
+                      {answer.links.map(link => (
+                        <li key={link.href + link.label}>
+                          <Link
+                            href={link.href}
+                            className="group flex min-h-11 items-center justify-between gap-2 rounded-md px-1 py-1 font-medium text-foreground hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8"
+                          >
+                            <span>{link.label}</span>
+                            <ArrowRight
+                              className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none"
+                              aria-hidden="true"
+                            />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
+            </>
+          )}
+        </section>
       )}
     </div>
   );

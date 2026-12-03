@@ -242,7 +242,7 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
         select: {
           id: true,
           escalationPolicyId: true,
-          _count: { select: { integrations: true } },
+          _count: { select: { integrations: { where: { enabled: true } } } },
         },
       }),
       prisma.incident.groupBy({
