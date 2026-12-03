@@ -448,6 +448,20 @@ describe('CI alerts', () => {
 });
 
 describe('CloudWatch alarms', () => {
+  it('keeps every dimension of a many-dimension alarm in the query', () => {
+    const dimensions = Array.from({ length: 11 }, (_, i) => ({
+      name: `dimension${String(i).padStart(4, '0')}`,
+      value: `value${String(i).padStart(8, '0')}`,
+    }));
+    const query = cloudwatchAlarmQuery({
+      MetricName: 'Errors',
+      Namespace: 'App',
+      Dimensions: dimensions,
+    });
+    expect(query).not.toBeNull();
+    expect(query!.match(/" = '/g)).toHaveLength(11);
+  });
+
   it('keeps the dimensions of a real SNS alarm message, so the alarm metric is read back', () => {
     // As AWS sent it to staging (2026-12-03): upper-case statistic, dimensions as [{ value, name }].
     const message = {

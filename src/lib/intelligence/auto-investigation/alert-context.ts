@@ -35,7 +35,8 @@ export interface AlertContext {
   matchers: string | null;
 }
 
-const MAX_QUERY = 600;
+// The recipe query bound (recipes.ts): a CloudWatch alarm with many dimensions needs the room.
+const MAX_QUERY = 1_000;
 const MAX_LINE = 300;
 /** A Kubernetes namespace (RFC 1123 label). */
 const isNamespace = (value: string) =>
