@@ -36,17 +36,18 @@ function setKeys(env: { ENCRYPTION_KEY?: string; ENCRYPTION_KEYS?: string }) {
 }
 
 describe('encryption keyring rotation across 1.x -> 2.0', () => {
-  const saved: Partial<Record<(typeof ENV_KEYS)[number], string | undefined>> = {};
+  const saved = new Map<string, string | undefined>();
 
   beforeEach(() => {
-    for (const key of ENV_KEYS) saved[key] = process.env[key];
+    for (const key of ENV_KEYS) saved.set(key, Reflect.get(process.env, key));
     (process.env as Record<string, string>).NODE_ENV = 'production';
   });
 
   afterEach(() => {
     for (const key of ENV_KEYS) {
-      if (saved[key] === undefined) delete process.env[key];
-      else (process.env as Record<string, string>)[key] = saved[key]!;
+      const value = saved.get(key);
+      if (value === undefined) Reflect.deleteProperty(process.env, key);
+      else Reflect.set(process.env, key, value);
     }
   });
 
