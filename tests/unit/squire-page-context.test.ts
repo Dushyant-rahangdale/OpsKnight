@@ -6,6 +6,7 @@ import {
   pageContextFromPath,
 } from '@/components/squire/page-context';
 import { squireRequestSchema } from '@/lib/intelligence/squire/contract';
+import { turnContextSchema } from '@/lib/intelligence/conversations/contract';
 
 describe('Squire page context from the URL', () => {
   it.each([
@@ -78,6 +79,17 @@ describe('Squire page context from the URL', () => {
     expect(describeSquireContext('/reports/dashboards/cmx1').label).toBe(
       'Discussing this dashboard'
     );
+  });
+
+  it('saves an Analytics turn with where it was asked, never the on-screen filters', () => {
+    // The saved record is strict: turn-record.ts keeps only kind and id (filters made every save fail).
+    expect(
+      turnContextSchema.safeParse({ kind: 'dashboard', id: 'template:executive-overview' }).success
+    ).toBe(true);
+    expect(
+      turnContextSchema.safeParse({ kind: 'analytics', id: 'overview', filters: 'range=7d' })
+        .success
+    ).toBe(false);
   });
 
   it('words multi-word kinds in the context chip', () => {
