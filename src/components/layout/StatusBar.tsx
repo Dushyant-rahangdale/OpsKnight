@@ -12,6 +12,7 @@ import {
   Siren,
   TimerOff,
   TriangleAlert,
+  UserX,
   Wrench,
 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/shadcn/popover';
@@ -29,6 +30,7 @@ import {
   myWorkLabel,
   nextOnCallChange,
   onCallLabel,
+  onCallTitle,
   splitSignals,
   type ConnectionState,
   type MyIncidentCounts,
@@ -111,7 +113,7 @@ const OnCallItem = memo(function OnCallItem({
       href={`/schedules/${state.scheduleId}`}
       prefetch={false}
       className={cn(item, interactive, 'min-w-0')}
-      title={`${label} (${state.scheduleName})`}
+      title={onCallTitle(state, label)}
     >
       <CalendarClock className={icon} aria-hidden="true" />
       {state.kind === 'on' && (
@@ -126,6 +128,8 @@ const OnCallItem = memo(function OnCallItem({
 function useStatusBarStats(initialCounts: MyIncidentCounts, initialHealth: WorkspaceHealth) {
   const [counts, setCounts] = useState(initialCounts);
   const [health, setHealth] = useState(initialHealth);
+  // Set when the last refresh failed, so old numbers never pass for current ones.
+  const [stale, setStale] = useState(false);
   const latestCounts = useRef(initialCounts);
   const latestHealth = useRef(initialHealth);
   const realtime = useOptionalRealtime();
@@ -137,7 +141,10 @@ function useStatusBarStats(initialCounts: MyIncidentCounts, initialHealth: Works
     try {
       // Small cached endpoint (private, max-age=10, swr=30); the shell never calls sidebar-stats.
       const res = await fetch('/api/status-bar');
-      if (!res.ok) return;
+      if (!res.ok) {
+        setStale(true);
+        return;
+      }
       const body = await res.json();
       const data = body?.data ?? body;
       const my = data?.my;
@@ -155,6 +162,7 @@ function useStatusBarStats(initialCounts: MyIncidentCounts, initialHealth: Works
         latestHealth.current = nextHealth;
         setHealth(nextHealth);
       }
+      setStale(!nextCounts && !nextHealth);
       if (nextCounts || nextHealth) {
         window.dispatchEvent(
           new CustomEvent<StatusBarSnapshot>(STATUS_BAR_EVENT, {
@@ -163,7 +171,8 @@ function useStatusBarStats(initialCounts: MyIncidentCounts, initialHealth: Works
         );
       }
     } catch {
-      // Keep the last known values; the next change or poll retries.
+      // Keep the last known values, marked stale; the fallback poll retries.
+      setStale(true);
     }
   }, []);
 
@@ -177,16 +186,16 @@ function useStatusBarStats(initialCounts: MyIncidentCounts, initialHealth: Works
     return () => clearTimeout(timer);
   }, [generation, refresh]);
 
-  // Fallback only while the stream is down; skipped while the tab is hidden.
+  // Fallback only while the stream is down or the last refresh failed; skipped while hidden.
   useEffect(() => {
-    if (live) return;
+    if (live && !stale) return;
     const timer = setInterval(() => {
       if (!document.hidden) void refresh();
     }, FALLBACK_POLL_MS);
     return () => clearInterval(timer);
-  }, [live, refresh]);
+  }, [live, stale, refresh]);
 
-  return { counts, health };
+  return { counts, health, stale };
 }
 
 function MyWorkItem({ counts }: { counts: MyIncidentCounts }) {
@@ -202,8 +211,8 @@ function MyWorkItem({ counts }: { counts: MyIncidentCounts }) {
     >
       <Inbox className={icon} aria-hidden="true" />
       <span className="tabular-nums">
-        {counts.assigned} assigned ·{' '}
-        <span className={cn(counts.unacked > 0 && 'font-medium text-amber-300')}>
+        {counts.assigned} mine ·{' '}
+        <span className={cn(counts.unacked > 0 && 'font-medium text-status-elevated')}>
           {counts.unacked} unacked
         </span>
       </span>
@@ -220,8 +229,9 @@ function dotClass(state: ConnectionState) {
     : 'bg-status-elevated';
 }
 
-function ConnectionItem() {
+function ConnectionItem({ stale }: { stale: boolean }) {
   const state = useConnectionState();
+  const reconnect = useOptionalRealtime()?.reconnect;
   const [previous, setPrevious] = useState(state);
   const [announcement, setAnnouncement] = useState('');
   // Announce changes, but not the routine first connect on page load.
@@ -231,19 +241,48 @@ function ConnectionItem() {
       setAnnouncement(`Realtime updates: ${connectionLabel(state)}`);
   }
   const label = connectionLabel(state);
+  const dot = (
+    <span className={cn('size-1.5 shrink-0 rounded-full', dotClass(state))} aria-hidden="true" />
+  );
   return (
-    <span className={item} title={`Realtime updates: ${label}`}>
-      <span className={cn('size-1.5 shrink-0 rounded-full', dotClass(state))} aria-hidden="true" />
-      <span>{label}</span>
+    <>
+      {stale && (
+        <span
+          className={cn(item, 'text-status-elevated')}
+          title="The last refresh failed, so these counts may be out of date. Retrying every minute."
+        >
+          Stale counts
+        </span>
+      )}
+      {/* While backing off, let the user skip the wait instead of watching it pulse. */}
+      {state === 'reconnecting' && reconnect ? (
+        <button
+          type="button"
+          onClick={reconnect}
+          className={cn(item, interactive)}
+          aria-label={`${label} Retry now`}
+          title="Realtime updates dropped. Reconnect now"
+        >
+          {dot}
+          <span>{label}</span>
+          <span className="text-foreground underline-offset-2 hover:underline">Retry</span>
+        </button>
+      ) : (
+        <span className={item} title={`Realtime updates: ${label}`}>
+          {dot}
+          <span>{label}</span>
+        </span>
+      )}
       <span className="sr-only" aria-live="polite" role="status">
         {announcement}
       </span>
-    </span>
+    </>
   );
 }
 
 const SIGNAL_ICONS: Record<SignalIcon, typeof Wrench> = {
   ack: TriangleAlert,
+  unassigned: UserX,
   sla: TimerOff,
   coverage: CalendarX,
   maintenance: Wrench,
@@ -284,8 +323,9 @@ function SignalItem({ signal, className }: { signal: Signal; className?: string 
       {body}
     </Link>
   ) : (
-    <span className={common} title={signal.detail} aria-label={name} role="group">
+    <span className={common} title={signal.detail}>
       {body}
+      <span className="sr-only">: {signal.detail}</span>
     </span>
   );
 }
@@ -335,7 +375,7 @@ export default function StatusBar({ shifts, counts, health, renderedAt }: Status
       <OnCallItem shifts={shifts} renderedAt={renderedAt} />
       <MyWorkItem counts={stats.counts} />
       <span className="flex-1" />
-      <ConnectionItem />
+      <ConnectionItem stale={stats.stale} />
       <Signals health={stats.health} />
     </footer>
   );

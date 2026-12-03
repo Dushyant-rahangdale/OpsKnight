@@ -2106,25 +2106,6 @@ select option {
   gap: 0.5rem;
 }
 
-.status-bar {
-  display: flex;
-  justify-content: space-between;
-  padding: 0 1rem;
-  align-items: center;
-}
-
-.status-chip {
-  padding: 0.5rem 0.9rem;
-  border-radius: 999px;
-  font-weight: 600;
-  font-size: 0.8rem;
-}
-
-.status-chip.danger {
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  background: rgba(255, 255, 255, 0.12);
-}
-
 .user-table-panel {
   background: hsl(var(--ui-card));
   border-radius: 18px;

@@ -28,6 +28,8 @@ export type StatusPageSeverity = 'DEGRADED' | 'PARTIAL_OUTAGE' | 'MAJOR_OUTAGE';
 export type WorkspaceHealth = {
   awaitingAck: number;
   slaAtRisk: number;
+  /** The SLA scan hit its row cap, so `slaAtRisk` is a lower bound. */
+  slaAtRiskCapped?: boolean;
   maintenance: ActiveMaintenance | null;
   coverageGap: { count: number; scheduleId: string; scheduleName: string } | null;
   warRooms: { count: number; incidentId: string; title: string; since: string } | null;
@@ -50,6 +52,7 @@ export type WorkspaceHealth = {
 export const EMPTY_HEALTH: WorkspaceHealth = {
   awaitingAck: 0,
   slaAtRisk: 0,
+  slaAtRiskCapped: false,
   maintenance: null,
   coverageGap: null,
   warRooms: null,
@@ -62,7 +65,15 @@ export const EMPTY_HEALTH: WorkspaceHealth = {
 
 export type SignalTone = 'critical' | 'elevated' | 'neutral' | 'info';
 export type SignalIcon =
-  'ack' | 'sla' | 'coverage' | 'maintenance' | 'warRoom' | 'statusPage' | 'runbook' | 'ingestion';
+  | 'ack'
+  | 'unassigned'
+  | 'sla'
+  | 'coverage'
+  | 'maintenance'
+  | 'warRoom'
+  | 'statusPage'
+  | 'runbook'
+  | 'ingestion';
 
 export type Signal = {
   key: string;
@@ -92,6 +103,17 @@ export function compactElapsed(fromIso: string, now: number) {
 /** Every active right-side signal, in display order; inactive ones are absent. */
 export function buildSignals(health: WorkspaceHealth, timeZone: string): Signal[] {
   const out: Signal[] = [];
+  const unassigned = health.unassignedCritical ?? 0;
+  if (unassigned > 0)
+    out.push({
+      key: 'unassigned',
+      label: `${unassigned} high-urgency unassigned`,
+      detail: `${plural(unassigned, 'high-urgency incident is', 'high-urgency incidents are')} open with no one assigned`,
+      href: UNASSIGNED_CRITICAL_HREF,
+      tone: 'critical',
+      icon: 'unassigned',
+      priority: 0.5,
+    });
   if (health.awaitingAck > 0)
     out.push({
       key: 'ack',
@@ -105,7 +127,7 @@ export function buildSignals(health: WorkspaceHealth, timeZone: string): Signal[
   if (health.slaAtRisk > 0)
     out.push({
       key: 'sla',
-      label: slaAtRiskLabel(health.slaAtRisk),
+      label: slaAtRiskLabel(health.slaAtRisk, health.slaAtRiskCapped),
       detail: slaAtRiskDetail(health.slaAtRisk),
       href: SLA_AT_RISK_HREF,
       tone: 'critical',
@@ -205,6 +227,7 @@ export function splitSignals(signals: Signal[], max: number) {
 
 export const AWAITING_ACK_HREF = '/incidents?status=OPEN';
 export const SLA_AT_RISK_HREF = '/?view=breaching';
+export const UNASSIGNED_CRITICAL_HREF = '/incidents?status=OPEN&urgency=HIGH&assignee=unassigned';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -213,11 +236,11 @@ export function awaitingAckLabel(count: number) {
 }
 
 export function awaitingAckDetail(count: number) {
-  return `${plural(count, 'incident is', 'incidents are')} open and unacknowledged`;
+  return `${plural(count, 'incident is', 'incidents are')} open and unacknowledged across the workspace`;
 }
 
-export function slaAtRiskLabel(count: number) {
-  return `${count} SLA at risk`;
+export function slaAtRiskLabel(count: number, capped = false) {
+  return `${count}${capped ? '+' : ''} SLA at risk`;
 }
 
 export function slaAtRiskDetail(count: number) {
@@ -237,7 +260,14 @@ export function maintenanceDetail(m: ActiveMaintenance, timeZone: string) {
 }
 
 export type OnCallState =
-  | { kind: 'on'; scheduleId: string; scheduleName: string; until: string | null }
+  | {
+      kind: 'on';
+      scheduleId: string;
+      scheduleName: string;
+      until: string | null;
+      /** Other schedules the viewer is on call for right now. */
+      alsoOn?: string[];
+    }
   | { kind: 'off'; scheduleId: string; scheduleName: string; next: string };
 
 export type ConnectionState = 'live' | 'connecting' | 'reconnecting' | 'offline';
@@ -276,16 +306,21 @@ export function formatShiftTime(at: Date | number, now: Date | number, timeZone:
 
 /** The viewer's on-call state at `now`: the current shift ending first, else the next to start. */
 export function deriveOnCall(shifts: readonly StatusBarShift[], now: number): OnCallState | null {
-  const current = shifts
+  const [current, ...rest] = shifts
     .filter(shift => Date.parse(shift.start) <= now && Date.parse(shift.end) > now)
-    .sort((a, b) => Date.parse(a.end) - Date.parse(b.end))[0];
-  if (current)
+    .sort((a, b) => Date.parse(a.end) - Date.parse(b.end));
+  if (current) {
+    const alsoOn = [
+      ...new Set(rest.map(shift => shift.scheduleName).filter(n => n !== current.scheduleName)),
+    ];
     return {
       kind: 'on',
       scheduleId: current.scheduleId,
       scheduleName: current.scheduleName,
       until: current.endClamped ? null : current.end,
+      ...(alsoOn.length ? { alsoOn } : {}),
     };
+  }
   const next = shifts
     .filter(shift => Date.parse(shift.start) > now)
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))[0];
@@ -310,17 +345,26 @@ export function nextOnCallChange(shifts: readonly StatusBarShift[], now: number)
 }
 
 export function onCallLabel(state: OnCallState, now: number, timeZone: string) {
-  if (state.kind === 'on')
+  if (state.kind === 'on') {
+    const more = state.alsoOn?.length ? ` +${state.alsoOn.length}` : '';
     return state.until
-      ? `On call · ${state.scheduleName} · until ${formatShiftTime(Date.parse(state.until), now, timeZone)}`
-      : `On call · ${state.scheduleName}`;
-  return `Off call · next ${formatDayTime(Date.parse(state.next), timeZone)}`;
+      ? `On call · ${state.scheduleName}${more} · until ${formatShiftTime(Date.parse(state.until), now, timeZone)}`
+      : `On call · ${state.scheduleName}${more}`;
+  }
+  return `Off call · ${state.scheduleName} · next ${formatDayTime(Date.parse(state.next), timeZone)}`;
 }
 
-/** `{n} assigned · {m} unacked`, or null when there is nothing to show. */
+/** Tooltip for the on-call item: every schedule, so a "+N" never hides one. */
+export function onCallTitle(state: OnCallState, label: string) {
+  if (state.kind === 'on' && state.alsoOn?.length)
+    return `${label} (also on call for ${state.alsoOn.join(', ')})`;
+  return label;
+}
+
+/** `{n} mine · {m} unacked`, or null when there is nothing to show. "mine" keeps it apart from the workspace-wide "awaiting ack". */
 export function myWorkLabel(counts: MyIncidentCounts) {
   if (counts.assigned === 0 && counts.unacked === 0) return null;
-  return `${counts.assigned} assigned · ${counts.unacked} unacked`;
+  return `${counts.assigned} mine · ${counts.unacked} unacked`;
 }
 
 export function connectionState(input: {
