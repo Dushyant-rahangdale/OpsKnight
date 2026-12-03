@@ -738,6 +738,17 @@ export function renderSlackSquireUpdate(
 }
 
 const STATUS_ICON = { ok: '✅', empty: '➖', error: '⚠️', skipped: '⏭️' } as const;
+/** "(➖ no data, ⚠️ failed)": what each non-ok icon in the Checked line means, only for icons shown. */
+const statusLegend = (sources: { status: keyof typeof STATUS_ICON }[]) => {
+  const shown = (
+    [
+      ['empty', '➖ no data'],
+      ['error', '⚠️ failed'],
+      ['skipped', '⏭️ skipped'],
+    ] as const
+  ).filter(([status]) => sources.some(source => source.status === status));
+  return shown.length ? `  (${shown.map(([, word]) => word).join(', ')})` : '';
+};
 const percent = (confidence: number) =>
   `${Math.round(Math.min(1, Math.max(0, confidence)) * 100)}%`;
 const safeLink = (raw: string | undefined, baseUrl: string) =>
@@ -815,7 +826,7 @@ function slackBriefBlocks(
                 const label = escapeSlack(source.label);
                 return `${STATUS_ICON[source.status]} ${href ? `<${href}|${label}>` : label}`;
               })
-              .join('  ')}`
+              .join('  ')}${statusLegend(card.sources)}`
           ),
         },
       ],
@@ -922,7 +933,7 @@ function teamsBriefBody(update: SquireChannelUpdate, baseUrl: string): Record<st
                 const label = source.label.replace(/[[\]()*_`<>|]/g, '');
                 return `${STATUS_ICON[source.status]} ${href ? `[${label}](${href})` : label}`;
               })
-              .join('  ')}`,
+              .join('  ')}${statusLegend(card.sources)}`,
           },
         ]
       : []),

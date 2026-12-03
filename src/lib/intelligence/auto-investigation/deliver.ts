@@ -1,6 +1,7 @@
 import 'server-only';
 import { createHash, createHmac } from 'node:crypto';
 import prisma from '@/lib/prisma';
+import { redactPersonalData, redactSecrets } from '@/lib/intelligence/ai/redact';
 import { logger } from '@/lib/logger';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { getEncryptionKey } from '@/lib/encryption';
@@ -111,8 +112,9 @@ export function deliveryMarkdown(input: DeliveryInput): string | null {
 
 /**
  * The brief as a chat card, from the same channel-safe parts as the text: hypothesis titles and confidence
- * (via channelSafeInvestigation), metric lines and which sources were checked. Never explanation prose, next
- * checks or log text: they can quote records the channel's members may not read.
+ * (via channelSafeInvestigation), metric lines, which sources were checked and up to three next checks
+ * (short steps for the responder). Never explanation prose or log text: they can quote records the channel's
+ * members may not read.
  */
 export function briefCard(input: DeliveryInput): SquireBriefCard {
   const safe = input.answer ? channelSafeInvestigation(input.answer, input.incidentId) : '';
@@ -150,8 +152,18 @@ export function briefCard(input: DeliveryInput): SquireBriefCard {
     causes: causes.slice(0, 3),
     signals: input.pack ? evidenceChannelLines(input.pack, 5) : [],
     sources: [...seen.values()].slice(0, 12),
-    nextChecks: [],
+    nextChecks: nextChecksOf(input.answer),
   };
+}
+
+/** The brief's first three "Next checks" as one-line steps, secrets and personal data masked (240 chars each). */
+export function nextChecksOf(answer: string | null | undefined): string[] {
+  const section = answer?.split(/^### Next checks\s*$/m)[1]?.split(/^#{1,3} /m)[0] ?? '';
+  return [...section.matchAll(/^- (.+)$/gm)]
+    .map(match => redactPersonalData(redactSecrets(match[1]!)).replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .slice(0, 3)
+    .map(line => (line.length > 240 ? `${line.slice(0, 239)}…` : line));
 }
 
 export async function deliverAutoInvestigation(input: DeliveryInput): Promise<DeliveryOutcome> {
