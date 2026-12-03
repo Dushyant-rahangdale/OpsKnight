@@ -1023,10 +1023,10 @@ async function runRecipe(
   } catch (error) {
     if (request.signal?.aborted) throw error;
     const raw = error instanceof ConnectorError ? error.code : 'FAILED';
-    // A 429 is the vendor's rate limit: back off this connection everywhere, not just in this pack.
+    // The status tells a refused token (401/403) from a missing run (404); a 429 also backs the connection off.
     const code =
-      raw === 'HTTP_ERROR' && error instanceof ConnectorError && error.status === 429
-        ? 'HTTP_429'
+      raw === 'HTTP_ERROR' && error instanceof ConnectorError && error.status
+        ? `HTTP_${error.status}`
         : raw;
     if (code === 'TIMEOUT' || code === 'UNREACHABLE' || code === 'BLOCKED' || code === 'HTTP_429')
       broken.add(connection.connection.id);

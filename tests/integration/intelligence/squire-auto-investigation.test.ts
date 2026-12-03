@@ -24,6 +24,7 @@ import { resetEvidenceCache } from '@/lib/intelligence/auto-investigation/eviden
 import { simulatePolicy } from '@/lib/intelligence/auto-investigation/simulate';
 import { saveBinding } from '@/lib/intelligence/auto-investigation/bindings';
 import type { ConnectorAdapter } from '@/lib/intelligence/connectors/adapters';
+import { ConnectorError } from '@/lib/intelligence/connectors/http';
 import { summarizeSeries } from '@/lib/intelligence/connectors/normalize';
 import { decrypt } from '@/lib/encryption';
 import { startFakeModel, type FakeServer } from '../../helpers/fake-model-server';
@@ -494,6 +495,59 @@ describe('squire auto-investigation', () => {
     expect(code!.summary).toContain('src/payments/client.ts');
     expect(JSON.stringify(pack)).not.toContain('SECRET PATCH TEXT');
     expect(JSON.stringify(pack)).not.toContain('Another team deploy');
+  });
+
+  it('a CI alert whose run the token may not read says so, with the status', async () => {
+    const { audit, service } = await setup();
+    const incident = await createTestIncident('Workflow failed: Tests', service.id, {
+      teamId: (await db.service.findUniqueOrThrow({ where: { id: service.id } })).teamId,
+      urgency: 'HIGH',
+      createdAt: past(5 * MIN),
+    });
+    await db.alert.create({
+      data: {
+        serviceId: service.id,
+        incidentId: incident.id,
+        severity: 'critical',
+        payload: {
+          summary: 'Workflow failed: Tests',
+          custom_details: {
+            repository: { full_name: 'acme/checkout', html_url: 'https://github.com/acme/checkout' },
+            workflow_run: { id: 7, name: 'Tests', conclusion: 'failure' },
+          },
+        },
+      },
+    });
+    await db.observabilityConnection.create({
+      data: {
+        name: 'Actions',
+        kind: 'GITHUB_ACTIONS',
+        baseUrl: 'https://api.github.com',
+        org: 'acme',
+        enabled: true,
+      },
+    });
+    const fakeActions: ConnectorAdapter = {
+      async test() {},
+      async pipelines() {
+        // Staging: a fine-grained token without "Actions: read" showed only "Read failed (HTTP_ERROR)".
+        throw new ConnectorError('HTTP_ERROR', 'The connection answered with status 403', 403);
+      },
+    };
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'EVIDENCE' })]);
+    await runAutoInvestigationWith(incident.id, {
+      ...deps,
+      adapters: { DATADOG: fakeDatadog, GITHUB_ACTIONS: fakeActions },
+    });
+    const pack = (
+      await db.squireProactiveNote.findUniqueOrThrow({
+        where: { incidentId_kind: { incidentId: incident.id, kind: 'EVIDENCE' } },
+      })
+    ).content as { sections: Array<{ recipeId: string; status: string; reason?: string }> };
+    expect(pack.sections.find(section => section.recipeId === 'ci-runs')).toMatchObject({
+      status: 'error',
+      reason: 'HTTP_403',
+    });
   });
 
   it('queues a signed webhook through the notification control plane, never chat text from logs', async () => {
