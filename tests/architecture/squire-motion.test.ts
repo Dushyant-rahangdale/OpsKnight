@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 const dir = join(process.cwd(), 'src/components/squire');
 const css = ['squire-bar.css', 'squire-mascot.css'].map(name => ({
   name,
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- a fixed list of repository files
   text: readFileSync(join(dir, name), 'utf8'),
 }));
 
