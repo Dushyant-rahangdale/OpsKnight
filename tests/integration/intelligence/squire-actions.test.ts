@@ -299,7 +299,7 @@ describe('answers', () => {
     );
     expect(meta).toMatchObject({ mode: 'basic' });
     expect((meta as { reason?: string }).reason).toBe(
-      'No enabled AI provider is allowed to receive Internal data'
+      'No enabled AI provider is allowed to receive Personal data'
     );
     expect(JSON.stringify(events)).not.toContain('should never be used');
     expect(events.at(-1)).toEqual({ type: 'done' });

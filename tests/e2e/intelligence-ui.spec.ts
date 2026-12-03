@@ -1141,7 +1141,7 @@ test.describe.serial('intelligence responder workflows', () => {
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     // The policy reason is shown once in the banner, with no retry that cannot help.
     await expect(page.getByTestId('squire-availability')).toContainText(
-      'No enabled AI provider is allowed to receive Internal data'
+      'No enabled AI provider is allowed to receive Personal data'
     );
     await expect(page.getByRole('button', { name: 'Retry with AI' })).toHaveCount(0);
     await expect(page.getByText(/Basic answer from your incident data/)).toBeVisible();
