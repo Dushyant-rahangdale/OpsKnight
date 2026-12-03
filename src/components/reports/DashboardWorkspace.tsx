@@ -375,7 +375,8 @@ export default function DashboardWorkspace({
       router.replace(urlWithoutEdit(), { scroll: false });
     });
 
-  const adoptTemplate = () =>
+  // A ready-made dashboard belongs to nobody, so it is copied first; `then` says what opens next.
+  const adoptTemplate = (then: 'edit' | 'schedule' = 'edit') =>
     startBusy(async () => {
       const result = await createDashboardAction({
         name: dashboard.name,
@@ -394,7 +395,9 @@ export default function DashboardWorkspace({
         notify.error(result.error);
         return;
       }
-      router.push(`/reports/dashboards/${result.id}?edit=1`);
+      router.push(
+        `/reports/dashboards/${result.id}?${then === 'schedule' ? 'schedule=1' : 'edit=1'}`
+      );
     });
 
   const duplicate = () =>
@@ -633,6 +636,12 @@ export default function DashboardWorkspace({
                     <CalendarClock className="mr-2 h-4 w-4" aria-hidden /> Schedule delivery
                   </DropdownMenuItem>
                 )}
+                {isTemplate && canManage && (
+                  // Ready-made dashboards cannot be scheduled themselves: copy, then open the schedule dialog.
+                  <DropdownMenuItem onSelect={() => adoptTemplate('schedule')}>
+                    <CalendarClock className="mr-2 h-4 w-4" aria-hidden /> Copy and schedule
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
                   Auto-refresh
@@ -678,7 +687,7 @@ export default function DashboardWorkspace({
       primaryAction={
         editing ? null : isTemplate ? (
           canManage ? (
-            <Button onClick={adoptTemplate} disabled={busy}>
+            <Button onClick={() => adoptTemplate()} disabled={busy}>
               {busy ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
               ) : (
