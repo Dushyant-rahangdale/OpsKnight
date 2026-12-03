@@ -352,9 +352,9 @@ describe('CI alerts', () => {
       },
     } as never).payload.custom_details;
     expect(alertRun(job)).toMatchObject({ runId: '78', sha });
-    expect(GitLabPayloadSchema.safeParse({ object_kind: 'build', commit: { id: 78, sha } }).success).toBe(
-      true
-    );
+    expect(
+      GitLabPayloadSchema.safeParse({ object_kind: 'build', commit: { id: 78, sha } }).success
+    ).toBe(true);
 
     const failedJob = transformGitHubToEvent({
       action: 'completed',

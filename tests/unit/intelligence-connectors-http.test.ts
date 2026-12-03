@@ -41,9 +41,9 @@ describe('connector HTTP errors', () => {
         '{"error":{"message":"Bad request","innererror":{"message":"Failed to resolve table AppRequests"}}}'
       )
     ).toBe('Failed to resolve table AppRequests');
-    expect(vendorMessage('{"error":{"type":"index_not_found_exception","reason":"no such index"}}')).toBe(
-      'index_not_found_exception: no such index'
-    );
+    expect(
+      vendorMessage('{"error":{"type":"index_not_found_exception","reason":"no such index"}}')
+    ).toBe('index_not_found_exception: no such index');
     expect(vendorMessage('{"errors":[{"message":"NRQL syntax error"}]}')).toBe('NRQL syntax error');
     expect(vendorMessage('<html>502</html>')).toBeUndefined();
     const error = await failure(400, '{"error":"bad_data: invalid parameter query"}');

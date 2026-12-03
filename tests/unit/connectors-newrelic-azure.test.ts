@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { clearAzureTokens } from '@/lib/intelligence/connectors/adapters/azure-monitor';
+import { azureCloud, clearAzureTokens } from '@/lib/intelligence/connectors/adapters/azure-monitor';
 import { withWindow } from '@/lib/intelligence/connectors/adapters/newrelic';
 import { ConnectorError, type ConnectorFetch } from '@/lib/intelligence/connectors/http';
 import { observabilityConnectionInputSchema } from '@/lib/intelligence/connectors/contract';
@@ -171,7 +171,21 @@ describe('Azure Monitor adapter', () => {
       'requests',
     ]);
     const logs = calls.at(-1)!;
-    expect(body(logs).query).toBe('AppTraces | take 5');
+    // Newest rows first, not an arbitrary `take`.
+    expect(body(logs).query).toBe('AppTraces | order by TimeGenerated desc | take 5');
+  });
+
+  it('signs in to the sovereign cloud of the saved address', () => {
+    expect(azureCloud('https://api.loganalytics.us')).toEqual({
+      identity: 'https://login.microsoftonline.us',
+      scope: 'https://api.loganalytics.us/.default',
+    });
+    expect(azureCloud('https://api.loganalytics.azure.cn').identity).toBe(
+      'https://login.chinacloudapi.cn'
+    );
+    expect(azureCloud('https://api.loganalytics.io').identity).toBe(
+      'https://login.microsoftonline.com'
+    );
   });
 
   it('requires the tenant and workspace ids as GUIDs', () => {

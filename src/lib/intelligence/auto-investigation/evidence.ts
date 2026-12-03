@@ -1019,6 +1019,20 @@ async function runRecipe(
           adapter.mcp!(context, { tool: query, arguments: args })
         );
         const text = typeof result.text === 'string' ? result.text : JSON.stringify(result);
+        // The tool ran but reported an error: a failed read, with the tool's own words.
+        if (result.isError)
+          return {
+            section: {
+              ...base,
+              status: 'error',
+              reason: 'TOOL_ERROR',
+              summary: `The tool reported an error: ${maskVolatileText(text)}`.slice(
+                0,
+                AUTO_INVESTIGATION_LIMITS.sectionChars
+              ),
+            },
+            gap: { reason: 'ERROR', detail: `${base.label}: TOOL_ERROR`.slice(0, 200) },
+          };
         return {
           section: {
             ...base,

@@ -18,8 +18,24 @@ import {
  * secondary credential and the client secret the secret; the app needs only "Log Analytics Reader". The token is
  * cached in process memory until shortly before it expires and only ever sent to the query API.
  */
-const IDENTITY = 'https://login.microsoftonline.com';
-const SCOPE = 'https://api.loganalytics.io/.default';
+/** Entra ID authority and Log Analytics token scope for the cloud of the saved address (public, US Gov, China). */
+export function azureCloud(baseUrl: string): { identity: string; scope: string } {
+  const host = new URL(baseUrl).hostname;
+  if (host.endsWith('loganalytics.us'))
+    return {
+      identity: 'https://login.microsoftonline.us',
+      scope: 'https://api.loganalytics.us/.default',
+    };
+  if (host.endsWith('loganalytics.azure.cn'))
+    return {
+      identity: 'https://login.chinacloudapi.cn',
+      scope: 'https://api.loganalytics.azure.cn/.default',
+    };
+  return {
+    identity: 'https://login.microsoftonline.com',
+    scope: 'https://api.loganalytics.io/.default',
+  };
+}
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOKEN_SKEW_MS = 60_000;
 
@@ -58,7 +74,11 @@ function ids(context: AdapterContext): { tenant: string; workspace: string } {
   return { tenant: org, workspace: project };
 }
 
-async function token(context: AdapterContext, fresh = false, scope = SCOPE): Promise<string> {
+async function token(
+  context: AdapterContext,
+  fresh = false,
+  scope = azureCloud(context.connection.baseUrl).scope
+): Promise<string> {
   const { tenant } = ids(context);
   const { credential, id } = context.connection;
   const key = `${id}:${scope}:${createHash('sha256').update(`${tenant}\n${credential.secondary}\n${credential.secret}`).digest('hex')}`;
@@ -66,7 +86,7 @@ async function token(context: AdapterContext, fresh = false, scope = SCOPE): Pro
   if (!fresh && cached && cached.expiresAt > Date.now()) return cached.token;
   const grant = asRecord(
     await httpFor(context).postJson('', null, {
-      absoluteUrl: `${IDENTITY}/${encodeURIComponent(tenant)}/oauth2/v2.0/token`,
+      absoluteUrl: `${azureCloud(context.connection.baseUrl).identity}/${encodeURIComponent(tenant)}/oauth2/v2.0/token`,
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       rawBody: new URLSearchParams({
         grant_type: 'client_credentials',
@@ -254,13 +274,14 @@ export const azureMonitorAdapter: ConnectorAdapter = {
   },
 
   async logs(context, query) {
-    const text = /\|\s*take\b|\|\s*limit\b/i.test(query.query)
+    // Newest first: `take` alone returns arbitrary rows. Every Log Analytics table has TimeGenerated.
+    const text = /\|\s*(?:take|limit|top|order|sort)\b/i.test(query.query)
       ? query.query
-      : `${query.query} | take ${query.limit}`;
+      : `${query.query} | order by TimeGenerated desc | take ${query.limit}`;
     const table = await kql(context, text, query.window);
     const at = table.columns.findIndex(column => column.type === 'datetime');
     const message = table.columns.findIndex(column =>
-      /^(message|outermessage|renderedmessage|body)$/i.test(column.name)
+      /^(message|outermessage|renderedmessage|body|logmessage|syslogmessage)$/i.test(column.name)
     );
     return summarizeLogs(
       query.query,

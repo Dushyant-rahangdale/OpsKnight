@@ -26,46 +26,53 @@ export function mcpAllowlist(project: string | null): string[] {
     .slice(0, 50);
 }
 
-/** The JSON-RPC message in an answer: plain JSON, or the `data:` lines of the first SSE event. */
-export function readRpc(text: string, contentType: string): Record<string, unknown> {
-  let body = text;
-  if (/text\/event-stream/i.test(contentType)) {
-    const data = text
-      .split(/\r?\n\r?\n/)
-      .map(event =>
-        event
-          .split(/\r?\n/)
-          .filter(line => line.startsWith('data:'))
-          .map(line => line.slice(5).trimStart())
-          .join('\n')
-      )
-      .find(Boolean);
-    body = data ?? '';
+/**
+ * The JSON-RPC response in an answer: plain JSON, or the SSE event that answers `id`. A server may stream
+ * notifications (progress, logs) before the response, so the first event is not necessarily the answer.
+ */
+export function readRpc(text: string, contentType: string, id?: number): Record<string, unknown> {
+  const parse = (body: string): Record<string, unknown> | null => {
+    try {
+      return asRecord(JSON.parse(body));
+    } catch {
+      return null;
+    }
+  };
+  if (!/text\/event-stream/i.test(contentType)) {
+    const message = parse(text);
+    if (!message)
+      throw new ConnectorError('INVALID_RESPONSE', 'The MCP server returned unreadable data');
+    return message;
   }
-  try {
-    return asRecord(JSON.parse(body));
-  } catch {
+  const messages = text
+    .split(/\r?\n\r?\n/)
+    .map(event =>
+      event
+        .split(/\r?\n/)
+        .filter(line => line.startsWith('data:'))
+        .map(line => line.slice(5).trimStart())
+        .join('\n')
+    )
+    .filter(Boolean)
+    .map(parse)
+    .filter((message): message is Record<string, unknown> => message !== null);
+  const answer =
+    messages.find(message => id !== undefined && message.id === id) ??
+    messages.find(message => 'result' in message || 'error' in message);
+  if (!answer)
     throw new ConnectorError('INVALID_RESPONSE', 'The MCP server returned unreadable data');
-  }
+  return answer;
 }
 
 async function rpc(
   context: AdapterContext,
   method: string,
   params: Record<string, unknown>,
-  session?: string
+  session?: Session
 ): Promise<{ result: Record<string, unknown>; session?: string }> {
-  const answer = await httpFor(context, {
-    ...bearerOrBasic(context.connection.credential),
-    accept: 'application/json, text/event-stream',
-    'mcp-protocol-version': PROTOCOL,
-    ...(session ? { 'mcp-session-id': session } : {}),
-  }).postRaw(
-    '',
-    { jsonrpc: '2.0', id: method === 'initialize' ? 1 : 2, method, params },
-    { responseHeaders: ['mcp-session-id'] }
-  );
-  const message = readRpc(answer.text, answer.contentType);
+  const id = method === 'initialize' ? 1 : 2;
+  const answer = await post(context, { jsonrpc: '2.0', id, method, params }, session);
+  const message = readRpc(answer.text, answer.contentType, id);
   if (message.error)
     throw new ConnectorError(
       'HTTP_ERROR',
@@ -73,17 +80,40 @@ async function rpc(
     );
   return {
     result: asRecord(message.result),
-    session: answer.headers['mcp-session-id'] ?? session,
+    session: answer.headers['mcp-session-id'] ?? session?.id,
   };
 }
 
-async function initialize(context: AdapterContext): Promise<string | undefined> {
+interface Session {
+  id?: string;
+  /** The version the server agreed to in initialize; sent on every later request. */
+  version: string;
+}
+
+function post(context: AdapterContext, message: Record<string, unknown>, session?: Session) {
+  return httpFor(context, {
+    ...bearerOrBasic(context.connection.credential),
+    accept: 'application/json, text/event-stream',
+    'mcp-protocol-version': session?.version ?? PROTOCOL,
+    ...(session?.id ? { 'mcp-session-id': session.id } : {}),
+  }).postRaw('', message, { responseHeaders: ['mcp-session-id'] });
+}
+
+/** initialize, then the required notifications/initialized; strict servers refuse calls without it. */
+async function initialize(context: AdapterContext): Promise<Session> {
   const started = await rpc(context, 'initialize', {
     protocolVersion: PROTOCOL,
     capabilities: {},
     clientInfo: { name: 'opsknight-squire', version: '1' },
   });
-  return started.session;
+  const version =
+    typeof started.result.protocolVersion === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(started.result.protocolVersion)
+      ? started.result.protocolVersion
+      : PROTOCOL;
+  const session = { id: started.session, version };
+  await post(context, { jsonrpc: '2.0', method: 'notifications/initialized' }, session);
+  return session;
 }
 
 export const mcpAdapter: ConnectorAdapter = {
@@ -114,7 +144,12 @@ export const mcpAdapter: ConnectorAdapter = {
       kind: 'mcp',
       tool: query.tool,
       isError: Boolean(result.isError),
-      text: text || JSON.stringify(result.structuredContent ?? {}).slice(0, MAX_TEXT),
+      // Nothing returned is empty, not "{}".
+      text:
+        text ||
+        (result.structuredContent
+          ? JSON.stringify(result.structuredContent).slice(0, MAX_TEXT)
+          : ''),
     };
   },
 };

@@ -10,7 +10,12 @@ import type {
   AdapterContext,
   ResolvedConnection,
 } from '@/lib/intelligence/connectors/adapters/types';
-import { signAwsRequest } from '@/lib/intelligence/connectors/adapters/cloudwatch';
+import {
+  awsHost,
+  metricPeriod,
+  signAwsRequest,
+  xrayTraceId,
+} from '@/lib/intelligence/connectors/adapters/cloudwatch';
 import { otlpSpans } from '@/lib/intelligence/connectors/adapters/grafana-stack';
 import {
   OBSERVABILITY_KINDS,
@@ -366,6 +371,10 @@ describe('connector adapters: success paths, one per kind and capability', () =>
       { query: 'timeout', window, limit: 20 }
     );
     expect(calls[0].url.pathname).toBe('/logs-api-*/_search');
+    // A missing index is no data, and an index without @timestamp does not fail the search.
+    expect(calls[0].url.searchParams.get('ignore_unavailable')).toBe('true');
+    expect(calls[0].url.searchParams.get('allow_no_indices')).toBe('true');
+    expect(JSON.parse(String(calls[0].init.body)).sort[0]['@timestamp'].unmapped_type).toBe('date');
     expect(headerOf(calls[0], 'authorization')).toBe('ApiKey tok-123');
     const body = JSON.parse(String(calls[0].init.body));
     expect(body.size).toBe(20);
@@ -416,6 +425,112 @@ describe('connector adapters: success paths, one per kind and capability', () =>
       filterPattern: 'ERROR',
     });
     expect(logs.lines[0].text).toBe('ERROR boom');
+  });
+
+  it('MCP: initialized after initialize, the negotiated version, the answer after notifications', async () => {
+    const sse = (...events: unknown[]) =>
+      new Response(events.map(event => `data: ${JSON.stringify(event)}\n\n`).join(''), {
+        status: 200,
+        headers: { 'content-type': 'text/event-stream', 'mcp-session-id': 's1' },
+      });
+    const { fetch, calls } = fakeFetch(call => {
+      const message = JSON.parse(String(call.init.body));
+      if (message.method === 'initialize')
+        return sse({ jsonrpc: '2.0', id: 1, result: { protocolVersion: '2025-03-26' } });
+      if (message.method === 'notifications/initialized')
+        return new Response(null, { status: 202 });
+      return message.params.name === 'broken'
+        ? sse({
+            jsonrpc: '2.0',
+            id: 2,
+            result: { isError: true, content: [{ type: 'text', text: 'bad arg' }] },
+          })
+        : sse(
+            { jsonrpc: '2.0', method: 'notifications/progress', params: { progress: 1 } },
+            { jsonrpc: '2.0', id: 2, result: { content: [{ type: 'text', text: 'p95 3.1s' }] } }
+          );
+    });
+    const ctx = context('MCP', fetch, { project: 'get_kpis,broken' });
+    const result = await CONNECTOR_ADAPTERS.MCP.mcp!(ctx, { tool: 'get_kpis', arguments: {} });
+    expect(result.text).toBe('p95 3.1s');
+    expect(calls.map(call => JSON.parse(String(call.init.body)).method)).toEqual([
+      'initialize',
+      'notifications/initialized',
+      'tools/call',
+    ]);
+    expect(headerOf(calls[2], 'mcp-protocol-version')).toBe('2025-03-26');
+    expect(headerOf(calls[2], 'mcp-session-id')).toBe('s1');
+    const failed = await CONNECTOR_ADAPTERS.MCP.mcp!(ctx, { tool: 'broken', arguments: {} });
+    expect(failed).toMatchObject({ isError: true, text: 'bad arg' });
+  });
+
+  it('Elastic: one trace by id filters on trace.id across 8.x and 7.x APM indices', async () => {
+    const { fetch, calls } = fakeFetch(() => json({ hits: { hits: [] } }));
+    await CONNECTOR_ADAPTERS.ELASTIC.traces!(context('ELASTIC', fetch), {
+      traceId: 'abc123',
+      window,
+    });
+    expect(decodeURIComponent(calls[0].url.pathname)).toBe('/traces-apm*,apm-*/_search');
+    expect(JSON.parse(String(calls[0].init.body)).query.bool.filter).toContainEqual({
+      term: { 'trace.id': 'abc123' },
+    });
+  });
+
+  it('CloudWatch: 60-second periods, log pages until nextToken ends, China hosts, one trace by id', async () => {
+    expect(metricPeriod(15)).toBe(60);
+    expect(metricPeriod(90)).toBe(120);
+    expect(awsHost('logs', 'cn-north-1')).toBe('https://logs.cn-north-1.amazonaws.com.cn');
+    expect(awsHost('logs', 'eu-west-1')).toBe('https://logs.eu-west-1.amazonaws.com');
+    expect(xrayTraceId('5759e988bd862e3fe1be46a994272793')).toBe(
+      '1-5759e988-bd862e3fe1be46a994272793'
+    );
+    let page = 0;
+    const { fetch, calls } = fakeFetch(call => {
+      if (call.url.hostname.startsWith('logs.'))
+        // An empty first page with a token: pagination is not over.
+        return json(
+          page++ === 0
+            ? { events: [], nextToken: 't1' }
+            : { events: [{ timestamp: 1762000000000, message: 'ERROR late', logStreamName: 's' }] }
+        );
+      if (call.url.pathname === '/Traces')
+        return json({
+          Traces: [
+            {
+              Segments: [
+                {
+                  Document: JSON.stringify({
+                    id: 'seg1',
+                    name: 'checkout',
+                    start_time: 1762000000,
+                    end_time: 1762000001.5,
+                    fault: true,
+                  }),
+                },
+              ],
+            },
+          ],
+        });
+      return json({ MetricDataResults: [] });
+    });
+    const ctx = context('CLOUDWATCH', fetch);
+    await CONNECTOR_ADAPTERS.CLOUDWATCH.metrics!(ctx, { query: 'SELECT 1', window });
+    expect(JSON.parse(String(calls[0].init.body)).MetricDataQueries[0].Period % 60).toBe(0);
+    const logs = await CONNECTOR_ADAPTERS.CLOUDWATCH.logs!(ctx, {
+      query: 'ERROR',
+      window,
+      limit: 10,
+    });
+    expect(logs.lines.map(line => line.text)).toEqual(['ERROR late']);
+    expect(JSON.parse(String(calls[2].init.body))).toMatchObject({ nextToken: 't1' });
+    const trace = await CONNECTOR_ADAPTERS.CLOUDWATCH.traces!(ctx, {
+      traceId: '5759e988bd862e3fe1be46a994272793',
+      window,
+    });
+    expect(JSON.parse(String(calls.at(-1)!.init.body))).toEqual({
+      TraceIds: ['1-5759e988-bd862e3fe1be46a994272793'],
+    });
+    expect(JSON.stringify(trace)).toContain('checkout');
   });
 
   it('CloudWatch: SigV4 matches the published AWS test vector shape and is deterministic', () => {
