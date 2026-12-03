@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -12,8 +13,15 @@ import {
 import { saveAiProvider, updateAiSettings } from '@/lib/intelligence/ai/settings';
 import { saveObservabilityConnection } from '@/lib/intelligence/connectors/service';
 import { SquireTurnRecorder } from '@/lib/intelligence/conversations/turn-record';
+import { recordServiceFactCommand } from '@/lib/intelligence/memory/facts';
 import { streamSquire } from '@/lib/intelligence/squire/chat';
 import type { SquireEvent } from '@/lib/intelligence/squire/contract';
+import {
+  addSquireMemory,
+  deleteSquireMemory,
+  isSquireMemoryEnabled,
+  setSquireMemoryEnabled,
+} from '@/lib/intelligence/squire/memory';
 import {
   MODEL_CASES,
   type ScriptedStep,
@@ -497,6 +505,7 @@ describe('Squire scripted-model evaluation', () => {
     const settings = await db.aiSettings.findUniqueOrThrow({ where: { id: 'default' } });
     const day = utcDay();
     const usageBefore = await db.aiUsageDay.findUnique({ where: { day } });
+    const undo: Array<() => Promise<unknown>> = [];
     try {
       for (const tweak of c.world ?? []) {
         if ('provider' in tweak)
@@ -506,7 +515,26 @@ describe('Squire scripted-model evaluation', () => {
           });
         else if ('settings' in tweak)
           await db.aiSettings.update({ where: { id: 'default' }, data: tweak.settings });
-        else if (tweak.usage === 'daily-exhausted')
+        else if ('memory' in tweak) {
+          const owner = fill(tweak.memory.owner);
+          const saved = await addSquireMemory(owner, tweak.memory.text);
+          if (!saved.ok) throw new Error(saved.error);
+          undo.push(() => deleteSquireMemory(owner, saved.id));
+        } else if ('memoryEnabled' in tweak) {
+          const before = await isSquireMemoryEnabled(ids.self);
+          undo.push(() => setSquireMemoryEnabled(ids.self, before));
+          await setSquireMemoryEnabled(ids.self, tweak.memoryEnabled);
+        } else if ('fact' in tweak) {
+          const { incident, text } = tweak.fact;
+          const { id } = await db.$transaction(tx =>
+            recordServiceFactCommand(
+              admin,
+              { incidentId: fill(incident), fact: text, proposalId: randomUUID() },
+              tx
+            )
+          );
+          undo.push(() => db.knowledgeChunk.delete({ where: { id } }));
+        } else if (tweak.usage === 'daily-exhausted')
           await db.aiUsageDay.upsert({
             where: { day },
             update: { inputTokens: settings.dailyTokenBudget },
@@ -551,6 +579,7 @@ describe('Squire scripted-model evaluation', () => {
           });
         else await db.aiUsageDay.deleteMany({ where: { day } });
       }
+      for (const step of undo) await step();
       invalidateGatewayCache();
       breakers.recordSuccess(providerId);
     }
