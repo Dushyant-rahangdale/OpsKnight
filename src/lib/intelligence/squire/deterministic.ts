@@ -15,6 +15,10 @@ import {
   teamReadWhere,
 } from '@/lib/authorization-filters';
 import { readChangeReference } from './references';
+import { getCatalogEntry } from '@/lib/reports/catalog';
+import { filtersPeriodLabel, widgetTitle } from '@/lib/reports/dashboard-model';
+import { getTemplate } from '@/lib/reports/dashboard-templates';
+import { canonicalFilters, getDashboard } from '@/lib/reports/dashboards';
 import { actorHasCapability, type AuthorizationActor } from '@/lib/authorization-policy';
 import {
   AuthorizationError,
@@ -438,6 +442,25 @@ export interface ResolvedPageContext {
   teamIds?: string[];
   /** For a change page: the service the change was recorded on, when readable. */
   serviceName?: string;
+  /** Analytics pages: what is on screen (period, filters, widget names), never numbers. */
+  detail?: string;
+  /** Analytics pages: the page's own path, for the link in the viewing line. */
+  path?: string;
+}
+
+const ANALYTICS_PAGES: Readonly<Record<string, { name: string; path: string }>> = {
+  overview: { name: 'Analytics overview', path: '/reports' },
+  dashboards: { name: 'Dashboards list', path: '/reports/dashboards' },
+  'business-impact': { name: 'Business impact report', path: '/reports/business-impact' },
+  schedules: { name: 'Scheduled reports', path: '/reports/schedules' },
+};
+
+/** Period and filters on an Analytics page, in words for the model; ids stay as they are. */
+function analyticsScreen(filters: string | undefined, saved = ''): string {
+  const query = canonicalFilters(filters || saved);
+  const rest = new URLSearchParams(query);
+  for (const key of ['range', 'window', 'from', 'to', 'compare']) rest.delete(key);
+  return `Period on screen: ${filtersPeriodLabel(query)}. Filters: ${rest.toString() || 'none'}.`;
 }
 
 /** The page's entity, read under the person's own visibility; an unreadable or unknown id is ignored. */
@@ -535,6 +558,44 @@ export async function resolvePageContext(
           select: { id: true, name: true },
         });
         return row ? { kind: 'escalation_policy', id: row.id, name: row.name } : null;
+      }
+      case 'analytics': {
+        if (!actorHasCapability(actor, CAPABILITIES.REPORT_READ)) return null;
+        const page = Object.hasOwn(ANALYTICS_PAGES, context.id)
+          ? ANALYTICS_PAGES[context.id as keyof typeof ANALYTICS_PAGES]
+          : null;
+        if (!page) return null;
+        return {
+          kind: 'analytics',
+          id: context.id,
+          name: page.name,
+          path: page.path,
+          detail: `${analyticsScreen(context.filters)} Read numbers with query_report_metrics; it uses these filters by default.`,
+        };
+      }
+      case 'dashboard': {
+        if (!actorHasCapability(actor, CAPABILITIES.REPORT_READ)) return null;
+        const templateId = context.id.startsWith('template:')
+          ? context.id.slice('template:'.length)
+          : null;
+        const template = templateId ? getTemplate(templateId) : null;
+        const dashboard = templateId ? null : await getDashboard(actor, context.id);
+        if (!template && !dashboard) return null;
+        const titles = template
+          ? template.widgets.map(widget => widget.title ?? getCatalogEntry(widget.metricKey)?.label)
+          : dashboard!.widgets.map(widgetTitle);
+        return {
+          kind: 'dashboard',
+          id: context.id,
+          name: template ? `${template.name} (ready-made)` : dashboard!.name,
+          path: template
+            ? `/reports/dashboards/templates/${template.id}`
+            : `/reports/dashboards/${dashboard!.id}`,
+          detail: `${analyticsScreen(context.filters, template?.filters ?? dashboard?.filters)} Widgets: ${titles
+            .filter(Boolean)
+            .slice(0, 24)
+            .join(', ')}. Read its numbers with get_dashboard_data.`,
+        };
       }
       case 'status_page': {
         // The status page settings are administrator-only, like the page that links here.

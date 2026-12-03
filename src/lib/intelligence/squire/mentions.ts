@@ -12,7 +12,9 @@ import {
 } from './deterministic';
 
 /** Every kind of record Squire can name: the "@" kinds plus the page kinds. */
-export type SquireEntityKind = SquireMentionKind | PageContext['kind'];
+/** Records Squire can name and link; Analytics pages are page context only, never entities. */
+export type SquireEntityKind =
+  SquireMentionKind | Exclude<PageContext['kind'], 'analytics' | 'dashboard'>;
 
 export interface ResolvedEntity {
   kind: SquireEntityKind;

@@ -34,9 +34,11 @@ import {
   type Citation,
 } from './chat-types';
 import {
+  analyticsFiltersFromSearch,
   describeSquireContext,
   incidentIdFromPath,
   pageContextFromPath,
+  type SquirePageContext,
   type SquirePageKind,
 } from './page-context';
 import { createDeltaBatcher, type DeltaBatcher } from './delta-batcher';
@@ -125,6 +127,23 @@ const PAGE_SUGGESTIONS: Partial<Record<SquirePageKind, { title: string; items: s
     ],
   },
   schedule: { title: 'For this schedule', items: ['Who is on call?', 'Who is on call tomorrow?'] },
+  analytics: {
+    title: 'About these numbers',
+    items: [
+      'What changed this period?',
+      'Why did time to resolve change?',
+      'Which services drive most incidents?',
+      'Who is carrying the most on-call load?',
+    ],
+  },
+  dashboard: {
+    title: 'For this dashboard',
+    items: [
+      'Summarise this dashboard for leadership',
+      'What looks worse than last period?',
+      'Why did time to resolve change?',
+    ],
+  },
 };
 const NO_SHIFTS: StatusBarShift[] = [];
 /** setTimeout's ceiling; a later on-call note re-arms the timer when it fires. */
@@ -165,6 +184,12 @@ const subscribeOnline = (change: () => void) => {
 // "this service" or "this team" mean something to the assistant.
 const incidentIdFrom = incidentIdFromPath;
 const pageContextFrom = pageContextFromPath;
+/** Analytics pages also send the filters on screen, read when the message is sent so they are current. */
+const withPageFilters = (context: SquirePageContext): SquirePageContext => {
+  if (context.kind !== 'analytics' && context.kind !== 'dashboard') return context;
+  const filters = analyticsFiltersFromSearch(window.location.search);
+  return filters ? { ...context, filters } : context;
+};
 
 function readStoredConversation(): string | null {
   try {
@@ -657,7 +682,7 @@ export default function SquireLauncher({
           message,
           history,
           ...(incidentId ? { incidentId } : {}),
-          ...(pageContext ? { pageContext } : {}),
+          ...(pageContext ? { pageContext: withPageFilters(pageContext) } : {}),
           ...(sentMentions.length
             ? { mentions: sentMentions.map(({ kind, id }) => ({ kind, id })) }
             : {}),
@@ -1312,7 +1337,12 @@ export default function SquireLauncher({
         urgent: incidentAttention,
       }
     : {
-        label: pageSubject === 'general' ? 'General' : `This ${pageSubject.replace('_', ' ')}`,
+        label:
+          pageSubject === 'general'
+            ? 'General'
+            : pageSubject === 'analytics'
+              ? 'Analytics'
+              : `This ${pageSubject.replace('_', ' ')}`,
         title: pageContextLabel.label,
         urgent: false,
       };

@@ -63,8 +63,13 @@ export const squireRequestSchema = z
           'postmortem',
           'escalation_policy',
           'status_page',
+          'analytics',
+          'dashboard',
         ]),
-        id: z.string().trim().min(1).max(64),
+        // A dashboard id, `template:<id>` for a ready-made one, or the Analytics page name.
+        id: z.string().trim().min(1).max(80),
+        /** Analytics pages only: the filter query on screen, re-validated by the analytics params parser. */
+        filters: z.string().max(2_000).optional(),
       })
       .strict()
       .optional(),

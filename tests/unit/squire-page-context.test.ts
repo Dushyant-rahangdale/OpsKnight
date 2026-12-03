@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  analyticsFiltersFromSearch,
   describeSquireContext,
   incidentIdFromPath,
   pageContextFromPath,
@@ -22,6 +23,16 @@ describe('Squire page context from the URL', () => {
     ['/policies/p1', { kind: 'escalation_policy', id: 'p1' }],
     ['/m/policies/p1', { kind: 'escalation_policy', id: 'p1' }],
     ['/settings/status-pages/sp1', { kind: 'status_page', id: 'sp1' }],
+    ['/reports', { kind: 'analytics', id: 'overview' }],
+    ['/reports/dashboards', { kind: 'analytics', id: 'dashboards' }],
+    ['/reports/business-impact', { kind: 'analytics', id: 'business-impact' }],
+    ['/reports/schedules', { kind: 'analytics', id: 'schedules' }],
+    ['/reports/dashboards/cmx123', { kind: 'dashboard', id: 'cmx123' }],
+    ['/reports/dashboards/cmx123/print', { kind: 'dashboard', id: 'cmx123' }],
+    [
+      '/reports/dashboards/templates/executive-overview',
+      { kind: 'dashboard', id: 'template:executive-overview' },
+    ],
   ])('%s', (path, expected) => {
     expect(pageContextFromPath(path)).toEqual(expected);
     // Every kind the browser sends is accepted by the request contract.
@@ -49,6 +60,24 @@ describe('Squire page context from the URL', () => {
     expect(incidentIdFromPath('/incidents/new')).toBeUndefined();
     expect(incidentIdFromPath('/m/incidents/create')).toBeUndefined();
     expect(incidentIdFromPath('/services/x')).toBeUndefined();
+  });
+
+  it('sends the Analytics filters on screen without UI flags', () => {
+    expect(analyticsFiltersFromSearch('?range=7d&team=t1&edit=1&present=1')).toBe(
+      'range=7d&team=t1'
+    );
+    expect(analyticsFiltersFromSearch('?edit=1')).toBeUndefined();
+    expect(analyticsFiltersFromSearch(`?team=${'x'.repeat(3_000)}`)).toBeUndefined();
+    expect(
+      squireRequestSchema.safeParse({
+        message: 'hi',
+        pageContext: { kind: 'dashboard', id: 'cmx1', filters: 'range=7d' },
+      }).success
+    ).toBe(true);
+    expect(describeSquireContext('/reports').label).toBe('Discussing the Analytics on screen');
+    expect(describeSquireContext('/reports/dashboards/cmx1').label).toBe(
+      'Discussing this dashboard'
+    );
   });
 
   it('words multi-word kinds in the context chip', () => {
