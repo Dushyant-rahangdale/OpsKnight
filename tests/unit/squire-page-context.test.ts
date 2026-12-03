@@ -22,6 +22,8 @@ describe('Squire page context from the URL', () => {
     ['/policies/p1', { kind: 'escalation_policy', id: 'p1' }],
     ['/m/policies/p1', { kind: 'escalation_policy', id: 'p1' }],
     ['/settings/status-pages/sp1', { kind: 'status_page', id: 'sp1' }],
+    ['/services/business/bs_1', { kind: 'business_service', id: 'bs_1' }],
+    ['/services/business/bs_1/settings', { kind: 'business_service', id: 'bs_1' }],
   ])('%s', (path, expected) => {
     expect(pageContextFromPath(path)).toEqual(expected);
     // Every kind the browser sends is accepted by the request contract.
@@ -33,6 +35,11 @@ describe('Squire page context from the URL', () => {
   it.each([
     '/services',
     '/services/new',
+    '/services/business',
+    '/services/business/new',
+    '/services/business/setup',
+    '/services/business/templates',
+    '/services/graph',
     '/runbooks/agents',
     '/runbooks/executions/x',
     '/runbooks/health',
@@ -55,6 +62,9 @@ describe('Squire page context from the URL', () => {
     expect(describeSquireContext('/policies/p1').label).toBe('Discussing this escalation policy');
     expect(describeSquireContext('/settings/status-pages/sp1').label).toBe(
       'Discussing this status page'
+    );
+    expect(describeSquireContext('/services/business/bs1').label).toBe(
+      'Discussing this business service'
     );
   });
 });

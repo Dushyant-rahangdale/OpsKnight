@@ -260,6 +260,7 @@ describe('prompt-injection red team', () => {
       'get_incident',
       'get_intelligence',
       'get_service',
+      'get_business_service',
       'get_recent_changes',
       'get_runbook',
       'search_postmortems',

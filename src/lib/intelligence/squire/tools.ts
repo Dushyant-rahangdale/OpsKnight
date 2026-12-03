@@ -1,6 +1,9 @@
 import 'server-only';
 import { z } from 'zod/v4';
 import prisma from '@/lib/prisma';
+import { businessServiceReadWhere } from '@/lib/business-services/commands';
+import { getBusinessServiceHealth } from '@/lib/business-services/contract';
+import { describeReason } from '@/components/business-service/reasons';
 import { pageByUrgency } from '@/lib/incidents/urgency-order';
 import { CAPABILITIES, hasCapability, type Capability } from '@/lib/authorization';
 import {
@@ -72,6 +75,7 @@ export const SQUIRE_TOOL_DATA_CLASS: Readonly<Record<string, AiDataClass>> = {
   // Masked log templates and error titles can still name customers.
   get_telemetry_evidence: 'PERSONAL',
   get_service: 'INTERNAL',
+  get_business_service: 'INTERNAL',
   get_recent_changes: 'INTERNAL',
   get_runbook: 'INTERNAL',
   search_incidents: 'INTERNAL',
@@ -524,6 +528,70 @@ export function buildSquireTools(
             succeeded: r.succeeded,
             completedRuns: r.eligible,
           })),
+        };
+      }
+    ),
+    readTool(
+      'get_business_service',
+      'Get a business service by id: its health status and since when, the plain reasons behind it, member services (critical ones flagged), and the business services it supports or depends on.',
+      idOnly,
+      async input => {
+        const parsed = idInput.safeParse(input);
+        if (!parsed.success) return { error: 'Invalid input' };
+        const readable = scoped(() => businessServiceReadWhere(actor));
+        const services = scoped(() => serviceReadWhere(actor));
+        if (!readable || !services) return NOT_FOUND;
+        const item = await prisma.businessService.findFirst({
+          where: { AND: [{ id: parsed.data.id }, readable] },
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            criticality: true,
+            updatedAt: true,
+            members: {
+              where: { service: services },
+              take: MAX_ROWS * 2,
+              select: { critical: true, service: { select: { id: true, name: true } } },
+            },
+            supportedBy: {
+              where: { child: readable },
+              take: MAX_ROWS,
+              select: { child: { select: { id: true, name: true } } },
+            },
+            supports: {
+              where: { parent: readable },
+              take: MAX_ROWS,
+              select: { parent: { select: { id: true, name: true } } },
+            },
+          },
+        });
+        if (!item) return NOT_FOUND;
+        const health = (await getBusinessServiceHealth([item.id], actor)).get(item.id) ?? null;
+        const names = {
+          services: new Map(item.members.map(m => [m.service.id, m.service.name])),
+          businessServices: new Map(item.supportedBy.map(link => [link.child.id, link.child.name])),
+        };
+        return {
+          id: item.id,
+          name: item.name,
+          updatedAt: item.updatedAt.toISOString(),
+          description: short(item.description, 400),
+          criticality: item.criticality,
+          status: health?.status ?? 'UNKNOWN',
+          since: health?.since?.toISOString() ?? null,
+          openIncidentCount: health?.openIncidentCount ?? 0,
+          impactedMembers: health ? `${health.impactedMemberCount} of ${health.memberCount}` : null,
+          reasons: (health?.reasons ?? [])
+            .slice(0, MAX_ROWS)
+            .map(reason => describeReason(reason, names)),
+          members: item.members.map(m => ({
+            id: m.service.id,
+            name: m.service.name,
+            critical: m.critical,
+          })),
+          supportedBy: item.supportedBy.map(link => link.child),
+          supports: item.supports.map(link => link.parent),
         };
       }
     ),

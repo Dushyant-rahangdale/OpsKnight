@@ -14,17 +14,31 @@ export type SquirePageKind =
   | 'change'
   | 'postmortem'
   | 'escalation_policy'
-  | 'status_page';
+  | 'status_page'
+  | 'business_service';
 export type SquirePageContext = { kind: SquirePageKind; id: string };
 
 const INCIDENT = /^(?:\/m)?\/incidents\/([A-Za-z0-9_-]{1,64})(?:\/|$)/;
 const ENTITY =
   /^(?:\/m)?\/(services|teams|schedules|runbooks|alerts|changes|postmortems|policies)\/([A-Za-z0-9_-]{1,64})(?:\/|$)/;
+/** Business services live under /services/business; checked before the service route claims them. */
+const BUSINESS_SERVICE = /^\/services\/business\/([A-Za-z0-9_-]{1,64})(?:\/|$)/;
+const BUSINESS_RESERVED = new Set(['new', 'setup', 'templates']);
 /** Status pages are edited only on the desktop settings page; there is no mobile route for one. */
 const STATUS_PAGE = /^\/settings\/status-pages\/([A-Za-z0-9_-]{1,64})(?:\/|$)/;
 
 /** Path segments that are pages of their own, not entity ids. */
-const RESERVED = new Set(['new', 'create', 'agents', 'executions', 'health', 'compare']);
+const RESERVED = new Set([
+  'new',
+  'create',
+  'agents',
+  'executions',
+  'health',
+  'compare',
+  // /services/business and /services/graph are sections, not a service id.
+  'business',
+  'graph',
+]);
 
 const KINDS: Record<string, SquirePageKind> = {
   services: 'service',
@@ -47,6 +61,12 @@ export function pageContextFromPath(
 ): SquirePageContext | undefined {
   const statusPage = pathname?.match(STATUS_PAGE);
   if (statusPage) return { kind: 'status_page', id: statusPage[1] };
+  const business = pathname?.match(BUSINESS_SERVICE);
+  if (business) {
+    return BUSINESS_RESERVED.has(business[1])
+      ? undefined
+      : { kind: 'business_service', id: business[1] };
+  }
   const match = pathname?.match(ENTITY);
   if (!match || RESERVED.has(match[2])) return undefined;
   const kind = KINDS[match[1]];
@@ -72,5 +92,5 @@ export function describeSquireContext(
     ? 'incident'
     : pageContextFromPath(pathname)?.kind;
   if (!subject) return { subject: 'general', label: 'General conversation' };
-  return { subject, label: `Discussing this ${subject.replace('_', ' ')}` };
+  return { subject, label: `Discussing this ${subject.replaceAll('_', ' ')}` };
 }

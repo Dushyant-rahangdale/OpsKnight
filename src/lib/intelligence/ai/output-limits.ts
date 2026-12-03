@@ -30,6 +30,10 @@ export const AI_OUTPUT_TOKENS = {
   'reports.narrative': 220,
   // A dashboard draft: title, period and up to 16 widget picks.
   'reports.dashboard': 600,
+  // A service's health brief: three sentences and one next step.
+  'service.health-brief': 220,
+  // A business service's "why this status" paragraph for stakeholders.
+  'business-service.status-narrative': 200,
 } as const;
 
 export type AiFeature = keyof typeof AI_OUTPUT_TOKENS;

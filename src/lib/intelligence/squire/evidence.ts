@@ -66,6 +66,7 @@ const prefixes = new Map<SourceReference['kind'], string>([
   ['service', '/services/'],
   ['schedule', '/schedules/'],
   ['postmortem', '/postmortems/'],
+  ['business_service', '/services/business/'],
 ]);
 
 /** Turn-local provenance. Handles are minted only after an actual read and a current visibility check. */
@@ -279,6 +280,10 @@ export class SquireEvidenceRegistry {
       // A catch-up cites every incident and schedule it names.
       case 'get_catch_up':
         snapshots.push(...catchUpEvidence(object as unknown as SquireCatchUp));
+        break;
+      case 'get_business_service':
+        add('business_service', object);
+        rows(object.members).forEach(data => add('service', data));
         break;
       case 'get_status_page':
         add('status_page', object);

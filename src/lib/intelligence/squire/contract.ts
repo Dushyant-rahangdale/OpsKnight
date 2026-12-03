@@ -63,6 +63,7 @@ export const squireRequestSchema = z
           'postmortem',
           'escalation_policy',
           'status_page',
+          'business_service',
         ]),
         id: z.string().trim().min(1).max(64),
       })

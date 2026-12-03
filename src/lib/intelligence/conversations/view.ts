@@ -23,6 +23,7 @@ const RECHECKED_CONTEXTS: ReadonlySet<string> = new Set([
   'alert',
   'change',
   'status_page',
+  'business_service',
 ]);
 
 const mayRead = (actor: AuthorizationActor) =>

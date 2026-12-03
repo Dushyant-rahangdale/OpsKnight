@@ -12,6 +12,8 @@ import { getIntelligenceSettings } from '../settings/service';
 export interface OnDemandDetail {
   detail: string;
   phrasing: string | null;
+  /** Deterministic follow-ups (e.g. the settings section to fix), shown under the answer. */
+  links?: { label: string; href: string }[];
 }
 
 /** The small-helpers switch (off by default) that every on-demand helper sits behind. */

@@ -19,6 +19,7 @@ const PATHS: Record<SquireEntityKind, string> = {
   alert: 'alerts',
   change: 'changes',
   status_page: 'settings/status-pages',
+  business_service: 'services/business',
   person: 'users',
 };
 /** Probe order for a bare id: the kinds people paste most often first. */
@@ -36,6 +37,7 @@ const WORDS: Record<SquireEntityKind, string> = {
   alert: 'alerts?',
   change: 'change events?|changes?|deploy(?:ment)?s?',
   status_page: 'status[- ]pages?',
+  business_service: 'business[- ]services?',
   person: 'users?|person|people|members?',
 };
 /** Kinds people name in words ("the payments service"); alerts, changes and people are named by id. */
@@ -60,6 +62,7 @@ export const ENTITY_LABEL: Record<SquireEntityKind, string> = {
   alert: 'alert',
   change: 'change',
   status_page: 'status page',
+  business_service: 'business service',
   person: 'person',
 };
 

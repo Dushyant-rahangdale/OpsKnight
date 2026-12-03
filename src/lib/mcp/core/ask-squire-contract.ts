@@ -32,6 +32,7 @@ export const ASK_SQUIRE_CORE_TOOLS = [
   'get_problem_outcomes',
   'incident_analytics',
   'get_service',
+  'get_business_service',
   'get_recent_changes',
   'who_is_on_call',
   'get_runbook',

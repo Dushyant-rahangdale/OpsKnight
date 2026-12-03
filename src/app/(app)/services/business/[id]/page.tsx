@@ -2,6 +2,9 @@ import { Suspense, cache, type ReactNode } from 'react';
 import { FreezeBanner } from '@/components/business-service/FreezeBanner';
 import AutoRefresh from '@/components/business-service/AutoRefresh';
 import WhyStatusCard, { type WhyReason } from '@/components/business-service/WhyStatusCard';
+import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
+import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
+import { businessServiceNarrativeAction } from './helper-actions';
 import DependencyHealthSummary from '@/components/business-service/DependencyHealthSummary';
 import ActivityPanel from '@/components/business-service/ActivityPanel';
 import ChangesSection from '@/components/business-service/ChangesPanel';
@@ -706,7 +709,20 @@ export default async function BusinessServiceOverviewPage({
         </InlineNotice>
       )}
       {/* Healthy services skip the "why" card; an impacted one leads with it and its incidents. */}
-      {impacted && own && <WhyStatusCard status={own.status} reasons={whyReasons} />}
+      {impacted && own && (
+        <WhyStatusCard
+          status={own.status}
+          reasons={whyReasons}
+          explain={
+            (await opsHelpersOn().catch(() => false)) ? (
+              <OnDemandExplain
+                label="Explain in plain words"
+                load={businessServiceNarrativeAction.bind(null, item.id)}
+              />
+            ) : undefined
+          }
+        />
+      )}
       <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="min-w-0 space-y-4 sm:space-y-6">
           <Suspense fallback={<SectionSkeleton title="Incidents" height="h-40" />}>

@@ -19,6 +19,7 @@ export const sourceReferenceSchema = z
       'schedule',
       'person',
       'status_page',
+      'business_service',
       'postmortem',
       'observability',
     ]),
@@ -87,6 +88,7 @@ export const TURN_CONTEXT_KINDS = [
   'postmortem',
   'escalation_policy',
   'status_page',
+  'business_service',
   // A question asked with no page context. Explicit, so it is never mistaken for an older turn (which has no
   // context at all and belongs to the conversation's incident).
   'general',

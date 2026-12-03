@@ -166,6 +166,7 @@ const TOOL_LABELS: Record<string, string> = {
   find_people: 'Looking up people',
   semantic_search_incidents: 'Searching incidents by meaning',
   get_status_page: 'Reading the status page',
+  get_business_service: 'Reading the business service',
   get_problem_outcomes: 'Checking past outcomes for this problem',
   search_product_docs: 'Searching the OpsKnight docs',
   get_catch_up: 'Catching you up',
