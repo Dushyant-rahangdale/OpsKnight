@@ -437,6 +437,12 @@ function proposedCalls(
   );
 }
 
+/** The provider's HTTP status, unwrapped from the SDK's retry wrapper (whose own name says nothing). */
+export function providerStatus(error: unknown): number | undefined {
+  const cause = RetryError.isInstance(error) ? error.lastError : error;
+  return APICallError.isInstance(cause) ? cause.statusCode : undefined;
+}
+
 /**
  * Whether a failed call says something about the provider's health. Server errors, rate limits, rejected
  * credentials and network failures do. A request the provider refused as malformed or naming a missing model
@@ -1050,6 +1056,7 @@ class GatewayPort implements LanguageModelPort {
         logger.warn('[AI] Provider call failed', {
           providerId: provider.id,
           error: error instanceof Error ? error.name : 'error',
+          status: providerStatus(error),
         });
       } finally {
         if (!accounted)
@@ -1136,6 +1143,7 @@ class GatewayPort implements LanguageModelPort {
         logger.warn('[AI] Provider call failed', {
           providerId: provider.id,
           error: error instanceof Error ? error.name : 'error',
+          status: providerStatus(error),
         });
         // Tools already ran (and recorded evidence): another provider would read everything again.
         if (loop.toolsRan) break;
@@ -1585,11 +1593,12 @@ export async function testProviderConnection(
     );
     return { ok: true, latencyMs: Date.now() - started };
   } catch (error) {
-    const status = (error as { statusCode?: number }).statusCode;
+    const status = providerStatus(error);
     if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError'))
       return { ok: false, reason: 'TIMEOUT' };
     if (status === 401 || status === 403 || status === 404 || status === 400)
       return { ok: false, reason: 'REJECTED' };
+    if (status === 429) return { ok: false, reason: 'RATE_LIMITED' };
     if (status === undefined) return { ok: false, reason: 'UNREACHABLE' };
     return { ok: false, reason: 'FAILED' };
   } finally {
