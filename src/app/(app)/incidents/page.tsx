@@ -228,7 +228,13 @@ export default async function IncidentsPage({
     : {};
 
   const incidents = storedIncidents.map(incident =>
-    visibleIncidentSource(incident, permissions.capabilities.includes('incident.sensitive.read'))
+    visibleIncidentSource(
+      incident.automationDecision?.mode === 'LIVE' && incident.automationDecision.escalationPolicyId
+        ? // Pinned policy: its size is unknown here, so the badge shows no step count.
+          { ...incident, service: { ...incident.service, policy: null } }
+        : incident,
+      permissions.capabilities.includes('incident.sensitive.read')
+    )
   );
 
   const isMineActive = currentFilter === 'mine';
