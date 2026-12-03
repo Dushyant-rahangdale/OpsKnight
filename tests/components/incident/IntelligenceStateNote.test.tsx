@@ -41,7 +41,7 @@ describe('incidentStateNote', () => {
 });
 
 describe('IntelligenceStateNote', () => {
-  const props = { incidentId: 'inc_1', canPostNote: false };
+  const props = { incidentId: 'inc_1', canPostNote: false, aiEnabled: true };
 
   it('is a note with a Turn on link for an administrator when Intelligence is off', () => {
     render(<IntelligenceStateNote {...props} mode="OFF" canManage />);
@@ -60,5 +60,19 @@ describe('IntelligenceStateNote', () => {
   it('shows the Summarise card, generated only on request, when suggestions are on', () => {
     render(<IntelligenceStateNote {...props} mode="SUGGEST" canManage={false} />);
     expect(screen.getByRole('button', { name: 'Summarise this incident' })).toBeInTheDocument();
+  });
+
+  it('shows nothing when suggestions are on but no AI is set up to write a summary', () => {
+    const { container } = render(
+      <IntelligenceStateNote {...props} aiEnabled={false} mode="SUGGEST" canManage={false} />
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('keeps the idle summary to one slim row and only grows once there is something to read', () => {
+    render(<IntelligenceStateNote {...props} mode="AUTO" canManage={false} />);
+    const card = screen.getByRole('region', { name: 'AI summary' });
+    expect(card.className).toContain('py-2');
+    expect(card.className).not.toContain('space-y-3');
   });
 });

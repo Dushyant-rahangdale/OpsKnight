@@ -306,6 +306,7 @@ export default async function IncidentInsights({
           mode={insights.mode}
           canManage={Boolean(actor && hasCapability(actor.role, CAPABILITIES.INTELLIGENCE_MANAGE))}
           canPostNote={insights.canPostNote}
+          aiEnabled={insights.ai.summaryEnabled}
         />
       )}
       {inspector}

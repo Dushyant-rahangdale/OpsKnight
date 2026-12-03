@@ -176,7 +176,8 @@ A strip under the assistant's header says why, and what you can do:
 ## Summaries and postmortem drafts
 
 When AI is set up for it, the **Summary** section of Investigation offers **Summarise this incident**: it writes
-a short summary of what happened so far, the current state and suggested next steps. **Post summary as
+a short summary of what happened so far, the current state and suggested next steps. Until you ask, it
+is one slim line under the incident title, and it is not shown at all when no AI provider is set up. **Post summary as
 note** adds it to the incident's notes. **Insert summary** in the note box's toolbar drafts the same
 summary into the note for you to edit before posting. In the postmortem editor, **Draft with AI**
 fills in sections that are still empty and proposes action items. Nothing is saved until you save the
