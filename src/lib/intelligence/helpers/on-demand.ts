@@ -33,6 +33,8 @@ export async function phraseOnDemand(
     instruction: string;
     facts: string;
     scope?: string;
+    /** Scheduled work passes 'background'; a person opening a feature is 'interactive'. */
+    callSite?: 'interactive' | 'background';
   }
 ): Promise<string | null> {
   try {
@@ -46,7 +48,7 @@ export async function phraseOnDemand(
         context: {
           actorId: actor.id,
           capability: input.capability,
-          callSite: 'interactive',
+          callSite: input.callSite ?? 'interactive',
           dataClass: 'INTERNAL',
         },
         messages: [

@@ -57,3 +57,22 @@ export async function dashboardSummary(
   });
   return { detail: facts.facts, phrasing };
 }
+
+/**
+ * The AI paragraph for a scheduled report, written from the recipient's own facts (never the owner's), so
+ * it can only repeat numbers that recipient may see. Null when AI is off or anything fails.
+ */
+export async function scheduleSummary(
+  actor: AuthorizationActor,
+  facts: string
+): Promise<string | null> {
+  return phraseOnDemand(actor, {
+    feature: 'reports.schedule-summary',
+    capability: 'SUMMARIZE',
+    prompt: { id: 'reports.schedule-summary', version: 1 },
+    instruction: INSTRUCTION,
+    facts,
+    scope: `user:${actor.id}`,
+    callSite: 'background',
+  });
+}

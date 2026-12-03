@@ -3859,6 +3859,8 @@ model ReportSchedule {
   /// Slot of a failed run being retried; its deliveries reuse this run key so nobody gets it twice.
   pendingRunAt        DateTime?
   failedAttempts      Int                   @default(0)
+  /// Opt-in: an AI paragraph above the numbers, written from each recipient's own numbers.
+  aiSummary           Boolean               @default(false)
   createdAt           DateTime              @default(now())
   updatedAt           DateTime              @updatedAt
   dashboard           Dashboard             @relation(fields: [dashboardId], references: [id], onDelete: Cascade)

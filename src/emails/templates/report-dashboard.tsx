@@ -30,6 +30,8 @@ export type ReportDashboardEmailProps = {
   /** Widgets that could not be shown (access or a failure), by title. */
   skipped: string[];
   manageUrl: string;
+  /** Opt-in AI paragraph written from these same numbers; omitted when AI is off or out of budget. */
+  aiSummary?: string | null;
 };
 
 /** A scheduled dashboard delivery: headline numbers, the top rows of each table, links back. */
@@ -44,6 +46,7 @@ export function ReportDashboardEmail({
   sections,
   skipped,
   manageUrl,
+  aiSummary,
 }: ReportDashboardEmailProps) {
   return (
     <EmailLayout
@@ -66,6 +69,12 @@ export function ReportDashboardEmail({
           The numbers follow your own access, so they match what you see when you open the
           dashboard.
         </Paragraph>
+
+        {aiSummary ? (
+          <Callout tone="info" title="AI summary">
+            {aiSummary} Written by AI from the numbers below; check them before acting.
+          </Callout>
+        ) : null}
 
         {kpis.length ? (
           <>

@@ -34,6 +34,8 @@ import { mergeFilterQuery } from './dashboard-model';
 import { getDashboard } from './dashboards';
 import { resolveWidgets } from './resolve';
 import { summarizeDashboard, summaryText } from './summary';
+import { scheduleSummary } from '@/lib/intelligence/helpers/dashboard-summary';
+import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
 
 /**
  * Scheduled dashboard delivery. Each email recipient gets the numbers as they themselves may
@@ -64,6 +66,8 @@ export const scheduleInputSchema = z.object({
     .nullable()
     .default(null),
   enabled: z.boolean().default(true),
+  /** Opt-in AI paragraph above the numbers (needs the AI helpers switch on to be sent). */
+  aiSummary: z.boolean().default(false),
 });
 
 export type ScheduleInput = z.infer<typeof scheduleInputSchema>;
@@ -81,6 +85,7 @@ export type ScheduleView = {
   recipients: Array<{ id: string; name: string }>;
   chatChannel: ChatChannel | null;
   enabled: boolean;
+  aiSummary: boolean;
   nextRunAt: string;
   lastRunAt: string | null;
   lastStatus: string | null;
@@ -220,6 +225,7 @@ export async function listSchedules(
     recipients: row.recipientUserIds.map(id => ({ id, name: nameOf.get(id) ?? 'Removed user' })),
     chatChannel: (row.chatChannel as ChatChannel | null) ?? null,
     enabled: row.enabled,
+    aiSummary: row.aiSummary,
     nextRunAt: row.nextRunAt.toISOString(),
     lastRunAt: row.lastRunAt?.toISOString() ?? null,
     lastStatus: row.lastStatus,
@@ -276,6 +282,7 @@ export async function upsertSchedule(
     recipientUserIds: recipients,
     ...chat,
     enabled: input.enabled,
+    aiSummary: input.aiSummary,
     nextRunAt: nextRunAt(input, new Date()),
     // An edit starts a fresh slot; any retry of an older failed run is dropped.
     pendingRunAt: null,
@@ -359,18 +366,22 @@ async function deliverOne(
   let sent = 0;
   let skipped = 0;
 
+  // The opt-in AI paragraph: only while the AI helpers switch is on, checked once per run.
+  const withAi = schedule.aiSummary && (await opsHelpersOn().catch(() => false));
+
   const render = async (actor: AuthorizationActor, timeZone: string | null) => {
     const dashboard = await getDashboard(actor, schedule.dashboardId);
     if (!dashboard) return null;
     const filters = mergeFilterQuery(dashboard.filters, schedule.filters);
     const results = await resolveWidgets(actor, filters, dashboard.widgets, timeZone);
     const params = parseAnalyticsParams(new URLSearchParams(filters));
-    return {
-      dashboard,
-      filters,
-      summary: summarizeDashboard(dashboard.widgets, results),
-      period: `${RANGE_WORDS[params.range] ?? 'Selected period'} · ${timeZone ?? 'UTC'}`,
-    };
+    const summary = summarizeDashboard(dashboard.widgets, results);
+    const period = `${RANGE_WORDS[params.range] ?? 'Selected period'} · ${timeZone ?? 'UTC'}`;
+    // Written from this actor's own numbers, so it never repeats what they may not see.
+    const aiSummary = withAi
+      ? await scheduleSummary(actor, `${dashboard.name}, ${period}:\n${summaryText(summary)}`)
+      : null;
+    return { dashboard, filters, summary, period, aiSummary };
   };
 
   if (schedule.recipientUserIds.length) {
@@ -411,6 +422,7 @@ async function deliverOne(
           sections: rendered.summary.sections,
           skipped: rendered.summary.skipped,
           manageUrl: `${base}/reports/schedules`,
+          aiSummary: rendered.aiSummary,
         })
       );
       await enqueueCentralNotification({
@@ -463,7 +475,9 @@ async function deliverOne(
           payload: chatMessageBody(
             schedule.chatChannel as ChatChannel,
             `${rendered.dashboard.name} · ${rendered.period}`,
-            summaryText(rendered.summary),
+            rendered.aiSummary
+              ? `AI summary: ${rendered.aiSummary}\n\n${summaryText(rendered.summary)}`
+              : summaryText(rendered.summary),
             [{ label: 'Open dashboard', url: dashboardUrl }]
           ),
         },
