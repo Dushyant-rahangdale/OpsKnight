@@ -43,7 +43,7 @@ export function teamReadActor(teamId: string): AuthorizationActor {
   };
 }
 
-/** The same read-only set, widened to every team: no write capability, and private incidents stay refused below. */
+/** The same read-only set, widened to every team: no write capability. */
 const UNOWNED_READ_CAPABILITIES: ReadonlySet<Capability> = new Set([
   CAPABILITIES.INCIDENT_READ_ALL,
   CAPABILITIES.SERVICE_READ_ALL,
@@ -53,9 +53,9 @@ const UNOWNED_READ_CAPABILITIES: ReadonlySet<Capability> = new Set([
 ]);
 
 /**
- * The identity for an incident no team owns (neither the incident nor its service has a team): no team's
- * scope would let it read the incident, so it reads workspace-wide, still read-only. Only used for a public
- * incident; answers stay hidden from viewers who cannot open every cited source.
+ * The identity for an incident its owning team cannot open: no team owns it, or it is PRIVATE (status-page
+ * visibility, which never gates Squire). It reads workspace-wide, still read-only; answers stay hidden from
+ * viewers who cannot open every cited source.
  */
 export function unownedReadActor(): AuthorizationActor {
   return {
@@ -86,10 +86,11 @@ const REASSESS = (incidentId: string, previous: PreviousInvestigation) =>
   ].join('\n\n');
 
 /**
- * Runs one investigation for one incident as its owning team (or read-only workspace-wide when none owns it), through the same engine, gateway admission, token
+ * Runs one investigation for one incident as its owning team (or read-only workspace-wide when no team owns
+ * it or the team cannot open it, e.g. a status-page-private incident), through the same engine, gateway admission, token
  * ceiling and data-class rules as an investigation turn in chat. Null means "write nothing": AI or investigation
- * mode off, the per-service spend limit reached, no provider for Personal data, a private incident no team owns, the incident
- * not readable by its reader, or nothing concluded. A partial run (planner or diagnosis failed, rate limit, token
+ * mode off, the per-service spend limit reached, no provider for Personal data, the incident
+ * not readable even workspace-wide, or nothing concluded. A partial run (planner or diagnosis failed, rate limit, token
  * budget, steps, abort) is also null: its text is a deterministic list of reads, never a conclusion to publish.
  * `deadline` (epoch ms) is when the run must conclude by, inside the lane's job budget.
  */
@@ -115,16 +116,21 @@ export async function investigateIncident(
   if (signal?.aborted || (deadline !== undefined && Date.now() >= deadline)) return null;
   const incident = await prisma.incident.findUnique({
     where: { id: incidentId },
-    select: { teamId: true, visibility: true, service: { select: { teamId: true } } },
+    select: { teamId: true, service: { select: { teamId: true } } },
   });
   if (!incident) return null;
   const teamId = incident.teamId ?? incident.service.teamId;
-  // A private incident is never investigated, owned or not.
-  if (!teamId && incident.visibility !== 'PUBLIC') return null;
-  const actor = teamId ? teamReadActor(teamId) : unownedReadActor();
-  // The reader must be able to open the incident itself (the owning team never sees a private one).
-  const scope = await readSourceStates(actor, [{ kind: 'incident', id: incidentId }]);
-  if (!scope.has(sourceKey({ kind: 'incident', id: incidentId }))) return null;
+  const source = { kind: 'incident' as const, id: incidentId };
+  const readable = async (reader: AuthorizationActor) =>
+    (await readSourceStates(reader, [source])).has(sourceKey(source));
+  // The owning team first. Status-page visibility (a PRIVATE incident is team-shared only with its assignee and
+  // watchers) and team-less incidents fall back to the read-only workspace reader, so they are investigated too.
+  let actor = teamId ? teamReadActor(teamId) : unownedReadActor();
+  if (!(await readable(actor))) {
+    if (!teamId) return null;
+    actor = unownedReadActor();
+    if (!(await readable(actor))) return null;
+  }
   // Shares the proactive notes' daily cap per service (one atomic counter).
   if (
     settings.spendControlsEnabled &&

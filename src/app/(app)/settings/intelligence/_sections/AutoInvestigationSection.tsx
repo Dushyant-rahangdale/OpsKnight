@@ -87,7 +87,7 @@ async function load() {
         select: { id: true, name: true, kind: true, enabled: true },
       }),
       countLegacyInvestigationSwitches(),
-      // shortcut: first 500 by name, add a search box if a workspace outgrows it.
+      // shortcut: first 500 by name (plus the picked ones, below); search a server list past that.
       prisma.service.findMany({
         orderBy: { name: 'asc' },
         take: 500,
@@ -107,6 +107,14 @@ async function load() {
       }),
     ]);
     const quick = readQuickSetup(workspace?.mode ?? null, workspace?.definition ?? null);
+    const known = new Set(serviceOptions.map(service => service.id));
+    const missing = (quick?.services ?? []).filter(serviceId => !known.has(serviceId));
+    const picked = missing.length
+      ? await prisma.service.findMany({
+          where: { id: { in: missing } },
+          select: { id: true, name: true },
+        })
+      : [];
     return {
       workspace,
       quick,
@@ -120,7 +128,7 @@ async function load() {
       quality,
       connections,
       legacySwitches,
-      serviceOptions,
+      serviceOptions: [...serviceOptions, ...picked].sort((a, b) => a.name.localeCompare(b.name)),
     };
   } catch (error) {
     logger.warn('[Squire] Auto-investigation settings could not load', {

@@ -14,6 +14,7 @@ import {
   savePolicy,
 } from '@/lib/intelligence/auto-investigation/policy';
 import {
+  AUTO_INVESTIGATION_LIMITS,
   quickSetupDefinition,
   quickSetupSchema,
 } from '@/lib/intelligence/auto-investigation/contract';
@@ -130,9 +131,14 @@ export async function saveQuickAutoInvestigationAction(
     const actor = await assertCapability(CAPABILITIES.INTELLIGENCE_MANAGE);
     const cap = text(form, 'monthlyUsd');
     const selected = form.get('serviceScope') === 'SELECTED';
-    const services = form.getAll('services').map(String).filter(Boolean);
+    const services = [...new Set(form.getAll('services').map(String).filter(Boolean))];
     if (selected && services.length === 0)
       return { ok: false, message: 'Pick at least one service, or choose All services.' };
+    if (services.length > AUTO_INVESTIGATION_LIMITS.maxListValues)
+      return {
+        ok: false,
+        message: `Pick at most ${AUTO_INVESTIGATION_LIMITS.maxListValues} services, or choose All services.`,
+      };
     const setup = quickSetupSchema.safeParse({
       enabled: form.get('enabled') === 'on',
       depth: text(form, 'depth'),

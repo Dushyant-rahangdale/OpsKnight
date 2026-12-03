@@ -197,7 +197,7 @@ export const ruleMatchSchema = z
     storm: oneOf(STORM_ROLES).optional(),
     /** Omitted: incidents opened inside a maintenance window are skipped. */
     maintenance: z.enum(['SKIP', 'INCLUDE', 'ONLY']).optional(),
-    /** Omitted: private incidents are skipped (the owning team cannot read them). */
+    /** Status-page visibility. Omitted: both (it never gates investigation by default). */
     visibility: oneOf(VISIBILITIES).optional(),
     time: timeWindowSchema.optional(),
   })

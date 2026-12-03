@@ -20,6 +20,7 @@ import { EvidencePackView } from '@/components/incident/intelligence/EvidencePac
 import type { SimulationResult } from '@/lib/intelligence/auto-investigation/simulate';
 import {
   ALERT_SOURCES,
+  AUTO_INVESTIGATION_LIMITS,
   DELIVERY_TARGETS,
   DEPTHS,
   PRIORITY_TOKENS,
@@ -205,65 +206,7 @@ export function AutoInvestigationQuickSetup({
               />
             </label>
           </div>
-          <fieldset className="space-y-2 text-sm">
-            <legend className="font-medium">Which services</legend>
-            <div className="flex flex-wrap gap-4">
-              <label className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  name="serviceScope"
-                  value="ALL"
-                  checked={picked === null}
-                  onChange={() => setPicked(null)}
-                />
-                All services
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  name="serviceScope"
-                  value="SELECTED"
-                  checked={picked !== null}
-                  onChange={() => setPicked(picked ?? [])}
-                />
-                Only selected services
-              </label>
-            </div>
-            {picked !== null &&
-              (services.length === 0 ? (
-                <p className="text-muted-foreground">No services yet.</p>
-              ) : (
-                <div
-                  role="group"
-                  aria-label="Services to investigate"
-                  className="max-h-48 space-y-1 overflow-y-auto rounded-md border border-border p-2"
-                >
-                  {services.map(service => (
-                    <label key={service.id} className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        name="services"
-                        value={service.id}
-                        checked={picked.includes(service.id)}
-                        onChange={event =>
-                          setPicked(
-                            event.target.checked
-                              ? [...picked, service.id]
-                              : picked.filter(other => other !== service.id)
-                          )
-                        }
-                      />
-                      {service.name}
-                    </label>
-                  ))}
-                </div>
-              ))}
-            {picked !== null && (
-              <p className="text-xs text-muted-foreground">
-                {picked.length} selected (up to 50). Other services are not investigated.
-              </p>
-            )}
-          </fieldset>
+          <ServiceScope services={services} picked={picked} onChange={setPicked} />
           {depth !== 'INVESTIGATE' && (
             <label htmlFor={`${id}-top`} className="flex items-start gap-2 text-sm">
               <input
@@ -314,6 +257,145 @@ export function AutoInvestigationQuickSetup({
         </div>
       )}
     </form>
+  );
+}
+
+/** The quick rules accept at most this many services (the rule match list limit). */
+const MAX_SERVICES = AUTO_INVESTIGATION_LIMITS.maxListValues;
+
+/**
+ * All services, or a picked list of up to 50. Picks are sent as hidden inputs, so a search or filter that hides
+ * a picked service never drops it from the save.
+ */
+function ServiceScope({
+  services,
+  picked,
+  onChange,
+}: {
+  services: { id: string; name: string }[];
+  picked: string[] | null;
+  onChange: (next: string[] | null) => void;
+}) {
+  const id = useId();
+  const [query, setQuery] = useState('');
+  const [onlyPicked, setOnlyPicked] = useState(false);
+  const needle = query.trim().toLowerCase();
+  const shown = services.filter(
+    service =>
+      (!needle || service.name.toLowerCase().includes(needle)) &&
+      (!onlyPicked || picked?.includes(service.id))
+  );
+  const full = (picked?.length ?? 0) >= MAX_SERVICES;
+  const toggle = (serviceId: string, on: boolean) =>
+    picked && onChange(on ? [...picked, serviceId] : picked.filter(other => other !== serviceId));
+  return (
+    <fieldset className="space-y-2 text-sm">
+      <legend className="font-medium">Which services</legend>
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        <label className="flex items-center gap-2">
+          <input
+            type="radio"
+            name="serviceScope"
+            value="ALL"
+            checked={picked === null}
+            onChange={() => onChange(null)}
+          />
+          All services
+        </label>
+        <label className="flex items-center gap-2">
+          <input
+            type="radio"
+            name="serviceScope"
+            value="SELECTED"
+            checked={picked !== null}
+            onChange={() => onChange(picked ?? [])}
+          />
+          Only selected services
+        </label>
+      </div>
+      {picked !== null && (
+        <div className="space-y-2 rounded-md border border-border p-3">
+          {picked.map(serviceId => (
+            <input key={serviceId} type="hidden" name="services" value={serviceId} />
+          ))}
+          {services.length === 0 ? (
+            <p className="text-muted-foreground">No services yet.</p>
+          ) : (
+            <>
+              <label htmlFor={`${id}-search`} className="sr-only">
+                Search services
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <input
+                  id={`${id}-search`}
+                  type="search"
+                  value={query}
+                  onChange={event => setQuery(event.target.value)}
+                  onKeyDown={event => event.key === 'Enter' && event.preventDefault()}
+                  placeholder="Search services"
+                  className="block w-full rounded-md border border-input bg-background px-2 py-1.5"
+                />
+                <label className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    checked={onlyPicked}
+                    onChange={event => setOnlyPicked(event.target.checked)}
+                  />
+                  Show selected only
+                </label>
+              </div>
+              <div
+                role="group"
+                aria-label="Services to investigate"
+                className="grid max-h-56 grid-cols-1 gap-x-4 gap-y-0.5 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3"
+              >
+                {shown.length === 0 && (
+                  <p className="col-span-full px-1 py-2 text-muted-foreground">
+                    {needle ? `No service matches “${query}”.` : 'No service selected yet.'}
+                  </p>
+                )}
+                {shown.map(service => {
+                  const checked = picked.includes(service.id);
+                  return (
+                    <label
+                      key={service.id}
+                      className={`flex items-center gap-2 rounded px-1 py-1 hover:bg-muted ${
+                        !checked && full ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={!checked && full}
+                        onChange={event => toggle(service.id, event.target.checked)}
+                      />
+                      <span className="truncate" title={service.name}>
+                        {service.name}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </>
+          )}
+          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span aria-live="polite">
+              {picked.length} of {MAX_SERVICES} selected
+              {full ? ' (limit reached)' : ''}. Other services are not investigated.
+            </span>
+            {picked.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onChange([])}
+                className="underline underline-offset-4 hover:text-foreground"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </fieldset>
   );
 }
 

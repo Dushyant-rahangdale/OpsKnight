@@ -80,7 +80,8 @@ describe('rule matching', () => {
     expect(m({})).toBe(true);
     expect(m({}, { storm: 'CHILD' })).toBe(false);
     expect(m({}, { inMaintenance: true })).toBe(false);
-    expect(m({}, { visibility: 'PRIVATE' })).toBe(false);
+    // Status-page visibility never gates investigation.
+    expect(m({}, { visibility: 'PRIVATE' })).toBe(true);
     expect(m({}, { trigger: 'NEW_SIGNAL' })).toBe(false);
   });
 
@@ -110,11 +111,11 @@ describe('rule matching', () => {
     expect(m({ labels: [{ key: 'labels.team', op: 'absent' }] })).toBe(true);
   });
 
-  it('can opt into storm children, maintenance and private incidents explicitly', () => {
+  it('can opt into storm children and maintenance, and narrow by visibility explicitly', () => {
     expect(m({ storm: { in: ['CHILD'] } }, { storm: 'CHILD' })).toBe(true);
     expect(m({ maintenance: 'ONLY' }, { inMaintenance: true })).toBe(true);
     expect(m({ maintenance: 'ONLY' })).toBe(false);
-    expect(m({ visibility: { in: ['PRIVATE', 'PUBLIC'] } }, { visibility: 'PRIVATE' })).toBe(true);
+    expect(m({ visibility: { in: ['PUBLIC'] } }, { visibility: 'PRIVATE' })).toBe(false);
   });
 
   it('applies time windows in the configured time zone, wrapping midnight', () => {

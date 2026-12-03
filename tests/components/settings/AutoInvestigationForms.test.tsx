@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 const actions = vi.hoisted(() => ({
@@ -108,9 +108,49 @@ describe('auto-investigation simple setup', () => {
     await waitFor(() => expect(actions.saveQuickAutoInvestigationAction).toHaveBeenCalledTimes(1));
     const form = formOf(actions.saveQuickAutoInvestigationAction);
     expect(form.get('serviceScope')).toBe('SELECTED');
-    expect(form.getAll('services')).toEqual(['svc-a', 'svc-b']);
+    expect(form.getAll('services')).toEqual(['svc-b', 'svc-a']);
     fireEvent.click(screen.getByRole('radio', { name: 'All services' }));
     expect(screen.queryByRole('group', { name: 'Services to investigate' })).toBeNull();
+  });
+
+  it('keeps picks hidden by the search, filters to the selected ones, and stops at 50', () => {
+    const many = Array.from({ length: 52 }, (_, index) => ({
+      id: `svc-${index}`,
+      name: `Service ${String(index).padStart(2, '0')}`,
+    }));
+    const { container } = render(
+      <AutoInvestigationQuickSetup
+        value={{ ...QUICK_DEFAULTS, services: many.slice(0, 50).map(service => service.id) }}
+        revision={1}
+        services={many}
+        customRules={false}
+        canManage
+      />
+    );
+    const sent = () =>
+      [...container.querySelectorAll<HTMLInputElement>('input[name="services"]')].map(
+        input => input.value
+      );
+    expect(screen.getByText(/50 of 50 selected \(limit reached\)/)).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Service 50' })).toBeDisabled();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search services' }), {
+      target: { value: 'Service 51' },
+    });
+    expect(
+      within(screen.getByRole('group', { name: 'Services to investigate' })).getAllByRole(
+        'checkbox'
+      )
+    ).toHaveLength(1);
+    expect(sent()).toHaveLength(50);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search services' }), {
+      target: { value: '' },
+    });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Show selected only' }));
+    expect(screen.queryByRole('checkbox', { name: 'Service 51' })).toBeNull();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Service 00' }));
+    expect(sent()).toHaveLength(49);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Show selected only' }));
+    expect(screen.getByRole('checkbox', { name: 'Service 51' })).toBeEnabled();
   });
 
   it('warns that saving replaces hand-written rules, and is read-only without manage rights', () => {

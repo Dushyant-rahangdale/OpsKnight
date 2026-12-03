@@ -925,7 +925,7 @@ describe('squire auto-investigation', () => {
     expect(await db.autoInvestigationDecision.count({ where: { incidentId: low.id } })).toBe(2);
   });
 
-  it('skips storm children, maintenance and private incidents unless a rule opts in', async () => {
+  it('skips storm children unless a rule opts in', async () => {
     const { audit, high, low } = await setup();
     await policy(audit, 'ON', [rule('all', {}, { depth: 'EVIDENCE' })]);
     await db.incidentRelationship.create({
