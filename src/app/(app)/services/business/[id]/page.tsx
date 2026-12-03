@@ -2,6 +2,9 @@ import { Suspense, cache, type ReactNode } from 'react';
 import { FreezeBanner } from '@/components/business-service/FreezeBanner';
 import AutoRefresh from '@/components/business-service/AutoRefresh';
 import WhyStatusCard, { type WhyReason } from '@/components/business-service/WhyStatusCard';
+import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
+import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
+import { businessServiceModellingAction, businessServiceNarrativeAction } from './helper-actions';
 import DependencyHealthSummary from '@/components/business-service/DependencyHealthSummary';
 import ActivityPanel from '@/components/business-service/ActivityPanel';
 import ChangesSection from '@/components/business-service/ChangesPanel';
@@ -10,6 +13,7 @@ import AddMembersDialog from '@/components/business-service/AddMembersDialog';
 import CopyLinkButton from '@/components/business-service/CopyLinkButton';
 import DetailsPanel from '@/components/business-service/DetailsPanel';
 import { dailyImpactMinutes } from '@/components/business-service/impact-days';
+import { URGENCY_DOWNTIME_WEIGHT } from '@/lib/business-services/slo';
 import { InlineNotice } from '@/components/ui/InlineNotice';
 import { auditReferenceIds } from '@/lib/business-services/audit-diff';
 import Link from 'next/link';
@@ -146,6 +150,13 @@ async function KpiSection({
       last90={last90}
       previous={previous}
       daily={dailyImpactMinutes(timeline.entries, timeline.window)}
+      // The forecast burns at the budget's urgency weights; an incident this viewer cannot read counts in full.
+      budgetDaily={dailyImpactMinutes(
+        timeline.entries,
+        timeline.window,
+        timeline.window.to,
+        entry => (entry.urgency ? URGENCY_DOWNTIME_WEIGHT[entry.urgency] : 1)
+      )}
       slo={slo && budget ? { target: slo.target, windowDays: slo.windowDays, ...budget } : null}
     />
   );
@@ -625,7 +636,12 @@ export default async function BusinessServiceOverviewPage({
   const whyReasons: WhyReason[] = own
     ? [
         ...(own.unknownReason === 'NO_MEMBERS'
-          ? [{ text: 'No member services yet, so health is unknown. Add services to monitor it.' }]
+          ? [
+              {
+                text: 'No member services yet, so health is unknown. Add services to monitor it.',
+                ...(canManage ? { href: `/services/business/${item.id}?tab=members` } : {}),
+              },
+            ]
           : []),
         ...own.reasons.map(reason => {
           const incidentId =
@@ -706,7 +722,20 @@ export default async function BusinessServiceOverviewPage({
         </InlineNotice>
       )}
       {/* Healthy services skip the "why" card; an impacted one leads with it and its incidents. */}
-      {impacted && own && <WhyStatusCard status={own.status} reasons={whyReasons} />}
+      {impacted && own && (
+        <WhyStatusCard
+          status={own.status}
+          reasons={whyReasons}
+          explain={
+            (await opsHelpersOn().catch(() => false)) ? (
+              <OnDemandExplain
+                label="Explain in plain words"
+                load={businessServiceNarrativeAction.bind(null, item.id)}
+              />
+            ) : undefined
+          }
+        />
+      )}
       <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="min-w-0 space-y-4 sm:space-y-6">
           <Suspense fallback={<SectionSkeleton title="Incidents" height="h-40" />}>
@@ -899,6 +928,16 @@ export default async function BusinessServiceOverviewPage({
                       ) : undefined
                     }
                   />
+                  {canManage &&
+                    memberIds.length > 0 &&
+                    (await opsHelpersOn().catch(() => false)) && (
+                      <div className="mt-4">
+                        <OnDemandExplain
+                          label="Suggest members"
+                          load={businessServiceModellingAction.bind(null, item.id)}
+                        />
+                      </div>
+                    )}
                 </div>
               ) : null,
           },

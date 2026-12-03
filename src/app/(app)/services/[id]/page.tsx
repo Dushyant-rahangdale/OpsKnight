@@ -74,6 +74,13 @@ import {
 import ServiceSettingsFlashToast from '@/components/service/ServiceSettingsFlashToast';
 import ServiceAckTimeoutSettings from '@/components/service/ServiceAckTimeoutSettings';
 import { InlineNotice } from '@/components/ui/InlineNotice';
+import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
+import AskSquireAbout from '@/components/incident/intelligence/AskSquireAbout';
+import {
+  serviceHealthBriefAction,
+  serviceSetupSuggestionsAction,
+  serviceTuningAction,
+} from './helper-actions';
 import {
   HeroFigure,
   HeroFigureSkeleton,
@@ -764,7 +771,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
       { serviceId: id, status: { in: ['OPEN' as const, 'ACKNOWLEDGED' as const] } },
     ],
   };
-  const [overviewIncidents, hasSupportHours, overviewActiveCount] =
+  const [overviewIncidents, hasSupportHours, overviewActiveCount, aiHelpersOn, aiStatus] =
     activeTab === 'overview'
       ? await Promise.all([
           prisma.incident.findMany({
@@ -778,8 +785,10 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
             .then(count => count > 0)
             .catch(() => false),
           activeIncidentsCount ?? prisma.incident.count({ where: overviewIncidentWhere }),
+          opsHelpersOn().catch(() => false),
+          getAiPublicStatus().catch(() => null),
         ])
-      : [[], false, 0];
+      : [[], false, 0, false, null];
   const hasNotificationChannel = Boolean(
     service.slackChannel ||
     service.slackWebhookUrl ||
@@ -875,6 +884,32 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
             value: formatDateTime(service.createdAt, userTimeZone, { format: 'date' }),
           },
         ]}
+        insight={
+          aiHelpersOn ? (
+            <OnDemandExplain
+              label="Explain this service's health"
+              load={serviceHealthBriefAction.bind(null, id)}
+            />
+          ) : undefined
+        }
+        setupSuggest={
+          aiHelpersOn && canManageService ? (
+            <OnDemandExplain
+              label="Suggest a setup from similar services"
+              load={serviceSetupSuggestionsAction.bind(null, id)}
+            />
+          ) : undefined
+        }
+        insightAction={
+          aiHelpersOn && aiStatus?.squireEnabled ? (
+            <AskSquireAbout
+              assistantName={aiStatus.squireName}
+              subject={service.name}
+              question={`How is ${service.name} doing, and what should we fix first?`}
+              evidence={{ kind: 'service', id: service.id, label: service.name }}
+            />
+          ) : undefined
+        }
       />
     ) : null;
 
@@ -1357,6 +1392,16 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
     </>
   );
 
+  const tuningSuggest =
+    canManageService &&
+    showsSection('response', 'lifecycle') &&
+    (await opsHelpersOn().catch(() => false)) ? (
+      <OnDemandExplain
+        label="Suggest targets from history"
+        load={serviceTuningAction.bind(null, id)}
+      />
+    ) : undefined;
+
   const renderSettingsSection = (section: ServiceSettingsSection) => {
     switch (section) {
       case 'general':
@@ -1428,6 +1473,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
               serviceId={id}
               ackTimeoutMinutes={service.ackTimeoutMinutes}
               canManage={canManageService}
+              suggest={tuningSuggest}
             />
             <ServiceIncidentHygieneSettings
               key={`hygiene-${id}`}
@@ -1451,6 +1497,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                 responseSupportHoursPolicy={responseSupportHoursPolicy}
                 canManage={canManageService}
                 canManageSla={hasCapability(actor.role, CAPABILITIES.ADMIN_MANAGE)}
+                suggest={tuningSuggest}
               />
             ) : (
               managersOnly(

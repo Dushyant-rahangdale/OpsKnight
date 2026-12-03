@@ -19,6 +19,37 @@ type Observed = {
 };
 
 describe('SquireEvidenceRegistry.observe', () => {
+  it('cites a business service at its own page, not as a service', async () => {
+    const evidence = registry();
+    await evidence.observe(
+      'get_business_service',
+      {},
+      { id: 'bs1', name: 'Checkout', members: [{ id: 'svc1', name: 'API' }] }
+    );
+    const recorded = (await evidence.observe(
+      'get_business_service',
+      {},
+      {
+        id: 'bs2',
+        name: 'Storefront',
+        members: [],
+        supportedBy: [{ id: 'bs3', name: 'Payments' }],
+        supports: [{ id: 'bs4', name: 'Retail' }],
+      }
+    )) as Observed;
+    // Related business services are evidence too, so replay rechecks the viewer can still open them.
+    expect(recorded.evidence.map(e => [e.kind, e.id])).toEqual([
+      ['business_service', 'bs2'],
+      ['business_service', 'bs3'],
+      ['business_service', 'bs4'],
+    ]);
+    const cited = evidence.citations('Degraded, see /services/business/bs1 and /services/svc1.');
+    expect(cited.map(c => [c.kind, c.href])).toEqual([
+      ['business_service', '/services/business/bs1'],
+      ['service', '/services/svc1'],
+    ]);
+  });
+
   // Every analytics tool must be known here: an unknown tool is refused as unverifiable, which hid every
   // analytics number from Squire on staging.
   it('keeps the truncated marker when the metric catalog is cut', async () => {

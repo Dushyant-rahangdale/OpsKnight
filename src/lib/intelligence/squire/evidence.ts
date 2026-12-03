@@ -66,6 +66,7 @@ const prefixes = new Map<SourceReference['kind'], string>([
   ['service', '/services/'],
   ['schedule', '/schedules/'],
   ['postmortem', '/postmortems/'],
+  ['business_service', '/services/business/'],
 ]);
 
 /** Turn-local provenance. Handles are minted only after an actual read and a current visibility check. */
@@ -280,6 +281,13 @@ export class SquireEvidenceRegistry {
       case 'get_catch_up':
         snapshots.push(...catchUpEvidence(object as unknown as SquireCatchUp));
         break;
+      case 'get_business_service':
+        add('business_service', object);
+        rows(object.members).forEach(data => add('service', data));
+        // Related business services are rechecked on replay too: their names and health appear in the answer.
+        rows(object.supportedBy).forEach(data => add('business_service', data));
+        rows(object.supports).forEach(data => add('business_service', data));
+        break;
       case 'get_status_page':
         add('status_page', object);
         rows(object.services).forEach(data => add('service', data));
@@ -459,7 +467,8 @@ export class SquireEvidenceRegistry {
           source.kind !== 'alert' &&
           source.kind !== 'service' &&
           source.kind !== 'schedule' &&
-          source.kind !== 'postmortem'
+          source.kind !== 'postmortem' &&
+          source.kind !== 'business_service'
         )
           return [];
         const kind = source.kind;
@@ -470,7 +479,7 @@ export class SquireEvidenceRegistry {
           text.includes(`[evidence:${source.handle}]`) ||
           [
             ...text.matchAll(
-              /\/(?:incidents|runbooks|changes|alerts|services|schedules|postmortems)\/[A-Za-z0-9_-]{1,64}(?![A-Za-z0-9_-])/g
+              /\/(?:incidents|runbooks|changes|alerts|services(?:\/business)?|schedules|postmortems)\/[A-Za-z0-9_-]{1,64}(?![A-Za-z0-9_-])/g
             ),
           ].some(match => match[0] === href);
         return referenced

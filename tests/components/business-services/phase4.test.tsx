@@ -139,6 +139,25 @@ describe('ImpactTimeline interaction', () => {
     );
     expect(minutes.at(-2)).toBe(90);
   });
+
+  it('weights each minute by the highest urgency active then, like the error budget', () => {
+    const rows = [
+      entry({
+        startedAt: new Date('2026-11-21T10:00:00Z'),
+        endedAt: new Date('2026-11-21T12:00:00Z'),
+        urgency: 'LOW',
+      }),
+      entry({
+        startedAt: new Date('2026-11-21T11:00:00Z'),
+        endedAt: new Date('2026-11-21T11:30:00Z'),
+        urgency: 'HIGH',
+      }),
+    ];
+    const weight = { LOW: 0.25, MEDIUM: 0.5, HIGH: 1 } as const;
+    const minutes = dailyImpactMinutes(rows, window, now, e => (e.urgency ? weight[e.urgency] : 1));
+    // 90 LOW-only minutes at 0.25 plus 30 HIGH minutes at 1.
+    expect(minutes.at(-2)).toBe(52.5);
+  });
 });
 
 describe('catalog health distribution and saved views', () => {

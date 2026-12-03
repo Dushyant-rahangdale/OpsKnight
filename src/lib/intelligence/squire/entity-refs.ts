@@ -1,6 +1,7 @@
 import 'server-only';
 import prisma from '@/lib/prisma';
 import { incidentReadWhere } from '@/lib/authorization-filters';
+import { businessServiceReadWhere } from '@/lib/business-services/commands';
 import type { AuthorizationActor } from '@/lib/authorization-policy';
 import { redactSecrets } from '../ai/redact';
 import { confidentMatch, resolveEntities } from './basic/entities';
@@ -19,6 +20,7 @@ const PATHS: Record<SquireEntityKind, string> = {
   alert: 'alerts',
   change: 'changes',
   status_page: 'settings/status-pages',
+  business_service: 'services/business',
   person: 'users',
 };
 /** Probe order for a bare id: the kinds people paste most often first. */
@@ -36,10 +38,12 @@ const WORDS: Record<SquireEntityKind, string> = {
   alert: 'alerts?',
   change: 'change events?|changes?|deploy(?:ment)?s?',
   status_page: 'status[- ]pages?',
+  business_service: 'business[- ]services?',
   person: 'users?|person|people|members?',
 };
 /** Kinds people name in words ("the payments service"); alerts, changes and people are named by id. */
 const NAMED: SquireEntityKind[] = [
+  'business_service',
   'service',
   'team',
   'schedule',
@@ -60,6 +64,7 @@ export const ENTITY_LABEL: Record<SquireEntityKind, string> = {
   alert: 'alert',
   change: 'change',
   status_page: 'status page',
+  business_service: 'business service',
   person: 'person',
 };
 
@@ -166,6 +171,8 @@ export function detectEntityReferences(message: string): EntityRef[] {
         const name = (match[1] ?? match[2])?.trim();
         if (!name || NOT_A_NAME.test(name.split(/\s+/)[0].toLowerCase()) || KIND_WORD.test(name))
           continue;
+        // "the Checkout business service" names a business service, not a service called "Checkout business".
+        if (kind === 'service' && /\bbusiness$/i.test(name)) continue;
         add({ kind, name, raw: match[0].trim() });
       }
   // As many as "@" mentions allow: each one may cost a read per kind.
@@ -187,7 +194,11 @@ export function questionWithout(message: string, ref: EntityRef): string {
 const contains = (name: string) => ({ contains: name, mode: 'insensitive' as const });
 
 /** Ids of records whose name contains `name`, before permissions; each is then read under them. */
-async function idsByName(kind: SquireEntityKind, name: string): Promise<string[]> {
+async function idsByName(
+  actor: AuthorizationActor,
+  kind: SquireEntityKind,
+  name: string
+): Promise<string[]> {
   const select = { id: true } as const;
   const rows =
     kind === 'runbook'
@@ -210,7 +221,14 @@ async function idsByName(kind: SquireEntityKind, name: string): Promise<string[]
                 select,
                 take: 5,
               })
-            : [];
+            : kind === 'business_service'
+              ? await prisma.businessService.findMany({
+                  // Scoped before the cap, so five unreadable matches cannot hide a readable one.
+                  where: { AND: [businessServiceReadWhere(actor), { name: contains(name) }] },
+                  select,
+                  take: 5,
+                })
+              : [];
   return rows.map(row => row.id);
 }
 
@@ -225,7 +243,9 @@ async function resolveByName(
   }
   const readable = (
     await Promise.all(
-      (await idsByName(kind, name)).map(id => resolveEntityById(actor, kind, id).catch(() => null))
+      (await idsByName(actor, kind, name).catch(() => [] as string[])).map(id =>
+        resolveEntityById(actor, kind, id).catch(() => null)
+      )
     )
   ).filter((row): row is ResolvedEntity => row !== null);
   // One readable match, or the one whose name is exactly what was typed; several is not a guess to make.

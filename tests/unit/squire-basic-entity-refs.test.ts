@@ -18,6 +18,13 @@ const refs = (message: string) =>
   }));
 
 describe('detectEntityReferences', () => {
+  it('reads a business service named in words, not as a service called "<name> business"', () => {
+    expect(refs('why is the Checkout business service degraded?')).toEqual([
+      { kind: 'business_service', name: 'Checkout' },
+    ]);
+    expect(refs('is the payments service down?')).toEqual([{ kind: 'service', name: 'payments' }]);
+  });
+
   it('reads full, relative and mobile links for every kind', () => {
     const paths: Array<[string, string]> = [
       ['incidents', 'incident'],

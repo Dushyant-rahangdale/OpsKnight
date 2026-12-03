@@ -23,6 +23,9 @@ import { formatMoney } from '@/lib/business-services/impact-cost';
 import prisma from '@/lib/prisma';
 import { getCurrentAuthorizationActor } from '@/lib/rbac';
 import { cn } from '@/lib/utils';
+import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
+import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
+import { periodReviewAction } from './helper-actions';
 
 export const metadata: Metadata = { title: 'Business impact | OpsKnight' };
 export const dynamic = 'force-dynamic';
@@ -47,7 +50,7 @@ export default async function BusinessImpactPage({
   await requirePageAccess('/reports/business-impact');
   const [actor, raw] = await Promise.all([getCurrentAuthorizationActor(), searchParams]);
   const params = parseImpactReportParams(raw);
-  const [report, teams] = await Promise.all([
+  const [report, teams, helpersOn] = await Promise.all([
     getBusinessImpactReport(actor, params),
     prisma.team.findMany({
       where: teamReadWhere(actor),
@@ -55,6 +58,7 @@ export default async function BusinessImpactPage({
       orderBy: { name: 'asc' },
       take: 500,
     }),
+    opsHelpersOn().catch(() => false),
   ]);
   // The effective capabilities (custom role and grants included), as the export route checks.
   const canExport = actorHasCapability(actor, CAPABILITIES.REPORT_EXPORT);
@@ -145,6 +149,12 @@ export default async function BusinessImpactPage({
               />
             </div>
           </div>
+          {helpersOn && impacted.length > 0 && (
+            <OnDemandExplain
+              label="What drove this period"
+              load={periodReviewAction.bind(null, search)}
+            />
+          )}
           <SectionCard
             id="impact-bars"
             title="Impacted hours"

@@ -47,6 +47,8 @@ export type ImpactReport = {
   params: ImpactReportParams;
   rows: ImpactReportRow[];
   truncated: boolean;
+  /** Every matching business service, including those past the row cap. */
+  totalServices?: number;
 };
 
 const one = (value: unknown) => (Array.isArray(value) ? value[0] : value);
@@ -155,7 +157,13 @@ export async function getBusinessImpactReport(
     worstMember: worst.get(service.id) ?? null,
   }));
   rows.sort(compareImpactRows(financials ? params.sort : 'impact'));
-  return { window, params, rows, truncated: found.length > IMPACT_REPORT_LIMIT };
+  return {
+    window,
+    params,
+    rows,
+    truncated: found.length > IMPACT_REPORT_LIMIT,
+    totalServices: found.length,
+  };
 }
 
 /** Row order: by estimated cost (unpriced last) or by impacted time; ties fall back to the other, then name. */

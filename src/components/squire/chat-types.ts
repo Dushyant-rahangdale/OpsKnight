@@ -8,7 +8,15 @@ import {
   type SquireTrace,
 } from '@/lib/intelligence/squire/contract';
 export type Citation = {
-  kind: 'incident' | 'runbook' | 'change' | 'alert' | 'service' | 'schedule' | 'postmortem';
+  kind:
+    | 'incident'
+    | 'runbook'
+    | 'change'
+    | 'alert'
+    | 'service'
+    | 'schedule'
+    | 'postmortem'
+    | 'business_service';
   id: string;
   label: string;
   href: string;

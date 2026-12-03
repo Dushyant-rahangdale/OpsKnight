@@ -7,7 +7,11 @@ import DeltaBadge from '@/components/analytics/DeltaBadge';
 import { describeDelta } from '@/components/analytics/format';
 import { EmptyState, RelativeTime, SeverityBadge, StatusBadge } from '@/components/patterns';
 import type { BsStatus, BusinessServiceStats } from '@/lib/business-services/contract';
-import type { ErrorBudget } from '@/lib/business-services/slo';
+import {
+  budgetForecastText,
+  forecastBudgetExhaustion,
+  type ErrorBudget,
+} from '@/lib/business-services/slo';
 import { cn } from '@/lib/utils';
 import DependencyMiniGraph from './DependencyMiniGraph';
 import HealthBadge, { BS_STATUS_META, CRITICALITY_LABEL } from './HealthBadge';
@@ -109,6 +113,7 @@ export function OverviewKpis({
   last90,
   previous,
   daily,
+  budgetDaily = daily,
   slo,
 }: {
   last30: BusinessServiceStats;
@@ -117,10 +122,16 @@ export function OverviewKpis({
   previous?: BusinessServiceStats | null;
   /** Impact minutes per day over the last 30 days, oldest first. */
   daily?: readonly number[];
+  /** `daily` weighted by urgency like the error budget, for the exhaustion forecast. */
+  budgetDaily?: readonly number[];
   slo?: (ErrorBudget & { target: number; windowDays: number }) | null;
 }) {
   const vs = (delta: ReturnType<typeof describeDelta>) =>
     previous ? <DeltaBadge delta={delta} compact /> : null;
+  const forecast =
+    slo && budgetDaily
+      ? budgetForecastText(forecastBudgetExhaustion({ ...slo, dailyMinutes: budgetDaily }))
+      : null;
   return (
     <ul className={KPI_GRID} aria-label="Key metrics">
       {slo && (
@@ -136,6 +147,7 @@ export function OverviewKpis({
             }
           />
           <BudgetGauge budget={slo} />
+          {forecast && <p className="mt-1.5 text-xs text-muted-foreground">{forecast}</p>}
         </li>
       )}
       <li className={KPI_CARD}>

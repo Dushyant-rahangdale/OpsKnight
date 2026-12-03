@@ -31,10 +31,16 @@ function List({ title, items }: { title: string; items: string[] }) {
 export default function IncidentAiSummary({
   incidentId,
   canPostNote = false,
+  bare = false,
 }: {
   incidentId: string;
   /** Viewer may add incident notes (same check as the note composer); the server re-checks. */
   canPostNote?: boolean;
+  /**
+   * Inside the Insights section's header row: just the button, and the result on its own full-width line
+   * below the row. No frame or heading of its own.
+   */
+  bare?: boolean;
 }) {
   const [state, setState] = useState<IncidentSummaryState>({ status: 'idle' });
   const [pending, startTransition] = useTransition();
@@ -44,6 +50,86 @@ export default function IncidentAiSummary({
     startTransition(async () => {
       setState(await summarizeIncidentAction(incidentId));
     });
+
+  const button = (
+    <button
+      type="button"
+      onClick={generate}
+      disabled={pending}
+      title={idle ? IDLE_HINT : undefined}
+      className="inline-flex shrink-0 items-center gap-2 rounded-md border border-border px-3 py-1 text-xs font-medium hover:bg-accent disabled:opacity-50"
+    >
+      {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+      {bare && !pending && <FileText className="h-3.5 w-3.5" aria-hidden="true" />}
+      {state.status === 'ok'
+        ? 'Regenerate'
+        : bare
+          ? 'Summarise for stakeholders'
+          : 'Summarise this incident'}
+    </button>
+  );
+  const result = (
+    <div aria-live="polite" aria-busy={pending}>
+      {state.status === 'error' && (
+        <div role="alert" className="flex flex-wrap items-center gap-3">
+          <p className="text-sm text-destructive">{state.message}</p>
+          {state.retryable && (
+            <button
+              type="button"
+              onClick={generate}
+              disabled={pending}
+              className="min-h-11 rounded-md border border-border px-3 text-xs font-medium hover:bg-accent disabled:opacity-50 sm:min-h-9"
+            >
+              Try again
+            </button>
+          )}
+        </div>
+      )}
+      {state.status === 'ok' && (
+        <div className="space-y-3">
+          <p className="text-sm font-medium">{state.summary.headline}</p>
+          <p className="text-sm">{state.summary.currentState}</p>
+          {state.summary.impact && (
+            <p className="text-sm text-foreground/80">Impact: {state.summary.impact}</p>
+          )}
+          <List title="Key events" items={state.summary.keyEvents} />
+          <List title="Possible causes (to verify)" items={state.summary.possibleCauses} />
+          <List title="Suggested next steps" items={state.summary.nextSteps} />
+          {state.reused && (
+            <p role="status" className="text-xs text-muted-foreground">
+              Nothing changed since the last summary, so it was reused (no AI cost).
+            </p>
+          )}
+          {state.degraded && (
+            <p role="status" className="text-xs text-status-elevated-deep">
+              {AI_LEAN_NOTICE}
+            </p>
+          )}
+          <p className="text-xs text-foreground/70">
+            AI-generated from the incident record. Check it before relying on it. Nothing was
+            changed.
+          </p>
+          {canPostNote && (
+            <PostSummaryAsNoteButton
+              incidentId={incidentId}
+              summary={state.summary}
+              model={state.model}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  if (bare)
+    return (
+      <>
+        {button}
+        {state.status !== 'idle' && (
+          <div className="basis-full border-t border-border/60 pt-3 text-left">{result}</div>
+        )}
+      </>
+    );
 
   return (
     <section
@@ -66,67 +152,9 @@ export default function IncidentAiSummary({
             </p>
           )}
         </div>
-        <button
-          type="button"
-          onClick={generate}
-          disabled={pending}
-          title={idle ? IDLE_HINT : undefined}
-          className="inline-flex shrink-0 items-center gap-2 rounded-md border border-border px-3 py-1 text-xs font-medium hover:bg-accent disabled:opacity-50"
-        >
-          {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-          {state.status === 'ok' ? 'Regenerate' : 'Summarise this incident'}
-        </button>
+        {button}
       </div>
-      <div aria-live="polite" aria-busy={pending}>
-        {state.status === 'error' && (
-          <div role="alert" className="flex flex-wrap items-center gap-3">
-            <p className="text-sm text-destructive">{state.message}</p>
-            {state.retryable && (
-              <button
-                type="button"
-                onClick={generate}
-                disabled={pending}
-                className="min-h-11 rounded-md border border-border px-3 text-xs font-medium hover:bg-accent disabled:opacity-50 sm:min-h-9"
-              >
-                Try again
-              </button>
-            )}
-          </div>
-        )}
-        {state.status === 'ok' && (
-          <div className="space-y-3">
-            <p className="text-sm font-medium">{state.summary.headline}</p>
-            <p className="text-sm">{state.summary.currentState}</p>
-            {state.summary.impact && (
-              <p className="text-sm text-foreground/80">Impact: {state.summary.impact}</p>
-            )}
-            <List title="Key events" items={state.summary.keyEvents} />
-            <List title="Possible causes (to verify)" items={state.summary.possibleCauses} />
-            <List title="Suggested next steps" items={state.summary.nextSteps} />
-            {state.reused && (
-              <p role="status" className="text-xs text-muted-foreground">
-                Nothing changed since the last summary, so it was reused (no AI cost).
-              </p>
-            )}
-            {state.degraded && (
-              <p role="status" className="text-xs text-status-elevated-deep">
-                {AI_LEAN_NOTICE}
-              </p>
-            )}
-            <p className="text-xs text-foreground/70">
-              AI-generated from the incident record. Check it before relying on it. Nothing was
-              changed.
-            </p>
-            {canPostNote && (
-              <PostSummaryAsNoteButton
-                incidentId={incidentId}
-                summary={state.summary}
-                model={state.model}
-              />
-            )}
-          </div>
-        )}
-      </div>
+      {result}
     </section>
   );
 }

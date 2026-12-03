@@ -15,6 +15,7 @@ import {
 } from '@/lib/authorization-policy';
 import type { SourceReference } from '../conversations/contract';
 import { connectionReadWhere } from '../connectors/service';
+import { businessServiceReadWhere } from '@/lib/business-services/commands';
 
 export type SourceIdentity = Pick<SourceReference, 'kind' | 'id'>;
 export interface SourceState {
@@ -125,6 +126,13 @@ export async function readSourceStates(
       })
     );
   }
+  // A denied read throws inside the task, which leaves the source unreadable.
+  run('business_service', () =>
+    prisma.businessService.findMany({
+      where: { AND: [{ id: { in: ids('business_service') } }, businessServiceReadWhere(actor)] },
+      select: { id: true, updatedAt: true },
+    })
+  );
   // Observability connections (slice F1): still enabled and still allowed for this person's teams.
   const connections = connectionReadWhere(actor);
   if (connections) {

@@ -1,6 +1,7 @@
 'use client';
 
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
+import { SettingsSection } from '@/components/settings/layout/SettingsSection';
 import IncidentSlaPolicySettings from '@/components/incident-sla/IncidentSlaPolicySettings';
 import IncidentClassificationSettings from '@/components/incident-sla/IncidentClassificationSettings';
 import ServiceSupportHoursSettings from '@/components/service/ServiceSupportHoursSettings';
@@ -43,6 +44,8 @@ interface ServiceResponsePolicyHubProps {
   canManage: boolean;
   /** SLA targets are admin-only (they can be loosened); the other policies follow `canManage`. */
   canManageSla: boolean;
+  /** "Suggest targets from history"; the page passes it only while AI helpers are on. */
+  suggest?: ReactNode;
 }
 
 export default function ServiceResponsePolicyHub({
@@ -53,10 +56,19 @@ export default function ServiceResponsePolicyHub({
   responseSupportHoursPolicy,
   canManage,
   canManageSla,
+  suggest,
 }: ServiceResponsePolicyHubProps) {
   // Stacked rather than tabbed so switching never unmounts a form with unsaved edits.
   return (
     <div className="space-y-4">
+      {suggest && (
+        <SettingsSection
+          title="Targets from history"
+          description="SLA targets and support hours suggested from the last 90 days of incidents."
+        >
+          <div className="py-4">{suggest}</div>
+        </SettingsSection>
+      )}
       <IncidentSlaPolicySettings
         scopeKey={`service:${serviceId}`}
         policy={incidentSlaPolicy}

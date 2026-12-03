@@ -297,6 +297,7 @@ describe('AI mode', () => {
       'find_people',
       'get_alert_payload',
       'get_automation_decision',
+      'get_business_service',
       'get_catch_up',
       'get_escalation_policy',
       'get_incident',

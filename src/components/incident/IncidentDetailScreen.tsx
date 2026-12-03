@@ -1016,7 +1016,7 @@ export default async function IncidentDetailScreen({
       {/* "Since you looked 2h ago: …" — remembered per incident in the viewer's browser; nothing on a first visit. */}
       <CatchUpStrip incidentId={incident.id} items={catchUpItems} />
 
-      {/* AI briefing: one compact card under the title card, so it is read first without pushing the rest down. */}
+      {/* Insights: one section under the title card (the assistant’s answer, then the chips), so it is read first. */}
       {presentation !== 'mobile' && showInsightsInspector && (
         <Suspense fallback={null}>
           <IncidentInsights incidentId={incident.id} presentation={presentation} variant="card" />

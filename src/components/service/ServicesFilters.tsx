@@ -179,6 +179,7 @@ const SORT_OPTIONS = [
   ['name_desc', 'Name (Z-A)'],
   ['incidents_desc', 'Most incidents'],
   ['incidents_asc', 'Least incidents'],
+  ['attention', 'Needs attention'],
 ] as const;
 
 /** Sort control for the service directory header. */
