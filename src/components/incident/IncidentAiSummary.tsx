@@ -103,6 +103,11 @@ export default function IncidentAiSummary({
             <List title="Key events" items={state.summary.keyEvents} />
             <List title="Possible causes (to verify)" items={state.summary.possibleCauses} />
             <List title="Suggested next steps" items={state.summary.nextSteps} />
+            {state.reused && (
+              <p role="status" className="text-xs text-muted-foreground">
+                Nothing changed since the last summary, so it was reused (no AI cost).
+              </p>
+            )}
             {state.degraded && (
               <p role="status" className="text-xs text-status-elevated-deep">
                 {AI_LEAN_NOTICE}

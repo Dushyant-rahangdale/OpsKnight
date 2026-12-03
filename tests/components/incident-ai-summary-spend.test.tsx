@@ -39,3 +39,16 @@ it('shows no budget notice on a normal summary', async () => {
   expect(await screen.findByText('Checkout errors')).toBeInTheDocument();
   expect(screen.queryByText(AI_LEAN_NOTICE)).toBeNull();
 });
+
+it('says when the summary was reused because nothing changed', async () => {
+  summarize.mockResolvedValueOnce({
+    status: 'ok',
+    summary,
+    model: 'gpt-5',
+    promptVersion: 1,
+    reused: true,
+  });
+  render(<IncidentAiSummary incidentId="i1" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Summarise this incident' }));
+  expect(await screen.findByText(/it was reused \(no AI cost\)/)).toBeInTheDocument();
+});
