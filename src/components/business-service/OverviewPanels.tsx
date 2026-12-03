@@ -113,6 +113,7 @@ export function OverviewKpis({
   last90,
   previous,
   daily,
+  budgetDaily = daily,
   slo,
 }: {
   last30: BusinessServiceStats;
@@ -121,13 +122,15 @@ export function OverviewKpis({
   previous?: BusinessServiceStats | null;
   /** Impact minutes per day over the last 30 days, oldest first. */
   daily?: readonly number[];
+  /** `daily` weighted by urgency like the error budget, for the exhaustion forecast. */
+  budgetDaily?: readonly number[];
   slo?: (ErrorBudget & { target: number; windowDays: number }) | null;
 }) {
   const vs = (delta: ReturnType<typeof describeDelta>) =>
     previous ? <DeltaBadge delta={delta} compact /> : null;
   const forecast =
-    slo && daily
-      ? budgetForecastText(forecastBudgetExhaustion({ ...slo, dailyMinutes: daily }))
+    slo && budgetDaily
+      ? budgetForecastText(forecastBudgetExhaustion({ ...slo, dailyMinutes: budgetDaily }))
       : null;
   return (
     <ul className={KPI_GRID} aria-label="Key metrics">

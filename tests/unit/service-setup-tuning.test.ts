@@ -108,7 +108,7 @@ describe('tuning from history', () => {
     expect(stats.outsideHoursPct).toBe(20);
     expect(serviceTuningSteps(stats)).toEqual([
       {
-        label: 'High urgency SLA: acknowledge within 10 min, resolve within 2 h',
+        label: 'Base SLA target: acknowledge within 10 min, resolve within 2 h',
         section: 'response',
       },
       { label: 'Set the acknowledgement timeout to 120 minutes', section: 'lifecycle' },
@@ -143,7 +143,7 @@ describe('tuning from history', () => {
       serviceTuningStats('Checkout', night, { ...current, ackTimeoutMinutes: 60 })
     );
     expect(steps.map(step => step.label)).toEqual([
-      'High urgency SLA: acknowledge within 10 min, resolve within 1 h',
+      'Base SLA target: acknowledge within 10 min, resolve within 1 h',
       'Keep support hours around the clock',
     ]);
   });

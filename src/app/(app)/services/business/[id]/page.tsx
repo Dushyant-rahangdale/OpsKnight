@@ -13,6 +13,7 @@ import AddMembersDialog from '@/components/business-service/AddMembersDialog';
 import CopyLinkButton from '@/components/business-service/CopyLinkButton';
 import DetailsPanel from '@/components/business-service/DetailsPanel';
 import { dailyImpactMinutes } from '@/components/business-service/impact-days';
+import { URGENCY_DOWNTIME_WEIGHT } from '@/lib/business-services/slo';
 import { InlineNotice } from '@/components/ui/InlineNotice';
 import { auditReferenceIds } from '@/lib/business-services/audit-diff';
 import Link from 'next/link';
@@ -149,6 +150,13 @@ async function KpiSection({
       last90={last90}
       previous={previous}
       daily={dailyImpactMinutes(timeline.entries, timeline.window)}
+      // The forecast burns at the budget's urgency weights; an incident this viewer cannot read counts in full.
+      budgetDaily={dailyImpactMinutes(
+        timeline.entries,
+        timeline.window,
+        timeline.window.to,
+        entry => (entry.urgency ? URGENCY_DOWNTIME_WEIGHT[entry.urgency] : 1)
+      )}
       slo={slo && budget ? { target: slo.target, windowDays: slo.windowDays, ...budget } : null}
     />
   );

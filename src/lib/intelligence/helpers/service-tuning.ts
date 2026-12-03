@@ -11,7 +11,7 @@ import { opsHelpersOn, phraseOnDemand, type OnDemandDetail } from './on-demand';
 import type { ServiceNextStep } from './service-health';
 
 /** Bump when the instruction or the facts change, so cached answers are not reused. */
-export const SERVICE_TUNING_PROMPT = { id: 'service.tuning', version: 4 } as const;
+export const SERVICE_TUNING_PROMPT = { id: 'service.tuning', version: 5 } as const;
 const WINDOW_DAYS = 90;
 export const MIN_TUNING_INCIDENTS = 5;
 // Fewer samples than this make a per-urgency percentile meaningless.
@@ -38,6 +38,9 @@ export type ServiceTuningStats = {
     ackP75: number | null;
     resolveP75: number | null;
   }[];
+  /** p75 over every incident: the policy's base target, which is what the settings form edits. */
+  baseAckP75: number | null;
+  baseResolveP75: number | null;
   medianAck: number | null;
   /**
    * The quiet stretch (minutes) 90% of acknowledged, resolved incidents never exceeded: the longest gap between
@@ -127,6 +130,8 @@ export function serviceTuningStats(
         };
       })
       .filter(row => row.count > 0),
+    baseAckP75: p75Reached(incidents, row => row.acknowledgedAt),
+    baseResolveP75: p75Reached(incidents, row => row.resolvedAt),
     medianAck: percentile(
       durations(incidents, row => row.acknowledgedAt),
       0.5
@@ -151,17 +156,15 @@ export const formatTarget = (minutes: number) =>
 export function serviceTuningSteps(stats: ServiceTuningStats): ServiceNextStep[] {
   if (stats.incidentCount < MIN_TUNING_INCIDENTS) return [];
   const steps: ServiceNextStep[] = [];
-  for (const row of stats.byUrgency) {
-    if (row.ackP75 === null && row.resolveP75 === null) continue;
-    const targets = [
-      row.ackP75 !== null && `acknowledge within ${formatTarget(roundTarget(row.ackP75))}`,
-      row.resolveP75 !== null && `resolve within ${formatTarget(roundTarget(row.resolveP75))}`,
-    ].filter(Boolean);
-    steps.push({
-      label: `${URGENCY[row.urgency]} urgency SLA: ${targets.join(', ')}`,
-      section: 'response',
-    });
-  }
+  // One base target: the SLA policy form edits a base pair and P1–P5 overrides, not urgency levels.
+  const targets = [
+    stats.baseAckP75 !== null &&
+      `acknowledge within ${formatTarget(roundTarget(stats.baseAckP75))}`,
+    stats.baseResolveP75 !== null &&
+      `resolve within ${formatTarget(roundTarget(stats.baseResolveP75))}`,
+  ].filter(Boolean);
+  if (targets.length)
+    steps.push({ label: `Base SLA target: ${targets.join(', ')}`, section: 'response' });
   if (stats.outsideHoursPct >= 30)
     steps.push({ label: 'Keep support hours around the clock', section: 'response' });
   else if (stats.outsideHoursPct <= 10)

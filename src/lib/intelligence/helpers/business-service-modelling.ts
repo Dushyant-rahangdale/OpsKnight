@@ -123,7 +123,15 @@ export async function businessServiceMemberSuggestions(
   if (actor.status !== 'ACTIVE' || !(await opsHelpersOn())) return null;
   const item = await prisma.businessService.findFirst({
     where: { AND: [businessServiceReadWhere(actor), { id: businessServiceId }] },
-    select: { id: true, name: true, members: { select: { serviceId: true, critical: true } } },
+    select: {
+      id: true,
+      name: true,
+      // Only members this viewer can read, so hidden members never shape the counts or the candidates.
+      members: {
+        where: { service: serviceReadWhere(actor) },
+        select: { serviceId: true, critical: true },
+      },
+    },
   });
   if (!item) return null;
   const since = new Date(now.getTime() - MODELLING_WINDOW_DAYS * 86_400_000);

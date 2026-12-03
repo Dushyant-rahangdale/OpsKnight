@@ -1,6 +1,7 @@
 import 'server-only';
 import prisma from '@/lib/prisma';
 import { incidentReadWhere } from '@/lib/authorization-filters';
+import { businessServiceReadWhere } from '@/lib/business-services/commands';
 import type { AuthorizationActor } from '@/lib/authorization-policy';
 import { redactSecrets } from '../ai/redact';
 import { confidentMatch, resolveEntities } from './basic/entities';
@@ -193,7 +194,11 @@ export function questionWithout(message: string, ref: EntityRef): string {
 const contains = (name: string) => ({ contains: name, mode: 'insensitive' as const });
 
 /** Ids of records whose name contains `name`, before permissions; each is then read under them. */
-async function idsByName(kind: SquireEntityKind, name: string): Promise<string[]> {
+async function idsByName(
+  actor: AuthorizationActor,
+  kind: SquireEntityKind,
+  name: string
+): Promise<string[]> {
   const select = { id: true } as const;
   const rows =
     kind === 'runbook'
@@ -218,7 +223,8 @@ async function idsByName(kind: SquireEntityKind, name: string): Promise<string[]
               })
             : kind === 'business_service'
               ? await prisma.businessService.findMany({
-                  where: { name: contains(name) },
+                  // Scoped before the cap, so five unreadable matches cannot hide a readable one.
+                  where: { AND: [businessServiceReadWhere(actor), { name: contains(name) }] },
                   select,
                   take: 5,
                 })
@@ -237,7 +243,9 @@ async function resolveByName(
   }
   const readable = (
     await Promise.all(
-      (await idsByName(kind, name)).map(id => resolveEntityById(actor, kind, id).catch(() => null))
+      (await idsByName(actor, kind, name).catch(() => [] as string[])).map(id =>
+        resolveEntityById(actor, kind, id).catch(() => null)
+      )
     )
   ).filter((row): row is ResolvedEntity => row !== null);
   // One readable match, or the one whose name is exactly what was typed; several is not a guess to make.
