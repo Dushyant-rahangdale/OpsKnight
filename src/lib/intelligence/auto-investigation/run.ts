@@ -1039,11 +1039,13 @@ async function reassess(input: {
       content: written as unknown as Prisma.InputJsonValue,
     })
   );
+  // The depth that actually ran: a fallback brief is recorded and delivered as a brief.
+  const ranDepth = fallback ? 'SUMMARY' : auto.depth;
   await prisma.autoInvestigationDecision.update({
     where: { id: decision.id },
     data: {
       outcome: `${saved ? 'DONE' : 'STALE'}${fallback ? `:${fallback}` : ''}`,
-      ranDepth: fallback ? 'SUMMARY' : auto.depth,
+      ranDepth,
       costMicros: cost,
       ...(usage.inputTokens
         ? { inputTokens: usage.inputTokens, cacheReadTokens: usage.cacheReadTokens }
@@ -1051,12 +1053,12 @@ async function reassess(input: {
       completedAt: new Date(),
     },
   });
-  metric('ON', auto.depth, 'REASSESSED');
+  metric('ON', ranDepth, 'REASSESSED');
   if (saved)
     await deliverAutoInvestigation({
       incidentId,
       title: incident.title,
-      depth: auto.depth,
+      depth: ranDepth,
       plan: action.delivery,
       answer: written.answer,
       pack,

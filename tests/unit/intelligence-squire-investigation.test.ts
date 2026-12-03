@@ -280,6 +280,19 @@ describe('investigation loop', () => {
     expect(outcome.answer).toContain('token budget was reached');
   });
 
+  it('reserves the whole diagnosis allowance before concluding', async () => {
+    const h = harness();
+    // ~2,400 tokens left after planning: enough for the old 1,200 reserve, not for a full diagnosis.
+    const planner = scriptedPort([{ thought: 'done', calls: [], done: true }], [5_300, 300]);
+    const diagnoser = scriptedPort([{ summary: 's', hypotheses: [], nextChecks: [] }]);
+    const { outcome } = await drain(
+      runInvestigation(inputFor(h, planner, diagnoser, { tokenCeiling: 8_000 }))
+    );
+    expect(diagnoser.requests).toHaveLength(0);
+    expect(outcome.stop).toBe('budget');
+    expect(outcome.tokens).toBeLessThanOrEqual(8_000);
+  });
+
   it('skips unknown tools, malformed input and repeated calls', async () => {
     const h = harness();
     const planner = scriptedPort([

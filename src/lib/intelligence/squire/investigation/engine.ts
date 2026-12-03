@@ -645,7 +645,12 @@ export async function* runInvestigation(
     `Evidence:\n${observationContext(observations)}`,
   ].join('\n\n');
   const messages = [...input.preamble, message(prompt)];
-  if (tokens + estimateTokens(messages.map(item => item.content).join('\n')) + 1_200 > ceiling) {
+  if (
+    tokens +
+      estimateTokens(messages.map(item => item.content).join('\n')) +
+      outputTokensFor('squire.diagnose') >
+    ceiling
+  ) {
     yield { type: 'investigation', step: { ...conclusion, status: 'failed' } };
     return {
       answer: renderPartial('budget', steps, ledger, pending),
