@@ -169,11 +169,15 @@ export default async function InsightsSections({ canManage }: { canManage: boole
                       <div>
                         <p className="text-sm font-medium">{item.serviceName}</p>
                         <p className="text-xs text-muted-foreground">
-                          {item.recent} incidents this week vs about {item.baselineWeekly} per week
-                          before
+                          {item.baselineWeekly < 1
+                            ? `${item.recent} incidents this week, with almost none in the weeks before`
+                            : `${item.recent} incidents this week vs about ${item.baselineWeekly} per week before`}
                         </p>
                       </div>
-                      <Badge variant="outline">{item.ratio}× normal</Badge>
+                      {/* Against a near-zero baseline a multiple is meaningless ("70× normal"). */}
+                      <Badge variant="outline">
+                        {item.baselineWeekly < 1 ? 'New activity' : `${item.ratio}× normal`}
+                      </Badge>
                     </li>
                   ))}
                 </ul>

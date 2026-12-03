@@ -256,6 +256,8 @@ export const usdToMicros = (usd: number) => Math.round(usd * 1_000_000);
 /** "$0.00" for display; amounts under a cent show four decimals so small daily spend is still visible. */
 export function formatUsd(micros: number | bigint | null | undefined): string {
   const usd = microsToUsd(micros);
+  // A real but tiny spend must not read as "$0.0000", which looks the same as nothing.
+  if (usd > 0 && usd < 0.0001) return '<$0.0001';
   const digits = usd !== 0 && Math.abs(usd) < 0.01 ? 4 : 2;
   return `$${usd.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }
