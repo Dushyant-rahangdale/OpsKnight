@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import IncidentsListTable from '@/components/incident/IncidentsListTable';
+import IncidentsListTable, { bulkResultToast } from '@/components/incident/IncidentsListTable';
 import type { IncidentListItem } from '@/types/incident-list';
 import { updateIncidentStatus } from '@/app/(app)/incidents/actions';
 
@@ -324,5 +324,40 @@ describe('IncidentsListTable', () => {
     await waitFor(() =>
       expect(updateIncidentStatus).toHaveBeenCalledWith('inc-row', 'ACKNOWLEDGED', 'OPEN')
     );
+  });
+
+  it('says "No incidents" for an empty list, and words bulk results by the action', () => {
+    render(<IncidentsListTable incidents={[]} users={[]} canManageIncidents />);
+    expect(screen.getByText('No incidents')).toBeDefined();
+    expect(screen.queryByText(/0-0/)).toBeNull();
+
+    expect(bulkResultToast('acknowledge', 2)).toBe('2 incidents acknowledged');
+    expect(bulkResultToast('resolve', 1)).toBe('1 incident resolved');
+    expect(bulkResultToast('priority', 3)).toBe('3 incidents updated');
+  });
+
+  it('shows the final acknowledgement window from the policy size, not a step past it', () => {
+    const incident: IncidentListItem = {
+      id: 'inc-esc',
+      title: 'Parked escalation',
+      status: 'OPEN',
+      escalationStatus: 'ESCALATING',
+      currentEscalationStep: 1,
+      nextEscalationAt: null,
+      priority: null,
+      urgency: 'HIGH',
+      createdAt: new Date('2024-01-01T10:00:00Z'),
+      slaPausedMs: 0,
+      assigneeId: null,
+      teamId: null,
+      service: { id: 'svc-1', name: 'API', policy: { _count: { steps: 1 } } },
+      team: null,
+      assignee: null,
+    };
+    const { container } = render(
+      <IncidentsListTable incidents={[incident]} users={[]} canManageIncidents />
+    );
+    const badge = container.querySelector('[title^="Escalating"]');
+    expect(badge?.getAttribute('title')).toBe('Escalating - Awaiting acknowledgement');
   });
 });

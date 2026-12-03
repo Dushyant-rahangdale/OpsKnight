@@ -11,9 +11,16 @@ import type { IncidentPriority } from '@/lib/incidents/priority';
  */
 export async function applyIncidentPriorityChange(
   tx: Prisma.TransactionClient,
-  input: { incidentId: string; priority: IncidentPriority | null; eventMessage?: string }
+  input: {
+    incidentId: string;
+    priority: IncidentPriority | null;
+    eventMessage?: string;
+    /** Who changed it, for the default timeline wording ("… by Alex"). */
+    actorName?: string | null;
+  }
 ): Promise<void> {
   const { incidentId, priority } = input;
+  const by = input.actorName ? ` by ${input.actorName}` : '';
   await tx.incident.update({
     where: { id: incidentId },
     data: {
@@ -23,7 +30,9 @@ export async function applyIncidentPriorityChange(
           type: 'STATUS_CHANGE',
           message:
             input.eventMessage ??
-            (priority ? `Priority updated to ${priority}` : 'Priority cleared (Unassigned)'),
+            (priority
+              ? `Priority updated to ${priority}${by}`
+              : `Priority cleared (Unassigned)${by}`),
         },
       },
     },

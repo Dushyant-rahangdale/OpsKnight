@@ -228,7 +228,13 @@ export default async function IncidentsPage({
     : {};
 
   const incidents = storedIncidents.map(incident =>
-    visibleIncidentSource(incident, permissions.capabilities.includes('incident.sensitive.read'))
+    visibleIncidentSource(
+      incident.automationDecision?.mode === 'LIVE' && incident.automationDecision.escalationPolicyId
+        ? // Pinned policy: its size is unknown here, so the badge shows no step count.
+          { ...incident, service: { ...incident.service, policy: null } }
+        : incident,
+      permissions.capabilities.includes('incident.sensitive.read')
+    )
   );
 
   const isMineActive = currentFilter === 'mine';
@@ -289,6 +295,17 @@ export default async function IncidentsPage({
     currentServiceId ? 'Service: Specific service' : null,
     validCreatedAfter ? `Created after: ${validCreatedAfter.toISOString().slice(0, 10)}` : null,
     validCreatedBefore ? `Created before: ${validCreatedBefore.toISOString().slice(0, 10)}` : null,
+  ].filter((value): value is string => Boolean(value));
+  // Chip/search filters, named alongside the drill-down so the strip lists every active filter.
+  const filterScope = [
+    majorOnly ? 'Major only' : null,
+    currentSearch ? `Search: "${currentSearch}"` : null,
+    currentPriority !== 'all' ? `Priority: ${currentPriority}` : null,
+    currentUrgency !== 'all' ? `Urgency: ${currentUrgency.toLowerCase()}` : null,
+    currentTeamId !== 'all'
+      ? `Team: ${currentTeamId === 'mine' ? 'My teams' : (allTeams.find(team => team.id === currentTeamId)?.name ?? 'Specific team')}`
+      : null,
+    currentNoise ? `Noise: ${currentNoise}` : null,
   ].filter((value): value is string => Boolean(value));
 
   return (
@@ -373,20 +390,17 @@ export default async function IncidentsPage({
         {drilldownScope.length > 0 ? (
           <>
             <span className="font-semibold text-foreground">Metric drill-down:</span>
-            <span className="text-muted-foreground">{drilldownScope.join(' · ')}</span>
+            <span className="text-muted-foreground">
+              {[...drilldownScope, ...filterScope].join(' · ')}
+            </span>
             <Link href="/incidents" className="ml-auto font-semibold text-primary hover:underline">
               Clear scope
             </Link>
           </>
         ) : (
           <span className="text-muted-foreground">
-            {majorOnly ||
-            currentSearch ||
-            currentPriority !== 'all' ||
-            currentUrgency !== 'all' ||
-            currentTeamId !== 'all' ||
-            currentNoise
-              ? `Showing ${majorOnly ? 'major ' : ''}incidents that match the filters below.`
+            {filterScope.length > 0
+              ? `Showing incidents that match: ${filterScope.join(' · ')}`
               : 'Showing all incidents in your scope.'}
           </span>
         )}

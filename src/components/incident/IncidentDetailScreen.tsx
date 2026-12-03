@@ -1,3 +1,4 @@
+import { incidentRef } from '@/lib/intelligence/incident-ux/explain';
 import IncidentInsights, {
   IncidentGroupLine,
   IncidentTimelineWithIntelligence,
@@ -181,6 +182,7 @@ export default async function IncidentDetailScreen({
           slackIntegration: {
             select: { id: true, enabled: true, workspaceId: true },
           },
+          slackDestinations: { select: { channelId: true, channelName: true } },
         },
       },
       assignee: { select: CLIENT_USER_SELECT },
@@ -481,6 +483,11 @@ export default async function IncidentDetailScreen({
     totalActivityCount: totalActivityCount,
     alertTotal,
     renderedAt: new Date(),
+    slackChannelNames: Object.fromEntries(
+      storedIncident.service.slackDestinations.flatMap(destination =>
+        destination.channelName ? [[destination.channelId, destination.channelName]] : []
+      )
+    ),
   };
   // Intelligence events join the core timeline once read; until then (and on any failure) the core
   // timeline renders on its own.
@@ -690,15 +697,17 @@ export default async function IncidentDetailScreen({
         createdAt={incident.createdAt}
         previous={previousOnKey}
         routePrefix={routePrefix}
+        timeZone={userTimeZone}
       />
       {recurrence?.recurrenceOf && (
         <span className="min-w-0 truncate">
           Recurrence of{' '}
           <Link
             href={`${routePrefix}/incidents/${recurrence.recurrenceOf.id}`}
+            title={recurrence.recurrenceOf.title}
             className="text-foreground hover:underline"
           >
-            {recurrence.recurrenceOf.title}
+            {incidentRef(recurrence.recurrenceOf.id)}
           </Link>
         </span>
       )}
@@ -707,9 +716,10 @@ export default async function IncidentDetailScreen({
           Recurred as{' '}
           <Link
             href={`${routePrefix}/incidents/${recurrence.recurredAs[0].id}`}
+            title={recurrence.recurredAs[0].title}
             className="text-foreground hover:underline"
           >
-            {recurrence.recurredAs[0].title}
+            {incidentRef(recurrence.recurredAs[0].id)}
           </Link>
           {recurrence.recurredAs.length > 1 && ` +${recurrence.recurredAs.length - 1}`}
         </span>

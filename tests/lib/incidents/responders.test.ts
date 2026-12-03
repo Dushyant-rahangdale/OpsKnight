@@ -3,6 +3,7 @@ import {
   buildRespondersView,
   deliveryState,
   describeEscalation,
+  latestRunAttempts,
   shortReason,
   type NotificationRow,
   type RespondersInput,
@@ -219,6 +220,18 @@ describe('buildRespondersView people', () => {
       })
     );
     expect(view.people[0]).toMatchObject({ kind: 'destination', name: '#incidents', via: null });
+  });
+});
+
+describe('latestRunAttempts', () => {
+  it('keeps the previous run when a reassignment bumped the generation before any new page', () => {
+    const rows = [
+      { generation: 3, stepIndex: 0, resolvedUserIds: ['u1'], outcome: 'NOTIFIED' },
+      { generation: 2, stepIndex: 0, resolvedUserIds: ['u9'], outcome: 'NOTIFIED' },
+    ];
+    expect(latestRunAttempts(rows)).toEqual([rows[0]]);
+    expect(latestRunAttempts([rows[1]])).toEqual([rows[1]]);
+    expect(latestRunAttempts([])).toEqual([]);
   });
 });
 

@@ -270,6 +270,26 @@ export function statusChangeToast(status: string, previousStatus?: string): stri
   return `Incident ${verb}`;
 }
 
+const BULK_VERB: Record<BulkActionName, string> = {
+  acknowledge: 'acknowledged',
+  resolve: 'resolved',
+  reassign: 'reassigned',
+  priority: 'updated',
+  snooze: 'snoozed',
+  unsnooze: 'unsnoozed',
+  suppress: 'suppressed',
+  unsuppress: 'unsuppressed',
+  urgency: 'updated',
+  status: 'updated',
+  reopen: 'reopened',
+};
+
+/** Toast copy for a finished bulk action: "2 incidents acknowledged". */
+export function bulkResultToast(action: BulkActionName, count: number): string {
+  // eslint-disable-next-line security/detect-object-injection -- action is a typed BulkActionName key
+  return `${count} incident${count === 1 ? '' : 's'} ${BULK_VERB[action]}`;
+}
+
 export function matchesRealtimeFilter(
   raw: Record<string, unknown>,
   filter: NonNullable<IncidentsListTableProps['realtimeFilter']>
@@ -501,7 +521,11 @@ export default function IncidentsListTable({
           if (!matchesRealtimeFilter(update, realtimeFilter)) {
             return null;
           }
-          return parseRealtimeIncident(update);
+          const parsed = parseRealtimeIncident(update);
+          // Realtime payloads carry no policy size; keep the one the page loaded.
+          return parsed.service.id === item.service.id
+            ? { ...parsed, service: { ...parsed.service, policy: item.service.policy } }
+            : parsed;
         })
         .filter((item): item is IncidentListItem => item !== null);
 
@@ -817,10 +841,7 @@ export default function IncidentsListTable({
                 action === 'reopen' ? 'not resolved' : 'resolved incidents need Reopen'
               }.`
             : '';
-          showToast(
-            `${result.count} incident(s) ${action === 'reopen' ? 'reopened' : action === 'resolve' ? 'resolved' : 'updated'}.${skipped}`,
-            'success'
-          );
+          showToast(`${bulkResultToast(action, result.count ?? 0)}.${skipped}`, 'success');
           if (
             (action === 'resolve' || (action === 'status' && value === 'RESOLVED')) &&
             (result.count ?? 0) > 0
@@ -1280,11 +1301,17 @@ export default function IncidentsListTable({
             )}
           </div>
           <div className="text-sm text-muted-foreground mt-0.5">
-            Showing{' '}
-            <span className="font-semibold text-foreground">
-              {showingFrom}-{showingTo}
-            </span>{' '}
-            of <span className="font-semibold text-foreground">{totalItems}</span>
+            {totalItems === 0 ? (
+              'No incidents'
+            ) : (
+              <>
+                Showing{' '}
+                <span className="font-semibold text-foreground">
+                  {showingFrom}-{showingTo}
+                </span>{' '}
+                of <span className="font-semibold text-foreground">{totalItems}</span>
+              </>
+            )}
           </div>
         </div>
 
@@ -1520,6 +1547,7 @@ export default function IncidentsListTable({
                               status={incident.escalationStatus}
                               currentStep={incident.currentEscalationStep}
                               nextEscalationAt={incident.nextEscalationAt}
+                              stepCount={incident.service.policy?._count.steps}
                               size="sm"
                             />
                           )}

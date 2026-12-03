@@ -810,7 +810,17 @@ export default function ServiceNotificationSettings({
                       <div className="flex gap-2">
                         <div className="min-w-0 flex-1">
                           <Select
-                            value={selectedSlackChannel}
+                            // The legacy service.slackChannel seeds the selection with the channel
+                            // already linked: showing it in the trigger repeats the list entry.
+                            value={
+                              existingSlackDests.some(
+                                d =>
+                                  d.channelName === selectedSlackChannel ||
+                                  d.channelId === selectedSlackChannel
+                              )
+                                ? ''
+                                : selectedSlackChannel
+                            }
                             onValueChange={handleSlackChannelChange}
                           >
                             <SelectTrigger id={slackSelectId} className="w-full">

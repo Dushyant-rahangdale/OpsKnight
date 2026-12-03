@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   categorize,
   findNoteForEvent,
+  formatNotificationMessage,
+  graphMarkerLabel,
   hasLifecycleEvent,
 } from '@/components/incident/detail/IncidentTimeline';
+import { markerTooltipText } from '@/components/incident/detail/TimelineGraph';
 
 describe('IncidentTimeline categorize filter heuristic', () => {
   it('categorizes NOTIFICATION type directly into NOTIFICATIONS', () => {
@@ -64,7 +67,9 @@ describe('IncidentTimeline findNoteForEvent', () => {
 
   it('does not hand a note to a description edit or a ChatOps join', () => {
     expect(findNoteForEvent('Description updated', 5_000, notes, new Set())).toBeUndefined();
-    expect(findNoteForEvent('Alex joined via Slack ChatOps', 5_000, notes, new Set())).toBeUndefined();
+    expect(
+      findNoteForEvent('Alex joined via Slack ChatOps', 5_000, notes, new Set())
+    ).toBeUndefined();
   });
 
   it('skips notes already paired and notes more than 15 seconds away', () => {
@@ -82,5 +87,41 @@ describe('hasLifecycleEvent', () => {
   it('matches the real lifecycle event written at that moment', () => {
     const events = [{ message: 'Incident triggered', createdAt: new Date('2026-01-01T00:00:01Z') }];
     expect(hasLifecycleEvent(events, /triggered|created/i, createdAt)).toBe(true);
+  });
+});
+
+describe('activity graph tooltip text', () => {
+  it('keeps a note on its "note added" line and truncates with an ellipsis', () => {
+    expect(graphMarkerLabel('Resolution note added by Alex:\nResolution: rolled back')).toBe(
+      'Resolution note added by Alex: Resolution: rolled back'
+    );
+    const long = graphMarkerLabel(`Note added by Alex:\n${'x'.repeat(300)}`);
+    expect(long).toHaveLength(140);
+    expect(long.endsWith('…')).toBe(true);
+  });
+
+  it('does not double the kind name the label already starts with', () => {
+    expect(markerTooltipText({ kind: 'resolved', label: 'Resolved: disk freed' })).toBe(
+      'Resolved: disk freed'
+    );
+    expect(markerTooltipText({ kind: 'resolved', label: 'Incident resolved by Alex' })).toBe(
+      'Resolved: Incident resolved by Alex'
+    );
+  });
+});
+
+describe('formatNotificationMessage', () => {
+  const slack = {
+    id: 'n1',
+    channel: 'SLACK',
+    status: 'SENT',
+    recipientDisplay: 'C0BTYNM54KB',
+    createdAt: new Date(0),
+  };
+  it('names a linked Slack channel and falls back to its id', () => {
+    expect(formatNotificationMessage(slack, { C0BTYNM54KB: 'all-opsknight' })).toBe(
+      'Slack notification sent to #all-opsknight'
+    );
+    expect(formatNotificationMessage(slack, {})).toBe('Slack notification sent to C0BTYNM54KB');
   });
 });

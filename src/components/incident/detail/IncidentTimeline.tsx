@@ -80,6 +80,12 @@ export function findNoteForEvent<T extends { id: string; time: number }>(
   return best;
 }
 
+/** One line for the activity graph tooltip: a note's text joins its "note added by" line. */
+export function graphMarkerLabel(message: string, max = 140): string {
+  const line = message.replace(/\s*\n\s*/g, ' ').trim();
+  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
+}
+
 // Best-effort categorization from the free-text event message — there's no
 // structured "category" field on IncidentEvent, so this is a heuristic filter,
 // not an authoritative classification.
@@ -191,11 +197,20 @@ export type IncidentTimelineNotification = {
   } | null;
 };
 
-function formatNotificationMessage(notification: IncidentTimelineNotification): string {
+export function formatNotificationMessage(
+  notification: IncidentTimelineNotification,
+  slackChannelNames?: Readonly<Record<string, string>>
+): string {
   const channel = formatNotificationChannel(notification.channel);
+  // A Slack page records the channel id; the service's linked channel knows its name.
+  const slackName =
+    notification.channel.toUpperCase() === 'SLACK' && notification.recipientDisplay
+      ? slackChannelNames?.[notification.recipientDisplay]
+      : undefined;
   const target =
     notification.user?.name ||
     notification.user?.email ||
+    (slackName ? `#${slackName.replace(/^#/, '')}` : null) ||
     notification.recipientDisplay ||
     'responder';
 
@@ -284,6 +299,8 @@ export type IncidentTimelineProps = {
   alertTotal?: number;
   /** When the page was rendered: the graph's right edge while the incident is open. */
   renderedAt?: Date;
+  /** Slack channel id → name for the service's linked channels, so pages name the channel. */
+  slackChannelNames?: Record<string, string>;
 };
 
 const EMPTY_NOTES: Note[] = [];
@@ -316,6 +333,7 @@ export default function IncidentTimeline({
   intelligenceEvents = EMPTY_INTELLIGENCE,
   alertTotal = 0,
   renderedAt,
+  slackChannelNames,
 }: IncidentTimelineProps) {
   const { userTimeZone } = useTimezone();
   const [activeFilter, setActiveFilter] = useState<TimelineFilter>('ALL');
@@ -681,7 +699,7 @@ export default function IncidentTimeline({
 
         eventsList.push({
           id: `notif-${notif.id}`,
-          message: formatNotificationMessage(notif),
+          message: formatNotificationMessage(notif, slackChannelNames),
           createdAt: timestamp ? new Date(timestamp) : new Date(),
           type: 'NOTIFICATION',
           sortPriority: 3,
@@ -709,6 +727,7 @@ export default function IncidentTimeline({
     incidentResolvedAt,
     intelligenceEvents,
     showIntelligence,
+    slackChannelNames,
   ]);
 
   // Hiding intelligence events while their filter is selected would leave an empty, confusing list.
@@ -728,10 +747,7 @@ export default function IncidentTimeline({
       timelineEvents.flatMap((row): GraphMarker[] => {
         const kind = graphMarkerKind(row);
         if (!kind) return [];
-        const label = formatScheduledAtTokens(row.message.split('\n')[0], userTimeZone).slice(
-          0,
-          140
-        );
+        const label = graphMarkerLabel(formatScheduledAtTokens(row.message, userTimeZone));
         return [{ id: row.id, at: new Date(row.createdAt), kind, label }];
       }),
     [timelineEvents, userTimeZone]

@@ -176,7 +176,9 @@ export function buildIncidentOrderBy(
 
 export const incidentListSelect = {
   automationTraces: { select: { incidentId: true }, take: 1 },
-  automationDecision: { select: { incidentId: true } },
+  // mode/escalationPolicyId: a LIVE pinned policy routes by its snapshot, so the list badge
+  // must not use the service policy's step count.
+  automationDecision: { select: { incidentId: true, mode: true, escalationPolicyId: true } },
   ...incidentSlaSelect,
   id: true,
   title: true,
@@ -197,6 +199,8 @@ export const incidentListSelect = {
     select: {
       id: true,
       name: true,
+      // Step count for the escalation badge ("Step 1 of 2" / "Awaiting acknowledgement").
+      policy: { select: { _count: { select: { steps: true } } } },
     },
   },
   team: {

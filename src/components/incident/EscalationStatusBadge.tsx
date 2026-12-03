@@ -49,7 +49,7 @@ function EscalationStatusBadge({
       ? null
       : stepCount && currentStep >= stepCount
         ? 'Awaiting acknowledgement'
-        : `Step ${currentStep + 1}`;
+        : `Step ${currentStep + 1}${stepCount ? ` of ${stepCount}` : ''}`;
   const titleParts = [
     status === 'ESCALATING' ? 'Escalating' : 'Escalation',
     stepText,
