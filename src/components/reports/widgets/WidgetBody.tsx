@@ -485,7 +485,7 @@ export default function WidgetBody(props: BodyProps) {
       return viz === 'table' ? (
         <TableView data={heatmapTable(data)} />
       ) : (
-        <Heatmap counts={data.counts} max={data.max} />
+        <Heatmap counts={data.counts} max={data.max} fill />
       );
   }
 }
