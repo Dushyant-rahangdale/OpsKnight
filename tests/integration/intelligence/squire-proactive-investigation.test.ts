@@ -299,7 +299,10 @@ describe('automatic investigations', () => {
     const note = await db.squireProactiveNote.findUniqueOrThrow({
       where: { incidentId_kind: { incidentId: high.id, kind: 'INVESTIGATION' } },
     });
-    expect((note.content as { answer: string }).answer).toContain('Release 42');
+    const content = note.content as { answer: string; readScope: string };
+    expect(content.answer).toContain('Release 42');
+    // Recorded as a workspace-wide run, so chat gets only a link, never the findings.
+    expect(content.readScope).toBe('WORKSPACE');
     expect(model.requests.length).toBeGreaterThan(0);
   });
 });

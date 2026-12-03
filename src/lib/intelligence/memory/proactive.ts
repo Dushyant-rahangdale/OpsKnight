@@ -803,9 +803,14 @@ async function publishInvestigation(
       0,
       200
     ),
-    markdown: channelSafeInvestigation(content.answer, incidentId),
+    // A workspace-wide run's findings stay on the incident page, where each viewer's access is checked.
+    markdown:
+      content.readScope === 'WORKSPACE'
+        ? 'Squire investigated this incident. Open it in OpsKnight to read the findings.'
+        : channelSafeInvestigation(content.answer, incidentId),
   });
-  if (digest && !digestIsEmpty(digest))
+  // The digest quotes hypothesis titles and next checks: never posted for a workspace-wide run.
+  if (digest && !digestIsEmpty(digest) && content.readScope !== 'WORKSPACE')
     await publishSquireUpdate({
       incidentId,
       kind: 'DIGEST',

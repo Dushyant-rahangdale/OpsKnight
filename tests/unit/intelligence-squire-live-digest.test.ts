@@ -172,6 +172,19 @@ describe('nextInvestigationContent', () => {
     expect(investigationContentSchema.safeParse(previous).success).toBe(true);
   });
 
+  it('keeps a note workspace-wide once any run read workspace-wide', () => {
+    const startedAt = new Date('2026-11-23T10:00:00Z');
+    const signals = { alerts: 1, notes: 0, events: 0, changes: 0 };
+    const workspace = { ...content(first, []), readScope: 'WORKSPACE' as const };
+    const team = { ...content(first, []), readScope: 'TEAM' as const };
+    expect(
+      nextInvestigationContent(workspace, team, { startedAt, signals }).content.readScope
+    ).toBe('WORKSPACE');
+    expect(nextInvestigationContent(team, team, { startedAt, signals }).content.readScope).toBe(
+      'TEAM'
+    );
+  });
+
   it('caps the attempt log and counts only the last day', () => {
     const now = new Date('2026-11-23T12:00:00Z');
     let base = investigationContentSchema.parse(content(first, []));

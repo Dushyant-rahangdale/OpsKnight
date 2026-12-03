@@ -74,7 +74,8 @@ rate limited, not allowed), so a missing source is never silent.
 A full investigation reads as the incident's owning team. When no team owns the incident, or the team
 cannot open it (a private incident), it reads workspace-wide instead, still read-only. Private and public
 only decide what the status page shows; they never stop an investigation. Each viewer sees the answer only
-when they can open every source it cites.
+when they can open every source it cites. A workspace-wide run posts only a link in Slack, Teams, webhooks
+and email, never its findings.
 
 When **Full investigation** fails, the brief is written instead and the reason is recorded with the run.
 

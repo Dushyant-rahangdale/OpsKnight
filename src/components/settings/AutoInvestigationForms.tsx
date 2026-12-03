@@ -111,7 +111,13 @@ export function AutoInvestigationQuickSetup({
   const [top, setTop] = useState(start.investigateTopPriority);
   const [chat, setChat] = useState(start.postToChat);
   const [cap, setCap] = useState(start.monthlyUsd === undefined ? '' : String(start.monthlyUsd));
-  const [picked, setPicked] = useState<string[] | null>(start.services ?? null);
+  // A picked service that no longer exists is dropped, so it neither counts toward the limit nor is saved
+  // (read-only viewers get no service list, and keep the count).
+  const [picked, setPicked] = useState<string[] | null>(
+    start.services && services.length
+      ? start.services.filter(serviceId => services.some(service => service.id === serviceId))
+      : (start.services ?? null)
+  );
   const [resets, setResets] = useState(0);
   const id = useId();
   const disabled = !canManage || saving;
@@ -319,7 +325,7 @@ function ServiceScope({
             <input key={serviceId} type="hidden" name="services" value={serviceId} />
           ))}
           {services.length === 0 ? (
-            <p className="text-muted-foreground">No services yet.</p>
+            <p className="text-muted-foreground">No services to show.</p>
           ) : (
             <>
               <label htmlFor={`${id}-search`} className="sr-only">
@@ -381,7 +387,7 @@ function ServiceScope({
           <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
             <span aria-live="polite">
               {picked.length} of {MAX_SERVICES} selected
-              {full ? ' (limit reached)' : ''}. Other services are not investigated.
+              {full ? ' (limit reached)' : ''}. This setting skips every other service.
             </span>
             {picked.length > 0 && (
               <button

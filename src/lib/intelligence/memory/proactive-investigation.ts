@@ -9,7 +9,7 @@ import { getGuidance } from '../ai/prompts';
 import { getAiSettings } from '../ai/settings';
 import { AI_SETTINGS_DEFAULTS } from '../ai/contract';
 import { listEligibleConnections } from '../connectors/service';
-import { SquireEvidenceRegistry } from '../squire/evidence';
+import { OVER_CAP_NOTICE, SquireEvidenceRegistry } from '../squire/evidence';
 import { readSourceStates, sourceKey } from '../squire/evidence-access';
 import { buildSystemPrompt } from '../squire/prompt';
 import { streamInvestigation } from '../squire/investigation/turn';
@@ -126,9 +126,11 @@ export async function investigateIncident(
   // The owning team first. Status-page visibility (a PRIVATE incident is team-shared only with its assignee and
   // watchers) and team-less incidents fall back to the read-only workspace reader, so they are investigated too.
   let actor = teamId ? teamReadActor(teamId) : unownedReadActor();
+  let workspace = !teamId;
   if (!(await readable(actor))) {
     if (!teamId) return null;
     actor = unownedReadActor();
+    workspace = true;
     if (!(await readable(actor))) return null;
   }
   // Shares the proactive notes' daily cap per service (one atomic counter).
@@ -166,6 +168,7 @@ export async function investigateIncident(
 
   let answer = '';
   let partial = false;
+  let uncited = false;
   let citations: InvestigationContent['citations'] = [];
   for await (const event of streamInvestigation({
     actor,
@@ -188,7 +191,8 @@ export async function investigateIncident(
     suggestions: [],
     verifiedHash: '',
     observability,
-    knowledge,
+    // Knowledge passages are not cited sources, so no viewer check covers them: none for a workspace-wide run.
+    knowledge: knowledge && !workspace,
     // A slow run concludes from what it read instead of being aborted by the job budget (and retried).
     ...(deadline !== undefined ? { deadlineAt: deadline } : {}),
     ...limits,
@@ -206,14 +210,19 @@ export async function investigateIncident(
         href: item.href,
       }));
     else if (event.type === 'memory') partial = Boolean(event.turn.notices?.length);
+    else if (event.type === 'notice' && event.text === OVER_CAP_NOTICE) uncited = true;
   }
   answer = answer.trim();
   if (!answer || partial) return null;
+  // Past the citation cap reads go uncited, so the per-viewer source check cannot cover them: a workspace-wide
+  // run may have read another team's data that way, and is not published.
+  if (workspace && uncited) return null;
   return {
     v: 1,
     answer: answer.slice(0, 20_000),
     partial: false,
     teamId: teamId ?? '',
+    readScope: workspace ? 'WORKSPACE' : 'TEAM',
     sources: evidence
       .sources()
       .slice(0, 64)

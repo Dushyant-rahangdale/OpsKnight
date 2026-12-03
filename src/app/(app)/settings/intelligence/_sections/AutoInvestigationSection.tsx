@@ -36,7 +36,7 @@ const TEMPLATES = POLICY_TEMPLATES.map(template => ({
 const usd = (micros: number | null) =>
   micros === null ? '—' : `$${(micros / 1_000_000).toFixed(micros < 10_000 ? 4 : 2)}`;
 
-async function load() {
+async function load(canManage: boolean) {
   try {
     const since = new Date(Date.now() - 86_400_000);
     const [
@@ -88,11 +88,14 @@ async function load() {
       }),
       countLegacyInvestigationSwitches(),
       // shortcut: first 500 by name (plus the picked ones, below); search a server list past that.
-      prisma.service.findMany({
-        orderBy: { name: 'asc' },
-        take: 500,
-        select: { id: true, name: true },
-      }),
+      // Only managers pick services; others never get the whole workspace's service names.
+      canManage
+        ? prisma.service.findMany({
+            orderBy: { name: 'asc' },
+            take: 500,
+            select: { id: true, name: true },
+          })
+        : Promise.resolve([]),
     ]);
     const teams = policies.filter(policy => policy.scopeKey.startsWith('TEAM:'));
     const services = policies.filter(policy => policy.scopeKey.startsWith('SERVICE:'));
@@ -108,7 +111,9 @@ async function load() {
     ]);
     const quick = readQuickSetup(workspace?.mode ?? null, workspace?.definition ?? null);
     const known = new Set(serviceOptions.map(service => service.id));
-    const missing = (quick?.services ?? []).filter(serviceId => !known.has(serviceId));
+    const missing = canManage
+      ? (quick?.services ?? []).filter(serviceId => !known.has(serviceId))
+      : [];
     const picked = missing.length
       ? await prisma.service.findMany({
           where: { id: { in: missing } },
@@ -140,7 +145,7 @@ async function load() {
 
 /** Squire auto-investigation on the Assistant page. The caller checked `intelligence.read`. */
 export default async function AutoInvestigationSection({ canManage }: { canManage: boolean }) {
-  const data = await load();
+  const data = await load(canManage);
   const secret = canManage ? autoInvestigationWebhookSecret() : null;
   return (
     <SettingsSection

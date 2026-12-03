@@ -109,9 +109,11 @@ incident opening; after that it is only updated (see **Live updates**). Every ru
 service's daily limit of AI-written proactive notes and the usual daily token budget.
 
 **Whose permissions.** No person asked, so the investigation reads as a read-only member of the incident's
-owning team (the incident's team, or its service's team): public incidents, services, metrics, schedules
-and connections that team can see, nothing else, and it can never change anything. Private incidents and
-incidents with no owning team are not investigated.
+owning team (the incident's team, or its service's team): incidents, services, metrics, schedules and
+connections that team can see, and it can never change anything. When no team owns the incident, or the
+team cannot open it (a private incident; private and public only decide what the status page shows), it
+reads workspace-wide instead, still read-only. Such a run posts only a link in Slack, Teams, webhooks and
+email, never its findings, and it is discarded if it read more sources than it could cite.
 
 The result appears on the incident page as **Squire investigated this**, with the same diagnosis, evidence
 levels and **Ruled out** section as a chat investigation. Each time someone opens the page, every source

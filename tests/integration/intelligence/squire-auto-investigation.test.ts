@@ -1076,8 +1076,9 @@ describe('squire auto-investigation', () => {
     const note = await db.squireProactiveNote.findUniqueOrThrow({
       where: { incidentId_kind: { incidentId: high.id, kind: 'INVESTIGATION' } },
     });
-    const content = note.content as { revision: number; answer: string };
+    const content = note.content as { revision: number; answer: string; readScope: string };
     expect(content.revision).toBe(2);
+    expect(content.readScope).toBe('WORKSPACE');
     // A real multi-step run over the incident's reads, not the brief.
     expect(content.answer).toContain('The payment timeouts follow release 42.');
     expect(content.answer).toMatch(/Investigated in \d+ steps? with [1-9]\d* reads/);

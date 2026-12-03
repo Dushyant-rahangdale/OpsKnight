@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { AppError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
+import prisma from '@/lib/prisma';
 import { assertCapability } from '@/lib/rbac';
 import { CAPABILITIES } from '@/lib/authorization';
 import { parse as parseYaml } from 'yaml';
@@ -139,6 +140,11 @@ export async function saveQuickAutoInvestigationAction(
         ok: false,
         message: `Pick at most ${AUTO_INVESTIGATION_LIMITS.maxListValues} services, or choose All services.`,
       };
+    if (
+      services.length &&
+      (await prisma.service.count({ where: { id: { in: services } } })) !== services.length
+    )
+      return { ok: false, message: 'A picked service no longer exists. Refresh and try again.' };
     const setup = quickSetupSchema.safeParse({
       enabled: form.get('enabled') === 'on',
       depth: text(form, 'depth'),

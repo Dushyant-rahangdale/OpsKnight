@@ -339,6 +339,10 @@ async function admit(input: {
   return { depth, downgrade };
 }
 
+/** A workspace-wide run's findings stay on the incident page (checked per viewer); chat gets the link only. */
+const chatSafeAnswer = (content: InvestigationContent | null | undefined) =>
+  content && content.readScope !== 'WORKSPACE' ? content.answer : null;
+
 export async function runAutoInvestigation(
   item: Pick<ClaimedWorkItem, 'subjectKey' | 'generation'>,
   budget: Budget,
@@ -777,7 +781,7 @@ export async function runAutoInvestigation(
     title: incident.title,
     depth: content ? ran : 'EVIDENCE',
     plan: action.delivery,
-    answer: content?.answer ?? null,
+    answer: chatSafeAnswer(content),
     pack,
     revision: content?.revision ?? 1,
   }).catch(error =>
@@ -1056,7 +1060,7 @@ async function reassess(input: {
       title: incident.title,
       depth: ranDepth,
       plan: action.delivery,
-      answer: written.answer,
+      answer: chatSafeAnswer(written),
       pack,
       revision: written.revision ?? 2,
     }).catch(() => undefined);
