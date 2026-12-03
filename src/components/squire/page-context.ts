@@ -15,8 +15,17 @@ export type SquirePageKind =
   | 'postmortem'
   | 'escalation_policy'
   | 'status_page'
-  | 'business_service';
-export type SquirePageContext = { kind: SquirePageKind; id: string };
+  | 'business_service'
+  // The Analytics hub: id is the page (overview, dashboards, business-impact, schedules).
+  | 'analytics'
+  // A saved dashboard (its id) or a ready-made one (`template:<id>`).
+  | 'dashboard';
+export type SquirePageContext = {
+  kind: SquirePageKind;
+  id: string;
+  /** Analytics pages only: the filter query on screen (period, team, service…), so "this" numbers match. */
+  filters?: string;
+};
 
 const INCIDENT = /^(?:\/m)?\/incidents\/([A-Za-z0-9_-]{1,64})(?:\/|$)/;
 const ENTITY =
@@ -56,9 +65,35 @@ export function incidentIdFromPath(pathname: string | null | undefined): string 
   return match && !RESERVED.has(match[1]) ? match[1] : undefined;
 }
 
+const TEMPLATE = /^\/reports\/dashboards\/templates\/([A-Za-z0-9_-]{1,64})(?:\/|$)/;
+const DASHBOARD = /^\/reports\/dashboards\/([A-Za-z0-9_-]{1,64})(?:\/|$)/;
+const ANALYTICS = /^\/reports(?:\/(dashboards|business-impact|schedules))?\/?$/;
+/** UI flags in an Analytics URL that are not filters. */
+const NOT_FILTERS = ['edit', 'present', 'rotate'];
+export const PAGE_FILTERS_MAX = 2_000;
+
+function analyticsContext(pathname: string): SquirePageContext | undefined {
+  const template = pathname.match(TEMPLATE);
+  if (template) return { kind: 'dashboard', id: `template:${template[1]}` };
+  const dashboard = pathname.match(DASHBOARD);
+  if (dashboard && dashboard[1] !== 'templates') return { kind: 'dashboard', id: dashboard[1] };
+  const page = pathname.match(ANALYTICS);
+  return page ? { kind: 'analytics', id: page[1] ?? 'overview' } : undefined;
+}
+
+/** The filter part of an Analytics URL's query string, without UI flags; undefined when empty or too long. */
+export function analyticsFiltersFromSearch(search: string | null | undefined): string | undefined {
+  const query = new URLSearchParams(search ?? '');
+  for (const key of NOT_FILTERS) query.delete(key);
+  const filters = query.toString();
+  return filters && filters.length <= PAGE_FILTERS_MAX ? filters : undefined;
+}
+
 export function pageContextFromPath(
   pathname: string | null | undefined
 ): SquirePageContext | undefined {
+  const analytics = pathname ? analyticsContext(pathname) : undefined;
+  if (analytics) return analytics;
   const statusPage = pathname?.match(STATUS_PAGE);
   if (statusPage) return { kind: 'status_page', id: statusPage[1] };
   const business = pathname?.match(BUSINESS_SERVICE);
@@ -92,5 +127,6 @@ export function describeSquireContext(
     ? 'incident'
     : pageContextFromPath(pathname)?.kind;
   if (!subject) return { subject: 'general', label: 'General conversation' };
+  if (subject === 'analytics') return { subject, label: 'Discussing the Analytics on screen' };
   return { subject, label: `Discussing this ${subject.replaceAll('_', ' ')}` };
 }

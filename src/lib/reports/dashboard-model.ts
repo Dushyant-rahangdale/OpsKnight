@@ -252,6 +252,8 @@ export type NumberData = {
     windowDays: number;
     teamId?: string;
   };
+  /** Incident count only: services far above their own weekly norm this week (statistical, no AI). */
+  unusual?: string;
 };
 
 export type SeriesData = {

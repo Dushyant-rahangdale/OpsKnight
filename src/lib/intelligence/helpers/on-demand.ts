@@ -3,7 +3,7 @@ import type { AuthorizationActor } from '@/lib/authorization-policy';
 import { registerAiGateway } from '../ai/gateway';
 import { outputTokensFor, type AiFeature } from '../ai/output-limits';
 import { resolveLanguageModel, type AiCapability } from '../ai/port';
-import { redactSecrets } from '../ai/redact';
+import { redactPersonalData, redactSecrets } from '../ai/redact';
 import { cachedGenerate } from '../ai/result-cache';
 import { getAiSettings } from '../ai/settings';
 import { getIntelligenceSettings } from '../settings/service';
@@ -35,6 +35,8 @@ export async function phraseOnDemand(
     instruction: string;
     facts: string;
     scope?: string;
+    /** Scheduled work passes 'background'; a person opening a feature is 'interactive'. */
+    callSite?: 'interactive' | 'background';
     /** PERSONAL when the facts carry text people wrote (postmortem titles, a typed message). */
     dataClass?: 'INTERNAL' | 'PERSONAL';
   }
@@ -51,12 +53,13 @@ export async function phraseOnDemand(
         context: {
           actorId: actor.id,
           capability: input.capability,
-          callSite: 'interactive',
+          callSite: input.callSite ?? 'interactive',
           dataClass,
         },
         messages: [
           { role: 'system', content: input.instruction, dataClass: 'INTERNAL' },
-          { role: 'user', content: input.facts, dataClass },
+          // Facts can quote incident titles: strip emails, phones and IPs before they leave.
+          { role: 'user', content: redactPersonalData(input.facts), dataClass },
         ],
         maxOutputTokens: outputTokensFor(input.feature),
       },

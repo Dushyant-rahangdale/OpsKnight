@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { celebrateSquire, parseSquireOpenDetail, subscribeSquireOpen } from './squire-bus';
 export { openSquire } from './squire-bus';
 import { usePathname } from 'next/navigation';
@@ -34,9 +35,11 @@ import {
   type Citation,
 } from './chat-types';
 import {
+  analyticsFiltersFromSearch,
   describeSquireContext,
   incidentIdFromPath,
   pageContextFromPath,
+  type SquirePageContext,
   type SquirePageKind,
 } from './page-context';
 import { createDeltaBatcher, type DeltaBatcher } from './delta-batcher';
@@ -47,7 +50,9 @@ import SquireAvailabilityNotice, {
   type SquireRateLimit,
 } from './SquireAvailabilityNotice';
 import { DOCK_PANEL_CLASS, DOCK_WRAPPER_CLASS } from './dock';
-import SquireBarCompanion from './SquireBarCompanion';
+// The status-bar mascot (about 85 KB of code and styles) is its own chunk, fetched once the browser is idle,
+// so it never competes with the page's first paint and hydration.
+const SquireBarCompanion = dynamic(() => import('./SquireBarCompanion'), { ssr: false });
 import { useSquireSurfaces } from './use-squire-surfaces';
 import SquirePinnedBriefing from './SquirePinnedBriefing';
 import { SquireEvidenceChip } from './SquireSurfaceControls';
@@ -125,6 +130,23 @@ const PAGE_SUGGESTIONS: Partial<Record<SquirePageKind, { title: string; items: s
     ],
   },
   schedule: { title: 'For this schedule', items: ['Who is on call?', 'Who is on call tomorrow?'] },
+  analytics: {
+    title: 'About these numbers',
+    items: [
+      'What changed this period?',
+      'Why did time to resolve change?',
+      'Which services drive most incidents?',
+      'Who is carrying the most on-call load?',
+    ],
+  },
+  dashboard: {
+    title: 'For this dashboard',
+    items: [
+      'Summarise this dashboard for leadership',
+      'What looks worse than last period?',
+      'Why did time to resolve change?',
+    ],
+  },
 };
 const NO_SHIFTS: StatusBarShift[] = [];
 /** setTimeout's ceiling; a later on-call note re-arms the timer when it fires. */
@@ -165,6 +187,12 @@ const subscribeOnline = (change: () => void) => {
 // "this service" or "this team" mean something to the assistant.
 const incidentIdFrom = incidentIdFromPath;
 const pageContextFrom = pageContextFromPath;
+/** Analytics pages also send the filters on screen, read when the message is sent so they are current. */
+const withPageFilters = (context: SquirePageContext): SquirePageContext => {
+  if (context.kind !== 'analytics' && context.kind !== 'dashboard') return context;
+  const filters = analyticsFiltersFromSearch(window.location.search);
+  return filters ? { ...context, filters } : context;
+};
 
 function readStoredConversation(): string | null {
   try {
@@ -285,6 +313,17 @@ export default function SquireLauncher({
     [incidentId, pathname]
   );
   const [open, setOpen] = useState(false);
+  // Mount the status-bar mascot when the browser is idle (or after a short wait where that is unsupported).
+  const [barReady, setBarReady] = useState(false);
+  useEffect(() => {
+    const ready = () => setBarReady(true);
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(ready, { timeout: 3_000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = setTimeout(ready, 800);
+    return () => clearTimeout(id);
+  }, []);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState('');
   const [mentions, setMentions] = useState<SquireMention[]>([]);
@@ -657,7 +696,7 @@ export default function SquireLauncher({
           message,
           history,
           ...(incidentId ? { incidentId } : {}),
-          ...(pageContext ? { pageContext } : {}),
+          ...(pageContext ? { pageContext: withPageFilters(pageContext) } : {}),
           ...(sentMentions.length
             ? { mentions: sentMentions.map(({ kind, id }) => ({ kind, id })) }
             : {}),
@@ -1312,7 +1351,12 @@ export default function SquireLauncher({
         urgent: incidentAttention,
       }
     : {
-        label: pageSubject === 'general' ? 'General' : `This ${pageSubject.replace('_', ' ')}`,
+        label:
+          pageSubject === 'general'
+            ? 'General'
+            : pageSubject === 'analytics'
+              ? 'Analytics'
+              : `This ${pageSubject.replace('_', ' ')}`,
         title: pageContextLabel.label,
         urgent: false,
       };
@@ -1369,7 +1413,7 @@ export default function SquireLauncher({
       data-side={side}
       data-presentation={fullscreen ? 'fullscreen' : dock.docked && open ? 'docked' : 'panel'}
     >
-      {launcher === 'FLOATING' && !fullscreen && (
+      {launcher === 'FLOATING' && !fullscreen && barReady && (
         <SquireBarCompanion
           name={name}
           open={open}

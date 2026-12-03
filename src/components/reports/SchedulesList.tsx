@@ -55,13 +55,49 @@ export default function SchedulesList({
             Schedules you set up and ones that send to you. Create one from a dashboard’s menu.
           </p>
         </div>
+        {/* Open when there is nothing yet: that is when people look for how to start. */}
+        <details
+          open={schedules.length === 0}
+          className="group rounded-lg border bg-card px-4 py-3 text-sm"
+        >
+          <summary className="cursor-pointer select-none font-medium">
+            How to schedule a dashboard
+          </summary>
+          <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-muted-foreground">
+            <li>
+              Open a dashboard you saved under{' '}
+              <Link href="/reports/dashboards" className="font-medium text-foreground underline">
+                Dashboards
+              </Link>
+              . A ready-made dashboard is copied first: open it and choose{' '}
+              <span className="font-medium text-foreground">⋯ → Copy and schedule</span>.
+            </li>
+            <li>
+              Open the <span className="font-medium text-foreground">⋯</span> menu and choose{' '}
+              <span className="font-medium text-foreground">Schedule delivery</span>, then{' '}
+              <span className="font-medium text-foreground">New schedule</span>.
+            </li>
+            <li>
+              Pick how often and when, the period it covers, the people to email (each sees only
+              their own numbers) and, if you like, a Slack or Teams channel or an AI summary.
+            </li>
+            <li>
+              Select <span className="font-medium text-foreground">Save schedule</span>. It appears
+              here with its next send time.
+            </li>
+          </ol>
+          <p className="mt-3 text-xs text-muted-foreground">
+            Scheduling needs permission to manage reports. People can leave a schedule that sends to
+            them from this page.
+          </p>
+        </details>
         {schedules.length === 0 ? (
           <EmptyState
             variant="dashed"
             size="sm"
             icon={<CalendarClock className="h-5 w-5" aria-hidden />}
             title="No scheduled dashboards"
-            description="Open a dashboard and choose Schedule delivery to email a summary or post it to Slack or Teams."
+            description="Follow the steps above to email a dashboard or post it to Slack or Teams on a schedule."
             action={
               <Button asChild variant="outline" size="sm">
                 <Link href="/reports/dashboards">Browse dashboards</Link>

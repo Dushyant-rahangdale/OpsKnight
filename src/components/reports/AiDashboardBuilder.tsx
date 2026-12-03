@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2, Sparkles, Wand2 } from 'lucide-react';
 import {
   createDashboardAction,
   draftDashboardAction,
+  draftFromLinkAction,
 } from '@/app/(app)/reports/dashboards/actions';
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
@@ -38,6 +39,28 @@ export default function AiDashboardBuilder({ aiAvailable }: { aiAvailable: boole
   const [draft, setDraft] = useState<Draft | null>(null);
   const [drafting, startDraft] = useTransition();
   const [creating, startCreate] = useTransition();
+
+  // A draft Squire prepared: /reports/dashboards?draft=1&title=…&metrics=a,b&range=7d. Shown, never saved.
+  useEffect(() => {
+    const search = new URLSearchParams(window.location.search);
+    if (search.get('draft') !== '1') return;
+    const metrics = (search.get('metrics') ?? '').split(',').filter(Boolean);
+    window.history.replaceState(window.history.state, '', window.location.pathname);
+    if (!metrics.length) return;
+    startDraft(async () => {
+      const result = await draftFromLinkAction({
+        title: search.get('title') ?? '',
+        metrics,
+        range: search.get('range'),
+        filters: search.get('filters') ?? undefined,
+      });
+      if (!result.ok) {
+        notify.error(result.error);
+        return;
+      }
+      setDraft(result.draft);
+    });
+  }, []);
 
   const submit = (value = text) =>
     startDraft(async () => {

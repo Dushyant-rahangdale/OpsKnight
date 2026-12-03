@@ -59,6 +59,35 @@ describe('Slack incident card', () => {
     expect(json).toContain('&lt;!channel&gt;');
   });
 
+  it('shows a stored alert payload as its human line, never the raw JSON', () => {
+    const payload = JSON.stringify(
+      {
+        alert: {
+          endsAt: '0001-01-01T00:00:00Z',
+          labels: { alertname: 'CheckoutHighErrors', service_name: 'checkout', severity: 'critical' },
+          status: 'firing',
+          annotations: {
+            summary: 'Checkout 5xx error ratio above 10%',
+            description: 'Server error ratio for checkout is above 10%.',
+          },
+          fingerprint: 'abc123',
+        },
+        status: 'firing',
+        version: '4',
+      },
+      null,
+      2
+    );
+    const card = buildIncidentCard(
+      { ...base, description: payload },
+      { appUrl: 'https://ops.example.com', interactive: true }
+    );
+    const json = JSON.stringify(card.attachments[0].blocks);
+    expect(json).toContain('Server error ratio for checkout is above 10%.');
+    expect(json).not.toContain('fingerprint');
+    expect(json).not.toContain('0001-01-01');
+  });
+
   it('mentions the assignee when the Slack user is known and degrades to the name', () => {
     const mention = JSON.stringify(
       blocksOf({ ...base, assigneeName: 'Ana', assigneeSlackId: 'U42' })

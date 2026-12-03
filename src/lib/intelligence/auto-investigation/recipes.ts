@@ -417,6 +417,10 @@ export interface RecipeVariables {
   env: string | null;
   matchers: string | null;
   entity: string | null;
+  /** The alert's own job/instance matchers: fill {{matchers}} when no binding set them (never promSelector). */
+  alertMatchers?: string | null;
+  /** Which label carries the service in Prometheus: OTel via the collector writes service_name, OTLP ingest job. */
+  serviceLabel?: 'service_name' | 'job';
 }
 
 /**
@@ -431,13 +435,21 @@ export function renderRecipe(
   const env = vars.env && SELECTOR_NAME.test(vars.env) ? vars.env : null;
   const trimmed = vars.matchers?.trim() ?? '';
   const matchers = trimmed && isLabelMatchers(trimmed) ? trimmed : null;
+  const fromAlert =
+    vars.alertMatchers && isLabelMatchers(vars.alertMatchers) ? vars.alertMatchers : null;
+  // OTLP ingest names the service in `job` (prefixed "namespace/" when service.namespace is set).
+  const serviceSelector = service
+    ? vars.serviceLabel === 'job'
+      ? `job=~"(.+/)?${service.replace(/[.*+?^$()|[\]]/g, '\\\\$&')}"`
+      : `service_name="${service}"`
+    : null;
   const entity = vars.entity && ENTITY_NAME.test(vars.entity) ? vars.entity : null;
   const derived: Record<string, string | null> = {
     service,
     env,
-    matchers,
+    matchers: matchers ?? fromAlert,
     entity,
-    promSelector: matchers ?? (service ? `service_name="${service}"` : null),
+    promSelector: matchers ?? serviceSelector,
     ddTags: service ? `service:${service}${env ? `,env:${env}` : ''}` : null,
     ddEnv: env ? ` env:${env}` : '',
     esEnv: env ? ` AND service.environment:"${env}"` : '',

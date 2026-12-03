@@ -117,6 +117,15 @@ describe('brief headline', () => {
     expect(line.endsWith('…')).toBe(true);
     expect(line).not.toMatch(/\b(?:or l|li)…$/);
   });
+  it('a stored brief still shows where its headline was cut', () => {
+    // Staging: the stored headline was sliced at 240 characters, so it ended mid-sentence with no ellipsis.
+    const headline = `Checkout 5xx error ratio is 14.2% in the last reading, above the 10% alert threshold, with p95 latency at 2.204 s, but cause not established; ${'the most likely lead is missing configmaps blocking pod volume mounts, '.repeat(2)}which needs verification`;
+    const stored = clipSummary({ headline, hypotheses: [], nextChecks: [], inconclusive: true });
+    const { answer } = renderSummary(stored, { ...pack, sections: [] });
+    const line = answer.split('\n\n').find(part => part.startsWith('Checkout'))!;
+    expect(line.length).toBeLessThanOrEqual(240);
+    expect(line.endsWith('…')).toBe(true);
+  });
 });
 
 describe('built-in reads for every connection kind', () => {
@@ -219,6 +228,8 @@ describe('chat brief card', () => {
       { label: 'github', status: 'empty' },
     ]);
     expect(JSON.stringify(card)).not.toMatch(/alice@example\.com|timeout calling/);
+    // Next checks reach chat as short steps, personal data masked.
+    expect(card.nextChecks).toEqual(['grep logs for [email]']);
   });
 
   it('renders as a Slack card and a Teams card with the incident buttons', () => {
@@ -237,6 +248,9 @@ describe('chat brief card', () => {
     expect(text).toContain('Open incident');
     expect(text).toContain(`${BASE}/incidents/inc_1?insights=why`);
     expect(text).not.toContain('fallback');
+    // github read nothing: the legend says what ➖ means, and only for icons shown.
+    expect(text).toContain('(➖ no data)');
+    expect(text).not.toContain('failed');
     expect(slack.blocks.some(block => block.type === 'header')).toBe(true);
     // A conclusion can be rated from Slack; the value is only the incident id.
     expect(text).toContain('squire_brief_helpful');
@@ -254,5 +268,6 @@ describe('chat brief card', () => {
     expect(teams).toContain('Release 42 broke payment calls');
     expect(teams).toContain('FactSet');
     expect(teams).not.toContain('fallback');
+    expect(teams).toContain('(➖ no data)');
   });
 });

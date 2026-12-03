@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  httpsUrl,
   mapArgoCdChange,
   mapLaunchDarklyChange,
   mapTerraformChange,
@@ -13,6 +14,33 @@ import {
 } from '@/lib/intelligence/triage/alert-quality';
 
 describe('native change-source mappers', () => {
+  it("Argo CD: the destination namespace, the app's own namespace and the source repository", () => {
+    const change = mapArgoCdChange({
+      app: {
+        metadata: { name: 'checkout', namespace: 'argocd' },
+        spec: {
+          project: 'shop',
+          destination: { server: 'https://kubernetes.default.svc', namespace: 'payments' },
+          sources: [{ repoURL: 'https://github.com/acme/checkout.git' }],
+        },
+        status: {
+          sync: { status: 'Synced', revisions: ['0123456789abcdef0123456789abcdef01234567'] },
+          operationState: { phase: 'Succeeded', finishedAt: '2026-11-07T10:00:00Z' },
+        },
+      },
+    });
+    expect(change).toMatchObject({
+      version: '0123456789abcdef0123456789abcdef01234567',
+      labels: {
+        namespace: 'payments',
+        appNamespace: 'argocd',
+        repositoryUrl: 'https://github.com/acme/checkout',
+      },
+    });
+    expect(httpsUrl('git@github.com:acme/x.git')).toBeUndefined();
+    expect(httpsUrl('https://user:pw@github.com/acme/x')).toBeUndefined();
+  });
+
   it('records finished Argo CD syncs as deploys and ignores in-flight ones', () => {
     const payload = {
       app: {

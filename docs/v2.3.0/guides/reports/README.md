@@ -51,6 +51,8 @@ each time it loads.
   read-only TV links and wallboard playlists.
 - [Dashboard metric catalog](./metric-catalog) — every metric a widget can show and who can see
   it.
+- [Use AI in Analytics](./use-ai) — ask Squire about the numbers on screen, summarise a
+  dashboard, AI summaries in scheduled reports, and the Unusual this week note.
 - [Troubleshoot reports](./troubleshooting) — missing dashboards, empty widgets, denied access
   and failed saves.
 

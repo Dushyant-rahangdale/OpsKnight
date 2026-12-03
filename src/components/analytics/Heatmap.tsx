@@ -9,7 +9,19 @@ const SEQ = [
   '--chart-seq-5',
 ];
 
-export default function Heatmap({ counts, max }: { counts: number[][]; max: number }) {
+export default function Heatmap({
+  counts,
+  max,
+  fill = false,
+}: {
+  counts: number[][];
+  max: number;
+  /**
+   * Fit the height it is given (a dashboard widget card): rows share that height and cells stop being square.
+   * Without it, cells are square and the grid grows with its width (a page that scrolls).
+   */
+  fill?: boolean;
+}) {
   const step = (value: number) =>
     value === 0
       ? SEQ[0]
@@ -20,25 +32,32 @@ export default function Heatmap({ counts, max }: { counts: number[][]; max: numb
     .sort((a, b) => b.count - a.count)
     .slice(0, 3);
   return (
-    <div>
+    <div className={fill ? 'flex h-full min-h-0 flex-col' : undefined}>
       <div
         role="img"
         aria-label={`Incident heatmap by weekday and hour. Busiest: ${busiest
           .map(cell => `${DAYS[cell.day]} ${String(cell.hour).padStart(2, '0')}:00 (${cell.count})`)
           .join(', ')}`}
-        className="grid gap-0.5"
-        style={{ gridTemplateColumns: '2rem repeat(24, minmax(0, 1fr))' }}
+        className={fill ? 'grid min-h-0 flex-1 gap-0.5' : 'grid gap-0.5'}
+        style={{
+          gridTemplateColumns: '2rem repeat(24, minmax(0, 1fr))',
+          // Seven day rows share the height, then one row of hour labels.
+          ...(fill ? { gridTemplateRows: 'repeat(7, minmax(0, 1fr)) auto' } : {}),
+        }}
       >
         {counts.map((hours, day) => (
           <div key={DAYS.at(day)} className="contents">
-            <span className="pr-1 text-2xs leading-4 text-muted-foreground" aria-hidden>
+            <span
+              className="flex items-center pr-1 text-2xs leading-none text-muted-foreground"
+              aria-hidden
+            >
               {DAYS.at(day)}
             </span>
             {hours.map((count, hour) => (
               <span
                 key={hour}
                 title={`${DAYS.at(day)} ${String(hour).padStart(2, '0')}:00 — ${count} incident${count === 1 ? '' : 's'}`}
-                className="aspect-square min-h-2 rounded-sm"
+                className={fill ? 'min-h-1 rounded-sm' : 'aspect-square min-h-2 rounded-sm'}
                 style={{ background: `var(${step(count)})` }}
               />
             ))}
@@ -51,7 +70,9 @@ export default function Heatmap({ counts, max }: { counts: number[][]; max: numb
           </span>
         ))}
       </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+      <div
+        className={`${fill ? 'mt-2' : 'mt-3'} flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground`}
+      >
         <p>
           Busiest:{' '}
           {busiest.map((cell, index) => (

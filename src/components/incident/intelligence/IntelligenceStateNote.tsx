@@ -9,23 +9,28 @@ import {
 
 /**
  * The incident page's intelligence card is never blank. Off or only watching: one plain sentence and, for
- * administrators, the next step. On without a written briefing: the on-request summary, generated only when
- * someone asks (so there is no surprise cost) and never saved.
+ * administrators, the next step. On, with AI set up but no written briefing: the on-request summary, generated
+ * only when someone asks (so there is no surprise cost) and never saved. On without AI: nothing.
  */
 export default function IntelligenceStateNote({
   incidentId,
   mode,
   canManage,
   canPostNote,
+  aiEnabled,
 }: {
   incidentId: string;
   mode: IncidentIntelligenceMode;
   canManage: boolean;
   canPostNote: boolean;
+  /** An AI provider is set up for summaries. Without one (Basic mode) there is nothing to ask for. */
+  aiEnabled: boolean;
 }) {
   const note = incidentStateNote(mode, canManage);
   if (note.kind === 'summary')
-    return <IncidentAiSummary incidentId={incidentId} canPostNote={canPostNote} />;
+    return aiEnabled ? (
+      <IncidentAiSummary incidentId={incidentId} canPostNote={canPostNote} />
+    ) : null;
   return (
     <div
       role="note"

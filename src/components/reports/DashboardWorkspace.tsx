@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import {
   createDashboardAction,
+  dashboardSummaryAction,
   deleteDashboardAction,
   dismissMigrationNoticeAction,
   duplicateDashboardAction,
@@ -29,6 +30,7 @@ import {
   saveDashboardAction,
   setDefaultDashboardAction,
 } from '@/app/(app)/reports/dashboards/actions';
+import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
 import AnalyticsFilters from '@/components/analytics/AnalyticsFilters';
 import { EmptyState, PageHeader } from '@/components/patterns';
 import { pageHeaderActionClass, pageHeaderBadgeClass } from '@/components/patterns/PageHeader';
@@ -121,6 +123,7 @@ export default function DashboardWorkspace({
   share,
   schedules,
   canSchedule,
+  aiSummary = false,
 }: {
   dashboard: WorkspaceDashboard;
   /** Effective filters for this view (URL, else the saved ones). */
@@ -141,6 +144,8 @@ export default function DashboardWorkspace({
   share: ShareState;
   schedules: ScheduleSummary[];
   canSchedule: boolean;
+  /** The AI helpers are on: offer "Summarise this dashboard". */
+  aiSummary?: boolean;
 }) {
   const router = useRouter();
   const isTemplate = dashboard.id === null;
@@ -370,7 +375,8 @@ export default function DashboardWorkspace({
       router.replace(urlWithoutEdit(), { scroll: false });
     });
 
-  const adoptTemplate = () =>
+  // A ready-made dashboard belongs to nobody, so it is copied first; `then` says what opens next.
+  const adoptTemplate = (then: 'edit' | 'schedule' = 'edit') =>
     startBusy(async () => {
       const result = await createDashboardAction({
         name: dashboard.name,
@@ -389,7 +395,9 @@ export default function DashboardWorkspace({
         notify.error(result.error);
         return;
       }
-      router.push(`/reports/dashboards/${result.id}?edit=1`);
+      router.push(
+        `/reports/dashboards/${result.id}?${then === 'schedule' ? 'schedule=1' : 'edit=1'}`
+      );
     });
 
   const duplicate = () =>
@@ -454,6 +462,39 @@ export default function DashboardWorkspace({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reads browser-only state after mount (hydration-safe)
     if (new URLSearchParams(window.location.search).get('present') === '1') setPresenting(true);
+  }, []);
+
+  // Links prepared by Squire: ?add=<metric ids> adds those widgets in edit mode (unsaved until Save),
+  // ?schedule=1 opens the schedule dialog. Nothing is saved without the person.
+  useEffect(() => {
+    const search = new URLSearchParams(window.location.search);
+    const add = search.get('add');
+    const schedule = search.get('schedule') === '1';
+    if (!add && !schedule) return;
+    if (schedule && dashboard.id) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reads browser-only state after mount (hydration-safe)
+      setScheduleOpen(true);
+    }
+    if (add && editing) {
+      let next = widgets;
+      for (const metricKey of new Set(add.split(',').slice(0, 16))) {
+        const entry = getCatalogEntry(metricKey);
+        if (!entry || entry.shape === 'note') continue;
+        const position = firstFreeSpot(next, entry.size.w, entry.size.h);
+        next = [...next, { id: newId(), metricKey: entry.id, title: null, position, config: {} }];
+      }
+      if (next !== widgets) change(next);
+    }
+    search.delete('add');
+    search.delete('schedule');
+    const rest = search.toString();
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${window.location.pathname}${rest ? `?${rest}` : ''}`
+    );
+    // Once, on arrival: the link describes what to do when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -595,6 +636,12 @@ export default function DashboardWorkspace({
                     <CalendarClock className="mr-2 h-4 w-4" aria-hidden /> Schedule delivery
                   </DropdownMenuItem>
                 )}
+                {isTemplate && canManage && (
+                  // Ready-made dashboards cannot be scheduled themselves: copy, then open the schedule dialog.
+                  <DropdownMenuItem onSelect={() => adoptTemplate('schedule')}>
+                    <CalendarClock className="mr-2 h-4 w-4" aria-hidden /> Copy and schedule
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
                   Auto-refresh
@@ -640,7 +687,7 @@ export default function DashboardWorkspace({
       primaryAction={
         editing ? null : isTemplate ? (
           canManage ? (
-            <Button onClick={adoptTemplate} disabled={busy}>
+            <Button onClick={() => adoptTemplate()} disabled={busy}>
               {busy ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
               ) : (
@@ -805,6 +852,20 @@ export default function DashboardWorkspace({
         businessServices={filterOptions.businessServices}
         keepRange
       />
+
+      {aiSummary && !editing && widgets.length > 0 && (
+        // Keyed by the view, so a new period or filter asks again instead of showing the old summary.
+        <OnDemandExplain
+          key={filters}
+          label="Summarise this dashboard"
+          load={() =>
+            dashboardSummaryAction(
+              dashboard.id ?? `template:${dashboard.templateId ?? ''}`,
+              filters
+            )
+          }
+        />
+      )}
 
       {widgets.length === 0 ? (
         <EmptyState

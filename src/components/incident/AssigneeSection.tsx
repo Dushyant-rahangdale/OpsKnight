@@ -84,9 +84,17 @@ export default function AssigneeSection({
           teamId: teamId ?? null,
         });
         if (!result.ok) {
+          // Someone else changed the owner: the refresh shows who owns it now.
+          if (result.code === 'INCIDENT_STATE_CONFLICT') {
+            showToast(
+              'Someone else changed the owner of this incident. The page now shows the current owner.',
+              'error'
+            );
+            setOpen(false);
+            router.refresh();
+            return;
+          }
           showToast(result.error, 'error');
-          // Someone else changed the owner: show who owns it now.
-          if (result.code === 'INCIDENT_STATE_CONFLICT') router.refresh();
           return;
         }
         showToast(

@@ -365,10 +365,6 @@
 .opsknight-squire .oksq-pop-flash {
   opacity: 0.78;
 }
-.opsknight-squire .oksq-confetti-piece {
-  transform: translate(calc(var(--bx, 0px) * 0.72), calc(var(--by, 0px) * 0.72))
-    rotate(var(--br, 0deg));
-}
 .opsknight-squire[data-state='listening'] .oksq-head {
   transform: rotate(-7deg);
 }

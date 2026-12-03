@@ -214,7 +214,8 @@ export async function explainMetricChangeFor(
             ],
             maxOutputTokens: outputTokensFor('analytics.metric-change'),
           },
-          { prompt: METRIC_CHANGE_PROMPT }
+          // Per viewer: the contributor line names services this viewer may read.
+          { prompt: METRIC_CHANGE_PROMPT, scope: `user:${actor.id}` }
         );
         phrasing = redactSecrets(result.text.trim()).slice(0, 400) || null;
       }

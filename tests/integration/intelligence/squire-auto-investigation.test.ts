@@ -24,6 +24,7 @@ import { resetEvidenceCache } from '@/lib/intelligence/auto-investigation/eviden
 import { simulatePolicy } from '@/lib/intelligence/auto-investigation/simulate';
 import { saveBinding } from '@/lib/intelligence/auto-investigation/bindings';
 import type { ConnectorAdapter } from '@/lib/intelligence/connectors/adapters';
+import { ConnectorError } from '@/lib/intelligence/connectors/http';
 import { summarizeSeries } from '@/lib/intelligence/connectors/normalize';
 import { decrypt } from '@/lib/encryption';
 import { startFakeModel, type FakeServer } from '../../helpers/fake-model-server';
@@ -496,6 +497,157 @@ describe('squire auto-investigation', () => {
     expect(JSON.stringify(pack)).not.toContain('Another team deploy');
   });
 
+  it('a CI alert reads its own commit and CI only, and says when the token may not read the run', async () => {
+    const { audit, service } = await setup();
+    const incident = await createTestIncident('Workflow failed: Tests', service.id, {
+      teamId: (await db.service.findUniqueOrThrow({ where: { id: service.id } })).teamId,
+      urgency: 'HIGH',
+      createdAt: past(5 * MIN),
+    });
+    await db.alert.create({
+      data: {
+        serviceId: service.id,
+        incidentId: incident.id,
+        severity: 'critical',
+        payload: {
+          summary: 'Workflow failed: Tests',
+          custom_details: {
+            repository: {
+              full_name: 'acme/checkout',
+              html_url: 'https://github.com/acme/checkout',
+            },
+            workflow_run: {
+              id: 7,
+              name: 'Tests',
+              conclusion: 'failure',
+              head_sha: '847891daa5cb1111111111111111111111111111',
+            },
+          },
+        },
+      },
+    });
+    await db.observabilityConnection.create({
+      data: {
+        name: 'Actions',
+        kind: 'GITHUB_ACTIONS',
+        baseUrl: 'https://api.github.com',
+        org: 'acme',
+        enabled: true,
+      },
+    });
+    await db.observabilityConnection.create({
+      data: {
+        name: 'GitHub',
+        kind: 'GITHUB',
+        baseUrl: 'https://api.github.com',
+        org: 'acme',
+        enabled: true,
+      },
+    });
+    const diffs: string[] = [];
+    const fakeGitHub: ConnectorAdapter = {
+      async test() {},
+      async diff(_context, ref) {
+        diffs.push(ref.url);
+        return {
+          kind: 'diff',
+          provider: 'github',
+          ref: ref.id.slice(0, 12),
+          title: 'Retry payments',
+          url: ref.url,
+          filesChanged: 1,
+          additions: 3,
+          deletions: 1,
+          files: [
+            { path: 'src/payments/client.ts', status: 'modified', additions: 3, deletions: 1 },
+          ],
+          patch: '',
+          truncated: false,
+        };
+      },
+    };
+    const fakeActions: ConnectorAdapter = {
+      async test() {},
+      async pipelines() {
+        // Staging: a fine-grained token without "Actions: read" showed only "Read failed (HTTP_ERROR)".
+        throw new ConnectorError('HTTP_ERROR', 'The connection answered with status 403', 403);
+      },
+    };
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'EVIDENCE' })]);
+    await runAutoInvestigationWith(incident.id, {
+      ...deps,
+      adapters: { DATADOG: fakeDatadog, GITHUB: fakeGitHub, GITHUB_ACTIONS: fakeActions },
+    });
+    // The commit the alert names is read, and the service's telemetry (Datadog here) is not: it is a CI failure.
+    expect(diffs).toEqual([
+      'https://github.com/acme/checkout/commit/847891daa5cb1111111111111111111111111111',
+    ]);
+    expect(reads).toEqual([]);
+    const pack = (
+      await db.squireProactiveNote.findUniqueOrThrow({
+        where: { incidentId_kind: { incidentId: incident.id, kind: 'EVIDENCE' } },
+      })
+    ).content as { sections: Array<{ recipeId: string; status: string; reason?: string }> };
+    expect(pack.sections.find(section => section.recipeId === 'ci-runs')).toMatchObject({
+      status: 'error',
+      reason: 'HTTP_403',
+    });
+  });
+
+  it('a diff the token may not read shows the backend status, not a status-less error', async () => {
+    const { audit, service } = await setup();
+    const incident = await createTestIncident('Workflow failed: Tests', service.id, {
+      teamId: (await db.service.findUniqueOrThrow({ where: { id: service.id } })).teamId,
+      urgency: 'HIGH',
+      createdAt: past(5 * MIN),
+    });
+    await db.alert.create({
+      data: {
+        serviceId: service.id,
+        incidentId: incident.id,
+        severity: 'critical',
+        payload: {
+          summary: 'Workflow failed: Tests',
+          custom_details: {
+            repository: {
+              full_name: 'acme/checkout',
+              html_url: 'https://github.com/acme/checkout',
+            },
+            workflow_run: { id: 7, name: 'Tests', conclusion: 'failure', head_sha: 'a'.repeat(40) },
+          },
+        },
+      },
+    });
+    await db.observabilityConnection.create({
+      data: {
+        name: 'GitHub',
+        kind: 'GITHUB',
+        baseUrl: 'https://api.github.com',
+        org: 'acme',
+        enabled: true,
+      },
+    });
+    const fakeGitHub: ConnectorAdapter = {
+      async test() {},
+      async diff() {
+        throw new ConnectorError('HTTP_ERROR', 'The connection answered with status 401', 401);
+      },
+    };
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'EVIDENCE' })]);
+    await runAutoInvestigationWith(incident.id, { ...deps, adapters: { GITHUB: fakeGitHub } });
+    const pack = (
+      await db.squireProactiveNote.findUniqueOrThrow({
+        where: { incidentId_kind: { incidentId: incident.id, kind: 'EVIDENCE' } },
+      })
+    ).content as {
+      sections: Array<{ connection: { name: string } | null; status: string; reason?: string }>;
+    };
+    expect(pack.sections.find(section => section.connection?.name === 'GitHub')).toMatchObject({
+      status: 'error',
+      reason: 'HTTP_401',
+    });
+  });
+
   it('queues a signed webhook through the notification control plane, never chat text from logs', async () => {
     const { audit, high } = await setup();
     await policy(audit, 'ON', [
@@ -882,6 +1034,46 @@ describe('squire auto-investigation', () => {
     expect(await run(high.id, 3)).toBe('skipped');
     expect(model.requests).toHaveLength(1);
     expect(await db.autoInvestigationDecision.count({ where: { incidentId: high.id } })).toBe(1);
+  });
+
+  it('re-assesses an incident that lost its owning team with the brief, never an empty attempt', async () => {
+    const { audit, high } = await setup({ ai: true });
+    await policy(audit, 'ON', [
+      rule(
+        'all',
+        {},
+        {
+          depth: 'INVESTIGATE',
+          delivery: { targets: [] },
+          reassess: { mode: 'INTERVAL', debounceMinutes: 10 },
+        }
+      ),
+    ]);
+    scriptInvestigation();
+    expect(await run(high.id)).toBe('ran');
+    // Staging: a CI incident with a full investigation (reused) and no team of its own re-ran it every 10 minutes for nothing.
+    await db.incident.update({ where: { id: high.id }, data: { teamId: null } });
+    await db.squireProactiveNote.update({
+      where: { incidentId_kind: { incidentId: high.id, kind: 'INVESTIGATION' } },
+      data: { updatedAt: new Date(Date.now() - 60 * MIN) },
+    });
+    scriptSummary();
+    expect(await run(high.id, 2)).toBe('ran');
+    const decisions = await db.autoInvestigationDecision.findMany({
+      where: { incidentId: high.id },
+      orderBy: { createdAt: 'asc' },
+      select: { trigger: true, outcome: true, ranDepth: true },
+    });
+    expect(decisions.map(d => [d.trigger, d.outcome, d.ranDepth])).toEqual([
+      ['CREATED', 'DONE', 'INVESTIGATE'],
+      ['NEW_SIGNAL', 'DONE:INVESTIGATION_UNAVAILABLE', 'SUMMARY'],
+    ]);
+    const note = await db.squireProactiveNote.findUniqueOrThrow({
+      where: { incidentId_kind: { incidentId: high.id, kind: 'INVESTIGATION' } },
+    });
+    const content = note.content as { revision: number; answer: string };
+    expect(content.revision).toBe(2);
+    expect(content.answer).toContain('Release 42 broke payments calls');
   });
 
   it('simulates a candidate policy over recent incidents with an estimate', async () => {

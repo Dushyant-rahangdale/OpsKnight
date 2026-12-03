@@ -147,6 +147,29 @@ describe('Azure DevOps adapter', () => {
     expect((summary.runs as unknown[])[0]).toMatchObject({ id: 12, commit: 'abcdef123456' });
   });
 
+  it('asks for only the log tail, and keeps the runs when the log cannot be read', async () => {
+    let logStatus = 200;
+    const { fetch, calls } = fakeFetch(({ url }) => {
+      if (url.pathname.endsWith('/timeline'))
+        return json({
+          records: [{ type: 'Task', name: 'test', result: 'failed', log: { id: 7 } }],
+        });
+      if (url.pathname.endsWith('/logs')) return json({ value: [{ id: 7, lineCount: 5000 }] });
+      if (url.pathname.endsWith('/logs/7')) return json({ value: ['boom'] }, logStatus);
+      return json({ value: [{ id: 12, status: 'completed', result: 'failed' }] });
+    });
+    const read = () =>
+      azure.azurePipelines!(context('AZURE_DEVOPS', fetch), { project: 'Shop', pipelineId: 4 });
+    const summary = await read();
+    const log = calls.find(call => call.url.pathname.endsWith('/logs/7'))!;
+    expect(log.url.searchParams.get('startLine')).toBe('4961');
+    expect(summary.failure).toMatchObject({ logTail: ['boom'], logTruncated: true });
+    logStatus = 500;
+    const failedLog = await read();
+    expect(failedLog.runs).toHaveLength(1);
+    expect(failedLog.failure).toMatchObject({ logTail: [], logTruncated: true });
+  });
+
   it('lists recent commits and pull requests for a branch', async () => {
     const { fetch, calls } = fakeFetch(({ url }) =>
       url.pathname.endsWith('/commits')
@@ -241,6 +264,37 @@ describe('Argo CD adapter', () => {
       resources: { total: 3, byHealth: { Degraded: 1, Healthy: 1, Unknown: 1 } },
     });
     expect((summary.resources as { unhealthy: unknown[] }).unhealthy).toHaveLength(2);
+  });
+
+  it('Argo CD 3.x: reads health from the resource tree, and the first revision of a multi-source app', async () => {
+    const { fetch, calls } = fakeFetch(({ url }) =>
+      url.pathname.endsWith('/resource-tree')
+        ? json({
+            nodes: [
+              {
+                kind: 'Deployment',
+                namespace: 'shop',
+                name: 'api',
+                health: { status: 'Degraded' },
+              },
+            ],
+          })
+        : json({
+            status: {
+              resourceHealthSource: 'appTree',
+              sync: { status: 'Synced', revisions: ['abc123', 'def456'] },
+              history: [{ id: 1, revisions: ['abc123', 'def456'] }],
+              resources: [{ kind: 'Deployment', namespace: 'shop', name: 'api', status: 'Synced' }],
+            },
+          })
+    );
+    const summary = await argo.deployments!(context('ARGOCD', fetch), { app: 'checkout' });
+    expect(calls[1].url.pathname).toBe('/api/v1/applications/checkout/resource-tree');
+    expect(summary).toMatchObject({
+      sync: { revision: 'abc123' },
+      history: [{ revision: 'abc123' }],
+      resources: { byHealth: { Degraded: 1 } },
+    });
   });
 
   it('lists applications with only the needed fields', async () => {
@@ -491,6 +545,21 @@ describe('base14 Scout adapter', () => {
     expect(calls.at(-1)!.url.pathname).toBe('/acme/api/v1/services/a%20b/dependencies');
     expect(deps).toMatchObject({ total: 80, truncated: true });
     expect(deps.dependencies as unknown[]).toHaveLength(50);
+  });
+
+  it('reads a service Scout has no spans for as no dependencies, not a failure', async () => {
+    const now = Date.now();
+    const window = { start: new Date(now - 60_000), end: new Date(now) };
+    const { fetch } = scoutFetch(() => json({ error: 'service not found' }, 404));
+    const deps = await scout.apm!(context('BASE14_SCOUT', fetch), {
+      view: 'dependencies',
+      service: 'checkout',
+      window,
+    });
+    expect(deps).toMatchObject({ total: 0, truncated: false });
+    await expect(
+      scout.apm!(context('BASE14_SCOUT', fetch), { view: 'topology', window })
+    ).rejects.toThrow(ConnectorError);
   });
 });
 

@@ -153,6 +153,15 @@ describe('IncidentInsights', () => {
     expect(screen.queryByRole('region')).toBeNull();
   });
 
+  it('says where suggestions come from only when there are suggestions, not for the summary alone', async () => {
+    loader.insights.mockResolvedValue(
+      quietInsights({ mode: 'SUGGEST', ai: { summaryEnabled: true } })
+    );
+    await renderInsights();
+    expect(screen.getByRole('region', { name: 'AI summary' })).toBeInTheDocument();
+    expect(screen.queryByText(/Suggestions come from past incidents/)).toBeNull();
+  });
+
   it('renders every section once, in order, each item with a stable anchor', async () => {
     loader.insights.mockResolvedValue(busyInsights());
     const { container } = await renderInsights();

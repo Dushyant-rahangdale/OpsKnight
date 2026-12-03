@@ -12,6 +12,7 @@ import {
 } from '@/lib/intelligence/ai/redact';
 import { cachedGenerateStructured } from '@/lib/intelligence/ai/result-cache';
 import { getAiSettings } from '@/lib/intelligence/ai/settings';
+import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
 import { readableOptions } from '@/lib/intelligence/helpers/analytics-query-loader';
 import {
   analyticsHref,
@@ -98,7 +99,8 @@ function closestTemplate(text: string) {
 
 async function askModel(actor: AuthorizationActor, text: string, catalog: CatalogEntry[]) {
   try {
-    if (!(await getAiSettings()).enabled) return null;
+    // Same switches as the other Analytics helpers; without them the closest template is used.
+    if (!(await getAiSettings()).enabled || !(await opsHelpersOn())) return null;
     registerAiGateway();
     const port = await resolveLanguageModel('CLASSIFY', 'INTERNAL');
     if (!port) return null;
@@ -161,6 +163,38 @@ export function sanitizeDraft(
     range:
       raw.range && (ANALYTICS_RANGES as readonly string[]).includes(raw.range) ? raw.range : null,
     picks,
+  };
+}
+
+/**
+ * A draft from metric ids already chosen (Squire prepares these): the same catalog and access checks and
+ * layout as a described draft, with no model call. Shown as a draft; nothing is saved until Create.
+ */
+export function draftFromMetrics(
+  actor: AuthorizationActor,
+  input: { title: string; metrics: string[]; range?: string | null; filters?: string }
+): DashboardDraft | null {
+  const byId = new Map(
+    CATALOG.filter(entry => canSeeAccess(actor, entry.access)).map(entry => [entry.id, entry])
+  );
+  const draft = sanitizeDraft(
+    {
+      title: input.title,
+      range: input.range ?? null,
+      widgets: input.metrics.map(metric => ({ metric, viz: null })),
+    },
+    byId
+  );
+  if (!draft.picks.length) return null;
+  const query = toAnalyticsSearchParams(
+    parseAnalyticsParams(new URLSearchParams(input.filters ?? ''))
+  );
+  if (draft.range) query.set('range', draft.range);
+  return {
+    name: draft.title || 'New dashboard',
+    filters: query.toString(),
+    widgets: layout(draft.picks),
+    source: 'ai',
   };
 }
 

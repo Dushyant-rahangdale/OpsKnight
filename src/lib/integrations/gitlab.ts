@@ -23,7 +23,14 @@ export function transformGitLabToEvent(data: GitLabPayload): {
     const status = rawStatus.toLowerCase();
     // Pipeline hooks carry the ref in object_attributes; job hooks at the top level.
     const ref = firstString(data.ref, data.object_attributes?.ref, 'main');
-    const pipelineId = data.object_attributes?.id || data.build_id;
+    // Job hooks: build_id is the job, pipeline_id the pipeline. Pipeline hooks: object_attributes.id.
+    const pipelineId = data.pipeline_id ?? data.object_attributes?.id ?? data.build_id;
+    const commitSha = firstString(
+      data.sha,
+      data.object_attributes?.sha as string | undefined,
+      data.commit?.sha,
+      typeof data.commit?.id === 'string' ? data.commit.id : undefined
+    );
 
     // Only a failure pages and only a success recovers. Every other status
     // (running, manual, canceled, skipped, scheduled, ...) is informational.
@@ -53,7 +60,8 @@ export function transformGitLabToEvent(data: GitLabPayload): {
           ref,
           status: rawStatus,
           pipelineId,
-          sha: data.sha || data.commit?.id,
+          sha: commitSha,
+          ...(kind === 'pipeline' ? {} : { jobId: data.build_id }),
           commitMessage: data.commit?.message || data.commit?.title,
           author: data.commit?.author?.name || data.user?.name,
           buildName: data.build_name,

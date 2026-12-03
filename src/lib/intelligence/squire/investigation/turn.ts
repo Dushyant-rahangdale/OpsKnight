@@ -20,6 +20,7 @@ import { traceReadTool } from '../tracing';
 import {
   INVESTIGATION_LIMITS,
   InvestigationStartError,
+  observationCharsFor,
   runInvestigation,
   standardFirstReads,
 } from './engine';
@@ -29,7 +30,7 @@ const CHUNK = 48;
  * Bytes of one read kept as evidence: what the planner sees of it (observationChars) less the untrusted-data
  * preamble and the evidence handles, so no handle is minted for rows the models never received.
  */
-const INVESTIGATION_RESULT_BYTES = INVESTIGATION_LIMITS.observationChars - 700;
+const resultBytes = (tool: string) => observationCharsFor(tool) - 700;
 
 /** The per-question token ceiling: the fixed cap, or a tenth of the daily budget when that is smaller. */
 const NOT_FOR_DIAGNOSIS: ReadonlySet<string> = new Set(['search_product_docs', 'get_catch_up']);
@@ -103,7 +104,7 @@ export async function* streamInvestigation(input: {
     observe: (name, toolInput, result) => {
       // eslint-disable-next-line security/detect-object-injection -- lookup in a fixed table; unknown names fall back
       ranClasses.push(SQUIRE_TOOL_DATA_CLASS[name] ?? 'INTERNAL');
-      return input.evidence.observe(name, toolInput, result, INVESTIGATION_RESULT_BYTES);
+      return input.evidence.observe(name, toolInput, result, resultBytes(name));
     },
   })
     .filter(

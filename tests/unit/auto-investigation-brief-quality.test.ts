@@ -9,6 +9,7 @@ import {
 } from '@/lib/intelligence/auto-investigation/alert-context';
 import {
   alertQueryRecipe,
+  deepLink,
   evidenceDigest,
   gapLines,
   kpiSection,
@@ -18,6 +19,9 @@ import {
 } from '@/lib/intelligence/auto-investigation/evidence';
 import { extractVariable } from '@/lib/intelligence/auto-investigation/facts';
 import { renderSummary } from '@/lib/intelligence/auto-investigation/synthesize';
+import { transformGitHubToEvent } from '@/lib/integrations/github';
+import { transformGitLabToEvent } from '@/lib/integrations/gitlab';
+import { GitLabPayloadSchema } from '@/lib/integrations/schemas';
 
 // The shape base14 Scout's alert webhook stores (staging, 2026-12-02).
 const scoutAlert = {
@@ -68,6 +72,19 @@ describe('what fired', () => {
     expect(fired.lines).toContain(
       'Details: taker-quote on session S1 for XAU/USD: Received an invalid snapshot'
     );
+  });
+
+  it('says when an alert covers every service, so its routed service is not taken as the failing one', () => {
+    // Staging: a Scout "5xx above 10%" rule over every service (service=all) was tied to FIX log errors.
+    const lines = (service: string) =>
+      alertContext({
+        payload: {
+          summary: 'Service failure: 5xx error rate above 10% (prod)',
+          custom_details: { labels: { service } },
+        },
+      }).lines.join('\n');
+    expect(lines('all')).toContain('this alert covers every service (service=all)');
+    expect(lines('checkout')).not.toContain('covers every service');
   });
 
   it('reads the PromQL rule and namespace from an Alertmanager alert', () => {
@@ -163,7 +180,7 @@ describe('Kubernetes', () => {
       ],
       events: [
         {
-          at: null,
+          at: '2026-12-03T04:19:12Z',
           type: 'Warning',
           reason: 'BackOff',
           object: 'Pod/api-7d9-x',
@@ -185,7 +202,8 @@ describe('Kubernetes', () => {
     expect(text).toContain(
       'api-7d9-x 6 restarts, CrashLoopBackOff, last exit OOMKilled, not ready'
     );
-    expect(text).toContain('BackOff ×12 on Pod/api-7d9-x');
+    // The time lets the summary tell a start-up event from one at the incident's onset.
+    expect(text).toContain('BackOff ×12 on Pod/api-7d9-x (last 2026-12-03T04:19Z)');
     expect(text).not.toContain('Pulled');
   });
 });
@@ -226,6 +244,21 @@ describe('citations', () => {
     expect(answer).toContain('Evidence: Error logs (base14 Scout)');
     expect(answer).not.toContain('Datadog');
   });
+  it('names a section the model mentions by id in its prose', () => {
+    const pack = {
+      sections: [{ label: 'Targets up (Prometheus)' }, { label: 'Changes' }],
+    } as unknown as EvidencePack;
+    const { answer } = renderSummary(
+      {
+        headline: 'h',
+        hypotheses: [],
+        nextChecks: ['Confirm a deploy happened, since the changes read (s2) was empty; see s9.'],
+        inconclusive: true,
+      },
+      pack
+    );
+    expect(answer).toContain('since the changes read (Changes) was empty; see s9.');
+  });
 });
 
 describe('CI alerts', () => {
@@ -244,6 +277,19 @@ describe('CI alerts', () => {
       repository: 'opsknight-labs/OpsKnight',
       runId: '46911361712',
     });
+    // The commit the run built, so its diff can be read.
+    expect(
+      alertRun({
+        repository: { full_name: 'acme/app', html_url: 'https://github.com/acme/app' },
+        workflow_run: { id: 1, head_sha: '847891daa5cb0000000000000000000000000000' },
+      })
+    ).toMatchObject({ sha: '847891daa5cb0000000000000000000000000000' });
+    expect(
+      alertRun({
+        repository: { full_name: 'acme/app' },
+        workflow_run: { id: 1, head_sha: 'not a sha; rm -rf' },
+      })
+    ).not.toHaveProperty('sha');
     expect(
       alertRun({
         object_kind: 'pipeline',
@@ -260,6 +306,97 @@ describe('CI alerts', () => {
       runId: '77',
     });
     expect(alertRun({ repository: { full_name: '../x' }, workflow_run: { id: 1 } })).toBeNull();
+  });
+
+  it("offers the alert's job and instance labels as matchers, only when they are safe", () => {
+    const fired = (labels: Record<string, unknown>) =>
+      alertContext({ payload: { custom_details: { alert: { labels } } } }).matchers;
+    expect(fired({ job: 'api', instance: '10.0.0.1:9090', severity: 'page' })).toBe(
+      'job="api",instance="10.0.0.1:9090"'
+    );
+    expect(fired({ job: 'api' })).toBe('job="api"');
+    expect(fired({ job: 'a"} or vector(1)' })).toBeNull();
+    expect(fired({ service: 'x' })).toBeNull();
+  });
+
+  it("links to each vendor's own UI host for its site or region", () => {
+    const recipe = { capability: 'metrics' } as never;
+    const link = (kind: string, baseUrl: string) =>
+      deepLink({ kind: kind as never, baseUrl, org: null }, recipe, 'q', 'checkout');
+    expect(link('DATADOG', 'https://api.datadoghq.com')).toBe(
+      'https://app.datadoghq.com/apm/services/checkout'
+    );
+    expect(link('DATADOG', 'https://api.us3.datadoghq.com')).toBe(
+      'https://us3.datadoghq.com/apm/services/checkout'
+    );
+    expect(link('DATADOG', 'https://api.datadoghq.eu')).toBe(
+      'https://app.datadoghq.eu/apm/services/checkout'
+    );
+    expect(link('NEW_RELIC', 'https://api.eu.newrelic.com')).toBe(
+      'https://one.eu.newrelic.com/data-exploration'
+    );
+    expect(link('LOKI', 'https://loki.example.com')).toBeUndefined();
+  });
+
+  it('finds the run in what the GitLab and GitHub mappers actually store', () => {
+    const sha = 'b3d6f2a9c1e0000000000000000000000000abcd';
+    const pipeline = transformGitLabToEvent({
+      object_kind: 'pipeline',
+      project: {
+        name: 'app',
+        path_with_namespace: 'group/app',
+        web_url: 'https://gitlab.example.com/group/app',
+      },
+      object_attributes: { id: 77, status: 'failed', ref: 'main', sha },
+    } as never).payload.custom_details;
+    expect(alertRun(pipeline)).toEqual({
+      provider: 'gitlab',
+      host: 'gitlab.example.com',
+      repository: 'group/app',
+      runId: '77',
+      sha,
+    });
+    // A job hook: build_id is the job, pipeline_id the pipeline, commit.id a number.
+    const job = transformGitLabToEvent({
+      object_kind: 'build',
+      build_id: 9001,
+      pipeline_id: 78,
+      build_status: 'failed',
+      sha,
+      ref: 'main',
+      commit: { id: 78, sha },
+      project: {
+        name: 'app',
+        path_with_namespace: 'group/app',
+        web_url: 'https://gitlab.example.com/group/app',
+      },
+    } as never).payload.custom_details;
+    expect(alertRun(job)).toMatchObject({ runId: '78', sha });
+    expect(
+      GitLabPayloadSchema.safeParse({ object_kind: 'build', commit: { id: 78, sha } }).success
+    ).toBe(true);
+
+    const failedJob = transformGitHubToEvent({
+      action: 'completed',
+      repository: { full_name: 'acme/api', html_url: 'https://github.com/acme/api' },
+      workflow_job: {
+        id: 5,
+        run_id: 444,
+        name: 'test',
+        status: 'completed',
+        conclusion: 'failure',
+        head_sha: sha,
+        head_branch: 'main',
+        html_url: 'https://github.com/acme/api/actions/runs/444/job/5',
+      },
+    } as never).payload.custom_details;
+    expect(alertRun(failedJob)).toEqual({
+      provider: 'github',
+      host: 'github.com',
+      repository: 'acme/api',
+      runId: '444',
+      sha,
+    });
   });
 
   it('summarises the run: outcome, duration, failed jobs and steps', () => {
@@ -338,7 +475,7 @@ describe('gaps', () => {
     const conn = (id: string, name: string) => ({ id, name, kind: 'X' });
     const section = (
       label: string,
-      status: 'ok' | 'empty' | 'error',
+      status: 'ok' | 'empty' | 'error' | 'skipped',
       connection: ReturnType<typeof conn> | null,
       binding: 'INFERRED' | 'MANUAL' = 'INFERRED'
     ) => ({
@@ -360,6 +497,7 @@ describe('gaps', () => {
       section('Dependencies (Scout)', 'error', scout),
       section('Requests (Datadog)', 'empty', dd, 'MANUAL'),
       section('Changes', 'empty', null),
+      { ...section('Availability (Prometheus)', 'skipped', prom), reason: 'UNRESOLVED' },
     ]);
     expect(lines).toEqual([
       'Targets up (Prometheus): empty. No data in the window.',

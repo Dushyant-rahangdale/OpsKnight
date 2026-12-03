@@ -372,6 +372,18 @@ function buildPeople(input: RespondersInput): ResponderView[] {
   );
 }
 
+/**
+ * The step attempts of the newest escalation run that recorded any. A reassignment (or a policy
+ * repeat) bumps the generation before the new run pages anyone, so the current generation can be
+ * empty while the people the previous run paged are still the ones on the hook.
+ */
+export function latestRunAttempts<T extends StepAttemptRow & { generation: number }>(
+  rows: T[]
+): T[] {
+  const latest = Math.max(...rows.map(row => row.generation));
+  return rows.filter(row => row.generation === latest);
+}
+
 export function describeEscalation(input: RespondersInput): EscalationView {
   const { incident, routing, now } = input;
   const stepCount = routing?.stepLabels.length ?? 0;
@@ -589,12 +601,14 @@ export async function loadIncidentResponders(input: {
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: NOTIFICATION_LIMIT,
       }),
-      prisma.escalationStepAttempt.findMany({
-        where: { incidentId, generation: incident.escalationGeneration },
-        select: { stepIndex: true, resolvedUserIds: true, outcome: true },
-        orderBy: { stepIndex: 'asc' },
-        take: STEP_ATTEMPT_LIMIT,
-      }),
+      prisma.escalationStepAttempt
+        .findMany({
+          where: { incidentId, generation: { lte: incident.escalationGeneration } },
+          select: { generation: true, stepIndex: true, resolvedUserIds: true, outcome: true },
+          orderBy: [{ generation: 'desc' }, { stepIndex: 'asc' }],
+          take: STEP_ATTEMPT_LIMIT,
+        })
+        .then(latestRunAttempts),
       // The route barely changes during an incident: cached briefly per incident (live refreshes and
       // several viewers share one resolution).
       getCachedOrFetch(

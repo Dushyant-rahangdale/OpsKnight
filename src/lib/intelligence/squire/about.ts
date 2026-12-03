@@ -133,6 +133,10 @@ export function mentionLine(mention: {
 
 /** The volatile "The user is viewing" line for a non-incident page (incident pages have their briefing). */
 export function viewingLine(page: ResolvedPageContext): string {
+  if (page.path) {
+    // Analytics pages: what is on screen, so "these numbers" and "this dashboard" mean what the person sees.
+    return `The user is viewing the ${page.name} ${page.path}. "This" means it. ${page.detail ?? ''}`.trim();
+  }
   const path = PAGE_PATH[page.kind];
   return `The user is viewing the ${page.kind.replaceAll('_', ' ')} "${page.name}"${path ? ` ${path}${page.id}` : ''}${page.serviceName ? ` (service ${page.serviceName})` : ''}. "This" means it.`;
 }

@@ -81,7 +81,7 @@ export async function updateIncidentUrgency(id: string, urgency: string) {
 }
 
 export async function updateIncidentPriority(id: string, rawPriority: string | null) {
-  await assertResponderOrAbove();
+  const actor = await assertResponderOrAbove();
   // Escalation conditions match the exact P1-P5 strings; empty clears the priority.
   const priority = rawPriority || null;
   if (priority !== null && !isIncidentPriority(priority)) {
@@ -94,7 +94,9 @@ export async function updateIncidentPriority(id: string, rawPriority: string | n
     });
   }
 
-  await prisma.$transaction(tx => applyIncidentPriorityChange(tx, { incidentId: id, priority }));
+  await prisma.$transaction(tx =>
+    applyIncidentPriorityChange(tx, { incidentId: id, priority, actorName: actor.name })
+  );
 
   revalidatePath(`/incidents/${id}`);
   revalidatePath('/incidents');

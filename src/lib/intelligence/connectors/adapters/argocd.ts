@@ -58,7 +58,32 @@ export const argoCdAdapter: ConnectorAdapter = {
     );
     const status = asRecord(app.status);
     const operation = asRecord(status.operationState);
-    const resources = asArray(status.resources).map(asRecord);
+    let resources = asArray(status.resources).map(asRecord);
+    // Argo CD 3.x keeps resource health in the resource tree unless the controller persists it.
+    if (status.resourceHealthSource === 'appTree') {
+      const tree = asRecord(
+        await http
+          .getJson(`/api/v1/applications/${encodeURIComponent(query.app)}/resource-tree`, {
+            query: { appNamespace: query.appNamespace },
+          })
+          .catch(() => null)
+      );
+      const healthOf = new Map(
+        asArray(tree.nodes)
+          .map(asRecord)
+          .map(node => [`${node.kind}/${node.namespace ?? ''}/${node.name}`, node.health] as const)
+      );
+      resources = resources.map(resource => ({
+        ...resource,
+        health:
+          healthOf.get(`${resource.kind}/${resource.namespace ?? ''}/${resource.name}`) ??
+          resource.health,
+      }));
+    }
+    const sync = asRecord(status.sync);
+    // Multi-source apps report revisions[] and leave revision empty.
+    const firstRevision = (entry: Record<string, unknown>) =>
+      entry.revision || (Array.isArray(entry.revisions) ? entry.revisions[0] : null) || null;
     const byHealth: Record<string, number> = {};
     for (const resource of resources) {
       const health = String(asRecord(resource.health).status ?? 'Unknown');
@@ -74,8 +99,8 @@ export const argoCdAdapter: ConnectorAdapter = {
       kind: 'deployments',
       application: query.app,
       sync: {
-        status: asRecord(status.sync).status ?? null,
-        revision: asRecord(status.sync).revision ?? null,
+        status: sync.status ?? null,
+        revision: firstRevision(sync),
       },
       health: {
         status: asRecord(status.health).status ?? null,
@@ -95,7 +120,7 @@ export const argoCdAdapter: ConnectorAdapter = {
         .reverse()
         .map(entry => ({
           id: entry.id,
-          revision: String(entry.revision ?? '').slice(0, 40),
+          revision: String(firstRevision(entry) ?? '').slice(0, 40),
           deployStartedAt: when(entry.deployStartedAt),
           deployedAt: when(entry.deployedAt),
         })),

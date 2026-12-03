@@ -43,6 +43,7 @@ import {
   loadMetricChanges,
   metricChangeWindow,
 } from '@/lib/intelligence/helpers/metric-change-loader';
+import { rateAnomalies } from '@/lib/intelligence/insights/service';
 import { logger } from '@/lib/logger';
 import { getCatalogEntry, type CatalogEntry, type ReportAccess } from './catalog';
 import {
@@ -113,12 +114,12 @@ function moneyText(cents: number | null, currency?: string | null): string | nul
 const hasFilters = (params: AnalyticsParams) =>
   Boolean(
     params.teams.length ||
-      params.services.length ||
-      params.businessServices.length ||
-      params.priorities.length ||
-      params.urgency?.length ||
-      params.status?.length ||
-      params.assignee
+    params.services.length ||
+    params.businessServices.length ||
+    params.priorities.length ||
+    params.urgency?.length ||
+    params.status?.length ||
+    params.assignee
   );
 
 /**
@@ -623,7 +624,9 @@ const PICKERS: Record<string, Picker<SourceName>> = {
           incidents: row.stats.incidentCount,
           mtta: row.stats.mttaMinutes === null ? null : row.stats.mttaMinutes * 60_000,
           mttr: row.stats.mttrMinutes === null ? null : row.stats.mttrMinutes * 60_000,
-          cost: mixed(report.rows) ? moneyText(row.estimatedCostCents, row.currency) : row.estimatedCostCents,
+          cost: mixed(report.rows)
+            ? moneyText(row.estimatedCostCents, row.currency)
+            : row.estimatedCostCents,
         },
       })),
       truncated: report.truncated || report.rows.length > (config.limit ?? 15),
@@ -817,6 +820,37 @@ async function attachWhy(ctx: ReportContext, metricKey: string, data: NumberData
   }
 }
 
+const UNUSUAL_SERVICES = 2_000;
+
+/**
+ * The incident-count widget's "Unusual this week" note: services in the widget's own scope whose count this
+ * week is far above their usual weekly rate (the same test as Insights). A flag for a person, never AI.
+ */
+async function attachUnusual(ctx: ReportContext, metricKey: string, data: NumberData) {
+  if (metricKey !== 'incidents') return;
+  try {
+    const { value: flagged } = await cachedWithTime(sourceKey(ctx, 'unusual'), async () => {
+      const services = await prisma.service.findMany({
+        where: ctx.analytics.scope.serviceWhere,
+        select: { id: true, name: true },
+        take: UNUSUAL_SERVICES,
+      });
+      const names = new Map(services.map(service => [service.id, service.name]));
+      const anomalies = await rateAnomalies([...names.keys()], new Date(), prisma);
+      return anomalies
+        .sort((a, b) => b.ratio - a.ratio)
+        .slice(0, 3)
+        .map(
+          row =>
+            `${names.get(row.serviceId) ?? 'A service'} (${row.recent} vs about ${Math.max(1, Math.round(row.baselineWeekly))} a week)`
+        );
+    });
+    if (flagged.length) data.unusual = `Unusual this week: ${flagged.join(', ')}`;
+  } catch {
+    // A helper, never a gate: no note.
+  }
+}
+
 export function hasPicker(id: string): boolean {
   return Object.prototype.hasOwnProperty.call(PICKERS, id) || id === 'note';
 }
@@ -855,6 +889,7 @@ export async function resolveWidget(
     const compare = config.compare ?? ctx.analytics.params.compare;
     if (data.kind === 'number' && !compare) delete data.previous;
     if (data.kind === 'number' && compare) await attachWhy(ctx, metricKey, data);
+    if (data.kind === 'number') await attachUnusual(ctx, metricKey, data);
     return {
       ok: true,
       data,

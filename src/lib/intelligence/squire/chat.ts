@@ -99,6 +99,7 @@ import {
 } from './tools-observability';
 import { listEligibleConnections } from '../connectors/service';
 import { INCIDENT_TOOL_LABELS } from './tools-incident';
+import { ANALYTICS_TOOL_LABELS } from './tools-analytics';
 import { summarizeOlderTurns } from './context-summary';
 import { wantsInvestigation } from './investigation/classify';
 import { portFor, streamInvestigation } from './investigation/turn';
@@ -175,6 +176,7 @@ const TOOL_LABELS: Record<string, string> = {
   read_operation: 'Reading from OpsKnight',
   ...OBSERVABILITY_TOOL_LABELS,
   ...INCIDENT_TOOL_LABELS,
+  ...ANALYTICS_TOOL_LABELS,
   get_automation_decision: 'Checking why automation routed it',
   explain_automation_rule: 'Reading the automation rule',
 };
@@ -553,6 +555,16 @@ async function* squireTurn(
             dataClass,
             signal,
             observability,
+            analyticsPage:
+              request.pageContext?.kind === 'analytics' || request.pageContext?.kind === 'dashboard'
+                ? {
+                    kind: request.pageContext.kind,
+                    id: request.pageContext.id,
+                    ...(request.pageContext.filters
+                      ? { filters: request.pageContext.filters }
+                      : {}),
+                  }
+                : null,
             // The operation catalog: reads for everyone, changes (confirmable cards) with extended actions.
             extraTools: [
               ...buildOperationTools(actor, { signal }),

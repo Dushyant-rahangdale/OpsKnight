@@ -15,6 +15,7 @@ vi.mock('next/link', () => ({
 import OpsKnightSquire, { type SquireProp } from '@/components/squire/OpsKnightSquire';
 import SquireBarCompanion from '@/components/squire/SquireBarCompanion';
 import { celebrateSquire } from '@/components/squire/squire-bus';
+import { CONFETTI_COUNT } from '@/components/squire/squire-confetti';
 import SquireComposer from '@/components/squire/SquireComposer';
 import SquireMessage from '@/components/squire/SquireMessage';
 import {
@@ -190,6 +191,8 @@ describe('Squire on the status bar', () => {
   afterEach(() => {
     vi.useRealTimers();
     bar.remove();
+    Reflect.deleteProperty(Element.prototype, 'animate');
+    document.querySelector('[data-squire-confetti]')?.remove();
   });
 
   const renderCompanion = (notes: SquireNote[], onOpen = vi.fn(), onAsk = vi.fn()) =>
@@ -682,7 +685,8 @@ describe('Squire on the status bar', () => {
       if (prop === 'popper') {
         expect(container.querySelector('.oksq-pop-ring')).not.toBeNull();
         expect(container.querySelector('.oksq-pop-flash')).not.toBeNull();
-        expect(container.querySelectorAll('.oksq-confetti-piece')).toHaveLength(18);
+        // The confetti is thrown from squire-confetti.ts as HTML, not drawn inside the mascot.
+        expect(container.querySelector('.oksq-confetti-piece')).toBeNull();
       }
       unmount();
     }
@@ -714,6 +718,20 @@ describe('Squire on the status bar', () => {
   });
 
   it('walks out and blasts the party popper when an incident resolves, respects cooldown, and queues while chat is open', async () => {
+    // jsdom has no Web Animations: stand in for it and let the test end the burst.
+    const thrown: Array<() => void> = [];
+    Object.defineProperty(Element.prototype, 'animate', {
+      configurable: true,
+      writable: true,
+      value: vi.fn(() => {
+        let end: () => void = () => {};
+        const finished = new Promise<void>(resolve => {
+          end = resolve;
+        });
+        thrown.push(end);
+        return { finished, cancel: vi.fn() };
+      }),
+    });
     window.localStorage.setItem('opsknight.squire.delivered', JSON.stringify(['intro']));
     vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue({
       left: 200,
@@ -750,12 +768,24 @@ describe('Squire on the status bar', () => {
     });
     expect(stage().className).toContain('pose-party');
     expect(stage().className).toContain('state-success');
-    expect(stage().querySelectorAll('.oksq-confetti-piece')).toHaveLength(18);
+    // The pop lands about 270 ms into the pose.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    // The popper's confetti: one burst of pieces thrown at the pop.
+    expect(document.querySelectorAll('[data-squire-confetti] > div')).toHaveLength(CONFETTI_COUNT);
+    expect(thrown).toHaveLength(CONFETTI_COUNT);
+
 
     // Finishes blast duration (3.2s) and return walk home (~1.97s).
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5_500);
     });
+    // Once every piece has landed the burst removes itself.
+    await act(async () => {
+      for (const end of thrown) end();
+    });
+    expect(document.querySelector('[data-squire-confetti]')).toBeNull();
     expect(stage().className).toContain('pose-rest');
     expect(stage().querySelector('svg')).toHaveAttribute('data-prop', 'shield');
 

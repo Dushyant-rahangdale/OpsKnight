@@ -76,6 +76,15 @@ export const ASK_SQUIRE_EXCLUDED_TOOLS = [
   'get_catch_up',
   // A summary of observability connector reads (logs can hold customer data): like those, never over MCP.
   'get_telemetry_evidence',
+  // Analytics reads (tools-analytics.ts): report and dashboard data are SENSITIVE_READ operations for MCP
+  // clients, which reach them directly under the MCP policy; ask_squire must not sidestep that.
+  'list_report_metrics',
+  'query_report_metrics',
+  'explain_metric_change',
+  'get_dashboard_data',
+  'list_incidents_behind_metric',
+  'get_business_impact',
+  'prepare_dashboard_change',
 ] as const;
 
 /** The Squire read tools an MCP turn may use, given the connection's scopes and the MCP policy. */

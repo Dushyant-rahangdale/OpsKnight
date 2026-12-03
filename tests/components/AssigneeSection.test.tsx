@@ -3,8 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 const reassign = vi.fn();
 const refresh = vi.fn();
+const showToast = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
-vi.mock('@/hooks/use-product-notification', () => ({ useToast: () => ({ showToast: vi.fn() }) }));
+vi.mock('@/hooks/use-product-notification', () => ({ useToast: () => ({ showToast }) }));
 vi.mock('@/app/(app)/incidents/actions', () => ({
   reassignIncidentFromPicker: (...args: unknown[]) => reassign(...args),
 }));
@@ -66,5 +67,10 @@ describe('AssigneeSection', () => {
     fireEvent.click(screen.getByRole('button'));
     fireEvent.click(await screen.findByText('Asha'));
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(showToast).toHaveBeenCalledWith(
+      'Someone else changed the owner of this incident. The page now shows the current owner.',
+      'error'
+    );
+    expect(screen.queryByText('Asha')).toBeNull();
   });
 });

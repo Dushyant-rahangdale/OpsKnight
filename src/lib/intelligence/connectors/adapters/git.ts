@@ -131,14 +131,21 @@ export const githubAdapter: ConnectorAdapter = {
     const http = httpFor(context, githubHeaders(context));
     const repo = `/repos/${ref.repository.split('/').map(encodeURIComponent).join('/')}`;
     if (ref.type === 'commit') {
-      const body = asRecord(await http.getJson(`${repo}/commits/${ref.id}`));
+      // 30 files a page by default; 100 is the most one page holds. stats carries the whole commit's size.
+      const body = asRecord(
+        await http.getJson(`${repo}/commits/${ref.id}`, { query: { per_page: 100 } })
+      );
       const files = githubFiles(body.files);
+      const stats = asRecord(body.stats);
       return summarizeDiff({
         provider: 'github',
         ref: String(body.sha ?? ref.id).slice(0, 12),
         title: String(asRecord(body.commit).message ?? '').split('\n')[0],
         url: ref.url,
         files,
+        more: files.length >= 100,
+        ...(typeof stats.additions === 'number' ? { totalAdditions: stats.additions } : {}),
+        ...(typeof stats.deletions === 'number' ? { totalDeletions: stats.deletions } : {}),
       });
     }
     if (ref.type === 'pull') {
@@ -154,6 +161,8 @@ export const githubAdapter: ConnectorAdapter = {
         url: ref.url,
         files: githubFiles(files),
         totalFiles: typeof record.changed_files === 'number' ? record.changed_files : undefined,
+        ...(typeof record.additions === 'number' ? { totalAdditions: record.additions } : {}),
+        ...(typeof record.deletions === 'number' ? { totalDeletions: record.deletions } : {}),
       });
     }
     const body = asRecord(
@@ -164,9 +173,11 @@ export const githubAdapter: ConnectorAdapter = {
     return summarizeDiff({
       provider: 'github',
       ref: ref.id,
-      title: `${asArray(body.commits).length} commits`,
+      // commits is capped at 250 and files at 300; total_commits is the real count.
+      title: `${typeof body.total_commits === 'number' ? body.total_commits : asArray(body.commits).length} commits`,
       url: ref.url,
       files: githubFiles(body.files),
+      more: asArray(body.files).length >= 300,
     });
   },
 };
@@ -226,6 +237,11 @@ export const gitlabAdapter: ConnectorAdapter = {
       title: asRecord(request).title,
       url: ref.url,
       files: gitlabFiles(diffs),
+      // changes_count is a string, "1000+" past GitLab's limit.
+      ...(Number.parseInt(String(asRecord(request).changes_count ?? ''), 10) > 0
+        ? { totalFiles: Number.parseInt(String(asRecord(request).changes_count), 10) }
+        : {}),
+      more: asArray(diffs).length >= 30,
     });
   },
 };

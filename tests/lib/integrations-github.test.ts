@@ -15,6 +15,7 @@ describe('GitHub & GitLab Integration Event Transformation (Industry Standard)',
           id: 12345,
           name: 'CI Tests',
           head_branch: 'main',
+          head_sha: '847891daa5cb1111111111111111111111111111',
           status: 'completed',
           conclusion: 'failure',
           html_url: 'https://github.com/opsknight-labs/OpsKnight/actions/runs/12345',
@@ -22,6 +23,11 @@ describe('GitHub & GitLab Integration Event Transformation (Industry Standard)',
       };
 
       const event = transformGitHubToEvent(payload);
+      // The commit and branch are kept, so the investigation can read the change that failed.
+      expect(event.payload.custom_details.workflow_run).toMatchObject({
+        head_branch: 'main',
+        head_sha: '847891daa5cb1111111111111111111111111111',
+      });
       expect(event.event_action).toBe('trigger');
       expect(event.payload.severity).toBe('critical');
       expect(event.payload.summary).toBe('Workflow failed: CI Tests');

@@ -20,8 +20,11 @@ export const sentryAdapter: ConnectorAdapter = {
 
   async errors(context, query) {
     const { org, project } = context.connection;
-    const search = [`lastSeen:>=${query.window.start.toISOString()}`, query.query ?? '']
+    // A custom query replaces Sentry's default is:unresolved; keep it unless the query sets a status itself.
+    const status = /(^|\s)!?is:/.test(query.query ?? '') ? '' : 'is:unresolved';
+    const search = [status, `lastSeen:>=${query.window.start.toISOString()}`, query.query ?? '']
       .join(' ')
+      .replace(/\s+/g, ' ')
       .trim();
     const http = httpFor(context, bearerOrBasic(context.connection.credential));
     const body = project
@@ -68,7 +71,8 @@ export const sentryAdapter: ConnectorAdapter = {
     const { org, project } = context.connection;
     const body = await httpFor(context, bearerOrBasic(context.connection.credential)).getJson(
       `/api/0/organizations/${slug(org)}/releases/`,
-      { query: { per_page: 20, ...(project ? { project } : {}) } }
+      // Newest first: 100 so a busy release cadence still reaches back to the incident window.
+      { query: { per_page: 100, ...(project ? { project } : {}) } }
     );
     const start = query.window.start.getTime();
     const end = query.window.end.getTime();

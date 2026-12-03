@@ -15,6 +15,22 @@ vi.mock('@/lib/notification-control-plane', async importOriginal => ({
   }),
 }));
 
+const ai = vi.hoisted(() => ({
+  on: false,
+  calls: [] as Array<{ actorId: string; facts: string }>,
+}));
+vi.mock('@/lib/intelligence/helpers/on-demand', async importOriginal => ({
+  ...(await importOriginal<object>()),
+  opsHelpersOn: async () => ai.on,
+}));
+vi.mock('@/lib/intelligence/helpers/dashboard-summary', async importOriginal => ({
+  ...(await importOriginal<object>()),
+  scheduleSummary: vi.fn(async (actor: { id: string }, facts: string) => {
+    ai.calls.push({ actorId: actor.id, facts });
+    return 'Incidents held steady this period.';
+  }),
+}));
+
 import type { AuthorizationActor } from '@/lib/authorization-policy';
 import { createAnalyticsContext, getAnalyticsSection, parseAnalyticsParams } from '@/lib/analytics';
 import { resetAnalyticsCacheForTests } from '@/lib/analytics/cache';
@@ -249,6 +265,46 @@ describeIfRealDB('report dashboards (database)', { timeout: 90_000 }, () => {
     expect(row.lastStatus).toBe('SENT');
   });
 
+  it('adds the opt-in AI summary from each recipient’s own numbers, only while AI helpers are on', async () => {
+    const owner = await createTestUser({ role: 'ADMIN', email: `ai-${Date.now()}@example.com` });
+    const actor = actorOf(owner);
+    const { id } = await createDashboard(actor, {
+      name: 'AI weekly',
+      widgets: [
+        { metricKey: 'incidents', title: null, position: { x: 0, y: 0, w: 3, h: 2 }, config: {} },
+      ],
+    });
+    const schedule = await upsertSchedule(actor, id, null, {
+      cadence: 'DAILY',
+      hour: 8,
+      timeZone: 'UTC',
+      recipientUserIds: [owner.id],
+      aiSummary: true,
+    });
+    const due = () =>
+      testPrisma.reportSchedule.update({
+        where: { id: schedule.id },
+        data: { nextRunAt: new Date(Date.now() - MIN), pendingRunAt: null },
+      });
+
+    ai.on = true;
+    ai.calls.length = 0;
+    await due();
+    await runDueSchedules(new Date());
+    const html = String((enqueued.at(-1)?.payload as { html: string }).html);
+    expect(html).toContain('AI summary');
+    expect(html).toContain('Incidents held steady this period.');
+    // Written as the recipient, from the numbers in that recipient's email.
+    expect(ai.calls).toEqual([{ actorId: owner.id, facts: expect.stringContaining('AI weekly') }]);
+
+    ai.on = false;
+    ai.calls.length = 0;
+    await due();
+    await runDueSchedules(new Date(Date.now() + 2 * MIN));
+    expect(String((enqueued.at(-1)?.payload as { html: string }).html)).not.toContain('AI summary');
+    expect(ai.calls).toHaveLength(0);
+  });
+
   it('retries a failed run for the same slot, without a new delivery key', async () => {
     const owner = await createTestUser({ role: 'ADMIN', email: `retry-${Date.now()}@example.com` });
     const actor = actorOf(owner);
@@ -265,12 +321,17 @@ describeIfRealDB('report dashboards (database)', { timeout: 90_000 }, () => {
       recipientUserIds: [owner.id],
     });
     const slot = new Date(Date.now() - MIN);
-    await testPrisma.reportSchedule.update({ where: { id: schedule.id }, data: { nextRunAt: slot } });
+    await testPrisma.reportSchedule.update({
+      where: { id: schedule.id },
+      data: { nextRunAt: slot },
+    });
 
     failures.next = 1;
     const now = new Date();
     expect(await runDueSchedules(now)).toMatchObject({ failed: 1 });
-    const failed = await testPrisma.reportSchedule.findUniqueOrThrow({ where: { id: schedule.id } });
+    const failed = await testPrisma.reportSchedule.findUniqueOrThrow({
+      where: { id: schedule.id },
+    });
     expect(failed).toMatchObject({ lastStatus: 'FAILED', failedAttempts: 1, pendingRunAt: slot });
     expect(failed.nextRunAt.getTime()).toBe(now.getTime() + 10 * MIN);
 

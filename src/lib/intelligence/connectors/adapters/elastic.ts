@@ -9,7 +9,8 @@ import {
 } from './types';
 
 /** Elastic APM writes spans and transactions to these data streams. */
-const APM_INDEX = 'traces-apm*';
+// 8.x data streams and 7.x indices; a pattern that matches nothing is ignored.
+const APM_INDEX = 'traces-apm*,apm-*';
 
 /** An Elasticsearch API key, or basic auth when a user name is stored with the password. */
 function headers(context: AdapterContext): Record<string, string> {
@@ -30,6 +31,11 @@ const path = (record: Record<string, unknown>, dotted: string): unknown => {
   return node;
 };
 
+/** Newest first; an index without @timestamp sorts last instead of failing the whole search (400). */
+const SORT = [{ '@timestamp': { order: 'desc', unmapped_type: 'date' } }];
+/** A missing index or pattern is no data, not a 404 for the whole read. */
+const SEARCH_OPTIONS = { query: { ignore_unavailable: 'true', allow_no_indices: 'true' } };
+
 export const elasticAdapter: ConnectorAdapter = {
   async test(context) {
     await httpFor(context, headers(context)).getJson('/');
@@ -37,27 +43,38 @@ export const elasticAdapter: ConnectorAdapter = {
 
   async logs(context, query) {
     const index = encodeURIComponent(context.connection.project || 'logs-*').replace(/%2C/g, ',');
-    const body = await httpFor(context, headers(context)).postJson(`/${index}/_search`, {
-      size: query.limit,
-      track_total_hits: 10_000,
-      sort: [{ '@timestamp': { order: 'desc' } }],
-      _source: ['@timestamp', 'message', 'log.level', 'service.name', 'host.name', 'error.message'],
-      query: {
-        bool: {
-          must: [{ query_string: { query: query.query || '*', default_operator: 'AND' } }],
-          filter: [
-            {
-              range: {
-                '@timestamp': {
-                  gte: query.window.start.toISOString(),
-                  lte: query.window.end.toISOString(),
+    const body = await httpFor(context, headers(context)).postJson(
+      `/${index}/_search`,
+      {
+        size: query.limit,
+        track_total_hits: 10_000,
+        sort: SORT,
+        _source: [
+          '@timestamp',
+          'message',
+          'log.level',
+          'service.name',
+          'host.name',
+          'error.message',
+        ],
+        query: {
+          bool: {
+            must: [{ query_string: { query: query.query || '*', default_operator: 'AND' } }],
+            filter: [
+              {
+                range: {
+                  '@timestamp': {
+                    gte: query.window.start.toISOString(),
+                    lte: query.window.end.toISOString(),
+                  },
                 },
               },
-            },
-          ],
+            ],
+          },
         },
       },
-    });
+      SEARCH_OPTIONS
+    );
     const hits = asRecord(asRecord(body).hits);
     const total = asRecord(hits.total).value;
     const lines = asArray(hits.hits).map(hit => {
@@ -82,38 +99,44 @@ export const elasticAdapter: ConnectorAdapter = {
 
   /** Elastic APM: erroring or slow spans and transactions matching the query, as trace trees. */
   async traces(context, query) {
-    const body = await httpFor(context, headers(context)).postJson(`/${APM_INDEX}/_search`, {
-      size: 100,
-      sort: [{ '@timestamp': { order: 'desc' } }],
-      _source: [
-        '@timestamp',
-        'trace.id',
-        'span.id',
-        'transaction.id',
-        'parent.id',
-        'service.name',
-        'span.name',
-        'transaction.name',
-        'span.duration.us',
-        'transaction.duration.us',
-        'event.outcome',
-      ],
-      query: {
-        bool: {
-          must: [{ query_string: { query: query.query || '*', default_operator: 'AND' } }],
-          filter: [
-            {
-              range: {
-                '@timestamp': {
-                  gte: query.window.start.toISOString(),
-                  lte: query.window.end.toISOString(),
+    const body = await httpFor(context, headers(context)).postJson(
+      `/${APM_INDEX}/_search`,
+      {
+        size: 100,
+        sort: SORT,
+        _source: [
+          '@timestamp',
+          'trace.id',
+          'span.id',
+          'transaction.id',
+          'parent.id',
+          'service.name',
+          'span.name',
+          'transaction.name',
+          'span.duration.us',
+          'transaction.duration.us',
+          'event.outcome',
+        ],
+        query: {
+          bool: {
+            must: [{ query_string: { query: query.query || '*', default_operator: 'AND' } }],
+            filter: [
+              {
+                range: {
+                  '@timestamp': {
+                    gte: query.window.start.toISOString(),
+                    lte: query.window.end.toISOString(),
+                  },
                 },
               },
-            },
-          ],
+              // One trace when asked for one: every span and transaction of that trace id.
+              ...(query.traceId ? [{ term: { 'trace.id': query.traceId } }] : []),
+            ],
+          },
         },
       },
-    });
+      SEARCH_OPTIONS
+    );
     const spans: RawSpan[] = asArray(asRecord(asRecord(body).hits).hits).map(hit => {
       const source = asRecord(asRecord(hit)._source);
       const micros = Number(
@@ -138,11 +161,15 @@ export const elasticAdapter: ConnectorAdapter = {
 
   /** Service names seen by APM in the last hour (binding suggestions). */
   async services(context) {
-    const body = await httpFor(context, headers(context)).postJson(`/${APM_INDEX}/_search`, {
-      size: 0,
-      query: { range: { '@timestamp': { gte: 'now-1h' } } },
-      aggs: { services: { terms: { field: 'service.name', size: 500 } } },
-    });
+    const body = await httpFor(context, headers(context)).postJson(
+      `/${APM_INDEX}/_search`,
+      {
+        size: 0,
+        query: { range: { '@timestamp': { gte: 'now-1h' } } },
+        aggs: { services: { terms: { field: 'service.name', size: 500 } } },
+      },
+      SEARCH_OPTIONS
+    );
     const buckets = asArray(asRecord(asRecord(asRecord(body).aggregations).services).buckets);
     return uniqueNames(buckets.map(bucket => asRecord(bucket).key));
   },

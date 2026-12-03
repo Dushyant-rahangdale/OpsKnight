@@ -31,11 +31,16 @@ const text = (value: unknown, max: number = K8S_LIMITS.text) => {
 async function list(
   context: AdapterContext,
   path: string,
-  labelSelector?: string
+  labelSelector?: string,
+  fieldSelector?: string
 ): Promise<Record<string, unknown>[]> {
   const http = httpFor(context, bearerOrBasic(context.connection.credential));
   const body = await http.getJson(path, {
-    query: { limit: K8S_LIMITS.listed, labelSelector: labelSelector || undefined },
+    query: {
+      limit: K8S_LIMITS.listed,
+      labelSelector: labelSelector || undefined,
+      fieldSelector,
+    },
   });
   return asArray(asRecord(body).items).map(asRecord);
 }
@@ -74,17 +79,35 @@ function workload(kind: string, item: Record<string, unknown>) {
 function pod(item: Record<string, unknown>) {
   const status = asRecord(item.status);
   const containers = asArray(status.containerStatuses).map(asRecord);
-  const waiting = containers
-    .map(container => asRecord(asRecord(container.state).waiting).reason)
-    .find(reason => typeof reason === 'string');
-  const terminated = containers
-    .map(container => asRecord(asRecord(container.lastState).terminated).reason)
-    .find(reason => typeof reason === 'string');
+  const inits = asArray(status.initContainerStatuses).map(asRecord);
+  const reasonOf = (list: Record<string, unknown>[], state: 'state' | 'lastState', kind: string) =>
+    list
+      // eslint-disable-next-line security/detect-object-injection -- state and kind are fixed literals
+      .map(container => asRecord(asRecord(container[state])[kind]).reason)
+      .find(reason => typeof reason === 'string' && reason !== 'Completed');
+  // An init container stuck in CrashLoopBackOff keeps the pod in Init: the app containers never start.
+  const initWaiting = reasonOf(inits, 'state', 'waiting');
+  const unschedulable = asArray(status.conditions)
+    .map(asRecord)
+    .find(condition => condition.type === 'PodScheduled' && condition.reason === 'Unschedulable');
+  // The init container's reason first: the app containers only say PodInitializing meanwhile.
+  const waiting =
+    (initWaiting ? `Init:${String(initWaiting)}` : undefined) ??
+    reasonOf(containers, 'state', 'waiting') ??
+    // Evicted, NodeLost, Unschedulable: the pod's own reason when no container says more.
+    (typeof status.reason === 'string' ? status.reason : undefined) ??
+    (unschedulable ? 'Unschedulable' : undefined);
+  // A container OOMKilled right now is in state.terminated, not lastState.
+  const terminated =
+    reasonOf(containers, 'state', 'terminated') ?? reasonOf(containers, 'lastState', 'terminated');
   return {
     name: text(asRecord(item.metadata).name, 120),
     phase: text(status.phase, 40) || 'Unknown',
     ready: containers.length > 0 && containers.every(container => container.ready === true),
-    restarts: containers.reduce((sum, container) => sum + num(container.restartCount), 0),
+    restarts: [...containers, ...inits].reduce(
+      (sum, container) => sum + num(container.restartCount),
+      0
+    ),
     ...(waiting ? { reason: text(waiting, 60) } : {}),
     ...(terminated ? { lastTermination: text(terminated, 60) } : {}),
   };
@@ -120,7 +143,10 @@ async function kubernetesState(
       )
     ),
     list(context, `/api/v1/${ns}/pods`, query.labelSelector).then(items => items.map(pod)),
-    list(context, `/api/v1/${ns}/events`).then(items => items.map(event)),
+    // Warnings only, so a busy namespace's Normal events do not push the newest warnings out of the page.
+    list(context, `/api/v1/${ns}/events`, undefined, 'type=Warning').then(items =>
+      items.map(event)
+    ),
   ]);
   // Unhealthy first: stalled or progressing rollouts, then pods by restarts and readiness, newest events.
   const rank = { stalled: 0, progressing: 1, complete: 2 } as const;
@@ -128,7 +154,8 @@ async function kubernetesState(
     .flat()
     .sort((a, b) => rank[a.rollout] - rank[b.rollout] || a.name.localeCompare(b.name));
   const unhealthy = pods
-    .filter(item => item.restarts > 0 || !item.ready)
+    // A finished Job pod (Succeeded) is not ready by design, not unhealthy.
+    .filter(item => item.phase !== 'Succeeded' && (item.restarts > 0 || !item.ready))
     .sort((a, b) => b.restarts - a.restarts || Number(a.ready) - Number(b.ready));
   const recent = events.sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''));
   return {

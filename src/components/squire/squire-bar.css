@@ -63,9 +63,40 @@
   width: 56px !important;
   height: 56px !important;
   overflow: visible;
-  filter: drop-shadow(0 5px 5px rgb(0 0 0 / 0.36)) drop-shadow(0 1px 0 rgb(255 255 255 / 0.16));
-  transition: transform 200ms cubic-bezier(0.2, 1.4, 0.4, 1), filter 200ms ease;
+  /* No filter here: a drop-shadow on an SVG whose parts animate re-paints all of it every frame. The ground shadow is .sqbar-contact. */
+  transition: transform 200ms cubic-bezier(0.2, 1.4, 0.4, 1);
 }
+
+/*
+ * Depth without a filter. A drop-shadow filter re-paints the whole animated figure every frame, so the soft shadow
+ * and the lantern's warm halo are static gradient layers behind him (translateZ keeps them behind in the 3D turn).
+ */
+.sqbar-actor::before,
+.sqbar-actor::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+}
+.sqbar-actor::before {
+  left: 14%;
+  top: 14%;
+  width: 72%;
+  height: 84%;
+  transform: translateY(6%) translateZ(-1px);
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.46), rgb(0 0 0 / 0.22) 55%, transparent 100%);
+}
+.sqbar-actor::after {
+  left: -6%;
+  top: -4%;
+  width: 118%;
+  height: 108%;
+  transform: translate(10%, 2%) translateZ(-2px);
+  background: radial-gradient(closest-side, rgb(255 180 80 / 0.55), rgb(255 180 80 / 0.2) 55%, transparent 100%);
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+.sqbar-stage.lit .sqbar-actor::after { opacity: 1; }
 
 .sqbar-actor:hover .opsknight-squire {
   transform: translateY(-2.5px) scale(1.07);
@@ -74,10 +105,6 @@
 .sqbar-actor:hover .sqbar-contact {
   transform: scale(0.84);
   opacity: 0.65;
-}
-
-.sqbar-stage.lit .sqbar-actor .opsknight-squire {
-  filter: drop-shadow(0 4px 3px rgb(0 0 0 / 0.3)) drop-shadow(5px -2px 7px rgb(255 180 80 / 0.58));
 }
 
 .sqbar-stage.lit .oksq-lantern-bounce {
@@ -95,7 +122,6 @@
   margin-left: -17px;
   border-radius: 50%;
   background: radial-gradient(rgb(0 0 0 / 0.48), transparent 70%);
-  filter: blur(1px);
   transition: transform 200ms ease, opacity 200ms ease;
 }
 
@@ -202,8 +228,7 @@
 .sqbar-stage.pose-walk .opsknight-squire[data-prop='popper'] .oksq-arm-r { transform: rotate(-68deg); }
 .sqbar-stage.pose-walk .opsknight-squire[data-prop='popper'] .oksq-forearm-r { transform: rotate(-22deg); }
 .sqbar-stage.pose-walk .opsknight-squire[data-prop='popper'] .oksq-pop-ring,
-.sqbar-stage.pose-walk .opsknight-squire[data-prop='popper'] .oksq-pop-flash,
-.sqbar-stage.pose-walk .opsknight-squire[data-prop='popper'] .oksq-confetti-piece { opacity: 0; }
+.sqbar-stage.pose-walk .opsknight-squire[data-prop='popper'] .oksq-pop-flash { opacity: 0; }
 .sqbar-stage.pose-party .opsknight-squire[data-prop='popper'] .oksq-arm-r { transform: rotate(-114deg); transition: transform 320ms cubic-bezier(0.2, 1.4, 0.4, 1); }
 .sqbar-stage.pose-party .opsknight-squire[data-prop='popper'] .oksq-forearm-r { transform: rotate(-28deg); transition: transform 320ms ease; }
 .sqbar-stage.pose-party .opsknight-squire[data-prop='popper'] .oksq-arm-l { transform: rotate(120deg); transition: transform 300ms cubic-bezier(0.2, 1.4, 0.4, 1); }
@@ -459,7 +484,8 @@
   .sqbar-stage.pose-party .oksq-rig { animation: sqbar-party-hop 1.6s cubic-bezier(0.22, 1.4, 0.45, 1) infinite; }
   .sqbar-stage.pose-party .oksq-arm-r { animation: sqbar-popper-recoil 1.6s cubic-bezier(0.18, 1.45, 0.36, 1) infinite; }
   .sqbar-stage.pose-party .oksq-arm-l { animation: sqbar-cheer-arm-l 1.6s cubic-bezier(0.18, 1.45, 0.36, 1) infinite; }
-  .sqbar-stage.pose-party .oksq-popper-body { animation: sqbar-popper-squash 1.6s cubic-bezier(0.18, 1.45, 0.36, 1) infinite; }
+  /* The pop is a single event: squash, ring and flash play once and stay finished (the confetti is thrown from squire-confetti.ts). */
+  .sqbar-stage.pose-party .oksq-popper-body { animation: sqbar-popper-squash 1.6s cubic-bezier(0.18, 1.45, 0.36, 1) 1 both; }
   .sqbar-stage.pose-party .oksq-head { animation: sqbar-party-head 1.6s ease-in-out infinite; }
   .sqbar-stage.pose-party .oksq-torso { animation: sqbar-jump-torso 1.6s ease-in-out infinite; }
   .sqbar-stage.pose-party .oksq-cape { animation: sqbar-jump-cape 1.6s ease-out infinite; }
@@ -470,10 +496,8 @@
   .sqbar-stage.pose-party .oksq-boot-r { animation: sqbar-jump-knees 1.6s ease-in-out infinite; }
   .sqbar-stage.pose-party .sqbar-contact { animation: sqbar-jump-shadow 1.6s ease-in-out infinite; }
   .sqbar-stage.pose-party .oksq-crest-ring { animation: none; opacity: 0; }
-  .sqbar-stage.pose-party .oksq-pop-ring { animation: sqbar-pop-ring 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
-  .sqbar-stage.pose-party .oksq-pop-flash { animation: sqbar-pop-flash 1.6s ease-out infinite; }
-  .sqbar-stage.pose-party .oksq-confetti-piece { animation: sqbar-confetti-blast 1.6s cubic-bezier(0.14, 0.88, 0.32, 1) var(--cd, 0ms) infinite; }
-  .sqbar-stage.pose-party .oksq-confetti-spin { animation: sqbar-confetti-flutter var(--spin, 420ms) ease-in-out var(--cd, 0ms) infinite alternate; }
+  .sqbar-stage.pose-party .oksq-pop-ring { animation: sqbar-pop-ring 1.6s cubic-bezier(0.16, 1, 0.3, 1) 1 both; }
+  .sqbar-stage.pose-party .oksq-pop-flash { animation: sqbar-pop-flash 1.6s ease-out 1 both; }
   .sqbar-stage.state-thinking .oksq-head { animation: sqbar-think-tilt 3.2s ease-in-out infinite; }
   .sqbar-stage.pose-message .oksq-rig { animation: sqbar-hello 1150ms cubic-bezier(0.28, 1.38, 0.5, 1); }
   .sqbar-stage.pose-message .oksq-torso { animation: sqbar-jump-torso 1150ms ease-in-out; }
@@ -566,7 +590,7 @@
 @keyframes sqbar-settle-plume { 0% { transform: rotate(8deg); } 45% { transform: rotate(-5deg); } 100% { transform: rotate(0); } }
 @keyframes sqbar-settle-cape { 0% { transform: skewX(6deg); } 50% { transform: skewX(-4deg); } 100% { transform: none; } }
 @keyframes sqbar-flame { from { transform: scale(0.9, 1); opacity: 0.9; } to { transform: scale(1.05, 1.12); opacity: 1; } }
-@keyframes sqbar-flicker { 0%, 100% { filter: brightness(1); } 30% { filter: brightness(0.86); } 55% { filter: brightness(1.08); } 80% { filter: brightness(0.93); } }
+@keyframes sqbar-flicker { 0%, 100% { opacity: 1; } 30% { opacity: 0.84; } 55% { opacity: 1; } 80% { opacity: 0.92; } }
 @keyframes sqbar-polish-arm { 0%, 100% { transform: rotate(-11deg); } 50% { transform: rotate(-14deg); } }
 @keyframes sqbar-polish-shoulder { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(3.5deg); } }
 @keyframes sqbar-polish-scrub {
@@ -742,19 +766,6 @@
   17% { transform: scale(1.42); opacity: 1; }
   32%, 100% { transform: scale(1.75); opacity: 0; }
 }
-@keyframes sqbar-confetti-blast {
-  0%, 11% { transform: translate(0, 0) scale(0.25) rotate(0deg); opacity: 0; }
-  22% { transform: translate(calc(var(--bx) * 0.7), calc(var(--by) * 0.72)) scale(1.22) rotate(calc(var(--br) * 0.4)); opacity: 1; }
-  50% { transform: translate(var(--bx), var(--by)) scale(1) rotate(var(--br)); opacity: 1; }
-  76% { transform: translate(calc(var(--bx) - 16px), calc(var(--by) - 18px)) scale(0.92) rotate(calc(var(--br) + 125deg)); opacity: 0.94; }
-  100% { transform: translate(calc(var(--bx) - 32px), calc(var(--by) - 38px)) scale(0.75) rotate(calc(var(--br) + 230deg)); opacity: 0; }
-}
-@keyframes sqbar-confetti-flutter {
-  0% { transform: scaleY(1) scaleX(1); }
-  50% { transform: scaleY(0.24) scaleX(1.08); }
-  100% { transform: scaleY(-0.92) scaleX(0.95); }
-}
-
 /* Without motion he still dozes in a seated pose. */
 @media (prefers-reduced-motion: reduce) {
   .sqbar-stage.dozing .oksq-rig { transform: translateY(2px) scale(1.03, 0.93); }
