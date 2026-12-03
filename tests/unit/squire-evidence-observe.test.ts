@@ -26,11 +26,64 @@ describe('SquireEvidenceRegistry.observe', () => {
       {},
       { id: 'bs1', name: 'Checkout', members: [{ id: 'svc1', name: 'API' }] }
     );
+    const recorded = (await evidence.observe(
+      'get_business_service',
+      {},
+      {
+        id: 'bs2',
+        name: 'Storefront',
+        members: [],
+        supportedBy: [{ id: 'bs3', name: 'Payments' }],
+        supports: [{ id: 'bs4', name: 'Retail' }],
+      }
+    )) as Observed;
+    // Related business services are evidence too, so replay rechecks the viewer can still open them.
+    expect(recorded.evidence.map(e => [e.kind, e.id])).toEqual([
+      ['business_service', 'bs2'],
+      ['business_service', 'bs3'],
+      ['business_service', 'bs4'],
+    ]);
     const cited = evidence.citations('Degraded, see /services/business/bs1 and /services/svc1.');
     expect(cited.map(c => [c.kind, c.href])).toEqual([
       ['business_service', '/services/business/bs1'],
       ['service', '/services/svc1'],
     ]);
+  });
+
+  // Every analytics tool must be known here: an unknown tool is refused as unverifiable, which hid every
+  // analytics number from Squire on staging.
+  it('keeps the truncated marker when the metric catalog is cut', async () => {
+    const metrics = Array.from({ length: 200 }, (_, i) => ({
+      id: `metric${i}`,
+      label: 'x'.repeat(60),
+      definition: 'y'.repeat(120),
+    }));
+    const out = (await registry().observe('list_report_metrics', {}, { metrics })) as Observed;
+    expect(out.truncated).toBe(true);
+  });
+
+  it('passes every analytics tool through, citing the incidents behind a number', async () => {
+    const { ANALYTICS_TOOL_DATA_CLASS } = await import('@/lib/intelligence/squire/tools-analytics');
+    for (const tool of Object.keys(ANALYTICS_TOOL_DATA_CLASS)) {
+      const evidence = registry();
+      const out = (await evidence.observe(
+        tool,
+        {},
+        {
+          period: 'Last 7 days',
+          numbers: [{ metric: 'Incidents', value: '42' }],
+          incidents: [{ id: 'inc-1', title: 'Checkout 503s' }],
+          link: '/reports?range=7d',
+        }
+      )) as Observed;
+      expect(out.error, tool).toBeUndefined();
+      expect(JSON.stringify(out.data), tool).toContain('Last 7 days');
+      // Aggregates hold no record of their own; the incidents behind a number are cited and verified.
+      if (tool === 'list_incidents_behind_metric') {
+        expect(out.evidence.map(e => [e.kind, e.id])).toEqual([['incident', 'inc-1']]);
+        expect(evidence.verified).toBe(true);
+      }
+    }
   });
 
   it.each(['listIncidents', 'listActionItems'])(

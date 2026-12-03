@@ -77,7 +77,10 @@ export class SquireTurnRecorder {
         ...(completion === 'INTERRUPTED' ? { verified: false } : {}),
         context: input.incidentId
           ? { kind: 'incident', id: input.incidentId }
-          : (request.pageContext ?? { kind: 'general', id: 'general' }),
+          : request.pageContext
+            ? // Only where it was asked: on-screen filters are request input, not part of the saved record.
+              { kind: request.pageContext.kind, id: request.pageContext.id }
+            : { kind: 'general', id: 'general' },
         completion,
         citations: this.citations,
         actions: this.actions,
