@@ -1,8 +1,7 @@
 import 'server-only';
 import prisma from '@/lib/prisma';
 import type { AuthorizationActor } from '@/lib/authorization-policy';
-import { getAiSettings } from '../ai/settings';
-import { opsHelpersOn, phraseOnDemand } from './on-demand';
+import { onDemandModelAvailable, opsHelpersOn, phraseOnDemand } from './on-demand';
 
 export const ANNOUNCEMENT_DRAFT_PROMPT = {
   id: 'status-pages.announcement-draft',
@@ -29,9 +28,9 @@ export function parseAnnouncementDraft(text: string): { title: string; message: 
   return title && message ? { title, message } : null;
 }
 
-/** Whether "Draft from a description" can be offered: small helpers and AI both on. */
+/** Whether "Draft from a description" can be offered: small helpers on and a model that may take the notes. */
 export async function announcementDraftAvailable(): Promise<boolean> {
-  return (await opsHelpersOn()) && (await getAiSettings()).enabled;
+  return (await opsHelpersOn()) && (await onDemandModelAvailable('SUMMARIZE'));
 }
 
 /**

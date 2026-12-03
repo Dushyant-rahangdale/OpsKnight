@@ -31,9 +31,7 @@ vi.mock('@/lib/authorization-filters', () => ({
 vi.mock('@/lib/intelligence/helpers/on-demand', () => ({
   opsHelpersOn: async () => helpersOn,
   phraseOnDemand: (...args: unknown[]) => phraseOnDemand(...args),
-}));
-vi.mock('@/lib/intelligence/ai/settings', () => ({
-  getAiSettings: async () => ({ enabled: aiOn }),
+  onDemandModelAvailable: async () => aiOn,
 }));
 vi.mock('@/lib/oncall-load/store', () => ({
   loadScheduleLoad: async () => ({
@@ -71,20 +69,23 @@ vi.mock('@/lib/intelligence/noise-controls/kpis', () => ({
 vi.mock('@/lib/intelligence/triage/alert-quality', () => ({
   ALERT_QUALITY_WINDOW_DAYS: 30,
   MIN_INCIDENTS_FOR_QUALITY: 5,
-  getAlertQualityLeaderboard: async () => [
-    {
-      serviceId: 's1',
-      serviceName: 'Checkout',
-      incidents: 20,
-      quickResolvedRatio: 0.7,
-      neverAcknowledgedRatio: 0.5,
-      flappingRatio: 0,
-      noiseScore: 0.6,
-      flagged: true,
-    },
-  ],
+  getAlertQualityLeaderboard: (...args: unknown[]) => leaderboard(...args),
 }));
+const leaderboard = vi.fn(async (..._args: unknown[]) => [
+  {
+    serviceId: 's1',
+    serviceName: 'Checkout',
+    incidents: 20,
+    quickResolvedRatio: 0.7,
+    neverAcknowledgedRatio: 0.5,
+    flappingRatio: 0,
+    noiseScore: 0.6,
+    flagged: true,
+  },
+]);
 
+const { announcementDraftAvailable } =
+  await import('@/lib/intelligence/helpers/announcement-draft');
 const { explainSchedule } = await import('@/lib/intelligence/helpers/schedule-explain');
 const { explainPolicy } = await import('@/lib/intelligence/helpers/policy-explain');
 const { explainIntegrations } = await import('@/lib/intelligence/helpers/integration-explain');
@@ -213,6 +214,8 @@ describe('Find recurring themes', () => {
     expect(result?.detail).toContain('2 follow-up action item(s) are overdue');
     expect(factsOf()).toContain('root cause: Connection pool exhausted');
     expect(db.actionItem.findMany.mock.calls[0][0].select).not.toHaveProperty('owner');
+    // Free text can name people: only a provider cleared for Personal data may read it.
+    expect(phraseOnDemand.mock.calls[0][1]).toMatchObject({ dataClass: 'PERSONAL' });
   });
 
   it('says nothing with no postmortems and no overdue items', async () => {
@@ -231,6 +234,8 @@ describe('Why is this source noisy?', () => {
       'Checkout: last 30 days: 20 incidents, 70% closed within 5 minutes'
     );
     expect(result?.detail).toContain('disk-full (12×)');
+    // Scored on its own, not looked up in the truncated top rows.
+    expect(leaderboard.mock.calls[0][3]).toBe('s1');
   });
 
   it('refuses a service the person cannot read', async () => {
@@ -247,6 +252,12 @@ describe('Draft an announcement', () => {
       message: 'Checkout may be slow.',
     });
     expect(parseAnnouncementDraft('Sure! Here is a draft.')).toBeNull();
+  });
+
+  it('is offered only when a model can take the request', async () => {
+    expect(await announcementDraftAvailable()).toBe(true);
+    aiOn = false;
+    expect(await announcementDraftAvailable()).toBe(false);
   });
 
   it('drafts from the notes and the chosen services', async () => {

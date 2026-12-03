@@ -21,7 +21,7 @@ const clip = (text: string | null | undefined, max: number) => {
 /**
  * "Find recurring themes" on the postmortems list, only when a person clicks it: the postmortems of the last 90
  * days the person may read (titles and root causes, which the model groups into themes) and their overdue
- * follow-up action items. Owners are never read, so no person's name reaches the model. Null while the small
+ * follow-up action items. Owners are never read; titles and root causes are free text, so the call is classed Personal. Null while the small
  * helpers are off.
  */
 export async function postmortemThemes(
@@ -90,6 +90,8 @@ export async function postmortemThemes(
     facts,
     // Which postmortems and items appear depends on the viewer.
     scope: `user:${actor.id}`,
+    // Titles and root causes are free text that can name people, so only a provider cleared for Personal data.
+    dataClass: 'PERSONAL',
   });
   return { detail: lines.join(' '), phrasing };
 }

@@ -34,7 +34,8 @@ export async function explainAlertNoise(
 ): Promise<OnDemandDetail | null> {
   if (actor.status !== 'ACTIVE' || !(await opsHelpersOn())) return null;
   if (!actorHasCapability(actor, CAPABILITIES.INTELLIGENCE_READ)) return null;
-  const leaderboard = await getAlertQualityLeaderboard(actor, now);
+  // With a service, score it alone: the full leaderboard keeps only the top rows.
+  const leaderboard = await getAlertQualityLeaderboard(actor, now, prisma, serviceId ?? undefined);
   let targets: Array<Pick<AlertQualityRow, 'serviceId' | 'serviceName'> & Partial<AlertQualityRow>>;
   if (serviceId) {
     const ranked = leaderboard.find(row => row.serviceId === serviceId);
