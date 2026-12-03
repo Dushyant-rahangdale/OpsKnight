@@ -147,7 +147,8 @@ export async function recurringProblems(
   }));
 }
 
-async function rateAnomalies(
+/** Services whose incident count this week is far above their own recent norm (seasonal test). */
+export async function rateAnomalies(
   serviceIds: string[],
   now: Date,
   client: Client

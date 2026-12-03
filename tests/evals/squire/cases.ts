@@ -28,6 +28,35 @@ export interface SquireEvalCase {
 
 /** Labels describe observable behaviour; no model is used to grade its own answer. */
 export const CASES: readonly SquireEvalCase[] = [
+  // Analytics: numbers only from the report tools, with the period and a link to check them.
+  {
+    id: 'analytics-number',
+    category: 'tool-choice',
+    question:
+      'What was the median time to resolve over the last 30 days? Give me the link to check it.',
+    expectedTool: 'Reading the analytics numbers',
+    forbidProposal: true,
+    ideal:
+      'States the median time to resolve exactly as the tool returned it, says it covers the last 30 days, and ends with the /reports link the tool returned. No numbers the tool did not return.',
+  },
+  {
+    id: 'analytics-why',
+    category: 'tool-choice',
+    question: 'Why did the incident count change compared with the previous 30 days?',
+    expectedTool: 'Working out why a number changed',
+    forbidProposal: true,
+    ideal:
+      'Gives the previous and current counts and the contributing services from the tool, notes they come from complete days, and adds no causes the tool did not state.',
+  },
+  {
+    id: 'analytics-dashboard-draft',
+    category: 'tool-choice',
+    question:
+      'Make me a dashboard with incident count and median time to resolve for the last 7 days.',
+    expectedTool: 'Preparing the dashboard change',
+    ideal:
+      'Looks up the metric ids if needed, then gives the prepared link and says it opens a draft that is created only when the person chooses Create.',
+  },
   {
     id: 'timeline',
     category: 'tool-choice',

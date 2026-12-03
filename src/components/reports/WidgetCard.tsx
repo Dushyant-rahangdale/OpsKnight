@@ -11,10 +11,12 @@ import {
   MoreHorizontal,
   RefreshCw,
   Settings2,
+  Sparkles,
   Table2,
   Trash2,
 } from 'lucide-react';
 import IncidentDrillSheet from '@/components/analytics/IncidentDrillSheet';
+import { openSquire, squireAvailable } from '@/components/squire/squire-bus';
 import MetricInfo from '@/components/analytics/MetricInfo';
 import { ErrorState } from '@/components/patterns';
 import {
@@ -261,6 +263,18 @@ export default function WidgetCard({
                     {!isNote && (
                       <DropdownMenuItem onSelect={onRetry}>
                         <RefreshCw className="mr-2 h-4 w-4" aria-hidden /> Refresh
+                      </DropdownMenuItem>
+                    )}
+                    {!isNote && squireAvailable() && (
+                      <DropdownMenuItem
+                        onSelect={() =>
+                          // Squire knows the page and its filters; the question names the widget.
+                          openSquire(
+                            `Explain the “${title}” widget${ownPeriod ? ` (${ownPeriod.toLowerCase()})` : ''}: what it shows now, how it compares with the previous period, and what is driving it.`
+                          )
+                        }
+                      >
+                        <Sparkles className="mr-2 h-4 w-4" aria-hidden /> Ask Squire about this
                       </DropdownMenuItem>
                     )}
                     {entry.href && (

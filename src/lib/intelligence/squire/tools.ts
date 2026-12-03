@@ -49,6 +49,11 @@ import { buildIncidentTools, INCIDENT_TOOL_DATA_CLASS } from './tools-incident';
 import { buildKnowledgeTools, KNOWLEDGE_TOOL_DATA_CLASS } from './tools-knowledge';
 import { buildDocsTool } from './docs';
 import { AUTOMATION_TOOL_DATA_CLASS, buildAutomationTools } from './tools-automation';
+import {
+  ANALYTICS_TOOL_DATA_CLASS,
+  buildAnalyticsTools,
+  type AnalyticsPage,
+} from './tools-analytics';
 import { readEvidencePackForActor } from '../auto-investigation/view';
 import { connectionGaps, gapLines } from '../auto-investigation/evidence';
 
@@ -90,6 +95,8 @@ export const SQUIRE_TOOL_DATA_CLASS: Readonly<Record<string, AiDataClass>> = {
   ...KNOWLEDGE_TOOL_DATA_CLASS,
   // Automation (J1.6), see tools-automation.ts.
   ...AUTOMATION_TOOL_DATA_CLASS,
+  // Analytics (reports and dashboards), see tools-analytics.ts.
+  ...ANALYTICS_TOOL_DATA_CLASS,
 };
 const SEMANTIC_UNAVAILABLE = { items: [], coverage: { mode: 'UNAVAILABLE', approximate: false } };
 
@@ -174,6 +181,8 @@ export function buildSquireTools(
      * operation catalog (operations.ts) here, so the investigation lane's worker bundle never loads it.
      */
     extraTools?: readonly AiToolDefinition[];
+    /** The Analytics page the person is on: its filters are the default for the analytics tools. */
+    analyticsPage?: AnalyticsPage | null;
   }
 ): AiToolDefinition[] {
   const tools: AiToolDefinition[] = [
@@ -939,6 +948,10 @@ export function buildSquireTools(
   if (options.knowledge) tools.push(...buildKnowledgeTools(actor, options));
   // Automation (J1.6): read tools for people who may read automation.
   tools.push(...buildAutomationTools(actor));
+  // Analytics: the numbers the Analytics pages show, for people who may read reports.
+  tools.push(
+    ...buildAnalyticsTools(actor, { page: options.analyticsPage, personal: options.personal })
+  );
   // Product documentation for how-to questions.
   tools.push(buildDocsTool());
   // Tools the caller supplies (the chat turn adds the operation catalog), wrapped like every other below.

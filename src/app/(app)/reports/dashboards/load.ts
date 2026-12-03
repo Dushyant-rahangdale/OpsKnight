@@ -13,6 +13,7 @@ import prisma from '@/lib/prisma';
 import type { ReportAccess } from '@/lib/reports/catalog';
 import { readableBusinessServices } from '@/lib/reports/filter-options';
 import { canSeeAccess } from '@/lib/reports/resolve';
+import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
 
 const OPTION_LIMIT = 500;
 const PRIORITIES = ['P1', 'P2', 'P3', 'P4', 'P5'];
@@ -20,7 +21,7 @@ const ACCESS: ReportAccess[] = ['reader', 'runbooks', 'statusPages', 'admin'];
 
 /** Everything the dashboard workspace needs besides the dashboard itself. */
 export async function loadWorkspaceContext(actor: AuthorizationActor, teamFilter: string[]) {
-  const [teams, services, users, dashboards, businessServices] = await Promise.all([
+  const [teams, services, users, dashboards, businessServices, aiSummary] = await Promise.all([
     prisma.team.findMany({
       where: teamReadWhere(actor),
       select: { id: true, name: true },
@@ -48,6 +49,7 @@ export async function loadWorkspaceContext(actor: AuthorizationActor, teamFilter
       take: 50,
     }),
     readableBusinessServices(actor),
+    opsHelpersOn().catch(() => false),
   ]);
   return {
     filterOptions: {
@@ -59,6 +61,7 @@ export async function loadWorkspaceContext(actor: AuthorizationActor, teamFilter
     },
     access: ACCESS.filter(access => canSeeAccess(actor, access)),
     canManage: actorHasCapability(actor, CAPABILITIES.REPORT_MANAGE),
+    aiSummary,
     myTeams: teams.filter(team => actor.teamIds.includes(team.id)),
     dashboards,
   };

@@ -9,7 +9,7 @@ reader:
   task: Deliver, share and display a dashboard for other people.
 verification:
   level: source
-  verified_at: 2026-11-30
+  verified_at: 2026-12-03
   evidence: ["src/components/reports/ScheduleDialog.tsx", "src/lib/reports/schedules.ts", "src/app/(app)/reports/schedules/page.tsx", "src/components/reports/SchedulesList.tsx", "src/components/reports/ShareDialog.tsx", "src/lib/reports/share-links.ts", "src/app/(public)/dashboard-share/[token]/page.tsx", "src/components/reports/SharedDashboardView.tsx", "src/components/reports/DashboardWorkspace.tsx"]
 ---
 
@@ -64,7 +64,9 @@ scheduled until you copy them).
 7. Optionally, under **Post to a channel**, choose **Slack (incoming webhook)** or **Microsoft
    Teams (incoming webhook or Workflows)** and paste the webhook URL. When you edit a schedule,
    leave the URL blank to keep the stored one.
-8. Leave **Active** on and select **Save schedule**.
+8. Optionally, turn on **Include an AI summary** for a short AI paragraph above the numbers,
+   written from each recipient's own numbers. See [Use AI in Analytics](./use-ai).
+9. Leave **Active** on and select **Save schedule**.
 
 A dashboard can have up to 10 schedules. Turn **Active** off to pause one without deleting it.
 
@@ -85,6 +87,7 @@ If the owner later loses report access, the schedule stops sending.
 - **Email:** the headline numbers, the top rows of each table or chart, the period and timezone,
   an **Open dashboard** button, and a CSV link. The CSV link asks the recipient to sign in and
   needs `report.export`. The subject line carries the first two headline numbers.
+  With **Include an AI summary**, an **AI summary** paragraph comes first.
 - **Slack or Teams:** a short summary of the headline numbers and the top row of the first
   sections, with an **Open dashboard** link.
 

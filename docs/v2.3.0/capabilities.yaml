@@ -344,6 +344,7 @@ capabilities:
         guides/reports/manage-dashboard.md,
         guides/reports/schedule-and-share.md,
         guides/reports/metric-catalog.md,
+        guides/reports/use-ai.md,
         guides/reports/troubleshooting.md,
       ]
     reference: [reference/api/README.md, reference/metrics.md]

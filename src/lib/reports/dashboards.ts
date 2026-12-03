@@ -403,3 +403,53 @@ export async function dismissMigrationNotice(actor: AuthorizationActor, id: stri
     data: { config: { ...readDashboardConfig(dashboard.config), migrationNoticeSeen: true } },
   });
 }
+
+/**
+ * A saved dashboard or a ready-made one (`template:<id>`) as this person sees it: only widgets whose metric
+ * they may read. Null when it does not exist or they cannot open it. For Squire and AI summaries.
+ */
+export async function readableDashboardView(
+  actor: AuthorizationActor,
+  id: string
+): Promise<{
+  name: string;
+  filters: string;
+  widgets: DashboardWidgetView[];
+  href: string;
+} | null> {
+  const { getTemplate } = await import('./dashboard-templates');
+  const { getCatalogEntry } = await import('./catalog');
+  const { canSeeAccess } = await import('./resolve');
+  const visible = (widget: DashboardWidgetView | null): widget is DashboardWidgetView => {
+    const entry = widget && getCatalogEntry(widget.metricKey);
+    return Boolean(entry && canSeeAccess(actor, entry.access));
+  };
+  if (id.startsWith('template:')) {
+    const template = getTemplate(id.slice('template:'.length));
+    if (!template) return null;
+    return {
+      name: template.name,
+      filters: canonicalFilters(template.filters),
+      widgets: template.widgets
+        .map((widget, index) =>
+          normalizeWidget({
+            id: `t${index}`,
+            metricKey: widget.metricKey,
+            title: widget.title ?? null,
+            position: widget.position,
+            config: widget.config,
+          })
+        )
+        .filter(visible),
+      href: `/reports/dashboards/templates/${template.id}`,
+    };
+  }
+  const dashboard = await getDashboard(actor, id);
+  if (!dashboard) return null;
+  return {
+    name: dashboard.name,
+    filters: dashboard.filters,
+    widgets: dashboard.widgets.filter(visible),
+    href: `/reports/dashboards/${dashboard.id}`,
+  };
+}

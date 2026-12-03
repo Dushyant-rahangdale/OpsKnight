@@ -30,6 +30,7 @@ export type ScheduleSummary = {
   recipients: Array<{ id: string; name: string }>;
   chatChannel: 'SLACK' | 'MICROSOFT_TEAMS' | null;
   enabled: boolean;
+  aiSummary: boolean;
   nextRunAt: string;
   lastRunAt: string | null;
   lastStatus: string | null;
@@ -57,6 +58,7 @@ type Form = {
   chatChannel: '' | 'SLACK' | 'MICROSOFT_TEAMS';
   chatUrl: string;
   enabled: boolean;
+  aiSummary: boolean;
 };
 
 function describe(
@@ -114,6 +116,7 @@ export default function ScheduleDialog({
     chatChannel: '',
     chatUrl: '',
     enabled: true,
+    aiSummary: false,
   };
   const [form, setForm] = useState<Form>(blank);
   const mine = schedules.filter(schedule => schedule.mine);
@@ -133,6 +136,7 @@ export default function ScheduleDialog({
             chatChannel: schedule.chatChannel ?? '',
             chatUrl: '',
             enabled: schedule.enabled,
+            aiSummary: schedule.aiSummary,
           }
         : blank
     );
@@ -157,6 +161,7 @@ export default function ScheduleDialog({
             }
           : null,
         enabled: form.enabled,
+        aiSummary: form.aiSummary,
       });
       if (!result.ok) {
         notify.error(result.error);
@@ -466,6 +471,21 @@ export default function ScheduleDialog({
                       }
                     />
                   )}
+                </div>
+
+                <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
+                  <Label htmlFor="schedule-ai-summary" className="font-normal">
+                    Include an AI summary
+                    <span className="block text-xs text-muted-foreground">
+                      A short paragraph above the numbers, written from each person’s own numbers.
+                      Sent only while AI helpers are on; it uses the AI budget.
+                    </span>
+                  </Label>
+                  <Switch
+                    id="schedule-ai-summary"
+                    checked={form.aiSummary}
+                    onCheckedChange={checked => setForm({ ...form, aiSummary: checked })}
+                  />
                 </div>
 
                 <div className="flex items-center justify-between rounded-md border px-3 py-2">

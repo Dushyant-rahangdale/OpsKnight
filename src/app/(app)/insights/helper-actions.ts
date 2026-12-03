@@ -1,6 +1,8 @@
 'use server';
 
 import * as z from 'zod/v3';
+import { CAPABILITIES } from '@/lib/authorization';
+import { actorHasCapability } from '@/lib/authorization-policy';
 import { getCurrentAuthorizationActor } from '@/lib/rbac';
 import { CHANGE_METRICS } from '@/lib/intelligence/helpers/metric-change';
 import {
@@ -31,7 +33,10 @@ export async function explainMetricChangeAction(
   if (!parsed.success) return null;
   try {
     const { metric, ...options } = parsed.data;
-    return await explainMetricChangeFor(await getCurrentAuthorizationActor(), metric, options);
+    const actor = await getCurrentAuthorizationActor();
+    // Same gate as the Analytics page itself.
+    if (!actorHasCapability(actor, CAPABILITIES.REPORT_READ)) return null;
+    return await explainMetricChangeFor(actor, metric, options);
   } catch {
     return null;
   }
@@ -49,7 +54,9 @@ export async function interpretAnalyticsQueryAction(
   const parsed = querySchema.safeParse(input);
   if (!parsed.success) return null;
   try {
-    return await interpretAnalyticsQuery(await getCurrentAuthorizationActor(), parsed.data);
+    const actor = await getCurrentAuthorizationActor();
+    if (!actorHasCapability(actor, CAPABILITIES.REPORT_READ)) return null;
+    return await interpretAnalyticsQuery(actor, parsed.data);
   } catch {
     return null;
   }
