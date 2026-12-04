@@ -8,6 +8,8 @@ import {
   investigationDigestSchema,
 } from './proactive-digest';
 import type { InvestigationContent } from './proactive-content';
+import { GLOBAL_POLICY_SCOPE_KEY } from '../contract';
+import { parseDefinition } from '../auto-investigation/contract';
 
 /**
  * Live updates of an automatic investigation (continuous re-assessment): while the incident stays open,
@@ -74,25 +76,112 @@ export async function findReassessCandidates(
   if (!options.auto && serviceIds.length === 0) return [];
   const dayAgo = new Date(now.getTime() - DAY_MS);
   const openedAfter = new Date(now.getTime() - PROACTIVE_LIMITS.reassessWindowMs);
-  const reassess = Prisma.sql`n."content"->'auto'->'action'->'reassess'`;
+
+  let autoRulesSql: Prisma.Sql = Prisma.empty;
+  let autoScopeJoin: Prisma.Sql = Prisma.empty;
+  let offFilter: Prisma.Sql = Prisma.empty;
+  if (options.auto) {
+    const [intelSettings, intelPolicies, autoPolicies] = await Promise.all([
+      tx.intelligenceSettings.findUnique({ where: { id: 'default' }, select: { enabled: true } }),
+      tx.intelligencePolicy.findMany({
+        where: { overrideActive: true },
+        select: {
+          scopeKey: true,
+          serviceId: true,
+          versions: { orderBy: { version: 'desc' }, take: 1, select: { mode: true } },
+        },
+      }),
+      tx.autoInvestigationPolicy.findMany({
+        select: { scopeKey: true, mode: true, definition: true },
+      }),
+    ]);
+    if (!intelSettings?.enabled) return [];
+
+    const offServiceIds = new Set<string>();
+    const onIntelServices = new Set<string>();
+    let globalIntelOn = false;
+    for (const pol of intelPolicies) {
+      const mode = pol.versions[0]?.mode;
+      if (!mode) continue;
+      if (pol.scopeKey === GLOBAL_POLICY_SCOPE_KEY && mode !== 'OFF') globalIntelOn = true;
+      if (pol.serviceId) {
+        if (mode === 'OFF') offServiceIds.add(pol.serviceId);
+        else onIntelServices.add(pol.serviceId);
+      }
+    }
+
+    const offTeamIds = new Set<string>();
+    const activeRules: Array<{
+      scopeKey: string;
+      ruleId: string;
+      mode: 'ON_SIGNAL' | 'INTERVAL';
+      debounceMinutes: number;
+      maxPerDay: number;
+    }> = [];
+    for (const policy of autoPolicies) {
+      if (policy.mode === 'OFF') {
+        if (policy.scopeKey.startsWith('SERVICE:'))
+          offServiceIds.add(policy.scopeKey.slice('SERVICE:'.length));
+        if (policy.scopeKey.startsWith('TEAM:'))
+          offTeamIds.add(policy.scopeKey.slice('TEAM:'.length));
+        continue;
+      }
+      if (policy.mode !== 'ON') continue;
+      const parsed = parseDefinition(policy.definition);
+      for (const rule of parsed.rules) {
+        if (!rule.enabled || rule.action.reassess.mode === 'OFF') continue;
+        activeRules.push({
+          scopeKey: policy.scopeKey,
+          ruleId: rule.id,
+          mode: rule.action.reassess.mode,
+          debounceMinutes: rule.action.reassess.debounceMinutes,
+          maxPerDay: rule.action.reassess.maxPerDay,
+        });
+      }
+    }
+    if (activeRules.length === 0) return [];
+    if (!globalIntelOn && onIntelServices.size === 0) return [];
+
+    autoRulesSql = Prisma.sql`JOIN unnest(
+      ${activeRules.map(r => r.scopeKey)}::text[],
+      ${activeRules.map(r => r.ruleId)}::text[],
+      ${activeRules.map(r => r.mode)}::text[],
+      ${activeRules.map(r => r.debounceMinutes)}::int[],
+      ${activeRules.map(r => r.maxPerDay)}::int[]
+    ) AS cfg("scopeKey", "ruleId", "mode", "debounceMinutes", "maxPerDay")
+      ON (n."content"->'auto'->>'scopeKey') = cfg."scopeKey"
+     AND (n."content"->'auto'->>'ruleId') = cfg."ruleId"`;
+    autoScopeJoin = Prisma.sql`true`;
+    const offServicesList = [...offServiceIds];
+    const offTeamsList = [...offTeamIds];
+    const onIntelList = [...onIntelServices];
+    offFilter = Prisma.sql`
+      ${offServicesList.length ? Prisma.sql`AND NOT (i."serviceId" = ANY(${offServicesList}::text[]))` : Prisma.empty}
+      ${offTeamsList.length ? Prisma.sql`AND NOT (cfg."scopeKey" = 'WORKSPACE' AND i."teamId" = ANY(${offTeamsList}::text[]))` : Prisma.empty}
+      ${!globalIntelOn ? Prisma.sql`AND i."serviceId" = ANY(${onIntelList}::text[])` : Prisma.empty}
+    `;
+  }
+
   const debounceMinutes = options.auto
-    ? Prisma.sql`COALESCE((${reassess}->>'debounceMinutes')::int, ${PROACTIVE_LIMITS.reassessDebounceMs / 60_000})`
+    ? Prisma.sql`cfg."debounceMinutes"`
     : Prisma.sql`${PROACTIVE_LIMITS.reassessDebounceMs / 60_000}`;
   const cap = options.auto
-    ? Prisma.sql`COALESCE((${reassess}->>'maxPerDay')::int, ${PROACTIVE_LIMITS.reassessPerIncidentDaily})`
+    ? Prisma.sql`cfg."maxPerDay"`
     : Prisma.sql`${PROACTIVE_LIMITS.reassessPerIncidentDaily}`;
   const scope = options.auto
-    ? Prisma.sql`${reassess}->>'mode' IN ('ON_SIGNAL', 'INTERVAL')`
+    ? autoScopeJoin
     : Prisma.sql`i."serviceId" = ANY(${serviceIds}::text[]) AND n."content"->'auto' IS NULL`;
   const rows = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
     SELECT n."incidentId" AS id
     FROM "SquireProactiveNote" n
     JOIN "Incident" i ON i."id" = n."incidentId"
+    ${autoRulesSql}
     CROSS JOIN LATERAL (
       SELECT COALESCE(${utcFromJson(Prisma.sql`n."content"->>'assessedAt'`)}, n."createdAt") AS since
     ) s
     WHERE n."kind" = 'INVESTIGATION'
       AND ${scope}
+      ${offFilter}
       AND i."status"::text IN ('OPEN', 'ACKNOWLEDGED')
       AND i."createdAt" >= ${utc(openedAfter)}
       AND n."updatedAt" <= ${utc(now)} - (${debounceMinutes} * interval '1 minute')
@@ -102,7 +191,7 @@ export async function findReassessCandidates(
         AND COALESCE(${utcFromJson(Prisma.sql`n."content"->'reassessedAt'->>0`)} > ${utc(dayAgo)}, false)
       )
       AND (
-        ${options.auto ? Prisma.sql`${reassess}->>'mode' = 'INTERVAL' OR` : Prisma.empty}
+        ${options.auto ? Prisma.sql`cfg."mode" = 'INTERVAL' OR` : Prisma.empty}
         EXISTS (SELECT 1 FROM "Alert" a WHERE a."incidentId" = i."id" AND a."createdAt" > s.since)
         OR EXISTS (SELECT 1 FROM "IncidentNote" x WHERE x."incidentId" = i."id" AND x."createdAt" > s.since)
         OR EXISTS (

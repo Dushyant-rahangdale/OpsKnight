@@ -1498,4 +1498,575 @@ describe('squire auto-investigation', () => {
     });
     expect((note.content as { revision?: number }).revision).toBe(2);
   });
+
+  it('excludes disabled rules before the reassessment scan limit so active candidates are never starved', async () => {
+    const { audit, service, team, high, low } = await setup({ ai: true });
+    await policy(audit, 'ON', [
+      rule(
+        'stale-disabled',
+        { services: { in: [service.id] } },
+        {
+          depth: 'SUMMARY',
+          reassess: { mode: 'ON_SIGNAL', debounceMinutes: 5, maxPerDay: 4 },
+        }
+      ),
+      rule(
+        'live-active',
+        { services: { in: [service.id] } },
+        {
+          depth: 'SUMMARY',
+          reassess: { mode: 'ON_SIGNAL', debounceMinutes: 5, maxPerDay: 4 },
+        }
+      ),
+    ]);
+
+    const past20m = past(20 * MIN);
+    const past10m = past(10 * MIN);
+    // Mark setup incidents as already decided so `missed` / `changed` don't enqueue them.
+    await db.autoInvestigationDecision.createMany({
+      data: [
+        {
+          incidentId: high.id,
+          mode: 'ON',
+          trigger: 'CREATED',
+          depth: 'NONE',
+          urgency: 'HIGH',
+          facts: {},
+          serviceId: service.id,
+          teamId: team.id,
+          outcome: 'NONE',
+          completedAt: past20m,
+        },
+        {
+          incidentId: low.id,
+          mode: 'ON',
+          trigger: 'CREATED',
+          depth: 'NONE',
+          urgency: 'LOW',
+          facts: {},
+          serviceId: service.id,
+          teamId: team.id,
+          outcome: 'NONE',
+          completedAt: past20m,
+        },
+      ],
+    });
+
+    const staleIds: string[] = [];
+    for (let i = 0; i < 12; i += 1) {
+      const inc = await createTestIncident(`Stale disabled ${i}`, service.id, {
+        teamId: team.id,
+        urgency: 'HIGH',
+        createdAt: past(30 * MIN),
+      });
+      staleIds.push(inc.id);
+      await db.autoInvestigationDecision.create({
+        data: {
+          incidentId: inc.id,
+          scopeKey: 'WORKSPACE',
+          ruleId: 'stale-disabled',
+          mode: 'ON',
+          trigger: 'CREATED',
+          depth: 'SUMMARY',
+          ranDepth: 'SUMMARY',
+          urgency: 'HIGH',
+          facts: {},
+          serviceId: service.id,
+          teamId: team.id,
+          outcome: 'DONE',
+          completedAt: past20m,
+        },
+      });
+      await db.squireProactiveNote.create({
+        data: {
+          incidentId: inc.id,
+          kind: 'INVESTIGATION',
+          generation: 1,
+          mode: 'AI',
+          createdAt: past20m,
+          content: {
+            v: 1,
+            answer: 'Old',
+            partial: false,
+            teamId: team.id,
+            sources: [{ kind: 'incident', id: inc.id }],
+            citations: [],
+            assessedAt: past20m.toISOString(),
+            revision: 1,
+            auto: {
+              decisionId: `dec-stale-${i}`,
+              ruleId: 'stale-disabled',
+              scopeKey: 'WORKSPACE',
+              depth: 'SUMMARY',
+              action: {
+                depth: 'SUMMARY',
+                startDelaySeconds: 0,
+                onlyIfStillOpen: true,
+                dedupWindowMinutes: 0,
+                reassess: { mode: 'ON_SIGNAL', debounceMinutes: 5, maxPerDay: 4 },
+              },
+            },
+          },
+        },
+      });
+      await db.alert.create({
+        data: {
+          serviceId: service.id,
+          incidentId: inc.id,
+          severity: 'error',
+          createdAt: past(5 * MIN),
+          payload: { summary: 'new alert' },
+        },
+      });
+    }
+    await db.$executeRaw`
+      UPDATE "SquireProactiveNote"
+      SET "updatedAt" = ${past20m}
+      WHERE "incidentId" = ANY(${staleIds}::text[])
+    `;
+
+    const active = await createTestIncident('Active candidate', service.id, {
+      teamId: team.id,
+      urgency: 'HIGH',
+      createdAt: past(30 * MIN),
+    });
+    await db.autoInvestigationDecision.create({
+      data: {
+        incidentId: active.id,
+        scopeKey: 'WORKSPACE',
+        ruleId: 'live-active',
+        mode: 'ON',
+        trigger: 'CREATED',
+        depth: 'SUMMARY',
+        ranDepth: 'SUMMARY',
+        urgency: 'HIGH',
+        facts: {},
+        serviceId: service.id,
+        teamId: team.id,
+        outcome: 'DONE',
+        completedAt: past10m,
+      },
+    });
+    await db.squireProactiveNote.create({
+      data: {
+        incidentId: active.id,
+        kind: 'INVESTIGATION',
+        generation: 1,
+        mode: 'AI',
+        createdAt: past10m,
+        content: {
+          v: 1,
+          answer: 'Old active',
+          partial: false,
+          teamId: team.id,
+          sources: [{ kind: 'incident', id: active.id }],
+          citations: [],
+          assessedAt: past10m.toISOString(),
+          revision: 1,
+          auto: {
+            decisionId: 'dec-active',
+            ruleId: 'live-active',
+            scopeKey: 'WORKSPACE',
+            depth: 'SUMMARY',
+            action: {
+              depth: 'SUMMARY',
+              startDelaySeconds: 0,
+              onlyIfStillOpen: true,
+              dedupWindowMinutes: 0,
+              reassess: { mode: 'ON_SIGNAL', debounceMinutes: 5, maxPerDay: 4 },
+            },
+          },
+        },
+      },
+    });
+    await db.$executeRaw`
+      UPDATE "SquireProactiveNote"
+      SET "updatedAt" = ${past10m}
+      WHERE "incidentId" = ${active.id}
+    `;
+    await db.alert.create({
+      data: {
+        serviceId: service.id,
+        incidentId: active.id,
+        severity: 'error',
+        createdAt: past(2 * MIN),
+        payload: { summary: 'fresh signal' },
+      },
+    });
+
+    // Disable `stale-disabled` on the live policy while keeping `live-active` enabled.
+    await policy(
+      audit,
+      'ON',
+      [
+        {
+          ...rule(
+            'stale-disabled',
+            { services: { in: [service.id] } },
+            {
+              depth: 'SUMMARY',
+              reassess: { mode: 'ON_SIGNAL', debounceMinutes: 5, maxPerDay: 4 },
+            }
+          ),
+          enabled: false,
+        },
+        rule(
+          'live-active',
+          { services: { in: [service.id] } },
+          {
+            depth: 'SUMMARY',
+            reassess: { mode: 'ON_SIGNAL', debounceMinutes: 5, maxPerDay: 4 },
+          }
+        ),
+      ],
+      1
+    );
+
+    await scanAutoInvestigations(budget);
+    const queued = await db.intelligenceWorkItem.findMany({
+      where: { kind: WORK_KINDS.AUTO_INVESTIGATION },
+      select: { subjectKey: true },
+    });
+    expect(queued.map(q => q.subjectKey)).toContain(active.id);
+    expect(queued.filter(q => q.subjectKey !== active.id)).toEqual([]);
+  });
+
+  it('preserves evidence while waiting on a running parent and recovers the child when the parent fails', async () => {
+    const { audit, service, team, high, low } = await setup({ ai: true });
+    await policy(audit, 'ON', [
+      rule(
+        'corr',
+        { services: { in: [service.id] }, storm: { in: ['NONE', 'PARENT', 'CHILD'] } },
+        { depth: 'SUMMARY', dedupWindowMinutes: 60 }
+      ),
+    ]);
+    await db.incidentRelationship.create({
+      data: {
+        sourceIncidentId: low.id,
+        targetIncidentId: high.id,
+        type: 'PARENT_CHILD',
+        origin: 'RULE',
+        decision: 'ACCEPTED',
+        score: 0.9,
+        evidence: { automatic: true },
+        engineVersion: 'test',
+      },
+    });
+
+    const runningParent = await db.autoInvestigationDecision.create({
+      data: {
+        incidentId: high.id,
+        mode: 'ON',
+        trigger: 'CREATED',
+        depth: 'SUMMARY',
+        ranDepth: 'SUMMARY',
+        urgency: 'HIGH',
+        facts: {},
+        serviceId: service.id,
+        teamId: team.id,
+        outcome: 'RUNNING',
+        completedAt: null,
+      },
+    });
+
+    expect(await run(low.id)).toBe('waiting');
+    const waitingDecision = await db.autoInvestigationDecision.findFirstOrThrow({
+      where: { incidentId: low.id },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(waitingDecision.outcome).toBe('WAITING_LINKED');
+    expect(waitingDecision.linkedIncidentId).toBe(high.id);
+    expect(
+      await db.squireProactiveNote.findUnique({
+        where: { incidentId_kind: { incidentId: low.id, kind: 'EVIDENCE' } },
+      })
+    ).not.toBeNull();
+
+    // Parent fails -> periodic scan recovers child -> child generates its own brief.
+    await db.autoInvestigationDecision.update({
+      where: { id: runningParent.id },
+      data: { outcome: 'FAILED', completedAt: new Date() },
+    });
+    await scanAutoInvestigations(budget);
+    const queued = await db.intelligenceWorkItem.findMany({
+      where: { kind: WORK_KINDS.AUTO_INVESTIGATION, subjectKey: low.id },
+    });
+    expect(queued.length).toBe(1);
+
+    scriptSummary();
+    expect(await run(low.id)).toBe('ran');
+    const recoveredDecision = await db.autoInvestigationDecision.findFirstOrThrow({
+      where: { incidentId: low.id },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(recoveredDecision.outcome).toBe('DONE');
+    expect(
+      await db.squireProactiveNote.findUnique({
+        where: { incidentId_kind: { incidentId: low.id, kind: 'INVESTIGATION' } },
+      })
+    ).not.toBeNull();
+  });
+
+  it('enforces admission slot and money caps atomically under concurrent workers', async () => {
+    const { audit, service, team } = await setup({ ai: true });
+    await savePolicy(
+      {
+        scopeKey: 'WORKSPACE',
+        mode: 'ON',
+        inheritParent: true,
+        definition: {
+          stormCap: { windowMinutes: 10, maxRuns: 5 },
+          rules: [
+            rule(
+              'capped',
+              { services: { in: [service.id] } },
+              {
+                depth: 'SUMMARY',
+                budget: { dailyUsd: 0.08, onExhaustion: 'SKIP' },
+              }
+            ),
+          ],
+        },
+        expectedRevision: 0,
+        skipShadowCheck: true,
+      },
+      audit
+    );
+
+    const incA = await createTestIncident('Concurrent A', service.id, {
+      teamId: team.id,
+      urgency: 'HIGH',
+      createdAt: past(2 * MIN),
+    });
+    const incB = await createTestIncident('Concurrent B', service.id, {
+      teamId: team.id,
+      urgency: 'HIGH',
+      createdAt: past(2 * MIN),
+    });
+    await db.alert.createMany({
+      data: [
+        {
+          serviceId: service.id,
+          incidentId: incA.id,
+          severity: 'critical',
+          payload: { summary: 'A', source: 'Datadog', severity: 'critical' },
+        },
+        {
+          serviceId: service.id,
+          incidentId: incB.id,
+          severity: 'critical',
+          payload: { summary: 'B', source: 'Datadog', severity: 'critical' },
+        },
+      ],
+    });
+
+    let arrived = 0;
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const barrierDeps = {
+      ...deps,
+      beforeReserveLock: async () => {
+        arrived += 1;
+        if (arrived === 2) release();
+        await gate;
+      },
+    };
+
+    scriptSummary();
+    await Promise.all([
+      runAutoInvestigation({ subjectKey: incA.id, generation: 1 }, budget, undefined, {
+        ...barrierDeps,
+        now: () => new Date(),
+      }),
+      runAutoInvestigation({ subjectKey: incB.id, generation: 1 }, budget, undefined, {
+        ...barrierDeps,
+        now: () => new Date(),
+      }),
+    ]);
+
+    const decisions = await db.autoInvestigationDecision.findMany({
+      where: { incidentId: { in: [incA.id, incB.id] } },
+    });
+    const admittedToModel = decisions.filter(
+      d =>
+        d.outcome === 'DONE' &&
+        d.ranDepth &&
+        ['SUMMARY', 'INVESTIGATE', 'ESCALATING'].includes(d.ranDepth)
+    );
+    expect(admittedToModel.length, JSON.stringify(decisions)).toBe(1);
+    expect(decisions.some(d => d.outcome === 'BUDGET_SKIPPED')).toBe(true);
+
+    // Also test stormCap at 1 remaining slot with ample money budget -> 1 DONE + 1 DONE:STORM_CAP.
+    await savePolicy(
+      {
+        scopeKey: 'WORKSPACE',
+        mode: 'ON',
+        inheritParent: true,
+        definition: {
+          stormCap: { windowMinutes: 10, maxRuns: 2 },
+          rules: [
+            rule(
+              'capped',
+              { services: { in: [service.id] } },
+              {
+                depth: 'SUMMARY',
+                budget: { dailyUsd: 5, onExhaustion: 'SKIP' },
+              }
+            ),
+          ],
+        },
+        expectedRevision: 1,
+        skipShadowCheck: true,
+      },
+      audit
+    );
+    const incC = await createTestIncident('Concurrent C', service.id, {
+      teamId: team.id,
+      urgency: 'HIGH',
+      createdAt: past(MIN),
+    });
+    const incD = await createTestIncident('Concurrent D', service.id, {
+      teamId: team.id,
+      urgency: 'HIGH',
+      createdAt: past(MIN),
+    });
+    await db.alert.createMany({
+      data: [
+        {
+          serviceId: service.id,
+          incidentId: incC.id,
+          severity: 'critical',
+          payload: { summary: 'C', source: 'Datadog', severity: 'critical' },
+        },
+        {
+          serviceId: service.id,
+          incidentId: incD.id,
+          severity: 'critical',
+          payload: { summary: 'D', source: 'Datadog', severity: 'critical' },
+        },
+      ],
+    });
+    arrived = 0;
+    let release2!: () => void;
+    const gate2 = new Promise<void>(resolve => {
+      release2 = resolve;
+    });
+    const barrierDeps2 = {
+      ...deps,
+      beforeReserveLock: async () => {
+        arrived += 1;
+        if (arrived === 2) release2();
+        await gate2;
+      },
+    };
+    scriptSummary();
+    await Promise.all([
+      runAutoInvestigation({ subjectKey: incC.id, generation: 1 }, budget, undefined, {
+        ...barrierDeps2,
+        now: () => new Date(),
+      }),
+      runAutoInvestigation({ subjectKey: incD.id, generation: 1 }, budget, undefined, {
+        ...barrierDeps2,
+        now: () => new Date(),
+      }),
+    ]);
+    const stormDecisions = await db.autoInvestigationDecision.findMany({
+      where: { incidentId: { in: [incC.id, incD.id] } },
+    });
+    expect(
+      stormDecisions.filter(
+        d => d.outcome === 'DONE' && d.ranDepth && ['SUMMARY', 'INVESTIGATE'].includes(d.ranDepth)
+      ).length,
+      JSON.stringify(stormDecisions)
+    ).toBe(1);
+    expect(stormDecisions.some(d => d.outcome === 'DONE:STORM_CAP')).toBe(true);
+  });
+
+  it('queues retry scans for failed brief handoffs and delivers only failed targets without repeating model work', async () => {
+    const { audit, service, team, high } = await setup({ ai: true });
+    await policy(audit, 'ON', [
+      rule(
+        'handoff-retry',
+        { services: { in: [service.id] } },
+        {
+          depth: 'SUMMARY',
+          delivery: {
+            targets: ['EMAIL'],
+            emails: ['oncall@example.com'],
+          },
+        }
+      ),
+    ]);
+
+    await db.squireProactiveNote.create({
+      data: {
+        incidentId: high.id,
+        kind: 'INVESTIGATION',
+        generation: 1,
+        mode: 'AI',
+        content: {
+          v: 1,
+          answer: '1. **Database lock** — confidence 80%',
+          partial: false,
+          teamId: team.id,
+          sources: [{ kind: 'incident', id: high.id }],
+          citations: [],
+          revision: 1,
+        },
+      },
+    });
+    const dec = await db.autoInvestigationDecision.create({
+      data: {
+        incidentId: high.id,
+        scopeKey: 'WORKSPACE',
+        ruleId: 'handoff-retry',
+        mode: 'ON',
+        trigger: 'CREATED',
+        depth: 'SUMMARY',
+        ranDepth: 'SUMMARY',
+        urgency: 'HIGH',
+        serviceId: service.id,
+        teamId: team.id,
+        outcome: 'DONE',
+        completedAt: past(2 * MIN),
+        facts: {
+          delivery: {
+            outcome: 'failed',
+            hasFailed: true,
+            pendingDispatch: false,
+            attempts: 1,
+            nextRetryAt: past(60_000).toISOString(),
+            revision: 1,
+            destinations: [
+              {
+                target: 'EMAIL',
+                idempotencyKey: `squire-auto-investigation:${high.id}:1:email`,
+                status: 'failed',
+                error: 'TransientError',
+                attempts: 1,
+                updatedAt: past(2 * MIN).toISOString(),
+              },
+            ],
+          },
+        },
+      },
+    });
+
+    await scanAutoInvestigations(budget);
+    const queued = await db.intelligenceWorkItem.findUnique({
+      where: { kind_subjectKey: { kind: WORK_KINDS.AUTO_INVESTIGATION, subjectKey: high.id } },
+    });
+    expect(queued).not.toBeNull();
+
+    // Retry delivery on unchanged incident without making any LLM requests.
+    expect(await run(high.id)).toBe('skipped');
+    expect(model.requests.length).toBe(0);
+    const updated = await db.autoInvestigationDecision.findUniqueOrThrow({ where: { id: dec.id } });
+    const receipt = (updated.facts as { delivery?: { hasFailed?: boolean; destinations?: Array<{ status: string; attempts: number }> } }).delivery;
+    expect(receipt?.hasFailed).toBe(false);
+    expect(receipt?.destinations?.[0]?.status).toBe('queued');
+    expect(receipt?.destinations?.[0]?.attempts).toBe(2);
+  });
 });

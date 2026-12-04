@@ -34,6 +34,12 @@ export const GLOBAL_NOISE_SCOPE_KEY = 'global';
 export const noiseScopeKey = (serviceId?: string | null) =>
   serviceId ? `service:${serviceId}` : GLOBAL_NOISE_SCOPE_KEY;
 
+/** History rows needed to evaluate flapping up to `threshold` transitions reliably. */
+export function flappingHistoryLimit(threshold: number): number {
+  const bounded = Math.max(0, Math.min(PREPAGING_LIMITS.flapping.maxThreshold, threshold));
+  return Math.max(20, bounded * 2 + 2);
+}
+
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'Invalid id');
 const shortText = z.string().trim().min(1).max(120);
 const longText = z.string().trim().max(500);

@@ -4,6 +4,7 @@ import {
   observeOperationalHistogram,
 } from '@/lib/metrics/operational/registry';
 import {
+  flappingHistoryLimit,
   PREPAGING_LIMITS,
   type NoiseControlDefinition,
   type NoiseControlModeValue,
@@ -503,7 +504,7 @@ async function decideWithLookups(
         fingerprintHash: definition.flapping.keyOnFingerprint ? input.fingerprintHash : null,
       },
       since,
-      20
+      flappingHistoryLimit(definition.flapping.threshold)
     );
     const transitions = countTransitions(statuses);
     if (

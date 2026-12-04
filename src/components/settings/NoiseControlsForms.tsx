@@ -135,9 +135,18 @@ const MODE_CHOICES: ReadonlyArray<Choice<NoiseMode>> = [
  * The three modes as cards, with the evidence for turning ON shown only when it matters. It lives inside the
  * keyed form, so it starts from the saved mode again after every publish.
  */
-function ModeChoices({ initial, readiness }: { initial: NoiseMode; readiness: NoiseReadiness }) {
+function ModeChoices({
+  initial,
+  readiness,
+  forceAcknowledgement = false,
+}: {
+  initial: NoiseMode;
+  readiness: NoiseReadiness;
+  forceAcknowledgement?: boolean;
+}) {
   const [mode, setMode] = useState<NoiseMode>(initial);
-  const needsAcknowledgement = mode === 'ON' && initial !== 'ON' && !readiness.ready;
+  const needsAcknowledgement =
+    mode === 'ON' && !readiness.ready && (initial !== 'ON' || forceAcknowledgement);
   const wrong = Math.round(readiness.falsePositiveRate * 100);
   const allowed = Math.round(readiness.maxFalsePositiveRate * 100);
   return (
@@ -327,7 +336,11 @@ export function NoisePolicyForm({
             }
           />
         </div>
-        <ModeChoices initial={policy.mode} readiness={readiness} />
+        <ModeChoices
+          initial={policy.mode}
+          readiness={readiness}
+          forceAcknowledgement={!state.ok && /SHADOW|I understand/i.test(state.message)}
+        />
         <div className="space-y-3">
           <h3 className="text-sm font-semibold">What it does</h3>
           <NoiseFeature
@@ -1111,14 +1124,41 @@ export function SimulationForm({ services }: { services: Option[] }) {
           {highUrgencyNote(result) && (
             <p className="text-muted-foreground">{highUrgencyNote(result)}</p>
           )}
+          {result.coverage && (
+            <div className="space-y-1 text-xs text-muted-foreground" aria-label="Replay coverage">
+              <p>
+                Replayed {result.coverage.alertsReplayed.toLocaleString('en-US')} alert
+                {result.coverage.alertsReplayed === 1 ? '' : 's'}
+                {result.coverage.droppedAlertsIncluded > 0
+                  ? ` (including ${result.coverage.droppedAlertsIncluded} previously dropped)`
+                  : ''}
+                {result.coverage.totalAlertsInWindow > result.coverage.alertsReplayed
+                  ? ` of ${result.coverage.totalAlertsInWindow.toLocaleString('en-US')} in window`
+                  : ''}
+                .
+              </p>
+              {result.coverage.gaps.map(gap => (
+                <p key={gap}>{gap}</p>
+              ))}
+            </div>
+          )}
           {result.examples.length > 0 && (
             <ul className="divide-y divide-border rounded-md border border-border">
-              {result.examples.map(example => (
-                <li key={`${example.incidentId}-${example.action}`} className="px-3 py-2">
+              {result.examples.map((example, idx) => (
+                <li
+                  key={`${example.incidentId ?? example.alertId ?? idx}-${example.action}`}
+                  className="px-3 py-2"
+                >
                   <span className="font-medium">{example.action}</span> · {example.reason} ·{' '}
-                  <a className="underline" href={`/incidents/${example.incidentId}`}>
-                    {example.summary || example.incidentId}
-                  </a>{' '}
+                  {example.incidentId ? (
+                    <a className="underline" href={`/incidents/${example.incidentId}`}>
+                      {example.summary || example.incidentId}
+                    </a>
+                  ) : (
+                    <span>
+                      {example.summary || example.alertId || 'Previously dropped alert'}
+                    </span>
+                  )}{' '}
                   · {formatAt(example.at)}
                 </li>
               ))}

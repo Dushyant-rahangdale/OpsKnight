@@ -180,32 +180,52 @@ export async function reversePrePagingDecision(
   });
   if (!decision) return { outcome: 'not_found' };
   if (decision.reversedAt) return { outcome: 'already_reversed' };
+  const claimedAt = new Date();
   const marked = await prisma.prePagingDecision.updateMany({
     where: { id, reversedAt: null },
-    data: { reversedAt: new Date(), reversedById: actor.actorId },
+    data: { reversedAt: claimedAt, reversedById: actor.actorId },
   });
   if (marked.count !== 1) return { outcome: 'already_reversed' };
-  await logAudit({
-    action: 'intelligence.noise.decision.reversed',
-    entityType: 'SYSTEM_CONFIG',
-    entityId: `prepaging-decision:${id}`,
-    actorId: actor.actorId,
-    source: actor.source,
-    details: { control: decision.control, action: decision.action, applied: decision.applied },
-  });
+
+  const recordReverseAudit = async () => {
+    await logAudit({
+      action: 'intelligence.noise.decision.reversed',
+      entityType: 'SYSTEM_CONFIG',
+      entityId: `prepaging-decision:${id}`,
+      actorId: actor.actorId,
+      source: actor.source,
+      details: { control: decision.control, action: decision.action, applied: decision.applied },
+    });
+  };
 
   const pagingWasPrevented =
     decision.applied &&
     ['SUPPRESS', 'APPEND', 'GROUP_CHILD', 'HOLD', 'DROP'].includes(decision.action) &&
     decision.alertId !== null &&
     options.reingest !== false;
-  if (!pagingWasPrevented) return { outcome: 'reversed', incidentId: null };
+  if (!pagingWasPrevented) {
+    await recordReverseAudit();
+    return { outcome: 'reversed', incidentId: null };
+  }
 
   const alert = await prisma.alert.findUnique({
     where: { id: decision.alertId! },
     select: { payload: true, dedupKey: true, serviceId: true },
   });
-  if (!alert) return { outcome: 'reversed', incidentId: null };
+  if (!alert) {
+    await recordReverseAudit();
+    return { outcome: 'reversed', incidentId: null };
+  }
+  const reversalDedupKey = `${alert.dedupKey ?? decision.id}:ungrouped:${decision.id}`;
+  const existingReversal = await prisma.incident.findFirst({
+    where: { serviceId: alert.serviceId, dedupKey: reversalDedupKey },
+    select: { id: true },
+  });
+  if (existingReversal) {
+    await recordReverseAudit();
+    return { outcome: 'reversed', incidentId: existingReversal.id };
+  }
+
   const payload = (alert.payload ?? {}) as Record<string, unknown>;
   const severities = ['critical', 'error', 'warning', 'info'] as const;
   const severity = severities.find(level => level === payload.severity) ?? 'warning';
@@ -214,7 +234,7 @@ export async function reversePrePagingDecision(
     const result = await processEvent(
       {
         event_action: 'trigger',
-        dedup_key: `${alert.dedupKey ?? decision.id}:ungrouped:${decision.id}`,
+        dedup_key: reversalDedupKey,
         payload: {
           summary:
             typeof payload.summary === 'string'
@@ -234,8 +254,26 @@ export async function reversePrePagingDecision(
       NOISE_CONTROL_REVERSAL_INTEGRATION_ID
     );
     const incidentId = 'incident' in result && result.incident ? result.incident.id : null;
+    await recordReverseAudit();
     return { outcome: 'reversed', incidentId };
   } catch (error) {
+    const createdBeforeFailure = await prisma.incident
+      .findFirst({
+        where: { serviceId: alert.serviceId, dedupKey: reversalDedupKey },
+        select: { id: true },
+      })
+      .catch(() => null);
+    if (createdBeforeFailure) {
+      await recordReverseAudit();
+      return { outcome: 'reversed', incidentId: createdBeforeFailure.id };
+    }
+    // Release the claim when alert replay failed before creating an incident so Reverse remains retryable.
+    await prisma.prePagingDecision
+      .updateMany({
+        where: { id, reversedAt: claimedAt },
+        data: { reversedAt: null, reversedById: null },
+      })
+      .catch(() => undefined);
     logger.warn('[Intelligence] Could not re-ingest a reversed noise decision', {
       decisionId: id,
       error: error instanceof Error ? error.message : String(error),
@@ -243,7 +281,7 @@ export async function reversePrePagingDecision(
     throw new AppError({
       code: 'INTERNAL_ERROR',
       userMessage:
-        'The decision was reversed, but the alert could not be re-ingested. Trigger it again from its source.',
+        'The decision could not be reversed because alert replay failed. Try reversing it again.',
     });
   }
 }

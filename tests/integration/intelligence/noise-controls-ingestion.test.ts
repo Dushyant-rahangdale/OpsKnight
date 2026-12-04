@@ -13,6 +13,7 @@ import {
   primePrePagingSnapshot,
   resetPrePagingSnapshot,
   reversePrePagingDecision,
+  saveNoiseControlPolicy,
   setPrePagingDeadlineMs,
   type PrePagingInput,
 } from '@/lib/intelligence/noise-controls';
@@ -1003,4 +1004,72 @@ describe('early lookups (pool route)', () => {
       expect(await pagingJobs(other.id)).toHaveLength(1);
     }
   );
+
+  it.each([19, 20, 50])(
+    'triggers flapping suppression at threshold %i when enough state transitions exist',
+    async threshold => {
+      const { service } = await setup();
+      await policy(service.id, 'ON', {
+        flapping: { enabled: true, threshold, windowSeconds: 600 },
+      });
+      const earlier = await db.incident.create({
+        data: { title: 'Flapping target', serviceId: service.id, status: 'RESOLVED' },
+      });
+      const totalPrior = threshold + 1;
+      await db.alert.createMany({
+        data: Array.from({ length: totalPrior }, (_, i) => ({
+          serviceId: service.id,
+          incidentId: earlier.id,
+          dedupKey: `noise-it:flap-${threshold}`,
+          status: i % 2 === 0 ? 'RESOLVED' : 'TRIGGERED',
+          payload: {},
+          createdAt: new Date(Date.now() - (i + 1) * 1_000),
+        })),
+      });
+      const result = await ingest(service.id, event({}, `flap-${threshold}`));
+      expect(result.action).toBe('suppressed');
+      expect(incidentOf(result).status).toBe('SUPPRESSED');
+      expect(await decisions(service.id)).toMatchObject([
+        { control: 'FLAPPING', action: 'SUPPRESS', applied: true },
+      ]);
+    }
+  );
+
+  it('applies dependency topology to services inheriting the workspace global storm policy', async () => {
+    const { actor } = await setup();
+    const upstream = await createTestService('Database');
+    const downstream = await createTestService('Checkout');
+    await db.serviceDependency.create({
+      data: {
+        upstreamServiceId: upstream.id,
+        downstreamServiceId: downstream.id,
+        origin: 'DECLARED',
+        status: 'ACTIVE',
+        evidence: {},
+      },
+    });
+    await saveNoiseControlPolicy(
+      {
+        serviceId: null,
+        mode: 'ON',
+        definition: {
+          schemaVersion: 1,
+          storm: { enabled: true, threshold: 2, windowSeconds: 300, topology: true, holdSeconds: 0 },
+        },
+        expectedRevision: 0,
+        acknowledgeReadiness: true,
+      },
+      actor
+    );
+    await primePrePagingSnapshot();
+
+    const first = incidentOf(await ingest(upstream.id, event({}, 'up-1')));
+    await ingest(upstream.id, event({}, 'up-2'));
+    const child = await ingest(downstream.id, event({}, 'down-1'));
+    expect(child.action).toBe('grouped');
+    const rel = await db.incidentRelationship.findFirstOrThrow({
+      where: { sourceIncidentId: incidentOf(child).id, type: 'PARENT_CHILD' },
+    });
+    expect(rel.targetIncidentId).toBe(first.id);
+  });
 });

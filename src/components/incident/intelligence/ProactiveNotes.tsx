@@ -14,6 +14,22 @@ import type {
 
 const modeLabel = (mode: 'BASIC' | 'AI') => (mode === 'AI' ? 'Written with AI' : 'Basic mode');
 const LABEL = 'text-2xs font-semibold uppercase tracking-wider text-muted-foreground';
+const DELIVERY_TARGET_LABELS: Readonly<Record<string, string>> = {
+  WAR_ROOM: 'War room',
+  ALERT_THREAD: 'Alert thread',
+  CHANNEL: 'Chat channel',
+  EMAIL: 'Email',
+  JIRA: 'Jira',
+  WEBHOOK: 'Webhook',
+};
+const DELIVERY_STATUS_TONES: Readonly<
+  Record<'queued' | 'delivered' | 'suppressed' | 'failed', string>
+> = {
+  delivered: 'bg-status-ok/15 text-status-ok',
+  queued: 'bg-muted text-foreground',
+  suppressed: 'bg-muted text-muted-foreground',
+  failed: 'bg-status-critical/15 text-status-critical',
+};
 
 /** "12m before onset", "18h before onset", "3d before onset". */
 function beforeOnset(minutes: number): string {
@@ -226,34 +242,53 @@ export function ProactiveNotes({
         <details className="space-y-2 text-sm" open={!investigation}>
           <summary className="cursor-pointer font-medium">Telemetry evidence</summary>
           {decision && (
-            <p className="text-xs text-muted-foreground">
-              Auto-investigation
-              {decision.ruleId ? ` (rule ${decision.ruleId})` : ''}:{' '}
-              {decision.mode === 'SHADOW'
-                ? `would run ${decision.depth.toLowerCase()} (shadow mode)`
-                : decision.outcome === 'DEDUPED' && decision.linkedIncidentId
-                  ? 'linked to a correlated incident’s run'
-                  : `${(decision.ranDepth ?? decision.depth).toLowerCase()} · ${decision.outcome.toLowerCase().replace(/_/g, ' ')}`}{' '}
-              · <RelativeTime date={decision.createdAt} format="long" />
-              {decision.linkedIncidentId && (
-                <>
-                  {' '}
-                  ·{' '}
-                  <Link
-                    href={`${routePrefix}/incidents/${decision.linkedIncidentId}`}
-                    className="hover:underline"
-                  >
-                    open the linked incident
-                  </Link>
-                </>
+            <div className="space-y-1.5">
+              <p className="text-xs text-muted-foreground">
+                Auto-investigation
+                {decision.ruleId ? ` (rule ${decision.ruleId})` : ''}:{' '}
+                {decision.mode === 'SHADOW'
+                  ? `would run ${decision.depth.toLowerCase()} (shadow mode)`
+                  : decision.outcome === 'WAITING_LINKED' && decision.linkedIncidentId
+                    ? 'waiting for a correlated incident’s investigation'
+                    : decision.outcome === 'DEDUPED' && decision.linkedIncidentId
+                      ? 'linked to a correlated incident’s run'
+                      : `${(decision.ranDepth ?? decision.depth).toLowerCase()} · ${decision.outcome.toLowerCase().replace(/_/g, ' ')}`}{' '}
+                · <RelativeTime date={decision.createdAt} format="long" />
+                {decision.linkedIncidentId && (
+                  <>
+                    {' '}
+                    ·{' '}
+                    <Link
+                      href={`${routePrefix}/incidents/${decision.linkedIncidentId}`}
+                      className="hover:underline"
+                    >
+                      open the linked incident
+                    </Link>
+                  </>
+                )}
+              </p>
+              {decision.delivery.length > 0 && (
+                <ul className="flex flex-wrap gap-1.5 text-2xs" aria-label="Brief delivery status">
+                  {decision.delivery.map(item => (
+                    <li
+                      key={item.target}
+                      className={`rounded-full px-2 py-0.5 font-medium ${DELIVERY_STATUS_TONES[item.status]}`}
+                    >
+                      {DELIVERY_TARGET_LABELS[item.target] ?? item.target} · {item.status}
+                    </li>
+                  ))}
+                </ul>
               )}
-            </p>
+            </div>
           )}
           {autoInvestigation.evidence && <EvidencePackView pack={autoInvestigation.evidence} />}
           {canRerun && <RerunInvestigationButton incidentId={incidentId} />}
-          {decision?.mode === 'ON' && decision.completedAt && decision.ranDepth && (
-            <AutoInvestigationFeedback incidentId={incidentId} current={decision.feedback} />
-          )}
+          {decision?.mode === 'ON' &&
+            decision.outcome !== 'WAITING_LINKED' &&
+            decision.completedAt &&
+            decision.ranDepth && (
+              <AutoInvestigationFeedback incidentId={incidentId} current={decision.feedback} />
+            )}
         </details>
       )}
       {!autoInvestigation && investigation && canRerun && (

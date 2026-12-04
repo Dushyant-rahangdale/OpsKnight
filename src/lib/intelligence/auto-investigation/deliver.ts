@@ -38,9 +38,80 @@ export interface DeliveryInput {
   pack: EvidencePack | null;
   /** 1 for the first run; later runs are live re-assessments. */
   revision: number;
+  /** Retry subset: when provided, only these destinations are attempted and prior states preserved. */
+  onlyTargets?: ReadonlySet<DeliveryPlan['targets'][number]>;
+  priorDestinations?: readonly DestinationDeliveryState[];
+  attempt?: number;
+  now?: Date;
 }
 
-export type DeliveryOutcome = 'delivered' | 'quiet' | 'nothing' | 'resolved' | 'rate_limited';
+export type DeliveryOutcome =
+  | 'delivered'
+  | 'quiet'
+  | 'nothing'
+  | 'resolved'
+  | 'rate_limited'
+  | 'failed'
+  | 'partial';
+
+export type DestinationStatus = 'queued' | 'delivered' | 'suppressed' | 'failed';
+export type DeliveryTarget = DeliveryPlan['targets'][number];
+
+export interface DestinationDeliveryState {
+  target: DeliveryTarget;
+  idempotencyKey: string;
+  status: DestinationStatus;
+  reason?: string;
+  error?: string;
+  attempts: number;
+  updatedAt: string;
+}
+
+export interface DeliveryReceipt {
+  outcome: DeliveryOutcome;
+  destinations: DestinationDeliveryState[];
+  hasFailed: boolean;
+  pendingDispatch: boolean;
+  attempts: number;
+  nextRetryAt: string | null;
+  revision: number;
+}
+
+export const DELIVERY_RETRY_MAX_ATTEMPTS = 5;
+
+const destinationKey = (incidentId: string, revision: number, target: DeliveryTarget) =>
+  `squire-auto-investigation:${incidentId}:${revision}:${target.toLowerCase()}`;
+
+export function nextDeliveryRetryAt(now: Date, attempts: number): string {
+  const backoffMs = Math.min(30 * 60_000, 60_000 * Math.pow(2, Math.max(0, attempts - 1)));
+  return new Date(now.getTime() + backoffMs).toISOString();
+}
+
+export function initialDeliveryReceipt(
+  incidentId: string,
+  revision: number,
+  plan: DeliveryPlan,
+  now: Date
+): DeliveryReceipt | null {
+  if (!plan.targets.length) return null;
+  const iso = now.toISOString();
+  return {
+    outcome: 'delivered',
+    destinations: plan.targets.map(target => ({
+      target,
+      idempotencyKey: destinationKey(incidentId, revision, target),
+      status: 'queued',
+      reason: 'pending_handoff',
+      attempts: 0,
+      updatedAt: iso,
+    })),
+    hasFailed: false,
+    pendingDispatch: true,
+    attempts: 0,
+    nextRetryAt: new Date(now.getTime() + 60_000).toISOString(),
+    revision,
+  };
+}
 
 // shortcut: the signing secret is derived from the active encryption key, so rotating that key changes it;
 // store a dedicated secret if receivers need it to survive key rotation.
@@ -166,20 +237,53 @@ export function nextChecksOf(answer: string | null | undefined): string[] {
     .map(line => (line.length > 240 ? `${line.slice(0, 239)}…` : line));
 }
 
-export async function deliverAutoInvestigation(input: DeliveryInput): Promise<DeliveryOutcome> {
+export async function deliverAutoInvestigation(input: DeliveryInput): Promise<DeliveryReceipt> {
   const { plan, incidentId } = input;
-  if (!plan.targets.length) return 'nothing';
+  const now = input.now ?? new Date();
+  const attempt = input.attempt ?? 1;
+  const nowIso = now.toISOString();
+  const previousMap = new Map((input.priorDestinations ?? []).map(item => [item.target, item]));
+
+  const buildSuppressedReceipt = (
+    outcome: DeliveryOutcome,
+    reason: string
+  ): DeliveryReceipt => ({
+    outcome,
+    destinations: plan.targets.map(target => {
+      const prior = previousMap.get(target);
+      if (prior && !input.onlyTargets?.has(target) && input.onlyTargets) return prior;
+      return {
+        target,
+        idempotencyKey: destinationKey(incidentId, input.revision, target),
+        status: 'suppressed',
+        reason,
+        attempts: attempt,
+        updatedAt: nowIso,
+      };
+    }),
+    hasFailed: false,
+    pendingDispatch: false,
+    attempts: attempt,
+    nextRetryAt: null,
+    revision: input.revision,
+  });
+
+  if (!plan.targets.length) {
+    return buildSuppressedReceipt('nothing', 'no_targets');
+  }
   const incident = await prisma.incident.findUnique({
     where: { id: incidentId },
     select: { status: true },
   });
-  if (!incident) return 'nothing';
-  if (plan.suppressIfResolved && incident.status === 'RESOLVED') return 'resolved';
-  if (inQuietHours(plan)) return 'quiet';
+  if (!incident) return buildSuppressedReceipt('nothing', 'incident_missing');
+  if (plan.suppressIfResolved && incident.status === 'RESOLVED')
+    return buildSuppressedReceipt('resolved', 'incident_resolved');
+  if (inQuietHours(plan, now)) return buildSuppressedReceipt('quiet', 'quiet_hours');
   const markdown = deliveryMarkdown(input);
-  if (!markdown) return 'quiet';
+  if (!markdown) return buildSuppressedReceipt('quiet', 'suppressed_by_policy');
   // POST_ONCE: later runs only update the in-app note.
-  if (plan.updates === 'POST_ONCE' && input.revision > 1) return 'quiet';
+  if (plan.updates === 'POST_ONCE' && input.revision > 1)
+    return buildSuppressedReceipt('quiet', 'post_once');
   if (
     !(
       await checkRateLimit(
@@ -189,7 +293,7 @@ export async function deliverAutoInvestigation(input: DeliveryInput): Promise<De
       )
     ).allowed
   )
-    return 'rate_limited';
+    return buildSuppressedReceipt('rate_limited', 'rate_limited');
 
   const verdict = input.answer ? readVerdict(input.answer) : null;
   const heading = input.answer
@@ -208,11 +312,23 @@ export async function deliverAutoInvestigation(input: DeliveryInput): Promise<De
       ...(kind === 'INVESTIGATION' && !plan.template ? { card: briefCard(input) } : {}),
     });
 
+  const destinations: DestinationDeliveryState[] = [];
   for (const target of plan.targets) {
+    const prior = previousMap.get(target);
+    if (input.onlyTargets && !input.onlyTargets.has(target)) {
+      if (prior) destinations.push(prior);
+      continue;
+    }
+    const idempotencyKey = destinationKey(incidentId, input.revision, target);
+    let status: DestinationStatus = 'suppressed';
+    let reason: string | undefined;
+    let errorMessage: string | undefined;
     try {
-      if (target === 'WAR_ROOM') await post('WAR_ROOM');
-      else if (target === 'ALERT_THREAD') await post('ALERT_THREAD');
-      else if (target === 'CHANNEL' && plan.channel) {
+      if (target === 'WAR_ROOM') {
+        status = (await post('WAR_ROOM')) ?? 'delivered';
+      } else if (target === 'ALERT_THREAD') {
+        status = (await post('ALERT_THREAD')) ?? 'delivered';
+      } else if (target === 'CHANNEL' && plan.channel) {
         await enqueueCentralNotification({
           category: 'INCIDENT',
           channel: plan.channel.provider === 'SLACK' ? 'SLACK' : 'MICROSOFT_TEAMS',
@@ -223,7 +339,7 @@ export async function deliverAutoInvestigation(input: DeliveryInput): Promise<De
           templateKey: 'squire-auto-investigation-channel',
           sourceType: 'SQUIRE_AUTO_INVESTIGATION',
           sourceId: incidentId,
-          eventKey: `squire-auto-investigation:${incidentId}:${input.revision}:channel:${plan.channel.channel}`,
+          eventKey: `${idempotencyKey}:${plan.channel.channel}`,
           displayMessage: heading.slice(0, 200),
           trafficClass: 'TRANSACTIONAL',
           payload: {
@@ -237,6 +353,7 @@ export async function deliverAutoInvestigation(input: DeliveryInput): Promise<De
             url: `${getBaseUrl()}${link(incidentId)}`,
           },
         });
+        status = 'queued';
       } else if (target === 'EMAIL' && plan.emails?.length) {
         const [{ renderEmail }, { SquireAutoInvestigationEmail }] = await Promise.all([
           import('@/emails/render'),
@@ -273,7 +390,7 @@ export async function deliverAutoInvestigation(input: DeliveryInput): Promise<De
             templateKey: 'squire-auto-investigation',
             sourceType: 'SQUIRE_AUTO_INVESTIGATION',
             sourceId: incidentId,
-            eventKey: `squire-auto-investigation:${incidentId}:${input.revision}:email:${to}`,
+            eventKey: `${idempotencyKey}:${to}`,
             displayMessage: heading.slice(0, 200),
             trafficClass: 'TRANSACTIONAL',
             payload: {
@@ -283,6 +400,7 @@ export async function deliverAutoInvestigation(input: DeliveryInput): Promise<De
               ...template,
             },
           });
+        status = 'queued';
       } else if (target === 'JIRA') {
         // A comment on every Jira issue linked to the incident, through the durable Jira operation queue.
         const links = await prisma.externalIssueLink.findMany({
@@ -290,7 +408,7 @@ export async function deliverAutoInvestigation(input: DeliveryInput): Promise<De
           select: { externalKey: true },
           take: 5,
         });
-        if (links.length)
+        if (links.length) {
           await enqueueJiraCommentOperations(
             links.flatMap(row =>
               row.externalKey
@@ -309,6 +427,11 @@ export async function deliverAutoInvestigation(input: DeliveryInput): Promise<De
                 : []
             )
           );
+          status = 'queued';
+        } else {
+          status = 'suppressed';
+          reason = 'no_linked_issue';
+        }
       } else if (target === 'WEBHOOK' && plan.webhookUrl) {
         // A durable notification intent: the control plane retries, records every attempt and applies the
         // outbound address checks (HTTPS only here, enforced when the rule was saved).
@@ -323,7 +446,7 @@ export async function deliverAutoInvestigation(input: DeliveryInput): Promise<De
           templateKey: 'squire-auto-investigation',
           sourceType: 'SQUIRE_AUTO_INVESTIGATION',
           sourceId: incidentId,
-          eventKey: `squire-auto-investigation:${incidentId}:${input.revision}:${endpoint}`,
+          eventKey: `${idempotencyKey}:${endpoint}`,
           displayMessage: heading.slice(0, 200),
           trafficClass: 'TRANSACTIONAL',
           payload: {
@@ -346,14 +469,44 @@ export async function deliverAutoInvestigation(input: DeliveryInput): Promise<De
             },
           },
         });
+        status = 'queued';
+      } else {
+        status = 'suppressed';
+        reason = 'target_unconfigured';
       }
     } catch (error) {
-      // One failing destination never stops the others; chat delivery retries on its own.
+      status = 'failed';
+      errorMessage = error instanceof Error ? error.name : 'error';
+      // One failing destination never stops the others; failed states remain retryable on decision facts.
       logger.warn('[Squire] Auto-investigation delivery failed', {
         target,
-        error: error instanceof Error ? error.name : 'error',
+        error: errorMessage,
       });
     }
+    destinations.push({
+      target,
+      idempotencyKey,
+      status,
+      ...(reason ? { reason } : {}),
+      ...(errorMessage ? { error: errorMessage } : {}),
+      attempts: attempt,
+      updatedAt: nowIso,
+    });
   }
-  return 'delivered';
+
+  const hasFailed = destinations.some(d => d.status === 'failed');
+  const anySucceeded = destinations.some(d => d.status === 'delivered' || d.status === 'queued');
+  const outcome: DeliveryOutcome = hasFailed ? (anySucceeded ? 'partial' : 'failed') : 'delivered';
+  return {
+    outcome,
+    destinations,
+    hasFailed,
+    pendingDispatch: false,
+    attempts: attempt,
+    nextRetryAt:
+      hasFailed && attempt < DELIVERY_RETRY_MAX_ATTEMPTS
+        ? nextDeliveryRetryAt(now, attempt)
+        : null,
+    revision: input.revision,
+  };
 }

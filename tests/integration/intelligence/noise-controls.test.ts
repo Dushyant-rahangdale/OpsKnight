@@ -9,6 +9,7 @@ import { correlateIncident } from '@/lib/intelligence/correlation/handler';
 import { indexIncident } from '@/lib/intelligence/jobs/indexer';
 import { publishPolicyVersion } from '@/lib/intelligence/settings/service';
 import {
+  DEFAULT_NOISE_CONTROL_DEFINITION,
   assessNoiseReadiness,
   createHeartbeatMonitor,
   createMaintenanceWindow,
@@ -612,5 +613,185 @@ describe('suggestions, simulation and correlation upgrades', () => {
     expect(await correlateIncident({ subjectKey: third.id }, settings)).toMatchObject({
       outcome: 'skipped_critical',
     });
+  });
+
+  it('ties SHADOW readiness to proposed rules and scope, and audits overrides on live rule edits', async () => {
+    const { service, actor } = await setup();
+    const other = await createTestService('Other');
+    const ruleA = {
+      schemaVersion: 1,
+      orchestration: {
+        rules: [
+          {
+            id: 'drop-a',
+            name: 'Drop A',
+            enabled: true,
+            coversCritical: false,
+            conditions: [{ field: 'summary', op: 'contains', value: 'noise-a' }],
+            actions: [{ type: 'DROP' }],
+          },
+        ],
+      },
+    };
+    const shadowA = await saveNoiseControlPolicy(
+      { serviceId: service.id, mode: 'SHADOW', definition: ruleA, expectedRevision: 0 },
+      actor
+    );
+    // 55 shadow decisions under ruleA on `service` AND 55 under `other`.
+    const shadowOther = await saveNoiseControlPolicy(
+      { serviceId: other.id, mode: 'SHADOW', definition: ruleA, expectedRevision: 0 },
+      actor
+    );
+    await db.prePagingDecision.createMany({
+      data: [
+        ...Array.from({ length: 55 }, () => ({
+          serviceId: service.id,
+          control: 'ORCHESTRATION' as const,
+          action: 'DROP' as const,
+          mode: 'SHADOW' as const,
+          applied: false,
+          reason: 'shadow',
+          evidence: {},
+          policyVersionId: shadowA.versionId!,
+        })),
+        ...Array.from({ length: 55 }, () => ({
+          serviceId: other.id,
+          control: 'ORCHESTRATION' as const,
+          action: 'DROP' as const,
+          mode: 'SHADOW' as const,
+          applied: false,
+          reason: 'shadow',
+          evidence: {},
+          policyVersionId: shadowOther.versionId!,
+        })),
+      ],
+    });
+    expect(await assessNoiseReadiness(service.id)).toMatchObject({
+      ready: true,
+      shadowDecisions: 55,
+    });
+    // Global readiness must NOT inherit service-level shadow decisions.
+    expect(await assessNoiseReadiness(null)).toMatchObject({ ready: false, shadowDecisions: 0 });
+
+    // Changing rule A -> rule B during promotion cannot use rule A's old shadow decisions.
+    const ruleB = {
+      ...ruleA,
+      orchestration: {
+        rules: [
+          {
+            ...ruleA.orchestration.rules[0],
+            conditions: [{ field: 'summary', op: 'contains', value: 'noise-b' }],
+          },
+        ],
+      },
+    };
+    await expect(
+      saveNoiseControlPolicy(
+        { serviceId: service.id, mode: 'ON', definition: ruleB, expectedRevision: 1 },
+        actor
+      )
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+
+    // Turning ON exact rule A succeeds with zero override because fresh evidence matches it.
+    const liveA = await saveNoiseControlPolicy(
+      { serviceId: service.id, mode: 'ON', definition: ruleA, expectedRevision: 1 },
+      actor
+    );
+    expect(liveA.mode).toBe('ON');
+
+    // Changing live ON ruleA -> ruleB without fresh shadow or override is refused, and succeeds with audited override.
+    await expect(
+      saveNoiseControlPolicy(
+        { serviceId: service.id, mode: 'ON', definition: ruleB, expectedRevision: liveA.revision },
+        actor
+      )
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+
+    const liveB = await saveNoiseControlPolicy(
+      {
+        serviceId: service.id,
+        mode: 'ON',
+        definition: ruleB,
+        expectedRevision: liveA.revision,
+        acknowledgeReadiness: true,
+      },
+      actor
+    );
+    expect(liveB.mode).toBe('ON');
+    const latestAudit = await db.auditLog.findFirstOrThrow({
+      where: { action: 'intelligence.noise.policy.saved' },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(latestAudit.details).toMatchObject({
+      newValue: { acknowledgedReadiness: true },
+    });
+  });
+
+  it('includes previously dropped alerts in historical replay and reports coverage exclusions', async () => {
+    const { service, admin, actor } = await setup();
+    const dropRule = {
+      ...DEFAULT_NOISE_CONTROL_DEFINITION,
+      orchestration: {
+        rules: [
+          {
+            id: 'drop-debug',
+            name: 'Drop debug',
+            enabled: true,
+            coversCritical: false,
+            conditions: [{ field: 'summary' as const, op: 'contains' as const, value: 'debug' }],
+            actions: [{ type: 'DROP' as const }],
+          },
+        ],
+      },
+    };
+    await saveNoiseControlPolicy(
+      { serviceId: service.id, mode: 'ON', definition: dropRule, expectedRevision: 0, acknowledgeReadiness: true },
+      actor
+    );
+    // Dropped alert with payload context (incidentId IS NULL), one without context, and one resolved alert.
+    await db.alert.createMany({
+      data: [
+        {
+          serviceId: service.id,
+          incidentId: null,
+          status: 'TRIGGERED',
+          severity: 'info',
+          labels: {},
+          payload: { summary: 'debug probe timeout', source: 'monitor' },
+        },
+        {
+          serviceId: service.id,
+          incidentId: null,
+          status: 'TRIGGERED',
+          severity: 'info',
+          labels: {},
+          payload: {},
+        },
+      ],
+    });
+    const openInc = await createTestIncident('Real outage', service.id, { urgency: 'MEDIUM' });
+    await db.alert.create({
+      data: {
+        serviceId: service.id,
+        incidentId: openInc.id,
+        status: 'RESOLVED',
+        severity: 'info',
+        labels: {},
+        payload: { summary: 'resolved follow-up' },
+      },
+    });
+
+    const outcome = await simulatePrePagingControls(settings, {
+      serviceId: service.id,
+      days: 7,
+      createdById: admin.id,
+      candidate: { definition: dropRule },
+    });
+    expect(outcome.coverage.droppedAlertsIncluded).toBe(1);
+    expect(outcome.coverage.excluded.missingContext).toBe(1);
+    expect(outcome.coverage.excluded.nonTriggerOrDuplicateAlert).toBe(1);
+    expect(outcome.byAction.DROP).toBe(1);
+    expect(outcome.coverage.gaps.join('\n')).toMatch(/previously dropped alert/i);
+    expect(outcome.coverage.gaps.join('\n')).toMatch(/payload context/i);
   });
 });

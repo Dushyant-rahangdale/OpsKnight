@@ -23,6 +23,8 @@ import {
 } from './contract';
 import { refreshPrePagingSnapshot } from './cache';
 import { ensureCurrentVersion, lockNoiseScope, recordPublishedVersion } from './policy-versions';
+import { changesSuppressOrDropBehavior, noiseVersionChecksum } from './versioning';
+import { enqueueNoiseUnsuppressSweep } from './sweep';
 import { validateWindowTiming, windowSpans } from './recurrence';
 
 type Client = Prisma.TransactionClient | typeof prisma;
@@ -145,12 +147,53 @@ export interface NoiseReadiness {
 export async function assessNoiseReadiness(
   serviceId: string | null,
   now: Date = new Date(),
-  client: Client = prisma
+  client: Client = prisma,
+  proposed?: { definition?: NoiseControlDefinition; revision?: number }
 ): Promise<NoiseReadiness> {
   const since = new Date(now.getTime() - NOISE_READINESS.windowDays * 86_400_000);
+  const scopeKey = noiseScopeKey(serviceId);
+  const [policyRow, versions] = await Promise.all([
+    proposed?.definition
+      ? Promise.resolve(null)
+      : client.noiseControlPolicy.findUnique({
+          where: { scopeKey },
+          select: { definition: true, revision: true },
+        }),
+    client.noiseControlPolicyVersion.findMany({
+      where: { scopeKey },
+      orderBy: { versionNumber: 'desc' },
+      take: 50,
+      select: { id: true, mode: true, checksum: true, policyRevision: true },
+    }),
+  ]);
+  const targetDefinition = proposed?.definition
+    ? proposed.definition
+    : policyRow
+      ? (noiseControlDefinitionSchema.safeParse(policyRow.definition).data ??
+        DEFAULT_NOISE_CONTROL_DEFINITION)
+      : DEFAULT_NOISE_CONTROL_DEFINITION;
+  const targetChecksum = noiseVersionChecksum('SHADOW', targetDefinition);
+  const matchingVersionIds: string[] = [];
+  for (const version of versions) {
+    if (proposed?.revision !== undefined && version.policyRevision > proposed.revision) continue;
+    if (version.mode !== 'SHADOW' || version.checksum !== targetChecksum) break;
+    matchingVersionIds.push(version.id);
+  }
+  if (!matchingVersionIds.length) {
+    return {
+      ready: false,
+      shadowDecisions: 0,
+      reversed: 0,
+      falsePositiveRate: 0,
+      windowDays: NOISE_READINESS.windowDays,
+      minimumShadowDecisions: NOISE_READINESS.minimumShadowDecisions,
+      maxFalsePositiveRate: NOISE_READINESS.maxFalsePositiveRate,
+    };
+  }
   const where = {
     createdAt: { gte: since },
     mode: 'SHADOW' as const,
+    policyVersionId: { in: matchingVersionIds },
     ...(serviceId ? { serviceId } : {}),
   };
   const [shadowDecisions, reversed] = await Promise.all([
@@ -204,14 +247,35 @@ async function publishPolicy(
     // A row saved before versioning (or by an older replica) becomes a version first, so the history
     // always contains the state being replaced and a rollback to it is possible.
     const replaced = previous ? await ensureCurrentVersion(tx, previous) : null;
-    if (request.mode === 'ON' && previous?.mode !== 'ON' && !request.acknowledgeReadiness) {
-      const readiness = await assessNoiseReadiness(serviceId, new Date(), tx);
-      if (!readiness.ready)
+    const previousDef = previous
+      ? (noiseControlDefinitionSchema.safeParse(previous.definition).data ??
+        DEFAULT_NOISE_CONTROL_DEFINITION)
+      : DEFAULT_NOISE_CONTROL_DEFINITION;
+    const turningOn = request.mode === 'ON' && previous?.mode !== 'ON';
+    const changingLiveHidingRules =
+      request.mode === 'ON' &&
+      previous?.mode === 'ON' &&
+      changesSuppressOrDropBehavior(
+        { mode: 'ON', definition: previousDef },
+        { mode: 'ON', definition: request.definition }
+      );
+    if ((turningOn || changingLiveHidingRules) && !request.acknowledgeReadiness) {
+      const readiness = await assessNoiseReadiness(serviceId, new Date(), tx, {
+        definition: request.definition,
+        revision: previous?.revision ?? 0,
+      });
+      if (!readiness.ready) {
+        const prefix = changingLiveHidingRules
+          ? 'Live suppress/drop rules changed without fresh SHADOW evidence'
+          : 'Run in SHADOW first';
         throw invalid(
           'mode',
-          `Run in SHADOW first: ${readiness.shadowDecisions}/${readiness.minimumShadowDecisions} shadow decisions in ${readiness.windowDays} days, ${Math.round(readiness.falsePositiveRate * 100)}% marked wrong (max ${readiness.maxFalsePositiveRate * 100}%). Tick "I understand" to turn it on anyway.`
+          `${prefix}: ${readiness.shadowDecisions}/${readiness.minimumShadowDecisions} shadow decisions in ${readiness.windowDays} days, ${Math.round(readiness.falsePositiveRate * 100)}% marked wrong (max ${readiness.maxFalsePositiveRate * 100}%). Tick "I understand" to turn it on anyway.`
         );
+      }
     }
+    const shouldEnqueueUnsuppress =
+      previous?.mode === 'ON' && (request.mode !== 'ON' || changingLiveHidingRules);
     const data = {
       mode: request.mode,
       definition: request.definition as Prisma.InputJsonValue,
@@ -261,11 +325,14 @@ async function publishPolicy(
       },
       tx
     );
-    return { row, version };
+    return { row, version, shouldEnqueueUnsuppress };
   };
   const view = await (externalTx ? run(externalTx) : prisma.$transaction(run));
   // A joined transaction has not committed yet; its caller calls refreshSoon() afterwards.
-  if (!externalTx) refreshSoon();
+  if (!externalTx) {
+    refreshSoon();
+    if (view.shouldEnqueueUnsuppress) void enqueueNoiseUnsuppressSweep();
+  }
   return {
     scopeKey: view.row.scopeKey,
     serviceId: view.row.serviceId,
@@ -494,6 +561,7 @@ export async function endMaintenanceWindow(
     source: actor.source,
   });
   refreshSoon();
+  void enqueueNoiseUnsuppressSweep();
   return 'ended';
 }
 
@@ -558,6 +626,7 @@ export async function setMaintenanceWindowEnabled(
     source: actor.source,
   });
   refreshSoon();
+  if (!enabled) void enqueueNoiseUnsuppressSweep();
   return 'updated';
 }
 
@@ -649,6 +718,7 @@ export async function setSuppressionRuleEnabled(
     source: actor.source,
   });
   refreshSoon();
+  if (!enabled) void enqueueNoiseUnsuppressSweep();
   return 'updated';
 }
 
@@ -666,6 +736,7 @@ export async function deleteSuppressionRule(
     source: actor.source,
   });
   refreshSoon();
+  void enqueueNoiseUnsuppressSweep();
   return 'deleted';
 }
 

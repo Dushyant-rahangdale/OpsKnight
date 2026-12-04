@@ -31,7 +31,7 @@ export const PREVIEW_DAYS = 7;
 export const MATCH_PREVIEW_LIMIT = 2_000;
 
 export interface MatchPreviewExample {
-  incidentId: string;
+  incidentId: string | null;
   summary: string;
   source: string;
   severity: string | null;
@@ -60,7 +60,7 @@ const matchPreviewSchema = z
   .strict();
 
 type AlertRow = {
-  incidentId: string;
+  incidentId: string | null;
   serviceId: string;
   severity: string | null;
   resourceKey: string | null;
@@ -130,7 +130,8 @@ export async function previewMatchers(
     const alert = alertRowToInput(row);
     if (!matchesAll(compiled, alert)) continue;
     matchedAlerts += 1;
-    if (!incidents.has(row.incidentId) && examples.length < 5)
+    const key = row.incidentId ?? `dropped:${matchedAlerts}`;
+    if (!incidents.has(key) && examples.length < 5)
       examples.push({
         incidentId: row.incidentId,
         summary: alert.summary.slice(0, 140),
@@ -138,7 +139,7 @@ export async function previewMatchers(
         severity: row.severity,
         at: row.createdAt,
       });
-    incidents.add(row.incidentId);
+    if (row.incidentId) incidents.add(row.incidentId);
   }
   return {
     days: PREVIEW_DAYS,

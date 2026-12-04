@@ -40,6 +40,7 @@ import { cpus, loadavg } from 'node:os';
 import { dirname, resolve as resolvePath } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { monitorEventLoopDelay, performance, PerformanceObserver } from 'node:perf_hooks';
+import { evaluateCandidateNoiseEffectiveness } from './noise-load-gate';
 import prisma from '../../src/lib/prisma';
 import { poolWaitingCount } from '../../src/lib/db/create-client';
 import { processEvent, type EventPayload } from '../../src/lib/events';
@@ -1113,9 +1114,19 @@ async function main() {
       'no lane work inside the timed burst of a candidate run (contention not exercised)'
     );
   if (totalFailures > 0) breaches.push(`${totalFailures} ingestion failures`);
+  const noiseEffectiveness = evaluateCandidateNoiseEffectiveness(candidate, {
+    noiseControls: options.noiseControls,
+    noiseProfile: options.noiseProfile,
+  });
+  breaches.push(...noiseEffectiveness.breaches);
   const gate = {
-    contract: { maxP99DeltaMs: options.maxP99DeltaMs, maxP50DeltaMs: options.maxP50DeltaMs },
+    contract: {
+      maxP99DeltaMs: options.maxP99DeltaMs,
+      maxP50DeltaMs: options.maxP50DeltaMs,
+      minNoiseLookupSuccessRate: options.noiseControls ? 0.99 : null,
+    },
     medianPairedDeltaMs: { p50: p50DeltaMs, p99: p99DeltaMs },
+    noiseEffectiveness,
     breaches,
     // A run on a host that was not quiet cannot be judged: it is neither a pass nor a fail.
     status: (!hostValidation.valid ? 'INVALID' : breaches.length === 0 ? 'PASS' : 'FAIL') as

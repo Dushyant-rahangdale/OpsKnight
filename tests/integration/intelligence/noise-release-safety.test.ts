@@ -8,10 +8,12 @@ import {
   setPrePagingDeadlineMs,
 } from '@/lib/intelligence/noise-controls';
 import {
+  MAX_STALE_SNAPSHOT_MS,
   setPrePagingSnapshotLoader,
   refreshPrePagingSnapshot,
   peekPrePagingSnapshot,
 } from '@/lib/intelligence/noise-controls/cache';
+import { reversePrePagingDecision } from '@/lib/intelligence/noise-controls/decisions';
 import { runtimeOperationalMetrics } from '@/lib/metrics/operational/registry';
 import { disconnectNoiseLookupClient } from '@/lib/intelligence/noise-controls/lookup-client';
 import { createLaneState, runIntelligenceCycle } from '@/lib/intelligence/jobs/runner';
@@ -19,7 +21,12 @@ import {
   resetNoiseSweepSchedule,
   runUnsuppressSweep,
 } from '@/lib/intelligence/noise-controls/sweep';
-import { createTestService, resetDatabase, testPrisma as db } from '../../helpers/test-db';
+import {
+  createTestService,
+  createTestUser,
+  resetDatabase,
+  testPrisma as db,
+} from '../../helpers/test-db';
 
 /**
  * Release safety: the ways an important alert could be hidden or left unpaged by the pre-paging noise
@@ -534,5 +541,109 @@ describe('a service policy replaces the global one for the release sweep', () =>
     const after = await db.incident.findUniqueOrThrow({ where: { id: incident.id } });
     expect(after.status).toBe('OPEN');
     expect(await pagingJobs(incident.id)).toHaveLength(1);
+  });
+});
+
+describe('stale snapshot eviction and retryable reversal', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    setPrePagingSnapshotLoader(null);
+  });
+
+  it('fails open and pages once when a replica fails to refresh a stale ON policy', async () => {
+    const service = await createTestService('Degraded replica');
+    await db.noiseMaintenanceWindow.create({
+      data: {
+        name: 'Stale suppress',
+        scope: 'SERVICE',
+        serviceId: service.id,
+        startsAt: new Date(Date.now() - 60_000),
+        endsAt: new Date(Date.now() + 3_600_000),
+        effect: 'SUPPRESS',
+      },
+    });
+    await policy(service.id);
+    const loaded = peekPrePagingSnapshot()!;
+    expect(loaded).not.toBeNull();
+
+    // Advance past MAX_STALE_SNAPSHOT_MS while replica DB refresh rejects -> snapshot evicts and fails open.
+    const nowSpy = vi
+      .spyOn(Date, 'now')
+      .mockReturnValue(loaded.loadedAt + MAX_STALE_SNAPSHOT_MS + 1_000);
+    setPrePagingSnapshotLoader(() => Promise.reject(new Error('db unreachable')));
+    await expect(refreshPrePagingSnapshot()).resolves.toBeNull();
+    nowSpy.mockRestore();
+
+    const paged = incidentOf(await send(service.id, { severity: 'warning' }, 'replica-fail-open'));
+    expect(paged.status).toBe('OPEN');
+    expect(await pagingJobs(paged.id)).toHaveLength(1);
+  });
+
+  it('makes a failed first reversal replay retryable without duplicate incidents or pages', async () => {
+    const admin = await createTestUser({ role: 'ADMIN' });
+    const service = await createTestService('Reverse retry');
+    await db.noiseControlPolicy.create({
+      data: {
+        scopeKey: `service:${service.id}`,
+        serviceId: service.id,
+        mode: 'ON',
+        definition: {
+          schemaVersion: 1,
+          orchestration: {
+            rules: [
+              {
+                id: 'drop-probe',
+                name: 'Drop probe',
+                conditions: matchAll,
+                actions: [{ type: 'DROP' }],
+              },
+            ],
+          },
+        } as Prisma.InputJsonObject,
+      },
+    });
+    await primePrePagingSnapshot();
+    const dropped = await send(service.id, { severity: 'warning' }, 'drop-1');
+    expect(dropped).toMatchObject({ action: 'dropped' });
+    const decision = await db.prePagingDecision.findFirstOrThrow({
+      where: { serviceId: service.id, action: 'DROP' },
+    });
+
+    await db.$executeRawUnsafe(`
+      CREATE OR REPLACE FUNCTION fail_reverse_incident() RETURNS trigger AS $$
+      BEGIN
+        IF NEW."serviceId" = '${service.id}' THEN RAISE EXCEPTION 'simulated replay outage'; END IF;
+        RETURN NEW;
+      END $$ LANGUAGE plpgsql`);
+    await db.$executeRawUnsafe(
+      `CREATE TRIGGER fail_reverse_incident BEFORE INSERT ON "Incident" FOR EACH ROW EXECUTE FUNCTION fail_reverse_incident()`
+    );
+    try {
+      await expect(
+        reversePrePagingDecision(decision.id, { actorId: admin.id, source: 'UI' })
+      ).rejects.toMatchObject({ code: 'INTERNAL_ERROR' });
+    } finally {
+      await db.$executeRawUnsafe(`DROP TRIGGER fail_reverse_incident ON "Incident"`);
+      await db.$executeRawUnsafe(`DROP FUNCTION fail_reverse_incident()`);
+    }
+
+    // Reversal claim was released on failed replay, and zero duplicate incidents exist.
+    expect(await db.incident.count({ where: { serviceId: service.id } })).toBe(0);
+    expect(
+      (await db.prePagingDecision.findUniqueOrThrow({ where: { id: decision.id } })).reversedAt
+    ).toBeNull();
+
+    const retried = await reversePrePagingDecision(decision.id, { actorId: admin.id, source: 'UI' });
+    if (retried.outcome !== 'reversed' || !retried.incidentId)
+      throw new Error('expected reversed incident');
+    expect(await db.incident.count({ where: { serviceId: service.id } })).toBe(1);
+    expect(await pagingJobs(retried.incidentId!)).toHaveLength(1);
+
+    // Repeating Reverse once succeeded is a no-op with zero extra incidents or pages.
+    expect(await reversePrePagingDecision(decision.id, { actorId: admin.id, source: 'UI' })).toEqual(
+      { outcome: 'already_reversed' }
+    );
+    expect(await db.incident.count({ where: { serviceId: service.id } })).toBe(1);
+    expect(await pagingJobs(retried.incidentId!)).toHaveLength(1);
   });
 });
