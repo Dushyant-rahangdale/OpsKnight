@@ -161,6 +161,29 @@ export interface LogsSummary {
   truncated: boolean;
 }
 
+/** Extract only explicit trace fields from structured JSON logs, before displayed text is clipped. */
+function logTraceId(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 8000 || !value.trimStart().startsWith('{'))
+    return null;
+  try {
+    const log: unknown = JSON.parse(value);
+    if (!log || typeof log !== 'object' || Array.isArray(log)) return null;
+    const field = (key: string) => Reflect.get(log, key);
+    const trace = field('trace');
+    const candidate =
+      field('trace_id') ??
+      field('traceId') ??
+      field('trace.id') ??
+      (trace && typeof trace === 'object' ? Reflect.get(trace, 'id') : null);
+    return typeof candidate === 'string' &&
+      /^(?:[0-9a-f]{16}|[0-9a-f]{32}|1-[0-9a-f]{8}-[0-9a-f]{24})$/i.test(candidate)
+      ? candidate
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export function summarizeLogs(
   query: string,
   window: TimeWindow,
@@ -176,8 +199,16 @@ export function summarizeLogs(
     lines: sorted.slice(0, LIMITS.logLines).map(line => ({
       at: iso(line.at),
       text: clip(line.text, LIMITS.logLineLength),
-      ...(line.labels && Object.keys(line.labels).length
-        ? { labels: compactLabels(line.labels, LIMITS.labelsPerLogLine) }
+      ...((line.labels && Object.keys(line.labels).length) || logTraceId(line.text)
+        ? {
+            labels: compactLabels(
+              {
+                ...(logTraceId(line.text) ? { trace_id: logTraceId(line.text) } : {}),
+                ...line.labels,
+              },
+              LIMITS.labelsPerLogLine
+            ),
+          }
         : {}),
     })),
     truncated: (matched ?? raw.length) > LIMITS.logLines,
@@ -196,13 +227,23 @@ export interface RawSpan {
   startMs: number;
   durationMs: number;
   error: boolean;
+  environment?: unknown;
+  revision?: unknown;
+  workload?: unknown;
+  operationId?: unknown;
 }
 
 export interface TracesSummary {
   kind: 'traces';
+  /** Search roots are not the failing spans of the matching traces. */
+  searchOnly?: boolean;
   window: { start: string; end: string };
   traces: Array<{
     traceId: string;
+    environment?: string;
+    revision?: string;
+    workload?: string;
+    operationId?: string;
     rootService: string;
     rootName: string;
     startedAt: string | null;
@@ -210,7 +251,7 @@ export interface TracesSummary {
     spanCount: number;
     errorCount: number;
     services: string[];
-    /** The span tree, depth-first, slowest children first, capped. */
+    /** The span tree, depth-first, failing children before the slowest healthy children, capped. */
     spans: Array<{
       depth: number;
       service: string;
@@ -252,7 +293,7 @@ export function summarizeTraces(window: TimeWindow, raw: readonly RawSpan[]): Tr
         error: span.error,
       });
       for (const child of [...(children.get(span.spanId) ?? [])].sort(
-        (a, b) => b.durationMs - a.durationMs
+        (a, b) => Number(b.error) - Number(a.error) || b.durationMs - a.durationMs
       ))
         visit(child, depth + 1);
     };
@@ -262,6 +303,10 @@ export function summarizeTraces(window: TimeWindow, raw: readonly RawSpan[]): Tr
     const end = Math.max(...spans.map(span => span.startMs + span.durationMs));
     return {
       traceId: clip(traceId, 64),
+      ...(root?.environment ? { environment: clip(root.environment, 128) } : {}),
+      ...(root?.revision ? { revision: clip(root.revision, 128) } : {}),
+      ...(root?.workload ? { workload: clip(root.workload, 128) } : {}),
+      ...(root?.operationId ? { operationId: clip(root.operationId, 128) } : {}),
       rootService: clip(root?.service, 80),
       rootName: clip(root?.name, 120),
       startedAt: iso(start),
@@ -290,6 +335,7 @@ export interface RawIssue {
   level?: unknown;
   status?: unknown;
   count?: unknown;
+  lifetimeCount?: unknown;
   userCount?: unknown;
   firstSeen?: unknown;
   lastSeen?: unknown;
@@ -298,6 +344,8 @@ export interface RawIssue {
 
 export interface ErrorsSummary {
   kind: 'errors';
+  event?: { id: string; at: string; environment: string | null; release: string | null };
+  eventGap?: string;
   query: string;
   window: { start: string; end: string };
   issues: Array<{
@@ -307,6 +355,7 @@ export interface ErrorsSummary {
     level: string;
     status: string;
     events: number | null;
+    lifetimeEvents?: number | null;
     usersAffected: number | null;
     firstSeen: string;
     lastSeen: string;
@@ -316,6 +365,7 @@ export interface ErrorsSummary {
 }
 
 const count = (value: unknown) => {
+  if (value === null || value === undefined || value === '') return null;
   const number = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(number) ? number : null;
 };
@@ -336,6 +386,7 @@ export function summarizeIssues(
       level: clip(issue.level, 20),
       status: clip(issue.status, 20),
       events: count(issue.count),
+      ...(issue.lifetimeCount !== undefined ? { lifetimeEvents: count(issue.lifetimeCount) } : {}),
       usersAffected: count(issue.userCount),
       firstSeen: clip(issue.firstSeen, 40),
       lastSeen: clip(issue.lastSeen, 40),

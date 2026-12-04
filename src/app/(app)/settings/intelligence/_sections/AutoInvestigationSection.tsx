@@ -214,8 +214,9 @@ export default async function AutoInvestigationSection({ canManage }: { canManag
                   ))}
                 </ul>
                 <p className="text-xs text-muted-foreground">
-                  Every enabled tool is checked for each incident’s service, matched by name
-                  automatically.{' '}
+                  Investigations read the triggering tool and service mappings first, then other
+                  permitted tools within their limits. Use Test bindings now to verify each
+                  capability.{' '}
                   {data.coverage.stale.length > 0
                     ? `${data.coverage.stale.length} name override${data.coverage.stale.length === 1 ? '' : 's'} need a look. `
                     : ''}

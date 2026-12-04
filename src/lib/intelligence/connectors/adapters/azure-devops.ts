@@ -106,15 +106,23 @@ async function repository(context: AdapterContext, query: RepositoryQuery) {
 async function pipelines(context: AdapterContext, query: AzurePipelineQuery) {
   const http = httpFor(context, headers(context));
   const build = `/${seg(query.project)}/_apis/build/builds`;
-  const body = await http.getJson(build, {
-    query: {
-      definitions: query.pipelineId,
-      branchName: branchRef(query.branch),
-      $top: RUNS,
-      queryOrder: 'finishTimeDescending',
-      'api-version': API_VERSION,
-    },
-  });
+  const body = query.buildId
+    ? {
+        value: [
+          await http.getJson(`${build}/${query.buildId}`, {
+            query: { 'api-version': API_VERSION },
+          }),
+        ],
+      }
+    : await http.getJson(build, {
+        query: {
+          definitions: query.pipelineId,
+          branchName: branchRef(query.branch),
+          $top: RUNS,
+          queryOrder: 'finishTimeDescending',
+          'api-version': API_VERSION,
+        },
+      });
   const runs = asArray(asRecord(body).value)
     .slice(0, RUNS)
     .map(item => {
@@ -123,10 +131,11 @@ async function pipelines(context: AdapterContext, query: AzurePipelineQuery) {
         id: Number(run.id),
         number: run.buildNumber,
         pipeline: asRecord(run.definition).name,
+        pipelineId: asRecord(run.definition).id,
         status: run.status,
         result: run.result ?? null,
         branch: when(run.sourceBranch),
-        commit: String(run.sourceVersion ?? '').slice(0, 12) || null,
+        commit: String(run.sourceVersion ?? '').slice(0, 40) || null,
         startedAt: when(run.startTime),
         finishedAt: when(run.finishTime),
         url: when(asRecord(asRecord(run._links).web).href),
@@ -194,6 +203,30 @@ export const azureDevOpsAdapter: ConnectorAdapter = {
     });
   },
 
+  async repositoryAccess(context, query) {
+    const parts = query.repository.split('/');
+    const project = context.connection.project ?? parts.shift();
+    const repository = context.connection.project ? query.repository : parts.join('/');
+    if (
+      !project ||
+      !repository ||
+      ![project, repository].every(
+        name => /^[A-Za-z0-9 ._-]{1,128}$/.test(name) && name !== '.' && name !== '..'
+      )
+    )
+      throw new ConnectorError('UNSUPPORTED', 'An exact project and repository are required');
+    const repo = asRecord(
+      await httpFor(context, headers(context)).getJson(
+        `/${seg(project)}/_apis/git/repositories/${seg(repository)}`,
+        { query: { 'api-version': API_VERSION } }
+      )
+    );
+    return {
+      repository: repo.name,
+      defaultBranch: repo.defaultBranch,
+      url: asRecord(asRecord(repo._links).web).href ?? repo.webUrl,
+    };
+  },
   repository,
   azurePipelines: pipelines,
 

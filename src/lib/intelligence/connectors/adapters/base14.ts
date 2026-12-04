@@ -302,6 +302,10 @@ export const base14Adapter: ConnectorAdapter = {
         spanId: String(span.span_id ?? ''),
         parentId: typeof span.parent_span_id === 'string' ? span.parent_span_id : null,
         service: span.service_name,
+        environment:
+          span.environment ?? asRecord(span.resource_attributes)['deployment.environment.name'],
+        revision: span.service_version ?? asRecord(span.resource_attributes)['service.version'],
+        workload: asRecord(span.resource_attributes)['k8s.deployment.name'],
         name: span.span_name,
         startMs: ms(span.timestamp),
         durationMs: Number(span.duration_ns) / 1e6,
@@ -386,7 +390,11 @@ export const base14Adapter: ConnectorAdapter = {
     const body = asRecord(
       await scoutGet(context, path, range(window)).catch(error => {
         // Scout answers 404 for a service it has no spans for: that is no dependencies, not a failure.
-        if (query.view === 'dependencies' && error instanceof ConnectorError && error.status === 404)
+        if (
+          query.view === 'dependencies' &&
+          error instanceof ConnectorError &&
+          error.status === 404
+        )
           return {};
         throw error;
       })

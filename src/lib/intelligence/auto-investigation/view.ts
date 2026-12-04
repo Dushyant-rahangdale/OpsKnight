@@ -35,9 +35,10 @@ async function packForActor(
   if (!parsed.success) return null;
   const pack = parsed.data;
   const ids = [
-    ...new Set(
-      pack.sections.flatMap(section => (section.connection ? [section.connection.id] : []))
-    ),
+    ...new Set([
+      ...pack.sections.flatMap(section => (section.connection ? [section.connection.id] : [])),
+      ...pack.missing.flatMap(gap => (gap.connectionId ? [gap.connectionId] : [])),
+    ]),
   ];
   const where = connectionReadWhere(actor);
   const allowed = new Set(
@@ -53,7 +54,18 @@ async function packForActor(
   const sections = pack.sections.filter(
     section => !section.connection || allowed.has(section.connection.id)
   );
-  return { ...pack, sections };
+  const missing = pack.missing
+    .filter(gap => !gap.connectionId || allowed.has(gap.connectionId))
+    .map(gap =>
+      gap.connectionId || gap.global || gap.reason === 'NO_BINDING'
+        ? gap
+        : {
+            reason: gap.reason,
+            detail:
+              'A source was not read; legacy gap details are unavailable for permission filtering.',
+          }
+    );
+  return { ...pack, sections, missing };
 }
 
 const evidenceNote = (incidentId: string) =>

@@ -111,7 +111,10 @@ export async function testConnectionAction(
     await assertCapability(CAPABILITIES.INTELLIGENCE_MANAGE);
     const result = await testObservabilityConnection(text(form, 'id'));
     return result.ok
-      ? { message: `Connected in ${result.latencyMs} ms.`, ok: true }
+      ? {
+          message: `Authentication read passed in ${result.latencyMs} ms. Verify service capabilities with Test bindings now.`,
+          ok: true,
+        }
       : { message: TEST_MESSAGES[result.reason], ok: false };
   } catch (error) {
     return failure(error);

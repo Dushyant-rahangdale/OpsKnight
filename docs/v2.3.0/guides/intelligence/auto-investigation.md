@@ -22,8 +22,8 @@ verification:
 
 # Let Squire investigate incidents automatically
 
-Connect your tools once and turn on one setting: when an alert opens an incident, Squire checks every
-connected tool for that service and writes a short brief on the incident, and in Slack or Teams if you want.
+Connect your tools once and turn on one setting: when an alert opens an incident, Squire reads relevant
+connected tools for that service and writes a short brief on the incident, and in Slack or Teams if you want.
 It never slows paging: people are paged first, then Squire looks. It is **off by default**.
 
 ## Turn it on
@@ -42,16 +42,16 @@ It never slows paging: people are paged first, then Squire looks. It is **off by
    - An optional **monthly AI spend cap**.
 4. Select **Save**. New incidents are checked from then on.
 
-No per-service setup is needed. Squire matches each service to each tool by name: the service the alert
-names, else a catalog alias, else the OpsKnight service's own name; discovery also matches the names your
-tools list and uses confident matches without review. Add a **name override** on a service's **Squire**
-page only where a tool calls the service something else.
+Squire can start with the service name from the alert, a catalog alias, or the OpsKnight service name.
+Name-based matches remain leads. For reliable scope, configure and test the service and environment
+binding on the service's **Squire** page. A successful connection authentication test does not establish
+that the worker can read that service's telemetry.
 
 ## What Squire checks
 
-For each incident, every enabled connection that the incident's team may use (connections limited to other
-teams are skipped) is read with built-in queries, and each read is compared with the same time a week
-earlier:
+For each incident, Squire prioritizes the alert source and explicit bindings among connections the
+incident's team may use. Reads are bounded by call, time and evidence limits; unsupported reads and
+exclusions are explained in the evidence. Metric recipes can compare with the same time a week earlier:
 
 | Tool                           | What is read                                                            |
 | ------------------------------ | ----------------------------------------------------------------------- |
@@ -245,7 +245,15 @@ Default recipes:
 Enabled metric templates of the service (Services & changes → Metric anomaly evidence) run as recipes too,
 and anomalies they detected in the window appear as their own section.
 
-Uptime Kuma alerts carry their check's state, which the pack shows without any connection.
+Uptime Kuma alerts carry the check's observation without needing a connection. The brief keeps the monitor ID, target, check type, heartbeat time, response time, and checker message when supplied. A single heartbeat response time is not a latency percentile, and a failed check does not establish an application root cause or an outage for every user.
+
+For the most useful investigation, use Uptime Kuma's default **JSON** webhook body. Keep `monitor.id`, `monitor.name`, `monitor.type`, the target (`url` or `hostname` and `port`), and `heartbeat.status`, `heartbeat.time`, `heartbeat.msg`, and `heartbeat.ping`. Monitor tags named `service` and `env` (or `environment`) give OpsKnight an explicit telemetry mapping. Verify the same service and environment with **Test bindings now** before enabling automatic use of a suggested connection. The monitor's display name is a check label; it is not assumed to be the service name in every telemetry vendor.
+
+Reduced custom JSON or plain-text notifications with Kuma's explicit `[Down]` / `[Up]` state markers are supported. Keep a stable monitor ID or name so a recovery can match its outage. Test notifications, pending checks, and maintenance transitions do not page. Missing identity, target, time, service mapping, or environment is reported as a gap; the worker does not reconstruct omitted fields or fetch an arbitrary alert-supplied URL.
+
+DNS, TLS, connection, timeout, HTTP, keyword/JSON assertion, and missed push-heartbeat failures receive different follow-up checks. Squire uses the owning service's permitted telemetry bindings for corroboration. A missed push heartbeat or failed content assertion is not proof that the application is down. URL credentials and query parameters are removed from displayed target links.
+
+The default payload is defined in [Uptime Kuma's webhook provider](https://github.com/louislam/uptime-kuma/blob/master/server/notification-providers/webhook.js).
 
 ## The evidence pack
 

@@ -90,7 +90,12 @@ async function lokiRange(context: AdapterContext, prefix: string, query: LogsQue
     const labels = asRecord(stream.stream);
     return asArray(stream.values).map(value => {
       const pair = asArray(value);
-      return { at: Number(String(pair[0] ?? '0').slice(0, -6)), text: pair[1], labels };
+      const metadata = asRecord(pair[2]);
+      return {
+        at: Number(String(pair[0] ?? '0').slice(0, -6)),
+        text: pair[1],
+        labels: { trace_id: metadata.trace_id ?? labels.trace_id, ...labels, ...metadata },
+      };
     });
   });
   return summarizeLogs(query.query, query.window, lines);
@@ -118,6 +123,11 @@ export function otlpSpans(body: unknown): RawSpan[] {
         .map(asRecord)
         .find(attribute => attribute.key === 'service.name')?.value ?? {};
     const serviceName = asRecord(service).stringValue ?? 'unknown';
+    const attributes = new Map(
+      asArray(asRecord(record.resource).attributes)
+        .map(asRecord)
+        .map(attribute => [attribute.key, asRecord(attribute.value).stringValue])
+    );
     const scopes = [...asArray(record.scopeSpans), ...asArray(record.instrumentationLibrarySpans)];
     for (const scope of scopes)
       for (const raw of asArray(asRecord(scope).spans)) {
@@ -130,6 +140,11 @@ export function otlpSpans(body: unknown): RawSpan[] {
           spanId: String(span.spanId ?? ''),
           parentId: span.parentSpanId ? String(span.parentSpanId) : null,
           service: serviceName,
+          environment:
+            attributes.get('deployment.environment.name') ??
+            attributes.get('deployment.environment'),
+          revision: attributes.get('service.version'),
+          workload: attributes.get('k8s.deployment.name') ?? attributes.get('k8s.statefulset.name'),
           name: span.name,
           startMs: start,
           durationMs: Math.max(0, end - start),
@@ -140,7 +155,7 @@ export function otlpSpans(body: unknown): RawSpan[] {
   return spans;
 }
 
-const TRACE_ID = /^[0-9a-f]{16,32}$/i;
+const TRACE_ID = /^(?:[0-9a-f]{16}|[0-9a-f]{32})$/i;
 
 async function tempoTraces(context: AdapterContext, query: TracesQuery) {
   const http = httpFor(context, bearerOrBasic(context.connection.credential));
@@ -154,8 +169,7 @@ async function tempoTraces(context: AdapterContext, query: TracesQuery) {
     );
   }
   const q = query.query || '{ status = error }';
-  // Search answers carry root summaries only; a trace matched a status=error filter because it has an error.
-  const erroring = /status\s*=\s*error/.test(q);
+  // A matching trace has an error somewhere; its search root does not establish which span failed.
   const body = await http.getJson('/api/search', {
     query: {
       q,
@@ -174,10 +188,10 @@ async function tempoTraces(context: AdapterContext, query: TracesQuery) {
       name: trace.rootTraceName,
       startMs: Number(String(trace.startTimeUnixNano ?? '0').slice(0, -6)),
       durationMs: Number(trace.durationMs ?? 0),
-      error: erroring,
+      error: false,
     };
   });
-  return summarizeTraces(query.window, roots);
+  return { ...summarizeTraces(query.window, roots), searchOnly: true };
 }
 
 /** Label API reads, shared by Prometheus and the Grafana proxy. Inputs are validated names, never PromQL. */
@@ -207,6 +221,43 @@ const metricNames = (context: AdapterContext, prefix: string, namePrefix: string
     names.filter(name => name.startsWith(namePrefix))
   );
 
+async function promExemplars(context: AdapterContext, prefix: string, query: MetricsQuery) {
+  const body = asRecord(
+    await httpFor(context, {
+      ...bearerOrBasic(context.connection.credential),
+      ...grafanaOrg(context),
+    }).getJson(`${prefix}/api/v1/query_exemplars`, {
+      query: {
+        query: query.query,
+        start: seconds(query.window.start),
+        end: seconds(query.window.end),
+      },
+    })
+  );
+  if (body.status !== 'success')
+    throw new ConnectorError('INVALID_RESPONSE', 'Exemplar query was not accepted');
+  return asArray(body.data)
+    .slice(0, 8)
+    .flatMap(entry =>
+      asArray(asRecord(entry).exemplars)
+        .slice(0, 8)
+        .flatMap(item => {
+          const exemplar = asRecord(item);
+          const labels = asRecord(exemplar.labels);
+          const traceId = labels.trace_id ?? labels.traceID ?? labels.traceId;
+          const at = Number(exemplar.timestamp) * 1000;
+          return typeof traceId === 'string' &&
+            /^(?:[0-9a-f]{16}|[0-9a-f]{32})$/i.test(traceId) &&
+            Number.isFinite(at) &&
+            at >= query.window.start.getTime() &&
+            at <= query.window.end.getTime()
+            ? [{ traceId, at }]
+            : [];
+        })
+    )
+    .slice(0, 3);
+}
+
 export const prometheusAdapter: ConnectorAdapter = {
   async test(context) {
     await httpFor(context, bearerOrBasic(context.connection.credential)).getJson(
@@ -215,6 +266,7 @@ export const prometheusAdapter: ConnectorAdapter = {
   },
   metrics: (context, query) => promRange(context, '', query),
   series: (context, query) => promSeries(context, '', query),
+  exemplars: (context, query) => promExemplars(context, '', query),
   metricNames: (context, namePrefix) => metricNames(context, '', namePrefix),
   labelValues: (context, metric, label) => promLabelValues(context, '', label, metric),
   services: context => promLabelValues(context, '', 'job', 'up'),
@@ -255,6 +307,17 @@ export const tempoAdapter: ConnectorAdapter = {
 const proxy = (context: AdapterContext) =>
   `/api/datasources/proxy/uid/${encodeURIComponent(context.connection.project ?? '')}`;
 
+/** The saved UID is one data source, never all signals behind the Grafana server. */
+export async function grafanaDataSourceType(context: AdapterContext): Promise<string> {
+  const source = asRecord(
+    await httpFor(context, {
+      ...bearerOrBasic(context.connection.credential),
+      ...grafanaOrg(context),
+    }).getJson(`/api/datasources/uid/${encodeURIComponent(context.connection.project ?? '')}`)
+  );
+  return typeof source.type === 'string' ? source.type : 'unknown';
+}
+
 export const grafanaAdapter: ConnectorAdapter = {
   async test(context) {
     await httpFor(context, {
@@ -264,6 +327,7 @@ export const grafanaAdapter: ConnectorAdapter = {
   },
   metrics: (context, query) => promRange(context, proxy(context), query),
   series: (context, query) => promSeries(context, proxy(context), query),
+  exemplars: (context, query) => promExemplars(context, proxy(context), query),
   logs: (context, query) => lokiRange(context, proxy(context), query),
   metricNames: (context, namePrefix) => metricNames(context, proxy(context), namePrefix),
   labelValues: (context, metric, label) => promLabelValues(context, proxy(context), label, metric),

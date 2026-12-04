@@ -1,3 +1,4 @@
+import { kumaContext } from '@/lib/integrations/uptime-kuma-context';
 import 'server-only';
 import { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
@@ -381,7 +382,7 @@ async function resolveIncidentResolutionHints(
     }),
   ]);
   return {
-    service: facts.serviceName ?? alias?.name ?? serviceSlug(service?.name) ?? null,
+    service: telemetryService ?? alias?.name ?? serviceSlug(service?.name) ?? null,
     alternates: [alias?.name, serviceSlug(service?.name)].filter(
       (name): name is string => Boolean(name) && name !== facts.serviceName
     ),
@@ -815,6 +816,15 @@ export async function runAutoInvestigation(
     where: { id: incident.serviceId },
     select: { name: true },
   });
+  const kuma =
+    facts.source === 'UPTIME_KUMA'
+      ? kumaContext(
+          (incident.alerts[0]?.payload as { custom_details?: unknown } | undefined)?.custom_details
+        )
+      : null;
+  // A monitor label names the check; only an explicit service tag/mapping can name telemetry.
+  const telemetryService =
+    kuma && facts.serviceName === kuma.monitorName ? kuma.service : facts.serviceName;
   // Why a model-backed run came out lighter than its rule asked (recorded with the outcome).
   let fallback: string | null = null;
   try {
@@ -827,7 +837,7 @@ export async function runAutoInvestigation(
         now,
         resolution: {
           // Last resort: the OpsKnight service's own name, as most teams name it the same everywhere.
-          service: facts.serviceName ?? alias?.name ?? serviceSlug(service?.name) ?? null,
+          service: telemetryService ?? alias?.name ?? serviceSlug(service?.name) ?? null,
           // Retried, in order, by a read that finds nothing under the first name.
           alternates: [alias?.name, serviceSlug(service?.name)].filter(
             (name): name is string => Boolean(name) && name !== facts.serviceName

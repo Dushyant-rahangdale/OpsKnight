@@ -1,3 +1,4 @@
+import { kumaContext } from '@/lib/integrations/uptime-kuma-context';
 import { isLabelMatchers } from './recipes';
 /**
  * What the alert itself says, for any source: the condition that fired, its value and start time, the query
@@ -33,6 +34,8 @@ export interface AlertContext {
   run: AlertRun | null;
   /** The alert's own Prometheus job/instance labels as matchers, for reads that need them (targets up). */
   matchers: string | null;
+  traceId?: string;
+  azureBuild?: { project: string; buildId: number; organization: string };
 }
 
 // The recipe query bound (recipes.ts): a CloudWatch alarm with many dimensions needs the room.
@@ -228,6 +231,9 @@ export function alertContext(alert: { labels?: unknown; payload?: unknown } | nu
     ...record(nested.labels),
   };
   const monitor = record(details.monitor);
+  const kuma = /^uptime\s*kuma/i.test(String(payload.source ?? ''))
+    ? kumaContext({ ...record(details.raw), ...details })
+    : null;
 
   const condition = first(
     details.NewStateReason,
@@ -289,6 +295,11 @@ export function alertContext(alert: { labels?: unknown; payload?: unknown } | nu
   const lines = [
     first(payload.summary, details.title, details.ruleName, monitor.name) &&
       `Alert: ${first(payload.summary, details.title, details.ruleName, monitor.name)}`,
+    kuma &&
+      `Check state: ${kuma.state.toUpperCase()}${kuma.monitorId ? `, monitor ${kuma.monitorId}` : ''}${kuma.monitorType ? ` (${kuma.monitorType})` : ''}`,
+    kuma?.target && `Checked target: ${kuma.target}`,
+    kuma?.message && `Checker message: ${kuma.message.slice(0, MAX_LINE)}`,
+    kuma?.at && `Heartbeat time: ${kuma.at}`,
     condition && `Condition: ${condition}`,
     instance && instance !== condition && `Details: ${instance}`,
     !condition && query && `Query: ${query.text.slice(0, MAX_LINE)}`,
@@ -309,5 +320,48 @@ export function alertContext(alert: { labels?: unknown; payload?: unknown } | nu
     .map(([key, value]) => `${key}="${value}"`);
   const matchers =
     matcherPairs.length && isLabelMatchers(matcherPairs.join(',')) ? matcherPairs.join(',') : null;
-  return { lines, query, startsAt, namespace, run, matchers };
+  const candidate = first(
+    alertLabels.trace_id,
+    alertLabels.traceId,
+    alertLabels['trace.id'],
+    details.traceId,
+    details.trace_id,
+    record(details.event).trace_id
+  );
+  const traceId =
+    candidate &&
+    /^(?:[0-9a-f]{16}|[0-9a-f]{32}|[0-9]{1,39}|1-[0-9a-f]{8}-[0-9a-f]{24})$/i.test(candidate)
+      ? candidate
+      : undefined;
+  const resource = record(details.resource ?? record(details.raw).resource);
+  let azureBuild: AlertContext['azureBuild'];
+  try {
+    const url = new URL(
+      String(record(record(resource._links).web).href ?? resource.url ?? details.buildUrl ?? '')
+    );
+    const parts = url.pathname.split('/').filter(Boolean);
+    const buildId = Number(resource.id ?? details.buildId ?? url.searchParams.get('buildId'));
+    if (
+      url.hostname === 'dev.azure.com' &&
+      parts.length >= 3 &&
+      Number.isSafeInteger(buildId) &&
+      buildId > 0
+    ) {
+      const project = decodeURIComponent(parts[1]);
+      if (/^[A-Za-z0-9 ._-]{1,128}$/.test(project) && project !== '.' && project !== '..')
+        azureBuild = { project, organization: parts[0], buildId };
+    }
+  } catch {
+    /* Missing exact reference leaves a bounded fallback. */
+  }
+  return {
+    lines,
+    query,
+    startsAt,
+    namespace,
+    run,
+    matchers,
+    ...(azureBuild ? { azureBuild } : {}),
+    ...(traceId ? { traceId } : {}),
+  };
 }

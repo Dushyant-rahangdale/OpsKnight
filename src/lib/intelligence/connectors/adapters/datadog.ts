@@ -1,3 +1,4 @@
+import { ConnectorError } from '../http';
 import {
   summarizeLogs,
   summarizeSeries,
@@ -50,7 +51,7 @@ async function ddSeries(context: AdapterContext, query: MetricsQuery): Promise<R
   return series;
 }
 
-const TRACE_ID = /^[0-9a-f]{1,32}$/i;
+const TRACE_ID = /^(?:[0-9a-f]{1,32}|[0-9]{1,39})$/i;
 
 export const datadogAdapter: ConnectorAdapter = {
   async test(context) {
@@ -62,6 +63,57 @@ export const datadogAdapter: ConnectorAdapter = {
   },
 
   series: (context, query) => ddSeries(context, query),
+
+  async apm(context, query) {
+    if (query.view !== 'kpis' || !query.service)
+      throw new ConnectorError('UNSUPPORTED', 'Service KPIs require a service selector');
+    const http = httpFor(context, headers(context));
+    const filter = `service:${JSON.stringify(query.service)}${query.environment ? ` env:${JSON.stringify(query.environment)}` : ''}`;
+    const aggregate = async (errors: boolean) => {
+      const body = asRecord(
+        await http.postJson('/api/v2/spans/analytics/aggregate', {
+          data: {
+            type: 'aggregate_request',
+            attributes: {
+              filter: {
+                from: query.window.start.toISOString(),
+                to: query.window.end.toISOString(),
+                query: `${filter}${errors ? ' status:error' : ''}`,
+              },
+              compute: errors
+                ? [{ aggregation: 'count', type: 'total' }]
+                : [
+                    { aggregation: 'count', type: 'total' },
+                    { aggregation: 'pc95', metric: '@duration', type: 'total' },
+                  ],
+            },
+          },
+        })
+      );
+      if (!Array.isArray(body.data))
+        throw new ConnectorError('INVALID_RESPONSE', 'Span aggregate buckets were not returned');
+      if (!body.data.length) return { c0: 0 };
+      const first = asRecord(body.data[0]);
+      return asRecord(asRecord(first.attributes).compute);
+    };
+    const total = await aggregate(false);
+    const failures = await aggregate(true);
+    const spans = typeof total.c0 === 'number' ? total.c0 : 0;
+    const errors = typeof failures.c0 === 'number' ? failures.c0 : null;
+    return {
+      kind: 'apm',
+      view: 'kpis',
+      service: query.service,
+      summary: {
+        spans,
+        errors,
+        error_pct: spans > 0 && errors !== null ? (errors / spans) * 100 : null,
+        p95_ms: typeof total.c1 === 'number' && Number.isFinite(total.c1) ? total.c1 / 1e6 : null,
+      },
+      coverage:
+        'Indexed-span aggregate; ingestion sampling and retention limit coverage. Span latency is not necessarily HTTP request latency.',
+    };
+  },
 
   async logs(context, query) {
     const body = await httpFor(context, headers(context)).postJson('/api/v2/logs/events/search', {
@@ -125,6 +177,9 @@ export const datadogAdapter: ConnectorAdapter = {
             ? String(attributes.parent_id)
             : null,
         service: attributes.service,
+        environment: attributes.env ?? asRecord(attributes.custom).env,
+        revision: attributes.version ?? asRecord(attributes.custom).version,
+        workload: asRecord(attributes.custom)['kube_deployment'],
         name: attributes.resource_name ?? attributes.operation_name,
         startMs: start,
         durationMs: Number.isFinite(end - start) ? end - start : 0,

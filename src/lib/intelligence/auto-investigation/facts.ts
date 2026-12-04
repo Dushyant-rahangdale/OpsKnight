@@ -51,7 +51,21 @@ export const DEFAULT_EXTRACTION: readonly ExtractionRule[] = [
       'labels.app',
     ],
   },
-  { source: 'UPTIME_KUMA', variable: 'service', paths: ['monitor.name'] },
+  {
+    source: 'UPTIME_KUMA',
+    variable: 'service',
+    paths: [
+      'payload.kuma.service',
+      'payload.monitor.service',
+      'monitor.name',
+      'payload.monitor.name',
+    ],
+  },
+  {
+    source: 'UPTIME_KUMA',
+    variable: 'env',
+    paths: ['payload.kuma.environment', 'payload.environment', 'payload.env'],
+  },
   // CloudWatch alarms name the resource in the alarm's metric dimensions.
   {
     source: 'CLOUDWATCH',
@@ -74,7 +88,17 @@ export const DEFAULT_EXTRACTION: readonly ExtractionRule[] = [
       'payload.alerts.0.labels.env',
     ],
   },
-  { source: 'UPTIME_KUMA', variable: 'entity', paths: ['monitor.id', 'heartbeat.monitorid'] },
+  {
+    source: 'UPTIME_KUMA',
+    variable: 'entity',
+    paths: [
+      'payload.kuma.monitorId',
+      'monitor.id',
+      'heartbeat.monitorid',
+      'payload.monitor.id',
+      'payload.heartbeat.monitorID',
+    ],
+  },
   {
     source: 'NEW_RELIC',
     variable: 'entity',

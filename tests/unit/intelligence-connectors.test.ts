@@ -439,6 +439,17 @@ describe('connector adapters: success paths, one per kind and capability', () =>
         return sse({ jsonrpc: '2.0', id: 1, result: { protocolVersion: '2025-03-26' } });
       if (message.method === 'notifications/initialized')
         return new Response(null, { status: 202 });
+      if (message.method === 'tools/list')
+        return sse({
+          jsonrpc: '2.0',
+          id: 2,
+          result: {
+            tools: ['get_kpis', 'broken'].map(name => ({
+              name,
+              inputSchema: { type: 'object', additionalProperties: false },
+            })),
+          },
+        });
       return message.params.name === 'broken'
         ? sse({
             jsonrpc: '2.0',
@@ -456,6 +467,7 @@ describe('connector adapters: success paths, one per kind and capability', () =>
     expect(calls.map(call => JSON.parse(String(call.init.body)).method)).toEqual([
       'initialize',
       'notifications/initialized',
+      'tools/list',
       'tools/call',
     ]);
     expect(headerOf(calls[2], 'mcp-protocol-version')).toBe('2025-03-26');
@@ -624,7 +636,12 @@ describe('connector adapters: success paths, one per kind and capability', () =>
     expect(calls[0].url.searchParams.get('query')).toBe(
       `is:unresolved lastSeen:>=${window.start.toISOString()}`
     );
-    expect(summary.issues[0]).toMatchObject({ id: 'API-1', events: 42, usersAffected: 7 });
+    expect(summary.issues[0]).toMatchObject({
+      id: 'API-1',
+      events: null,
+      lifetimeEvents: 42,
+      usersAffected: 7,
+    });
   });
 
   it('GitHub: a commit diff with stats and a truncated patch', async () => {

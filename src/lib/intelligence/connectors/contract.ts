@@ -53,8 +53,8 @@ export const KIND_CAPABILITIES: Readonly<
   TEMPO: ['traces'],
   // Grafana is reached through its data-source proxy: a Prometheus or Loki data source.
   GRAFANA: ['metrics', 'logs', 'catalog'],
-  DATADOG: ['metrics', 'logs', 'traces'],
-  ELASTIC: ['logs', 'traces'],
+  DATADOG: ['metrics', 'logs', 'traces', 'apm'],
+  ELASTIC: ['logs', 'traces', 'apm'],
   CLOUDWATCH: ['metrics', 'logs', 'traces'],
   SENTRY: ['errors'],
   GITHUB: ['diff'],
@@ -66,9 +66,9 @@ export const KIND_CAPABILITIES: Readonly<
   ARGOCD: ['deployments'],
   BASE14_SCOUT: ['metrics', 'logs', 'traces', 'apm'],
   // NRQL over NerdGraph: TIMESERIES metrics and Log events.
-  NEW_RELIC: ['metrics', 'logs'],
+  NEW_RELIC: ['metrics', 'logs', 'traces'],
   // KQL over Log Analytics: App Insights tables, AzureMetrics and logs.
-  AZURE_MONITOR: ['metrics', 'logs'],
+  AZURE_MONITOR: ['metrics', 'logs', 'traces'],
   // Allowlisted read tools on a remote MCP server (the bridge for vendors without a native adapter).
   MCP: ['mcp'],
 };

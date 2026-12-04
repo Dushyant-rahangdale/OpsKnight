@@ -100,7 +100,13 @@ function pod(item: Record<string, unknown>) {
   // A container OOMKilled right now is in state.terminated, not lastState.
   const terminated =
     reasonOf(containers, 'state', 'terminated') ?? reasonOf(containers, 'lastState', 'terminated');
+  const images = asArray(asRecord(item.spec).containers)
+    .map(asRecord)
+    .map(container => text(container.image, 160))
+    .filter(Boolean)
+    .slice(0, 5);
   return {
+    ...(images.length ? { images } : {}),
     name: text(asRecord(item.metadata).name, 120),
     phase: text(status.phase, 40) || 'Unknown',
     ready: containers.length > 0 && containers.every(container => container.ready === true),
@@ -175,7 +181,9 @@ export const kubernetesAdapter: ConnectorAdapter = {
   // `/version` is often public, so the test lists one namespace: it proves the token, not only the address.
   async test(context) {
     await httpFor(context, bearerOrBasic(context.connection.credential)).getJson(
-      '/api/v1/namespaces',
+      context.connection.project
+        ? `/api/v1/namespaces/${encodeURIComponent(context.connection.project)}/pods`
+        : '/api/v1/namespaces',
       { query: { limit: 1 } }
     );
   },

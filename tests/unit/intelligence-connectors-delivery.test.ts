@@ -144,7 +144,7 @@ describe('Azure DevOps adapter', () => {
     expect(failure.logTail).toHaveLength(40);
     expect(failure.logTruncated).toBe(true);
     expect(failure.logTail.at(-1)!.length).toBeLessThanOrEqual(240);
-    expect((summary.runs as unknown[])[0]).toMatchObject({ id: 12, commit: 'abcdef123456' });
+    expect((summary.runs as unknown[])[0]).toMatchObject({ id: 12, commit: 'abcdef1234567890' });
   });
 
   it('asks for only the log tail, and keeps the runs when the log cannot be read', async () => {
