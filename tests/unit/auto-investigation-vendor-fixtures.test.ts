@@ -87,6 +87,18 @@ describe('recorded vendor fixtures', () => {
     expect(ctx.urls[0].pathname).toBe('/traces-apm*,apm-*/_search');
     expect(traces.traces[0]).toMatchObject({ rootService: 'checkout', errorCount: 2 });
   });
+  it('requests Elastic trace identity fields in the source projection', async () => {
+    const ctx = context('ELASTIC', () => ({}));
+    let body: Record<string, unknown> = {};
+    ctx.fetch = async (_url, init) => {
+      body = JSON.parse(String(init?.body));
+      return Response.json({ hits: { hits: [] } });
+    };
+    await CONNECTOR_ADAPTERS.ELASTIC.traces!(ctx, { traceId: 'a'.repeat(32), window: WINDOW });
+    expect(body._source).toEqual(
+      expect.arrayContaining(['service.environment', 'service.version', 'kubernetes.pod.name'])
+    );
+  });
 
   it('X-Ray trace summaries are read with a signed request in the connection region', async () => {
     const ctx = context('CLOUDWATCH', () => fixtures.xrayTraceSummaries, {
@@ -129,10 +141,158 @@ describe('recorded vendor fixtures', () => {
       project: 'get_kpis',
       baseUrl: 'https://mcp.example.com/mcp',
     });
+    ctx.fetch = async (_url, init) => {
+      const message = JSON.parse(String(init?.body ?? '{}')) as { method?: string };
+      return message.method === 'tools/list'
+        ? Response.json({
+            jsonrpc: '2.0',
+            id: 2,
+            result: {
+              tools: [
+                { name: 'get_kpis', inputSchema: { type: 'object', additionalProperties: false } },
+              ],
+            },
+          })
+        : new Response(fixtures.mcpToolCall, { headers: { 'content-type': 'text/event-stream' } });
+    };
     const result = await CONNECTOR_ADAPTERS.MCP.mcp!(ctx, { tool: 'get_kpis', arguments: {} });
     expect(result.text).toBe('p95 latency 3.1s (usual 0.4s)');
     await expect(
       CONNECTOR_ADAPTERS.MCP.mcp!(ctx, { tool: 'delete_everything', arguments: {} })
     ).rejects.toThrow();
+  });
+  it('Datadog indexed-span aggregates keep p95 units and measured error counts', async () => {
+    let call = 0;
+    const ctx = context('DATADOG', () => ({
+      data: [{ attributes: { compute: call++ === 0 ? { c0: 1000, c1: 8000000 } : { c0: 10 } } }],
+    }));
+    const result = await CONNECTOR_ADAPTERS.DATADOG.apm!(ctx, {
+      view: 'kpis',
+      service: 'checkout',
+      environment: 'prod',
+      window: WINDOW,
+    });
+    expect(result.summary).toMatchObject({ spans: 1000, errors: 10, error_pct: 1, p95_ms: 8 });
+    expect(result.coverage).toContain('Indexed-span');
+    expect(ctx.urls.every(url => url.pathname === '/api/v2/spans/analytics/aggregate')).toBe(true);
+  });
+
+  it('Elastic transaction aggregates stay inside the configured index, environment and time', async () => {
+    const ctx = context('ELASTIC', () => ({}), { project: 'traces-prod-*' });
+    let body: Record<string, unknown> = {};
+    let target: URL | undefined;
+    ctx.fetch = async (url, init) => {
+      target = new URL(url);
+      body = JSON.parse(String(init?.body));
+      return Response.json({
+        hits: { total: { value: 1000 } },
+        aggregations: {
+          failures: { doc_count: 10 },
+          latency: { values: { '95.0': 400000 } },
+          operations: { buckets: [{ key: 'POST /pay', doc_count: 1000 }] },
+          versions: { buckets: [{ key: '42', doc_count: 1000 }] },
+        },
+      });
+    };
+    const result = await CONNECTOR_ADAPTERS.ELASTIC.apm!(ctx, {
+      view: 'kpis',
+      service: 'checkout',
+      environment: 'prod',
+      window: WINDOW,
+    });
+    expect(target?.pathname).toBe('/traces-prod-*/_search');
+    expect(JSON.stringify(body)).toContain('"service.environment":"prod"');
+    expect(JSON.stringify(body)).toContain(WINDOW.start.toISOString());
+    expect(result.summary).toMatchObject({
+      transactions: 1000,
+      errors: 10,
+      error_pct: 1,
+      p95_ms: 400,
+    });
+    expect(result.operations).toEqual([{ key: 'POST /pay', doc_count: 1000 }]);
+  });
+
+  it('New Relic retrieves an exact trace and converts duration seconds to ms', async () => {
+    const traceId = 'a'.repeat(32);
+    const ctx = context(
+      'NEW_RELIC',
+      () => ({
+        data: {
+          actor: {
+            account: {
+              nrql: {
+                results: [
+                  {
+                    'trace.id': traceId,
+                    guid: 'span',
+                    appName: 'checkout',
+                    name: 'charge',
+                    timestamp: WINDOW.start.getTime(),
+                    duration: 0.05,
+                    'error.class': 'TimeoutError',
+                  },
+                ],
+              },
+            },
+          },
+        },
+      }),
+      { org: '123' }
+    );
+    const result = await CONNECTOR_ADAPTERS.NEW_RELIC.traces!(ctx, { traceId, window: WINDOW });
+    expect(result.traces[0]).toMatchObject({ traceId, durationMs: 50, errorCount: 1 });
+  });
+
+  it('Prometheus returns only valid exemplar trace IDs from the incident window', async () => {
+    const ctx = context('PROMETHEUS', () => ({
+      status: 'success',
+      data: [
+        {
+          exemplars: [
+            { labels: { trace_id: 'a'.repeat(32) }, timestamp: WINDOW.start.getTime() / 1000 },
+            { labels: { trace_id: '../invalid' }, timestamp: WINDOW.start.getTime() / 1000 },
+            { labels: { trace_id: 'b'.repeat(32) }, timestamp: 1 },
+          ],
+        },
+      ],
+    }));
+    expect(
+      await CONNECTOR_ADAPTERS.PROMETHEUS.exemplars!(ctx, {
+        query: 'http_requests_total',
+        window: WINDOW,
+      })
+    ).toEqual([{ traceId: 'a'.repeat(32), at: WINDOW.start.getTime() }]);
+    expect(ctx.urls[0].pathname).toBe('/api/v1/query_exemplars');
+  });
+
+  it('Sentry exact event retains its release without borrowing issue-wide counts', async () => {
+    const eventId = 'a'.repeat(32);
+    const ctx = context(
+      'SENTRY',
+      url =>
+        url.pathname.endsWith(`/events/${eventId}/`)
+          ? {
+              dateCreated: WINDOW.start.toISOString(),
+              tags: [{ key: 'environment', value: 'prod' }],
+              release: { version: '42' },
+            }
+          : {
+              id: '1',
+              title: 'Timeout',
+              project: { slug: 'checkout' },
+              filtered: { count: 2 },
+              count: 10000,
+            },
+      { project: 'checkout' }
+    );
+    const result = await CONNECTOR_ADAPTERS.SENTRY.errors!(ctx, {
+      issueId: '1',
+      eventId,
+      environment: 'prod',
+      window: WINDOW,
+    });
+    expect(result.issues[0]).toMatchObject({ events: 2, lifetimeEvents: 10000 });
+    expect(result.event).toMatchObject({ id: eventId, environment: 'prod', release: '42' });
+    expect(ctx.urls[0].pathname).toBe('/api/0/organizations/acme/issues/1/');
   });
 });

@@ -162,7 +162,7 @@ const CREDENTIAL_LABELS: Record<
   KUBERNETES: {
     secret: 'Service account token',
     secondary: null,
-    help: 'A service account bound to the built-in view ClusterRole. The test lists namespaces.',
+    help: 'A service account bound to the built-in view ClusterRole. Set Project to a namespace to test scoped pod access; verify workloads, pods and events with Test bindings now.',
   },
   GITHUB_ACTIONS: {
     secret: 'Token (optional for public repositories)',
@@ -323,6 +323,7 @@ export function ConnectionForm({
         {(kind === 'SENTRY' ||
           kind === 'GRAFANA' ||
           kind === 'ELASTIC' ||
+          kind === 'KUBERNETES' ||
           kind === 'CLOUDWATCH' ||
           kind === 'AZURE_DEVOPS' ||
           kind === 'AZURE_MONITOR' ||
@@ -334,15 +335,17 @@ export function ConnectionForm({
                 ? 'Project slug (optional)'
                 : kind === 'GRAFANA'
                   ? 'Data source UID (Prometheus or Loki)'
-                  : kind === 'ELASTIC'
-                    ? 'Index pattern'
-                    : kind === 'AZURE_DEVOPS'
-                      ? 'Default project (optional)'
-                      : kind === 'AZURE_MONITOR'
-                        ? 'Log Analytics workspace ID'
-                        : kind === 'MCP'
-                          ? 'Allowed read-only tools (comma-separated)'
-                          : 'Log group (for log search)'
+                  : kind === 'KUBERNETES'
+                    ? 'Namespace'
+                    : kind === 'ELASTIC'
+                      ? 'Index pattern'
+                      : kind === 'AZURE_DEVOPS'
+                        ? 'Default project (optional)'
+                        : kind === 'AZURE_MONITOR'
+                          ? 'Log Analytics workspace ID'
+                          : kind === 'MCP'
+                            ? 'Allowed read-only tools (comma-separated)'
+                            : 'Log group (for log search)'
             }
             placeholder={kind === 'ELASTIC' ? 'logs-*' : undefined}
             defaultValue={connection?.project}

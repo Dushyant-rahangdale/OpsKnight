@@ -152,6 +152,8 @@ export default async function ServiceSquirePage({
                   service: binding.selector.service ?? '',
                   env: binding.selector.env ?? '',
                   matchers: binding.selector.matchers ?? '',
+                  logGroup: binding.selector.logGroup ?? '',
+                  pipelineId: binding.selector.pipelineId?.toString() ?? '',
                   entity: binding.selector.entity ?? '',
                   recipes: binding.recipes ? JSON.stringify(binding.recipes) : '',
                   enabled: binding.enabled,

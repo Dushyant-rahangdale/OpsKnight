@@ -1,11 +1,7 @@
+import SquireMarkdown from '@/components/squire/SquireMarkdown';
+import { correlationLines } from '@/lib/intelligence/auto-investigation/correlate';
+import { capabilityStatus } from '@/lib/intelligence/auto-investigation/readiness';
 import type { EvidencePack } from '@/lib/intelligence/auto-investigation/evidence';
-
-const STATUS_LABEL: Record<string, string> = {
-  ok: 'Read',
-  empty: 'No data',
-  error: 'Failed',
-  skipped: 'Skipped',
-};
 
 const STATUS_CLASS: Record<string, string> = {
   ok: 'text-status-ok-deep',
@@ -41,6 +37,12 @@ export function EvidencePackView({ pack }: { pack: EvidencePack }) {
         {new Date(pack.window.end).toLocaleString()}
         {resolved.length ? ` · ${resolved.join(', ')}` : ''}
       </p>
+      <p className="text-xs text-muted-foreground">
+        Coverage: {pack.sections.filter(section => section.status === 'ok').length} read ·{' '}
+        {pack.sections.filter(section => section.status === 'empty').length} empty ·{' '}
+        {pack.sections.filter(section => section.status === 'error').length} failed ·{' '}
+        {pack.sections.filter(section => section.status === 'skipped').length} skipped
+      </p>
       {pack.sections.length === 0 ? (
         <p className="text-muted-foreground">Nothing could be read for this incident.</p>
       ) : (
@@ -64,7 +66,9 @@ export function EvidencePackView({ pack }: { pack: EvidencePack }) {
                     </a>
                   )}
                   <span className={`text-xs ${STATUS_CLASS[section.status] ?? ''}`}>
-                    {STATUS_LABEL[section.status] ?? section.status}
+                    {pack.sections.length && capabilityStatus(section)}
+                    {section.coverage === 'partial' ? ' · partial coverage' : ''}
+                    {section.scopeVerified === false ? ' · environment unverified' : ''}
                     {section.binding === 'INFERRED' ? ' · matched automatically' : ''}
                     {section.binding === 'DISCOVERED' ? ' · suggested binding' : ''}
                   </span>
@@ -72,9 +76,15 @@ export function EvidencePackView({ pack }: { pack: EvidencePack }) {
               </div>
               {section.metric && (
                 <p className="flex flex-wrap gap-x-3 text-xs tabular-nums">
-                  <span>mean {section.metric.mean ?? 'n/a'}</span>
-                  <span>last {section.metric.last ?? 'n/a'}</span>
-                  <span>max {section.metric.max ?? 'n/a'}</span>
+                  <span>
+                    mean {section.metric.mean ?? 'n/a'} {section.unit}
+                  </span>
+                  <span>
+                    last {section.metric.last ?? 'n/a'} {section.unit}
+                  </span>
+                  <span>
+                    max {section.metric.max ?? 'n/a'} {section.unit}
+                  </span>
                   {delta(section.metric.deltaPct)}
                   {section.metric.onsetDeltaPct !== null &&
                     section.metric.onsetDeltaPct !== undefined && (
@@ -97,11 +107,26 @@ export function EvidencePackView({ pack }: { pack: EvidencePack }) {
                     )}
                 </p>
               )}
-              {!section.metric && (
+              {(!section.metric ||
+                section.recipeId === 'kpis' ||
+                section.coverage === 'partial' ||
+                section.scopeVerified === false) && (
                 <p className="whitespace-pre-wrap wrap-break-word text-xs text-muted-foreground">
                   {section.summary}
                 </p>
               )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {correlationLines(pack).length > 0 && (
+        <ul className="space-y-1 text-xs text-muted-foreground">
+          {correlationLines(pack).map(line => (
+            <li key={line}>
+              <SquireMarkdown
+                text={line}
+                allowed={pack.sections.flatMap(section => (section.link ? [section.link] : []))}
+              />
             </li>
           ))}
         </ul>

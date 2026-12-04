@@ -821,6 +821,10 @@ export const UptimeKumaSchema = z
         status: z.union([z.number(), z.string(), z.null()]).optional(),
         msg: z.union([z.string(), z.null()]).optional(),
         monitorID: z.union([z.number(), z.string(), z.null()]).optional(),
+        monitorid: z.union([z.number(), z.string(), z.null()]).optional(),
+        time: z.string().max(64).nullable().optional(),
+        ping: z.union([z.number().finite(), z.string().max(32), z.null()]).optional(),
+        duration: z.number().finite().nullable().optional(),
       })
       .nullable()
       .optional(),
@@ -829,11 +833,27 @@ export const UptimeKumaSchema = z
         id: z.union([z.number(), z.string(), z.null()]).optional(),
         name: z.union([z.string(), z.null()]).optional(),
         url: z.union([z.string(), z.null()]).optional(),
+        type: z.string().max(64).nullable().optional(),
+        hostname: z.string().max(255).nullable().optional(),
+        port: z.union([z.number().int().min(1).max(65535), z.string().max(5), z.null()]).optional(),
+        service: z.string().max(128).nullable().optional(),
+        tags: z
+          .array(
+            z.object({ name: z.string().max(64), value: z.string().max(128).nullable().optional() })
+          )
+          .max(30)
+          .optional(),
       })
       .nullable()
       .optional(),
     status: z.union([z.string(), z.null()]).optional(),
     msg: z.union([z.string(), z.null()]).optional(),
+    text: z.string().max(8000).optional(),
+    message: z.string().max(8000).optional(),
+    service: z.string().max(128).optional(),
+    environment: z.string().max(128).optional(),
+    env: z.string().max(128).optional(),
+    url: z.string().max(2048).optional(),
   })
   .passthrough();
 

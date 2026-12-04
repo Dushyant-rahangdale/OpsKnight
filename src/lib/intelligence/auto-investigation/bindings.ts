@@ -263,21 +263,41 @@ export async function deleteBinding(
  * Caller must authorize INTELLIGENCE_MANAGE. Runs the service's bindings now over the last 30 minutes, as the
  * owning team would, and returns the pack for preview. Nothing is stored.
  */
-export async function testServiceBindings(serviceId: string): Promise<EvidencePack | null> {
+export async function testServiceBindings(
+  serviceId: string,
+  environment = '',
+  bindingId?: string
+): Promise<EvidencePack | null> {
+  const scope = parseOrThrow(
+    z
+      .object({
+        serviceId: z.string().min(1).max(64),
+        environment: bindingInputSchema.shape.environment,
+        bindingId: z.string().max(64).optional(),
+      })
+      .strict(),
+    { serviceId, environment, bindingId }
+  );
   const service = await prisma.service.findUnique({
-    where: { id: serviceId },
+    where: { id: scope.serviceId },
     select: { id: true, name: true, teamId: true },
   });
   if (!service) return null;
   const now = new Date();
   return collectEvidence({
     incidentId: `test:${service.id}`,
+    previewBindingId: scope.bindingId,
     serviceId: service.id,
     teamId: service.teamId,
     openedAt: now,
     now,
-    resolution: { service: null, env: null, entity: null, source: null },
-    options: { signals: [...EVIDENCE_SIGNALS], lookbackMinutes: 30, baseline: true },
+    resolution: {
+      service: service.name,
+      env: scope.environment || null,
+      entity: null,
+      source: null,
+    },
+    options: { signals: [...EVIDENCE_SIGNALS], lookbackMinutes: 30, baseline: false },
   });
 }
 

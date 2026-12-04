@@ -125,6 +125,21 @@ export const githubAdapter: ConnectorAdapter = {
     await httpFor(context, githubHeaders(context)).getJson('/rate_limit');
   },
 
+  async repositoryAccess(context, query) {
+    const parts = query.repository.split('/');
+    if (
+      parts.length !== 2 ||
+      !parts.every(part => SEGMENT.test(part) && part !== '.' && part !== '..')
+    )
+      throw new ConnectorError('UNSUPPORTED', 'A valid owner/repository is required');
+    const repo = asRecord(
+      await httpFor(context, githubHeaders(context)).getJson(
+        `/repos/${parts.map(encodeURIComponent).join('/')}`
+      )
+    );
+    return { repository: repo.full_name, defaultBranch: repo.default_branch, url: repo.html_url };
+  },
+
   async diff(context, ref) {
     if (ref.provider !== 'github')
       throw new ConnectorError('UNSUPPORTED', 'Not a GitHub change URL');
@@ -206,6 +221,26 @@ const gitlabFiles = (diffs: unknown) =>
 export const gitlabAdapter: ConnectorAdapter = {
   async test(context) {
     await httpFor(context, gitlabHeaders(context)).getJson('/api/v4/version');
+  },
+
+  async repositoryAccess(context, query) {
+    const parts = query.repository.split('/');
+    if (
+      parts.length < 2 ||
+      parts.length > 10 ||
+      !parts.every(part => SEGMENT.test(part) && part !== '.' && part !== '..')
+    )
+      throw new ConnectorError('UNSUPPORTED', 'A valid namespaced project is required');
+    const repo = asRecord(
+      await httpFor(context, gitlabHeaders(context)).getJson(
+        `/api/v4/projects/${encodeURIComponent(query.repository)}`
+      )
+    );
+    return {
+      repository: repo.path_with_namespace,
+      defaultBranch: repo.default_branch,
+      url: repo.web_url,
+    };
   },
 
   async diff(context, ref) {

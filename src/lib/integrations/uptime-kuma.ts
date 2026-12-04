@@ -1,38 +1,7 @@
+import { kumaContext } from './uptime-kuma-context';
 import { normalizeSeverity, firstString } from './normalization';
 
-export type UptimeKumaEvent = {
-  heartbeat?: {
-    status?: number | string | null;
-    msg?: string | null;
-    monitorID?: number | string | null;
-  } | null;
-  monitor?: {
-    id?: number | string | null;
-    name?: string | null;
-    url?: string | null;
-  } | null;
-  status?: string | null;
-  msg?: string | null;
-  [key: string]: unknown;
-};
-
-// Kuma heartbeat status: 0 DOWN, 1 UP, 2 PENDING, 3 MAINTENANCE.
-function mapAction(
-  status?: number | string | null,
-  statusText?: string | null
-): 'trigger' | 'resolve' | null {
-  if (status !== undefined && status !== null && status !== '' && !Number.isNaN(Number(status))) {
-    const numeric = Number(status);
-    if (numeric === 0) return 'trigger';
-    if (numeric === 1) return 'resolve';
-    return null;
-  }
-  const normalized = statusText?.toLowerCase();
-  if (normalized && (normalized.includes('up') || normalized.includes('resolved'))) {
-    return 'resolve';
-  }
-  return 'trigger';
-}
+export type UptimeKumaEvent = import('./schemas').UptimeKumaEvent;
 
 export function transformUptimeKumaToEvent(data: UptimeKumaEvent): {
   event_action: 'trigger' | 'resolve';
@@ -44,18 +13,23 @@ export function transformUptimeKumaToEvent(data: UptimeKumaEvent): {
     custom_details: Record<string, unknown>;
   };
 } | null {
-  // Kuma's "Test" button sends heartbeat and monitor as null: nothing to page.
-  if (!data.heartbeat && !data.monitor && !data.status) return null;
-  const summary =
-    firstString(data.monitor?.name, data.msg, data.heartbeat?.msg) || 'Uptime Kuma Alert';
-  const action = mapAction(data.heartbeat?.status, data.status);
-  if (!action) return null;
+  const context = kumaContext(data);
+  // A test, pending check or maintenance transition does not report an outage or recovery.
+  if (context.test || context.state === 'pending' || context.state === 'maintenance') return null;
+  if (
+    context.state === 'unknown' &&
+    (context.failure === 'unknown' ||
+      (!context.monitorId && !context.monitorName && !context.target))
+  )
+    return null;
+  const summary = context.monitorName ?? context.message ?? 'Uptime Kuma Alert';
+  const action = context.state === 'up' ? 'resolve' : 'trigger';
   const severity =
     action === 'resolve' ? normalizeSeverity('info', 'info') : normalizeSeverity('critical');
   // Use monitor ID or create stable key from monitor name (avoids Date.now() which defeats dedup)
   const dedupKey =
-    firstString(data.heartbeat?.monitorID, data.monitor?.id) ||
-    `uptime-kuma-${(data.monitor?.name || 'unknown').replace(/\s+/g, '-').toLowerCase().slice(0, 100)}`;
+    firstString(data.heartbeat?.monitorID, data.monitor?.id, context.monitorId) ||
+    `uptime-kuma-${(context.monitorName || context.target || 'unknown').replace(/\s+/g, '-').toLowerCase().slice(0, 100)}`;
 
   return {
     event_action: action,
@@ -65,10 +39,36 @@ export function transformUptimeKumaToEvent(data: UptimeKumaEvent): {
       source: 'Uptime Kuma',
       severity,
       custom_details: {
-        heartbeat: data.heartbeat,
-        monitor: data.monitor,
-        raw: data,
+        heartbeat: {
+          status: context.state === 'down' ? 0 : context.state === 'up' ? 1 : null,
+          monitorID: context.monitorId,
+          msg: context.message,
+          time: context.at,
+          ping: context.pingMs,
+        },
+        monitor: {
+          id: context.monitorId,
+          name: context.monitorName,
+          type: context.monitorType,
+          url: context.url,
+          hostname: context.url ? null : context.target,
+        },
+        kuma: context,
+        raw: { status: context.state, msg: context.message },
       },
     },
   };
+}
+
+/** Custom notifications may send JSON, a JSON string, or a reduced plain-text message. Schema validation follows. */
+export function parseUptimeKumaPayload(body: string): UptimeKumaEvent {
+  try {
+    const value: unknown = JSON.parse(body);
+    if (typeof value === 'string') return { text: value };
+    if (value && typeof value === 'object' && !Array.isArray(value))
+      return value as UptimeKumaEvent;
+    return {};
+  } catch {
+    return { text: body };
+  }
 }

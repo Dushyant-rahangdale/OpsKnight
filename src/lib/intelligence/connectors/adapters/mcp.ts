@@ -1,3 +1,5 @@
+import Ajv from 'ajv';
+import Ajv2020 from 'ajv/dist/2020';
 import { ConnectorError } from '../http';
 import {
   asArray,
@@ -128,6 +130,41 @@ export const mcpAdapter: ConnectorAdapter = {
     if (!mcpAllowlist(context.connection.project).includes(query.tool))
       throw new ConnectorError('UNSUPPORTED', 'This tool is not allowed on the connection');
     const session = await initialize(context);
+    let tool: Record<string, unknown> | undefined;
+    let cursor: string | undefined;
+    for (let page = 0; page < 3; page += 1) {
+      const listed = await rpc(context, 'tools/list', cursor ? { cursor } : {}, session);
+      tool = asArray(listed.result.tools)
+        .map(asRecord)
+        .find(tool => tool.name === query.tool);
+      if (tool) break;
+      const next = listed.result.nextCursor;
+      if (typeof next !== 'string' || !next || next.length > 1024 || next === cursor) break;
+      cursor = next;
+    }
+    if (!tool || !tool.inputSchema || typeof tool.inputSchema !== 'object')
+      throw new ConnectorError(
+        'UNSUPPORTED',
+        'The allowlisted tool or its declared input schema is missing'
+      );
+    try {
+      if (JSON.stringify(tool.inputSchema).length > 64_000) throw new Error('schema too large');
+      const Validator =
+        asRecord(tool.inputSchema).$schema === 'https://json-schema.org/draft/2020-12/schema'
+          ? Ajv2020
+          : Ajv;
+      const validate = new Validator({
+        strict: false,
+        allErrors: false,
+        validateFormats: false,
+      }).compile(tool.inputSchema);
+      if (!validate(query.arguments)) throw new Error('arguments');
+    } catch {
+      throw new ConnectorError(
+        'UNSUPPORTED',
+        'Recipe arguments do not match the declared tool schema'
+      );
+    }
     const { result } = await rpc(
       context,
       'tools/call',
@@ -144,6 +181,9 @@ export const mcpAdapter: ConnectorAdapter = {
       kind: 'mcp',
       tool: query.tool,
       isError: Boolean(result.isError),
+      ...(result.structuredContent && JSON.stringify(result.structuredContent).length <= MAX_TEXT
+        ? { structuredContent: result.structuredContent }
+        : {}),
       // Nothing returned is empty, not "{}".
       text:
         text ||

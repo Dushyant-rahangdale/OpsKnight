@@ -10,8 +10,9 @@ import { CONNECTOR_ADAPTERS, type ConnectorAdapter } from '../connectors/adapter
 import { CONNECTOR_BOUNDS, KIND_LABELS, type ObservabilityKind } from '../connectors/contract';
 import { ConnectorError, type ConnectorFetch } from '../connectors/http';
 import type { TimeWindow } from '../connectors/normalize';
+import { grafanaDataSourceType } from '../connectors/adapters/grafana-stack';
 import { parseChangeUrl, webHostOf } from '../connectors/adapters/git';
-import type { ChangeRef } from '../connectors/adapters/types';
+import { asRecord, type ChangeRef } from '../connectors/adapters/types';
 import { contextFor, loadConnectionForLane } from '../connectors/service';
 import {
   AUTO_INVESTIGATION_LIMITS,
@@ -19,6 +20,8 @@ import {
   type AlertSource,
   type EvidenceSignal,
 } from './contract';
+import { kumaContext, kumaNextChecks } from '@/lib/integrations/uptime-kuma-context';
+import { correlationLines } from './correlate';
 import { alertContext, type AlertContext, type AlertRun } from './alert-context';
 import {
   DEFAULT_RECIPES,
@@ -54,7 +57,30 @@ export const evidenceSectionSchema = z
       .nullable(),
     binding: z.enum(['MANUAL', 'DISCOVERED', 'IMPORTED', 'INFERRED', 'BUILT_IN']),
     status: z.enum(['ok', 'empty', 'error', 'skipped']),
+    structured: z.record(z.string(), z.unknown()).optional(),
+    unit: text(32).optional(),
+    coverage: z.enum(['complete', 'partial']).optional(),
+    scopeVerified: z.boolean().optional(),
+    supportsDiagnosis: z.boolean().optional(),
     reason: text(80).optional(),
+    identity: z
+      .object({
+        service: text(128).nullable(),
+        environment: text(128).nullable(),
+        vendorService: text(128).optional(),
+        account: text(128).optional(),
+        region: text(128).optional(),
+        traceId: text(128).optional(),
+        operationId: text(128).optional(),
+        failedOperation: z.boolean().optional(),
+        revision: text(128).optional(),
+        commit: text(128).optional(),
+        workload: text(128).optional(),
+        at: text(40).optional(),
+        deployed: z.boolean().optional(),
+      })
+      .strict()
+      .optional(),
     metric: z
       .object({
         mean: z.number().nullable(),
@@ -108,7 +134,18 @@ export const evidencePackSchema = z
       })
       .strict(),
     sections: z.array(evidenceSectionSchema).max(40),
-    missing: z.array(z.object({ reason: z.enum(GAP_REASONS), detail: text(200) }).strict()).max(40),
+    missing: z
+      .array(
+        z
+          .object({
+            reason: z.enum(GAP_REASONS),
+            detail: text(200),
+            connectionId: text(64).optional(),
+            global: z.boolean().optional(),
+          })
+          .strict()
+      )
+      .max(40),
     /** Hash of the numeric evidence: two packs with the same digest say the same thing. */
     digest: text(64),
   })
@@ -116,6 +153,8 @@ export const evidencePackSchema = z
 export type EvidencePack = z.infer<typeof evidencePackSchema>;
 
 export interface EvidenceRequest {
+  referenceTraceId?: string;
+  previewBindingId?: string;
   incidentId: string;
   serviceId: string;
   teamId: string | null;
@@ -144,6 +183,14 @@ export interface EvidenceDependencies {
   adapters?: Readonly<Partial<Record<ObservabilityKind, ConnectorAdapter>>>;
   /** Per-connection admission; defaults to the shared limiter (30 reads a minute per connection). */
   admit?: (connectionId: string) => Promise<boolean>;
+  /** Shared by every recipe and follow-up in this collection. Counts actual vendor calls. */
+  readBudget?: {
+    calls: number;
+    byConnection: Map<string, number>;
+    started: number;
+    firstUsableMs: number | null;
+    deadline: number;
+  };
 }
 
 /** Reads per connection per minute across every incident and instance (Datadog spans: 50/min per org). */
@@ -217,6 +264,7 @@ interface Binding {
   connectionId: string;
   connectionName?: string;
   connectionKind?: string;
+  environment?: string;
   source: EvidenceSection['binding'];
   selector: TelemetrySelector;
   recipes: Recipe[] | null;
@@ -225,15 +273,18 @@ interface Binding {
 }
 
 /** Explicit bindings first (exact environment before "any"), then every other connection the team may use. */
-async function resolveBindings(request: EvidenceRequest): Promise<Binding[]> {
+async function resolveBindings(
+  request: EvidenceRequest
+): Promise<{ bindings: Binding[]; omitted: number }> {
   const rows = await prisma.telemetryBinding.findMany({
     where: {
       serviceId: request.serviceId,
-      enabled: true,
+      ...(request.previewBindingId ? { id: request.previewBindingId } : { enabled: true }),
       environment: { in: request.resolution.env ? [request.resolution.env, ''] : [''] },
       // A discovered binding is a suggestion until someone reviews it, unless confident enough to auto-use.
       OR: [
         { source: { not: 'DISCOVERED' } },
+        ...(request.previewBindingId ? [{ id: request.previewBindingId }] : []),
         { reviewedAt: { not: null } },
         ...(request.autoUseSuggestionsAbove !== undefined
           ? [{ confidence: { gte: request.autoUseSuggestionsAbove } }]
@@ -254,7 +305,11 @@ async function resolveBindings(request: EvidenceRequest): Promise<Binding[]> {
   });
   const seen = new Set<string>();
   const explicit: Binding[] = [];
-  for (const row of rows) {
+  for (const row of [...rows].sort(
+    (a, b) =>
+      Number(b.environment === request.resolution.env) -
+      Number(a.environment === request.resolution.env)
+  )) {
     if (seen.has(row.connectionId)) continue;
     seen.add(row.connectionId);
     const selector = selectorSchema.safeParse(row.selector);
@@ -264,11 +319,17 @@ async function resolveBindings(request: EvidenceRequest): Promise<Binding[]> {
       connectionId: row.connectionId,
       connectionName: row.connection?.name,
       connectionKind: row.connection?.kind,
+      environment: row.environment,
       source: row.source as Binding['source'],
       selector: selector.success ? selector.data : {},
       recipes: recipes?.success ? recipes.data : null,
     });
   }
+  if (request.previewBindingId)
+    return {
+      bindings: explicit.filter(binding => binding.id === request.previewBindingId),
+      omitted: 0,
+    };
   // Every other enabled connection this incident's team may use is read too (bindings only override how one
   // connection is queried, they never switch the rest off): the alert's own tool first, then by name.
   const preferred = new Set<string>(
@@ -299,7 +360,8 @@ async function resolveBindings(request: EvidenceRequest): Promise<Binding[]> {
       selector: {},
       recipes: null,
     }));
-  return [...explicit, ...inferred].slice(0, MAX_BINDINGS);
+  const all = [...explicit, ...inferred];
+  return { bindings: all.slice(0, MAX_BINDINGS), omitted: Math.max(0, all.length - MAX_BINDINGS) };
 }
 
 type Gap = EvidencePack['missing'][number];
@@ -332,11 +394,63 @@ export async function readMetric(
   query: string,
   window: TimeWindow,
   cacheKey: string,
-  openedAt: Date
+  openedAt: Date,
+  reduction?: Pick<Recipe, 'metricColumn' | 'denominatorColumn' | 'aggregateSeries'>
 ): Promise<MetricStats | null> {
   if (adapter.series) {
     const raw = await cached(`${cacheKey}|raw`, () => adapter.series!(context, { query, window }));
-    const series = raw.slice(0, 8).filter(entry => entry.points.length);
+    const identities = new Set(
+      raw
+        .map(
+          entry =>
+            entry.labels.column ??
+            entry.labels.aggregate ??
+            entry.labels.metric ??
+            entry.labels.__name__
+        )
+        .filter(Boolean)
+    );
+    if (!reduction?.metricColumn && !reduction?.aggregateSeries && identities.size > 1)
+      throw new ConnectorError(
+        'UNSUPPORTED',
+        'Distinct metric series require separate recipes or an explicit compatible aggregation'
+      );
+    let selected = raw;
+    if (reduction?.metricColumn) {
+      selected = raw.filter(entry => entry.labels.column === reduction.metricColumn);
+      if (reduction.denominatorColumn) {
+        const denominators = raw.filter(
+          entry => entry.labels.column === reduction.denominatorColumn
+        );
+        const counts = new Map(denominators.flatMap(entry => entry.points));
+        selected = selected.map(entry => {
+          let numerator = 0;
+          let denominator = 0;
+          let aligned = 0;
+          for (const [at, value] of entry.points) {
+            const count = counts.get(at);
+            if (count === undefined || count < 0) continue;
+            numerator += value;
+            denominator += count;
+            aligned += 1;
+          }
+          return {
+            ...entry,
+            points:
+              aligned === entry.points.length && denominator > 0
+                ? [[window.end.getTime(), (numerator / denominator) * 100] as [number, number]]
+                : [],
+          };
+        });
+      } else {
+        // Counts represent the full queried window, not the average five-minute bucket.
+        selected = selected.map(entry => ({
+          ...entry,
+          points: [[window.end.getTime(), entry.points.reduce((sum, [, value]) => sum + value, 0)]],
+        }));
+      }
+    }
+    const series = selected.slice(0, 8).filter(entry => entry.points.length);
     if (!series.length) return null;
     const points = series.flatMap(entry => entry.points);
     const values = points.map(([, value]) => value);
@@ -474,6 +588,7 @@ export function runSection(
     summary: [
       `${clip(repository, 80)}: ${clip(run.name, 60)} on ${clip(run.branch, 40)} (${clip(run.event, 20)}) at ${clip(run.sha, 12)}, ${clip(run.conclusion ?? run.status, 20)}${minutes !== null ? ` after ${minutes} min` : ''}.`,
       jobs.length ? `Failed jobs: ${jobs.join('; ')}.` : 'No failed jobs reported.',
+      'Build result only; deployment state is not verified.',
     ]
       .join('\n')
       .slice(0, AUTO_INVESTIGATION_LIMITS.sectionChars),
@@ -493,7 +608,7 @@ const KPI_LABELS: ReadonlyArray<[string, string, string]> = [
 export function kpiSection(
   now: Record<string, unknown>,
   before?: Record<string, unknown>
-): Pick<EvidenceSection, 'status' | 'summary' | 'metric'> {
+): Pick<EvidenceSection, 'status' | 'summary' | 'metric' | 'unit'> {
   const compare = (key: string, unit: string) => {
     const value = num(Reflect.get(now, key));
     if (value === null) return null;
@@ -502,11 +617,11 @@ export function kpiSection(
     return `${round(value)}${unit}${old !== null ? ` (week ago ${round(old)}${unit}${delta !== null ? `, ${delta >= 0 ? '+' : ''}${delta}%` : ''})` : ''}`;
   };
   const parts: string[] = [];
-  const spans = num(now.spans);
+  const spans = num(now.spans ?? now.transactions);
   const errors = num(now.errors);
   if (spans !== null)
     parts.push(
-      `${round(spans)} spans${before && num(before.spans) !== null ? ` (week ago ${round(num(before.spans))})` : ''}`
+      `${round(spans)} ${num(now.transactions) !== null ? 'transactions' : 'spans'}${before && num(before.spans ?? before.transactions) !== null ? ` (week ago ${round(num(before.spans ?? before.transactions))})` : ''}`
     );
   if (errors !== null) parts.push(`${round(errors)} errors`);
   for (const [key, label, unit] of KPI_LABELS) {
@@ -520,6 +635,7 @@ export function kpiSection(
     summary: `${parts.join(', ')}.`.slice(0, AUTO_INVESTIGATION_LIMITS.sectionChars),
     ...(rate !== null
       ? {
+          unit: '%' as const,
           metric: {
             mean: rate,
             last: null,
@@ -558,7 +674,7 @@ export function kubernetesText(
       ? `Pods: ${pods
           .map(
             pod =>
-              `${clip(pod.name, 50)} ${pod.restarts} restarts${pod.reason ? `, ${clip(pod.reason, 30)}` : ''}${pod.lastTermination ? `, last exit ${clip(pod.lastTermination, 30)}` : ''}${pod.ready ? '' : ', not ready'}`
+              `${clip(pod.name, 50)} ${pod.restarts} restarts${pod.reason ? `, ${clip(pod.reason, 30)}` : ''}${pod.images?.length ? ` images ${pod.images.join(', ')}` : ''}${pod.lastTermination ? `, last exit ${clip(pod.lastTermination, 30)}` : ''}${pod.ready ? '' : ', not ready'}`
           )
           .join('; ')}.`
       : '',
@@ -573,6 +689,67 @@ export function kubernetesText(
   ]
     .filter(Boolean)
     .join('\n');
+}
+
+/** Credential or scope changes and setup probes must never reuse an earlier account's evidence. */
+function readIdentity(
+  connection: Parameters<typeof contextFor>[0],
+  request: EvidenceRequest
+): string {
+  const scope = createHash('sha256')
+    .update(
+      JSON.stringify([
+        connection.baseUrl,
+        connection.region,
+        connection.org,
+        connection.project,
+        connection.credential,
+      ])
+    )
+    .digest('hex')
+    .slice(0, 24);
+  return `${connection.id}:${scope}${request.incidentId.startsWith('test:') ? `:preview:${request.now.getTime()}` : ''}`;
+}
+
+function evidenceContext(
+  connection: Parameters<typeof contextFor>[0],
+  request: EvidenceRequest,
+  deps: EvidenceDependencies
+): ReturnType<typeof contextFor> {
+  const context = contextFor(connection, { fetch: deps.fetch, signal: request.signal });
+  const fetch = context.fetch;
+  context.fetch = async (input, init) => {
+    const budget = deps.readBudget;
+    if (budget) {
+      const own = budget.byConnection.get(connection.id) ?? 0;
+      const exact = Boolean(
+        request.referenceTraceId ?? alertContext(request.leadAlert ?? null).traceId
+      );
+      if (
+        budget.calls >= (exact ? 64 : 62) ||
+        own >= (exact ? 12 : 11) ||
+        Date.now() >= budget.deadline
+      )
+        throw new ConnectorError('UNSUPPORTED', 'Investigation read budget exhausted', undefined, {
+          detail: 'Read skipped because of call or time limits',
+        });
+      budget.calls += 1;
+      budget.byConnection.set(connection.id, own + 1);
+    }
+    if (
+      !deps.admit &&
+      !(
+        await checkRateLimit(
+          `telemetry:connection:${connection.id}`,
+          CONNECTION_READS_PER_MINUTE,
+          60_000
+        )
+      ).allowed
+    )
+      throw new ConnectorError('HTTP_ERROR', 'Shared connection read limit reached', 429);
+    return fetch(input, init);
+  };
+  return context;
 }
 
 async function runRecipe(
@@ -590,7 +767,7 @@ async function runRecipe(
   const adapter = (deps.adapters ?? CONNECTOR_ADAPTERS)[kind];
   // eslint-disable-next-line security/detect-object-injection -- kind is a member of the closed union
   const kindLabel = KIND_LABELS[kind] ?? kind;
-  const base = {
+  const base: Omit<EvidenceSection, 'status' | 'summary'> = {
     recipeId: recipe.id,
     signal: recipe.signal,
     label: `${recipe.label} (${kindLabel})`.slice(0, 120),
@@ -600,11 +777,20 @@ async function runRecipe(
       kind,
     },
     binding: binding.source,
+    identity: {
+      service: request.resolution.service,
+      ...(binding.selector.service ? { vendorService: binding.selector.service } : {}),
+      environment: binding.environment || null,
+    },
     dataClass: SECTION_DATA_CLASS(recipe.capability),
   };
   const skipped = (reason: string, gapReason: Gap['reason'], detail: string) => ({
     section: { ...base, status: 'skipped' as const, reason, summary: detail.slice(0, 200) },
-    gap: { reason: gapReason, detail: `${base.label}: ${detail}`.slice(0, 200) },
+    gap: {
+      reason: gapReason,
+      connectionId: connection.connection.id,
+      detail: `${base.label}: ${detail}`.slice(0, 200),
+    },
   });
   if (broken.has(connection.connection.id))
     return skipped('CONNECTION_FAILING', 'ERROR', 'skipped after an earlier read failed');
@@ -619,12 +805,42 @@ async function runRecipe(
     alertMatchers: request.resolution.matchers ?? null,
     serviceLabel: binding.serviceLabel,
   };
+  if (
+    vars.env &&
+    request.resolution.env &&
+    vars.env !== request.resolution.env &&
+    binding.environment !== request.resolution.env
+  )
+    return skipped(
+      'ENVIRONMENT_MISMATCH',
+      'NOT_ALLOWED',
+      'Binding environment does not match this incident'
+    );
+  const scopeVerified =
+    !request.resolution.env ||
+    binding.environment === request.resolution.env ||
+    /\{\{(?:env|ddTags|ddEnv|esEnv|promSelector|tempoEnv)\}\}/.test(recipe.query ?? '') ||
+    recipe.capability === 'errors' ||
+    (recipe.capability === 'apm' && (kind === 'DATADOG' || kind === 'ELASTIC'));
+  base.scopeVerified =
+    scopeVerified &&
+    !(
+      request.resolution.source === 'UPTIME_KUMA' &&
+      !request.resolution.env &&
+      !binding.selector.env
+    );
+  if (scopeVerified)
+    base.identity = { ...base.identity!, environment: request.resolution.env ?? vars.env };
   let query = '';
   // A rollout in the window names its namespace: better than guessing it from the environment.
   // A rollout of this service names its namespace: better than guessing from the environment (a binding's own
   // recipes always win).
-  if (recipe.capability === 'kubernetes' && !binding.recipes && code.namespaces.length)
-    query = code.namespaces[0]!;
+  if (
+    recipe.capability === 'kubernetes' &&
+    !binding.recipes &&
+    (binding.selector.entity || connection.connection.project || code.namespaces.length)
+  )
+    query = binding.selector.entity ?? connection.connection.project ?? code.namespaces[0]!;
   else if (recipe.query) {
     const rendered = renderRecipe(recipe.query, vars);
     if ('missing' in rendered)
@@ -633,42 +849,122 @@ async function runRecipe(
   } else if (recipe.capability === 'errors' && vars.env) {
     query = `environment:${vars.env}`;
   }
-  const admitted = deps.admit
-    ? await deps.admit(connection.connection.id)
-    : (
-        await checkRateLimit(
-          `telemetry:connection:${connection.connection.id}`,
-          CONNECTION_READS_PER_MINUTE,
-          60_000
-        )
-      ).allowed;
+  const admitted = deps.admit ? await deps.admit(connection.connection.id) : true;
   if (!admitted)
     return skipped('RATE_LIMITED', 'RATE_LIMITED', 'read limit reached for this minute');
-  const context = contextFor(connection.connection, { fetch: deps.fetch, signal: request.signal });
+  const context = evidenceContext(
+    kind === 'CLOUDWATCH' && recipe.capability === 'logs' && binding.selector.logGroup
+      ? { ...connection.connection, project: binding.selector.logGroup }
+      : connection.connection,
+    request,
+    deps
+  );
   const link = deepLink(connection.connection, recipe, query, vars.service);
   if (link) Object.assign(base, { link });
   const key = (window: TimeWindow) =>
     [
-      connection.connection.id,
+      readIdentity(connection.connection, request),
       recipe.capability,
       recipe.view ?? '',
+      binding.selector.logGroup ?? '',
+      request.referenceTraceId ?? alertContext(request.leadAlert ?? null).traceId ?? '',
       query,
       vars.service ?? '',
+      vars.env ?? '',
       bucket(window.start),
       bucket(window.end),
     ].join('|');
   try {
+    if (kind === 'CLOUDWATCH') {
+      const details = asRecord(asRecord(request.leadAlert?.payload).custom_details);
+      const account = details.awsAccountId ?? details.AWSAccountId;
+      if (typeof account === 'string' && /^[0-9]{12}$/.test(account)) {
+        if (!adapter?.identity)
+          return skipped(
+            'UNRESOLVED',
+            'UNRESOLVED',
+            'AWS account identity cannot be verified by this adapter'
+          );
+        const caller = await cached(
+          `${readIdentity(connection.connection, request)}|aws-account`,
+          () => adapter.identity!(context)
+        );
+        if (caller.account !== account)
+          return skipped(
+            'NOT_ALLOWED',
+            'NOT_ALLOWED',
+            'Configured AWS account does not match the alarm account'
+          );
+        base.identity = {
+          ...base.identity!,
+          account: caller.account,
+          ...(caller.region ? { region: caller.region } : {}),
+        };
+      }
+    }
     switch (recipe.capability) {
       case 'metrics': {
         if (!adapter?.metrics) return skipped('UNSUPPORTED', 'UNSUPPORTED', 'no metrics read');
         const read = (window: TimeWindow) =>
-          readMetric(adapter, context, query, window, key(window), request.openedAt);
+          readMetric(adapter, context, query, window, key(window), request.openedAt, recipe);
         const current = await read(windows.current);
         if (!current)
-          return { section: { ...base, status: 'empty', summary: 'No data in the window.' } };
+          return {
+            section: {
+              ...base,
+              status: 'empty',
+              summary: recipe.denominatorColumn
+                ? 'Failure rate unavailable: request denominator is zero, missing, or unaligned in the window.'
+                : 'No data in the window.',
+            },
+          };
+        let exemplarGap: string | null = null;
+        if (
+          recipe.id === 'alert-query' &&
+          adapter.exemplars &&
+          !request.referenceTraceId &&
+          !alertContext(request.leadAlert ?? null).traceId
+        ) {
+          try {
+            const exemplars = await cached(`${key(windows.current)}|exemplars`, () =>
+              adapter.exemplars!(context, { query, window: windows.current })
+            );
+            if (exemplars[0])
+              base.identity = {
+                ...base.identity!,
+                traceId: exemplars[0].traceId,
+                at: new Date(exemplars[0].at).toISOString(),
+              };
+          } catch {
+            exemplarGap = 'Exemplar-to-trace linkage could not be verified.';
+          }
+        }
         let baselineMean: number | null = null;
-        if (recipe.baseline && windows.baseline)
-          baselineMean = (await read(windows.baseline).catch(() => null))?.mean ?? null;
+        let baselineGap: string | null = null;
+        let baselineReason: string | undefined;
+        let retryAfterMs: number | undefined;
+        if (recipe.baseline && windows.baseline) {
+          try {
+            const baseline = await read(windows.baseline);
+            baselineMean = baseline?.mean ?? null;
+            if (!baseline) baselineGap = 'No matching baseline data was returned.';
+          } catch (error) {
+            baselineReason =
+              error instanceof ConnectorError &&
+              error.extra.detail === 'Read skipped because of call or time limits'
+                ? 'BUDGET_LIMIT'
+                : error instanceof ConnectorError
+                  ? error.status
+                    ? `HTTP_${error.status}`
+                    : error.code
+                  : 'FAILED';
+            baselineGap = `Baseline comparison could not be verified (${baselineReason}).`;
+            if (error instanceof ConnectorError && error.status === 429) {
+              broken.add(connection.connection.id);
+              retryAfterMs = error.extra.retryAfterMs;
+            }
+          }
+        }
         const { mean, last, max, preMean, onsetDeltaPct, anomalyScore } = current;
         const deltaPct =
           baselineMean !== null && mean !== null && baselineMean !== 0
@@ -682,9 +978,18 @@ async function runRecipe(
         if (onsetDeltaPct !== null)
           parts.push(`since onset ${onsetDeltaPct >= 0 ? '+' : ''}${onsetDeltaPct}% vs before`);
         if (anomalyScore !== null) parts.push(`anomaly score ${anomalyScore}`);
+        if (baselineGap) parts.push(baselineGap);
+        if (exemplarGap) parts.push(exemplarGap);
         return {
           section: {
             ...base,
+            ...(recipe.unit ? { unit: recipe.unit } : {}),
+            ...(baselineGap
+              ? {
+                  coverage: 'partial' as const,
+                  ...(baselineReason ? { reason: baselineReason } : {}),
+                }
+              : {}),
             status: 'ok',
             metric: {
               mean,
@@ -698,6 +1003,7 @@ async function runRecipe(
             },
             summary: `${parts.join(', ')}; ${current.series} series.`,
           },
+          ...(retryAfterMs ? { retryAfterMs } : {}),
         };
       }
       case 'logs': {
@@ -707,6 +1013,10 @@ async function runRecipe(
         );
         if (!logs.matched)
           return { section: { ...base, status: 'empty', summary: 'No matching log lines.' } };
+        const traceId = logs.lines
+          .flatMap(line => [line.labels?.trace_id, line.labels?.traceId, line.labels?.['trace.id']])
+          .find(id => id && /^(?:[0-9a-f]{16}|[0-9a-f]{32}|1-[0-9a-f]{8}-[0-9a-f]{24})$/i.test(id));
+        if (traceId) base.identity = { ...base.identity!, traceId };
         // Grouped by masked template: numbers, ids and hosts collapse, so the pack holds shapes, not records.
         const templates = new Map<string, number>();
         for (const line of logs.lines) {
@@ -719,7 +1029,7 @@ async function runRecipe(
             ...base,
             status: 'ok',
             summary: [
-              `${logs.matched}${logs.truncated ? '+' : ''} matching lines.`,
+              `${logs.matched} reported matching lines; grouped sample of ${logs.lines.length}${logs.truncated ? ' (truncated)' : ''}.`,
               ...top.map(([template, count]) => `${count}× ${template}`),
             ]
               .join('\n')
@@ -729,11 +1039,105 @@ async function runRecipe(
       }
       case 'traces': {
         if (!adapter?.traces) return skipped('UNSUPPORTED', 'UNSUPPORTED', 'no traces read');
-        const traces = await cached(key(windows.current), () =>
-          adapter.traces!(context, { query, window: windows.current })
+        let traces = await cached(key(windows.current), () =>
+          adapter.traces!(context, {
+            query,
+            window: windows.current,
+            traceId: request.referenceTraceId ?? alertContext(request.leadAlert ?? null).traceId,
+          })
         );
         if (!traces.traces.length)
           return { section: { ...base, status: 'empty', summary: 'No matching traces.' } };
+        let expansionGap: string | null = null;
+        if (
+          traces.searchOnly &&
+          !request.referenceTraceId &&
+          !alertContext(request.leadAlert ?? null).traceId
+        ) {
+          const id = traces.traces[0].traceId;
+          if (/^(?:[0-9a-f]{16}|[0-9a-f]{32})$/i.test(id)) {
+            try {
+              const expanded = await cached(`${key(windows.current)}|representative|${id}`, () =>
+                adapter.traces!(context, { traceId: id, query, window: windows.current })
+              );
+              if (
+                expanded.traces.length &&
+                expanded.traces.every(trace => trace.traceId === id) &&
+                !expanded.searchOnly
+              )
+                traces = expanded;
+              else
+                expansionGap =
+                  'Representative trace details could not be verified from the search result.';
+            } catch {
+              expansionGap =
+                'Representative trace details could not be read; search roots do not identify the failing span.';
+            }
+          }
+        }
+        const inWindow = traces.traces.filter(trace => {
+          const start = trace.startedAt ? Date.parse(trace.startedAt) : NaN;
+          return (
+            !Number.isFinite(start) ||
+            (start <= windows.current.end.getTime() &&
+              start + (trace.durationMs ?? 0) >= windows.current.start.getTime())
+          );
+        });
+        if (!inWindow.length)
+          return {
+            section: {
+              ...base,
+              status: 'empty',
+              reason: 'OUTSIDE_WINDOW',
+              summary:
+                'Returned trace observations are outside the incident window and were excluded.',
+            },
+          };
+        traces = { ...traces, traces: inWindow };
+        const exactId = request.referenceTraceId ?? alertContext(request.leadAlert ?? null).traceId;
+        if (exactId && traces.traces.some(trace => trace.traceId !== exactId))
+          return skipped(
+            'UNSUPPORTED',
+            'UNSUPPORTED',
+            'Connector did not return the requested exact trace'
+          );
+        const representative = traces.traces[0];
+        const serviceSpans = representative.spans.filter(span => span.service === vars.service);
+        const identitySpan = serviceSpans.find(span => span.error) ?? serviceSpans[0];
+        const rootIdentity =
+          representative.rootService === vars.service && identitySpan?.depth === 0
+            ? representative
+            : undefined;
+        const environment = identitySpan?.environment ?? rootIdentity?.environment;
+        const revision = identitySpan?.revision ?? rootIdentity?.revision;
+        const workload = identitySpan?.workload ?? rootIdentity?.workload;
+        if (environment && vars.env && environment !== vars.env)
+          return skipped(
+            'ENVIRONMENT_MISMATCH',
+            'NOT_ALLOWED',
+            'Returned trace is in a different environment'
+          );
+        if (environment) {
+          base.scopeVerified = true;
+          base.identity = {
+            ...base.identity!,
+            environment: request.resolution.env ?? environment,
+          };
+        }
+        base.identity = {
+          ...base.identity!,
+          ...(revision ? { revision } : {}),
+          ...(workload ? { workload } : {}),
+          ...(representative.operationId ? { operationId: representative.operationId } : {}),
+          ...(representative.startedAt ? { at: representative.startedAt } : {}),
+        };
+        const failingSpans = traces.traces
+          .flatMap(trace => trace.spans.filter(span => span.error))
+          .slice(0, 3);
+        base.identity = {
+          ...base.identity!,
+          failedOperation: Boolean(identitySpan?.error) && !traces.searchOnly,
+        };
         const errors = traces.traces.reduce((sum, trace) => sum + trace.errorCount, 0);
         const slowest = [...traces.traces].sort(
           (a, b) => (b.durationMs ?? 0) - (a.durationMs ?? 0)
@@ -742,12 +1146,34 @@ async function runRecipe(
         return {
           section: {
             ...base,
+            identity: {
+              ...base.identity!,
+              ...((request.referenceTraceId ?? alertContext(request.leadAlert ?? null).traceId)
+                ? {
+                    traceId:
+                      request.referenceTraceId ?? alertContext(request.leadAlert ?? null).traceId,
+                  }
+                : {}),
+            },
             status: 'ok',
+            ...(expansionGap ||
+            traces.searchOnly ||
+            traces.truncated ||
+            traces.traces.some(trace => trace.truncated || !trace.startedAt)
+              ? { coverage: 'partial' as const }
+              : {}),
             summary: [
-              `${traces.traces.length} traces, ${errors} error spans.`,
+              `${traces.traces.length} traces, ${traces.searchOnly ? 'failing span unverified from search summaries' : `${errors} observed error spans`}.${(request.referenceTraceId ?? alertContext(request.leadAlert ?? null).traceId) ? ` Exact alert trace ID: ${request.referenceTraceId ?? alertContext(request.leadAlert ?? null).traceId}.` : ' Bounded error-trace search.'}`,
               slowest
                 ? `Slowest: ${clip(slowest.rootService, 60)} ${clip(slowest.rootName, 80)} ${round(slowest.durationMs)} ms.`
                 : '',
+              expansionGap ?? '',
+              traces.truncated || traces.traces.some(trace => trace.truncated)
+                ? 'Bounded trace/span sample; additional spans may be absent.'
+                : '',
+              failingSpans.length
+                ? `Failing spans: ${failingSpans.map(span => `${clip(span.service, 60)} ${clip(span.name, 80)}`).join('; ')}.`
+                : 'Failing span not verified from the returned trace summary.',
               services.length ? `Services: ${services.map(s => clip(s, 40)).join(', ')}.` : '',
             ]
               .filter(Boolean)
@@ -757,8 +1183,24 @@ async function runRecipe(
       }
       case 'errors': {
         if (!adapter?.errors) return skipped('UNSUPPORTED', 'UNSUPPORTED', 'no error read');
-        const issues = await cached(key(windows.current), () =>
-          adapter.errors!(context, { query, window: windows.current })
+        const details = asRecord(asRecord(request.leadAlert?.payload).custom_details);
+        const issueId = asRecord(details.issue).id;
+        const eventId = details.event_id ?? asRecord(details.event).event_id;
+        const release =
+          typeof details.release === 'string' ? details.release : asRecord(details.release).version;
+        const issues = await cached(
+          `${key(windows.current)}|${String(issueId ?? '')}|${String(eventId ?? '')}|${String(release ?? '')}`,
+          () =>
+            adapter.errors!(context, {
+              query,
+              environment: vars.env ?? undefined,
+              ...(typeof issueId === 'string' || typeof issueId === 'number'
+                ? { issueId: String(issueId) }
+                : {}),
+              ...(typeof eventId === 'string' ? { eventId } : {}),
+              ...(typeof release === 'string' ? { release } : {}),
+              window: windows.current,
+            })
         );
         if (!issues.issues.length)
           return {
@@ -767,14 +1209,22 @@ async function runRecipe(
         return {
           section: {
             ...base,
+            ...(issues.issues[0]?.link ? { link: issues.issues[0].link } : {}),
+            ...(issues.eventGap ? { coverage: 'partial' as const } : {}),
             status: 'ok',
             summary: [
               `${issues.issues.length}${issues.truncated ? '+' : ''} issues seen.`,
+              ...(issues.event
+                ? [
+                    `Exact event ${issues.event.id} at ${issues.event.at}, release ${issues.event.release ?? 'unverified'}.`,
+                  ]
+                : []),
+              ...(issues.eventGap ? [issues.eventGap] : []),
               ...issues.issues
                 .slice(0, 3)
                 .map(
                   issue =>
-                    `${issue.events ?? '?'} events: ${maskVolatileText(issue.title).slice(0, 120)}${issue.status === 'regressed' ? ' (regressed)' : ''}`
+                    `${issue.events ?? 'unverified'} incident-window events${issue.lifetimeEvents !== undefined ? ` (${issue.lifetimeEvents ?? '?'} issue-wide)` : ''}: ${maskVolatileText(issue.title).slice(0, 120)}${issue.status === 'regressed' ? ' (regressed)' : ''}${issue.link ? ` ${issue.link}` : ''}`
                 ),
             ].join('\n'),
           },
@@ -785,34 +1235,61 @@ async function runRecipe(
         if (!vars.service) return skipped('UNRESOLVED', 'UNRESOLVED', 'needs a service value');
         const view = recipe.view ?? 'kpis';
         const result = await cached(key(windows.current), () =>
-          adapter.apm!(context, { view, service: vars.service!, window: windows.current })
+          adapter.apm!(context, {
+            view,
+            service: vars.service!,
+            environment: vars.env ?? undefined,
+            window: windows.current,
+          })
         );
         if (view === 'kpis') {
           const summary = (result.summary ?? {}) as Record<string, unknown>;
           // Zero spans is "nothing recorded under this name", not a healthy service.
           if (
             !Object.values(summary).some(value => num(value) !== null) ||
-            num(summary.spans) === 0
+            num(summary.spans) === 0 ||
+            num(summary.transactions) === 0
           )
             return {
               section: {
                 ...base,
                 status: 'empty',
-                summary: `No spans recorded for ${clip(vars.service, 60)} in the window.`,
+                summary: `No ${num(summary.transactions) === 0 ? 'transactions' : 'spans'} recorded for ${clip(vars.service, 60)} in the window.`,
               },
             };
-          const before = windows.baseline
-            ? ((
-                await cached(key(windows.baseline), () =>
-                  adapter.apm!(context, {
-                    view,
-                    service: vars.service!,
-                    window: windows.baseline!,
-                  })
-                ).catch(() => null)
-              )?.summary as Record<string, unknown> | undefined)
-            : undefined;
-          return { section: { ...base, ...kpiSection(summary, before) } };
+          let before: Record<string, unknown> | undefined;
+          let baselineGap: string | null = null;
+          if (windows.baseline) {
+            try {
+              const previous = await cached(key(windows.baseline), () =>
+                adapter.apm!(context, {
+                  view,
+                  service: vars.service!,
+                  environment: vars.env ?? undefined,
+                  window: windows.baseline!,
+                })
+              );
+              before = asRecord(previous.summary);
+            } catch (error) {
+              baselineGap = `Baseline comparison could not be verified (${error instanceof ConnectorError ? (error.status ? `HTTP_${error.status}` : error.code) : 'FAILED'}).`;
+            }
+          }
+          const kpis = kpiSection(summary, before);
+          const dimensions = [
+            Array.isArray(result.operations) ? `Operations: ${clip(result.operations, 200)}` : '',
+            Array.isArray(result.versions) ? `Versions: ${clip(result.versions, 200)}` : '',
+            typeof result.coverage === 'string' ? result.coverage : '',
+          ].filter(Boolean);
+          return {
+            section: {
+              ...base,
+              ...kpis,
+              ...(baselineGap || result.partial === true ? { coverage: 'partial' as const } : {}),
+              summary: [kpis.summary, ...dimensions, ...(baselineGap ? [baselineGap] : [])]
+                .join('\n')
+                .slice(0, AUTO_INVESTIGATION_LIMITS.sectionChars),
+            },
+          };
         }
         const dependencies = Array.isArray(result.dependencies)
           ? (result.dependencies as Array<Record<string, unknown>>)
@@ -854,6 +1331,36 @@ async function runRecipe(
           },
         };
       }
+      case 'repository': {
+        if (!adapter?.repositoryAccess)
+          return skipped('UNSUPPORTED', 'UNSUPPORTED', 'no scoped repository probe');
+        const repository = binding.selector.entity;
+        if (!repository)
+          return skipped(
+            'UNRESOLVED',
+            'UNRESOLVED',
+            'Set the exact repository path in the binding entity to verify repository reads'
+          );
+        if (!repositoryAllowed(connection.connection.org, repository))
+          return skipped(
+            'NOT_ALLOWED',
+            'NOT_ALLOWED',
+            'Repository is outside the configured organization scope'
+          );
+        const result = await cached(
+          `${readIdentity(connection.connection, request)}|repository-access|${repository}`,
+          () => adapter.repositoryAccess!(context, { repository })
+        );
+        return {
+          section: {
+            ...base,
+            status: 'ok',
+            supportsDiagnosis: false,
+            ...(typeof result.url === 'string' ? { link: result.url.slice(0, 500) } : {}),
+            summary: `Repository read verified: ${clip(result.repository ?? repository, 128)}, default branch ${clip(result.defaultBranch ?? 'not returned', 80)}. This access probe is not an incident change or a deployment observation.`,
+          },
+        };
+      }
       case 'diff': {
         if (!adapter?.diff) return skipped('UNSUPPORTED', 'UNSUPPORTED', 'no diff read');
         const provider = KIND_PROVIDER[kind as keyof typeof KIND_PROVIDER];
@@ -877,7 +1384,7 @@ async function runRecipe(
         let failure: unknown;
         const diffs = await Promise.all(
           refs.map(ref =>
-            cached(`${connection.connection.id}|diff|${ref.url}`, () =>
+            cached(`${readIdentity(connection.connection, request)}|diff|${ref.url}`, () =>
               adapter.diff!(context, ref)
             ).catch((error: unknown) => {
               failure ??= error;
@@ -886,6 +1393,8 @@ async function runRecipe(
           )
         );
         const read = diffs.filter((diff): diff is NonNullable<typeof diff> => diff !== null);
+        const exactCommit = refs.find(ref => ref.type === 'commit');
+        if (exactCommit) base.identity = { ...base.identity!, commit: exactCommit.id };
         // Nothing read: surface the backend's own failure (status, 404, rate limit), not a status-less error.
         if (!read.length)
           throw failure instanceof ConnectorError
@@ -912,6 +1421,96 @@ async function runRecipe(
         };
       }
       case 'pipelines': {
+        if (kind === 'AZURE_DEVOPS') {
+          const own = alertContext(request.leadAlert ?? null).azureBuild;
+          if (!adapter?.azurePipelines)
+            return skipped('UNSUPPORTED', 'UNSUPPORTED', 'no Azure pipeline read');
+          if (!own) {
+            const project = connection.connection.project;
+            const pipelineId = binding.selector.pipelineId;
+            if (!project || !pipelineId)
+              return skipped(
+                'UNRESOLVED',
+                'UNRESOLVED',
+                'Needs an exact Azure build reference, or a bound project and pipeline ID'
+              );
+            const result = await cached(
+              `${key(windows.current)}|project:${project}|pipeline:${pipelineId}`,
+              () => adapter.azurePipelines!(context, { project, pipelineId })
+            );
+            const revisions = new Set(
+              code.refs.filter(ref => ref.type === 'commit').map(ref => ref.id)
+            );
+            const runs = (Array.isArray(result.runs) ? result.runs : [])
+              .map(asRecord)
+              .filter(run => {
+                const at = Date.parse(String(run.startedAt ?? run.finishedAt ?? ''));
+                return (
+                  Number.isFinite(at) &&
+                  at >= windows.current.start.getTime() &&
+                  at <= windows.current.end.getTime() &&
+                  (!revisions.size || (typeof run.commit === 'string' && revisions.has(run.commit)))
+                );
+              });
+            const failure = asRecord(result.failure);
+            const failureMatches = runs.some(run => run.id === failure.runId);
+            return {
+              section: {
+                ...base,
+                status: runs.length ? 'ok' : 'empty',
+                ...(typeof runs[0]?.url === 'string' ? { link: runs[0].url.slice(0, 500) } : {}),
+                summary:
+                  `${project} pipeline ${pipelineId}: ${runs.length} runs returned for the incident window${revisions.size ? ' and referenced revision' : ''}. Build result only; deployment state is unverified. Bounded recent-run page; older runs were not scanned. ${maskVolatileText(JSON.stringify(runs.map(run => ({ id: run.id, result: run.result, commit: run.commit, startedAt: run.startedAt }))))}${failureMatches ? ` Failed tasks: ${maskVolatileText(JSON.stringify(failure.records))}. Failure excerpt: ${maskVolatileText(JSON.stringify(failure.logTail))}` : ''}`.slice(
+                    0,
+                    AUTO_INVESTIGATION_LIMITS.sectionChars
+                  ),
+              },
+            };
+          }
+          const root = new URL(connection.connection.baseUrl);
+          if (
+            root.hostname !== 'dev.azure.com' ||
+            root.pathname.split('/').filter(Boolean)[0] !== own.organization
+          )
+            return skipped(
+              'NOT_ALLOWED',
+              'NOT_ALLOWED',
+              'Alert build belongs to a different Azure organization'
+            );
+          if (connection.connection.project && connection.connection.project !== own.project)
+            return skipped(
+              'NOT_ALLOWED',
+              'NOT_ALLOWED',
+              'Alert build belongs to a different Azure project'
+            );
+          const result = await cached(`${key(windows.current)}|${own.project}|${own.buildId}`, () =>
+            adapter.azurePipelines!(context, own)
+          );
+          const runs = Array.isArray(result.runs) ? result.runs : [];
+          const run = runs[0] as Record<string, unknown> | undefined;
+          if (binding.selector.pipelineId && run?.pipelineId !== binding.selector.pipelineId)
+            return skipped(
+              'NOT_ALLOWED',
+              'NOT_ALLOWED',
+              'Alert build is outside the configured Azure pipeline'
+            );
+          return {
+            section: {
+              ...base,
+              status: run ? 'ok' : 'empty',
+              ...(typeof run?.url === 'string' ? { link: run.url.slice(0, 500) } : {}),
+              identity: {
+                ...base.identity!,
+                ...(typeof run?.commit === 'string' ? { commit: run.commit } : {}),
+              },
+              summary:
+                `${own.project} build ${own.buildId}: ${clip(run?.result ?? run?.status ?? 'not returned', 40)}. Build result does not verify deployment. Failed tasks: ${maskVolatileText(JSON.stringify(asRecord(result.failure).records ?? []))}. Failure excerpt: ${maskVolatileText(JSON.stringify(asRecord(result.failure).logTail ?? []))}`.slice(
+                  0,
+                  AUTO_INVESTIGATION_LIMITS.sectionChars
+                ),
+            },
+          };
+        }
         if (!adapter?.pipelines) return skipped('UNSUPPORTED', 'UNSUPPORTED', 'no pipeline read');
         const provider = kind === 'GITLAB_CI' ? 'gitlab' : 'github';
         const host = webHostOf(
@@ -927,12 +1526,35 @@ async function runRecipe(
           repositoryAllowed(connection.connection.org, own.repository)
         ) {
           const result = await cached(
-            `${connection.connection.id}|run|${own.repository}|${own.runId}`,
+            `${readIdentity(connection.connection, request)}|run|${own.repository}|${own.runId}`,
             () => adapter.pipelines!(context, { repository: own.repository, runId: own.runId })
           );
-          return { section: { ...base, ...runSection(own.repository, result) } };
+          return {
+            section: {
+              ...base,
+              ...runSection(own.repository, result),
+              identity: {
+                ...base.identity!,
+                ...(result.runs[0]?.sha ? { commit: result.runs[0].sha } : {}),
+              },
+            },
+          };
         }
-        const repositories = code.repositories.filter(
+        const boundRepository =
+          binding.selector.entity &&
+          binding.selector.entity.split('/').length >= 2 &&
+          binding.selector.entity.split('/').length <= 10 &&
+          binding.selector.entity
+            .split('/')
+            .every(
+              segment => /^[A-Za-z0-9._-]+$/.test(segment) && segment !== '.' && segment !== '..'
+            )
+            ? { provider, host, repository: binding.selector.entity }
+            : null;
+        const repositories = [
+          ...(boundRepository ? [boundRepository] : []),
+          ...code.repositories,
+        ].filter(
           repo =>
             repo.provider === provider &&
             repo.host === host &&
@@ -947,13 +1569,17 @@ async function runRecipe(
             },
           };
         const lines: string[] = [];
+        let succeeded = 0;
+        let failedReads = 0;
+        let returned = 0;
         for (const repo of repositories.slice(0, 2)) {
           // One repository this connection cannot read must not hide the others.
           const result = await cached(
-            `${connection.connection.id}|pipelines|${repo.repository}|${bucket(windows.current.end)}`,
+            `${readIdentity(connection.connection, request)}|pipelines|${repo.repository}|${bucket(windows.current.end)}`,
             () => adapter.pipelines!(context, { repository: repo.repository })
           ).catch((error: unknown) => error as Error);
           if (result instanceof Error) {
+            failedReads += 1;
             const code =
               result instanceof ConnectorError
                 ? ` (${result.status ? `HTTP ${result.status}` : result.code})`
@@ -963,6 +1589,7 @@ async function runRecipe(
             );
             continue;
           }
+          succeeded += 1;
           const inWindow = result.runs.filter(run => {
             const at = run.startedAt ? Date.parse(run.startedAt) : NaN;
             return (
@@ -971,6 +1598,7 @@ async function runRecipe(
               at <= windows.current.end.getTime()
             );
           });
+          returned += inWindow.length;
           const failed = inWindow.filter(run =>
             ['failure', 'failed', 'timed_out', 'cancelled', 'canceled'].includes(
               String(run.conclusion ?? run.status).toLowerCase()
@@ -987,7 +1615,21 @@ async function runRecipe(
             }`
           );
         }
-        return { section: { ...base, status: 'ok', summary: lines.join('\n') } };
+        return {
+          section: {
+            ...base,
+            status: succeeded === 0 ? 'error' : returned ? 'ok' : 'empty',
+            ...(failedReads
+              ? { reason: 'REPOSITORY_READ_FAILED', coverage: 'partial' as const }
+              : {}),
+            summary: [
+              ...lines,
+              'Bounded recent-run scan of at most two repositories; runs outside the returned recent page were not verified. Build results do not establish deployment state.',
+            ]
+              .join('\n')
+              .slice(0, AUTO_INVESTIGATION_LIMITS.sectionChars),
+          },
+        };
       }
       case 'deployments': {
         if (!adapter?.deployments)
@@ -1000,12 +1642,38 @@ async function runRecipe(
         const sync = clip(field(app.sync, 'status') ?? 'unknown', 30);
         const health = clip(field(app.health, 'status') ?? 'unknown', 30);
         const revision = field(app.sync, 'revision');
+        const resources = field(app.resources, 'unhealthy');
+        const failures = Array.isArray(resources)
+          ? resources
+              .slice(0, 3)
+              .map(
+                resource =>
+                  `${clip(field(resource, 'kind'), 40)}/${clip(field(resource, 'name'), 80)}: ${clip(field(resource, 'message') ?? field(resource, 'health') ?? field(resource, 'sync'), 120)}`
+              )
+          : [];
+        const operationAt = Date.parse(String(field(app.lastOperation, 'startedAt') ?? ''));
+        const relative = Number.isFinite(operationAt)
+          ? operationAt < request.openedAt.getTime()
+            ? 'before incident onset'
+            : 'after incident onset'
+          : 'operation time unavailable';
         const last = app.lastOperation;
         return {
           section: {
             ...base,
             status: 'ok',
-            summary: `${clip(query, 60)}: sync ${sync}, health ${health}${typeof revision === 'string' ? `, revision ${revision.slice(0, 12)}` : ''}${last ? `; last sync ${clip(field(last, 'phase'), 20)} at ${clip(field(last, 'finishedAt') ?? field(last, 'startedAt'), 30)}` : ''}`,
+            identity: {
+              ...base.identity!,
+              ...(typeof revision === 'string' ? { revision } : {}),
+              workload: query.slice(0, 128),
+              deployed: sync === 'Synced',
+              ...(Number.isFinite(operationAt) ? { at: new Date(operationAt).toISOString() } : {}),
+            },
+            summary:
+              `${clip(query, 60)}: sync ${sync}, health ${health}${typeof revision === 'string' ? `, revision ${revision.slice(0, 12)}` : ''}${last ? `; last sync ${clip(field(last, 'phase'), 20)} at ${clip(field(last, 'finishedAt') ?? field(last, 'startedAt'), 30)} (${relative})` : ''}${failures.length ? `; affected resources: ${failures.join('; ')}` : ''}`.slice(
+                0,
+                AUTO_INVESTIGATION_LIMITS.sectionChars
+              ),
           },
         };
       }
@@ -1014,7 +1682,12 @@ async function runRecipe(
         if (!isNamespace(query))
           return skipped('UNRESOLVED', 'UNRESOLVED', 'needs a Kubernetes namespace');
         const result = await cached(key(windows.current), () =>
-          adapter.kubernetes!(context, { namespace: query })
+          adapter.kubernetes!(context, {
+            namespace: query,
+            ...(vars.matchers && !/[~]/.test(vars.matchers)
+              ? { labelSelector: vars.matchers.replace(/="([^"]*)"/g, '=$1') }
+              : {}),
+          })
         );
         return {
           section: {
@@ -1059,19 +1732,45 @@ async function runRecipe(
                 AUTO_INVESTIGATION_LIMITS.sectionChars
               ),
             },
-            gap: { reason: 'ERROR', detail: `${base.label}: TOOL_ERROR`.slice(0, 200) },
+            gap: {
+              reason: 'ERROR',
+              connectionId: connection.connection.id,
+              detail: `${base.label}: TOOL_ERROR`.slice(0, 200),
+            },
           };
         return {
           section: {
             ...base,
             status: text.trim() ? 'ok' : 'empty',
-            summary: maskVolatileText(text).slice(0, AUTO_INVESTIGATION_LIMITS.sectionChars),
+            ...(result.structuredContent &&
+            typeof result.structuredContent === 'object' &&
+            !Array.isArray(result.structuredContent) &&
+            JSON.stringify(result.structuredContent).length <=
+              AUTO_INVESTIGATION_LIMITS.sectionChars
+              ? {
+                  structured: JSON.parse(
+                    JSON.stringify(result.structuredContent, (_key, value: unknown) =>
+                      typeof value === 'string' ? maskVolatileText(value) : value
+                    )
+                  ) as Record<string, unknown>,
+                }
+              : {}),
+            summary:
+              `Tool ${query}, source ${connection.connection.name}, window ${windows.current.start.toISOString()} to ${windows.current.end.toISOString()}. ${maskVolatileText(text)}`.slice(
+                0,
+                AUTO_INVESTIGATION_LIMITS.sectionChars
+              ),
           },
         };
       }
     }
   } catch (error) {
     if (request.signal?.aborted) throw error;
+    if (
+      error instanceof ConnectorError &&
+      error.extra.detail === 'Read skipped because of call or time limits'
+    )
+      return skipped('BUDGET_LIMIT', 'UNSUPPORTED', 'Read skipped because of call or time limits');
     const raw = error instanceof ConnectorError ? error.code : 'FAILED';
     // The status tells a refused token (401/403) from a rate limit (429); a 429 also backs the connection off.
     const code =
@@ -1099,6 +1798,7 @@ async function runRecipe(
         summary: `Read failed (${code}${detail ? `: ${detail}` : ''}).`.slice(0, 300),
       },
       gap: {
+        connectionId: connection.connection.id,
         reason: code === 'UNSUPPORTED' ? 'UNSUPPORTED' : 'ERROR',
         detail: `${base.label}: ${code}${detail ? ` ${detail}` : ''}`.slice(0, 200),
       },
@@ -1109,20 +1809,38 @@ async function runRecipe(
   }
 }
 
-/** An Uptime Kuma alert carries its check's state; no network read is needed. */
-function uptimeSection(payload: unknown): EvidenceSection | null {
-  const details =
-    payload && typeof payload === 'object' ? Reflect.get(payload, 'custom_details') : null;
-  if (!details || typeof details !== 'object') return null;
-  const monitor = Reflect.get(details, 'monitor') as Record<string, unknown> | null;
-  const heartbeat = Reflect.get(details, 'heartbeat') as Record<string, unknown> | null;
-  if (!monitor && !heartbeat) return null;
-  const parts = [
-    monitor?.name ? `Monitor ${clip(monitor.name, 80)}` : null,
-    monitor?.type ? `(${clip(monitor.type, 20)})` : null,
-    heartbeat?.status === 0 ? 'is DOWN' : heartbeat?.status === 1 ? 'is UP' : null,
-    num(heartbeat?.ping) !== null ? `ping ${num(heartbeat?.ping)} ms` : null,
-    heartbeat?.msg ? `: ${maskVolatileText(heartbeat.msg).slice(0, 160)}` : null,
+/** Kuma observes a check from its own vantage point; application causes require corroborating reads. */
+export function uptimeSection(payload: unknown): EvidenceSection | null {
+  const details = asRecord(asRecord(payload).custom_details);
+  if (!Object.keys(details).length) return null;
+  const context = kumaContext({ ...asRecord(details.raw), ...details });
+  const observed =
+    context.state !== 'unknown' || Boolean(context.message || context.target || context.monitorId);
+  const gaps = [
+    context.state === 'unknown' && 'check state',
+    !context.monitorId && 'monitor ID',
+    !context.target && 'target',
+    !context.monitorType && 'check type',
+    !context.at && 'heartbeat time',
+    !context.environment && 'environment',
+    !context.service && 'telemetry service mapping',
+  ].filter(Boolean);
+  const lines = [
+    `Observation: ${context.monitorName ?? 'Unnamed monitor'}${context.monitorId ? ` (monitor ${context.monitorId})` : ''} reports ${context.state.toUpperCase()}${context.monitorType ? ` (${context.monitorType})` : ''}${context.at ? ` at ${context.at}` : ''}.`,
+    context.target ? `Checked target: ${context.target}.` : '',
+    context.pingMs !== null
+      ? `Check response time: ${context.pingMs} ms; one heartbeat, not a latency percentile.`
+      : '',
+    context.httpStatus !== null ? `Reported HTTP status: ${context.httpStatus}.` : '',
+    context.message ? `Checker message: ${maskVolatileText(context.message).slice(0, 400)}` : '',
+    context.format === 'text'
+      ? 'Reduced custom notification: status was read from explicit fields or a Kuma state marker; omitted monitor details were not reconstructed.'
+      : '',
+    'This is an uptime-check observation, not a verified application root cause or proof that every user is affected.',
+    gaps.length
+      ? `Not supplied: ${gaps.join(', ')}. A monitor display name is not a verified telemetry service name.`
+      : '',
+    `Open checks: ${kumaNextChecks(context.failure).join(' ')}`,
   ].filter(Boolean);
   return {
     recipeId: 'uptime-check',
@@ -1130,8 +1848,16 @@ function uptimeSection(payload: unknown): EvidenceSection | null {
     label: 'Uptime check (Uptime Kuma)',
     connection: null,
     binding: 'BUILT_IN',
-    status: 'ok',
-    summary: `${parts.join(' ')}.`.slice(0, 400),
+    status: observed ? 'ok' : 'empty',
+    dataClass: 'PERSONAL',
+    ...(context.url ? { link: context.url } : {}),
+    identity: {
+      service: context.service,
+      environment: context.environment,
+      ...(context.at ? { at: context.at } : {}),
+    },
+    scopeVerified: Boolean(context.service && context.environment),
+    summary: lines.join('\n').slice(0, AUTO_INVESTIGATION_LIMITS.sectionChars),
   };
 }
 
@@ -1231,6 +1957,13 @@ async function windowChanges(
   for (const row of rows) {
     const labels =
       row.labels && typeof row.labels === 'object' ? (row.labels as Record<string, unknown>) : {};
+    const environment = labels.environment ?? labels.env ?? labels['deployment.environment'];
+    if (
+      request.resolution.env &&
+      typeof environment === 'string' &&
+      environment !== request.resolution.env
+    )
+      continue;
     // A deploy webhook links its run or environment, not the commit: the repository and sha name the commit.
     const built = commitUrlOf(row, labels);
     const ref =
@@ -1311,6 +2044,12 @@ export function evidenceDigest(sections: readonly EvidenceSection[]): string {
         sections.map(section => [
           section.recipeId,
           section.status,
+          section.connection?.id ?? null,
+          section.identity ?? null,
+          section.unit ?? null,
+          section.coverage ?? null,
+          section.scopeVerified ?? null,
+          section.reason ?? null,
           moveClass(section.metric?.deltaPct),
           moveClass(section.metric?.onsetDeltaPct),
           // The alert's own text is not compared: reuse already requires the same alert fingerprint.
@@ -1393,6 +2132,8 @@ async function readAnyName(
         ...next,
         section: {
           ...next.section,
+          binding: 'INFERRED',
+          scopeVerified: false,
           label: `${next.section.label} · ${name}`.slice(0, 120),
           summary: `Read as "${clip(name, 60)}" (nothing under ${tried
             .slice(0, -1)
@@ -1427,6 +2168,8 @@ async function readAnyName(
         ...byJob,
         section: {
           ...byJob.section,
+          binding: 'INFERRED',
+          scopeVerified: false,
           summary: `Read by the job label (no service_name label). ${byJob.section.summary}`.slice(
             0,
             AUTO_INVESTIGATION_LIMITS.sectionChars
@@ -1452,6 +2195,17 @@ export async function collectEvidence(
   request: EvidenceRequest,
   deps: EvidenceDependencies = {}
 ): Promise<EvidencePack> {
+  const started = Date.now();
+  deps = {
+    ...deps,
+    readBudget: {
+      calls: 0,
+      byConnection: new Map(),
+      started,
+      firstUsableMs: null,
+      deadline: started + 45_000,
+    },
+  };
   const end = request.now;
   const start = new Date(
     Math.max(
@@ -1514,7 +2268,14 @@ export async function collectEvidence(
   };
   if (wanted.has('changes')) sections.push(changesSection(request, changes));
 
-  const bindings = await resolveBindings(request);
+  const resolved = await resolveBindings(request);
+  const bindings = resolved.bindings;
+  if (resolved.omitted)
+    missing.push({
+      reason: 'UNSUPPORTED',
+      global: true,
+      detail: `${resolved.omitted} connections skipped by the ${MAX_BINDINGS}-connection incident limit.`,
+    });
   if (!bindings.length)
     missing.push({
       reason: 'NO_BINDING',
@@ -1538,13 +2299,20 @@ export async function collectEvidence(
     ).map(row => row.key)
   );
   const jobs: Array<() => Promise<RecipeResult>> = [];
+  const queues: Array<Array<() => Promise<RecipeResult>>> = [];
   const used: Array<{ id: string; connectionId: string }> = [];
+  const traceTargets: Array<{
+    recipe: Recipe;
+    binding: Binding;
+    lane: NonNullable<Awaited<ReturnType<typeof loadConnectionForLane>>>;
+  }> = [];
   for (const binding of bindings) {
     const connectionLabel = binding.connectionName
       ? `${binding.connectionName.slice(0, 64)} (${binding.connectionId})`
       : binding.connectionId;
     if (backingOff.has(backoffKey(binding.connectionId))) {
       missing.push({
+        connectionId: binding.connectionId,
         reason: 'RATE_LIMITED',
         detail: `${connectionLabel} is backing off after a rate limit or failure; read again shortly.`,
       });
@@ -1553,6 +2321,7 @@ export async function collectEvidence(
     const lane = await loadConnectionForLane(binding.connectionId);
     if (!lane || !lane.enabled) {
       missing.push({
+        connectionId: binding.connectionId,
         reason: 'CONNECTION_DISABLED',
         detail: !lane
           ? `Bound connection ${connectionLabel} is missing or deleted.`
@@ -1566,36 +2335,102 @@ export async function collectEvidence(
       !(request.teamId && lane.allowedTeamIds.includes(request.teamId))
     ) {
       missing.push({
+        connectionId: binding.connectionId,
         reason: 'NOT_ALLOWED',
         detail: `${lane.connection.name.slice(0, 64)} is not shared with the owning team.`,
       });
       continue;
     }
     // A CI failure is about code, not the service's telemetry: metrics, logs and cluster reads are noise there.
-    if (fired.run && !CODE_KINDS.has(lane.connection.kind)) continue;
+    if ((fired.run || fired.azureBuild) && !CODE_KINDS.has(lane.connection.kind)) continue;
     // The MCP bridge is chat-first: background reads only with a service token on the connection.
     // MCP is read only through a binding's own recipes: nothing to report for an inferred one.
     if (lane.connection.kind === 'MCP' && binding.id === null) continue;
     if (lane.connection.kind === 'MCP' && !lane.connection.credential.secret) {
       missing.push({
+        connectionId: binding.connectionId,
         reason: 'NOT_ALLOWED',
         detail: `${lane.connection.name.slice(0, 64)} has no service token, so it is used in chat only.`,
       });
       continue;
     }
-    const recipes = (binding.recipes ?? DEFAULT_RECIPES[lane.connection.kind] ?? []).filter(
-      recipe => wanted.has(recipe.signal)
+    let recipes = (binding.recipes ?? DEFAULT_RECIPES[lane.connection.kind] ?? []).filter(
+      recipe =>
+        wanted.has(recipe.signal) &&
+        (binding.recipes !== null ||
+          recipe.capability !== 'repository' ||
+          Boolean(binding.selector.entity))
     );
+    if (lane.connection.kind === 'GRAFANA') {
+      try {
+        const type = await cached(`${readIdentity(lane.connection, request)}|datasource-type`, () =>
+          grafanaDataSourceType(evidenceContext(lane.connection, request, deps))
+        );
+        recipes = recipes.filter(recipe =>
+          type === 'prometheus'
+            ? recipe.capability === 'metrics'
+            : type === 'loki'
+              ? recipe.capability === 'logs'
+              : false
+        );
+        if (!recipes.length)
+          missing.push({
+            connectionId: binding.connectionId,
+            reason: 'UNSUPPORTED',
+            detail:
+              `${connectionLabel}: data source ${type} has no supported investigation recipe. Tempo proxy reads are not verified.`.slice(
+                0,
+                200
+              ),
+          });
+      } catch (error) {
+        const reason =
+          error instanceof ConnectorError
+            ? error.status
+              ? `HTTP_${error.status}`
+              : error.code
+            : 'FAILED';
+        sections.push({
+          recipeId: 'datasource-readiness',
+          signal: 'topology',
+          label: `Data-source access (${lane.connection.name})`.slice(0, 120),
+          connection: {
+            id: lane.connection.id,
+            name: lane.connection.name.slice(0, 64),
+            kind: 'GRAFANA',
+          },
+          binding: binding.source,
+          status: 'error',
+          reason,
+          supportsDiagnosis: false,
+          summary: `Configured data-source type could not be verified (${reason}); no signal recipe was scheduled.`,
+        });
+        missing.push({
+          connectionId: binding.connectionId,
+          reason: 'ERROR',
+          detail:
+            `${connectionLabel}: could not verify the configured Grafana data-source type (${reason}).`.slice(
+              0,
+              200
+            ),
+        });
+        continue;
+      }
+    }
     if (!recipes.length) continue;
+    for (const recipe of recipes)
+      if (recipe.capability === 'traces') traceTargets.push({ recipe, binding, lane });
+    const queueStart = jobs.length;
     for (const recipe of recipes)
       jobs.push(() =>
         readAnyName(recipe, binding, lane, request, { current, baseline }, deps, broken, code)
       );
     const own = alertQueryRecipe(fired, lane.connection.kind);
     if (own && wanted.has('golden'))
-      jobs.push(() =>
+      jobs.splice(queueStart, 0, () =>
         readAnyName(own, binding, lane, request, { current, baseline }, deps, broken, code)
       );
+    queues.push(jobs.splice(queueStart));
     if (binding.id) used.push({ id: binding.id, connectionId: binding.connectionId });
   }
   // Metric templates (the anomaly evidence administrators already curate) run as recipes too, and anomalies the
@@ -1670,6 +2505,12 @@ export async function collectEvidence(
       );
     }
   }
+  // Round-robin connections: a slow provider cannot occupy every initial slot.
+  while (queues.some(queue => queue.length))
+    for (const queue of queues) {
+      const job = queue.shift();
+      if (job) jobs.push(job);
+    }
   // At most CONCURRENCY reads in flight; results keep the recipe order.
   const results = new Array<Awaited<ReturnType<(typeof jobs)[number]>>>(jobs.length);
   let next = 0;
@@ -1678,10 +2519,46 @@ export async function collectEvidence(
       while (next < jobs.length) {
         const index = next++;
         // eslint-disable-next-line security/detect-object-injection -- index within the array bounds
-        results[index] = await jobs[index]();
+        const result = await jobs[index]();
+        // eslint-disable-next-line security/detect-object-injection -- index is allocated from the bounded jobs array
+        results[index] = result;
+        if (result.section.status === 'ok' && deps.readBudget!.firstUsableMs === null)
+          deps.readBudget!.firstUsableMs = Date.now() - started;
       }
     })
   );
+  if (!request.referenceTraceId && !alertContext(request.leadAlert ?? null).traceId) {
+    const source = results.find(
+      result =>
+        (result.section.signal === 'logs' || result.section.recipeId === 'alert-query') &&
+        result.section.identity?.traceId &&
+        result.section.status === 'ok'
+    );
+    const target = source
+      ? traceTargets.find(
+          target =>
+            (target.binding.selector.env ?? request.resolution.env) ===
+            source.section.identity?.environment
+        )
+      : undefined;
+    if (source?.section.identity?.traceId && target)
+      results.push(
+        await runRecipe(
+          {
+            ...target.recipe,
+            id: `exact-${target.recipe.id}`.slice(0, 40),
+            label: `Exact trace · ${target.recipe.label}`.slice(0, 80),
+          },
+          target.binding,
+          target.lane,
+          { ...request, referenceTraceId: source.section.identity.traceId },
+          { current, baseline },
+          deps,
+          broken,
+          code
+        )
+      );
+  }
   for (const result of results) {
     sections.push(result.section);
     if (result.gap) missing.push(result.gap);
@@ -1691,7 +2568,7 @@ export async function collectEvidence(
   for (const result of results) {
     const id = result.section.connection?.id;
     const reason = result.section.reason;
-    if (!id || result.section.status !== 'error' || !reason) continue;
+    if (!id || !reason) continue;
     if (reason === 'HTTP_429')
       backoffs.set(id, {
         until: new Date(Date.now() + (result.retryAfterMs ?? BACKOFF_MS.rateLimited)),
@@ -1720,6 +2597,22 @@ export async function collectEvidence(
       .update({ where: { id: binding.id }, data: { lastUsedAt: request.now, lastStatus: status } })
       .catch(() => undefined);
   }
+  const omitted = sections.length > 40 ? sections.length - 40 : 0;
+  if (omitted)
+    missing.push({
+      reason: 'UNSUPPORTED',
+      global: true,
+      detail: `${omitted} sections omitted by the evidence section limit.`,
+    });
+  logger.info('[Squire] Evidence collection baseline', {
+    incidentId: request.incidentId,
+    calls: deps.readBudget!.calls,
+    firstUsableMs: deps.readBudget!.firstUsableMs,
+    elapsedMs: Date.now() - started,
+    failed: sections.filter(section => section.status === 'error').length,
+    skipped: sections.filter(section => section.status === 'skipped').length,
+    omitted,
+  });
   rankSections(sections);
   const failed = results.filter(result => result.section.status === 'error').length;
   if (failed)
@@ -1738,10 +2631,19 @@ export async function collectEvidence(
       entity: request.resolution.entity,
       source: request.resolution.source,
     },
-    sections: sections.slice(0, 40),
+    sections: diverseSections(sections, 40),
     missing: missing.slice(0, 40),
     digest: evidenceDigest(sections),
   });
+}
+
+/** Reserve one result from every signal before filling remaining slots by evidence strength. */
+export function diverseSections(sections: EvidenceSection[], max: number): EvidenceSection[] {
+  const reserved = [...new Set(sections.map(section => section.signal))].flatMap(signal => {
+    const section = sections.find(section => section.signal === signal);
+    return section ? [section] : [];
+  });
+  return [...new Set([...reserved, ...sections])].slice(0, max);
 }
 
 const STATUS_RANK: Readonly<Record<EvidenceSection['status'], number>> = {
@@ -1789,7 +2691,12 @@ export function gapLines(sections: readonly EvidenceSection[]): string[] {
   for (const section of sections) {
     // A default read the binding cannot fill (no matchers, no namespace) is setup, not evidence: it only invites "fix the tool".
     if (section.status === 'ok' || section.reason === 'UNRESOLVED') continue;
-    if (section.connection && !answered.has(section.connection.id)) {
+    if (
+      section.status === 'empty' &&
+      section.coverage !== 'partial' &&
+      section.connection &&
+      !answered.has(section.connection.id)
+    ) {
       const entry = silent.get(section.connection.id) ?? {
         name: section.connection.name,
         inferred: section.binding === 'INFERRED',
@@ -1817,21 +2724,34 @@ export function gapLines(sections: readonly EvidenceSection[]): string[] {
 /** Gaps with no section of their own: a connection skipped before any read (rate limited, disabled, not allowed). */
 export const connectionGaps = (pack: EvidencePack): string[] =>
   pack.missing
-    .filter(gap => gap.reason !== 'ERROR' && gap.reason !== 'UNRESOLVED')
+    .filter(gap => gap.reason !== 'UNRESOLVED')
     .map(gap => `${gap.reason}: ${gap.detail}`);
 
 export function evidenceBrief(pack: EvidencePack): string {
+  const coverage = {
+    read: pack.sections.filter(section => section.status === 'ok').length,
+    empty: pack.sections.filter(section => section.status === 'empty').length,
+    failed: pack.sections.filter(section => section.status === 'error').length,
+    skipped: pack.sections.filter(section => section.status === 'skipped').length,
+    partial: pack.sections.filter(section => section.coverage === 'partial').length,
+  };
   const lines = pack.sections
     .filter(section => section.status === 'ok')
-    .map(section => `## ${section.label}\n${unheaded(section.summary)}`);
+    .map(
+      section =>
+        `## ${section.label} [${section.status}${section.coverage === 'partial' ? ', partial coverage' : ''}${section.unit ? `, ${section.unit}` : ''}${section.scopeVerified === false ? ', environment not verified; treat as a lead only' : ''}]\n${unheaded(section.summary)}${section.structured ? `\nStructured tool result: ${unheaded(JSON.stringify(section.structured))}` : ''}${section.link ? `\nSource: ${section.link}` : ''}`
+    );
   const gaps = [...gapLines(pack.sections), ...connectionGaps(pack)].map(
     line => `- ${unheaded(line)}`
   );
   return [
     `Window ${pack.window.start} → ${pack.window.end}${pack.baselineWindow ? ', baseline one week earlier' : ''}.`,
+    `Coverage: ${coverage.read} read, ${coverage.empty} empty, ${coverage.failed} failed, ${coverage.skipped} skipped; ${coverage.partial} partial reads.`,
     ...(pack.openedAt ? [`Incident opened ${pack.openedAt}.`] : []),
     `Resolved service: ${pack.resolution.service ?? 'unknown'}; environment: ${pack.resolution.env ?? 'unknown'}.`,
     ...lines,
+    'Interpretation: distinguish observations, likely explanations, and open questions. A nearby change or a failed build does not prove a deployment. Never infer a cause across environments or from a failed read.',
+    ...correlationLines(pack),
     ...(gaps.length ? ['## Empty or failed reads', ...gaps] : []),
   ].join('\n\n');
 }
@@ -1847,6 +2767,6 @@ export function evidenceChannelLines(pack: EvidencePack, max = 5): string[] {
         metric.deltaPct !== null && metric.deltaPct !== undefined
           ? ` (${metric.deltaPct >= 0 ? '+' : ''}${metric.deltaPct}% vs last week)`
           : '';
-      return `${section.label.replace(/[*_~`[\]<>|]/g, '')}: ${metric.mean ?? 'n/a'}${delta}`;
+      return `${section.label.replace(/[*_~`[\]<>|]/g, '')}: ${metric.mean ?? 'n/a'}${section.unit ? ` ${section.unit}` : ''}${delta}${section.coverage === 'partial' ? ' (partial coverage)' : ''}`;
     });
 }

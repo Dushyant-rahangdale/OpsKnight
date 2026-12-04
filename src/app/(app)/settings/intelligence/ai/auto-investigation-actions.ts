@@ -246,6 +246,8 @@ export async function saveTelemetryBindingAction(
           ...(optional('service') ? { service: optional('service') } : {}),
           ...(optional('env') ? { env: optional('env') } : {}),
           ...(optional('matchers') ? { matchers: optional('matchers') } : {}),
+          ...(optional('logGroup') ? { logGroup: optional('logGroup') } : {}),
+          ...(optional('pipelineId') ? { pipelineId: Number(optional('pipelineId')) } : {}),
           ...(optional('entity') ? { entity: optional('entity') } : {}),
         },
         recipes: parsedRecipes,
@@ -287,7 +289,11 @@ export async function testTelemetryBindingsAction(
 ): Promise<AutoInvestigationActionState> {
   try {
     await assertCapability(CAPABILITIES.INTELLIGENCE_MANAGE);
-    const evidence = await testServiceBindings(text(form, 'serviceId'));
+    const evidence = await testServiceBindings(
+      text(form, 'serviceId'),
+      text(form, 'environment'),
+      text(form, 'bindingId') || undefined
+    );
     return evidence
       ? { ok: true, message: 'Read the last 30 minutes.', evidence }
       : { ok: false, message: 'Service not found.' };

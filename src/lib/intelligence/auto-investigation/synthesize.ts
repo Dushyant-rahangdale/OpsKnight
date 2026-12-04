@@ -8,6 +8,7 @@ import { cachedGenerateStructured } from '../ai/result-cache';
 import { getBuiltInPrompt, getGuidance, renderPrompt } from '../ai/prompts';
 import { proactiveAiActor } from '../memory/contract';
 import type { SYNTHESIS_ROUTES } from './contract';
+import { deploymentCauseVerified } from './correlate';
 import { evidenceBrief, type EvidencePack } from './evidence';
 
 /** The one-call summary tier: the evidence pack in, ranked hypotheses out. No tools, no loop. */
@@ -74,6 +75,19 @@ export function renderSummary(
 } {
   // Ids are positions, not recipe ids: two tools can both have an "error-logs" section.
   const known = new Map(pack.sections.map((section, index) => [sectionRef(index), section.label]));
+  const read = new Set(
+    pack.sections.flatMap((section, index) =>
+      section.status === 'ok' && section.supportsDiagnosis !== false ? [sectionRef(index)] : []
+    )
+  );
+  const citations = new Map(
+    pack.sections.map((section, index) => [
+      sectionRef(index),
+      section.link && /^https?:\/\//.test(section.link)
+        ? `[${section.label}](${section.link})`
+        : section.label,
+    ])
+  );
   // Section ids are for citations; one written into the prose reads as the section's name instead.
   const prose = (text: string, max: number) =>
     oneLine(
@@ -83,10 +97,31 @@ export function renderSummary(
       max
     );
   const cited = summary.hypotheses
-    .map(hypothesis => ({
-      ...hypothesis,
-      evidence: [...new Set(hypothesis.evidence)].filter(id => known.has(id)),
-    }))
+    .map(hypothesis => {
+      const evidence = [...new Set(hypothesis.evidence)].filter(id => read.has(id));
+      const scoped = evidence.every(
+        id => pack.sections.at(Number(id.slice(1)) - 1)?.scopeVerified !== false
+      );
+      const deploymentLead =
+        /\b(deploy(?:ment)?|release|revision|commit|rollout)\b/i.test(
+          `${hypothesis.title} ${hypothesis.explanation}`
+        ) &&
+        !deploymentCauseVerified(
+          evidence.flatMap(id => {
+            const section = pack.sections.at(Number(id.slice(1)) - 1);
+            return section ? [section] : [];
+          })
+        );
+      return {
+        ...hypothesis,
+        evidence,
+        confidence:
+          scoped && !deploymentLead ? hypothesis.confidence : Math.min(hypothesis.confidence, 0.39),
+        explanation: deploymentLead
+          ? `Lead: deployment causality is unverified. ${hypothesis.explanation}`
+          : hypothesis.explanation,
+      };
+    })
     .filter(hypothesis => hypothesis.evidence.length > 0)
     .sort((a, b) => b.confidence - a.confidence);
   const inconclusive =
@@ -105,7 +140,7 @@ export function renderSummary(
           [
             `${index + 1}. **${prose(hypothesis.title, 160)}** — confidence ${Math.round(hypothesis.confidence * 100)}% (${band(hypothesis.confidence)})`,
             `   ${prose(hypothesis.explanation, 600)}`,
-            `   Evidence: ${hypothesis.evidence.map(id => known.get(id)).join(', ')}`,
+            `   Evidence: ${hypothesis.evidence.map(id => citations.get(id)).join(', ')}`,
           ].join('\n')
         )
       : ['No hypothesis was supported by the evidence pack.']),

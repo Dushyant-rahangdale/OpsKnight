@@ -543,9 +543,7 @@ export function deliveryMarkdown(input: DeliveryInput): string | null {
  * (short steps for the responder). Never explanation prose or log text: they can quote records the channel's
  * members may not read.
  */
-export function briefCard(
-  input: Omit<DeliveryInput, 'decisionId'> & { decisionId?: string }
-): SquireBriefCard {
+export function briefCard(input: DeliveryInput): SquireBriefCard {
   const safe = input.answer ? channelSafeInvestigation(input.answer, input.incidentId) : '';
   const causes = [...safe.matchAll(/^\d+\.\s+\*\*(.+?)\*\*\s+—\s+confidence (\d{1,3})%/gm)].map(
     match => ({
@@ -560,7 +558,8 @@ export function briefCard(
     if (!label) continue;
     const current = seen.get(label);
     // A source counts as read when any of its reads worked.
-    if (!current || (current.status !== 'ok' && section.status === 'ok'))
+    const rank = { ok: 4, error: 3, empty: 2, skipped: 1 };
+    if (!current || rank[section.status] > rank[current.status])
       seen.set(label, {
         label: label.slice(0, 80),
         status: section.status,
@@ -569,6 +568,17 @@ export function briefCard(
           ? { link: section.link.slice(0, 500) }
           : {}),
       });
+    const source = seen.get(label);
+    if (
+      source &&
+      source.status === 'ok' &&
+      (section.coverage === 'partial' ||
+        section.status === 'error' ||
+        section.status === 'skipped' ||
+        current?.status === 'error' ||
+        current?.status === 'skipped')
+    )
+      source.label = `${label} (partial)`.slice(0, 80);
   }
   return {
     headline: input.answer

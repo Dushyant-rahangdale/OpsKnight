@@ -1,3 +1,4 @@
+import { kumaContext } from '@/lib/integrations/uptime-kuma-context';
 import 'server-only';
 import { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
@@ -195,7 +196,11 @@ async function reusableConclusion(
       evidence.content !== null &&
       Reflect.get(evidence.content, 'digest') === digest;
     const parsed = conclusion ? investigationContentSchema.safeParse(conclusion.content) : null;
-    if (requiredDepth === 'INVESTIGATE' && parsed?.success && parsed.data.auto?.depth !== 'INVESTIGATE') {
+    if (
+      requiredDepth === 'INVESTIGATE' &&
+      parsed?.success &&
+      parsed.data.auto?.depth !== 'INVESTIGATE'
+    ) {
       continue;
     }
     if (sameEvidence && parsed?.success && parsed.data.auto && !parsed.data.partial)
@@ -275,9 +280,9 @@ async function reconcilePendingDelivery(input: {
       depth === 'EVIDENCE';
     const noteMatchesDecision = Boolean(
       !evidenceOnlyDecision &&
-        existingNote?.success &&
-        (!existingNote.data.auto?.decisionId ||
-          existingNote.data.auto.decisionId === deliveryDecision.id)
+      existingNote?.success &&
+      (!existingNote.data.auto?.decisionId ||
+        existingNote.data.auto.decisionId === deliveryDecision.id)
     );
     await deliverAndRecordReceipt(deliveryDecision.id, deliveryDecision.facts, {
       incidentId: input.incident.id,
@@ -303,11 +308,7 @@ async function reconcilePendingDelivery(input: {
       now,
     });
   } else {
-    await persistDeliveryReceipt(
-      deliveryDecision.id,
-      deliveryDecision.facts,
-      reconciledReceipt
-    );
+    await persistDeliveryReceipt(deliveryDecision.id, deliveryDecision.facts, reconciledReceipt);
   }
 }
 
@@ -333,8 +334,7 @@ async function deliverAndRecordReceipt(
     const destinations = input.plan.targets.map(target => {
       const prior = priorMap.get(target);
       if (input.onlyTargets && !input.onlyTargets.has(target) && prior) return prior;
-      const endpointDigest =
-        prior?.endpointDigest ?? destinationEndpointDigest(target, input.plan);
+      const endpointDigest = prior?.endpointDigest ?? destinationEndpointDigest(target, input.plan);
       return {
         target,
         idempotencyKey:
@@ -355,8 +355,7 @@ async function deliverAndRecordReceipt(
       hasFailed: true,
       pendingDispatch: false,
       attempts: attempt,
-      nextRetryAt:
-        attempt < DELIVERY_RETRY_MAX_ATTEMPTS ? nextDeliveryRetryAt(now, attempt) : null,
+      nextRetryAt: attempt < DELIVERY_RETRY_MAX_ATTEMPTS ? nextDeliveryRetryAt(now, attempt) : null,
       revision: input.revision,
     };
   }
@@ -369,6 +368,14 @@ async function resolveIncidentResolutionHints(
   extraction: ReturnType<typeof parseDefinition>['extraction']
 ): Promise<Parameters<typeof collectEvidence>[0]['resolution']> {
   const facts = buildFacts(incident, 'CREATED', extraction);
+  const kuma =
+    facts.source === 'UPTIME_KUMA'
+      ? kumaContext(
+          (incident.alerts[0]?.payload as { custom_details?: unknown } | undefined)?.custom_details
+        )
+      : null;
+  const telemetryService =
+    kuma && facts.serviceName === kuma.monitorName ? kuma.service : facts.serviceName;
   const [alias, service] = await Promise.all([
     prisma.catalogServiceAlias.findFirst({
       where: { serviceId: incident.serviceId },
@@ -381,7 +388,7 @@ async function resolveIncidentResolutionHints(
     }),
   ]);
   return {
-    service: facts.serviceName ?? alias?.name ?? serviceSlug(service?.name) ?? null,
+    service: telemetryService ?? alias?.name ?? serviceSlug(service?.name) ?? null,
     alternates: [alias?.name, serviceSlug(service?.name)].filter(
       (name): name is string => Boolean(name) && name !== facts.serviceName
     ),
@@ -746,7 +753,9 @@ export async function runAutoInvestigation(
     return 'deduped';
   }
   if (reservation.status === 'wait_linked') {
-    const autoUseAbove = parseDefinition(loaded.workspace?.definition ?? {}).autoUseSuggestionsAbove;
+    const autoUseAbove = parseDefinition(
+      loaded.workspace?.definition ?? {}
+    ).autoUseSuggestionsAbove;
     const resolution = await resolveIncidentResolutionHints(incident, extraction);
     const localPack = await collectEvidence(
       {
@@ -815,6 +824,15 @@ export async function runAutoInvestigation(
     where: { id: incident.serviceId },
     select: { name: true },
   });
+  const kuma =
+    facts.source === 'UPTIME_KUMA'
+      ? kumaContext(
+          (incident.alerts[0]?.payload as { custom_details?: unknown } | undefined)?.custom_details
+        )
+      : null;
+  // A monitor label names the check; only an explicit service tag/mapping can name telemetry.
+  const telemetryService =
+    kuma && facts.serviceName === kuma.monitorName ? kuma.service : facts.serviceName;
   // Why a model-backed run came out lighter than its rule asked (recorded with the outcome).
   let fallback: string | null = null;
   try {
@@ -827,7 +845,7 @@ export async function runAutoInvestigation(
         now,
         resolution: {
           // Last resort: the OpsKnight service's own name, as most teams name it the same everywhere.
-          service: facts.serviceName ?? alias?.name ?? serviceSlug(service?.name) ?? null,
+          service: telemetryService ?? alias?.name ?? serviceSlug(service?.name) ?? null,
           // Retried, in order, by a read that finds nothing under the first name.
           alternates: [alias?.name, serviceSlug(service?.name)].filter(
             (name): name is string => Boolean(name) && name !== facts.serviceName
@@ -1154,7 +1172,13 @@ async function reassess(input: {
   const reassessFacts = { signals: signalLines(signals) };
   // Same money controls as a first run, serialized with other concurrent runs across matching scopes.
   const decision = await prisma.$transaction(async tx => {
-    await lockAdmissionScopes(tx, input.policy.scopeKey, auto.ruleId ?? '', input.chain, 'reassess');
+    await lockAdmissionScopes(
+      tx,
+      input.policy.scopeKey,
+      auto.ruleId ?? '',
+      input.chain,
+      'reassess'
+    );
     const admitted = await admitAutoRun(
       {
         policy: input.policy,

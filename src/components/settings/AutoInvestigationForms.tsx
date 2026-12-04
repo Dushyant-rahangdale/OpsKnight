@@ -690,6 +690,8 @@ export interface BindingFormValue {
   service: string;
   env: string;
   matchers: string;
+  logGroup?: string;
+  pipelineId?: string;
   entity: string;
   recipes: string;
   enabled: boolean;
@@ -767,13 +769,25 @@ export function TelemetryBindingForm({
           {field(
             'matchers',
             'Label matchers',
-            'Prometheus, Loki and Grafana only.',
+            'Prometheus, Loki, Grafana, or exact Kubernetes workload label matchers.',
             'job="checkout"'
+          )}
+          {field(
+            'pipelineId',
+            'Azure pipeline ID',
+            'Optional exact pipeline within the configured Azure project.',
+            '42'
+          )}
+          {field(
+            'logGroup',
+            'CloudWatch log group',
+            'Exact service log group in this connection’s account and region.',
+            '/aws/lambda/checkout'
           )}
           {field(
             'entity',
             'Entity id',
-            'Uptime Kuma monitor id, New Relic entity GUID, Azure resource id.'
+            'Vendor entity, exact repository path, Kubernetes namespace, or Azure resource id.'
           )}
         </div>
         <label htmlFor={`${id}-recipes`} className="block space-y-1 text-sm">
@@ -810,6 +824,13 @@ export function TelemetryBindingForm({
         <Status state={state} />
       </form>
       {canManage && value && (
+        <TestBindingsButton
+          serviceId={serviceId}
+          bindingId={value.id}
+          environment={value.environment}
+        />
+      )}
+      {canManage && value && (
         <form action={remove} className="flex items-center gap-2">
           <input type="hidden" name="id" value={value.id} />
           <input type="hidden" name="serviceId" value={serviceId} />
@@ -824,12 +845,31 @@ export function TelemetryBindingForm({
   );
 }
 
-export function TestBindingsButton({ serviceId }: { serviceId: string }) {
+export function TestBindingsButton({
+  serviceId,
+  bindingId,
+  environment = '',
+}: {
+  serviceId: string;
+  bindingId?: string;
+  environment?: string;
+}) {
   const [state, action, pending] = useActionState(testTelemetryBindingsAction, initial);
   return (
     <div className="space-y-3">
-      <form action={action}>
+      <form action={action} className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="serviceId" value={serviceId} />
+        {bindingId && <input type="hidden" name="bindingId" value={bindingId} />}
+        <label className="text-xs text-muted-foreground">
+          Environment
+          <input
+            name="environment"
+            defaultValue={environment}
+            maxLength={64}
+            placeholder="Any environment"
+            className="ml-2 rounded-md border border-border bg-background px-2 py-1 text-foreground"
+          />
+        </label>
         <Button type="submit" size="sm" variant="outline" disabled={pending}>
           {pending ? 'Reading…' : 'Test bindings now'}
         </Button>

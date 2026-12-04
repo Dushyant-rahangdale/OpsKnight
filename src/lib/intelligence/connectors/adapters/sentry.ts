@@ -1,3 +1,4 @@
+import { ConnectorError } from '../http';
 import { summarizeIssues } from '../normalize';
 import {
   asArray,
@@ -22,24 +23,43 @@ export const sentryAdapter: ConnectorAdapter = {
     const { org, project } = context.connection;
     // A custom query replaces Sentry's default is:unresolved; keep it unless the query sets a status itself.
     const status = /(^|\s)!?is:/.test(query.query ?? '') ? '' : 'is:unresolved';
-    const search = [status, `lastSeen:>=${query.window.start.toISOString()}`, query.query ?? '']
+    const search = [
+      status,
+      `lastSeen:>=${query.window.start.toISOString()}`,
+      query.query ?? '',
+      query.release && /^[A-Za-z0-9._@:/+-]{1,128}$/.test(query.release)
+        ? `release:${query.release}`
+        : '',
+    ]
       .join(' ')
       .replace(/\s+/g, ' ')
       .trim();
     const http = httpFor(context, bearerOrBasic(context.connection.credential));
-    const body = project
-      ? await http.getJson(`/api/0/projects/${slug(org)}/${slug(project)}/issues/`, {
-          query: { query: search, statsPeriod: '24h', sort: 'freq', limit: 10 },
-        })
-      : await http.getJson(`/api/0/organizations/${slug(org)}/issues/`, {
-          query: {
-            query: search,
-            start: query.window.start.toISOString(),
-            end: query.window.end.toISOString(),
-            sort: 'freq',
-            limit: 10,
-          },
-        });
+    // Organization Issues supports an actual incident window; project Issues ignores statsPeriod.
+    const exact = query.issueId && /^\d{1,32}$/.test(query.issueId);
+    const response = await http.getJson(
+      `/api/0/organizations/${slug(org)}/issues/${exact ? `${encodeURIComponent(query.issueId!)}/` : ''}`,
+      {
+        query: {
+          query: search,
+          ...(project ? { project } : {}),
+          ...(query.environment ? { environment: query.environment } : {}),
+          start: query.window.start.toISOString(),
+          end: query.window.end.toISOString(),
+          sort: 'freq',
+          limit: 10,
+        },
+      }
+    );
+    const body = exact ? [response] : response;
+    if (exact && project) {
+      const vendorProject = asRecord(asRecord(response).project);
+      if (
+        String(vendorProject.slug ?? '') !== project &&
+        String(vendorProject.id ?? '') !== project
+      )
+        throw new ConnectorError('HTTP_ERROR', 'Issue is outside the configured project', 403);
+    }
     const issues = asArray(body).map(item => {
       const issue = asRecord(item);
       return {
@@ -48,14 +68,66 @@ export const sentryAdapter: ConnectorAdapter = {
         culprit: issue.culprit,
         level: issue.level,
         status: issue.status,
-        count: issue.count,
+        count: asRecord(issue.filtered).count,
+        lifetimeCount: asRecord(issue.lifetime).count ?? issue.count,
         userCount: issue.userCount,
         firstSeen: issue.firstSeen,
         lastSeen: issue.lastSeen,
         permalink: issue.permalink,
       };
     });
-    return summarizeIssues(query.query ?? '', query.window, issues);
+    const inWindow = issues.filter(issue => {
+      const first = Date.parse(String(issue.firstSeen ?? ''));
+      const last = Date.parse(String(issue.lastSeen ?? ''));
+      if (Number.isFinite(last) && last < query.window.start.getTime()) return false;
+      if (Number.isFinite(first) && first > query.window.end.getTime()) return false;
+      return issue.count === null || issue.count === undefined || Number(issue.count) !== 0;
+    });
+    const summary = summarizeIssues(query.query ?? '', query.window, inWindow);
+    if (exact && query.eventId && /^[0-9a-f]{32}$/i.test(query.eventId)) {
+      try {
+        const event = asRecord(
+          await http.getJson(
+            `/api/0/organizations/${slug(org)}/issues/${encodeURIComponent(query.issueId!)}/events/${encodeURIComponent(query.eventId)}/`,
+            {
+              query: {
+                start: query.window.start.toISOString(),
+                end: query.window.end.toISOString(),
+                ...(query.environment ? { environment: query.environment } : {}),
+              },
+            }
+          )
+        );
+        const at = Date.parse(String(event.dateCreated ?? event.datetime ?? ''));
+        const env =
+          asArray(event.tags)
+            .map(asRecord)
+            .find(tag => tag.key === 'environment')?.value ?? event.environment;
+        if (
+          Number.isFinite(at) &&
+          at >= query.window.start.getTime() &&
+          at <= query.window.end.getTime() &&
+          (!query.environment || env === query.environment)
+        )
+          summary.event = {
+            id: query.eventId,
+            at: new Date(at).toISOString(),
+            environment: typeof env === 'string' ? env : null,
+            release:
+              typeof event.release === 'string'
+                ? event.release
+                : typeof asRecord(event.release).version === 'string'
+                  ? String(asRecord(event.release).version)
+                  : null,
+          };
+        else
+          summary.eventGap =
+            'Exact event was outside the incident window or requested environment; it was excluded.';
+      } catch (error) {
+        summary.eventGap = `Exact event read could not be verified (${error instanceof ConnectorError ? (error.status ? `HTTP_${error.status}` : error.code) : 'FAILED'}).`;
+      }
+    }
+    return summary;
   },
 
   /** Projects of the organization (binding suggestions). */

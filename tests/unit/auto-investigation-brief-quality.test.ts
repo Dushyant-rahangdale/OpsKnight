@@ -437,7 +437,7 @@ describe('CI alerts', () => {
       ],
     });
     expect(section.summary).toBe(
-      'acme/api: Deploy on main (push) at abcdef123456, failure after 12 min.\nFailed jobs: build failure at npm ci (last line: npm err! code e<num> at <num>:<num>:<num>).'
+      'acme/api: Deploy on main (push) at abcdef123456, failure after 12 min.\nFailed jobs: build failure at npm ci (last line: npm err! code e<num> at <num>:<num>:<num>).\nBuild result only; deployment state is not verified.'
     );
     expect(section).toMatchObject({
       status: 'ok',
@@ -557,8 +557,9 @@ describe('gaps', () => {
     ]);
     expect(lines).toEqual([
       'Targets up (Prometheus): empty. No data in the window.',
+      'Dependencies (Scout): error. No data in the window.',
       'Changes: empty. No data in the window.',
-      'Scout: nothing for this service in 2 reads; it is not bound to this service, so it most likely does not monitor it.',
+      'Scout: nothing for this service in 1 read; it is not bound to this service, so it most likely does not monitor it.',
       'Datadog: nothing for this service in 1 read; it is bound to this service, so the data is missing there.',
     ]);
   });

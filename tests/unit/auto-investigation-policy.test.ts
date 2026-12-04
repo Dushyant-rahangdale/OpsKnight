@@ -368,8 +368,8 @@ describe('recipes', () => {
 describe('summary rendering', () => {
   const pack = {
     sections: [
-      { recipeId: 'errors', label: 'Request errors (Datadog)' },
-      { recipeId: 'latency', label: 'Average latency (Datadog)' },
+      { recipeId: 'errors', label: 'Request errors (Datadog)', status: 'ok' },
+      { recipeId: 'latency', label: 'Average latency (Datadog)', status: 'ok' },
     ],
   } as unknown as EvidencePack;
 
@@ -379,7 +379,7 @@ describe('summary rendering', () => {
         headline: 'Errors rose after the deploy.',
         hypotheses: [
           {
-            title: 'Bad deploy',
+            title: 'Request errors',
             explanation: 'Errors up 400%.',
             confidence: 0.8,
             // Ids are positions in the pack (s1, s2, …), unique across tools.
@@ -392,7 +392,7 @@ describe('summary rendering', () => {
       },
       pack
     );
-    expect(rendered.answer).toContain('1. **Bad deploy** — confidence 80%');
+    expect(rendered.answer).toContain('1. **Request errors** — confidence 80%');
     expect(rendered.answer).not.toContain('Made up');
     expect(readVerdict(rendered.answer)).toEqual({ topConfidence: 0.8, inconclusive: false });
   });

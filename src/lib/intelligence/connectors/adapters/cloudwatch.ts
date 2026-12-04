@@ -151,6 +151,19 @@ async function cloudwatchSeries(
 }
 
 export const cloudwatchAdapter: ConnectorAdapter = {
+  async identity(context) {
+    const region = context.connection.region;
+    if (!region) throw new ConnectorError('UNSUPPORTED', 'An AWS region is required');
+    const response = await client(context).postRaw('/', null, {
+      absoluteUrl: `${awsHost('sts', region)}/`,
+      rawBody: 'Action=GetCallerIdentity&Version=2011-06-15',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    });
+    const account = /<Account>([0-9]{12})<\/Account>/.exec(response.text)?.[1];
+    if (!account)
+      throw new ConnectorError('INVALID_RESPONSE', 'AWS caller account was not returned');
+    return { account, region };
+  },
   async test(context) {
     await client(context).postJson(
       '/',

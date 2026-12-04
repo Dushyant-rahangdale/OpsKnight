@@ -52,6 +52,10 @@ export interface TracesQuery {
   window: TimeWindow;
 }
 export interface ErrorsQuery {
+  issueId?: string;
+  eventId?: string;
+  release?: string;
+  environment?: string;
   query?: string;
   window: TimeWindow;
 }
@@ -82,6 +86,7 @@ export interface KubernetesSummary {
     restarts: number;
     reason?: string;
     lastTermination?: string;
+    images?: string[];
   }>;
   events: Array<{
     at: string | null;
@@ -147,6 +152,7 @@ export interface RepositoryQuery {
 }
 export interface AzurePipelineQuery {
   project: string;
+  buildId?: number;
   pipelineId?: number;
   branch?: string;
 }
@@ -157,6 +163,7 @@ export interface DeploymentQuery {
 }
 /** APM rollups: KPIs for one service, its dependencies, or the whole topology. */
 export interface ApmQuery {
+  environment?: string;
   view: 'kpis' | 'dependencies' | 'topology' | 'services';
   service?: string;
   window: TimeWindow;
@@ -168,6 +175,7 @@ export type ReadSummary = Record<string, unknown>;
 export interface ConnectorAdapter {
   /** A harmless read that proves the address and credential work. */
   test(context: AdapterContext): Promise<void>;
+  identity?(context: AdapterContext): Promise<{ account: string; region?: string }>;
   metrics?(context: AdapterContext, query: MetricsQuery): Promise<MetricsSummary>;
   /**
    * The same metrics query as raw points, for lane-side analysis (metric anomaly evidence). Never handed to a
@@ -181,10 +189,15 @@ export interface ConnectorAdapter {
   /** Metric names starting with a prefix (Prometheus-compatible backends only). */
   metricNames?(context: AdapterContext, prefix: string): Promise<string[]>;
   /** Values one label takes on one metric (Prometheus-compatible backends only). */
+  exemplars?(
+    context: AdapterContext,
+    query: MetricsQuery
+  ): Promise<Array<{ traceId: string; at: number }>>;
   labelValues?(context: AdapterContext, metric: string, label: string): Promise<string[]>;
   kubernetes?(context: AdapterContext, query: KubernetesQuery): Promise<KubernetesSummary>;
   pipelines?(context: AdapterContext, query: PipelineQuery): Promise<PipelineSummary>;
   /** Recent commits and pull requests on a repository branch (Azure DevOps). */
+  repositoryAccess?(context: AdapterContext, query: { repository: string }): Promise<ReadSummary>;
   repository?(context: AdapterContext, query: RepositoryQuery): Promise<ReadSummary>;
   /** Recent pipeline runs, the newest failure's failed records and a log tail (Azure Pipelines). */
   azurePipelines?(context: AdapterContext, query: AzurePipelineQuery): Promise<ReadSummary>;

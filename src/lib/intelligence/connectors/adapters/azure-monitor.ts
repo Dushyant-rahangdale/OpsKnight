@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import { ConnectorError } from '../http';
-import { summarizeLogs, summarizeSeries, type RawSeries, type TimeWindow } from '../normalize';
+import {
+  summarizeLogs,
+  summarizeTraces,
+  summarizeSeries,
+  type RawSeries,
+  type TimeWindow,
+} from '../normalize';
 import {
   asArray,
   asRecord,
@@ -157,7 +163,8 @@ async function azureSeries(context: AdapterContext, query: MetricsQuery): Promis
     const at = Date.parse(String(row[time]));
     if (!Number.isFinite(at)) continue;
     numeric.forEach((column, position) => {
-      const value = Number(row[column.index]);
+      const raw = row[column.index];
+      const value = raw === null || raw === undefined ? NaN : Number(raw);
       // eslint-disable-next-line security/detect-object-injection -- position within the series array
       if (Number.isFinite(value)) series[position].points.push([at, value]);
     });
@@ -271,6 +278,41 @@ export const azureMonitorAdapter: ConnectorAdapter = {
       .catch(() => null);
     for (const row of asArray(asRecord(graph).data)) names.push(asRecord(row).service);
     return uniqueNames(names);
+  },
+
+  async traces(context, query) {
+    const traceId = query.traceId;
+    const service = /(?:^|\s)service=([A-Za-z0-9._:/-]{1,128})(?:\s|$)/.exec(
+      query.query ?? ''
+    )?.[1];
+    if (traceId && !/^[0-9a-f]{32}$/i.test(traceId))
+      throw new ConnectorError('UNSUPPORTED', 'Invalid Azure operation ID');
+    if (!traceId && !service)
+      throw new ConnectorError('UNSUPPORTED', 'A service or exact operation ID is required');
+    const filter = traceId ? `OperationId == '${traceId}'` : `AppRoleName == '${service}'`;
+    const table = await kql(
+      context,
+      `union withsource=Table AppRequests, AppDependencies, AppExceptions | where ${filter} | project TimeGenerated, OperationId, Id, ParentId, AppRoleName, Name, DurationMs, Success, ExceptionType | take 200`,
+      query.window
+    );
+    return summarizeTraces(
+      query.window,
+      table.rows.map((row, index) => {
+        const field = (name: string) =>
+          row[table.columns.findIndex(column => column.name === name)];
+        return {
+          traceId: String(field('OperationId') ?? ''),
+          operationId: field('OperationId'),
+          spanId: String(field('Id') ?? `exception-${index}`),
+          parentId: typeof field('ParentId') === 'string' ? String(field('ParentId')) : null,
+          service: field('AppRoleName'),
+          name: field('Name') ?? field('ExceptionType'),
+          startMs: Date.parse(String(field('TimeGenerated'))),
+          durationMs: Number(field('DurationMs') ?? 0),
+          error: field('Success') === false || Boolean(field('ExceptionType')),
+        };
+      })
+    );
   },
 
   async logs(context, query) {

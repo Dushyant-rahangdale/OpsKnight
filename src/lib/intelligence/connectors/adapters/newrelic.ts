@@ -1,5 +1,11 @@
 import { ConnectorError } from '../http';
-import { summarizeLogs, summarizeSeries, type RawSeries, type TimeWindow } from '../normalize';
+import {
+  summarizeLogs,
+  summarizeTraces,
+  summarizeSeries,
+  type RawSeries,
+  type TimeWindow,
+} from '../normalize';
 import {
   asArray,
   asRecord,
@@ -63,7 +69,13 @@ async function nrSeries(context: AdapterContext, query: MetricsQuery): Promise<R
     const facet = typeof row.facet === 'string' ? row.facet : '';
     for (const [name, raw] of Object.entries(row)) {
       if (TIME_FIELDS.has(name)) continue;
-      const value = typeof raw === 'number' ? raw : Number(asRecord(raw).result ?? NaN);
+      const values = Object.values(asRecord(raw)).filter(
+        (value): value is number => typeof value === 'number' && Number.isFinite(value)
+      );
+      const value =
+        typeof raw === 'number'
+          ? raw
+          : Number(asRecord(raw).result ?? (values.length === 1 ? values[0] : NaN));
       if (!Number.isFinite(value)) continue;
       const key = `${name}|${facet}`;
       const entry = series.get(key) ?? {
@@ -105,7 +117,39 @@ export const newRelicAdapter: ConnectorAdapter = {
       rows.map(row => ({
         at: Number(row.timestamp),
         text: row.message ?? row['error.message'] ?? '',
-        labels: { level: row.level, service: row['entity.name'] ?? row['service.name'] },
+        labels: {
+          level: row.level,
+          service: row['entity.name'] ?? row['service.name'],
+          trace_id: row['trace.id'],
+        },
+      }))
+    );
+  },
+
+  async traces(context, query) {
+    if (query.traceId && !/^(?:[0-9a-f]{16}|[0-9a-f]{32})$/i.test(query.traceId))
+      throw new ConnectorError('UNSUPPORTED', 'Invalid exact trace ID');
+    const text = query.traceId
+      ? `SELECT * FROM Span WHERE trace.id = '${query.traceId}' LIMIT 200`
+      : `${query.query ?? 'SELECT * FROM Span WHERE error IS true'} LIMIT 200`;
+    const rows = await nrql(context, withWindow(text, query.window));
+    return summarizeTraces(
+      query.window,
+      rows.map(row => ({
+        traceId: String(row['trace.id'] ?? ''),
+        spanId: String(row.guid ?? row.id ?? ''),
+        parentId: typeof row['parent.id'] === 'string' ? row['parent.id'] : null,
+        service: row['service.name'] ?? row.appName ?? row['entity.name'],
+        environment: row.environment ?? row['deployment.environment.name'],
+        revision: row['service.version'],
+        workload: row['k8s.deployment.name'],
+        name: row.name,
+        startMs: Number(row.timestamp),
+        durationMs:
+          typeof row['duration.ms'] === 'number'
+            ? row['duration.ms']
+            : Number(row.duration ?? 0) * 1000,
+        error: row.error === true || Boolean(row['error.class']),
       }))
     );
   },

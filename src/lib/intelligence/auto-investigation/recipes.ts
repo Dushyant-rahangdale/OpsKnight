@@ -19,6 +19,7 @@ export const RECIPE_CAPABILITIES = [
   'mcp',
   // Built-in reads with no query to write: code and pipeline repositories come from the changes in the window.
   'diff',
+  'repository',
   'pipelines',
   'deployments',
   'kubernetes',
@@ -56,6 +57,15 @@ export const selectorSchema = z
   .object({
     /** The vendor's service name (OTel service.name, Datadog service tag). Blank = the alert's own. */
     service: name.optional(),
+    /** Exact Azure build definition in the configured project. */
+    pipelineId: z.number().int().positive().optional(),
+    /** A service-specific CloudWatch log group in the configured account/region. */
+    logGroup: z
+      .string()
+      .min(1)
+      .max(512)
+      .regex(/^[A-Za-z0-9._/#-]+$/)
+      .optional(),
     /** Blank = the environment the alert names, if any. */
     env: name.optional(),
     /** Prometheus, Loki or Grafana label matchers. */
@@ -95,6 +105,12 @@ export const recipeSchema = z
       .optional(),
     /** Compare a metric with the same window a week earlier. */
     baseline: z.boolean().default(false),
+    unit: z.string().max(32).optional(),
+    /** Explicit reduction of named, compatible columns. */
+    metricColumn: z.string().max(64).optional(),
+    /** Opt in only when differently named series have compatible units and meaning. */
+    aggregateSeries: z.boolean().optional(),
+    denominatorColumn: z.string().max(64).optional(),
   })
   .strict()
   .superRefine((recipe, ctx) => {
@@ -158,10 +174,17 @@ const TEMPO_ERROR_TRACES = recipe({
   label: 'Erroring traces',
   signal: 'traces',
   capability: 'traces',
-  query: '{ resource.service.name = "{{service}}" && status = error }',
+  query: '{ resource.service.name = "{{service}}"{{tempoEnv}} && status = error }',
 });
 
 const DATADOG_RECIPES: Recipe[] = [
+  recipe({
+    id: 'kpis',
+    label: 'Indexed span error rate and p95',
+    signal: 'golden',
+    capability: 'apm',
+    view: 'kpis',
+  }),
   recipe({
     id: 'hits',
     label: 'Requests',
@@ -229,6 +252,12 @@ const SCOUT_RECIPES: Recipe[] = [
 
 /** Diffs of the code deployed in the window: files and line counts, never the patch text. */
 const CODE_RECIPES: Recipe[] = [
+  recipe({
+    id: 'repository-access',
+    label: 'Repository access',
+    signal: 'changes',
+    capability: 'repository',
+  }),
   recipe({ id: 'code-changes', label: 'Code changes', signal: 'changes', capability: 'diff' }),
 ];
 /** Pipeline runs that failed in the window, for the repositories the window's changes came from. */
@@ -238,13 +267,20 @@ const CI_RECIPES: Recipe[] = [
 
 export const DEFAULT_RECIPES: Readonly<Partial<Record<ObservabilityKind, readonly Recipe[]>>> = {
   PROMETHEUS: PROMETHEUS_RECIPES,
-  // Grafana fronts Prometheus, Loki and Tempo data sources: all three signals, not metrics alone.
-  GRAFANA: [...PROMETHEUS_RECIPES, LOKI_ERROR_LOGS, TEMPO_ERROR_TRACES],
+  // Grafana selects Prometheus or Loki recipes after inspecting the configured UID; Tempo is unsupported.
+  GRAFANA: [...PROMETHEUS_RECIPES, LOKI_ERROR_LOGS],
   LOKI: [LOKI_ERROR_LOGS],
   TEMPO: [TEMPO_ERROR_TRACES],
   DATADOG: DATADOG_RECIPES,
   BASE14_SCOUT: SCOUT_RECIPES,
   ELASTIC: [
+    recipe({
+      id: 'kpis',
+      label: 'Transaction error rate and p95',
+      signal: 'golden',
+      capability: 'apm',
+      view: 'kpis',
+    }),
     recipe({
       id: 'error-logs',
       label: 'Error logs',
@@ -276,6 +312,33 @@ export const DEFAULT_RECIPES: Readonly<Partial<Record<ObservabilityKind, readonl
     }),
   ],
   NEW_RELIC: [
+    recipe({
+      id: 'error-rate',
+      label: 'Error rate',
+      unit: '%',
+      signal: 'golden',
+      capability: 'metrics',
+      query:
+        "SELECT percentage(count(*), WHERE error IS true) FROM Transaction WHERE appName = '{{service}}' TIMESERIES",
+      baseline: true,
+    }),
+    recipe({
+      id: 'latency-p95',
+      label: 'p95 latency',
+      unit: 's',
+      signal: 'golden',
+      capability: 'metrics',
+      query:
+        "SELECT percentile(duration, 95) FROM Transaction WHERE appName = '{{service}}' TIMESERIES",
+      baseline: true,
+    }),
+    recipe({
+      id: 'failed-spans',
+      label: 'Failing spans',
+      signal: 'traces',
+      capability: 'traces',
+      query: "SELECT * FROM Span WHERE appName = '{{service}}' AND error IS true",
+    }),
     recipe({
       id: 'throughput',
       label: 'Requests per minute',
@@ -313,8 +376,40 @@ export const DEFAULT_RECIPES: Readonly<Partial<Record<ObservabilityKind, readonl
   ],
   AZURE_MONITOR: [
     recipe({
+      id: 'operations',
+      label: 'Requests, dependencies and exceptions',
+      signal: 'traces',
+      capability: 'traces',
+      query: 'service={{service}}',
+    }),
+    recipe({
       id: 'requests',
-      label: 'Requests and failures',
+      label: 'Request count',
+      unit: 'requests',
+      metricColumn: 'requests',
+      signal: 'golden',
+      capability: 'metrics',
+      query:
+        "AppRequests | where AppRoleName == '{{service}}' | summarize requests = count(), failed = countif(Success == false) by bin(TimeGenerated, 5m)",
+      baseline: true,
+    }),
+    recipe({
+      id: 'failure-count',
+      label: 'Failure count',
+      unit: 'failures',
+      metricColumn: 'failed',
+      signal: 'golden',
+      capability: 'metrics',
+      query:
+        "AppRequests | where AppRoleName == '{{service}}' | summarize requests = count(), failed = countif(Success == false) by bin(TimeGenerated, 5m)",
+      baseline: true,
+    }),
+    recipe({
+      id: 'failure-rate',
+      label: 'Failure rate',
+      unit: '%',
+      metricColumn: 'failed',
+      denominatorColumn: 'requests',
       signal: 'golden',
       capability: 'metrics',
       query:
@@ -373,7 +468,10 @@ export const DEFAULT_RECIPES: Readonly<Partial<Record<ObservabilityKind, readonl
   ],
   GITHUB: CODE_RECIPES,
   GITLAB: CODE_RECIPES,
-  AZURE_DEVOPS: CODE_RECIPES,
+  AZURE_DEVOPS: [
+    ...CODE_RECIPES,
+    recipe({ id: 'azure-build', label: 'Azure build', signal: 'changes', capability: 'pipelines' }),
+  ],
   GITHUB_ACTIONS: CI_RECIPES,
   GITLAB_CI: CI_RECIPES,
   ARGOCD: [
@@ -443,15 +541,34 @@ export function renderRecipe(
       ? `job=~"(.+/)?${service.replace(/[.*+?^$()|[\]]/g, '\\\\$&')}"`
       : `service_name="${service}"`
     : null;
+  let scopedMatchers = matchers;
+  if (env && matchers) {
+    const environmentMatcher = matchers
+      .split(',')
+      .map(part =>
+        /^(?:[ ]*)(env|environment|deployment_environment|deployment_environment_name)[ ]*(=|!=|=~|!~)[ ]*"([^"]{0,128})"[ ]*$/.exec(
+          part
+        )
+      )
+      .find(Boolean);
+    if (environmentMatcher && (environmentMatcher[2] !== '=' || environmentMatcher[3] !== env))
+      return { missing: 'exact environment matcher' };
+    if (!environmentMatcher) scopedMatchers = `${matchers},deployment_environment="${env}"`;
+  }
   const entity = vars.entity && ENTITY_NAME.test(vars.entity) ? vars.entity : null;
   const derived: Record<string, string | null> = {
     service,
     env,
     matchers: matchers ?? fromAlert,
     entity,
-    promSelector: matchers ?? serviceSelector,
+    promSelector:
+      scopedMatchers ??
+      (serviceSelector
+        ? `${serviceSelector}${env ? `,deployment_environment="${env}"` : ''}`
+        : null),
     ddTags: service ? `service:${service}${env ? `,env:${env}` : ''}` : null,
     ddEnv: env ? ` env:${env}` : '',
+    tempoEnv: env ? ` && resource.deployment.environment.name = "${env}"` : '',
     esEnv: env ? ` AND service.environment:"${env}"` : '',
   };
   let missing: string | null = null;

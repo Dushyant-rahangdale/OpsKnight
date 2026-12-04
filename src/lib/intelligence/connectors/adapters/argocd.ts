@@ -91,10 +91,21 @@ export const argoCdAdapter: ConnectorAdapter = {
       byHealth[health] = (byHealth[health] ?? 0) + 1;
     }
     // Resources without a health assessment (ConfigMaps and the like) only count when out of sync.
-    const unhealthy = resources.filter(resource => {
-      const health = asRecord(resource.health).status;
-      return resource.status === 'OutOfSync' || (health !== undefined && health !== 'Healthy');
-    });
+    const operationFailures = asArray(asRecord(operation.syncResult).resources)
+      .map(asRecord)
+      .filter(
+        resource =>
+          resource.status === 'SyncFailed' ||
+          resource.hookPhase === 'Failed' ||
+          resource.status === 'HookFailed'
+      );
+    const unhealthy = [
+      ...operationFailures,
+      ...resources.filter(resource => {
+        const health = asRecord(resource.health).status;
+        return resource.status === 'OutOfSync' || (health !== undefined && health !== 'Healthy');
+      }),
+    ];
     return {
       kind: 'deployments',
       application: query.app,
@@ -133,7 +144,7 @@ export const argoCdAdapter: ConnectorAdapter = {
           namespace: resource.namespace ?? null,
           sync: resource.status ?? null,
           health: asRecord(resource.health).status ?? null,
-          message: clipText(asRecord(resource.health).message, 160) || null,
+          message: clipText(resource.message ?? asRecord(resource.health).message, 160) || null,
         })),
         unhealthyTruncated: unhealthy.length > UNHEALTHY,
       },
