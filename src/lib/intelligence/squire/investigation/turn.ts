@@ -36,22 +36,20 @@ const NOT_FOR_DIAGNOSIS: ReadonlySet<string> = new Set(['search_product_docs', '
 
 export type InvestigationSettings = Pick<
   AiSettingsView,
-  | 'dailyTokenBudget'
-  | 'userDailyTokenBudget'
-  | 'squireQuestionTokenBudget'
-  | 'squireInvestigationMaxSteps'
+  'dailyTokenBudget' | 'squireQuestionTokenBudget' | 'squireInvestigationMaxSteps'
 >;
 
 /**
- * The per-question token ceiling: the administrator's per-question budget, never more than a whole day's
- * budget (everyone's, or one person's), so a single question can always finish inside the daily limits.
+ * The per-question token ceiling: the administrator's per-question budget, never more than the workspace's
+ * whole day. A person's own share applies through `allowance.person` (null for background investigations,
+ * which run under a system actor and are not charged to anyone's allowance).
  */
 export function investigationCeiling(settings: InvestigationSettings): number {
   const question =
     settings.squireQuestionTokenBudget ?? AI_SETTINGS_DEFAULTS.squireQuestionTokenBudget;
   return Math.max(
     AI_SETTINGS_BOUNDS.squireQuestionTokenBudget.min,
-    Math.min(question, settings.dailyTokenBudget, settings.userDailyTokenBudget)
+    Math.min(question, settings.dailyTokenBudget)
   );
 }
 

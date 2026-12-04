@@ -401,16 +401,17 @@ export async function todayAllowance(
   };
 }
 
-/** Which daily budget refused a person: their own share first, since that is the one they can act on. */
+/**
+ * Which daily budget most likely refused a person. A request is refused when it does not fit what is left,
+ * not only when nothing is left, so the tighter of the two remainders is the one that bound it.
+ */
 export async function exhaustedBudget(
   actorId: string,
   limits: Pick<TokenLimits, 'dailyTokenBudget' | 'userDailyTokenBudget'>,
   now: Date = new Date()
 ): Promise<'person' | 'workspace'> {
   const left = await todayAllowance(actorId, limits, now).catch(() => null);
-  return left?.person !== null && left?.person !== undefined && left.person <= 0
-    ? 'person'
-    : 'workspace';
+  return left && left.person !== null && left.person <= left.workspace ? 'person' : 'workspace';
 }
 
 export async function getTodayUsage(now: Date = new Date()) {
