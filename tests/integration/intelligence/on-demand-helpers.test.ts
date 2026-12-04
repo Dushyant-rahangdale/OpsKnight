@@ -164,6 +164,78 @@ describe('runbook "Explain this failure"', () => {
     await helpers(true);
     expect(await explainRunbookFailure(await actorFor(admin.id), execution.id)).toBeNull();
   });
+
+  it('keeps UNKNOWN/FAILED steps when 5+ later steps were cancelled on timeout', async () => {
+    const admin = await createTestUser({ role: 'ADMIN' });
+    const team = await createTestTeam('Ops');
+    const book = await createRunbook(
+      {
+        name: 'Multi-step timeout',
+        slug: `multi-timeout-${Math.random().toString(36).slice(2, 8)}`,
+        description: '',
+        ownerTeamId: team.id,
+        definition: {
+          steps: [
+            {
+              key: 'drain',
+              name: 'Drain traffic',
+              type: 'HTTP',
+              config: { url: 'https://example.invalid', method: 'GET' },
+            },
+            ...Array.from({ length: 6 }, (_, i) => ({
+              key: `tail_${i}`,
+              name: `Tail ${i}`,
+              type: 'HTTP' as const,
+              config: { url: 'https://example.invalid', method: 'GET' },
+            })),
+          ],
+        },
+      },
+      admin.id
+    );
+    const version = await publishDraftVersion(book.draftVersionId!, admin.id);
+    const execution = await db.runbookExecution.create({
+      data: {
+        runbookId: book.id,
+        runbookVersionId: version.id,
+        definitionChecksum: version.checksum,
+        status: 'TIMED_OUT',
+        failureCode: 'EXECUTION_TIMEOUT',
+        triggeredByUserId: admin.id,
+        completedAt: new Date(),
+        deadlineAt: new Date(Date.now() + 60_000),
+        steps: {
+          create: [
+            {
+              stepKey: 'drain',
+              sequence: 0,
+              name: 'Drain traffic',
+              type: 'HTTP',
+              riskClass: 'READ_ONLY',
+              config: {},
+              status: 'UNKNOWN',
+              errorCode: 'WRITE_UNCERTAIN',
+              errorMessage: 'Socket closed while waiting for drain',
+              outputPreview: 'drain-in-flight',
+            },
+            ...Array.from({ length: 6 }, (_, i) => ({
+              stepKey: `tail_${i}`,
+              sequence: i + 1,
+              name: `Tail ${i}`,
+              type: 'HTTP' as const,
+              riskClass: 'READ_ONLY' as const,
+              config: {},
+              status: 'CANCELLED' as const,
+            })),
+          ],
+        },
+      } as never,
+    });
+    await helpers(true);
+    const explained = await explainRunbookFailure(await actorFor(admin.id), execution.id);
+    expect(explained?.detail).toContain('Drain traffic');
+    expect(explained?.detail).toContain('WRITE_UNCERTAIN');
+  });
 });
 
 describe('analytics natural-language filters', () => {

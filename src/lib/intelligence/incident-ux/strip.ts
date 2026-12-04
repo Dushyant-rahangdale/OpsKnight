@@ -17,6 +17,7 @@ import { getResponseIntelligenceForActor, type ResponseIntelligenceView } from '
 import { getTriageForActor, type TriageView } from '../triage/view';
 import { getIncidentImpactForActor, isImpactEmpty, type IncidentImpactView } from '../impact/view';
 import { getProactiveNotesForActor, type ProactiveNotesView } from '../memory/proactive-view';
+import { canRequestInvestigationRerun } from '../auto-investigation/rerun';
 import { getIncidentTimeAxisForActor, type IncidentTimeAxis } from '../timeline/service';
 import { getIncidentGroupForActor, type IncidentGroupView } from './group-view';
 import { getIncidentListBadges } from './list-badges';
@@ -62,6 +63,8 @@ export interface IncidentInsights {
   mode: IntelligenceModeValue;
   /** INTELLIGENCE_MANAGE: sees the "off" hint and the refresh action. */
   canManage: boolean;
+  /** Whether an applicable policy lets a manager trigger an investigation re-run from the UI. */
+  canRerunInvestigation?: boolean;
   /** INTELLIGENCE_FEEDBACK: may rate, accept, reject and link. */
   canGiveFeedback: boolean;
   canExecuteRunbooks: boolean;
@@ -151,6 +154,7 @@ export async function loadIncidentInsights(
   if (mode === 'OFF') {
     return {
       ...base,
+      canRerunInvestigation: false,
       analysis: null,
       proactive: null,
       triage: null,
@@ -165,46 +169,55 @@ export async function loadIncidentInsights(
     };
   }
 
-  const [analysis, proactive, triage, similar, response, impact, badges, ai] = await Promise.all([
-    soft<IncidentAnalysisState | null>(
-      incidentId,
-      'analysis state',
-      // The analysis reader has no client parameter; it reads through the shared client.
-      () => readIncidentAnalysisState(actor, incidentId),
-      {
-        status: 'UNAVAILABLE',
-        message: 'Analysis is temporarily unavailable. Earlier suggestions have not been verified.',
-        canRefresh: false,
-      }
-    ),
-    soft(incidentId, 'briefing', () => getProactiveNotesForActor(incidentId, actor), null),
-    soft(incidentId, 'triage', () => getTriageForActor(incidentId, actor, client), null),
-    soft(
-      incidentId,
-      'similar incidents',
-      () => getSimilarIncidentsForActor(incidentId, actor, client),
-      null
-    ),
-    soft(
-      incidentId,
-      'causes and runbooks',
-      () => getResponseIntelligenceForActor(incidentId, actor, client),
-      null
-    ),
-    soft(
-      incidentId,
-      'impact',
-      () => getIncidentImpactForActor(incidentId, actor, client, deps.now),
-      null
-    ),
-    soft(
-      incidentId,
-      'noise decisions',
-      () => getIncidentListBadges([incidentId], actor, { now: deps.now }, client),
-      {}
-    ),
-    soft(incidentId, 'assistant status', () => getAiPublicStatus(client), null),
-  ]);
+  const [analysis, proactive, triage, similar, response, impact, badges, ai, canRerunInvestigation] =
+    await Promise.all([
+      soft<IncidentAnalysisState | null>(
+        incidentId,
+        'analysis state',
+        // The analysis reader has no client parameter; it reads through the shared client.
+        () => readIncidentAnalysisState(actor, incidentId),
+        {
+          status: 'UNAVAILABLE',
+          message: 'Analysis is temporarily unavailable. Earlier suggestions have not been verified.',
+          canRefresh: false,
+        }
+      ),
+      soft(incidentId, 'briefing', () => getProactiveNotesForActor(incidentId, actor), null),
+      soft(incidentId, 'triage', () => getTriageForActor(incidentId, actor, client), null),
+      soft(
+        incidentId,
+        'similar incidents',
+        () => getSimilarIncidentsForActor(incidentId, actor, client),
+        null
+      ),
+      soft(
+        incidentId,
+        'causes and runbooks',
+        () => getResponseIntelligenceForActor(incidentId, actor, client),
+        null
+      ),
+      soft(
+        incidentId,
+        'impact',
+        () => getIncidentImpactForActor(incidentId, actor, client, deps.now),
+        null
+      ),
+      soft(
+        incidentId,
+        'noise decisions',
+        () => getIncidentListBadges([incidentId], actor, { now: deps.now }, client),
+        {}
+      ),
+      soft(incidentId, 'assistant status', () => getAiPublicStatus(client), null),
+      canManage
+        ? soft(
+            incidentId,
+            'investigation re-run availability',
+            () => canRequestInvestigationRerun(incidentId, client),
+            false
+          )
+        : Promise.resolve(false),
+    ]);
 
   const noise: NoiseState[] = [];
   for (const badge of new Map(Object.entries(badges)).get(incidentId) ?? []) {
@@ -214,6 +227,7 @@ export async function loadIncidentInsights(
 
   return {
     ...base,
+    canRerunInvestigation,
     analysis,
     proactive,
     triage,

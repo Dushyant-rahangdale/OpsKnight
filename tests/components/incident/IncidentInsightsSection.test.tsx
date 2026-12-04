@@ -175,6 +175,23 @@ describe('Insights section (desktop)', () => {
     expect(within(section()).queryByRole('button', { name: 'Re-run investigation' })).toBeNull();
   });
 
+  it('withholds Re-run investigation when no applicable investigation policy exists even for ADMIN', async () => {
+    await renderSection(
+      quietInsights({
+        canManage: true,
+        canRerunInvestigation: false,
+        ai: { summaryEnabled: true },
+        proactive: proactive({
+          autoInvestigation: {
+            evidence: null,
+            decisions: [decision('EVIDENCE_ONLY:INVESTIGATION_UNAVAILABLE')],
+          },
+        }) as Insights['proactive'],
+      })
+    );
+    expect(within(section()).queryByRole('button', { name: 'Re-run investigation' })).toBeNull();
+  });
+
   it('AI off: only the chips, no assistant block, no summary button, no connection hint', async () => {
     loader.connections.mockResolvedValue([]);
     await renderSection(busyInsights({ ai: { summaryEnabled: false } }));

@@ -22,6 +22,39 @@ export function failureOutputForModel(raw: string): string {
   return sliceUtf8Safe(clean, RUNBOOK_FAILURE_OUTPUT_BYTES);
 }
 
+const STEP_SELECT = {
+  name: true,
+  stepKey: true,
+  type: true,
+  status: true,
+  requiresApproval: true,
+  approvedAt: true,
+  errorCode: true,
+  errorMessage: true,
+  outputPreview: true,
+} as const;
+
+/** Candidate lookup when no FAILED or UNKNOWN step exists, so later CANCELLED steps cannot hide an approval gate. */
+async function findFallbackStep(executionId: string) {
+  const approvalSteps = await prisma.runbookExecutionStep.findMany({
+    where: {
+      executionId,
+      OR: [{ status: 'WAITING_APPROVAL' }, { status: 'CANCELLED', requiresApproval: true }],
+    },
+    orderBy: { sequence: 'desc' },
+    take: 5,
+    select: STEP_SELECT,
+  });
+  const preferred =
+    approvalSteps.find(step => step.status === 'WAITING_APPROVAL') ?? approvalSteps[0];
+  if (preferred) return preferred;
+  return prisma.runbookExecutionStep.findFirst({
+    where: { executionId, status: 'CANCELLED' },
+    orderBy: { sequence: 'desc' },
+    select: STEP_SELECT,
+  });
+}
+
 /**
  * "Explain this failure" on a runbook execution, only when a person clicks it. Reads the execution under the
  * person's runbook visibility, takes the failed step's error and output, and answers with the deterministic
@@ -45,29 +78,15 @@ export async function explainRunbookFailure(
       failureCode: true,
       failureMessage: true,
       steps: {
-        where: { status: { in: ['FAILED', 'UNKNOWN', 'WAITING_APPROVAL', 'CANCELLED'] } },
+        where: { status: { in: ['FAILED', 'UNKNOWN'] } },
         orderBy: { sequence: 'desc' },
-        take: 5,
-        select: {
-          name: true,
-          stepKey: true,
-          type: true,
-          status: true,
-          requiresApproval: true,
-          approvedAt: true,
-          errorCode: true,
-          errorMessage: true,
-          outputPreview: true,
-        },
+        take: 1,
+        select: STEP_SELECT,
       },
     },
   });
   if (!execution) return null;
-  const step =
-    execution.steps.find(s => s.status === 'FAILED' || s.status === 'UNKNOWN') ??
-    execution.steps.find(s => s.status === 'WAITING_APPROVAL') ??
-    execution.steps.find(s => s.status === 'CANCELLED' && s.requiresApproval) ??
-    execution.steps[0];
+  const step = execution.steps[0] ?? (await findFallbackStep(executionId));
   const code = step?.errorCode ?? execution.failureCode;
   const guidance = runbookTroubleshooting(execution.status, code);
   const error = step?.errorMessage ?? execution.failureMessage;

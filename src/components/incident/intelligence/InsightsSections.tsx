@@ -217,6 +217,7 @@ export default function InsightsSections({
             routePrefix={routePrefix}
             bare
             canManage={insights.canManage}
+            canRerun={insights.canManage && (insights.canRerunInvestigation ?? true)}
           />
         </Section>
       )}

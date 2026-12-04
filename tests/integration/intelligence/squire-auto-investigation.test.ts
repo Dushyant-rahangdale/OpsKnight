@@ -11,7 +11,11 @@ import { updateAiRouting } from '@/lib/intelligence/ai/routing-settings';
 import { getAiSettings, saveAiProvider, updateAiSettings } from '@/lib/intelligence/ai/settings';
 import { publishPolicyVersion } from '@/lib/intelligence/settings/service';
 import { updateSquireServicePolicy } from '@/lib/intelligence/memory/settings';
-import { scanProactiveWork } from '@/lib/intelligence/memory/proactive';
+import {
+  proactiveSubject,
+  runProactiveJob,
+  scanProactiveWork,
+} from '@/lib/intelligence/memory/proactive';
 import { resolveUserActor } from '@/lib/authorization-actors';
 import { getProactiveNotesForActor } from '@/lib/intelligence/memory/proactive-view';
 import {
@@ -23,6 +27,11 @@ import { scanAutoInvestigations } from '@/lib/intelligence/auto-investigation/sc
 import { resetEvidenceCache } from '@/lib/intelligence/auto-investigation/evidence';
 import { simulatePolicy } from '@/lib/intelligence/auto-investigation/simulate';
 import { saveBinding } from '@/lib/intelligence/auto-investigation/bindings';
+import {
+  canRequestInvestigationRerun,
+  requestAutoInvestigationRerun,
+} from '@/lib/intelligence/auto-investigation/rerun';
+import { WORK_KINDS } from '@/lib/intelligence/jobs/work-queue';
 import type { ConnectorAdapter } from '@/lib/intelligence/connectors/adapters';
 import { ConnectorError } from '@/lib/intelligence/connectors/http';
 import { summarizeSeries } from '@/lib/intelligence/connectors/normalize';
@@ -1346,8 +1355,8 @@ describe('squire auto-investigation', () => {
     );
   });
 
-  it('never reuses INVESTIGATION_UNAVAILABLE outcomes, invalidates reuse on binding updates, and supports force re-runs', async () => {
-    const { audit, service, team, high, low, connection } = await setup({ ai: true });
+  it('never reuses INVESTIGATION_UNAVAILABLE outcomes', async () => {
+    const { audit, service, high, low, connection } = await setup({ ai: true });
     await db.alert.updateMany({ data: { fingerprintHash: 'fp-unavailable' } });
     await db.incident.update({ where: { id: low.id }, data: { urgency: 'HIGH' } });
     await saveBinding(
@@ -1381,12 +1390,31 @@ describe('squire auto-investigation', () => {
     expect(secondDecision.outcome).toBe('DONE');
     expect(secondDecision.outcome).not.toBe('REUSED:INVESTIGATION_UNAVAILABLE');
     expect(secondDecision.linkedIncidentId).toBeNull();
+  });
 
-    // Update the binding so earlier conclusions become stale, then verify a third incident runs fresh instead of reusing `low`.
+  it('invalidates reuse on binding updates and supports force re-runs', async () => {
+    const { audit, service, team, high, low, connection } = await setup({ ai: true });
+    await db.alert.updateMany({ data: { fingerprintHash: 'fp-binding-invalidate' } });
+    await saveBinding(
+      {
+        serviceId: service.id,
+        connectionId: connection.id,
+        selector: { service: 'checkout' },
+        expectedRevision: 0,
+      },
+      audit
+    );
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'INVESTIGATE', delivery: { targets: [] } })]);
+
+    scriptInvestigation();
+    await run(high.id);
+
+    // Update the binding so earlier conclusions become stale, then verify a second incident runs fresh instead of reusing `high`.
     await db.telemetryBinding.updateMany({
       where: { serviceId: service.id },
       data: { selector: { service: 'checkout-v2' } },
     });
+    await db.incident.update({ where: { id: low.id }, data: { urgency: 'HIGH' } });
     const third = await createTestIncident('Checkout 500s #3', service.id, {
       teamId: team.id,
       urgency: 'HIGH',
@@ -1397,7 +1425,7 @@ describe('squire auto-investigation', () => {
         serviceId: service.id,
         incidentId: third.id,
         severity: 'critical',
-        fingerprintHash: 'fp-unavailable',
+        fingerprintHash: 'fp-binding-invalidate',
         labels: { 'labels.env': 'prod' },
         payload: { summary: 'Checkout errors', source: 'Datadog', severity: 'critical' },
       },
@@ -1424,5 +1452,50 @@ describe('squire auto-investigation', () => {
       orderBy: { createdAt: 'desc' },
     });
     expect(rerunDecisions[0].outcome).toBe('DONE');
+  });
+
+  it('routes legacy-switch re-runs to SQUIRE_PROACTIVE and rejects unconfigured policies', async () => {
+    const { admin, service, team, high } = await setup({ ai: true });
+    const actor = { id: admin.id, role: 'ADMIN', status: 'ACTIVE', teamIds: [team.id] } as never;
+
+    // Neither AutoInvestigationPolicy nor legacy investigationEnabled is configured -> withheld + 409 ('off').
+    expect(await canRequestInvestigationRerun(high.id)).toBe(false);
+    expect(await requestAutoInvestigationRerun(actor, high.id)).toBe('off');
+    expect(await db.intelligenceWorkItem.count({ where: { subjectKey: high.id } })).toBe(0);
+
+    // Enable only legacy SquireServicePolicy.investigationEnabled -> routes to SQUIRE_PROACTIVE with force=true.
+    await db.squireServicePolicy.create({
+      data: { serviceId: service.id, investigationEnabled: true },
+    });
+    expect(await canRequestInvestigationRerun(high.id)).toBe(true);
+    expect(await requestAutoInvestigationRerun(actor, high.id)).toBe('requested');
+
+    const subjectKey = proactiveSubject('INVESTIGATION', high.id);
+    const legacyItem = await db.intelligenceWorkItem.findUnique({
+      where: { kind_subjectKey: { kind: WORK_KINDS.SQUIRE_PROACTIVE, subjectKey } },
+    });
+    expect(legacyItem?.force).toBe(true);
+    expect(
+      await db.intelligenceWorkItem.findUnique({
+        where: { kind_subjectKey: { kind: WORK_KINDS.AUTO_INVESTIGATION, subjectKey: high.id } },
+      })
+    ).toBeNull();
+
+    // Execute the forced legacy worker pass (creates revision 1, then forced revision 2 inside debounce).
+    scriptInvestigation();
+    expect(
+      await runProactiveJob(subjectKey, legacyItem!.generation, budget, undefined, { force: true })
+    ).toBe('written');
+    scriptInvestigation();
+    expect(
+      await runProactiveJob(subjectKey, legacyItem!.generation + 1, budget, undefined, {
+        force: true,
+      })
+    ).toBe('written');
+
+    const note = await db.squireProactiveNote.findUniqueOrThrow({
+      where: { incidentId_kind: { incidentId: high.id, kind: 'INVESTIGATION' } },
+    });
+    expect((note.content as { revision?: number }).revision).toBe(2);
   });
 });

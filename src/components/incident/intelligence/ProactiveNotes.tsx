@@ -92,6 +92,7 @@ export function ProactiveNotes({
   assistantName = 'Squire',
   bare = false,
   canManage = false,
+  canRerun = canManage,
 }: {
   incidentId: string;
   notes: ProactiveNotesView;
@@ -105,6 +106,8 @@ export function ProactiveNotes({
   bare?: boolean;
   /** Administrators may request a manual re-run of automatic investigation. */
   canManage?: boolean;
+  /** Whether an applicable policy lets a manager trigger an investigation re-run. */
+  canRerun?: boolean;
 }) {
   const { briefing, nudge, postmortemDraft, investigation, verification, autoInvestigation } =
     notes;
@@ -247,13 +250,13 @@ export function ProactiveNotes({
             </p>
           )}
           {autoInvestigation.evidence && <EvidencePackView pack={autoInvestigation.evidence} />}
-          {canManage && <RerunInvestigationButton incidentId={incidentId} />}
+          {canRerun && <RerunInvestigationButton incidentId={incidentId} />}
           {decision?.mode === 'ON' && decision.completedAt && decision.ranDepth && (
             <AutoInvestigationFeedback incidentId={incidentId} current={decision.feedback} />
           )}
         </details>
       )}
-      {!autoInvestigation && investigation && canManage && (
+      {!autoInvestigation && investigation && canRerun && (
         <RerunInvestigationButton incidentId={incidentId} />
       )}
 

@@ -142,6 +142,7 @@ async function InsightsSection({
     decision?.mode === 'ON' &&
     (SQUIRE_FAILED.has(decision.outcome) || decision.outcome.endsWith('INVESTIGATION_UNAVAILABLE'));
   const canManage = Boolean(actor && hasCapability(actor.role, CAPABILITIES.INTELLIGENCE_MANAGE));
+  const canRerun = canManage && (insights.canRerunInvestigation ?? true);
   // Only asked when nothing else would fill the card: a person with no usable connection learns why.
   const noConnections =
     aiOn && !investigation && !ai && !running && !failed && actor
@@ -302,7 +303,7 @@ async function InsightsSection({
                 {investigation ? 'See full investigation' : 'See evidence'}
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
-              {canManage && <RerunInvestigationButton incidentId={insights.incidentId} />}
+              {canRerun && <RerunInvestigationButton incidentId={insights.incidentId} />}
             </div>
           )}
         </div>
