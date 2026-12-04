@@ -30,6 +30,99 @@ export const OVER_CAP_NOTICE = `This answer read more than ${MAX_EVIDENCE_SOURCE
  * An oversized result keeps its leading rows: the longest list (the result itself, or a top-level field) is
  * halved until the whole fits. Returns null when there is no list left to trim.
  */
+const PROTECTED_KEYS = new Set([
+  'id',
+  'kind',
+  'provider',
+  'ref',
+  'status',
+  'severity',
+  'serviceId',
+  'incidentId',
+  'changeId',
+  'connectionId',
+  'connectionName',
+  'href',
+  'url',
+  'title',
+  'filesChanged',
+  'additions',
+  'deletions',
+  'truncated',
+]);
+
+const STRUCTURED_COMPACT_TOOLS = new Set(['get_alert_payload', 'get_change_diff']);
+
+function clonePlain(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(clonePlain);
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (v !== undefined) Reflect.set(out, k, clonePlain(v));
+    }
+    return out;
+  }
+  return value;
+}
+
+function shrinkOneStep(node: unknown, dropProtected = false): boolean {
+  if (Array.isArray(node)) {
+    if (node.length > 1) {
+      node.length = Math.floor(node.length / 2);
+      return true;
+    }
+    if (node.length === 1) {
+      if (shrinkOneStep(node[0], true)) return true;
+      node.length = 0;
+      return true;
+    }
+    return false;
+  }
+  if (!node || typeof node !== 'object') return false;
+  const obj = node as Record<string, unknown>;
+  const entries = Object.entries(obj).sort((a, b) => bytes(b[1]) - bytes(a[1]));
+  for (const [key, val] of entries) {
+    if (!dropProtected && PROTECTED_KEYS.has(key)) continue;
+    if (typeof val === 'string' && val.length > 40) {
+      const cut = Math.max(24, Math.floor(val.length / 2));
+      const suffix = cut > 80 ? '… [truncated]' : '…';
+      const next =
+        cut + suffix.length < val.length
+          ? `${val.slice(0, cut)}${suffix}`
+          : val.slice(0, Math.max(16, val.length - 16));
+      Reflect.set(obj, key, next);
+      return true;
+    }
+    if (Array.isArray(val) && val.length > 0 && shrinkOneStep(val, true)) return true;
+    if (val && typeof val === 'object' && !Array.isArray(val)) {
+      if (shrinkOneStep(val, true)) return true;
+      Reflect.deleteProperty(obj, key);
+      return true;
+    }
+  }
+  for (const [key] of entries) {
+    if (!dropProtected && PROTECTED_KEYS.has(key)) continue;
+    Reflect.deleteProperty(obj, key);
+    return true;
+  }
+  if (dropProtected && entries.length > 1) {
+    Reflect.deleteProperty(obj, entries[0][0]);
+    return true;
+  }
+  return false;
+}
+
+function compactObjectToLimit(result: unknown, limit: number): unknown {
+  const clone = clonePlain(result);
+  if (clone && typeof clone === 'object' && !Array.isArray(clone) && 'truncated' in clone) {
+    Reflect.set(clone as Record<string, unknown>, 'truncated', true);
+  }
+  for (let steps = 0; steps < 256 && bytes(clone) > limit; steps += 1) {
+    if (!shrinkOneStep(clone, false) && !shrinkOneStep(clone, true)) break;
+  }
+  return bytes(clone) <= limit ? clone : null;
+}
+
 function trimRows(result: unknown, limit = MAX_RESULT_BYTES): unknown {
   let current = result;
   while (bytes(current) > limit) {
@@ -57,6 +150,17 @@ function trimRows(result: unknown, limit = MAX_RESULT_BYTES): unknown {
     current = { ...object, [longest[0]]: longest[1].slice(0, Math.floor(longest[1].length / 2)) };
   }
   return current;
+}
+
+function fitObservationResult(tool: string, full: unknown, limit: number): unknown {
+  const trimmed = trimRows(full, limit);
+  if (trimmed !== null) return trimmed;
+  // Compact valid payloads/diffs (and any read already below MAX_RESULT_BYTES being narrowed for a tight step budget)
+  // rather than failing verification on single-object fields like `patch` or alert `payload`.
+  const canCompact =
+    STRUCTURED_COMPACT_TOOLS.has(tool) ||
+    (limit < MAX_RESULT_BYTES && bytes(full) <= MAX_RESULT_BYTES);
+  return canCompact ? compactObjectToLimit(full, limit) : null;
 }
 const prefixes = new Map<SourceReference['kind'], string>([
   ['incident', '/incidents/'],
@@ -179,7 +283,7 @@ export class SquireEvidenceRegistry {
     full: unknown,
     maxBytes = MAX_RESULT_BYTES
   ): Promise<unknown> {
-    const result = trimRows(full, maxBytes);
+    const result = fitObservationResult(name, full, maxBytes);
     if (result === null) {
       this.complete = false;
       return unavailable;
