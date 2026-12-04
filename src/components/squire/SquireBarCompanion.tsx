@@ -145,7 +145,9 @@ function NoteToneIcon({ note }: { note: SquireNote }) {
 
 /** Throw the popper's confetti from the nozzle (the shockwave ring is centred on it), wherever the arm has put it. */
 function throwConfetti(stage: HTMLElement | null) {
-  const point = stage?.querySelector('.oksq-pop-ring')?.getBoundingClientRect() ?? stage?.getBoundingClientRect();
+  const point =
+    stage?.querySelector('.oksq-pop-ring')?.getBoundingClientRect() ??
+    stage?.getBoundingClientRect();
   if (point) fireConfetti({ x: point.left + point.width / 2, y: point.top + point.height / 2 });
 }
 
@@ -802,11 +804,13 @@ export default function SquireBarCompanion({
     else onOpen();
   };
 
+  const glowOffset = facing === 'left' ? -80 : -40;
+
   return (
     <>
       <div
         className={`sqbar-glow${lit ? ' on' : ''}`}
-        style={{ transform: `translateX(${x - 48}px)`, transitionDuration: `${walkMs}ms` }}
+        style={{ transform: `translateX(${x + glowOffset}px)`, transitionDuration: `${walkMs}ms` }}
         aria-hidden="true"
       />
       <div

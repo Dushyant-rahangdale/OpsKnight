@@ -43,7 +43,7 @@
   background: none;
   cursor: pointer;
   pointer-events: auto;
-  transform-style: preserve-3d;
+  /* Perspective on .sqbar-stage drives the 3D turn cleanly without preserve-3d flipping child Z layers in front on face-left. */
   transform: rotateY(-10deg) rotateX(2deg);
   transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
   border-radius: 10px;
@@ -60,6 +60,8 @@
 .sqbar-stage.pose-walk.face-left .sqbar-actor { transform: rotateY(204deg) rotateX(6deg); }
 
 .sqbar-actor .opsknight-squire {
+  position: relative;
+  z-index: 2;
   width: 56px !important;
   height: 56px !important;
   overflow: visible;
@@ -69,7 +71,7 @@
 
 /*
  * Depth without a filter. A drop-shadow filter re-paints the whole animated figure every frame, so the soft shadow
- * and the lantern's warm halo are static gradient layers behind him (translateZ keeps them behind in the 3D turn).
+ * and the lantern's warm halo are static gradient layers strictly behind him (z-index stays valid on 180deg turns).
  */
 .sqbar-actor::before,
 .sqbar-actor::after {
@@ -79,23 +81,26 @@
   border-radius: 50%;
 }
 .sqbar-actor::before {
-  left: 14%;
-  top: 14%;
-  width: 72%;
-  height: 84%;
-  transform: translateY(6%) translateZ(-1px);
-  background: radial-gradient(closest-side, rgb(0 0 0 / 0.46), rgb(0 0 0 / 0.22) 55%, transparent 100%);
+  left: 18%;
+  top: 18%;
+  z-index: 0;
+  width: 64%;
+  height: 74%;
+  transform: translateY(4%);
+  background: radial-gradient(closest-side, rgb(15 23 42 / 0.24), rgb(15 23 42 / 0.08) 55%, transparent 100%);
+  transition: opacity 260ms ease;
 }
 .sqbar-actor::after {
-  left: -6%;
-  top: -4%;
-  width: 118%;
-  height: 108%;
-  transform: translate(10%, 2%) translateZ(-2px);
-  background: radial-gradient(closest-side, rgb(255 180 80 / 0.55), rgb(255 180 80 / 0.2) 55%, transparent 100%);
+  left: 14%;
+  top: 12%;
+  z-index: 1;
+  width: 124%;
+  height: 112%;
+  background: radial-gradient(closest-side, rgb(255 240 166 / 0.74), rgb(255 198 92 / 0.38) 46%, rgb(251 191 36 / 0.12) 74%, transparent 100%);
   opacity: 0;
   transition: opacity 300ms ease;
 }
+.sqbar-stage.lit .sqbar-actor::before { opacity: 0; }
 .sqbar-stage.lit .sqbar-actor::after { opacity: 1; }
 
 .sqbar-actor:hover .opsknight-squire {
@@ -256,13 +261,12 @@
   bottom: 0;
   z-index: 41;
   width: 176px;
-  height: 66px;
+  height: 68px;
   pointer-events: none;
   opacity: 0;
   transition-property: transform, opacity;
   transition-timing-function: linear, ease;
-  background: radial-gradient(ellipse at 50% 85%, rgb(255 190 90 / 0.36), rgb(255 170 60 / 0.1) 40%, transparent 70%);
-  mix-blend-mode: screen;
+  background: radial-gradient(ellipse at 50% 84%, rgb(255 224 130 / 0.42), rgb(251 191 36 / 0.16) 44%, transparent 72%);
 }
 .sqbar-glow.on { opacity: 1; }
 
@@ -330,7 +334,7 @@
   position: absolute;
   top: 0;
   right: 1px;
-  z-index: 2;
+  z-index: 3;
   width: 10px;
   height: 10px;
   border-radius: 50%;
@@ -343,7 +347,7 @@
   position: absolute;
   top: -3px;
   right: -4px;
-  z-index: 2;
+  z-index: 3;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;

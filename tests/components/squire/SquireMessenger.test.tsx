@@ -513,6 +513,7 @@ describe('Squire on the status bar', () => {
     });
     expect(stage().className).toContain('pose-watch');
     expect(stage().querySelector('svg')).toHaveAttribute('data-prop', 'lantern');
+    expect(stage().querySelector('.oksq-lantern-hang .oksq-lantern-halo')).not.toBeNull();
 
     // 2. After returning to post and resting calmly, cleans his shield then pauses to admire its gleam.
     await act(async () => {
@@ -541,6 +542,49 @@ describe('Squire on the status bar', () => {
       await vi.advanceTimersByTimeAsync(2_000);
     });
     expect(stage().className).toContain('pose-rest');
+  });
+
+  it('lights the lantern halo and shifts ground glow horizontally between face-left and face-right', async () => {
+    window.localStorage.setItem('opsknight.squire.delivered', JSON.stringify(['intro']));
+    vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: 872,
+      left: 0,
+      top: 872,
+      right: 1200,
+      bottom: 900,
+      width: 1200,
+      height: 28,
+      toJSON: () => ({}),
+    });
+    render(
+      <SquireBarCompanion name="Pip" open={false} onOpen={vi.fn()} launcherState="idle" animated />
+    );
+
+    const stage = () => document.querySelector('.sqbar-stage')!;
+    const glow = () => document.querySelector('.sqbar-glow')!;
+    const translateX = (el: Element | null) => {
+      const match = (el as HTMLElement | null)?.style.transform.match(/translateX\(([-\d.]+)px\)/);
+      return match ? Number(match[1]) : NaN;
+    };
+
+    // Walk left out onto a 1200px desktop bar (home=1132 -> lookout=864, 3484ms).
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(20_500);
+    });
+    expect(stage().className).toContain('face-left');
+    expect(stage().className).toContain('lit');
+    expect(glow().className).toContain('on');
+    expect(stage().querySelector('.oksq-lantern-hang .oksq-lantern-halo')).not.toBeNull();
+    expect(translateX(glow()) - translateX(stage())).toBe(-80);
+
+    // Pause to watch (4600ms), then walk right back home (28664ms -> 32148ms).
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(9_000);
+    });
+    expect(stage().className).toContain('face-right');
+    expect(stage().className).toContain('lit');
+    expect(translateX(glow()) - translateX(stage())).toBe(-40);
   });
 
   it('includes ingestion delay, maintenance, direct links, and live quick-prompts', () => {
@@ -775,7 +819,6 @@ describe('Squire on the status bar', () => {
     // The popper's confetti: one burst of pieces thrown at the pop.
     expect(document.querySelectorAll('[data-squire-confetti] > div')).toHaveLength(CONFETTI_COUNT);
     expect(thrown).toHaveLength(CONFETTI_COUNT);
-
 
     // Finishes blast duration (3.2s) and return walk home (~1.97s).
     await act(async () => {

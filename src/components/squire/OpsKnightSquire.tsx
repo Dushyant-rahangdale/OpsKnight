@@ -124,22 +124,28 @@ export function OpsKnightSquire({
           <stop offset="0.4" stopColor="#ffffff" stopOpacity="0" />
           <stop offset="1" stopColor="#000000" stopOpacity="0.32" />
         </linearGradient>
-        <radialGradient id={`${uid}-lbounce`} cx="86%" cy="55%" r="55%">
-          <stop offset="0" stopColor="#fbbf24" stopOpacity="0.52" />
-          <stop offset="0.55" stopColor="#f59e0b" stopOpacity="0.14" />
+        <radialGradient id={`${uid}-lbounce`} cx="86%" cy="55%" r="58%">
+          <stop offset="0" stopColor="#fef08a" stopOpacity="0.62" />
+          <stop offset="0.52" stopColor="#fbbf24" stopOpacity="0.24" />
           <stop offset="1" stopColor="#f59e0b" stopOpacity="0" />
         </radialGradient>
         {activeProp !== 'none' && (
           <>
-            <radialGradient id={`${uid}-lg`} cx="50%" cy="60%" r="60%">
-              <stop offset="0" stopColor="#fff7d6" />
-              <stop offset=".5" stopColor="#ffc25a" />
-              <stop offset="1" stopColor="#d97706" stopOpacity=".85" />
+            <radialGradient id={`${uid}-lhalo`} cx="50%" cy="50%" r="50%">
+              <stop offset="0" stopColor="#fffbeb" stopOpacity="0.88" />
+              <stop offset="0.45" stopColor="#fde047" stopOpacity="0.45" />
+              <stop offset="0.78" stopColor="#f59e0b" stopOpacity="0.16" />
+              <stop offset="1" stopColor="#f59e0b" stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id={`${uid}-lg`} cx="50%" cy="55%" r="60%">
+              <stop offset="0" stopColor="#fffef5" />
+              <stop offset=".45" stopColor="#fde047" />
+              <stop offset="1" stopColor="#f59e0b" />
             </radialGradient>
             <linearGradient id={`${uid}-lm`} x1="0" x2="1">
-              <stop offset="0" stopColor="#52525b" />
-              <stop offset=".5" stopColor="#d4d4d8" />
-              <stop offset="1" stopColor="#3f3f46" />
+              <stop offset="0" stopColor="#71717a" />
+              <stop offset=".5" stopColor="#e4e4e7" />
+              <stop offset="1" stopColor="#52525b" />
             </linearGradient>
             <linearGradient id={`${uid}-sm`} x1="0" x2="1" y1="0" y2="1">
               <stop offset="0" stopColor="#fb7185" />
@@ -330,6 +336,13 @@ export function OpsKnightSquire({
               <g className="oksq-hand">
                 {activeProp === 'lantern' && (
                   <g className="oksq-lantern-hang">
+                    <circle
+                      className="oksq-lantern-halo"
+                      cx="84"
+                      cy="121.5"
+                      r="16"
+                      fill={`url(#${uid}-lhalo)`}
+                    />
                     <path
                       d="M80 109 Q84 102 88 109"
                       fill="none"
@@ -345,8 +358,8 @@ export function OpsKnightSquire({
                       height="15"
                       rx="2.5"
                       fill={`url(#${uid}-lg)`}
-                      stroke="#b45309"
-                      strokeWidth="1"
+                      stroke="#f59e0b"
+                      strokeWidth="0.9"
                     />
                     <path
                       className="oksq-lantern-flame"
