@@ -686,7 +686,7 @@ export async function* runInvestigation(
   // Reaching the step or token limit still concludes from what was read (room was kept for it); only a
   // cancel, a refusal or a planner failure ends without a conclusion. Nothing read means nothing to conclude.
   const limited = ceilingReached || stop === 'steps';
-  if ((stop !== 'concluded' && !limited) || (limited && observations.length === 0))
+  if (stop !== 'concluded' && (!limited || observations.length === 0))
     return {
       answer: renderPartial(stop, steps, ledger, pending),
       partial: true,
