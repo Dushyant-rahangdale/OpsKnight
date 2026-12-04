@@ -260,11 +260,36 @@ describe('Why no alerts?', () => {
       integrations: [{ id: 'i1', name: 'Datadog', type: 'DATADOG', enabled: true }],
     });
     db.$queryRaw.mockResolvedValue([{ lastAlertAt: new Date(), last24h: 5, priorWeek: 35 }]);
-    db.inboundDelivery.groupBy.mockResolvedValue([]);
+    db.inboundDelivery.groupBy
+      .mockResolvedValueOnce([]) // failed in the last 24 hours
+      .mockResolvedValueOnce([{ integrationId: 'i1', _count: { _all: 12 } }]); // recorded lately
     db.inboundDelivery.count.mockResolvedValue(0);
     const result = await explainIntegrations(actor, 's1');
     expect(result?.detail).toContain('1 alert source(s) connected, all turned on');
     expect(result?.detail).toContain('No delivery failed in the last 24 hours and none is waiting');
+  });
+
+  it('does not call untracked deliveries healthy', async () => {
+    db.service.findFirst.mockResolvedValue({
+      name: 'Checkout',
+      integrations: [
+        { id: 'i1', name: 'Datadog', type: 'DATADOG', enabled: true },
+        { id: 'i2', name: 'Webhook', type: 'WEBHOOK', enabled: true },
+      ],
+    });
+    db.$queryRaw.mockResolvedValue([{ lastAlertAt: null, last24h: 0, priorWeek: 0 }]);
+    db.inboundDelivery.count.mockResolvedValue(0);
+
+    db.inboundDelivery.groupBy.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    let result = await explainIntegrations(actor, 's1');
+    expect(result?.detail).not.toContain('No delivery failed');
+    expect(result?.detail).toContain('a failed delivery cannot be ruled out');
+
+    db.inboundDelivery.groupBy
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ integrationId: 'i1', _count: { _all: 3 } }]);
+    result = await explainIntegrations(actor, 's1');
+    expect(result?.detail).toContain('recorded for only 1 of 2 turned-on source(s)');
   });
 });
 
