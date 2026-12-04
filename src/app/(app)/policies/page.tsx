@@ -30,6 +30,7 @@ export default async function PoliciesPage({
     q?: string;
     search?: string;
     status?: string;
+    create?: string;
   }>;
 }) {
   await requirePageAccess('/policies');
@@ -44,6 +45,7 @@ export default async function PoliciesPage({
   const requestedPage = parsePageParam(resolvedSearchParams?.page);
   const searchQuery = (resolvedSearchParams?.q || resolvedSearchParams?.search || '').trim();
   const statusFilter = resolvedSearchParams?.status || 'all';
+  const openCreate = resolvedSearchParams?.create === '1';
 
   const filterConditions: Prisma.EscalationPolicyWhereInput[] = [];
 
@@ -151,6 +153,15 @@ export default async function PoliciesPage({
       <DetailHeroBanner
         tag="Incident Response Routing"
         title="Escalation Policies"
+        actions={
+          canManagePolicies ? (
+            <PolicyCreateForm
+              action={createPolicyAction}
+              canCreate={canManagePolicies}
+              defaultOpen={openCreate}
+            />
+          ) : undefined
+        }
         icon={
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15 text-primary-foreground ring-1 ring-inset ring-primary-foreground/20">
             <ShieldAlert className="h-6 w-6" aria-hidden="true" />
@@ -188,11 +199,6 @@ export default async function PoliciesPage({
           ) : undefined
         }
       />
-
-      {/* Interactive Dashed Expander Create Policy Form */}
-      {canManagePolicies && (
-        <PolicyCreateForm action={createPolicyAction} canCreate={canManagePolicies} />
-      )}
 
       {/* Policy directory (full width; the old guide rail lives in its header popover) */}
       <PolicyDirectoryList

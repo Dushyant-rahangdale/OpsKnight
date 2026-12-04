@@ -27,13 +27,20 @@ const STAFFED: Prisma.OnCallLayerListRelationFilter = {
 export default async function SchedulesPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ page?: string; q?: string; search?: string; status?: string }>;
+  searchParams?: Promise<{
+    page?: string;
+    q?: string;
+    search?: string;
+    status?: string;
+    create?: string;
+  }>;
 }) {
   await requirePageAccess('/schedules');
   const params = await searchParams;
   const requestedPage = parsePageParam(params?.page);
   const searchQuery = (params?.q || params?.search || '').trim();
   const statusFilter = params?.status || 'all';
+  const openCreate = params?.create === '1';
 
   const [permissions, actor, onCallInsightsOn] = await Promise.all([
     getUserPermissions(),
@@ -204,6 +211,13 @@ export default async function SchedulesPage({
       <DetailHeroBanner
         tag="On-call schedules"
         title="Schedules"
+        actions={
+          <ScheduleCreateForm
+            action={createSchedule}
+            canCreate={canManageSchedules}
+            defaultOpen={openCreate}
+          />
+        }
         icon={
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15 text-primary-foreground ring-1 ring-inset ring-primary-foreground/20">
             <Calendar className="h-6 w-6" aria-hidden="true" />
@@ -233,9 +247,6 @@ export default async function SchedulesPage({
           },
         ]}
       />
-
-      {/* Top Action: Create Schedule Dashed Expander */}
-      <ScheduleCreateForm action={createSchedule} canCreate={canManageSchedules} />
 
       {onCallInsightsOn && (
         <Suspense fallback={null}>

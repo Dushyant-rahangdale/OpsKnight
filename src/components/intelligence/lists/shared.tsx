@@ -81,7 +81,7 @@ export function ListPagination({
   return (
     <nav
       aria-label={label}
-      className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3"
+      className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/30 px-4 py-3"
     >
       <p className="text-xs text-muted-foreground tabular-nums">
         Showing {shown} {shown === 1 ? 'row' : 'rows'}, newest first.

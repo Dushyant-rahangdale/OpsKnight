@@ -13,8 +13,22 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/shadcn/dropdown-menu';
 import { Button } from '@/components/ui/shadcn/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/shadcn/select';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/shadcn/sheet';
 import type { IncidentListItem } from '@/types/incident-list';
-import { updateIncidentStatus } from '@/app/(app)/incidents/actions';
+import { updateIncidentPriority, updateIncidentStatus } from '@/app/(app)/incidents/actions';
 import {
   bulkAcknowledge,
   bulkResolve,
@@ -50,6 +64,7 @@ import IncidentListBadges from '@/components/incident/intelligence/IncidentListB
 import type { IncidentListBadges as IncidentListBadgesMap } from '@/lib/intelligence/incident-ux/list-badges';
 import {
   AlertTriangle,
+  ArrowUpRight,
   CheckCircle2,
   MoreHorizontal,
   PauseCircle,
@@ -414,6 +429,7 @@ export default function IncidentsListTable({
   const [isPending, startTransition] = useTransition();
   const [navigatingId, setNavigatingId] = useState<string | null>(null);
   const [resolvingIncident, setResolvingIncident] = useState<ResolvingIncidentData | null>(null);
+  const [inspectedIncidentId, setInspectedIncidentId] = useState<string | null>(null);
 
   // Local displayed list for instant optimistic real-time updates
   const [displayedIncidents, setDisplayedIncidents] = useState<IncidentListItem[]>(incidents);
@@ -463,6 +479,35 @@ export default function IncidentsListTable({
       });
     },
     [displayedIncidents, router, showToast]
+  );
+
+  const handlePriorityChange = useCallback(
+    async (incidentId: string, value: string) => {
+      const nextPriority = value === 'NONE' ? null : value;
+      setDisplayedIncidents(prev =>
+        prev.map(item => (item.id === incidentId ? { ...item, priority: nextPriority } : item))
+      );
+      startTransition(async () => {
+        try {
+          await updateIncidentPriority(incidentId, nextPriority);
+          showToast(
+            nextPriority ? `Priority updated to ${nextPriority}` : 'Priority cleared',
+            'success'
+          );
+          router.refresh();
+        } catch (error) {
+          const { getUserFacingErrorMessage } = await import('@/lib/user-facing-error');
+          showToast(getUserFacingErrorMessage(error) || 'Failed to update priority', 'error');
+          router.refresh();
+        }
+      });
+    },
+    [router, showToast]
+  );
+
+  const inspectedIncident = useMemo(
+    () => displayedIncidents.find(item => item.id === inspectedIncidentId) ?? null,
+    [displayedIncidents, inspectedIncidentId]
   );
 
   // Real-time updates & newly incoming pulse tracking
@@ -702,14 +747,22 @@ export default function IncidentsListTable({
 
       const focused = focusedIndex !== null ? displayedIncidents.at(focusedIndex) : null;
 
-      // Open focused incident
-      if (e.key === 'Enter' || key === 'o') {
+      // Open full war room on Enter; open slide-over Quick Inspect on 'o'
+      if (e.key === 'Enter') {
         if (focused) {
           e.preventDefault();
           setNavigatingId(focused.id);
           startTransition(() => {
             router.push(`/incidents/${focused.id}`);
           });
+        }
+        return;
+      }
+
+      if (key === 'o') {
+        if (focused) {
+          e.preventDefault();
+          setInspectedIncidentId(focused.id);
         }
         return;
       }
@@ -1287,15 +1340,12 @@ export default function IncidentsListTable({
       <div className="px-4 md:px-5 py-3.5 border-b border-border/60 flex flex-wrap justify-between items-center gap-3">
         <div className="min-w-[220px]">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
+            <span className="text-xs uppercase tracking-wider text-muted-foreground font-bold">
               {headerTitle}
             </span>
             {isConnected && (
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
-                </span>
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-2xs font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
                 Live
               </span>
             )}
@@ -1318,32 +1368,37 @@ export default function IncidentsListTable({
         <div className="flex flex-wrap items-center gap-2">
           {/* Subtle keyboard shortcuts guide */}
           {!readOnly && (
-            <div className="hidden xl:flex items-center gap-1.5 text-[11px] text-muted-foreground/70 mr-1 select-none">
+            <div className="hidden xl:flex items-center gap-1.5 text-xs text-muted-foreground/70 mr-1 select-none">
               <span>Shortcuts:</span>
-              <kbd className="px-1.5 py-0.5 rounded bg-muted text-[10px] font-mono border border-border/60">
+              <kbd className="px-1.5 py-0.5 rounded bg-muted text-2xs font-mono border border-border/60">
                 J
               </kbd>
-              <kbd className="px-1.5 py-0.5 rounded bg-muted text-[10px] font-mono border border-border/60">
+              <kbd className="px-1.5 py-0.5 rounded bg-muted text-2xs font-mono border border-border/60">
                 K
               </kbd>
               <span>nav</span>
               <span className="opacity-40">&middot;</span>
-              <kbd className="px-1.5 py-0.5 rounded bg-muted text-[10px] font-mono border border-border/60">
+              <kbd className="px-1.5 py-0.5 rounded bg-muted text-2xs font-mono border border-border/60">
+                O
+              </kbd>
+              <span>inspect</span>
+              <span className="opacity-40">&middot;</span>
+              <kbd className="px-1.5 py-0.5 rounded bg-muted text-2xs font-mono border border-border/60">
                 X
               </kbd>
               <span>select</span>
               <span className="opacity-40">&middot;</span>
-              <kbd className="px-1.5 py-0.5 rounded bg-muted text-[10px] font-mono border border-border/60">
+              <kbd className="px-1.5 py-0.5 rounded bg-muted text-2xs font-mono border border-border/60">
                 A
               </kbd>
               <span>ack</span>
               <span className="opacity-40">&middot;</span>
-              <kbd className="px-1.5 py-0.5 rounded bg-muted text-[10px] font-mono border border-border/60">
+              <kbd className="px-1.5 py-0.5 rounded bg-muted text-2xs font-mono border border-border/60">
                 R
               </kbd>
               <span>resolve</span>
               <span className="opacity-40">&middot;</span>
-              <kbd className="px-1.5 py-0.5 rounded bg-muted text-[10px] font-mono border border-border/60">
+              <kbd className="px-1.5 py-0.5 rounded bg-muted text-2xs font-mono border border-border/60">
                 /
               </kbd>
               <span>search</span>
@@ -1407,23 +1462,25 @@ export default function IncidentsListTable({
       </div>
 
       {/* Content */}
-      <div className="p-3 md:p-4 lg:p-5">
+      <div>
         {displayedIncidents.length === 0 ? (
-          <EmptyState
-            icon={<AlertTriangle className="h-6 w-6" />}
-            title={emptyState?.title ?? 'No incidents found'}
-            description={
-              emptyState?.description ??
-              'There are no incidents matching your active filter criteria. Try adjusting or clearing filters to see more results.'
-            }
-            action={
-              <Button asChild variant="outline" size="sm">
-                <Link href="/incidents">Clear all filters</Link>
-              </Button>
-            }
-          />
+          <div className="p-4 md:p-6">
+            <EmptyState
+              icon={<AlertTriangle className="h-6 w-6" />}
+              title={emptyState?.title ?? 'No incidents found'}
+              description={
+                emptyState?.description ??
+                'There are no incidents matching your active filter criteria. Try adjusting or clearing filters to see more results.'
+              }
+              action={
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/incidents">Clear all filters</Link>
+                </Button>
+              }
+            />
+          </div>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className="divide-y divide-border bg-card">
             {displayedIncidents.map((incident, idx) => {
               const incidentStatus = incident.status as IncidentStatus;
               const isSelected = !readOnly && selectedIds.has(incident.id);
@@ -1441,58 +1498,53 @@ export default function IncidentsListTable({
                     }
                   }}
                   className={cn(
-                    'group relative rounded-2xl border bg-card transition-all duration-150 overflow-hidden',
-                    'hover:shadow-md hover:-translate-y-px',
-                    'focus-within:ring-2 focus-within:ring-primary/20',
-                    'border-border',
-                    statusTone(incidentStatus).hoverBorder,
-                    isSelected && 'ring-1 ring-primary/30 border-primary/50 bg-primary/5',
-                    isFocused && 'ring-2 ring-primary/60 border-primary/70 shadow-xs bg-accent/25',
-                    isNewlyIncoming &&
-                      'ring-2 ring-emerald-500/70 bg-emerald-500/8 shadow-xs shadow-emerald-500/20',
+                    'group relative transition-colors duration-150',
+                    'hover:bg-muted/40 focus-within:bg-muted/30',
+                    isSelected && 'bg-primary/5',
+                    isFocused && 'bg-accent/35 ring-1 ring-inset ring-primary/50',
+                    isNewlyIncoming && 'bg-emerald-500/8 ring-1 ring-inset ring-emerald-500/60',
                     navigatingId === incident.id && 'opacity-70 pointer-events-none'
                   )}
                   onClick={e => {
                     const target = e.target as HTMLElement;
                     if (target.closest('[data-no-row-nav="true"]')) return;
-                    setNavigatingId(incident.id);
-                    startTransition(() => {
-                      router.push(`/incidents/${incident.id}`);
-                    });
+                    setInspectedIncidentId(incident.id);
                   }}
                   role="button"
                   tabIndex={0}
                   onKeyDown={e => {
-                    if (e.key === 'Enter' || e.key === ' ') {
+                    if (e.target !== e.currentTarget) return;
+                    if (e.key === 'Enter') {
                       e.preventDefault();
                       setNavigatingId(incident.id);
                       startTransition(() => {
                         router.push(`/incidents/${incident.id}`);
                       });
+                    } else if (e.key === ' ') {
+                      e.preventDefault();
+                      setInspectedIncidentId(incident.id);
                     }
                   }}
                 >
-                  {/* Left status indicator pill */}
+                  {/* Left status indicator rail */}
                   <div
                     className={cn(
-                      'absolute left-0 top-3 bottom-3 w-1 rounded-r-full transition-all duration-200',
+                      'absolute left-0 top-2 bottom-2 w-1 rounded-r-full transition-opacity duration-150',
                       statusTone(incidentStatus).solid,
-                      isSelected
-                        ? 'w-1.5 opacity-100'
-                        : 'opacity-80 group-hover:opacity-100 group-hover:w-1.25'
+                      isSelected ? 'opacity-100' : 'opacity-75 group-hover:opacity-100'
                     )}
                   />
 
                   {/* Loading overlay */}
                   {navigatingId === incident.id && (
-                    <div className="absolute inset-0 z-10 flex items-center justify-center bg-card/70 backdrop-blur-[1px] rounded-2xl">
+                    <div className="absolute inset-0 z-10 flex items-center justify-center bg-card/70 backdrop-blur-[1px]">
                       <div className="flex items-center gap-2 px-4 py-2 bg-primary/10 rounded-full border border-primary/20 shadow-xs">
                         <Loader2 className="h-4 w-4 animate-spin text-primary" />
                         <span className="text-sm font-medium text-primary">Opening...</span>
                       </div>
                     </div>
                   )}
-                  <div className="flex flex-wrap gap-3 items-center pl-4 pr-3.5 py-3.5 sm:flex-nowrap md:py-4">
+                  <div className="flex flex-wrap gap-3 items-center pl-4 pr-3.5 py-3 sm:flex-nowrap md:px-5">
                     {isManageable && (
                       <div data-no-row-nav="true" className="shrink-0 flex items-center">
                         <input
@@ -1524,12 +1576,12 @@ export default function IncidentsListTable({
 
                         <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:shrink-0">
                           {incident.majorDeclaredAt && (
-                            <span className="inline-flex items-center rounded-sm bg-status-critical px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                            <span className="inline-flex items-center rounded-sm bg-status-critical px-1.5 py-0.5 text-2xs font-bold uppercase tracking-wide text-white">
                               Major
                             </span>
                           )}
                           {isNewlyIncoming && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 animate-pulse">
+                            <span className="inline-flex items-center gap-1 text-2xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                               LIVE
                             </span>
@@ -1594,6 +1646,24 @@ export default function IncidentsListTable({
                         teamId={incident.teamId}
                       />
 
+                      {/* Quick inspect button */}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        data-no-row-nav="true"
+                        onClick={e => {
+                          e.stopPropagation();
+                          setInspectedIncidentId(incident.id);
+                        }}
+                        className="inline-flex h-11 w-11 sm:h-7.5 sm:w-auto sm:px-2 text-xs font-medium text-muted-foreground hover:text-foreground shrink-0"
+                        title="Quick inspect incident"
+                        aria-label={`Inspect incident ${incident.title}`}
+                      >
+                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span className="sr-only sm:not-sr-only sm:ml-1">Inspect</span>
+                      </Button>
+
                       {/* Quick triage actions */}
                       {isManageable && incidentStatus === 'OPEN' && (
                         <Button
@@ -1605,7 +1675,7 @@ export default function IncidentsListTable({
                             handleStatusChange(incident.id, 'ACKNOWLEDGED');
                           }}
                           disabled={isPending}
-                          className="inline-flex h-7 px-2.5 text-xs font-semibold gap-1 border-blue-500/40 text-blue-700 hover:bg-blue-500/10 dark:text-blue-300 cursor-pointer shadow-2xs shrink-0"
+                          className="inline-flex h-11 sm:h-7.5 px-3 sm:px-2.5 text-xs font-semibold gap-1 border-blue-500/40 text-blue-700 hover:bg-blue-500/10 dark:text-blue-300 cursor-pointer shadow-2xs shrink-0"
                           title="Acknowledge Incident"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
@@ -1627,7 +1697,7 @@ export default function IncidentsListTable({
                             });
                           }}
                           disabled={isPending}
-                          className="inline-flex h-7 px-2.5 text-xs font-semibold gap-1 border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300 cursor-pointer shadow-2xs shrink-0"
+                          className="inline-flex h-11 sm:h-7.5 px-3 sm:px-2.5 text-xs font-semibold gap-1 border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300 cursor-pointer shadow-2xs shrink-0"
                           title="Resolve Incident"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
@@ -1642,7 +1712,7 @@ export default function IncidentsListTable({
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="h-7.5 w-7.5 p-0 rounded-lg hover:bg-accent text-muted-foreground hover:text-foreground border border-border/60 transition-colors"
+                                className="h-11 w-11 sm:h-7.5 sm:w-7.5 p-0 rounded-lg hover:bg-accent text-muted-foreground hover:text-foreground border border-border/60 transition-colors"
                                 onClick={e => e.stopPropagation()}
                                 aria-label="Incident actions"
                               >
@@ -1651,14 +1721,21 @@ export default function IncidentsListTable({
                             </DropdownMenuTrigger>
 
                             <DropdownMenuContent align="end" className="w-52">
+                              <DropdownMenuItem
+                                onSelect={() => setInspectedIncidentId(incident.id)}
+                                className="flex items-center gap-2"
+                              >
+                                <Eye className="h-4 w-4 text-muted-foreground" />
+                                Quick inspect
+                              </DropdownMenuItem>
                               <DropdownMenuItem asChild>
                                 <Link
                                   href={`/incidents/${incident.id}`}
                                   onClick={e => e.stopPropagation()}
                                   className="flex items-center gap-2"
                                 >
-                                  <Eye className="h-4 w-4 text-slate-500" />
-                                  View details
+                                  <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
+                                  Open full war room
                                 </Link>
                               </DropdownMenuItem>
 
@@ -1803,6 +1880,225 @@ export default function IncidentsListTable({
           setBulkAction(null);
         }}
       />
+
+      {/* Quick Inspect Slide-Over Drawer */}
+      <Sheet
+        open={Boolean(inspectedIncident)}
+        onOpenChange={open => !open && setInspectedIncidentId(null)}
+      >
+        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
+          {inspectedIncident && (
+            <>
+              <SheetHeader className="border-b border-border px-6 py-5 pr-12 text-left">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <StatusBadge
+                    status={inspectedIncident.status as IncidentStatus}
+                    size="xs"
+                    live={inspectedIncident.status === 'OPEN'}
+                  />
+                  <SeverityBadge urgency={inspectedIncident.urgency} size="xs" />
+                  <IncidentListSlaBadge incident={inspectedIncident} />
+                  {inspectedIncident.majorDeclaredAt && (
+                    <span className="inline-flex items-center rounded-sm bg-status-critical px-1.5 py-0.5 text-2xs font-bold uppercase tracking-wide text-white">
+                      Major
+                    </span>
+                  )}
+                </div>
+                <SheetTitle className="pt-1 text-base font-semibold leading-snug wrap-break-word">
+                  {inspectedIncident.title}
+                </SheetTitle>
+                <SheetDescription className="text-xs text-muted-foreground">
+                  {inspectedIncident.service.name} · #{inspectedIncident.id.slice(-5).toUpperCase()}{' '}
+                  · <RelativeTime date={inspectedIncident.createdAt} />
+                </SheetDescription>
+              </SheetHeader>
+
+              <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 text-sm">
+                <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-muted/30 p-3.5 text-xs">
+                  <div>
+                    <p className="text-muted-foreground">Priority</p>
+                    <div className="mt-1">
+                      {isManageable ? (
+                        <Select
+                          value={inspectedIncident.priority ?? 'NONE'}
+                          onValueChange={val => handlePriorityChange(inspectedIncident.id, val)}
+                          disabled={isPending}
+                        >
+                          <SelectTrigger
+                            className="h-8 w-full bg-card text-xs"
+                            aria-label={`Priority for ${inspectedIncident.title}`}
+                          >
+                            <SelectValue placeholder="Unset" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="NONE">Unset</SelectItem>
+                            <SelectItem value="P1">P1 · Critical</SelectItem>
+                            <SelectItem value="P2">P2 · High</SelectItem>
+                            <SelectItem value="P3">P3 · Medium</SelectItem>
+                            <SelectItem value="P4">P4 · Low</SelectItem>
+                            <SelectItem value="P5">P5 · Info</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <SeverityBadge priority={inspectedIncident.priority} size="xs" />
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Service</p>
+                    <p className="mt-1.5 font-medium text-foreground truncate">
+                      <Link
+                        href={`/services/${inspectedIncident.service.id}`}
+                        className="text-primary hover:underline"
+                      >
+                        {inspectedIncident.service.name}
+                      </Link>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Owner & Routing
+                  </h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3.5">
+                    <AssigneeSection
+                      assignee={inspectedIncident.assignee}
+                      incidentId={inspectedIncident.id}
+                      canManage={isManageable}
+                      users={users}
+                      teams={[]}
+                      team={inspectedIncident.team}
+                      assigneeId={inspectedIncident.assigneeId}
+                      teamId={inspectedIncident.teamId}
+                    />
+                    {inspectedIncident.escalationStatus && (
+                      <EscalationStatusBadge
+                        status={inspectedIncident.escalationStatus}
+                        currentStep={inspectedIncident.currentEscalationStep}
+                        nextEscalationAt={inspectedIncident.nextEscalationAt}
+                        stepCount={inspectedIncident.service.policy?._count.steps}
+                        size="sm"
+                      />
+                    )}
+                  </div>
+                </div>
+
+                {isManageable && (
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Quick Triage Actions
+                    </h3>
+                    <div className="flex flex-wrap gap-2">
+                      {inspectedIncident.status === 'OPEN' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={isPending}
+                          onClick={() => handleStatusChange(inspectedIncident.id, 'ACKNOWLEDGED')}
+                          className="h-9 gap-1.5 border-blue-500/40 text-blue-700 hover:bg-blue-500/10 dark:text-blue-300"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Acknowledge
+                        </Button>
+                      )}
+                      {inspectedIncident.status === 'ACKNOWLEDGED' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={isPending}
+                          onClick={() => handleStatusChange(inspectedIncident.id, 'OPEN')}
+                          className="h-9 gap-1.5"
+                        >
+                          <Circle className="h-3.5 w-3.5" />
+                          Unacknowledge
+                        </Button>
+                      )}
+                      {inspectedIncident.status !== 'RESOLVED' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={isPending}
+                          onClick={() =>
+                            setResolvingIncident({
+                              id: inspectedIncident.id,
+                              title: inspectedIncident.title,
+                              service: inspectedIncident.service,
+                            })
+                          }
+                          className="h-9 gap-1.5 border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Resolve
+                        </Button>
+                      )}
+                      {inspectedIncident.status !== 'SNOOZED' &&
+                        inspectedIncident.status !== 'RESOLVED' && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={isPending}
+                            onClick={() => handleStatusChange(inspectedIncident.id, 'SNOOZED')}
+                            className="h-9 gap-1.5"
+                          >
+                            <PauseCircle className="h-3.5 w-3.5" />
+                            Snooze
+                          </Button>
+                        )}
+                      {inspectedIncident.status === 'SNOOZED' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={isPending}
+                          onClick={() => handleStatusChange(inspectedIncident.id, 'OPEN')}
+                          className="h-9 gap-1.5"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Unsnooze
+                        </Button>
+                      )}
+                      {inspectedIncident.status !== 'SUPPRESSED' &&
+                        inspectedIncident.status !== 'RESOLVED' && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={isPending}
+                            onClick={() => handleStatusChange(inspectedIncident.id, 'SUPPRESSED')}
+                            className="h-9 gap-1.5 text-rose-600 dark:text-rose-400"
+                          >
+                            <ShieldOff className="h-3.5 w-3.5" />
+                            Suppress
+                          </Button>
+                        )}
+                      {inspectedIncident.status === 'SUPPRESSED' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={isPending}
+                          onClick={() => handleStatusChange(inspectedIncident.id, 'OPEN')}
+                          className="h-9 gap-1.5 text-emerald-600 dark:text-emerald-400"
+                        >
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                          Unsuppress
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end border-t border-border bg-muted/30 px-6 py-4">
+                <Button asChild size="sm" className="gap-1.5">
+                  <Link href={`/incidents/${inspectedIncident.id}`}>
+                    Open full war room
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </Button>
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
 
       {/* Centralized Resolve Incident Modal */}
       <ResolveIncidentModal

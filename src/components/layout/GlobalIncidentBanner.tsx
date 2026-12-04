@@ -127,7 +127,7 @@ export default function GlobalIncidentBanner() {
 
             <span
               className={cn(
-                'px-1.5 py-0.5 rounded text-[11px] font-black uppercase tracking-wider leading-none shadow-2xs border',
+                'px-1.5 py-0.5 rounded text-2xs font-black uppercase tracking-wider leading-none shadow-2xs border',
                 isCritical
                   ? 'bg-black/20 dark:bg-rose-500/20 text-white dark:text-rose-200 border-white/25 dark:border-rose-400/30'
                   : 'bg-black/20 dark:bg-amber-500/20 text-white dark:text-amber-200 border-white/25 dark:border-amber-400/30'
@@ -160,17 +160,17 @@ export default function GlobalIncidentBanner() {
           {/* Elapsed Time & Status Badge */}
           <div className="hidden lg:flex items-center gap-2 shrink-0 text-xs text-white/80">
             <span className="text-white/40">&bull;</span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-white/90">
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-white/90">
               <Clock size={12} className="opacity-80" />
               <span>Active for {elapsed}</span>
             </span>
 
             {isAcked ? (
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-950/80 text-emerald-300 border border-emerald-700/60">
+              <span className="px-1.5 py-0.5 rounded text-2xs font-bold uppercase tracking-wider bg-emerald-950/80 text-emerald-300 border border-emerald-700/60">
                 Acknowledged
               </span>
             ) : (
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-black/25 dark:bg-rose-900/60 text-white dark:text-rose-200 border border-white/20 dark:border-rose-700/60">
+              <span className="px-1.5 py-0.5 rounded text-2xs font-bold uppercase tracking-wider bg-black/25 dark:bg-rose-900/60 text-white dark:text-rose-200 border border-white/20 dark:border-rose-700/60">
                 Triggered
               </span>
             )}
@@ -190,7 +190,7 @@ export default function GlobalIncidentBanner() {
               >
                 <ChevronLeft size={13} className="shrink-0 stroke-[2.5]" />
               </button>
-              <span className="text-[11px] font-bold text-white px-1 select-none shrink-0 tabular-nums">
+              <span className="text-xs font-bold text-white px-1 select-none shrink-0 tabular-nums">
                 {currentIndex + 1} of {totalCount}
               </span>
               <button

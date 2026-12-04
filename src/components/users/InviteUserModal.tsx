@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -13,6 +12,7 @@ import { Button } from '@/components/ui/shadcn/button';
 import { UserPlus } from 'lucide-react';
 import UserCreateForm from '@/components/UserCreateForm';
 import { cn } from '@/lib/utils';
+import { heroPrimaryActionClass, useCreateParamState } from '@/components/patterns/CreateSheet';
 
 type FormState = {
   error?: string | null;
@@ -31,6 +31,7 @@ type InviteUserModalProps = {
   size?: 'default' | 'sm' | 'lg' | 'icon';
   className?: string;
   label?: string;
+  defaultOpen?: boolean;
 };
 
 export default function InviteUserModal({
@@ -40,21 +41,19 @@ export default function InviteUserModal({
   size = 'sm',
   className,
   label = 'Invite User',
+  defaultOpen = false,
 }: InviteUserModalProps) {
-  const [open, setOpen] = useState(false);
+  const [open, handleOpenChange] = useCreateParamState(defaultOpen);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         {variant === 'hero' ? (
           <Button
             type="button"
             size="sm"
             disabled={disabled}
-            className={cn(
-              'h-9 gap-1.5 bg-white px-3.5 text-xs font-semibold text-zinc-950 shadow-2xs transition-colors hover:bg-zinc-100 shrink-0 select-none cursor-pointer',
-              className
-            )}
+            className={cn(heroPrimaryActionClass, className)}
           >
             <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{label}</span>

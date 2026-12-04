@@ -499,15 +499,13 @@ export default function PostmortemsListTable({
 
         {/* Pagination (the header summary already covers a single page) */}
         {pagination.totalPages > 1 && (
-          <div className="border-t border-border px-4 py-3">
-            <Pagination
-              currentPage={pagination.currentPage}
-              totalPages={pagination.totalPages}
-              totalItems={pagination.totalItems}
-              itemsPerPage={pagination.itemsPerPage}
-              itemLabel="postmortem"
-            />
-          </div>
+          <Pagination
+            currentPage={pagination.currentPage}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            itemsPerPage={pagination.itemsPerPage}
+            itemLabel="postmortem"
+          />
         )}
       </div>
 

@@ -9,6 +9,8 @@ export type TablePaginationFooterProps = {
   page: number;
   pageSize: number;
   totalCount: number;
+  /** Singular noun (e.g. "service", "incident"). Defaults to "entries". */
+  itemLabel?: string;
   /** More rows exist beyond `totalCount` (only part of the result is loaded): shows "N+". */
   totalIsLowerBound?: boolean;
   prevHref?: string;
@@ -18,10 +20,20 @@ export type TablePaginationFooterProps = {
   className?: string;
 };
 
+function pluralizeLabel(count: number, itemLabel?: string): string {
+  if (!itemLabel) return 'entries';
+  if (count === 1) return itemLabel;
+  if (itemLabel.endsWith('y') && !/[aeiou]y$/i.test(itemLabel)) {
+    return `${itemLabel.slice(0, -1)}ies`;
+  }
+  return itemLabel.endsWith('s') ? itemLabel : `${itemLabel}s`;
+}
+
 export default function TablePaginationFooter({
   page,
   pageSize,
   totalCount,
+  itemLabel,
   totalIsLowerBound = false,
   prevHref,
   nextHref,
@@ -39,22 +51,23 @@ export default function TablePaginationFooter({
   const resolvedPrevHref = prevHref ?? (pageHref && hasPrev ? pageHref(page - 1) : undefined);
   const resolvedNextHref = nextHref ?? (pageHref && hasNext ? pageHref(page + 1) : undefined);
   const isLinkMode = Boolean(prevHref || nextHref || pageHref);
+  const unitLabel = pluralizeLabel(totalCount, itemLabel);
 
   return (
     <div
       className={cn(
-        'flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-ink-100 bg-ink-50/50 px-4 py-3 text-xs text-muted-foreground',
+        'flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-border bg-muted/30 px-4 py-3 text-xs text-muted-foreground',
         className
       )}
     >
-      <div>
+      <div className="tabular-nums">
         Showing <span className="font-semibold text-foreground">{startItem}</span> to{' '}
         <span className="font-semibold text-foreground">{endItem}</span> of{' '}
         <span className="font-semibold text-foreground">
           {totalCount}
           {totalIsLowerBound ? '+' : ''}
         </span>{' '}
-        entries
+        {unitLabel}
       </div>
 
       <div className="flex items-center gap-1.5">
@@ -65,7 +78,7 @@ export default function TablePaginationFooter({
               variant="outline"
               size="sm"
               disabled={!hasPrev || !resolvedPrevHref}
-              className="h-8 gap-1 px-2.5"
+              className="h-11 sm:h-8 gap-1 px-2.5"
             >
               {hasPrev && resolvedPrevHref ? (
                 <Link href={resolvedPrevHref} aria-label="Previous page">
@@ -80,7 +93,7 @@ export default function TablePaginationFooter({
               )}
             </Button>
 
-            <span className="px-2 font-medium text-foreground">
+            <span className="px-2 font-medium text-foreground tabular-nums">
               Page {page} of {totalPages}
             </span>
 
@@ -89,7 +102,7 @@ export default function TablePaginationFooter({
               variant="outline"
               size="sm"
               disabled={!hasNext || !resolvedNextHref}
-              className="h-8 gap-1 px-2.5"
+              className="h-11 sm:h-8 gap-1 px-2.5"
             >
               {hasNext && resolvedNextHref ? (
                 <Link href={resolvedNextHref} aria-label="Next page">
@@ -111,14 +124,14 @@ export default function TablePaginationFooter({
               size="sm"
               disabled={!hasPrev}
               onClick={() => onPageChange && onPageChange(page - 1)}
-              className="h-8 gap-1 px-2.5"
+              className="h-11 sm:h-8 gap-1 px-2.5"
               aria-label="Previous page"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
               <span>Previous</span>
             </Button>
 
-            <span className="px-2 font-medium text-foreground">
+            <span className="px-2 font-medium text-foreground tabular-nums">
               Page {page} of {totalPages}
             </span>
 
@@ -127,7 +140,7 @@ export default function TablePaginationFooter({
               size="sm"
               disabled={!hasNext}
               onClick={() => onPageChange && onPageChange(page + 1)}
-              className="h-8 gap-1 px-2.5"
+              className="h-11 sm:h-8 gap-1 px-2.5"
               aria-label="Next page"
             >
               <span>Next</span>

@@ -392,15 +392,13 @@ export default function TeamDirectoryList({
           )}
         </div>
         {pagination && (
-          <div className="border-t border-border px-4">
-            <Pagination
-              currentPage={pagination.currentPage}
-              totalPages={pagination.totalPages}
-              totalItems={pagination.totalItems}
-              itemsPerPage={pagination.itemsPerPage}
-              itemLabel="team"
-            />
-          </div>
+          <Pagination
+            currentPage={pagination.currentPage}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            itemsPerPage={pagination.itemsPerPage}
+            itemLabel="team"
+          />
         )}
       </div>
     </div>

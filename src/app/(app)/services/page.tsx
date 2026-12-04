@@ -118,6 +118,7 @@ type ServicesPageProps = {
     sort?: string;
     error?: string;
     page?: string;
+    create?: string;
   }>;
 };
 
@@ -130,6 +131,7 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
   const teamFilter = typeof params?.team === 'string' ? params.team : '';
   const sortBy = typeof params?.sort === 'string' ? params.sort : 'name_asc';
   const errorCode = typeof params?.error === 'string' ? params.error : '';
+  const openCreate = params?.create === '1';
   const requestedPage = parsePageParam(params?.page);
 
   const [permissions, actor] = await Promise.all([
@@ -517,6 +519,14 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
                 Business services
               </Link>
             </Button>
+            {canCreateService && (
+              <CreateServiceForm
+                teams={teams}
+                policies={policies}
+                createAction={createService}
+                defaultOpen={openCreate}
+              />
+            )}
           </div>
         }
         icon={
@@ -574,19 +584,6 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
             <AlertTitle>Error</AlertTitle>
             <AlertDescription>
               You can only create services in a team you belong to.
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {/* Create Service */}
-        {canCreateService ? (
-          <CreateServiceForm teams={teams} policies={policies} createAction={createService} />
-        ) : (
-          <Alert className="bg-muted/50">
-            <AlertTriangle className="h-4 w-4" />
-            <AlertTitle>Access Restricted</AlertTitle>
-            <AlertDescription>
-              You do not have access to create services. Admin or Responder role required.
             </AlertDescription>
           </Alert>
         )}

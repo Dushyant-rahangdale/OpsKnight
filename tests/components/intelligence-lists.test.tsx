@@ -210,6 +210,52 @@ describe('ChangesTable', () => {
     expect(screen.queryByRole('list', { name: 'Linked incidents' })).toBeNull();
     expect(screen.getAllByText('No service').length).toBeGreaterThan(0);
   });
+
+  it('opens the Alert and Change Inspect slide-over drawers cleanly', () => {
+    const labels = [
+      { key: 'env', value: 'prod' },
+      { key: 'region', value: 'us-east' },
+      { key: 'team', value: 'core' },
+    ];
+    const { rerender } = render(
+      <AlertsTable
+        timeZone="UTC"
+        rows={[
+          alert({
+            labels,
+            moreLabels: 0,
+            decision: {
+              kind: 'suppressed',
+              applied: true,
+              sourceName: 'Maintenance Rule',
+              reason: 'Matched nightly window',
+            },
+          }),
+        ]}
+      />
+    );
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Inspect alert Disk usage above 90%' })[0]
+    );
+    expect(screen.getByText('Matched nightly window')).toBeInTheDocument();
+    expect(screen.getByText('team=core')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Open full alert/i })).toHaveAttribute(
+      'href',
+      '/alerts/alert-1'
+    );
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByText('Matched nightly window')).toBeNull();
+
+    rerender(<ChangesTable timeZone="UTC" rows={[change()]} />);
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Inspect change checkout v43 rollout' })[0]
+    );
+    expect(screen.getByText('Change Risk Signal')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Open full change/i })).toHaveAttribute(
+      'href',
+      '/changes/chg-1'
+    );
+  });
 });
 
 describe('ListFilterBar', () => {

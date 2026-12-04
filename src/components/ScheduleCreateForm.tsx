@@ -1,28 +1,22 @@
 'use client';
 
-import { useState, useRef, useActionState } from 'react';
+import { useActionState, useRef } from 'react';
 import { useFormStatus } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { notify } from '@/lib/toast';
 import TimeZoneSelect from './TimeZoneSelect';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/shadcn/card';
 import { Button } from '@/components/ui/shadcn/button';
-import { CreateTrigger } from '@/components/patterns';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { Alert, AlertDescription } from '@/components/ui/shadcn/alert';
-import { Plus, X, Loader2, ShieldAlert, AlertCircle } from 'lucide-react';
+import { AlertCircle, Calendar, Loader2, Plus } from 'lucide-react';
 import type { ScheduleActionState } from '@/lib/schedule-action-errors';
+import { HeroCreateSheet, useCreateParamState } from '@/components/patterns/CreateSheet';
 
 type ScheduleCreateFormProps = {
   action: (prevState: ScheduleActionState, formData: FormData) => Promise<ScheduleActionState>;
   canCreate: boolean;
+  defaultOpen?: boolean;
 };
 
 function SubmitButton() {
@@ -44,8 +38,12 @@ function SubmitButton() {
   );
 }
 
-export default function ScheduleCreateForm({ action, canCreate }: ScheduleCreateFormProps) {
-  const [isOpen, setIsOpen] = useState(false);
+export default function ScheduleCreateForm({
+  action,
+  canCreate,
+  defaultOpen = false,
+}: ScheduleCreateFormProps) {
+  const [open, onOpenChange] = useCreateParamState(defaultOpen);
   const formRef = useRef<HTMLFormElement | null>(null);
   const router = useRouter();
 
@@ -54,7 +52,7 @@ export default function ScheduleCreateForm({ action, canCreate }: ScheduleCreate
     if (res?.success) {
       notify.success('Schedule created successfully');
       formRef.current?.reset();
-      setIsOpen(false);
+      onOpenChange(false);
       router.refresh();
     } else if (res?.error) {
       notify.error(res.error);
@@ -68,75 +66,39 @@ export default function ScheduleCreateForm({ action, canCreate }: ScheduleCreate
   });
 
   if (!canCreate) {
-    return (
-      <Alert className="bg-muted/50">
-        <ShieldAlert className="h-4 w-4" />
-        <AlertDescription className="text-xs">
-          You do not have access to create schedules. Admin or Responder role is required.
-        </AlertDescription>
-      </Alert>
-    );
-  }
-
-  if (!isOpen) {
-    return (
-      <CreateTrigger
-        title="Create New Schedule"
-        description="Define rotation name, base timezone, and on-call coverage"
-        onClick={() => setIsOpen(true)}
-      />
-    );
+    return null;
   }
 
   return (
-    <Card className="border-primary/20 shadow-lg relative overflow-hidden">
-      <div className="absolute top-0 left-0 w-full h-1 bg-linear-to-r from-primary/40 to-primary" />
-      <CardHeader className="pb-4">
-        <div className="flex items-center justify-between">
-          <div className="space-y-1">
-            <CardTitle className="text-base">Create New Schedule</CardTitle>
-            <CardDescription className="text-xs">
-              Define rotation name and base timezone. Layers and participants can be added after
-              creation.
-            </CardDescription>
+    <HeroCreateSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      triggerLabel="New schedule"
+      title="Create New Schedule"
+      description="Define rotation name and base timezone. Layers and participants can be added after creation."
+      icon={<Calendar className="h-5 w-5" />}
+    >
+      <form ref={formRef} action={formAction} className="flex min-h-0 flex-1 flex-col">
+        <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+          <div className="space-y-1.5">
+            <Label htmlFor="name" className="text-xs font-medium text-foreground">
+              Schedule Name <span className="text-destructive">*</span>
+            </Label>
+            <Input
+              id="name"
+              name="name"
+              placeholder="e.g. Primary SRE Rotation"
+              required
+              maxLength={200}
+              className="text-sm"
+            />
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setIsOpen(false)}
-            className="h-8 w-8 p-0 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-900 border border-slate-200/80 shadow-2xs transition-all duration-150 active:scale-95 cursor-pointer dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-100 dark:border-zinc-700"
-            aria-label="Close schedule creation form"
-            title="Close"
-          >
-            <X className="h-4 w-4 stroke-[2.25]" />
-          </Button>
-        </div>
-      </CardHeader>
 
-      <form ref={formRef} action={formAction}>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="name" className="text-xs font-medium text-foreground">
-                Schedule Name <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="name"
-                name="name"
-                placeholder="e.g. Primary SRE Rotation"
-                required
-                maxLength={200}
-                className="text-xs"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="timeZone" className="text-xs font-medium text-foreground">
-                Base Time Zone <span className="text-destructive">*</span>
-              </Label>
-              <TimeZoneSelect name="timeZone" defaultValue="UTC" />
-            </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="timeZone" className="text-xs font-medium text-foreground">
+              Base Time Zone <span className="text-destructive">*</span>
+            </Label>
+            <TimeZoneSelect name="timeZone" defaultValue="UTC" />
           </div>
 
           {state?.error && (
@@ -145,21 +107,15 @@ export default function ScheduleCreateForm({ action, canCreate }: ScheduleCreate
               <AlertDescription>{state.error}</AlertDescription>
             </Alert>
           )}
+        </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsOpen(false)}
-              className="text-xs"
-            >
-              Cancel
-            </Button>
-            <SubmitButton />
-          </div>
-        </CardContent>
+        <div className="flex items-center justify-end gap-3 border-t border-border bg-muted/30 px-6 py-4">
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <SubmitButton />
+        </div>
       </form>
-    </Card>
+    </HeroCreateSheet>
   );
 }

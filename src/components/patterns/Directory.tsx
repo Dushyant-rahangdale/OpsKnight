@@ -249,7 +249,11 @@ export function DirectoryColumnsMenu({ items, hidden, onToggle }: DirectoryColum
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs font-medium">
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-11 sm:h-8 gap-1.5 px-2.5 text-xs font-medium"
+        >
           <Columns3 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
           Columns
           {hidden.size > 0 && (
@@ -331,7 +335,7 @@ export function DirectoryHeader({
       <div className="flex flex-wrap items-center gap-2">
         {guide}
         {selectAll && (
-          <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-xs font-medium text-muted-foreground hover:text-foreground motion-safe:transition-colors motion-safe:duration-150">
+          <label className="inline-flex h-11 sm:h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-xs font-medium text-muted-foreground hover:text-foreground motion-safe:transition-colors motion-safe:duration-150">
             <Checkbox
               checked={selectAll.indeterminate ? 'indeterminate' : selectAll.checked}
               onCheckedChange={state => selectAll.onCheckedChange(state === true)}
@@ -436,7 +440,7 @@ export function DirectoryGuide({
       ))}
       <Popover>
         <PopoverTrigger asChild>
-          <Button variant="ghost" size="sm" className="h-8 gap-1.5 px-2 text-xs">
+          <Button variant="ghost" size="sm" className="h-11 sm:h-8 gap-1.5 px-2 text-xs">
             <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />
             {title}
           </Button>

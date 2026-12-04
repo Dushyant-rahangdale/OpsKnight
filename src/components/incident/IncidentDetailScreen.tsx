@@ -684,7 +684,7 @@ export default async function IncidentDetailScreen({
       <CopyIdText id={id} />
       {incident.majorDeclaredAt && (
         <span
-          className="inline-flex items-center gap-1 rounded-sm bg-status-critical px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white"
+          className="inline-flex items-center gap-1 rounded-sm bg-status-critical px-1.5 py-0.5 text-2xs font-bold uppercase tracking-wide text-white"
           title={`Declared a major incident ${formatDateTime(incident.majorDeclaredAt, userTimeZone, { format: 'datetime' })}`}
         >
           Major incident

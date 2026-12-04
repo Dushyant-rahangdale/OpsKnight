@@ -33,6 +33,7 @@ vi.mock('@/hooks/useRealtime', () => ({
 
 vi.mock('@/app/(app)/incidents/actions', () => ({
   updateIncidentStatus: vi.fn().mockResolvedValue({ replayed: false }),
+  updateIncidentPriority: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('@/app/(app)/incidents/bulk-actions', () => ({
@@ -359,5 +360,30 @@ describe('IncidentsListTable', () => {
     );
     const badge = container.querySelector('[title^="Escalating"]');
     expect(badge?.getAttribute('title')).toBe('Escalating - Awaiting acknowledgement');
+  });
+
+  it('opens the Quick Inspect slide-over drawer via Inspect button and o key', () => {
+    const incident = makeIncident('inc-inspect', 'OPEN');
+    render(
+      <IncidentsListTable
+        incidents={[incident]}
+        users={[{ id: 'user-1', name: 'Alex Doe', email: 'alex@example.com' }]}
+        canManageIncidents
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect incident Incident inc-inspect' }));
+    expect(screen.getByText('Quick Triage Actions')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Open full war room/i })).toHaveAttribute(
+      'href',
+      '/incidents/inc-inspect'
+    );
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByText('Quick Triage Actions')).toBeNull();
+
+    fireEvent.keyDown(window, { key: 'j' });
+    fireEvent.keyDown(window, { key: 'o' });
+    expect(screen.getByText('Quick Triage Actions')).toBeInTheDocument();
   });
 });

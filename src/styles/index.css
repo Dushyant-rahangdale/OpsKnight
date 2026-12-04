@@ -171,4 +171,11 @@
       --ink-900: 15 23 42;
       --ink-950: 2 6 23;
    }
+
+   /* Keep the always-dark hero crisp on the dark theme backdrop rather than melting into it. */
+   .dark .ok-inverse-surface,
+   [data-theme='dark'] .ok-inverse-surface {
+      --ui-card: 240 6.5% 5.5%;
+      --ui-border: 240 4.5% 24%;
+   }
 }

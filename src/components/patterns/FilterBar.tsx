@@ -361,7 +361,7 @@ export function FilterChip({
         active || removable
           ? toneClasses && active
             ? toneClasses.active
-            : 'border-primary bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80'
+            : 'border-primary bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80 dark:border-zinc-400/70 dark:bg-zinc-100/15 dark:text-zinc-50 dark:hover:bg-zinc-100/20'
           : toneClasses
             ? cn('border-border bg-background text-muted-foreground', toneClasses.idle)
             : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground active:bg-ink-200',
