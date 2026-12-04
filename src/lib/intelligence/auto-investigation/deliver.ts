@@ -327,16 +327,41 @@ export async function deliverAutoInvestigation(input: DeliveryInput): Promise<De
   // POST_ONCE: later runs only update the in-app note.
   if (plan.updates === 'POST_ONCE' && input.revision > 1)
     return buildSuppressedReceipt('quiet', 'post_once');
-  if (
-    !(
-      await checkRateLimit(
-        `squire:auto-investigation:delivery:${incidentId}`,
-        plan.maxPostsPerHour,
-        3_600_000
-      )
-    ).allowed
-  )
-    return buildSuppressedReceipt('rate_limited', 'rate_limited');
+  const deliveryLimit = await checkRateLimit(
+    `squire:auto-investigation:delivery:${incidentId}`,
+    plan.maxPostsPerHour,
+    3_600_000
+  );
+  if (!deliveryLimit.allowed) {
+    const destinations = plan.targets.map((target): DestinationDeliveryState => {
+      const prior = previousMap.get(target);
+      if (prior && input.onlyTargets && !input.onlyTargets.has(target)) return prior;
+      return {
+        target,
+        idempotencyKey: destinationKey(incidentId, input.revision, target),
+        status: prior?.status === 'failed' ? 'failed' : 'queued',
+        reason: 'rate_limited',
+        ...(prior?.error ? { error: prior.error } : {}),
+        attempts: prior?.attempts ?? attempt,
+        updatedAt: nowIso,
+      };
+    });
+    const hasFailed = destinations.some(d => d.status === 'failed');
+    const pendingDispatch = destinations.some(d => d.status === 'queued');
+    const deferUntil = Math.max(deliveryLimit.resetAt, now.getTime() + 60_000);
+    return {
+      outcome: 'rate_limited',
+      destinations,
+      hasFailed,
+      pendingDispatch,
+      attempts: attempt,
+      nextRetryAt:
+        (hasFailed || pendingDispatch) && attempt < DELIVERY_RETRY_MAX_ATTEMPTS
+          ? new Date(deferUntil).toISOString()
+          : null,
+      revision: input.revision,
+    };
+  }
 
   const verdict = input.answer ? readVerdict(input.answer) : null;
   const heading = input.answer

@@ -2437,4 +2437,35 @@ describe('squire auto-investigation', () => {
     expect(receipt?.destinations?.[0]?.status, JSON.stringify(receipt)).toBe('queued');
     expect(receipt?.destinations?.[0]?.attempts, JSON.stringify(receipt)).toBe(2);
   });
+
+  it('honors forced reruns even after urgency was lowered (CHANGED classification)', async () => {
+    const { audit, service, high } = await setup({ ai: true });
+    await policy(audit, 'ON', [
+      rule('all-open', { services: { in: [service.id] } }, { depth: 'SUMMARY' }),
+    ]);
+
+    scriptSummary();
+    expect(await run(high.id)).toBe('ran');
+
+    // Lower urgency so classificationTrigger yields 'CHANGED'.
+    await db.incident.update({
+      where: { id: high.id },
+      data: { urgency: 'LOW' },
+    });
+
+    scriptSummary();
+    const rerunOutcome = await runAutoInvestigation(
+      { subjectKey: high.id, generation: 2, force: true },
+      budget,
+      undefined,
+      deps
+    );
+    expect(rerunOutcome).toBe('ran');
+    const latest = await db.autoInvestigationDecision.findFirstOrThrow({
+      where: { incidentId: high.id },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(latest.outcome).toBe('DONE');
+    expect(latest.urgency).toBe('LOW');
+  });
 });

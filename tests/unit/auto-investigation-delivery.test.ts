@@ -152,4 +152,81 @@ describe('auto-investigation delivery receipts and retries', () => {
     expect(publishMock).not.toHaveBeenCalled();
     expect(enqueueNotificationMock).not.toHaveBeenCalled();
   });
+
+  it('keeps rate-limited failed destinations retryable and defers until the rate-limit reset', async () => {
+    const plan = deliverySchema.parse({
+      targets: ['WAR_ROOM', 'WEBHOOK'],
+      webhookUrl: 'https://hooks.example.com/squire',
+      maxPostsPerHour: 1,
+    });
+
+    publishMock.mockResolvedValue('delivered');
+    enqueueNotificationMock.mockRejectedValueOnce(new Error('webhook down'));
+    const first = await deliverAutoInvestigation({
+      incidentId: 'inc-rl',
+      title: 'Rate limited retry',
+      depth: 'SUMMARY',
+      plan,
+      answer: '1. **Database lock** — confidence 80%',
+      pack: null,
+      revision: 1,
+      attempt: 1,
+      now: new Date('2026-12-04T00:01:00Z'),
+    });
+    expect(first.hasFailed).toBe(true);
+
+    rateLimitMock.mockResolvedValueOnce({
+      allowed: false,
+      remaining: 0,
+      resetAt: Date.parse('2026-12-04T01:00:00Z'),
+      count: 2,
+    });
+    const deferred = await deliverAutoInvestigation({
+      incidentId: 'inc-rl',
+      title: 'Rate limited retry',
+      depth: 'SUMMARY',
+      plan,
+      answer: '1. **Database lock** — confidence 80%',
+      pack: null,
+      revision: 1,
+      onlyTargets: new Set(['WEBHOOK']),
+      priorDestinations: first.destinations,
+      attempt: 2,
+      now: new Date('2026-12-04T00:02:00Z'),
+    });
+
+    expect(deferred.outcome).toBe('rate_limited');
+    expect(deferred.hasFailed).toBe(true);
+    expect(deferred.nextRetryAt).toBe('2026-12-04T01:00:00.000Z');
+    expect(deferred.destinations.find(d => d.target === 'WAR_ROOM')?.status).toBe('delivered');
+    expect(deferred.destinations.find(d => d.target === 'WEBHOOK')).toEqual(
+      expect.objectContaining({ status: 'failed', reason: 'rate_limited' })
+    );
+
+    rateLimitMock.mockResolvedValueOnce({
+      allowed: true,
+      remaining: 0,
+      resetAt: Date.parse('2026-12-04T02:00:00Z'),
+      count: 1,
+    });
+    enqueueNotificationMock.mockResolvedValueOnce({ id: 'notif-rl' });
+    const recovered = await deliverAutoInvestigation({
+      incidentId: 'inc-rl',
+      title: 'Rate limited retry',
+      depth: 'SUMMARY',
+      plan,
+      answer: '1. **Database lock** — confidence 80%',
+      pack: null,
+      revision: 1,
+      onlyTargets: new Set(['WEBHOOK']),
+      priorDestinations: deferred.destinations,
+      attempt: 3,
+      now: new Date('2026-12-04T01:00:01Z'),
+    });
+
+    expect(recovered.outcome).toBe('delivered');
+    expect(recovered.hasFailed).toBe(false);
+    expect(recovered.nextRetryAt).toBeNull();
+    expect(recovered.destinations.find(d => d.target === 'WEBHOOK')?.status).toBe('queued');
+  });
 });

@@ -683,7 +683,10 @@ export async function runAutoInvestigation(
     previous && (MATCH_TRIGGERS as readonly string[]).includes(previous.trigger)
       ? (previous.trigger as Trigger)
       : 'CREATED';
-  const trigger = computedTrigger ?? (item.force ? forcedTrigger : null);
+  const trigger =
+    item.force && (!computedTrigger || computedTrigger === 'CHANGED')
+      ? forcedTrigger
+      : computedTrigger;
   const intelligenceOff =
     (await resolveEffectivePolicy(incident.serviceId)).effectiveMode === 'OFF';
   if (trigger === null) {
