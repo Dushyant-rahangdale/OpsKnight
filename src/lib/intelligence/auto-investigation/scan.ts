@@ -123,7 +123,11 @@ export async function scanAutoInvestigations(budget: Budget): Promise<number> {
         ) last
         WHERE i."createdAt" >= ${recent}
           AND last."mode" = 'ON'
-          AND (last."outcome" LIKE 'DONE%' OR last."outcome" LIKE 'REUSED%')
+          AND (
+            last."outcome" LIKE 'DONE%'
+            OR last."outcome" LIKE 'REUSED%'
+            OR last."outcome" LIKE 'EVIDENCE_ONLY%'
+          )
           AND (
             (last."facts"->'delivery'->>'hasFailed') = 'true'
             OR (last."facts"->'delivery'->>'pendingDispatch') = 'true'

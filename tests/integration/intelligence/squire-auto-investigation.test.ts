@@ -2324,4 +2324,117 @@ describe('squire auto-investigation', () => {
     });
     expect(reQueued).toBeNull();
   });
+
+  it('queues and executes delivery retries for EVIDENCE_ONLY fallback decisions without repeating model work', async () => {
+    const { audit, service, team, high } = await setup({ ai: true });
+    await policy(audit, 'ON', [
+      rule(
+        'evidence-only-retry',
+        { services: { in: [service.id] } },
+        {
+          depth: 'SUMMARY',
+          delivery: {
+            targets: ['EMAIL'],
+            emails: ['oncall@example.com'],
+          },
+        }
+      ),
+    ]);
+
+    await db.squireProactiveNote.create({
+      data: {
+        incidentId: high.id,
+        kind: 'EVIDENCE',
+        generation: 1,
+        mode: 'BASIC',
+        content: {
+          v: 1,
+          generatedAt: past(2 * MIN).toISOString(),
+          window: {
+            start: past(20 * MIN).toISOString(),
+            end: past(2 * MIN).toISOString(),
+          },
+          baselineWindow: null,
+          resolution: {
+            service: service.name,
+            env: null,
+            entity: null,
+            source: null,
+          },
+          sections: [
+            {
+              recipeId: 'errors',
+              signal: 'errors',
+              label: 'Error rate',
+              connection: { id: 'conn-1', name: 'Prometheus', kind: 'PROMETHEUS' },
+              binding: 'MANUAL',
+              status: 'ok',
+              metric: { mean: 0.42, last: 0.55, max: 0.9, deltaPct: 120 },
+              summary: 'Errors spiked 120% over baseline',
+            },
+          ],
+          missing: [],
+          digest: 'digest-evidence-only',
+        },
+      },
+    });
+    const dec = await db.autoInvestigationDecision.create({
+      data: {
+        incidentId: high.id,
+        scopeKey: 'WORKSPACE',
+        ruleId: 'evidence-only-retry',
+        mode: 'ON',
+        trigger: 'CREATED',
+        depth: 'SUMMARY',
+        ranDepth: 'EVIDENCE',
+        urgency: 'HIGH',
+        serviceId: service.id,
+        teamId: team.id,
+        outcome: 'EVIDENCE_ONLY',
+        completedAt: past(2 * MIN),
+        facts: {
+          delivery: {
+            outcome: 'failed',
+            hasFailed: true,
+            pendingDispatch: false,
+            attempts: 1,
+            nextRetryAt: past(60_000).toISOString(),
+            revision: 1,
+            destinations: [
+              {
+                target: 'EMAIL',
+                idempotencyKey: `squire-auto-investigation:${high.id}:1:email`,
+                status: 'failed',
+                error: 'TransientError',
+                attempts: 1,
+                updatedAt: past(2 * MIN).toISOString(),
+              },
+            ],
+          },
+        },
+      },
+    });
+
+    await scanAutoInvestigations(budget);
+    const queued = await db.intelligenceWorkItem.findUnique({
+      where: { kind_subjectKey: { kind: WORK_KINDS.AUTO_INVESTIGATION, subjectKey: high.id } },
+    });
+    expect(queued).not.toBeNull();
+
+    expect(await run(high.id)).toBe('skipped');
+    expect(model.requests.length).toBe(0);
+    const updated = await db.autoInvestigationDecision.findUniqueOrThrow({ where: { id: dec.id } });
+    const receipt = (
+      updated.facts as {
+        delivery?: {
+          outcome?: string;
+          hasFailed?: boolean;
+          destinations?: Array<{ status: string; reason?: string; attempts: number }>;
+        };
+      }
+    ).delivery;
+    expect(receipt?.hasFailed, JSON.stringify(receipt)).toBe(false);
+    expect(receipt?.destinations?.[0]?.status, JSON.stringify(receipt)).toBe('queued');
+    expect(receipt?.destinations?.[0]?.attempts, JSON.stringify(receipt)).toBe(2);
+  });
 });
