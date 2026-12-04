@@ -28,7 +28,7 @@ export function RuleTrigger({ triggers }: { triggers: RuleTriggerView[] }) {
         <li
           key={trigger.id}
           className={cn(
-            'space-y-3 rounded-xl border border-border/80 bg-card/60 backdrop-blur-xs p-3.5 sm:p-4 shadow-2xs transition-colors',
+            'space-y-3 rounded-lg border border-border bg-card p-3.5 sm:p-4 shadow-xs transition-colors',
             !trigger.enabled && 'opacity-65'
           )}
         >

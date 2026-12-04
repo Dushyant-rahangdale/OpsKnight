@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/shadcn/dropdown-menu';
 import { cn } from '@/lib/utils';
+import TruncatedText from '@/components/patterns/TruncatedText';
 
 export type GroupedNavIcon = ComponentType<{
   className?: string;
@@ -143,7 +144,7 @@ export function GroupedRailGroup({
             containsActive ? 'text-foreground' : 'text-muted-foreground'
           )}
         >
-          <span className="truncate">{label}</span>
+          <TruncatedText text={label} side="right" />
           <span className="flex shrink-0 items-center gap-1.5">
             {count !== undefined && (
               <span className="text-2xs tabular-nums text-muted-foreground/80">{count}</span>
@@ -198,7 +199,7 @@ export function GroupedRailNextLink({
       >
         {active && <GroupedRailActiveMark />}
         <RailLinkPendingIcon Icon={Icon} active={active} />
-        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <TruncatedText text={label} side="right" className="flex-1" />
         {badge}
       </Link>
     </li>
@@ -233,7 +234,7 @@ export function GroupedRailAnchorLink({
       >
         {active && <GroupedRailActiveMark />}
         {icon}
-        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <TruncatedText text={label} side="right" className="flex-1" />
         {badge}
       </a>
     </li>
@@ -277,10 +278,8 @@ export function GroupedMobilePicker({
         >
           {icon}
           <span className="min-w-0 flex-1">
-            {eyebrow && (
-              <span className="block truncate text-xs text-muted-foreground">{eyebrow}</span>
-            )}
-            <span className="block truncate text-sm font-medium text-foreground">{label}</span>
+            {eyebrow && <TruncatedText text={eyebrow} className="text-xs text-muted-foreground" />}
+            <TruncatedText text={label} className="text-sm font-medium text-foreground" />
           </span>
           {badge}
           <ChevronsUpDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />

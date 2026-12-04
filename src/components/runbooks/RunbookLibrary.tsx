@@ -12,6 +12,7 @@ import {
   DirectoryPrimaryCell,
   DirectoryTable,
   RelativeTime,
+  TruncatedText,
   useDirectoryColumns,
   useDirectoryView,
   type DirectoryColumn,
@@ -308,11 +309,13 @@ function Bindings({ runbook }: { runbook: RunbookCardData }) {
   if (runbook.bindings === 0) return <span className="text-muted-foreground">None</span>;
   const label = plural(runbook.bindings, 'service binding');
   return (
-    <span className="flex min-w-0 items-center gap-1.5" title={services.join(', ') || undefined}>
+    <span className="flex min-w-0 items-center gap-1.5">
       <span className="sr-only">{label}: </span>
       {services[0] ? (
         <>
-          <span className="truncate">{services[0]}</span>
+          <TruncatedText text={services.length > 1 ? services.join(', ') : services[0]}>
+            {services[0]}
+          </TruncatedText>
           {runbook.bindings > 1 && (
             <span className="shrink-0 text-xs text-muted-foreground">+{runbook.bindings - 1}</span>
           )}
@@ -404,7 +407,7 @@ export default function RunbookLibrary({
       className: 'hidden lg:table-cell',
       cell: r =>
         r.ownerTeam ? (
-          <span>{r.ownerTeam.name}</span>
+          <TruncatedText text={r.ownerTeam.name} className="max-w-[180px]" />
         ) : (
           <span className="text-muted-foreground">No owner</span>
         ),
@@ -430,9 +433,9 @@ export default function RunbookLibrary({
     <div className="min-w-0 space-y-1">
       <Link
         href={`/runbooks/${r.id}`}
-        className="block truncate font-medium text-foreground hover:underline"
+        className="block min-w-0 font-medium text-foreground hover:underline"
       >
-        {r.name}
+        <TruncatedText text={r.name} />
       </Link>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <Lifecycle runbook={r} />

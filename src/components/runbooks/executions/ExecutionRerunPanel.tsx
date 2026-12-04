@@ -21,12 +21,12 @@ export function ExecutionRerunPanel({
   return (
     <section
       aria-label="Re-run execution"
-      className="overflow-hidden rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/50 backdrop-blur-xs shadow-2xs"
+      className="overflow-hidden rounded-lg border border-border bg-card shadow-xs"
     >
       {/* Compact Enterprise Header */}
-      <div className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3 sm:px-5">
+      <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary shadow-2xs">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-foreground">
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           </div>
           <div className="min-w-0">

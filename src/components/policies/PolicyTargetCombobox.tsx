@@ -14,6 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/shadcn/
 import { Check, ChevronsUpDown, Users, Calendar, Search } from 'lucide-react';
 import UserAvatar from '@/components/UserAvatar';
 import { cn } from '@/lib/utils';
+import TruncatedText from '@/components/patterns/TruncatedText';
 
 export type UserTargetOption = {
   id: string;
@@ -90,7 +91,7 @@ export default function PolicyTargetCombobox({
           >
             {targetType === 'USER' &&
               (selectedUser ? (
-                <div className="flex items-center gap-2 truncate">
+                <div className="flex min-w-0 items-center gap-2">
                   <UserAvatar
                     userId={selectedUser.id}
                     name={selectedUser.name}
@@ -99,10 +100,11 @@ export default function PolicyTargetCombobox({
                     className="shrink-0"
                     aria-hidden
                   />
-                  <span className="font-medium truncate">{selectedUser.name}</span>
-                  <span className="text-[10px] text-muted-foreground truncate">
-                    ({selectedUser.email})
-                  </span>
+                  <TruncatedText text={selectedUser.name} className="font-medium" />
+                  <TruncatedText
+                    text={`(${selectedUser.email})`}
+                    className="text-[10px] text-muted-foreground"
+                  />
                 </div>
               ) : (
                 <span className="text-muted-foreground flex items-center gap-1.5">
@@ -112,11 +114,11 @@ export default function PolicyTargetCombobox({
 
             {targetType === 'TEAM' &&
               (selectedTeam ? (
-                <div className="flex items-center gap-2 truncate">
+                <div className="flex min-w-0 items-center gap-2">
                   <div className="w-5 h-5 rounded-md bg-purple-50 flex items-center justify-center text-purple-600 shrink-0 border border-purple-100 dark:bg-purple-500/10 dark:text-purple-400 dark:border-purple-500/30">
                     <Users className="h-3 w-3" />
                   </div>
-                  <span className="font-medium truncate">{selectedTeam.name}</span>
+                  <TruncatedText text={selectedTeam.name} className="font-medium" />
                 </div>
               ) : (
                 <span className="text-muted-foreground flex items-center gap-1.5">
@@ -126,11 +128,11 @@ export default function PolicyTargetCombobox({
 
             {targetType === 'SCHEDULE' &&
               (selectedSchedule ? (
-                <div className="flex items-center gap-2 truncate">
+                <div className="flex min-w-0 items-center gap-2">
                   <div className="w-5 h-5 rounded-md bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0 border border-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/30">
                     <Calendar className="h-3 w-3" />
                   </div>
-                  <span className="font-medium truncate">{selectedSchedule.name}</span>
+                  <TruncatedText text={selectedSchedule.name} className="font-medium" />
                 </div>
               ) : (
                 <span className="text-muted-foreground flex items-center gap-1.5">
@@ -172,7 +174,7 @@ export default function PolicyTargetCombobox({
                       onSelect={() => handleSelect(user.id)}
                       className="text-xs flex items-center justify-between cursor-pointer py-2"
                     >
-                      <div className="flex items-center gap-2 truncate">
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
                         <UserAvatar
                           userId={user.id}
                           name={user.name}
@@ -181,11 +183,13 @@ export default function PolicyTargetCombobox({
                           className="shrink-0"
                           aria-hidden
                         />
-                        <div className="flex flex-col truncate">
-                          <span className="font-medium truncate">{user.name}</span>
-                          <span className="text-[10px] text-muted-foreground truncate">
-                            {user.email}
-                          </span>
+                        <div className="flex min-w-0 flex-1 flex-col">
+                          <TruncatedText text={user.name} side="right" className="font-medium" />
+                          <TruncatedText
+                            text={user.email}
+                            side="right"
+                            className="text-[10px] text-muted-foreground"
+                          />
                         </div>
                       </div>
                       <Check
@@ -208,11 +212,11 @@ export default function PolicyTargetCombobox({
                       onSelect={() => handleSelect(team.id)}
                       className="text-xs flex items-center justify-between cursor-pointer py-2"
                     >
-                      <div className="flex items-center gap-2 truncate">
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
                         <div className="w-5 h-5 rounded-md bg-purple-50 flex items-center justify-center text-purple-600 shrink-0 border border-purple-100 dark:bg-purple-500/10 dark:text-purple-400 dark:border-purple-500/30">
                           <Users className="h-3 w-3" />
                         </div>
-                        <span className="font-medium truncate">{team.name}</span>
+                        <TruncatedText text={team.name} side="right" className="font-medium" />
                       </div>
                       <Check
                         className={cn(
@@ -234,11 +238,11 @@ export default function PolicyTargetCombobox({
                       onSelect={() => handleSelect(schedule.id)}
                       className="text-xs flex items-center justify-between cursor-pointer py-2"
                     >
-                      <div className="flex items-center gap-2 truncate">
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
                         <div className="w-5 h-5 rounded-md bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0 border border-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/30">
                           <Calendar className="h-3 w-3" />
                         </div>
-                        <span className="font-medium truncate">{schedule.name}</span>
+                        <TruncatedText text={schedule.name} side="right" className="font-medium" />
                       </div>
                       <Check
                         className={cn(

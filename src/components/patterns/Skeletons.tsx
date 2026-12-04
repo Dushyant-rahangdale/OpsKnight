@@ -43,10 +43,7 @@ function TableRows({
       {showHeader && (
         <div className="flex items-center gap-4 border-b border-border bg-muted/40 px-4 py-3">
           {cols.map((_, c) => (
-            <Skeleton
-              key={c}
-              className={cn('h-3', c === 0 ? 'flex-2' : 'flex-1', 'max-w-32')}
-            />
+            <Skeleton key={c} className={cn('h-3', c === 0 ? 'flex-2' : 'flex-1', 'max-w-32')} />
           ))}
         </div>
       )}
@@ -139,7 +136,7 @@ export function CardGridSkeleton({
 // Pieces carry no loading region; presets add exactly one (sr-only label + aria-busy).
 // ---------------------------------------------------------------------------
 
-const PAGE_SHELL = 'mx-auto w-full max-w-[1600px] px-4 py-6 md:px-6 md:py-8';
+const PAGE_SHELL = 'w-full';
 
 function PageRegion({
   label,
@@ -183,16 +180,18 @@ export function FilterBarSkeleton({
   return (
     <div
       aria-hidden="true"
-      className="space-y-2.5 rounded-lg border border-border bg-card p-2.5 shadow-xs"
+      className="overflow-hidden rounded-lg border border-border bg-card shadow-2xs"
     >
-      <div className="flex gap-1.5">
-        {Array.from({ length: chips }).map((_, i) => (
-          <Skeleton key={i} className={cn('h-7 rounded-full', i === 0 ? 'w-14' : 'w-28')} />
-        ))}
-      </div>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      {chips > 0 && (
+        <div className="flex flex-wrap gap-1.5 border-b border-border/60 bg-muted/20 px-3 py-2.5">
+          {Array.from({ length: chips }).map((_, i) => (
+            <Skeleton key={i} className={cn('h-7.5 rounded-full', i === 0 ? 'w-16' : 'w-28')} />
+          ))}
+        </div>
+      )}
+      <div className="flex flex-col gap-2 p-2.5 sm:flex-row sm:items-center sm:px-3">
         <Skeleton className="h-9 w-full md:max-w-md" />
-        {Array.from({ length: controls - 1 }).map((_, i) => (
+        {Array.from({ length: Math.max(0, controls - 1) }).map((_, i) => (
           <Skeleton key={i} className="hidden h-9 w-36 sm:block" />
         ))}
       </div>

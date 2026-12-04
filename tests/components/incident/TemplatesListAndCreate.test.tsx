@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import TemplatesListClient, {
   type IncidentTemplateItem,
 } from '@/components/incident/TemplatesListClient';
@@ -63,6 +63,7 @@ const sampleTemplates: IncidentTemplateItem[] = [
 describe('TemplatesListClient', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
   });
 
   it('renders templates, metadata, and search toolbar', () => {
@@ -74,12 +75,13 @@ describe('TemplatesListClient', () => {
       />
     );
 
-    expect(screen.getByText('Database Outage SOP')).toBeInTheDocument();
-    expect(screen.getByText('Cache Eviction Slowdown')).toBeInTheDocument();
-    expect(screen.getByText('Postgres DB')).toBeInTheDocument();
-    expect(screen.getByText('Redis Cache')).toBeInTheDocument();
-    expect(screen.getByText('Alice Smith')).toBeInTheDocument();
-    expect(screen.getByText('Bob Jones')).toBeInTheDocument();
+    const table = within(screen.getByRole('table', { name: 'Incident templates' }));
+    expect(table.getByText('Database Outage SOP')).toBeInTheDocument();
+    expect(table.getByText('Cache Eviction Slowdown')).toBeInTheDocument();
+    expect(table.getByText('Postgres DB')).toBeInTheDocument();
+    expect(table.getByText('Redis Cache')).toBeInTheDocument();
+    expect(table.getByText('Alice Smith')).toBeInTheDocument();
+    expect(table.getByText('Bob Jones')).toBeInTheDocument();
   });
 
   it('offers template options only on templates the user may delete', () => {
@@ -90,8 +92,11 @@ describe('TemplatesListClient', () => {
         canManageTemplates={true}
       />
     );
-    expect(screen.getByLabelText('More options for template Database Outage SOP')).toBeInTheDocument();
-    expect(screen.queryByLabelText('More options for template Cache Eviction Slowdown')).toBeNull();
+    const table = within(screen.getByRole('table', { name: 'Incident templates' }));
+    expect(
+      table.getByLabelText('More options for template Database Outage SOP')
+    ).toBeInTheDocument();
+    expect(table.queryByLabelText('More options for template Cache Eviction Slowdown')).toBeNull();
 
     rerender(
       <TemplatesListClient
@@ -101,8 +106,9 @@ describe('TemplatesListClient', () => {
         isAdmin
       />
     );
+    const adminTable = within(screen.getByRole('table', { name: 'Incident templates' }));
     expect(
-      screen.getByLabelText('More options for template Cache Eviction Slowdown')
+      adminTable.getByLabelText('More options for template Cache Eviction Slowdown')
     ).toBeInTheDocument();
   });
 
@@ -118,8 +124,9 @@ describe('TemplatesListClient', () => {
     const searchInput = screen.getByPlaceholderText(/Search templates/i);
     fireEvent.change(searchInput, { target: { value: 'Postgres' } });
 
-    expect(screen.getByText('Database Outage SOP')).toBeInTheDocument();
-    expect(screen.queryByText('Cache Eviction Slowdown')).not.toBeInTheDocument();
+    const table = within(screen.getByRole('table', { name: 'Incident templates' }));
+    expect(table.getByText('Database Outage SOP')).toBeInTheDocument();
+    expect(table.queryByText('Cache Eviction Slowdown')).not.toBeInTheDocument();
   });
 
   it('filters templates by urgency filter pills', () => {
@@ -134,8 +141,9 @@ describe('TemplatesListClient', () => {
     const highUrgencyBtn = screen.getByRole('button', { name: /High Urgency/i });
     fireEvent.click(highUrgencyBtn);
 
-    expect(screen.getByText('Database Outage SOP')).toBeInTheDocument();
-    expect(screen.queryByText('Cache Eviction Slowdown')).not.toBeInTheDocument();
+    const table = within(screen.getByRole('table', { name: 'Incident templates' }));
+    expect(table.getByText('Database Outage SOP')).toBeInTheDocument();
+    expect(table.queryByText('Cache Eviction Slowdown')).not.toBeInTheDocument();
   });
 
   it('filters templates by public vs private visibility', () => {
@@ -150,8 +158,48 @@ describe('TemplatesListClient', () => {
     const privateBtn = screen.getByRole('button', { name: /^Private/i });
     fireEvent.click(privateBtn);
 
-    expect(screen.queryByText('Database Outage SOP')).not.toBeInTheDocument();
+    const table = within(screen.getByRole('table', { name: 'Incident templates' }));
+    expect(table.queryByText('Database Outage SOP')).not.toBeInTheDocument();
+    expect(table.getByText('Cache Eviction Slowdown')).toBeInTheDocument();
+  });
+
+  it('opens the template details sheet when a template is inspected', () => {
+    render(
+      <TemplatesListClient
+        templates={sampleTemplates}
+        currentUserId="user-1"
+        canManageTemplates={true}
+      />
+    );
+
+    const table = within(screen.getByRole('table', { name: 'Incident templates' }));
+    fireEvent.click(table.getByRole('button', { name: 'Database Outage SOP' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText('[P1] Primary DB Connection Pool Exhausted')
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('Check connection counts and kill idle sessions.')
+    ).toBeInTheDocument();
+  });
+
+  it('switches between table and card views cleanly', () => {
+    render(
+      <TemplatesListClient
+        templates={sampleTemplates}
+        currentUserId="user-1"
+        canManageTemplates={true}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Card view/i }));
+    expect(screen.queryByRole('table', { name: 'Incident templates' })).toBeNull();
+    expect(screen.getByText('Database Outage SOP')).toBeInTheDocument();
     expect(screen.getByText('Cache Eviction Slowdown')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Table view/i }));
+    expect(screen.getByRole('table', { name: 'Incident templates' })).toBeInTheDocument();
   });
 
   it('triggers CreateIncidentModal when Use Template is clicked', () => {
@@ -163,7 +211,8 @@ describe('TemplatesListClient', () => {
       />
     );
 
-    const useTemplateButtons = screen.getAllByRole('button', { name: /Use Template/i });
+    const table = within(screen.getByRole('table', { name: 'Incident templates' }));
+    const useTemplateButtons = table.getAllByRole('button', { name: /Use Template/i });
     fireEvent.click(useTemplateButtons[0]);
 
     // First item is tpl-2 because default sort is newest first (tpl-2 is Sep 02, tpl-1 is Sep 01)

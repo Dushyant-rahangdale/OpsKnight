@@ -16,6 +16,7 @@ import {
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { Switch } from '@/components/ui/shadcn/switch';
+import Select from '@/components/ui/Select';
 import { notify } from '@/lib/toast';
 import { useConfirm } from './useConfirm';
 
@@ -73,9 +74,6 @@ function describe(
         : `Day ${schedule.dayOfMonth} of each month at ${time}`;
   return `${when} (${schedule.timeZone})`;
 }
-
-const select =
-  'h-9 w-full rounded-md border bg-background px-3 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring';
 
 export default function ScheduleDialog({
   open,
@@ -283,71 +281,74 @@ export default function ScheduleDialog({
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div className="space-y-1.5">
                     <Label htmlFor="schedule-cadence">Repeat</Label>
-                    <select
+                    <Select
                       id="schedule-cadence"
-                      className={select}
+                      size="sm"
+                      fullWidth
+                      className="h-9"
                       value={form.cadence}
                       onChange={event =>
                         setForm({ ...form, cadence: event.target.value as Form['cadence'] })
                       }
-                    >
-                      <option value="DAILY">Daily</option>
-                      <option value="WEEKLY">Weekly</option>
-                      <option value="MONTHLY">Monthly</option>
-                    </select>
+                      options={[
+                        { value: 'DAILY', label: 'Daily' },
+                        { value: 'WEEKLY', label: 'Weekly' },
+                        { value: 'MONTHLY', label: 'Monthly' },
+                      ]}
+                    />
                   </div>
                   {form.cadence === 'WEEKLY' && (
                     <div className="space-y-1.5">
                       <Label htmlFor="schedule-weekday">On</Label>
-                      <select
+                      <Select
                         id="schedule-weekday"
-                        className={select}
-                        value={form.weekday}
+                        size="sm"
+                        fullWidth
+                        className="h-9"
+                        value={String(form.weekday)}
                         onChange={event =>
                           setForm({ ...form, weekday: Number(event.target.value) })
                         }
-                      >
-                        {WEEKDAYS.map((day, index) => (
-                          <option key={day} value={index + 1}>
-                            {day}
-                          </option>
-                        ))}
-                      </select>
+                        options={WEEKDAYS.map((day, index) => ({
+                          value: String(index + 1),
+                          label: day,
+                        }))}
+                      />
                     </div>
                   )}
                   {form.cadence === 'MONTHLY' && (
                     <div className="space-y-1.5">
                       <Label htmlFor="schedule-day">Day</Label>
-                      <select
+                      <Select
                         id="schedule-day"
-                        className={select}
-                        value={form.dayOfMonth}
+                        size="sm"
+                        fullWidth
+                        className="h-9"
+                        value={String(form.dayOfMonth)}
                         onChange={event =>
                           setForm({ ...form, dayOfMonth: Number(event.target.value) })
                         }
-                      >
-                        {Array.from({ length: 28 }, (_, index) => (
-                          <option key={index} value={index + 1}>
-                            {index + 1}
-                          </option>
-                        ))}
-                      </select>
+                        options={Array.from({ length: 28 }, (_, index) => ({
+                          value: String(index + 1),
+                          label: String(index + 1),
+                        }))}
+                      />
                     </div>
                   )}
                   <div className="space-y-1.5">
                     <Label htmlFor="schedule-hour">At</Label>
-                    <select
+                    <Select
                       id="schedule-hour"
-                      className={select}
-                      value={form.hour}
+                      size="sm"
+                      fullWidth
+                      className="h-9"
+                      value={String(form.hour)}
                       onChange={event => setForm({ ...form, hour: Number(event.target.value) })}
-                    >
-                      {Array.from({ length: 24 }, (_, hour) => (
-                        <option key={hour} value={hour}>
-                          {String(hour).padStart(2, '0')}:00
-                        </option>
-                      ))}
-                    </select>
+                      options={Array.from({ length: 24 }, (_, hour) => ({
+                        value: String(hour),
+                        label: `${String(hour).padStart(2, '0')}:00`,
+                      }))}
+                    />
                   </div>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -361,18 +362,15 @@ export default function ScheduleDialog({
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="schedule-period">Period covered</Label>
-                    <select
+                    <Select
                       id="schedule-period"
-                      className={select}
+                      size="sm"
+                      fullWidth
+                      className="h-9"
                       value={form.filters}
                       onChange={event => setForm({ ...form, filters: event.target.value })}
-                    >
-                      {PERIODS.map(period => (
-                        <option key={period.value} value={period.value}>
-                          {period.label}
-                        </option>
-                      ))}
-                    </select>
+                      options={PERIODS}
+                    />
                   </div>
                 </div>
 
@@ -441,20 +439,24 @@ export default function ScheduleDialog({
 
                 <div className="space-y-1.5">
                   <Label htmlFor="schedule-chat">Post to a channel</Label>
-                  <select
+                  <Select
                     id="schedule-chat"
-                    className={select}
+                    size="sm"
+                    fullWidth
+                    className="h-9"
                     value={form.chatChannel}
                     onChange={event =>
                       setForm({ ...form, chatChannel: event.target.value as Form['chatChannel'] })
                     }
-                  >
-                    <option value="">No channel</option>
-                    <option value="SLACK">Slack (incoming webhook)</option>
-                    <option value="MICROSOFT_TEAMS">
-                      Microsoft Teams (incoming webhook or Workflows)
-                    </option>
-                  </select>
+                    options={[
+                      { value: '', label: 'No channel' },
+                      { value: 'SLACK', label: 'Slack (incoming webhook)' },
+                      {
+                        value: 'MICROSOFT_TEAMS',
+                        label: 'Microsoft Teams (incoming webhook or Workflows)',
+                      },
+                    ]}
+                  />
                   {form.chatChannel && (
                     <Input
                       aria-label="Webhook URL"

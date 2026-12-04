@@ -798,7 +798,7 @@ export default async function ScheduleDetailPage({
   );
 
   return (
-    <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
+    <div className="w-full space-y-6">
       <DetailHeroBanner
         breadcrumb={{
           label: 'Schedules',
@@ -832,7 +832,7 @@ export default async function ScheduleDetailPage({
             label: 'Status',
             value: viewModel.coverageGap ? 'Gap' : 'Covered',
             icon: <CheckCircle2 className="h-3.5 w-3.5" />,
-            valueClassName: viewModel.coverageGap ? 'text-amber-100' : 'text-emerald-100',
+            valueClassName: viewModel.coverageGap ? 'text-amber-300' : 'text-emerald-300',
           },
         ]}
       />
@@ -858,6 +858,6 @@ export default async function ScheduleDetailPage({
           ) : undefined
         }
       />
-    </main>
+    </div>
   );
 }

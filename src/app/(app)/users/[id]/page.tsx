@@ -179,7 +179,7 @@ export default async function UserDetailPage({ params, searchParams }: UserDetai
   };
 
   return (
-    <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
+    <div className="w-full space-y-6">
       <DetailHeroBanner
         breadcrumb={{
           label: 'Users',
@@ -337,6 +337,6 @@ export default async function UserDetailPage({ params, searchParams }: UserDetai
           activityAction={loadMcpConnectionActivity}
         />
       )}
-    </main>
+    </div>
   );
 }

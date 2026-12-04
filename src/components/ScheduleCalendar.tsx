@@ -219,7 +219,101 @@ export default function ScheduleCalendar({
 
       {/* Calendar Grid Container */}
       <div className="p-4 sm:p-6">
-        <div className="overflow-x-auto pb-1">
+        {/* Mobile Agenda View */}
+        <div className="space-y-2 sm:hidden" aria-label="On-call shifts agenda">
+          {calendarCells.filter(cell => cell.inMonth && cell.shifts.length > 0).length === 0 ? (
+            <div className="rounded-lg border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-xs text-muted-foreground">
+              No scheduled shifts for {monthLabel}.
+            </div>
+          ) : (
+            calendarCells
+              .filter(cell => cell.inMonth && cell.shifts.length > 0)
+              .map(cell => {
+                const dateKey = formatDateKeyInTimeZone(cell.date, timeZone);
+                const isToday = dateKey === todayKey;
+                const dayTitle = new Intl.DateTimeFormat('en-US', {
+                  weekday: 'short',
+                  month: 'short',
+                  day: 'numeric',
+                  timeZone,
+                }).format(cell.date);
+
+                return (
+                  <div
+                    key={dateKey}
+                    className={cn(
+                      'rounded-lg border bg-card p-3 space-y-2',
+                      isToday ? 'border-primary/60 ring-1 ring-primary/30' : 'border-border'
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={cn(
+                          'text-xs font-semibold',
+                          isToday ? 'text-primary' : 'text-foreground'
+                        )}
+                      >
+                        {dayTitle}
+                      </span>
+                      {isToday && (
+                        <Badge
+                          variant="outline"
+                          size="xs"
+                          className="border-primary/40 text-primary"
+                        >
+                          Today
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="space-y-1.5">
+                      {cell.shifts.map(shift => {
+                        const coverageLabel = shift.segments
+                          .map(segment => {
+                            const startTime = formatDateTime(new Date(segment.start), timeZone, {
+                              format: 'time',
+                            });
+                            const endTime = formatDateTime(new Date(segment.end), timeZone, {
+                              format: 'time',
+                            });
+                            return `${startTime} – ${endTime}`;
+                          })
+                          .join(', ');
+
+                        return (
+                          <div
+                            key={shift.groupKey}
+                            className="flex items-start gap-2.5 rounded-md border border-border/70 bg-muted/30 px-2.5 py-2 text-xs"
+                          >
+                            {shift.user && shift.userId && (
+                              <UserAvatar
+                                userId={shift.userId}
+                                name={shift.user.name}
+                                avatarUrl={shift.user.avatarUrl}
+                                gender={shift.user.gender}
+                                size="xs"
+                                className="mt-0.5 shrink-0"
+                                aria-hidden
+                              />
+                            )}
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="truncate font-medium text-foreground">
+                                {shift.user ? shift.user.name : shift.label}
+                              </div>
+                              <div className="font-mono text-2xs leading-snug text-muted-foreground tabular-nums wrap-break-word">
+                                {coverageLabel}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })
+          )}
+        </div>
+
+        <div className="hidden sm:block overflow-x-auto pb-1">
           <div className="space-y-2 min-w-[700px]">
             <div className="grid grid-cols-7 gap-1 mb-1">
               {weekdayLabels.map(day => (
@@ -245,7 +339,7 @@ export default function ScheduleCalendar({
                   <div
                     key={dateKey}
                     className={cn(
-                      'min-h-24 p-2 rounded-lg border transition-all',
+                      'min-h-24 p-2 rounded-lg border transition-colors',
                       cell.inMonth
                         ? 'bg-card border-border hover:border-primary/30'
                         : 'bg-muted/30 border-transparent opacity-60',
@@ -263,10 +357,7 @@ export default function ScheduleCalendar({
                         {getDayNumber(dateKey)}
                       </span>
                       {isToday && (
-                        <div
-                          className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse"
-                          aria-label="Today"
-                        />
+                        <div className="h-1.5 w-1.5 rounded-full bg-primary" aria-label="Today" />
                       )}
                     </div>
 
@@ -300,7 +391,7 @@ export default function ScheduleCalendar({
                                       avatarUrl={shift.user.avatarUrl}
                                       gender={shift.user.gender}
                                       size="xs"
-                                      className="h-4 w-4 ring-1 ring-white/50"
+                                      className="h-4 w-4 ring-1 ring-border"
                                       aria-hidden
                                     />
                                   )}
@@ -317,7 +408,7 @@ export default function ScheduleCalendar({
                                 <Badge
                                   variant="outline"
                                   size="xs"
-                                  className="mt-1 h-3.5 text-[9px] px-1 border-primary/30"
+                                  className="mt-1 px-1.5 text-2xs border-primary/30"
                                 >
                                   {shift.segments.length} windows
                                 </Badge>
@@ -325,7 +416,7 @@ export default function ScheduleCalendar({
                                 <Badge
                                   variant="outline"
                                   size="xs"
-                                  className="mt-1 h-3.5 text-[9px] px-1 border-primary/30"
+                                  className="mt-1 px-1.5 text-2xs border-primary/30"
                                 >
                                   overnight
                                 </Badge>
@@ -342,7 +433,7 @@ export default function ScheduleCalendar({
                               event.stopPropagation();
                               toggleExpand(dateKey);
                             }}
-                            className="w-full h-5 text-[11px] font-medium text-primary hover:text-primary hover:bg-primary/10 gap-0.5 p-0"
+                            className="w-full h-6 text-xs font-medium text-primary hover:text-primary hover:bg-primary/10 gap-0.5 p-0"
                             aria-label={`Show ${remaining} more on-call entries for ${dateKey}`}
                           >
                             <ChevronDown className="h-3 w-3" />+{remaining} more
@@ -356,7 +447,7 @@ export default function ScheduleCalendar({
                               event.stopPropagation();
                               toggleExpand(dateKey);
                             }}
-                            className="w-full h-5 text-[11px] font-medium text-primary hover:text-primary hover:bg-primary/10 gap-0.5 p-0"
+                            className="w-full h-6 text-xs font-medium text-primary hover:text-primary hover:bg-primary/10 gap-0.5 p-0"
                             aria-label={`Show fewer on-call entries for ${dateKey}`}
                           >
                             <ChevronUp className="h-3 w-3" />

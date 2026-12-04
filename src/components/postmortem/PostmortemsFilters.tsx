@@ -10,21 +10,31 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/shadcn/select';
-import SearchFilterBar from '@/components/ui/SearchFilterBar';
+import { FilterBar, FilterChip, FilterField } from '@/components/patterns';
 import { exportToCsv } from '@/lib/export-csv';
-import { Download } from 'lucide-react';
+import { Archive, CheckCircle2, Clock, Download, Globe, Lock } from 'lucide-react';
 
 export type PostmortemsFiltersProps = {
   currentStatus?: string;
+  currentVisibility?: 'PUBLIC' | 'PRIVATE';
   /** Draft and archived postmortems are offered only to people allowed to read them. */
   canViewDrafts?: boolean;
   currentSearch?: string;
   currentServiceId?: string;
   services: Array<{ id: string; name: string }>;
+  counts?: {
+    all: number;
+    published: number;
+    drafts: number;
+    archived: number;
+    public: number;
+    private: number;
+  };
   postmortemsData: Array<{
     id: string;
     title: string;
     status: string;
+    isPublic?: boolean | null;
     createdAt: Date | string;
     incident: {
       id: string;
@@ -37,17 +47,23 @@ export type PostmortemsFiltersProps = {
 
 export default function PostmortemsFilters({
   currentStatus = 'ALL',
+  currentVisibility,
   canViewDrafts = true,
   currentSearch = '',
   currentServiceId = 'ALL',
   services = [],
+  counts,
   postmortemsData = [],
 }: PostmortemsFiltersProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [, startTransition] = useTransition();
 
-  const updateParam = (key: string, value: string) => {
+  const updateParam = (
+    key: string,
+    value: string,
+    { replace = false }: { replace?: boolean } = {}
+  ) => {
     const params = new URLSearchParams(searchParams.toString());
     if (!value || value === 'ALL') {
       params.delete(key);
@@ -56,19 +72,26 @@ export default function PostmortemsFilters({
     }
     params.delete('page'); // Reset to page 1
 
+    const qs = params.toString();
+    const nextUrl = qs ? `/postmortems?${qs}` : '/postmortems';
     startTransition(() => {
-      router.push(`/postmortems?${params.toString()}`);
+      if (replace) router.replace(nextUrl, { scroll: false });
+      else router.push(nextUrl, { scroll: false });
     });
   };
 
+  const activeStatus = currentStatus && currentStatus !== 'ALL' ? currentStatus : '';
+  const activeVisibility = currentVisibility ?? '';
+
   const hasActiveFilters =
-    Boolean(currentStatus && currentStatus !== 'ALL') ||
+    Boolean(activeStatus) ||
+    Boolean(activeVisibility) ||
     Boolean(currentSearch) ||
     Boolean(currentServiceId && currentServiceId !== 'ALL');
 
   const handleReset = () => {
     startTransition(() => {
-      router.push('/postmortems');
+      router.push('/postmortems', { scroll: false });
     });
   };
 
@@ -79,6 +102,10 @@ export default function PostmortemsFilters({
         { header: 'Postmortem ID', accessor: 'id' },
         { header: 'Title', accessor: 'title' },
         { header: 'Status', accessor: 'status' },
+        {
+          header: 'Visibility',
+          accessor: row => (row.isPublic === false ? 'Private' : row.isPublic ? 'Public' : ''),
+        },
         { header: 'Incident ID', accessor: row => row.incident?.id ?? '' },
         { header: 'Incident Title', accessor: row => row.incident?.title ?? '' },
         { header: 'Service', accessor: row => row.incident?.service?.name ?? '' },
@@ -95,44 +122,138 @@ export default function PostmortemsFilters({
     );
   };
 
+  const toggleStatus = (value: string) =>
+    updateParam('status', activeStatus === value ? 'ALL' : value);
+  const toggleVisibility = (value: 'PUBLIC' | 'PRIVATE') =>
+    updateParam('visibility', activeVisibility === value ? 'ALL' : value);
+
   return (
-    <SearchFilterBar
-      searchValue={currentSearch}
-      onSearchChange={val => updateParam('search', val)}
-      searchPlaceholder="Search postmortems, incidents, services..."
+    <FilterBar
+      chips={
+        <>
+          <FilterChip
+            active={!activeStatus}
+            count={counts?.all}
+            onClick={() => updateParam('status', 'ALL')}
+          >
+            All
+          </FilterChip>
+          <FilterChip
+            tone="ok"
+            icon={<CheckCircle2 />}
+            active={activeStatus === 'PUBLISHED'}
+            count={counts?.published}
+            onClick={() => toggleStatus('PUBLISHED')}
+          >
+            Published
+          </FilterChip>
+          {canViewDrafts && (
+            <>
+              <FilterChip
+                tone="elevated"
+                icon={<Clock />}
+                active={activeStatus === 'DRAFT'}
+                count={counts?.drafts}
+                onClick={() => toggleStatus('DRAFT')}
+              >
+                Drafts
+              </FilterChip>
+              <FilterChip
+                icon={<Archive />}
+                active={activeStatus === 'ARCHIVED'}
+                count={counts?.archived}
+                onClick={() => toggleStatus('ARCHIVED')}
+              >
+                Archived
+              </FilterChip>
+            </>
+          )}
+          <span aria-hidden="true" className="mx-1 hidden h-4 w-px bg-border sm:block" />
+          <FilterChip active={!activeVisibility} onClick={() => updateParam('visibility', 'ALL')}>
+            All visibility
+          </FilterChip>
+          <FilterChip
+            tone="ok"
+            icon={<Globe />}
+            active={activeVisibility === 'PUBLIC'}
+            count={counts?.public}
+            onClick={() => toggleVisibility('PUBLIC')}
+          >
+            Public
+          </FilterChip>
+          <FilterChip
+            icon={<Lock />}
+            active={activeVisibility === 'PRIVATE'}
+            count={counts?.private}
+            onClick={() => toggleVisibility('PRIVATE')}
+          >
+            Private
+          </FilterChip>
+        </>
+      }
+      search={{
+        value: currentSearch,
+        onChange: val => updateParam('search', val.trim(), { replace: true }),
+        placeholder: 'Search postmortems, incidents, services...',
+        label: 'Search postmortems',
+        debounceMs: 250,
+      }}
       hasActiveFilters={hasActiveFilters}
-      onResetFilters={handleReset}
+      onClearAll={handleReset}
       filters={
         <>
-          <Select value={currentStatus || 'ALL'} onValueChange={val => updateParam('status', val)}>
-            <SelectTrigger className="h-9 w-[130px] bg-ink-50/60 text-xs">
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">All Statuses</SelectItem>
-              <SelectItem value="PUBLISHED">Published</SelectItem>
-              {canViewDrafts && <SelectItem value="DRAFT">Drafts</SelectItem>}
-              {canViewDrafts && <SelectItem value="ARCHIVED">Archived</SelectItem>}
-            </SelectContent>
-          </Select>
-
-          {services.length > 0 && (
+          <FilterField label="Status" htmlFor="postmortem-filter-status">
             <Select
-              value={currentServiceId || 'ALL'}
-              onValueChange={val => updateParam('serviceId', val)}
+              value={currentStatus || 'ALL'}
+              onValueChange={val => updateParam('status', val)}
             >
-              <SelectTrigger className="h-9 w-[150px] bg-ink-50/60 text-xs">
-                <SelectValue placeholder="Service" />
+              <SelectTrigger id="postmortem-filter-status" className="h-9 w-[145px] text-sm">
+                <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">All Services</SelectItem>
-                {services.map(svc => (
-                  <SelectItem key={svc.id} value={svc.id}>
-                    {svc.name}
-                  </SelectItem>
-                ))}
+                <SelectItem value="ALL">All Statuses</SelectItem>
+                <SelectItem value="PUBLISHED">Published</SelectItem>
+                {canViewDrafts && <SelectItem value="DRAFT">Drafts</SelectItem>}
+                {canViewDrafts && <SelectItem value="ARCHIVED">Archived</SelectItem>}
               </SelectContent>
             </Select>
+          </FilterField>
+
+          <FilterField label="Visibility" htmlFor="postmortem-filter-visibility">
+            <Select
+              value={currentVisibility || 'ALL'}
+              onValueChange={val => updateParam('visibility', val)}
+            >
+              <SelectTrigger id="postmortem-filter-visibility" className="h-9 w-[145px] text-sm">
+                <SelectValue placeholder="Visibility" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Visibility</SelectItem>
+                <SelectItem value="PUBLIC">Public</SelectItem>
+                <SelectItem value="PRIVATE">Private</SelectItem>
+              </SelectContent>
+            </Select>
+          </FilterField>
+
+          {services.length > 0 && (
+            <FilterField label="Service" htmlFor="postmortem-filter-service">
+              <Select
+                value={currentServiceId || 'ALL'}
+                onValueChange={val => updateParam('serviceId', val)}
+              >
+                <SelectTrigger id="postmortem-filter-service" className="h-9 w-[170px] text-sm">
+                  <SelectValue placeholder="Service" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All Services</SelectItem>
+                  {services.map(svc => (
+                    <SelectItem key={svc.id} value={svc.id}>
+                      {svc.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FilterField>
           )}
         </>
       }
@@ -142,7 +263,7 @@ export default function PostmortemsFilters({
           size="sm"
           onClick={handleExportCsv}
           disabled={postmortemsData.length === 0}
-          className="h-9 gap-1.5 text-xs shadow-xs hover:bg-ink-100"
+          className="h-9 gap-1.5 text-xs shadow-xs"
         >
           <Download className="h-3.5 w-3.5 text-muted-foreground" />
           <span>Export CSV</span>

@@ -23,7 +23,7 @@ export default function PostmortemTimeline({
 
   if (!events || events.length === 0) {
     return (
-      <Card className="bg-linear-to-br from-card to-ink-50">
+      <Card>
         <CardContent className="py-8 text-center">
           <p className="text-muted-foreground">No timeline events recorded</p>
         </CardContent>
@@ -47,9 +47,9 @@ export default function PostmortemTimeline({
   };
 
   return (
-    <Card className="bg-linear-to-br from-card to-ink-50 shadow-md">
+    <Card>
       <CardHeader>
-        <CardTitle className="text-xl">Incident Timeline</CardTitle>
+        <CardTitle className="text-lg">Incident Timeline</CardTitle>
         <p className="text-sm text-muted-foreground">
           Total duration: {formatDuration(totalDuration)}
         </p>
@@ -57,7 +57,7 @@ export default function PostmortemTimeline({
       <CardContent>
         <div className="relative pl-6">
           {/* Timeline line */}
-          <div className="absolute left-6 top-0 bottom-0 w-0.5 bg-linear-to-b from-blue-500 to-emerald-500 rounded" />
+          <div className="absolute left-6 top-2 bottom-2 w-px bg-border" />
 
           {sortedEvents.map((event, index) => {
             const eventTime = new Date(event.timestamp);
@@ -69,28 +69,26 @@ export default function PostmortemTimeline({
             return (
               <div
                 key={event.id}
-                className={cn('relative', index < sortedEvents.length - 1 && 'mb-6')}
+                className={cn('relative', index < sortedEvents.length - 1 && 'mb-5')}
               >
                 {/* Event marker */}
                 <div
                   className={cn(
-                    'absolute -left-7 top-2 w-8 h-8 rounded-full flex items-center justify-center z-10',
-                    'border-[3px] border-white shadow-md',
+                    'absolute -left-7 top-2.5 w-7 h-7 rounded-full flex items-center justify-center z-10',
+                    'ring-2 ring-background',
                     config.solidBg
                   )}
                 >
-                  <EventIcon className="w-4 h-4 text-white" />
+                  <EventIcon className="w-3.5 h-3.5 text-white" />
                 </div>
 
                 {/* Event card */}
-                <div
-                  className={cn('ml-4 p-4 bg-card rounded-md shadow-xs', 'border-2', config.border)}
-                >
+                <div className="ml-4 p-4 bg-card rounded-lg border border-border">
                   <div className="flex justify-between items-start mb-2">
                     <div className="flex items-center gap-2">
                       <span
                         className={cn(
-                          'px-2 py-0.5 rounded text-xs font-semibold',
+                          'px-2 py-0.5 rounded-md text-xs font-semibold border border-border/60',
                           config.bg,
                           config.color
                         )}
@@ -107,18 +105,18 @@ export default function PostmortemTimeline({
                         </span>
                       )}
                     </div>
-                    <span className="text-sm text-muted-foreground font-medium">
+                    <span className="text-xs text-muted-foreground font-medium tabular-nums">
                       {formatDateTime(eventTime, userTimeZone, { format: 'datetime' })}
                     </span>
                   </div>
-                  <h4 className="text-base font-semibold mb-1 text-foreground">{event.title}</h4>
+                  <h4 className="text-sm font-semibold mb-1 text-foreground">{event.title}</h4>
                   {event.description && (
                     <p className="text-sm text-muted-foreground leading-relaxed mb-1">
                       {event.description}
                     </p>
                   )}
                   {event.actor && (
-                    <p className="text-xs text-muted-foreground italic">👤 {event.actor}</p>
+                    <p className="text-xs text-muted-foreground">Actor: {event.actor}</p>
                   )}
                 </div>
               </div>

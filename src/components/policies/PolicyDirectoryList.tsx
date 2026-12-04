@@ -1,19 +1,18 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Input } from '@/components/ui/shadcn/input';
 import { Button } from '@/components/ui/shadcn/button';
 import { Card, CardContent } from '@/components/ui/shadcn/card';
 import { cn } from '@/lib/utils';
 import {
-  X,
   ShieldAlert,
   Layers,
   Loader2,
   AlertTriangle,
   Calendar,
+  CheckCircle2,
   Server,
   Users,
 } from 'lucide-react';
@@ -25,7 +24,10 @@ import {
   DirectoryHeader,
   DirectoryPrimaryCell,
   DirectoryTable,
+  FilterBar,
+  FilterChip,
   RelativeTime,
+  TruncatedText,
   toneClasses,
   useDirectoryColumns,
   useDirectoryView,
@@ -53,7 +55,7 @@ const POLICY_COLUMNS: DirectoryColumn<PolicyDirectoryItem>[] = [
       <DirectoryPrimaryCell
         href={`/policies/${policy.id}`}
         title={policy.name}
-        subtitle={policy.description || <span className="italic">No description provided</span>}
+        subtitle={policy.description ?? undefined}
       />
     ),
   },
@@ -71,11 +73,17 @@ const POLICY_COLUMNS: DirectoryColumn<PolicyDirectoryItem>[] = [
       if (teams.length === 0) return <span className="text-xs text-muted-foreground">—</span>;
       return (
         <span
-          className="block max-w-36 truncate text-xs text-foreground"
-          title={teams.map(t => t.name).join(', ')}
+          className="block max-w-36 text-xs text-foreground"
+          title={teams.length > 1 ? teams.map(t => t.name).join(', ') : undefined}
         >
-          {teams[0].name}
-          {teams.length > 1 && <span className="text-muted-foreground"> +{teams.length - 1}</span>}
+          {teams.length > 1 ? (
+            <span className="flex min-w-0 items-center gap-1">
+              <span className="truncate">{teams[0].name}</span>
+              <span className="shrink-0 text-muted-foreground">+{teams.length - 1}</span>
+            </span>
+          ) : (
+            <TruncatedText text={teams[0].name} />
+          )}
         </span>
       );
     },
@@ -109,7 +117,10 @@ const POLICY_COLUMNS: DirectoryColumn<PolicyDirectoryItem>[] = [
           </span>
           <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
             <StepTargetIcon targetType={first.targetType} />
-            <span className="truncate">Notify {stepTargetName(first, 0)}</span>
+            <TruncatedText
+              text={`Notify ${stepTargetName(first, 0)}`}
+              disableTooltip={policy.stepCount > 1}
+            />
           </span>
         </div>
       );
@@ -128,10 +139,15 @@ const POLICY_COLUMNS: DirectoryColumn<PolicyDirectoryItem>[] = [
           <span className="font-medium text-foreground tabular-nums">{policy.serviceCount}</span>
           <Link
             href={`/services/${policy.services[0].id}`}
-            className="block truncate text-muted-foreground hover:text-primary hover:underline"
+            className="block min-w-0 text-muted-foreground hover:text-primary hover:underline"
           >
-            {policy.services[0].name}
-            {policy.serviceCount > 1 && ` +${policy.serviceCount - 1}`}
+            {policy.serviceCount > 1 ? (
+              <span className="block truncate">
+                {policy.services[0].name} +{policy.serviceCount - 1}
+              </span>
+            ) : (
+              <TruncatedText text={policy.services[0].name} />
+            )}
           </Link>
         </div>
       ),
@@ -209,17 +225,10 @@ export default function PolicyDirectoryList({
 }: PolicyDirectoryListProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [searchQuery, setSearchQuery] = useState(currentSearch);
   const [isPending, startTransition] = useTransition();
   const [view, setView] = useDirectoryView('policies');
   const columnVisibility = useDirectoryColumns('policies', POLICY_COLUMNS);
   const rangeStart = pagination ? (pagination.currentPage - 1) * pagination.itemsPerPage + 1 : 1;
-
-  const [syncedSearch, setSyncedSearch] = useState(currentSearch);
-  if (syncedSearch !== currentSearch) {
-    setSyncedSearch(currentSearch);
-    setSearchQuery(currentSearch);
-  }
 
   const updateFilters = (newParams: { q?: string; status?: string }) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -240,11 +249,6 @@ export default function PolicyDirectoryList({
     });
   };
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    updateFilters({ q: searchQuery });
-  };
-
   const totalCount = filterCounts?.total ?? pagination?.totalItems ?? policies.length;
   const inUseCount = filterCounts?.inUse ?? 0;
   const unassignedCount = filterCounts?.unassigned ?? 0;
@@ -253,7 +257,7 @@ export default function PolicyDirectoryList({
 
   if (totalCount === 0 && !hasActiveFilter) {
     return (
-      <Card className="border-dashed border-2 bg-linear-to-br from-ink-50/50 via-card to-ink-50/30">
+      <Card className="border-dashed border-2 border-border bg-card">
         <CardContent className="p-8 md:p-12 text-center space-y-6">
           <div className="mx-auto w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-2xs">
             <ShieldAlert className="h-7 w-7" />
@@ -268,38 +272,38 @@ export default function PolicyDirectoryList({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-xl mx-auto text-left pt-2">
-            <div className="p-3.5 rounded-xl border border-ink-200/80 bg-card shadow-2xs space-y-1">
+            <div className="p-3.5 rounded-xl border border-border bg-card shadow-2xs space-y-1">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                <span className="h-4 w-4 rounded-full bg-primary/10 text-primary text-[10px] flex items-center justify-center font-bold">
+                <span className="h-4 w-4 rounded-full bg-primary/10 text-primary text-2xs flex items-center justify-center font-bold">
                   1
                 </span>
                 <span>Create Policy</span>
               </div>
-              <p className="text-[11px] text-muted-foreground leading-snug">
+              <p className="text-xs text-muted-foreground leading-snug">
                 Define the policy name and repeat cadence.
               </p>
             </div>
 
-            <div className="p-3.5 rounded-xl border border-ink-200/80 bg-card shadow-2xs space-y-1">
+            <div className="p-3.5 rounded-xl border border-border bg-card shadow-2xs space-y-1">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                <span className="h-4 w-4 rounded-full bg-primary/10 text-primary text-[10px] flex items-center justify-center font-bold">
+                <span className="h-4 w-4 rounded-full bg-primary/10 text-primary text-2xs flex items-center justify-center font-bold">
                   2
                 </span>
                 <span>Add Steps</span>
               </div>
-              <p className="text-[11px] text-muted-foreground leading-snug">
+              <p className="text-xs text-muted-foreground leading-snug">
                 Target users, teams, or on-call schedules with minute delays.
               </p>
             </div>
 
-            <div className="p-3.5 rounded-xl border border-ink-200/80 bg-card shadow-2xs space-y-1">
+            <div className="p-3.5 rounded-xl border border-border bg-card shadow-2xs space-y-1">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                <span className="h-4 w-4 rounded-full bg-primary/10 text-primary text-[10px] flex items-center justify-center font-bold">
+                <span className="h-4 w-4 rounded-full bg-primary/10 text-primary text-2xs flex items-center justify-center font-bold">
                   3
                 </span>
                 <span>Attach Services</span>
               </div>
-              <p className="text-[11px] text-muted-foreground leading-snug">
+              <p className="text-xs text-muted-foreground leading-snug">
                 Link critical services to trigger routing on alert creation.
               </p>
             </div>
@@ -317,95 +321,71 @@ export default function PolicyDirectoryList({
 
   return (
     <div className="space-y-3.5">
-      {/* Search & Filter Toolbar */}
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        {/* Search bar */}
-        <form onSubmit={handleSearchSubmit} className="relative flex-1 max-w-md">
-          <Input
-            value={searchQuery}
-            onChange={e => {
-              const val = e.target.value;
-              setSearchQuery(val);
-              if (val === '') {
-                updateFilters({ q: '' });
-              }
-            }}
-            onKeyDown={e => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                updateFilters({ q: searchQuery });
-              }
-            }}
-            placeholder="Search policies by name, description, or service..."
-            className="pr-8 h-8.5 text-xs placeholder:text-muted-foreground/60"
-            style={{ paddingRight: '2rem' }}
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery('');
-                updateFilters({ q: '' });
-              }}
-              aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+      <FilterBar
+        search={{
+          value: currentSearch,
+          onChange: value => updateFilters({ q: value }),
+          placeholder: 'Search policies by name, description, or service…',
+          label: 'Search escalation policies',
+          debounceMs: 300,
+        }}
+        chips={
+          <>
+            <FilterChip
+              active={currentStatus === 'all'}
+              count={totalCount}
+              onClick={() => updateFilters({ status: 'all' })}
             >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </form>
-
-        {/* Status filter chips */}
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <button
-            type="button"
-            onClick={() => updateFilters({ status: 'all' })}
-            className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
-              currentStatus === 'all'
-                ? 'bg-primary text-primary-foreground shadow-2xs'
-                : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-            }`}
-          >
-            All ({totalCount})
-          </button>
-          <button
-            type="button"
-            onClick={() => updateFilters({ status: 'in-use' })}
-            className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
-              currentStatus === 'in-use'
-                ? 'bg-primary text-primary-foreground shadow-2xs'
-                : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-            }`}
-          >
-            In Use ({inUseCount})
-          </button>
-          <button
-            type="button"
-            onClick={() => updateFilters({ status: 'unassigned' })}
-            className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
-              currentStatus === 'unassigned'
-                ? 'bg-primary text-primary-foreground shadow-2xs'
-                : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-            }`}
-          >
-            Unassigned ({unassignedCount})
-          </button>
-          {needsSetupCount > 0 && (
-            <button
-              type="button"
-              onClick={() => updateFilters({ status: 'needs-setup' })}
-              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
-                currentStatus === 'needs-setup'
-                  ? 'bg-primary text-primary-foreground shadow-2xs'
-                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
+              All
+            </FilterChip>
+            <FilterChip
+              tone="ok"
+              icon={<CheckCircle2 />}
+              active={currentStatus === 'in-use'}
+              count={inUseCount}
+              onClick={() =>
+                updateFilters({ status: currentStatus === 'in-use' ? 'all' : 'in-use' })
+              }
             >
-              Needs setup ({needsSetupCount})
-            </button>
-          )}
-          {isPending && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground ml-1" />}
-        </div>
-      </div>
+              In Use
+            </FilterChip>
+            <FilterChip
+              active={currentStatus === 'unassigned'}
+              count={unassignedCount}
+              onClick={() =>
+                updateFilters({ status: currentStatus === 'unassigned' ? 'all' : 'unassigned' })
+              }
+            >
+              Unassigned
+            </FilterChip>
+            {needsSetupCount > 0 && (
+              <FilterChip
+                tone="elevated"
+                icon={<AlertTriangle />}
+                active={currentStatus === 'needs-setup'}
+                count={needsSetupCount}
+                onClick={() =>
+                  updateFilters({
+                    status: currentStatus === 'needs-setup' ? 'all' : 'needs-setup',
+                  })
+                }
+              >
+                Needs setup
+              </FilterChip>
+            )}
+          </>
+        }
+        hasActiveFilters={hasActiveFilter}
+        onClearAll={() => updateFilters({ q: '', status: 'all' })}
+        actions={
+          isPending ? (
+            <Loader2
+              className="h-3.5 w-3.5 animate-spin text-muted-foreground"
+              aria-label="Updating policies"
+            />
+          ) : undefined
+        }
+      />
 
       {(needsSetupCount > 0 || unassignedCount > 0) &&
         currentStatus !== 'needs-setup' &&
@@ -484,7 +464,6 @@ export default function PolicyDirectoryList({
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    setSearchQuery('');
                     updateFilters({ q: '', status: 'all' });
                   }}
                   className="text-xs h-8"

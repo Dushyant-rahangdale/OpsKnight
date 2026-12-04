@@ -6,6 +6,7 @@ import VirtualList from './ui/VirtualList';
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
+import Select from '@/components/ui/Select';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { Checkbox } from '@/components/ui/shadcn/checkbox';
 import {
@@ -251,21 +252,26 @@ export default function BulkTeamMemberActions({
             <Label htmlFor="bulk-role" className="text-xs">
               Role for Selected Users
             </Label>
-            <select
+            <Select
               id="bulk-role"
               value={role}
               onChange={e => setRole(e.target.value)}
               disabled={!canAssignOwnerAdmin && (role === 'OWNER' || role === 'ADMIN')}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <option value="OWNER" disabled={!canAssignOwnerAdmin}>
-                Owner{!canAssignOwnerAdmin ? ' (Admin only)' : ''}
-              </option>
-              <option value="ADMIN" disabled={!canAssignOwnerAdmin}>
-                Admin{!canAssignOwnerAdmin ? ' (Admin only)' : ''}
-              </option>
-              <option value="MEMBER">Member</option>
-            </select>
+              fullWidth
+              options={[
+                {
+                  value: 'OWNER',
+                  label: `Owner${!canAssignOwnerAdmin ? ' (Admin only)' : ''}`,
+                  disabled: !canAssignOwnerAdmin,
+                },
+                {
+                  value: 'ADMIN',
+                  label: `Admin${!canAssignOwnerAdmin ? ' (Admin only)' : ''}`,
+                  disabled: !canAssignOwnerAdmin,
+                },
+                { value: 'MEMBER', label: 'Member' },
+              ]}
+            />
           </div>
 
           {/* User List */}

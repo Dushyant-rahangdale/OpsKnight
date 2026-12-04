@@ -13,8 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/shadcn/select';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/shadcn/alert';
-import { Lightbulb, Loader2, Server, Zap } from 'lucide-react';
+import { Loader2, Server } from 'lucide-react';
 import EscalationPolicyCombobox from '@/components/service/EscalationPolicyCombobox';
 import { HeroCreateSheet, useCreateParamState } from '@/components/patterns/CreateSheet';
 
@@ -37,17 +36,19 @@ function SubmitServiceButton({ onSettled }: { onSettled: () => void }) {
   }, [pending, onSettled]);
 
   return (
-    <Button type="submit" disabled={pending} className="gap-2 font-medium shadow-2xs">
+    <Button
+      type="submit"
+      size="sm"
+      disabled={pending}
+      className="h-9 px-4 text-xs font-semibold cursor-pointer"
+    >
       {pending ? (
-        <>
-          <Loader2 className="h-4 w-4 animate-spin" />
+        <span className="flex items-center gap-2">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
           Creating...
-        </>
+        </span>
       ) : (
-        <>
-          <Zap className="h-4 w-4" />
-          Create Service
-        </>
+        'Create Service'
       )}
     </Button>
   );
@@ -82,21 +83,29 @@ export default function CreateServiceForm({
           value={escalationPolicyId === 'none' ? '' : escalationPolicyId}
         />
 
-        <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
           <div className="space-y-1.5">
-            <Label htmlFor="name">
+            <Label htmlFor="name" className="text-xs font-medium text-foreground">
               Service Name <span className="text-destructive">*</span>
             </Label>
-            <Input id="name" name="name" required placeholder="e.g. API Gateway" />
+            <Input
+              id="name"
+              name="name"
+              required
+              placeholder="e.g. API Gateway"
+              className="h-10 sm:h-9 text-sm"
+            />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="teamId">Owner Team</Label>
+            <Label htmlFor="teamId" className="text-xs font-medium text-foreground">
+              Owner Team
+            </Label>
             <Select value={teamId} onValueChange={setTeamId}>
-              <SelectTrigger id="teamId">
+              <SelectTrigger id="teamId" className="h-10 sm:h-9 text-sm">
                 <SelectValue placeholder="Unassigned" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="pointer-events-auto">
                 <SelectItem value="unassigned">Unassigned</SelectItem>
                 {teams.map(team => (
                   <SelectItem key={team.id} value={team.id}>
@@ -108,21 +117,27 @@ export default function CreateServiceForm({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="description">Description</Label>
+            <Label htmlFor="description" className="text-xs font-medium text-foreground">
+              Description
+            </Label>
             <Input
               id="description"
               name="description"
               placeholder="Brief description of the service"
+              className="h-10 sm:h-9 text-sm"
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="region">Region</Label>
+            <Label htmlFor="region" className="text-xs font-medium text-foreground">
+              Region
+            </Label>
             <Input
               id="region"
               name="region"
               list="regions-list"
               placeholder="Select or enter region"
+              className="h-10 sm:h-9 text-sm"
             />
             <datalist id="regions-list">
               <option value="Global" />
@@ -152,18 +167,20 @@ export default function CreateServiceForm({
               <option value="ME (Middle East)" />
               <option value="AF (Africa)" />
             </datalist>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-2xs text-muted-foreground">
               Optional. Used to display impacted regions.
             </p>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="slaTier">Service Tier</Label>
+            <Label htmlFor="slaTier" className="text-xs font-medium text-foreground">
+              Service Tier
+            </Label>
             <Select value={slaTier} onValueChange={setSlaTier}>
-              <SelectTrigger id="slaTier">
+              <SelectTrigger id="slaTier" className="h-10 sm:h-9 text-sm">
                 <SelectValue placeholder="Select Tier" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="pointer-events-auto">
                 <SelectItem value="Platinum">Platinum (99.99%)</SelectItem>
                 <SelectItem value="Gold">Gold (99.9%)</SelectItem>
                 <SelectItem value="Silver">Silver (99.5%)</SelectItem>
@@ -171,21 +188,26 @@ export default function CreateServiceForm({
                 <SelectItem value="Internal">Internal (Best Effort)</SelectItem>
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-2xs text-muted-foreground">
               Informational availability tier. Does not control incident response SLA.
             </p>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="createServiceEscalationPolicyId" className="flex items-center gap-2">
-              Escalation Policy
-              <span
-                className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-muted text-2xs font-bold text-muted-foreground cursor-help"
-                title="Defines who gets notified when incidents occur"
+            <div className="flex items-center justify-between gap-2">
+              <Label
+                htmlFor="createServiceEscalationPolicyId"
+                className="text-xs font-medium text-foreground"
               >
-                ?
-              </span>
-            </Label>
+                Escalation Policy
+              </Label>
+              <Link
+                href="/policies"
+                className="text-2xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Manage policies
+              </Link>
+            </div>
             <EscalationPolicyCombobox
               policies={policies}
               value={escalationPolicyId}
@@ -194,27 +216,21 @@ export default function CreateServiceForm({
               name=""
               placeholder="No escalation policy"
             />
-            <div className="text-xs text-muted-foreground">
-              <Link href="/policies" className="font-medium text-primary hover:underline">
-                Manage policies
-              </Link>
-            </div>
+            <p className="text-2xs text-muted-foreground">
+              Slack, Teams, and webhook channels can be configured in service settings after
+              creation.
+            </p>
           </div>
-
-          <Alert className="border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-            <Lightbulb className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-            <AlertTitle className="font-semibold text-amber-800 dark:text-amber-300">
-              Pro Tip: Notifications
-            </AlertTitle>
-            <AlertDescription className="mt-1 text-xs text-amber-800/90 dark:text-amber-300">
-              Once created, open service settings to configure Slack, Microsoft Teams, and webhook
-              notifications.
-            </AlertDescription>
-          </Alert>
         </div>
 
-        <div className="flex items-center justify-end gap-3 border-t border-border bg-muted/30 px-6 py-4">
-          <Button variant="ghost" onClick={() => onOpenChange(false)} type="button">
+        <div className="sticky bottom-0 z-10 flex shrink-0 items-center justify-end gap-2 border-t border-border bg-card px-5 py-3.5 sm:px-6">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            type="button"
+            className="h-9 px-4 text-xs font-medium cursor-pointer"
+          >
             Cancel
           </Button>
           <SubmitServiceButton onSettled={() => onOpenChange(false)} />

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useTransition, type ReactNode } from 'react';
+import { useRef, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Search, X } from 'lucide-react';
@@ -10,7 +10,16 @@ import FilterBar, {
   type FilterChipTone,
 } from '@/components/patterns/FilterBar';
 import { Button } from '@/components/ui/shadcn/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/shadcn/select';
 import { cn } from '@/lib/utils';
+
+const ANY_VALUE = '__any__';
 
 export interface ListFilterField {
   name: string;
@@ -32,7 +41,7 @@ export interface ListChipField {
 }
 
 const controlClass =
-  'h-11 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground transition-colors duration-150 hover:border-ink-300 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:h-9';
+  'h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-2xs transition-colors duration-150 hover:border-foreground/25 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:h-9';
 
 /**
  * Filter card for the alerts and changes lists, in the console's FilterBar look. It is a plain GET form,
@@ -71,17 +80,39 @@ export default function ListFilterBar({
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const chipInput = useRef<HTMLInputElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
+  const searchVal = search?.value ?? '';
+  const [queryDraft, setQueryDraft] = useState(searchVal);
+  const [syncedQuery, setSyncedQuery] = useState(searchVal);
+  if (searchVal !== syncedQuery) {
+    setSyncedQuery(searchVal);
+    setQueryDraft(searchVal);
+  }
+  const fieldsKey = fields.map(field => `${field.name}=${field.value}`).join('&');
+  const [syncedFieldsKey, setSyncedFieldsKey] = useState(fieldsKey);
+  const [draftFields, setDraftFields] = useState<Map<string, string>>(() => new Map());
+  if (fieldsKey !== syncedFieldsKey) {
+    setSyncedFieldsKey(fieldsKey);
+    setDraftFields(new Map());
+  }
+
   const defaultFor = new Map(Object.entries(defaults));
   const active =
     fields.some(field => field.value !== (defaultFor.get(field.name) ?? '')) ||
     Boolean(chips?.value) ||
     Boolean(search?.value);
 
-  const navigate = () => {
+  const navigate = (overrides?: Record<string, string>) => {
     if (!form.current) return;
+    const data = new FormData(form.current);
+    if (overrides) {
+      for (const [key, value] of Object.entries(overrides)) {
+        data.set(key, value);
+      }
+    }
     const query = new URLSearchParams();
-    for (const [key, value] of new FormData(form.current).entries()) {
+    for (const [key, value] of data.entries()) {
       if (typeof value !== 'string' || !value.trim() || defaultFor.get(key) === value) continue;
       query.set(key, value.trim());
     }
@@ -152,36 +183,78 @@ export default function ListFilterBar({
                   className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
                 />
                 <input
+                  ref={searchInput}
                   type="search"
                   name="q"
-                  defaultValue={search.value}
-                  key={search.value}
+                  value={queryDraft}
+                  onChange={event => setQueryDraft(event.target.value)}
                   aria-label={search.label}
                   placeholder={search.placeholder}
                   maxLength={100}
-                  className={cn(controlClass, 'pl-9')}
+                  className={cn(controlClass, 'pl-9 pr-8 [&::-webkit-search-cancel-button]:hidden')}
                 />
+                {queryDraft && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (searchInput.current) searchInput.current.value = '';
+                      setQueryDraft('');
+                      navigate();
+                    }}
+                    aria-label="Clear search"
+                    className="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
               </div>
             )}
-            {fields.map(field => {
+            {fields.map((field, index) => {
               const id = `list-filter-${field.name}`;
+              const fieldValue = draftFields.get(field.name) ?? field.value;
+              const selectValue =
+                field.anyLabel !== undefined && fieldValue === '' ? ANY_VALUE : fieldValue;
+              const isOddLast = fields.length % 2 === 1 && index === fields.length - 1;
               return (
-                <FilterField key={field.name} label={field.label} htmlFor={id} className="sm:w-44">
-                  <select
-                    id={id}
-                    name={field.name}
-                    defaultValue={field.value}
-                    key={field.value}
-                    onChange={navigate}
-                    className={controlClass}
+                <FilterField
+                  key={field.name}
+                  label={field.label}
+                  htmlFor={id}
+                  className={cn(isOddLast && 'col-span-2', 'sm:w-44')}
+                >
+                  <input type="hidden" name={field.name} value={fieldValue} />
+                  <Select
+                    value={selectValue}
+                    onValueChange={next => {
+                      const resolved = next === ANY_VALUE ? '' : next;
+                      setDraftFields(prev => {
+                        const updated = new Map(prev);
+                        updated.set(field.name, resolved);
+                        return updated;
+                      });
+                      navigate({ [field.name]: resolved });
+                    }}
                   >
-                    {field.anyLabel !== undefined && <option value="">{field.anyLabel}</option>}
-                    {field.options.map(option => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger
+                      id={id}
+                      className="h-11 w-full bg-background text-sm shadow-2xs sm:h-9"
+                    >
+                      <SelectValue placeholder={field.anyLabel} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {field.anyLabel !== undefined && (
+                        <SelectItem value={ANY_VALUE}>{field.anyLabel}</SelectItem>
+                      )}
+                      {field.options.map(option => (
+                        <SelectItem
+                          key={option.value}
+                          value={option.value === '' ? ANY_VALUE : option.value}
+                        >
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </FilterField>
               );
             })}
@@ -190,7 +263,12 @@ export default function ListFilterBar({
         actions={
           <>
             {active && (
-              <Button asChild variant="ghost" size="sm" className="h-11 gap-1 px-2.5 sm:h-9">
+              <Button
+                asChild
+                variant="ghost"
+                size="sm"
+                className="h-11 gap-1.5 px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground sm:h-9"
+              >
                 <Link href={basePath}>
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                   Clear filters
@@ -202,7 +280,10 @@ export default function ListFilterBar({
                 type="submit"
                 variant="outline"
                 size="sm"
-                className={cn('h-11 sm:h-9', pending && 'opacity-70')}
+                className={cn(
+                  'h-11 px-3.5 text-xs font-medium shadow-2xs sm:h-9',
+                  pending && 'opacity-70'
+                )}
               >
                 Apply
               </Button>

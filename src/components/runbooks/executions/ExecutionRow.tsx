@@ -19,6 +19,7 @@ import { isTerminalExecutionStatus, type RunbookExecutionStatus } from '@/lib/ru
 import { cn } from '@/lib/utils';
 import { executionDurationSeconds, formatDurationSeconds, formatRelativeTime } from './format';
 import type { ExecutionItemData } from './ExecutionDetailDrawer';
+import TruncatedText from '@/components/patterns/TruncatedText';
 
 /** Shared by the row and the list's sticky header so columns always align. */
 export const EXECUTION_GRID =
@@ -40,6 +41,7 @@ export type ExecutionRowProps = {
   onSelect: (execution: ExecutionItemData) => void;
   nowIso?: string;
   canExecute?: boolean;
+  focused?: boolean;
 };
 
 function Cell({
@@ -53,7 +55,7 @@ function Cell({
 }) {
   return (
     <div className={cn('min-w-0', className)}>
-      <span className="mb-0.5 block text-[11px] text-muted-foreground lg:hidden">{label}</span>
+      <span className="mb-0.5 block text-2xs text-muted-foreground lg:hidden">{label}</span>
       {children}
     </div>
   );
@@ -65,6 +67,7 @@ export function ExecutionRow({
   onSelect,
   nowIso,
   canExecute = false,
+  focused = false,
 }: ExecutionRowProps) {
   const now = nowIso ?? execution.completedAt ?? execution.startedAt ?? execution.createdAt;
   const duration = formatDurationSeconds(
@@ -94,9 +97,10 @@ export function ExecutionRow({
   return (
     <li
       className={cn(
-        'group relative rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/50 backdrop-blur-xs shadow-2xs transition-all hover:bg-muted/40 focus-within:bg-muted/40',
+        'group relative rounded-lg border border-border bg-card shadow-xs transition-colors hover:bg-muted/40 focus-within:bg-muted/40',
         'lg:rounded-none lg:border-0 lg:bg-transparent lg:shadow-none',
-        waitingApproval && 'border-amber-500/40 bg-amber-500/3'
+        waitingApproval && 'border-amber-500/40 bg-amber-500/5',
+        focused && 'bg-muted/40 ring-1 ring-inset ring-ring/40'
       )}
     >
       <div
@@ -133,29 +137,26 @@ export function ExecutionRow({
           </span>
         </div>
         <Cell label="Service / Incident" className="col-span-2 lg:col-span-1">
-          <span
-            className="block truncate font-medium text-foreground"
-            title={execution.service?.name ?? 'No service'}
-          >
-            {execution.service?.name || 'No service'}
-          </span>
+          <TruncatedText
+            text={execution.service?.name || 'No service'}
+            className="relative z-10 font-medium text-foreground"
+          />
           {execution.incidentId ? (
             <Link
-              className="relative z-10 block truncate rounded-sm text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              className="relative z-10 block min-w-0 rounded-sm text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               href={`/incidents/${execution.incidentId}?tab=runbooks`}
-              title={execution.incidentTitle ?? execution.incidentId}
             >
-              {execution.incidentTitle || 'View incident'}
+              <TruncatedText text={execution.incidentTitle || 'View incident'} />
             </Link>
           ) : (
             <span className="block text-muted-foreground">No incident</span>
           )}
         </Cell>
         <Cell label="Trigger" className="order-3 lg:order-0">
-          <span className="block truncate">
-            {trigger}
-            {execution.triggeredByUser ? ` · ${execution.triggeredByUser.name}` : ''}
-          </span>
+          <TruncatedText
+            text={`${trigger}${execution.triggeredByUser ? ` · ${execution.triggeredByUser.name}` : ''}`}
+            className="relative z-10"
+          />
         </Cell>
         <Cell label="Started" className="order-4 lg:order-0">
           <span className="tabular-nums" title={startedAbsolute}>
@@ -166,9 +167,9 @@ export function ExecutionRow({
           <span className="tabular-nums">{duration}</span>
         </Cell>
         <Cell label="Target" className="order-6 col-span-2 lg:order-0 lg:col-span-1">
-          <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground" title={target}>
+          <span className="relative z-10 flex min-w-0 items-center gap-1.5 text-muted-foreground">
             <TargetIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span className="truncate">{target}</span>
+            <TruncatedText text={target} />
           </span>
         </Cell>
         <div className="relative z-10 order-last col-span-2 flex items-center justify-end gap-1 lg:order-0 lg:col-span-1">

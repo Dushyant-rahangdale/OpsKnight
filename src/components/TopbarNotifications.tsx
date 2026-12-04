@@ -160,7 +160,6 @@ const NotificationList = memo(function NotificationList({
                 </div>
                 {notification.unread && (
                   <span className="relative flex h-2 w-2 shrink-0">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-60 bg-rose-500" />
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500" />
                   </span>
                 )}
@@ -445,7 +444,7 @@ export default function TopbarNotifications() {
                   </SheetTitle>
                   <span
                     className={cn(
-                      'inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded-full border leading-none shrink-0',
+                      'inline-flex items-center gap-1 text-2xs font-mono px-1.5 py-0.5 rounded-full border leading-none shrink-0',
                       isLive
                         ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/25'
                         : 'text-zinc-400 bg-zinc-800/80 border-zinc-700/60'
@@ -454,7 +453,7 @@ export default function TopbarNotifications() {
                     <span
                       className={cn(
                         'w-1.5 h-1.5 rounded-full',
-                        isLive ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-500'
+                        isLive ? 'bg-emerald-400' : 'bg-zinc-500'
                       )}
                     />
                     {connectionLabel}
@@ -465,9 +464,7 @@ export default function TopbarNotifications() {
 
             {/* Second row: Subtitle + Action Toolbar (Mark all read) - completely clear of X close button */}
             <div className="relative z-10 flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-zinc-800/50">
-              <p className="text-[11.5px] text-zinc-400 truncate">
-                Incident alerts & schedule changes
-              </p>
+              <p className="text-xs text-zinc-400 truncate">Incident alerts & schedule changes</p>
               {unreadCount > 0 ? (
                 <button
                   type="button"

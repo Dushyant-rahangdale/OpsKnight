@@ -9,6 +9,7 @@ import PriorityBadge from '@/components/incident/PriorityBadge';
 import StatusBadge from '@/components/patterns/StatusBadge';
 import SeverityBadge from '@/components/patterns/SeverityBadge';
 import RelativeTime from '@/components/patterns/RelativeTime';
+import TruncatedText from '@/components/patterns/TruncatedText';
 import { toneClasses } from '@/components/patterns/status-tone';
 import { formatCountdown, type LiveIncident } from '@/lib/dashboard/live-incidents-shared';
 
@@ -193,7 +194,7 @@ export const LiveIncidentRow = memo(function LiveIncidentRow({
         className={tv ? 'h-[2.5em] w-[2.5em]' : 'h-5 w-5'}
         aria-hidden
       />
-      <span className="truncate text-foreground">{incident.assignee.name}</span>
+      <TruncatedText text={incident.assignee.name} className="text-foreground" />
     </span>
   ) : canAssignSelf && !tv ? (
     <button
@@ -300,16 +301,21 @@ export const LiveIncidentRow = memo(function LiveIncidentRow({
             href={`/incidents/${incident.id}`}
             data-live-row-link={index}
             onFocus={() => onFocusRow(index)}
-            title={incident.title}
             className={cn(
-              'rounded-sm font-semibold text-foreground outline-hidden',
-              tv
-                ? 'block truncate text-[1.15em]'
-                : 'line-clamp-2 wrap-break-word text-sm leading-5 [@container(min-width:40rem)]:block [@container(min-width:40rem)]:truncate',
+              'block min-w-0 rounded-sm font-semibold text-foreground outline-hidden',
+              tv ? 'text-[1.15em]' : 'text-sm leading-5',
               'hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring'
             )}
           >
-            {incident.title}
+            <TruncatedText
+              text={incident.title}
+              lines={tv ? 1 : 2}
+              className={
+                tv
+                  ? undefined
+                  : '[@container(min-width:40rem)]:block [@container(min-width:40rem)]:truncate'
+              }
+            />
           </Link>
           {!compact && (
             <span
@@ -318,10 +324,10 @@ export const LiveIncidentRow = memo(function LiveIncidentRow({
                 tv ? 'text-[0.85em]' : 'text-xs'
               )}
             >
-              <span className="truncate font-medium text-foreground/80">
-                {incident.service.name}
-                {incident.team ? ` · ${incident.team.name}` : ''}
-              </span>
+              <TruncatedText
+                text={`${incident.service.name}${incident.team ? ` · ${incident.team.name}` : ''}`}
+                className="font-medium text-foreground/80"
+              />
               <span aria-hidden className="text-muted-foreground/40 font-mono">
                 /
               </span>

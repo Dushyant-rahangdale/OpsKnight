@@ -45,6 +45,30 @@ describe('FilterBar', () => {
     expect(onChange).toHaveBeenLastCalledWith('');
   });
 
+  it('cancels a pending debounce on clear and still debounces subsequent typing', () => {
+    vi.useFakeTimers();
+    const onChange = vi.fn();
+    render(<FilterBar search={{ value: '', onChange, placeholder: 'Search', debounceMs: 300 }} />);
+    const input = screen.getByRole('searchbox', { name: 'Search' });
+
+    fireEvent.change(input, { target: { value: 'api' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith('');
+
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(input, { target: { value: 'web' } });
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(onChange).toHaveBeenLastCalledWith('web');
+  });
+
   it('exposes chip state and a collapsible advanced section', () => {
     const onToggle = vi.fn();
     const onRemove = vi.fn();

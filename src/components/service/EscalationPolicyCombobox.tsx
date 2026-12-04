@@ -12,8 +12,9 @@ import {
   CommandList,
 } from '@/components/ui/shadcn/command';
 import { Button } from '@/components/ui/shadcn/button';
-import { Shield, ChevronsUpDown, Check, ArrowRight } from 'lucide-react';
+import { Shield, BellOff, ChevronDown, Check, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import TruncatedText from '@/components/patterns/TruncatedText';
 
 export interface EscalationPolicyOption {
   id: string;
@@ -71,7 +72,8 @@ export default function EscalationPolicyCombobox({
             data-testid="escalation-policy-trigger"
             disabled={disabled}
             className={cn(
-              'h-10 w-full justify-between bg-background px-3 text-sm font-normal hover:bg-accent/40 sm:h-9',
+              'h-10 w-full justify-between bg-background px-3 text-sm font-normal transition-colors hover:border-foreground/25 sm:h-9',
+              open && 'border-foreground/35 ring-2 ring-ring/15',
               !selectedPolicy && 'text-muted-foreground'
             )}
           >
@@ -79,29 +81,43 @@ export default function EscalationPolicyCombobox({
               <Shield
                 aria-hidden="true"
                 className={cn(
-                  'h-4 w-4 shrink-0',
-                  selectedPolicy ? 'text-primary' : 'text-muted-foreground'
+                  'h-3.5 w-3.5 shrink-0',
+                  selectedPolicy ? 'text-foreground' : 'text-muted-foreground'
                 )}
               />
-              <span className="truncate text-foreground">
-                {selectedPolicy ? selectedPolicy.name : placeholder}
-              </span>
+              <TruncatedText
+                text={selectedPolicy ? selectedPolicy.name : placeholder}
+                className={cn(
+                  selectedPolicy ? 'font-medium text-foreground' : 'text-muted-foreground'
+                )}
+              />
             </div>
-            <ChevronsUpDown aria-hidden="true" className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                'ml-2 h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-150',
+                open && 'rotate-180 text-foreground'
+              )}
+            />
           </Button>
         </PopoverTrigger>
 
         <PopoverContent
-          className="w-(--radix-popover-trigger-width) min-w-[min(320px,calc(100vw-2rem))] p-0"
+          sideOffset={6}
+          className="pointer-events-auto w-(--radix-popover-trigger-width) min-w-[min(320px,calc(100vw-2rem))] overflow-hidden rounded-lg border border-border bg-popover p-0 text-popover-foreground shadow-xl"
           align="start"
         >
-          <Command className="rounded-md">
+          <Command className="rounded-lg">
             <CommandInput
               placeholder="Search escalation policies..."
-              className="h-10 text-sm"
+              className="h-9 text-xs"
               aria-label="Search escalation policies"
             />
-            <CommandList className="max-h-[260px] p-1">
+            <CommandList
+              className="max-h-[260px] overflow-y-auto overscroll-contain p-1"
+              onWheel={event => event.stopPropagation()}
+              onTouchMove={event => event.stopPropagation()}
+            >
               <CommandEmpty className="py-6 text-center text-xs text-muted-foreground">
                 No escalation policies found.
               </CommandEmpty>
@@ -113,19 +129,26 @@ export default function EscalationPolicyCombobox({
                     onChange('');
                     setOpen(false);
                   }}
-                  className="flex cursor-pointer items-center justify-between rounded-md px-2.5 py-2 text-sm"
+                  className="flex cursor-pointer items-center justify-between gap-2.5 rounded-md px-2.5 py-2"
                 >
-                  <div className="min-w-0">
-                    <div>
-                      <div className="font-medium text-foreground">No Policy Attached</div>
-                      <div className="text-xs text-muted-foreground">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border bg-muted/60 text-muted-foreground">
+                      <BellOff className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium text-foreground">No Policy Attached</div>
+                      <div className="truncate text-2xs text-muted-foreground">
                         Alerts will not page anyone on call.
                       </div>
                     </div>
                   </div>
-                  {!value && (
-                    <Check aria-hidden="true" className="ml-2 h-4 w-4 shrink-0 text-primary" />
-                  )}
+                  <Check
+                    aria-hidden="true"
+                    className={cn(
+                      'h-3.5 w-3.5 shrink-0 text-foreground transition-opacity',
+                      !value ? 'opacity-100' : 'opacity-0'
+                    )}
+                  />
                 </CommandItem>
               </CommandGroup>
 
@@ -141,24 +164,37 @@ export default function EscalationPolicyCombobox({
                           onChange(p.id);
                           setOpen(false);
                         }}
-                        className="flex cursor-pointer items-center justify-between rounded-md px-2.5 py-2 text-sm"
+                        className="flex cursor-pointer items-center justify-between gap-2.5 rounded-md px-2.5 py-2"
                       >
-                        <div className="min-w-0">
-                          <div className="min-w-0">
-                            <div className="font-medium text-foreground truncate">{p.name}</div>
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border bg-muted/60 text-foreground">
+                            <Shield
+                              className="h-3.5 w-3.5 text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <TruncatedText
+                              text={p.name}
+                              side="right"
+                              className="text-xs font-medium text-foreground"
+                            />
                             {p.description && (
-                              <div className="truncate text-xs text-muted-foreground">
-                                {p.description}
-                              </div>
+                              <TruncatedText
+                                text={p.description}
+                                side="right"
+                                className="text-2xs text-muted-foreground"
+                              />
                             )}
                           </div>
                         </div>
-                        {isSelected && (
-                          <Check
-                            aria-hidden="true"
-                            className="ml-2 h-4 w-4 shrink-0 text-primary"
-                          />
-                        )}
+                        <Check
+                          aria-hidden="true"
+                          className={cn(
+                            'h-3.5 w-3.5 shrink-0 text-foreground transition-opacity',
+                            isSelected ? 'opacity-100' : 'opacity-0'
+                          )}
+                        />
                       </CommandItem>
                     );
                   })}
@@ -166,13 +202,13 @@ export default function EscalationPolicyCombobox({
               )}
             </CommandList>
 
-            <div className="flex items-center justify-between gap-2 border-t border-border bg-muted/30 p-2">
-              <span className="text-xs text-muted-foreground">
+            <div className="flex items-center justify-between gap-2 border-t border-border bg-muted/25 px-3 py-2">
+              <span className="text-2xs text-muted-foreground">
                 {policies.length} total {policies.length === 1 ? 'policy' : 'policies'}
               </span>
               <Link
                 href="/policies"
-                className="inline-flex items-center gap-1 rounded-sm text-xs font-medium text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={() => setOpen(false)}
               >
                 Manage policies <ArrowRight aria-hidden="true" className="h-3 w-3" />

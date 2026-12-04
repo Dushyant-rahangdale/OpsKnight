@@ -76,7 +76,7 @@ export default async function VersionComparePage({
   });
 
   const emptyState = (title: string, description: string) => (
-    <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
+    <div className="w-full space-y-6">
       <RunbookPageHeader
         breadcrumbs={[
           { label: 'Runbooks', href: '/runbooks' },
@@ -85,7 +85,7 @@ export default async function VersionComparePage({
         ]}
         title={`${runbook.name} · Version comparison`}
       />
-      <div className="rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/50 backdrop-blur-xs p-8 shadow-2xs">
+      <div className="rounded-lg border border-border bg-card p-8 shadow-xs">
         <EmptyHint
           icon={GitCompare}
           title={title}
@@ -180,7 +180,7 @@ export default async function VersionComparePage({
   ));
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 pt-6 pb-16 md:px-6 md:py-8">
+    <div className="w-full space-y-6 pb-8">
       {/* Page Header */}
       <RunbookPageHeader
         breadcrumbs={[
@@ -213,7 +213,7 @@ export default async function VersionComparePage({
       {/* Version Selector Card */}
       <section
         aria-label="Choose versions"
-        className="rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/50 backdrop-blur-xs p-4 sm:p-5 shadow-2xs"
+        className="rounded-lg border border-border bg-card p-4 sm:p-5 shadow-xs"
       >
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <form className="flex flex-col gap-3 sm:flex-row sm:items-center flex-wrap">
@@ -266,7 +266,7 @@ export default async function VersionComparePage({
                 asChild
                 variant="outline"
                 size="sm"
-                className="h-7 px-2.5 rounded-lg border-border/70 text-[11px] text-muted-foreground hover:text-foreground gap-1.5"
+                className="h-9 px-3 rounded-lg border-border/70 text-xs text-muted-foreground hover:text-foreground gap-1.5"
               >
                 <Link href={swapHref}>
                   <ArrowLeftRight className="h-3 w-3" />

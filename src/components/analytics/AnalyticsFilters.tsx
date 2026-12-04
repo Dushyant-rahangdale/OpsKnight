@@ -6,7 +6,7 @@ import {
   Boxes,
   CalendarRange,
   Check,
-  ChevronsUpDown,
+  ChevronDown,
   GitCompare,
   Server,
   User,
@@ -94,13 +94,16 @@ function MultiSelect({
           role="combobox"
           aria-expanded={open}
           aria-label={`${label}: ${summary}`}
-          className="h-9 w-full justify-between px-3 text-sm font-normal sm:w-[180px]"
+          className="h-9 w-full justify-between bg-background px-3 text-sm font-normal hover:border-foreground/25 hover:bg-background sm:w-[180px]"
         >
           <span className="flex min-w-0 items-center gap-2">
             {icon}
             <span className="truncate">{summary}</span>
           </span>
-          <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-50" aria-hidden />
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 opacity-50 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+            aria-hidden
+          />
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[260px] p-0" align="start">

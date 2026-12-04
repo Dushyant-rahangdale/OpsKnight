@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { getAllTimeZones } from '@/lib/timezone';
-import { Check, ChevronsUpDown, Globe2 } from 'lucide-react';
+import { Check, ChevronDown, Globe2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/shadcn/button';
 import {
@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/shadcn/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/shadcn/popover';
 import { Badge } from '@/components/ui/shadcn/badge';
+import TruncatedText from '@/components/patterns/TruncatedText';
 
 type ZoneOption = ReturnType<typeof getAllTimeZones>[number];
 
@@ -35,6 +36,11 @@ export default function TimeZoneSelect({
 }: TimeZoneSelectProps) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState(defaultValue);
+  const [syncedDefault, setSyncedDefault] = useState(defaultValue);
+  if (syncedDefault !== defaultValue) {
+    setSyncedDefault(defaultValue);
+    setValue(defaultValue);
+  }
   const [search, setSearch] = useState('');
 
   const localTimeZone =
@@ -46,19 +52,21 @@ export default function TimeZoneSelect({
 
   // Group timezones by region (e.g., America, Europe) and add a "Common" group
   const groupedTimeZones = useMemo(() => {
-    const groups: Record<string, typeof zones> = {};
+    const groups = new Map<string, typeof zones>();
 
     zones.forEach(zone => {
       const parts = zone.value.split('/');
       const region = parts.length > 1 ? parts[0] : 'Others';
-      if (!groups[region]) {
-        groups[region] = [];
+      const existing = groups.get(region);
+      if (existing) {
+        existing.push(zone);
+      } else {
+        groups.set(region, [zone]);
       }
-      groups[region].push(zone);
     });
 
     // Sort regions alphabetically
-    return Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0]));
+    return Array.from(groups.entries()).sort((a, b) => a[0].localeCompare(b[0]));
   }, [zones]);
 
   const commonValues = Array.from(
@@ -85,11 +93,6 @@ export default function TimeZoneSelect({
         .filter((z): z is (typeof zones)[number] => !!z),
     [commonValues, zones]
   );
-
-  // Sync value if props change
-  useEffect(() => {
-    setValue(defaultValue);
-  }, [defaultValue]);
 
   const handleSelect = (currentValue: string) => {
     setValue(currentValue);
@@ -131,25 +134,48 @@ export default function TimeZoneSelect({
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
+            type="button"
             variant="outline"
             role="combobox"
             aria-expanded={open}
-            className="w-full justify-between font-normal"
+            className={cn(
+              'h-10 sm:h-9 w-full justify-between px-3 text-sm font-normal transition-colors hover:border-foreground/25',
+              open && 'border-foreground/35 ring-2 ring-ring/15'
+            )}
             disabled={disabled}
           >
-            {value ? selectedLabel : 'Select timezone...'}
-            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+            <TruncatedText
+              text={value ? selectedLabel : 'Select timezone...'}
+              className="font-medium text-foreground"
+            />
+            <ChevronDown
+              className={cn(
+                'ml-2 h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-150',
+                open && 'rotate-180 text-foreground'
+              )}
+            />
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-[420px] p-0" align="start">
-          <Command>
+        <PopoverContent
+          sideOffset={6}
+          align="start"
+          className="pointer-events-auto w-(--radix-popover-trigger-width) min-w-[280px] overflow-hidden rounded-lg border border-border bg-popover p-0 text-popover-foreground shadow-xl"
+        >
+          <Command className="rounded-lg">
             <CommandInput
-              placeholder="Search city, country, or offset…"
+              placeholder="Search city, country, or offset..."
               value={search}
               onValueChange={setSearch}
+              className="h-9 text-xs"
             />
-            <CommandList className="max-h-[320px]">
-              <CommandEmpty>No timezone found.</CommandEmpty>
+            <CommandList
+              className="max-h-[280px] overflow-y-auto overscroll-contain p-1"
+              onWheel={event => event.stopPropagation()}
+              onTouchMove={event => event.stopPropagation()}
+            >
+              <CommandEmpty className="py-6 text-center text-xs text-muted-foreground">
+                No timezone found.
+              </CommandEmpty>
               {filteredCommon.length > 0 && (
                 <CommandGroup heading="Common">
                   {filteredCommon.map(zone => (
@@ -157,19 +183,28 @@ export default function TimeZoneSelect({
                       key={`common-${zone.value}`}
                       value={zone.value}
                       onSelect={() => handleSelect(zone.value)}
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2"
                     >
+                      <span className="flex min-w-0 flex-1 flex-col items-start">
+                        <TruncatedText
+                          text={zone.label}
+                          side="right"
+                          className="text-xs font-medium text-foreground"
+                        />
+                        {zone.description ? (
+                          <TruncatedText
+                            text={zone.description}
+                            side="right"
+                            className="text-2xs text-muted-foreground"
+                          />
+                        ) : null}
+                      </span>
                       <Check
                         className={cn(
-                          'mr-2 h-4 w-4',
+                          'h-3.5 w-3.5 shrink-0 text-foreground transition-opacity',
                           value === zone.value ? 'opacity-100' : 'opacity-0'
                         )}
                       />
-                      <span className="flex flex-col items-start">
-                        <span>{zone.label}</span>
-                        {zone.description ? (
-                          <span className="text-xs text-muted-foreground">{zone.description}</span>
-                        ) : null}
-                      </span>
                     </CommandItem>
                   ))}
                 </CommandGroup>
@@ -181,23 +216,32 @@ export default function TimeZoneSelect({
                       key={zone.value}
                       value={zone.value}
                       onSelect={() => handleSelect(zone.value)}
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2"
                     >
-                      <Check
-                        className={cn(
-                          'mr-2 h-4 w-4',
-                          value === zone.value ? 'opacity-100' : 'opacity-0'
-                        )}
-                      />
-                      <div className="flex flex-col items-start gap-0.5">
-                        <span>{zone.label}</span>
-                        <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                          <Globe2 className="h-3 w-3" />
-                          <span className="truncate">{zone.description || zone.value}</span>
-                          <Badge variant="outline" className="h-4 text-[11px] px-1 py-0">
+                      <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+                        <TruncatedText
+                          text={zone.label}
+                          side="right"
+                          className="text-xs font-medium text-foreground"
+                        />
+                        <div className="flex min-w-0 w-full items-center gap-1.5 text-2xs text-muted-foreground">
+                          <Globe2 className="h-3 w-3 shrink-0" />
+                          <TruncatedText text={zone.description || zone.value} side="right" />
+                          <Badge
+                            variant="outline"
+                            size="xs"
+                            className="text-2xs px-1.5 py-0 shrink-0"
+                          >
                             {zone.offsetLabel}
                           </Badge>
                         </div>
                       </div>
+                      <Check
+                        className={cn(
+                          'h-3.5 w-3.5 shrink-0 text-foreground transition-opacity',
+                          value === zone.value ? 'opacity-100' : 'opacity-0'
+                        )}
+                      />
                     </CommandItem>
                   ))}
                 </CommandGroup>
@@ -233,19 +277,17 @@ function matchesSearch(zone: ZoneOption, rawQuery: string): boolean {
     .filter((token): token is string => Boolean(token))
     .map(normalize);
 
-  const haystack = tokens.join(' ');
+  const haystack = tokens
+    .join(' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+  const normalizedQuery = query.replace(/[^a-z0-9]+/g, ' ').trim();
 
-  // exact word match (avoids “Indian/” zones for query “india”)
-  const wordBoundary = new RegExp(`\\b${escapeRegExp(query)}\\b`, 'i');
-  if (wordBoundary.test(haystack)) return true;
+  // exact word match (avoids "Indian/" zones for query "india")
+  if (normalizedQuery && ` ${haystack} `.includes(` ${normalizedQuery} `)) return true;
 
-  // short prefixes (<=4 chars) to support incremental typing like “kol” → Kolkata
+  // short prefixes (<=4 chars) to support incremental typing like "kol" -> Kolkata
   if (query.length <= 4 && tokens.some(t => t.startsWith(query))) return true;
 
   return false;
-}
-
-function escapeRegExp(str: string): string {
-  // Escapes characters that have special meaning in RegExp charsets
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

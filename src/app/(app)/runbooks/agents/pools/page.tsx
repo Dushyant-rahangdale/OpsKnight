@@ -146,7 +146,7 @@ export default async function RunbookAgentPoolsPage({
             title="Create Agent pool"
             description="Choose target semantics explicitly."
             trigger={
-              <Button className="gap-1.5 bg-white text-zinc-950 hover:bg-zinc-100 font-semibold shadow-2xs">
+              <Button className="gap-1.5 bg-zinc-100 text-zinc-950 hover:bg-white dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-100 font-semibold shadow-2xs">
                 <Plus className="h-4 w-4" />
                 <span>Create pool</span>
               </Button>
@@ -204,7 +204,7 @@ export default async function RunbookAgentPoolsPage({
         >
           <div aria-labelledby="pool-members-title" className="space-y-4">
             {members.length > 0 ? (
-              <div className="overflow-x-auto rounded-xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/50 backdrop-blur-xs shadow-2xs">
+              <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-xs">
                 <Table>
                   <TableCaption className="sr-only">Members of {selected.name}</TableCaption>
                   <TableHeader>
@@ -319,7 +319,7 @@ export default async function RunbookAgentPoolsPage({
                 key={pool.id}
                 aria-label={pool.name}
                 className={cn(
-                  'flex flex-col rounded-2xl border border-border/80 dark:border-border/60 bg-card backdrop-blur-xs shadow-2xs transition-all duration-200 hover:border-primary/40 hover:shadow-md',
+                  'flex flex-col rounded-lg border border-border bg-card shadow-xs transition-colors hover:border-primary/40',
                   isSelected && 'border-primary/50 ring-2 ring-primary/20 shadow-md'
                 )}
               >

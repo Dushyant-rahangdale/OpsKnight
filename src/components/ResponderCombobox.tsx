@@ -15,6 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/shadcn/
 import { Badge } from '@/components/ui/shadcn/badge';
 import { Check, ChevronsUpDown, UserPlus } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import TruncatedText from '@/components/patterns/TruncatedText';
 
 export type ResponderOption = {
   id: string;
@@ -89,7 +90,7 @@ export default function ResponderCombobox({
                 className="mr-1 h-6 w-6 shrink-0"
                 aria-hidden
               />
-              <span className="truncate">{selectedUser.name}</span>
+              <TruncatedText text={selectedUser.name} />
             </>
           ) : (
             <>
@@ -130,18 +131,22 @@ export default function ResponderCombobox({
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="truncate text-xs font-semibold text-ink-800">
-                        {user.name}
-                      </span>
+                      <TruncatedText
+                        text={user.name}
+                        side="right"
+                        className="text-xs font-semibold text-ink-800"
+                      />
                       {user.role && (
                         <Badge variant="secondary" size="xs" className="shrink-0 text-[9px]">
                           {user.role.toLowerCase()}
                         </Badge>
                       )}
                     </div>
-                    <span className="block truncate text-[10px] text-muted-foreground">
-                      {user.email || 'Active responder'}
-                    </span>
+                    <TruncatedText
+                      text={user.email || 'Active responder'}
+                      side="right"
+                      className="text-[10px] text-muted-foreground"
+                    />
                   </div>
                   <Check
                     className={cn(

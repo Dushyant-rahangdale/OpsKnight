@@ -152,7 +152,7 @@ export default async function TeamsPage({
   const canCreateTeam = permissions.isAdminOrResponder;
 
   return (
-    <main className="w-full space-y-5">
+    <div className="w-full space-y-5">
       <DetailHeroBanner
         tag="Organization & Ownership"
         title="Teams"
@@ -205,6 +205,6 @@ export default async function TeamsPage({
         currentSearch={searchQuery}
         currentStatus={statusFilter}
       />
-    </main>
+    </div>
   );
 }

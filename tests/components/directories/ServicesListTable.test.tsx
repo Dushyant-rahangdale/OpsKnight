@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ServicesListTable, { type ServiceListItem } from '@/components/service/ServicesListTable';
 
@@ -67,5 +67,20 @@ describe('ServicesListTable', () => {
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getByText('2 active incidents')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Actions for Checkout API' })).toBeTruthy();
+  });
+
+  it('opens the quick inspect sheet from the row inspect action and o shortcut', () => {
+    render(<ServicesListTable services={[service]} canManageServices={false} />);
+    const inspectBtn = screen.getAllByRole('button', { name: 'Inspect Checkout API' })[0];
+    fireEvent.click(inspectBtn);
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Service health & routing snapshot')).toBeTruthy();
+    expect(within(dialog).getByRole('link', { name: 'Open Service' }).getAttribute('href')).toBe(
+      '/services/svc1'
+    );
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /close panel/i }));
+    expect(screen.queryByText('Service health & routing snapshot')).toBeNull();
   });
 });

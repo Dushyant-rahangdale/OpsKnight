@@ -249,6 +249,7 @@ export default function AlertsTable({
           columns={tableColumns}
           hiddenColumns={columns.hidden}
           label="Alerts, newest first"
+          onInspect={setInspected}
           rowActions={row => (
             <Button
               type="button"

@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from '@/components/ui/shadcn/dialog';
 import { Input } from '@/components/ui/shadcn/input';
+import Select from '@/components/ui/Select';
 import { notify } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 
@@ -208,18 +209,15 @@ export default function ShareDialog({
               })}
             </div>
             {selected === 'TEAM' && myTeams.length > 0 && (
-              <select
+              <Select
                 aria-label="Team"
                 value={team}
                 onChange={event => setTeam(event.target.value)}
-                className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-              >
-                {myTeams.map(item => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
+                size="sm"
+                fullWidth
+                className="h-9"
+                options={myTeams.map(item => ({ value: item.id, label: item.name }))}
+              />
             )}
             <div className="flex justify-end">
               <Button
@@ -266,18 +264,17 @@ export default function ShareDialog({
                     <label htmlFor="link-days" className="text-sm">
                       Expires after
                     </label>
-                    <select
+                    <Select
                       id="link-days"
-                      value={days}
+                      value={String(days)}
                       onChange={event => setDays(Number(event.target.value))}
-                      className="h-9 rounded-md border bg-background px-2 text-sm"
-                    >
-                      {[1, 7, 30, 90].map(value => (
-                        <option key={value} value={value}>
-                          {value} day{value === 1 ? '' : 's'}
-                        </option>
-                      ))}
-                    </select>
+                      size="sm"
+                      className="h-9"
+                      options={[1, 7, 30, 90].map(value => ({
+                        value: String(value),
+                        label: `${value} day${value === 1 ? '' : 's'}`,
+                      }))}
+                    />
                     <Button size="sm" variant="outline" onClick={createLink} disabled={pending}>
                       <Link2 className="h-4 w-4" aria-hidden /> Create link
                     </Button>

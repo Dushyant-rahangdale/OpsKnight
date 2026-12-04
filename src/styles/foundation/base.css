@@ -185,6 +185,12 @@ select.ui-select {
     min-height: calc(1.5em + 1rem) !important;
 }
 
+.ui-select,
+select.ui-select {
+    -webkit-appearance: none;
+    appearance: none;
+}
+
 /* The !important above would otherwise beat the 44px touch-target rule in globals.css. */
 @media (hover: none) and (pointer: coarse) {
     select,

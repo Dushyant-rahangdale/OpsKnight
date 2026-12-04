@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { assertResponderOrAbove, getCurrentUser } from '@/lib/rbac';
+import { isAdministratorRole } from '@/lib/authorization';
 import { IncidentUrgency } from '@prisma/client';
 import { assertIncidentTemplateNameAvailable, UniqueNameConflictError } from '@/lib/unique-names';
 import {
@@ -11,17 +12,11 @@ import {
   deleteIncidentTemplate,
   incidentTemplateReadWhere,
   IncidentTemplateInputSchema,
+  updateIncidentTemplate,
 } from '@/lib/incidents/templates';
 import { INCIDENT_ROLE_KEYS } from '@/lib/incidents/roles';
 
-export async function createTemplate(formData: FormData) {
-  try {
-    await assertResponderOrAbove();
-  } catch (error) {
-    throw new Error(error instanceof Error ? error.message : 'Unauthorized');
-  }
-
-  const user = await getCurrentUser();
+function parseTemplateFormData(formData: FormData) {
   const name = formData.get('name') as string;
   const description = formData.get('description') as string | null;
   const title = formData.get('title') as string;
@@ -37,9 +32,32 @@ export async function createTemplate(formData: FormData) {
     })
   );
 
-  let normalizedName = name;
+  return {
+    name,
+    description,
+    title,
+    descriptionText,
+    defaultUrgency,
+    defaultPriority: defaultPriority || null,
+    defaultServiceId: defaultServiceId || null,
+    isPublic,
+    defaultRoles,
+  };
+}
+
+export async function createTemplate(formData: FormData) {
   try {
-    normalizedName = await assertIncidentTemplateNameAvailable(name);
+    await assertResponderOrAbove();
+  } catch (error) {
+    throw new Error(error instanceof Error ? error.message : 'Unauthorized');
+  }
+
+  const user = await getCurrentUser();
+  const parsedForm = parseTemplateFormData(formData);
+
+  let normalizedName = parsedForm.name;
+  try {
+    normalizedName = await assertIncidentTemplateNameAvailable(parsedForm.name);
   } catch (error) {
     if (error instanceof UniqueNameConflictError) {
       redirect('/incidents/templates/create?error=duplicate-template');
@@ -51,14 +69,16 @@ export async function createTemplate(formData: FormData) {
     prisma,
     IncidentTemplateInputSchema.parse({
       name: normalizedName,
-      description,
-      title,
-      descriptionText,
-      defaultUrgency,
-      defaultPriority: defaultPriority || null,
-      defaultServiceId: defaultServiceId || null,
-      isPublic,
-      ...(Object.keys(defaultRoles).length ? { defaultRoles } : {}),
+      description: parsedForm.description,
+      title: parsedForm.title,
+      descriptionText: parsedForm.descriptionText,
+      defaultUrgency: parsedForm.defaultUrgency,
+      defaultPriority: parsedForm.defaultPriority,
+      defaultServiceId: parsedForm.defaultServiceId,
+      isPublic: parsedForm.isPublic,
+      ...(Object.keys(parsedForm.defaultRoles).length
+        ? { defaultRoles: parsedForm.defaultRoles }
+        : {}),
     }),
     user.id
   );
@@ -73,6 +93,70 @@ export async function createTemplate(formData: FormData) {
 export async function createTemplateAction(_prevState: null, formData: FormData): Promise<null> {
   await createTemplate(formData);
   return null; // Won't be reached due to redirect
+}
+
+export async function updateTemplate(
+  templateId: string,
+  expectedRevision: number,
+  formData: FormData
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  let user;
+  try {
+    user = await assertResponderOrAbove();
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'Unauthorized',
+    };
+  }
+
+  const parsedForm = parseTemplateFormData(formData);
+
+  let normalizedName = parsedForm.name;
+  try {
+    normalizedName = await assertIncidentTemplateNameAvailable(parsedForm.name, {
+      excludeId: templateId,
+    });
+  } catch (error) {
+    if (error instanceof UniqueNameConflictError) {
+      return { ok: false, error: 'An incident template with this name already exists.' };
+    }
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'Invalid template name.',
+    };
+  }
+
+  try {
+    await updateIncidentTemplate(
+      prisma,
+      templateId,
+      expectedRevision,
+      IncidentTemplateInputSchema.parse({
+        name: normalizedName,
+        description: parsedForm.description,
+        title: parsedForm.title,
+        descriptionText: parsedForm.descriptionText,
+        defaultUrgency: parsedForm.defaultUrgency,
+        defaultPriority: parsedForm.defaultPriority,
+        defaultServiceId: parsedForm.defaultServiceId,
+        isPublic: parsedForm.isPublic,
+        defaultRoles: parsedForm.defaultRoles,
+      }),
+      user.id,
+      isAdministratorRole(user.role)
+    );
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'Failed to update template.',
+    };
+  }
+
+  revalidatePath('/incidents/templates');
+  revalidatePath('/incidents');
+
+  return { ok: true };
 }
 
 export async function getAllTemplates(userId?: string, admin = false) {
@@ -105,7 +189,7 @@ export async function deleteTemplate(templateId: string) {
     throw new Error(error instanceof Error ? error.message : 'Unauthorized');
   }
 
-  await deleteIncidentTemplate(prisma, templateId, user.id, user.role === 'ADMIN');
+  await deleteIncidentTemplate(prisma, templateId, user.id, isAdministratorRole(user.role));
 
   revalidatePath('/incidents/templates');
 }

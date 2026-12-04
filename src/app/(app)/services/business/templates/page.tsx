@@ -1,11 +1,14 @@
+import Link from 'next/link';
 import type { Metadata } from 'next';
-import { Boxes } from 'lucide-react';
+import { ArrowLeft, Boxes } from 'lucide-react';
 import { requirePageAccess } from '@/lib/access/server';
 import { teamReadWhere } from '@/lib/authorization-filters';
 import { listBusinessServiceTemplates } from '@/lib/business-services/templates';
 import prisma from '@/lib/prisma';
 import { getCurrentAuthorizationActor } from '@/lib/rbac';
 import { PageHeader } from '@/components/patterns';
+import { pageHeaderActionClass } from '@/components/patterns/PageHeader';
+import { Button } from '@/components/ui/shadcn/button';
 import TemplateManager from '@/components/business-service/TemplateManager';
 
 export const metadata: Metadata = { title: 'Business service templates' };
@@ -35,6 +38,14 @@ export default async function BusinessServiceTemplatesPage() {
           { label: 'Templates' },
         ]}
         description="Reusable defaults for criticality, SLO, tags and ownership. Pick one when creating a business service."
+        secondaryActions={
+          <Button asChild variant="outline" size="sm" className={pageHeaderActionClass}>
+            <Link href="/services/business">
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Back to Business Services
+            </Link>
+          </Button>
+        }
       />
       <TemplateManager
         teams={teams}

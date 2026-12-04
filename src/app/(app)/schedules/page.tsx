@@ -207,7 +207,7 @@ export default async function SchedulesPage({
   const canManageSchedules = permissions.isAdminOrResponder;
 
   return (
-    <main className="w-full space-y-5">
+    <div className="w-full space-y-5">
       <DetailHeroBanner
         tag="On-call schedules"
         title="Schedules"
@@ -270,6 +270,6 @@ export default async function SchedulesPage({
         currentStatus={statusFilter}
         insightCounts={insightCounts}
       />
-    </main>
+    </div>
   );
 }

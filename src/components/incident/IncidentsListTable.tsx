@@ -51,6 +51,7 @@ import EscalationStatusBadge from './EscalationStatusBadge';
 import StatusBadge from '@/components/patterns/StatusBadge';
 import SeverityBadge from '@/components/patterns/SeverityBadge';
 import RelativeTime from '@/components/patterns/RelativeTime';
+import TruncatedText from '@/components/patterns/TruncatedText';
 import { toneClasses } from '@/components/patterns/status-tone';
 import { incidentStatusTone } from '@/lib/design/status-palette';
 import AssigneeSection from './AssigneeSection';
@@ -1569,9 +1570,9 @@ export default function IncidentsListTable({
                           href={`/incidents/${incident.id}`}
                           data-no-row-nav="true"
                           onClick={e => e.stopPropagation()}
-                          className="font-bold text-sm md:text-base text-foreground leading-snug group-hover:text-primary transition-colors truncate block"
+                          className="min-w-0 max-w-full font-bold text-sm md:text-base text-foreground leading-snug group-hover:text-primary transition-colors block"
                         >
-                          {incident.title}
+                          <TruncatedText text={incident.title} lines={2} />
                         </Link>
 
                         <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:shrink-0">
@@ -1613,9 +1614,9 @@ export default function IncidentsListTable({
                             href={`/services/${incident.service.id}`}
                             data-no-row-nav="true"
                             onClick={e => e.stopPropagation()}
-                            className="text-primary font-semibold hover:underline truncate max-w-[240px]"
+                            className="inline-flex min-w-0 max-w-[240px] text-primary font-semibold hover:underline"
                           >
-                            {incident.service.name}
+                            <TruncatedText text={incident.service.name} />
                           </Link>
 
                           <span className="opacity-40">&middot;</span>
@@ -1634,214 +1635,219 @@ export default function IncidentsListTable({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0 pl-1 max-sm:basis-full max-sm:justify-end">
-                      <AssigneeSection
-                        assignee={incident.assignee}
-                        incidentId={incident.id}
-                        canManage={isManageable}
-                        users={users}
-                        teams={[]}
-                        team={incident.team}
-                        assigneeId={incident.assigneeId}
-                        teamId={incident.teamId}
-                      />
+                    <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 sm:shrink-0 sm:flex-nowrap sm:pl-1 max-sm:basis-full max-sm:justify-between">
+                      <div className="min-w-0">
+                        <AssigneeSection
+                          assignee={incident.assignee}
+                          incidentId={incident.id}
+                          canManage={isManageable}
+                          users={users}
+                          teams={[]}
+                          team={incident.team}
+                          assigneeId={incident.assigneeId}
+                          teamId={incident.teamId}
+                        />
+                      </div>
 
-                      {/* Quick inspect button */}
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        data-no-row-nav="true"
-                        onClick={e => {
-                          e.stopPropagation();
-                          setInspectedIncidentId(incident.id);
-                        }}
-                        className="inline-flex h-11 w-11 sm:h-7.5 sm:w-auto sm:px-2 text-xs font-medium text-muted-foreground hover:text-foreground shrink-0"
-                        title="Quick inspect incident"
-                        aria-label={`Inspect incident ${incident.title}`}
-                      >
-                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span className="sr-only sm:not-sr-only sm:ml-1">Inspect</span>
-                      </Button>
-
-                      {/* Quick triage actions */}
-                      {isManageable && incidentStatus === 'OPEN' && (
+                      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                        {/* Quick inspect button */}
                         <Button
+                          type="button"
                           size="sm"
-                          variant="outline"
+                          variant="ghost"
                           data-no-row-nav="true"
                           onClick={e => {
                             e.stopPropagation();
-                            handleStatusChange(incident.id, 'ACKNOWLEDGED');
+                            setInspectedIncidentId(incident.id);
                           }}
-                          disabled={isPending}
-                          className="inline-flex h-11 sm:h-7.5 px-3 sm:px-2.5 text-xs font-semibold gap-1 border-blue-500/40 text-blue-700 hover:bg-blue-500/10 dark:text-blue-300 cursor-pointer shadow-2xs shrink-0"
-                          title="Acknowledge Incident"
+                          className="inline-flex h-10 w-10 sm:h-7.5 sm:w-auto sm:px-2 text-xs font-medium text-muted-foreground hover:text-foreground shrink-0"
+                          title="Quick inspect incident"
+                          aria-label={`Inspect incident ${incident.title}`}
                         >
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          <span>Ack</span>
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span className="sr-only sm:not-sr-only sm:ml-1">Inspect</span>
                         </Button>
-                      )}
 
-                      {isManageable && incidentStatus === 'ACKNOWLEDGED' && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          data-no-row-nav="true"
-                          onClick={e => {
-                            e.stopPropagation();
-                            setResolvingIncident({
-                              id: incident.id,
-                              title: incident.title,
-                              service: incident.service,
-                            });
-                          }}
-                          disabled={isPending}
-                          className="inline-flex h-11 sm:h-7.5 px-3 sm:px-2.5 text-xs font-semibold gap-1 border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300 cursor-pointer shadow-2xs shrink-0"
-                          title="Resolve Incident"
-                        >
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          <span>Resolve</span>
-                        </Button>
-                      )}
+                        {/* Quick triage actions */}
+                        {isManageable && incidentStatus === 'OPEN' && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            data-no-row-nav="true"
+                            onClick={e => {
+                              e.stopPropagation();
+                              handleStatusChange(incident.id, 'ACKNOWLEDGED');
+                            }}
+                            disabled={isPending}
+                            className="inline-flex h-10 sm:h-7.5 px-2.5 text-xs font-semibold gap-1 border-blue-500/40 text-blue-700 hover:bg-blue-500/10 dark:text-blue-300 cursor-pointer shadow-2xs shrink-0"
+                            title="Acknowledge Incident"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            <span>Ack</span>
+                          </Button>
+                        )}
 
-                      {isManageable && (
-                        <div data-no-row-nav="true" className="shrink-0">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-11 w-11 sm:h-7.5 sm:w-7.5 p-0 rounded-lg hover:bg-accent text-muted-foreground hover:text-foreground border border-border/60 transition-colors"
-                                onClick={e => e.stopPropagation()}
-                                aria-label="Incident actions"
-                              >
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
+                        {isManageable && incidentStatus === 'ACKNOWLEDGED' && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            data-no-row-nav="true"
+                            onClick={e => {
+                              e.stopPropagation();
+                              setResolvingIncident({
+                                id: incident.id,
+                                title: incident.title,
+                                service: incident.service,
+                              });
+                            }}
+                            disabled={isPending}
+                            className="inline-flex h-10 sm:h-7.5 px-2.5 text-xs font-semibold gap-1 border-emerald-500/40 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300 cursor-pointer shadow-2xs shrink-0"
+                            title="Resolve Incident"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            <span>Resolve</span>
+                          </Button>
+                        )}
 
-                            <DropdownMenuContent align="end" className="w-52">
-                              <DropdownMenuItem
-                                onSelect={() => setInspectedIncidentId(incident.id)}
-                                className="flex items-center gap-2"
-                              >
-                                <Eye className="h-4 w-4 text-muted-foreground" />
-                                Quick inspect
-                              </DropdownMenuItem>
-                              <DropdownMenuItem asChild>
-                                <Link
-                                  href={`/incidents/${incident.id}`}
+                        {isManageable && (
+                          <div data-no-row-nav="true" className="shrink-0">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-10 w-10 sm:h-7.5 sm:w-7.5 p-0 rounded-lg hover:bg-accent text-muted-foreground hover:text-foreground border border-border/60 transition-colors"
                                   onClick={e => e.stopPropagation()}
-                                  className="flex items-center gap-2"
+                                  aria-label="Incident actions"
                                 >
-                                  <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
-                                  Open full war room
-                                </Link>
-                              </DropdownMenuItem>
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
 
-                              <DropdownMenuSeparator />
-
-                              {incident.status !== 'RESOLVED' && (
+                              <DropdownMenuContent align="end" className="w-52">
                                 <DropdownMenuItem
-                                  onSelect={e => {
-                                    e.preventDefault();
-                                    setResolvingIncident({
-                                      id: incident.id,
-                                      title: incident.title,
-                                      service: incident.service,
-                                    });
-                                  }}
+                                  onSelect={() => setInspectedIncidentId(incident.id)}
                                   className="flex items-center gap-2"
                                 >
-                                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                                  Resolve
+                                  <Eye className="h-4 w-4 text-muted-foreground" />
+                                  Quick inspect
                                 </DropdownMenuItem>
-                              )}
+                                <DropdownMenuItem asChild>
+                                  <Link
+                                    href={`/incidents/${incident.id}`}
+                                    onClick={e => e.stopPropagation()}
+                                    className="flex items-center gap-2"
+                                  >
+                                    <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
+                                    Open full war room
+                                  </Link>
+                                </DropdownMenuItem>
 
-                              {incident.status !== 'ACKNOWLEDGED' &&
-                                incident.status !== 'RESOLVED' &&
-                                incident.status !== 'SUPPRESSED' && (
+                                <DropdownMenuSeparator />
+
+                                {incident.status !== 'RESOLVED' && (
                                   <DropdownMenuItem
                                     onSelect={e => {
                                       e.preventDefault();
-                                      handleStatusChange(incident.id, 'ACKNOWLEDGED');
+                                      setResolvingIncident({
+                                        id: incident.id,
+                                        title: incident.title,
+                                        service: incident.service,
+                                      });
                                     }}
                                     className="flex items-center gap-2"
                                   >
-                                    <CheckCircle2 className="h-4 w-4 text-amber-600" />
-                                    Acknowledge
+                                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                                    Resolve
                                   </DropdownMenuItem>
                                 )}
 
-                              {incident.status === 'ACKNOWLEDGED' && (
-                                <DropdownMenuItem
-                                  onSelect={e => {
-                                    e.preventDefault();
-                                    handleStatusChange(incident.id, 'OPEN');
-                                  }}
-                                  className="flex items-center gap-2"
-                                >
-                                  <Circle className="h-4 w-4 text-slate-500" />
-                                  Unacknowledge
-                                </DropdownMenuItem>
-                              )}
+                                {incident.status !== 'ACKNOWLEDGED' &&
+                                  incident.status !== 'RESOLVED' &&
+                                  incident.status !== 'SUPPRESSED' && (
+                                    <DropdownMenuItem
+                                      onSelect={e => {
+                                        e.preventDefault();
+                                        handleStatusChange(incident.id, 'ACKNOWLEDGED');
+                                      }}
+                                      className="flex items-center gap-2"
+                                    >
+                                      <CheckCircle2 className="h-4 w-4 text-amber-600" />
+                                      Acknowledge
+                                    </DropdownMenuItem>
+                                  )}
 
-                              {incident.status !== 'SNOOZED' && incident.status !== 'RESOLVED' && (
-                                <DropdownMenuItem
-                                  onSelect={e => {
-                                    e.preventDefault();
-                                    handleStatusChange(incident.id, 'SNOOZED');
-                                  }}
-                                  className="flex items-center gap-2"
-                                >
-                                  <PauseCircle className="h-4 w-4 text-slate-600" />
-                                  Snooze
-                                </DropdownMenuItem>
-                              )}
-
-                              {incident.status === 'SNOOZED' && (
-                                <DropdownMenuItem
-                                  onSelect={e => {
-                                    e.preventDefault();
-                                    handleStatusChange(incident.id, 'OPEN');
-                                  }}
-                                  className="flex items-center gap-2"
-                                >
-                                  <CheckCircle2 className="h-4 w-4 text-slate-600" />
-                                  Unsnooze
-                                </DropdownMenuItem>
-                              )}
-
-                              {incident.status !== 'SUPPRESSED' &&
-                                incident.status !== 'RESOLVED' && (
+                                {incident.status === 'ACKNOWLEDGED' && (
                                   <DropdownMenuItem
                                     onSelect={e => {
                                       e.preventDefault();
-                                      handleStatusChange(incident.id, 'SUPPRESSED');
+                                      handleStatusChange(incident.id, 'OPEN');
                                     }}
                                     className="flex items-center gap-2"
                                   >
-                                    <ShieldOff className="h-4 w-4 text-rose-600" />
-                                    Suppress
+                                    <Circle className="h-4 w-4 text-slate-500" />
+                                    Unacknowledge
                                   </DropdownMenuItem>
                                 )}
 
-                              {incident.status === 'SUPPRESSED' && (
-                                <DropdownMenuItem
-                                  onSelect={e => {
-                                    e.preventDefault();
-                                    handleStatusChange(incident.id, 'OPEN');
-                                  }}
-                                  className="flex items-center gap-2"
-                                >
-                                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                                  Unsuppress
-                                </DropdownMenuItem>
-                              )}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      )}
+                                {incident.status !== 'SNOOZED' &&
+                                  incident.status !== 'RESOLVED' && (
+                                    <DropdownMenuItem
+                                      onSelect={e => {
+                                        e.preventDefault();
+                                        handleStatusChange(incident.id, 'SNOOZED');
+                                      }}
+                                      className="flex items-center gap-2"
+                                    >
+                                      <PauseCircle className="h-4 w-4 text-slate-600" />
+                                      Snooze
+                                    </DropdownMenuItem>
+                                  )}
+
+                                {incident.status === 'SNOOZED' && (
+                                  <DropdownMenuItem
+                                    onSelect={e => {
+                                      e.preventDefault();
+                                      handleStatusChange(incident.id, 'OPEN');
+                                    }}
+                                    className="flex items-center gap-2"
+                                  >
+                                    <CheckCircle2 className="h-4 w-4 text-slate-600" />
+                                    Unsnooze
+                                  </DropdownMenuItem>
+                                )}
+
+                                {incident.status !== 'SUPPRESSED' &&
+                                  incident.status !== 'RESOLVED' && (
+                                    <DropdownMenuItem
+                                      onSelect={e => {
+                                        e.preventDefault();
+                                        handleStatusChange(incident.id, 'SUPPRESSED');
+                                      }}
+                                      className="flex items-center gap-2"
+                                    >
+                                      <ShieldOff className="h-4 w-4 text-rose-600" />
+                                      Suppress
+                                    </DropdownMenuItem>
+                                  )}
+
+                                {incident.status === 'SUPPRESSED' && (
+                                  <DropdownMenuItem
+                                    onSelect={e => {
+                                      e.preventDefault();
+                                      handleStatusChange(incident.id, 'OPEN');
+                                    }}
+                                    className="flex items-center gap-2"
+                                  >
+                                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                                    Unsuppress
+                                  </DropdownMenuItem>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1946,14 +1952,14 @@ export default function IncidentsListTable({
                   </div>
                   <div>
                     <p className="text-muted-foreground">Service</p>
-                    <p className="mt-1.5 font-medium text-foreground truncate">
+                    <div className="mt-1.5 min-w-0 font-medium text-foreground">
                       <Link
                         href={`/services/${inspectedIncident.service.id}`}
-                        className="text-primary hover:underline"
+                        className="inline-flex min-w-0 max-w-full text-primary hover:underline"
                       >
-                        {inspectedIncident.service.name}
+                        <TruncatedText text={inspectedIncident.service.name} />
                       </Link>
-                    </p>
+                    </div>
                   </div>
                 </div>
 

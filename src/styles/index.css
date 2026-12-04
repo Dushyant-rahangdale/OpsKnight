@@ -141,22 +141,22 @@
       --ui-background: 240 10% 3.9%;
       --ui-card: 240 5.9% 7.5%;
       --ui-popover: 240 5.9% 7.5%;
-      --ui-popover-foreground: 210 40% 98%;
+      --ui-popover-foreground: 240 5% 91%;
       --ui-secondary: 240 3.7% 15.9%;
-      --ui-secondary-foreground: 210 40% 98%;
+      --ui-secondary-foreground: 240 5% 91%;
       --ui-accent: 240 3.7% 15.9%;
-      --ui-accent-foreground: 210 40% 98%;
-      --ui-input: 240 3.7% 20%;
-      --ui-foreground: 210 40% 98%;
-      --ui-card-foreground: 210 40% 98%;
+      --ui-accent-foreground: 240 5% 91%;
+      --ui-input: 240 4% 20%;
+      --ui-foreground: 240 5% 91%;
+      --ui-card-foreground: 240 5% 91%;
       /* Same primary pair as the light theme, so filled buttons keep their
          contrast and `text-primary-foreground` stays light on the backdrop. */
       --ui-primary: 215.3 25% 26.7%;
-      --ui-primary-foreground: 210 40% 98%;
+      --ui-primary-foreground: 240 5% 91%;
       --ui-muted: 240 3.7% 15.9%;
       --ui-muted-foreground: 240 5% 70%;
-      --ui-border: 240 3.7% 20%;
-      --ui-ring: 240 4.9% 83.9%;
+      --ui-border: 240 4% 20%;
+      --ui-ring: 240 5% 74%;
 
       /* Content here was authored for a dark backdrop: keep the light ramp. */
       --ink-50: 248 250 252;

@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/shadcn/command';
 import {
   Check,
-  ChevronsUpDown,
+  ChevronDown,
   Cpu,
   Crosshair,
   Layers,
@@ -158,8 +158,8 @@ export function SearchableRunbookSelect({
                 ariaLabel ?? (label ? `Select ${fallbackLabel}` : (placeholder ?? 'Select option'))
               }
               className={cn(
-                'h-9 w-full justify-between rounded-xl border border-input/80 dark:border-border/70 bg-background/80 hover:bg-accent/40 shadow-2xs text-xs font-medium px-2.5 transition-all duration-150 focus-visible:ring-2 focus-visible:ring-primary/40 data-[state=open]:border-primary/50 data-[state=open]:ring-2 data-[state=open]:ring-primary/20',
-                !required && selectedValue ? 'pr-12' : 'pr-2.5',
+                'h-9 w-full justify-between rounded-md border border-input bg-background px-3 text-sm font-normal shadow-2xs transition-colors duration-150 hover:border-foreground/25 hover:bg-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:ring-2 data-[state=open]:ring-ring/20',
+                !required && selectedValue ? 'pr-12' : 'pr-3',
                 !selectedValue && 'text-muted-foreground',
                 triggerClassName
               )}
@@ -172,11 +172,16 @@ export function SearchableRunbookSelect({
                   )}
                   aria-hidden="true"
                 />
-                <span className={cn('truncate', !selectedValue && 'font-normal')}>
+                <span className={cn('truncate', !selectedValue && 'text-muted-foreground')}>
                   {displayLabel}
                 </span>
               </div>
-              <ChevronsUpDown className="h-3.5 w-3.5 opacity-50 shrink-0 ml-1.5 transition-transform" />
+              <ChevronDown
+                className={cn(
+                  'ml-2 h-4 w-4 shrink-0 opacity-50 transition-transform duration-150',
+                  open && 'rotate-180'
+                )}
+              />
             </Button>
           </PopoverTrigger>
           {!required && selectedValue && (

@@ -69,16 +69,22 @@ export default function SortableEscalationStepItem(props: SortableEscalationStep
   };
 
   return (
-    <div ref={setNodeRef} style={style} className="group/sortable relative pl-8">
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={props.canManage ? 'group/sortable relative pl-8' : 'relative'}
+    >
       {/* Drag Handle */}
       {props.canManage && (
-        <div
+        <button
+          type="button"
           {...attributes}
           {...listeners}
-          className="absolute left-0 top-1/2 -translate-y-1/2 p-2 cursor-grab active:cursor-grabbing text-slate-300 hover:text-ink-500 transition-colors opacity-0 group-hover/sortable:opacity-100"
+          aria-label={`Reorder step ${props.step.stepOrder + 1}`}
+          className="absolute left-0 top-1/2 -translate-y-1/2 rounded p-2 cursor-grab active:cursor-grabbing text-muted-foreground/60 hover:text-foreground transition-colors opacity-70 sm:opacity-0 sm:group-hover/sortable:opacity-100 focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <GripVertical className="h-4 w-4" />
-        </div>
+          <GripVertical className="h-4 w-4" aria-hidden="true" />
+        </button>
       )}
 
       <EscalationStepItem {...props} />

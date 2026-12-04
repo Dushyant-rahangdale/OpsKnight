@@ -15,6 +15,7 @@ import {
   EmptyState,
   FilterBar,
   FilterChip,
+  TruncatedText,
   toneClasses,
   useDirectoryColumns,
   useDirectoryView,
@@ -92,9 +93,9 @@ function ServicesSummary({ team }: { team: TeamItem }) {
       <span className="shrink-0">{plural(team._count.services, 'service')}:</span>
       <Link
         href={`/services/${first.id}`}
-        className="min-w-0 truncate font-medium text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        className="min-w-0 font-medium text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
-        {first.name}
+        <TruncatedText text={first.name} />
       </Link>
       {rest.length > 0 && (
         <span className="shrink-0" title={rest.map(service => service.name).join(', ')}>
@@ -114,9 +115,9 @@ const columns: DirectoryColumn<TeamItem>[] = [
       <DirectoryPrimaryCell
         href={`/teams/${team.id}`}
         title={team.name}
-        subtitle={team.description || 'No description'}
+        subtitle={team.description ?? undefined}
         leading={
-          <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-inset ring-primary/20">
+          <span className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-muted/40 text-foreground">
             <Users className="h-4 w-4" aria-hidden="true" />
           </span>
         }
@@ -160,9 +161,9 @@ function mobileRow(team: TeamItem) {
       <div className="flex items-center gap-2">
         <Link
           href={`/teams/${team.id}`}
-          className="min-w-0 flex-1 truncate text-sm font-medium text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          className="min-w-0 flex-1 text-sm font-medium text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {team.name}
+          <TruncatedText text={team.name} />
         </Link>
         <TeamLead lead={team.teamLead} className="max-w-[45%]" />
       </div>

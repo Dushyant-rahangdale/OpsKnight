@@ -239,9 +239,9 @@ export function ExecutionStepTimeline({
             <article
               aria-label={`Step ${index + 1}: ${step.name}`}
               className={cn(
-                'ml-12 rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/60 backdrop-blur-xs shadow-2xs hover:border-border hover:shadow-md transition-all duration-200 overflow-hidden',
-                failed && 'border-rose-500/40 bg-rose-500/2',
-                step.pendingApproval && 'border-amber-500/50 bg-amber-500/2'
+                'ml-12 rounded-lg border border-border bg-card shadow-xs transition-colors overflow-hidden',
+                failed && 'border-rose-500/40 bg-rose-500/5',
+                step.pendingApproval && 'border-amber-500/50 bg-amber-500/5'
               )}
             >
               <header className="flex flex-wrap items-start justify-between gap-2 border-b border-border/50 px-5 py-3.5 bg-muted/20">

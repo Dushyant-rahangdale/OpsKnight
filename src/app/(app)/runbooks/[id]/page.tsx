@@ -451,7 +451,7 @@ export default async function RunbookDetailPage({
         <SubmitButton
           size="sm"
           pendingLabel="Creating draft…"
-          className="w-full sm:w-auto bg-white text-zinc-950 hover:bg-zinc-100 font-semibold shadow-2xs"
+          className="w-full sm:w-auto bg-zinc-100 text-zinc-950 hover:bg-white dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-100 font-semibold shadow-2xs"
         >
           <PencilLine className="h-4 w-4" aria-hidden="true" />
           Create next editable draft
@@ -463,7 +463,7 @@ export default async function RunbookDetailPage({
   const successRate = describeSuccessRate(successMetric, runbook._count.executions);
 
   const dangerZoneCard = hasManageCapability ? (
-    <div className="rounded-2xl border border-destructive/25 bg-card/60 dark:bg-card/30 backdrop-blur-xs overflow-hidden shadow-2xs">
+    <div className="rounded-lg border border-destructive/25 bg-card overflow-hidden shadow-xs">
       {/* Compact Header */}
       <div className="flex items-center justify-between border-b border-destructive/15 bg-destructive/3 px-5 py-3">
         <div className="flex items-center gap-2.5">
@@ -582,7 +582,7 @@ export default async function RunbookDetailPage({
   ) : null;
 
   return (
-    <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
+    <div className="w-full space-y-6">
       {/* Canonical DetailHeroBanner */}
       <DetailHeroBanner
         breadcrumb={{
@@ -633,16 +633,16 @@ export default async function RunbookDetailPage({
               <Badge
                 variant="outline"
                 size="xs"
-                className="bg-zinc-800/80 text-slate-300 border-zinc-700/80 text-[10px] gap-1"
+                className="bg-zinc-800/80 text-zinc-200 border-zinc-700/80 text-2xs gap-1"
               >
-                <Users className="h-3 w-3 text-ink-400" />
+                <Users className="h-3 w-3 text-zinc-400" />
                 {runbook.ownerTeam.name}
               </Badge>
             ) : (
               <Badge
                 variant="outline"
                 size="xs"
-                className="bg-zinc-800/60 text-slate-400 border-zinc-700/60 text-[10px] gap-1"
+                className="bg-zinc-800/60 text-zinc-400 border-zinc-700/60 text-2xs gap-1"
               >
                 <Users className="h-3 w-3" />
                 No owner team
@@ -651,16 +651,16 @@ export default async function RunbookDetailPage({
             <Badge
               variant="outline"
               size="xs"
-              className="bg-zinc-800/80 text-slate-300 border-zinc-700/80 text-[10px] font-mono gap-1"
+              className="bg-zinc-800/80 text-zinc-200 border-zinc-700/80 text-2xs font-mono gap-1"
             >
-              <Hash className="h-3 w-3 text-ink-400" />
+              <Hash className="h-3 w-3 text-zinc-400" />
               {runbook.slug}
             </Badge>
           </>
         }
         subtitle={
           <div className="space-y-1.5">
-            <p className="text-xs text-slate-300 leading-relaxed max-w-3xl">
+            <p className="text-xs text-zinc-300 leading-relaxed max-w-3xl">
               {runbook.description ||
                 'Enterprise automated remediation runbook with guardrails, parameter bindings, and auditable history.'}
             </p>
@@ -670,7 +670,7 @@ export default async function RunbookDetailPage({
                   <Link
                     key={tag}
                     href={`/runbooks?tag=${encodeURIComponent(tag)}`}
-                    className="rounded-full bg-zinc-800/80 px-2.5 py-0.5 font-mono text-[10px] text-slate-300 border border-zinc-700/80 hover:bg-zinc-700/80 hover:text-white transition-colors"
+                    className="rounded-full bg-zinc-800/80 px-2.5 py-0.5 font-mono text-2xs text-zinc-200 border border-zinc-700/80 hover:bg-zinc-700/80 hover:text-white transition-colors"
                   >
                     #{tag}
                   </Link>
@@ -924,7 +924,7 @@ export default async function RunbookDetailPage({
               <div className="space-y-6">
                 {/* Executions KPI Summary Grid */}
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-                  <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-2xs">
+                  <div className="rounded-lg border border-border bg-card p-4 shadow-xs">
                     <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                       Total Runs
                     </p>
@@ -935,7 +935,7 @@ export default async function RunbookDetailPage({
                       <span className="text-xs text-muted-foreground font-mono">recorded</span>
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-2xs">
+                  <div className="rounded-lg border border-border bg-card p-4 shadow-xs">
                     <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                       Succeeded
                     </p>
@@ -946,7 +946,7 @@ export default async function RunbookDetailPage({
                       <span className="text-xs text-muted-foreground font-mono">passed</span>
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-2xs">
+                  <div className="rounded-lg border border-border bg-card p-4 shadow-xs">
                     <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                       Failed / Timeout
                     </p>
@@ -961,7 +961,7 @@ export default async function RunbookDetailPage({
                       <span className="text-xs text-muted-foreground font-mono">errors</span>
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-2xs">
+                  <div className="rounded-lg border border-border bg-card p-4 shadow-xs">
                     <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                       Success Rate
                     </p>
@@ -1114,6 +1114,6 @@ export default async function RunbookDetailPage({
           },
         ]}
       />
-    </main>
+    </div>
   );
 }

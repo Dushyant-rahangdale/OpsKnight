@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { Textarea } from '@/components/ui/shadcn/textarea';
 import { Alert, AlertDescription } from '@/components/ui/shadcn/alert';
-import { AlertCircle, Loader2, Plus, ShieldAlert } from 'lucide-react';
+import { AlertCircle, Loader2, ShieldAlert } from 'lucide-react';
 import type { PolicyFormState } from '@/app/(app)/policies/actions';
 import { HeroCreateSheet, useCreateParamState } from '@/components/patterns/CreateSheet';
 
@@ -22,17 +22,19 @@ type PolicyCreateFormProps = {
 function SubmitButton() {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" disabled={pending} className="gap-2 font-medium shadow-2xs">
+    <Button
+      type="submit"
+      size="sm"
+      disabled={pending}
+      className="h-9 px-4 text-xs font-semibold cursor-pointer"
+    >
       {pending ? (
-        <>
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Creating policy...
-        </>
+        <span className="flex items-center gap-2">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          Creating...
+        </span>
       ) : (
-        <>
-          <Plus className="h-4 w-4" />
-          Create Policy
-        </>
+        'Create Policy'
       )}
     </Button>
   );
@@ -80,7 +82,7 @@ export default function PolicyCreateForm({
       icon={<ShieldAlert className="h-5 w-5" />}
     >
       <form ref={formRef} action={formAction} className="flex min-h-0 flex-1 flex-col">
-        <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
           <div className="space-y-1.5">
             <Label htmlFor="name" className="text-xs font-medium text-foreground">
               Policy Name <span className="text-destructive">*</span>
@@ -91,7 +93,7 @@ export default function PolicyCreateForm({
               placeholder="e.g. Tier 1 Critical Production Response"
               required
               maxLength={100}
-              className="text-sm"
+              className="h-10 sm:h-9 text-sm"
             />
           </div>
 
@@ -104,10 +106,14 @@ export default function PolicyCreateForm({
               name="description"
               placeholder="Describe when this policy should be used and which services it covers..."
               maxLength={500}
-              className="resize-none text-sm"
+              className="resize-none rounded-md text-sm"
               rows={3}
             />
           </div>
+
+          <p className="text-2xs text-muted-foreground">
+            Escalation steps, delays, and target schedules are added after creating the policy.
+          </p>
 
           {state?.error && (
             <Alert variant="destructive" className="py-2 text-xs">
@@ -117,8 +123,14 @@ export default function PolicyCreateForm({
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-3 border-t border-border bg-muted/30 px-6 py-4">
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+        <div className="sticky bottom-0 z-10 flex shrink-0 items-center justify-end gap-2 border-t border-border bg-card px-5 py-3.5 sm:px-6">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            className="h-9 px-4 text-xs font-medium cursor-pointer"
+          >
             Cancel
           </Button>
           <SubmitButton />

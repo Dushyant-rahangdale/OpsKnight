@@ -15,11 +15,21 @@ import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/shadcn/alert';
-import { ChevronLeft, AlertCircle, Save, Webhook } from 'lucide-react';
+import { AlertCircle, Save, Webhook } from 'lucide-react';
+import Select from '@/components/ui/Select';
+import { PageHeader } from '@/components/patterns';
 import { assertCanModifyService } from '@/lib/rbac';
 import { requirePageAccess } from '@/lib/access/server';
 
 const LISTED_WEBHOOK_TYPES = ['GENERIC', 'GOOGLE_CHAT', 'TEAMS', 'SLACK', 'DISCORD', 'TELEGRAM'];
+const WEBHOOK_TYPE_LABELS = new Map<string, string>([
+  ['GENERIC', 'Generic Webhook'],
+  ['GOOGLE_CHAT', 'Google Chat'],
+  ['TEAMS', 'Microsoft Teams'],
+  ['SLACK', 'Slack'],
+  ['DISCORD', 'Discord'],
+  ['TELEGRAM', 'Telegram'],
+]);
 
 export default async function EditWebhookPage({
   params,
@@ -52,52 +62,24 @@ export default async function EditWebhookPage({
   const deleteWebhookWithIds = deleteWebhookIntegration.bind(null, webhookId, id);
 
   return (
-    <div className="w-full px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
-      <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
-        <Link
-          href="/services"
-          className="hover:text-foreground transition-colors flex items-center gap-1"
-        >
-          <ChevronLeft className="h-3.5 w-3.5" />
-          Services
-        </Link>
-        <span className="opacity-40">/</span>
-        <Link
-          href={`/services/${id}?tab=settings&section=webhooks`}
-          className="hover:text-foreground transition-colors"
-        >
-          {service.name}
-        </Link>
-        <span className="opacity-40">/</span>
-        <Link
-          href={`/services/${id}?tab=settings&section=webhooks`}
-          className="hover:text-foreground transition-colors"
-        >
-          Notifications
-        </Link>
-        <span className="opacity-40">/</span>
-        <span className="font-medium text-foreground">Edit Webhook</span>
-      </div>
-
-      <div className="relative overflow-hidden rounded-2xl border border-border/80 dark:border-border/60 bg-linear-to-r from-card via-card to-primary/5 p-5 sm:p-6 shadow-2xs">
-        <div className="flex items-start gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20 shadow-2xs">
-            <Webhook className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-              Outbound Notification
-            </span>
-            <h1 className="mt-1.5 text-xl sm:text-2xl font-extrabold tracking-tight text-foreground">
-              Edit Webhook Integration
-            </h1>
-            <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
-              Update configuration for <strong className="text-foreground">{webhook.name}</strong>{' '}
-              on <strong className="text-foreground">{service.name}</strong>
-            </p>
-          </div>
-        </div>
-      </div>
+    <div className="w-full space-y-6">
+      <PageHeader
+        eyebrow="Outbound Notification"
+        title="Edit Webhook Integration"
+        icon={Webhook}
+        description={
+          <>
+            Update configuration for <strong className="text-foreground">{webhook.name}</strong> on{' '}
+            <strong className="text-foreground">{service.name}</strong>
+          </>
+        }
+        breadcrumbs={[
+          { label: 'Services', href: '/services' },
+          { label: service.name, href: `/services/${id}?tab=settings&section=webhooks` },
+          { label: 'Notifications', href: `/services/${id}?tab=settings&section=webhooks` },
+          { label: 'Edit Webhook' },
+        ]}
+      />
 
       <div className="max-w-3xl">
         {errorCode === 'duplicate-webhook' && (
@@ -147,25 +129,22 @@ export default async function EditWebhookPage({
                 <Label htmlFor="type">
                   Type <span className="text-destructive">*</span>
                 </Label>
-                <div className="relative">
-                  <select
-                    name="type"
-                    defaultValue={webhook.type}
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                    required
-                  >
-                    <option value="GENERIC">Generic Webhook</option>
-                    <option value="GOOGLE_CHAT">Google Chat</option>
-                    <option value="TEAMS">Microsoft Teams</option>
-                    <option value="SLACK">Slack</option>
-                    <option value="DISCORD">Discord</option>
-                    <option value="TELEGRAM">Telegram</option>
-                    {/* Keep a stored type the list does not offer, so saving does not rewrite it. */}
-                    {!LISTED_WEBHOOK_TYPES.includes(webhook.type) && (
-                      <option value={webhook.type}>{webhook.type}</option>
-                    )}
-                  </select>
-                </div>
+                <Select
+                  id="type"
+                  name="type"
+                  defaultValue={webhook.type}
+                  fullWidth
+                  required
+                  options={[
+                    ...LISTED_WEBHOOK_TYPES.map(value => ({
+                      value,
+                      label: WEBHOOK_TYPE_LABELS.get(value) ?? value,
+                    })),
+                    ...(!LISTED_WEBHOOK_TYPES.includes(webhook.type)
+                      ? [{ value: webhook.type, label: webhook.type }]
+                      : []),
+                  ]}
+                />
               </div>
 
               <div className="space-y-2">

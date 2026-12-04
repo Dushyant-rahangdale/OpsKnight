@@ -14,7 +14,7 @@ import { Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export const heroPrimaryActionClass =
-  'h-9 gap-1.5 bg-white px-3.5 text-xs font-semibold text-zinc-950 shadow-2xs transition-colors hover:bg-zinc-100 shrink-0 select-none cursor-pointer';
+  'h-9 gap-1.5 bg-zinc-100 px-3.5 text-xs font-semibold text-zinc-950 shadow-2xs transition-colors hover:bg-white dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-100 shrink-0 select-none cursor-pointer';
 
 export function useCreateParamState(defaultOpen = false): [boolean, (open: boolean) => void] {
   const [open, setOpen] = useState(defaultOpen);
@@ -45,6 +45,7 @@ export type HeroCreateSheetProps = {
   triggerLabel: string;
   triggerIcon?: ReactNode;
   triggerClassName?: string;
+  trigger?: ReactNode;
   title: string;
   description: string;
   icon?: ReactNode;
@@ -58,38 +59,36 @@ export function HeroCreateSheet({
   triggerLabel,
   triggerIcon,
   triggerClassName,
+  trigger,
   title,
   description,
-  icon,
   sheetClassName,
   children,
 }: HeroCreateSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetTrigger asChild>
-        <Button type="button" size="sm" className={cn(heroPrimaryActionClass, triggerClassName)}>
-          {triggerIcon ?? <Plus className="h-3.5 w-3.5" aria-hidden="true" />}
-          <span>{triggerLabel}</span>
-        </Button>
+        {trigger ?? (
+          <Button type="button" size="sm" className={cn(heroPrimaryActionClass, triggerClassName)}>
+            {triggerIcon ?? <Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+            <span>{triggerLabel}</span>
+          </Button>
+        )}
       </SheetTrigger>
       <SheetContent
         side="right"
-        className={cn('flex w-full flex-col gap-0 p-0 sm:max-w-lg', sheetClassName)}
+        className={cn(
+          'flex w-full flex-col gap-0 overflow-hidden border-0 bg-card p-0 text-card-foreground sm:inset-y-3 sm:right-3 sm:h-[calc(100dvh-1.5rem)] sm:max-w-[480px] sm:rounded-lg sm:border sm:border-border sm:shadow-2xl',
+          sheetClassName
+        )}
       >
-        <SheetHeader className="border-b border-border px-6 py-5 pr-12 text-left">
-          <div className="flex items-center gap-3">
-            {icon && (
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                {icon}
-              </div>
-            )}
-            <div className="min-w-0">
-              <SheetTitle className="text-lg font-semibold">{title}</SheetTitle>
-              <SheetDescription className="text-xs text-muted-foreground">
-                {description}
-              </SheetDescription>
-            </div>
-          </div>
+        <SheetHeader className="shrink-0 space-y-1 border-b border-border bg-card px-5 py-4 pr-12 text-left sm:px-6">
+          <SheetTitle className="text-[15px] font-semibold tracking-tight text-foreground">
+            {title}
+          </SheetTitle>
+          <SheetDescription className="text-xs leading-relaxed text-muted-foreground">
+            {description}
+          </SheetDescription>
         </SheetHeader>
         {children}
       </SheetContent>

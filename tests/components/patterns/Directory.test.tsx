@@ -278,6 +278,29 @@ describe('Directory pattern', () => {
       expect(document.activeElement).toBe(search);
     });
 
+    it('invokes onInspect with o and via the quick inspect action button', () => {
+      const onInspect = vi.fn();
+      render(
+        <DirectoryTable
+          label="People"
+          rows={people}
+          getRowId={r => r.id}
+          columns={cols}
+          onInspect={onInspect}
+          inspectLabel={r => `Inspect ${r.name}`}
+          mobileRow={r => r.name}
+        />
+      );
+      const firstRow = screen.getAllByRole('row')[1];
+      firstRow.focus();
+      fireEvent.keyDown(firstRow, { key: 'o' });
+      expect(onInspect).toHaveBeenCalledWith(people[0]);
+
+      const inspectButtons = screen.getAllByRole('button', { name: `Inspect ${people[1].name}` });
+      fireEvent.click(inspectButtons[0]);
+      expect(onInspect).toHaveBeenCalledWith(people[1]);
+    });
+
     it('columns menu lists only hideable, non-primary columns', () => {
       const { result } = renderHook(() => useDirectoryColumns('menu', cols));
       render(<DirectoryHeader title="People" columns={result.current} />);

@@ -200,6 +200,7 @@ export default function ChangesTable({
           columns={tableColumns}
           hiddenColumns={columns.hidden}
           label="Changes, newest first"
+          onInspect={setInspected}
           rowActions={row => (
             <Button
               type="button"

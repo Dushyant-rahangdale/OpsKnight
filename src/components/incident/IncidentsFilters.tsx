@@ -27,7 +27,7 @@ import {
   MinusCircle,
   Server,
   Check,
-  ChevronsUpDown,
+  ChevronDown,
   Layers,
   Siren,
 } from 'lucide-react';
@@ -378,7 +378,7 @@ export default function IncidentsFilters({
                 role="combobox"
                 aria-expanded={serviceOpen}
                 aria-label="Filter by service"
-                className="h-9 w-full justify-between px-3 text-sm font-normal"
+                className="h-9 w-full justify-between bg-background px-3 text-sm font-normal hover:border-foreground/25 hover:bg-background"
               >
                 <span className="flex min-w-0 items-center gap-2 truncate">
                   <Server className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -388,8 +388,8 @@ export default function IncidentsFilters({
                       : 'All services'}
                   </span>
                 </span>
-                <ChevronsUpDown
-                  className="ml-1 h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-50"
+                <ChevronDown
+                  className={`ml-1 h-4 w-4 shrink-0 text-muted-foreground opacity-50 transition-transform duration-150 ${serviceOpen ? 'rotate-180' : ''}`}
                   aria-hidden="true"
                 />
               </Button>

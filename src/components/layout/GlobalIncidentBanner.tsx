@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ArrowRight, ChevronLeft, ChevronRight, X, Clock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useIncidentAlert, AUTO_DISMISS_TIMEOUT_MS } from '@/contexts/IncidentAlertContext';
+import TruncatedText from '@/components/patterns/TruncatedText';
 
 export function formatElapsed(dateInput: string | Date): string {
   const date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
@@ -85,8 +86,8 @@ export default function GlobalIncidentBanner() {
       className={cn(
         'relative z-30 w-full transition-all duration-200 border-b shadow-md text-xs sm:text-sm',
         isCritical
-          ? 'bg-rose-700 dark:bg-rose-950/95 text-white dark:text-rose-50 border-rose-800 dark:border-rose-800/90 shadow-rose-900/20 dark:shadow-rose-950/20'
-          : 'bg-amber-600 dark:bg-amber-950/95 text-white dark:text-amber-50 border-amber-700 dark:border-amber-800/90 shadow-amber-900/20 dark:shadow-amber-950/20'
+          ? 'bg-rose-700 dark:bg-rose-950/85 text-white dark:text-rose-100 border-rose-800 dark:border-rose-800/60 shadow-rose-900/20 dark:shadow-black/30'
+          : 'bg-amber-600 dark:bg-amber-950/85 text-white dark:text-amber-100 border-amber-700 dark:border-amber-800/60 shadow-amber-900/20 dark:shadow-black/30'
       )}
     >
       {/* Announced once on appearance; the visible banner stays a labelled landmark. */}
@@ -98,8 +99,8 @@ export default function GlobalIncidentBanner() {
         className={cn(
           'h-0.5 w-full',
           isCritical
-            ? 'bg-linear-to-r from-rose-300 via-rose-100 to-rose-300 dark:from-rose-500 dark:via-red-400 dark:to-rose-500'
-            : 'bg-linear-to-r from-amber-300 via-amber-100 to-amber-300 dark:from-amber-500 dark:via-orange-400 dark:to-amber-500'
+            ? 'bg-linear-to-r from-rose-300 via-rose-100 to-rose-300 dark:from-rose-800/60 dark:via-rose-500/60 dark:to-rose-800/60'
+            : 'bg-linear-to-r from-amber-300 via-amber-100 to-amber-300 dark:from-amber-800/60 dark:via-amber-500/60 dark:to-amber-800/60'
         )}
       />
 
@@ -141,19 +142,20 @@ export default function GlobalIncidentBanner() {
           <div className="min-w-0 flex items-center gap-1.5 sm:gap-2 flex-wrap sm:flex-nowrap">
             {currentIncident.service?.name && (
               <>
-                <span className="font-bold text-white/95 truncate max-w-[140px] sm:max-w-[200px] text-xs">
-                  {currentIncident.service.name}
-                </span>
+                <TruncatedText
+                  text={currentIncident.service.name}
+                  side="bottom"
+                  className="font-bold text-white/95 max-w-[140px] sm:max-w-[200px] text-xs"
+                />
                 <span className="text-white/40 hidden sm:inline">&middot;</span>
               </>
             )}
 
             <Link
               href={`/incidents/${currentIncident.id}`}
-              className="font-medium text-white hover:underline truncate max-w-[240px] sm:max-w-[360px] md:max-w-[480px] transition-colors"
-              title={currentIncident.title}
+              className="min-w-0 max-w-[240px] sm:max-w-[360px] md:max-w-[480px] font-medium text-white hover:underline transition-colors"
             >
-              {currentIncident.title}
+              <TruncatedText text={currentIncident.title} side="bottom" />
             </Link>
           </div>
 

@@ -15,7 +15,7 @@ import {
   useDirectoryView,
   type DirectoryColumn,
 } from '@/components/patterns/Directory';
-import { EmptyState } from '@/components/patterns';
+import { EmptyState, TruncatedText } from '@/components/patterns';
 import { Button } from '@/components/ui/shadcn/button';
 import TablePaginationFooter from '@/components/ui/TablePaginationFooter';
 import BusinessServiceFollowButton from '@/components/service/BusinessServiceFollowButton';
@@ -161,7 +161,7 @@ const COLUMNS: readonly DirectoryColumn<CatalogRow>[] = [
     hideable: true,
     cell: row =>
       row.ownerTeam ? (
-        <span className="truncate">{row.ownerTeam.name}</span>
+        <TruncatedText text={row.ownerTeam.name} />
       ) : (
         <span className="text-muted-foreground">No owner</span>
       ),
@@ -217,9 +217,9 @@ function MobileRow({ row }: { row: CatalogRow }) {
       <div className="flex min-w-0 items-center justify-between gap-2">
         <Link
           href={href(row)}
-          className="truncate font-medium text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          className="min-w-0 font-medium text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {row.name}
+          <TruncatedText text={row.name} />
         </Link>
         {row.criticality && (
           <span className="shrink-0 text-xs text-muted-foreground">
@@ -246,16 +246,21 @@ function Card({ row }: { row: CatalogRow }) {
   return (
     <article className="flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4 transition-colors duration-150 hover:bg-muted/40">
       <div className="min-w-0 space-y-1">
-        <h3 className="truncate text-sm font-semibold">
+        <h3 className="min-w-0 text-sm font-semibold">
           <Link
             href={href(row)}
-            className="hover:underline focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            className="block min-w-0 hover:underline focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {row.name}
+            <TruncatedText text={row.name} />
           </Link>
         </h3>
         {row.description && (
-          <p className="line-clamp-2 text-xs text-muted-foreground">{row.description}</p>
+          <TruncatedText
+            as="p"
+            lines={2}
+            text={row.description}
+            className="text-xs text-muted-foreground"
+          />
         )}
       </div>
       <Health row={row} />
@@ -284,10 +289,13 @@ function Card({ row }: { row: CatalogRow }) {
         </div>
       </dl>
       <div className="mt-auto flex items-center justify-between gap-2 border-t pt-3">
-        <span className="truncate text-xs text-muted-foreground">
+        <TruncatedText
+          text={`${row.ownerTeam ? row.ownerTeam.name : 'No owner'} · ${plural(row.followerCount, 'follower')}`}
+          className="text-xs text-muted-foreground"
+        >
           {row.ownerTeam ? row.ownerTeam.name : 'No owner'} ·{' '}
           <span className="tabular-nums">{plural(row.followerCount, 'follower')}</span>
-        </span>
+        </TruncatedText>
         <BusinessServiceFollowButton id={row.id} name={row.name} following={row.following} />
       </div>
     </article>

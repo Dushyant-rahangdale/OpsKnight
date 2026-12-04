@@ -28,9 +28,9 @@
 [data-badge="true"],
 .badge,
 .ui-badge {
-   font-size: 0.6875rem;
-   font-weight: 800;
-   letter-spacing: 0.01em;
+   font-size: 0.75rem;
+   font-weight: 600;
+   letter-spacing: 0;
    line-height: 1.35;
    mix-blend-mode: normal;
 }

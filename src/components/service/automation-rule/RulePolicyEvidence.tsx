@@ -77,7 +77,7 @@ function Checked({ row }: { row: RulePolicyRow }) {
 export function RulePolicyEvidence({ checks }: { checks: RulePolicyRow[] }) {
   if (checks.length === 0)
     return (
-      <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border/80 bg-card/60 backdrop-blur-xs px-4 py-8 text-center">
+      <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border bg-card px-4 py-8 text-center">
         <ShieldCheck className="h-6 w-6 text-muted-foreground" aria-hidden />
         <p className="text-sm font-semibold text-foreground">No Agent policy checks recorded.</p>
         <p className="text-xs text-muted-foreground">
@@ -87,7 +87,7 @@ export function RulePolicyEvidence({ checks }: { checks: RulePolicyRow[] }) {
     );
   return (
     <>
-      <div className="hidden overflow-hidden rounded-xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/50 backdrop-blur-xs shadow-2xs md:block">
+      <div className="hidden overflow-hidden rounded-lg border border-border bg-card shadow-xs md:block">
         <Table aria-label="Read-only policy evidence">
           <TableHeader className="bg-muted/40">
             <TableRow className="border-border/60">
@@ -106,10 +106,7 @@ export function RulePolicyEvidence({ checks }: { checks: RulePolicyRow[] }) {
                 <TableCell>
                   <PolicyStatusBadge status={check.status} />
                 </TableCell>
-                <TableCell
-                  className="max-w-48 truncate font-medium text-xs"
-                  title={check.agent}
-                >
+                <TableCell className="max-w-48 truncate font-medium text-xs" title={check.agent}>
                   {check.agent}
                 </TableCell>
                 <TableCell className="text-xs">
@@ -134,7 +131,7 @@ export function RulePolicyEvidence({ checks }: { checks: RulePolicyRow[] }) {
       </div>
       <ul
         aria-label="Read-only policy evidence"
-        className="divide-y divide-border/60 rounded-xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/50 backdrop-blur-xs shadow-2xs md:hidden"
+        className="divide-y divide-border rounded-lg border border-border bg-card shadow-xs md:hidden"
       >
         {checks.map(check => (
           <li key={check.id} className="space-y-1.5 px-3 py-3 text-sm">

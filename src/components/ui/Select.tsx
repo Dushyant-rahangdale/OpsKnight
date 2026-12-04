@@ -50,6 +50,7 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
     leftIcon,
     rightIcon,
     className,
+    style,
     id,
     ...props
   },
@@ -89,6 +90,7 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
         <select
           ref={ref}
           id={selectId}
+          style={{ WebkitAppearance: 'none', appearance: 'none', ...style }}
           className={cn(
             'ui-select flex w-full cursor-pointer appearance-none rounded-md border border-input bg-card text-foreground ring-offset-background transition-colors duration-150',
             'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
@@ -123,7 +125,7 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
             rightIcon ? legacyIconInsetClass(size, 'right') : 'right-3'
           )}
         >
-          {rightIcon ?? <ChevronDown className="h-4 w-4 opacity-70" aria-hidden="true" />}
+          {rightIcon ?? <ChevronDown className="h-4 w-4 opacity-50" aria-hidden="true" />}
         </span>
       </div>
       {error && (

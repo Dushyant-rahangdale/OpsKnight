@@ -6,6 +6,7 @@ import { notify } from '@/lib/toast';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { Button } from '@/components/ui/shadcn/button';
+import Select from '@/components/ui/Select';
 import { Loader2, Save } from 'lucide-react';
 
 type Member = {
@@ -100,30 +101,33 @@ export default function EditTeamForm({
           <Label htmlFor="teamLeadId" className="text-xs font-medium text-foreground">
             Team Lead (Optional)
           </Label>
-          <select
+          <Select
             id="teamLeadId"
             value={teamLeadId}
             onChange={e => setTeamLeadId(e.target.value)}
             disabled={!canUpdate || isPending}
-            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs ring-offset-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <option value="">No team lead designated</option>
-            {members
-              // A disabled member cannot be picked as lead; keep the current lead listed so the
-              // select still shows who it is.
-              .filter(
-                member =>
-                  !member.user.status ||
-                  member.user.status === 'ACTIVE' ||
-                  member.userId === team.teamLeadId
-              )
-              .map(member => (
-                <option key={member.userId} value={member.userId}>
-                  {member.user.name} ({member.role})
-                  {member.user.status && member.user.status !== 'ACTIVE' ? ' · disabled' : ''}
-                </option>
-              ))}
-          </select>
+            size="sm"
+            fullWidth
+            className="h-9 text-xs"
+            options={[
+              { value: '', label: 'No team lead designated' },
+              ...members
+                // A disabled member cannot be picked as lead; keep the current lead listed so the
+                // select still shows who it is.
+                .filter(
+                  member =>
+                    !member.user.status ||
+                    member.user.status === 'ACTIVE' ||
+                    member.userId === team.teamLeadId
+                )
+                .map(member => ({
+                  value: member.userId,
+                  label: `${member.user.name} (${member.role})${
+                    member.user.status && member.user.status !== 'ACTIVE' ? ' · disabled' : ''
+                  }`,
+                })),
+            ]}
+          />
         </div>
       </div>
 

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { Textarea } from '@/components/ui/shadcn/textarea';
+import Select from '@/components/ui/Select';
 
 export const nativeSelectClassName =
   'flex h-9 w-full rounded-xl border border-input/80 dark:border-border/70 bg-background/80 hover:bg-accent/40 px-3 py-1.5 text-xs font-medium shadow-2xs transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50 text-foreground cursor-pointer';
@@ -79,19 +80,18 @@ export function RunbookDetailsSheet({
         </div>
         <div className="space-y-2">
           <Label htmlFor="metadata-owner-team">Owner team</Label>
-          <select
+          <Select
             id="metadata-owner-team"
             name="ownerTeamId"
             defaultValue={runbook.ownerTeamId ?? ''}
-            className={nativeSelectClassName}
-          >
-            <option value="">No owner team</option>
-            {teams.map(team => (
-              <option key={team.id} value={team.id}>
-                {team.name}
-              </option>
-            ))}
-          </select>
+            size="sm"
+            fullWidth
+            className="h-9 text-xs"
+            options={[
+              { value: '', label: 'No owner team' },
+              ...teams.map(team => ({ value: team.id, label: team.name })),
+            ]}
+          />
         </div>
         <div className="space-y-2">
           <Label htmlFor="metadata-tags">Tags</Label>

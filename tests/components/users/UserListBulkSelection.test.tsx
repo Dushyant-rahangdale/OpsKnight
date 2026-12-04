@@ -92,4 +92,20 @@ describe('UserList bulk selection', () => {
     expect(await within(dialog).findByText('Platform: Bob becomes Carol')).toBeInTheDocument();
     expect(preview).toHaveBeenCalledWith(['u1']);
   });
+
+  it('opens the user quick inspect drawer with o shortcut or inspect button', () => {
+    render(list(pageOne));
+    const inspectBtn = screen.getAllByRole('button', { name: 'Inspect Alice' })[0];
+    fireEvent.click(inspectBtn);
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('u1@example.com')).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'View Full Profile' })).toHaveAttribute(
+      'href',
+      '/users/u1'
+    );
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /close panel/i }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });

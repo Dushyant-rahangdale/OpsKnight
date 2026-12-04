@@ -239,7 +239,7 @@ export default async function PolicyDetailPage({
 
   // Tab 2: Linked Services Content
   const servicesContent = (
-    <Card className="border-ink-200/80 bg-card shadow-2xs">
+    <Card className="border-border bg-card shadow-2xs">
       <CardHeader className="pb-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
@@ -264,8 +264,8 @@ export default async function PolicyDetailPage({
       </CardHeader>
       <CardContent>
         {services.length === 0 ? (
-          <div className="p-8 text-center rounded-xl border border-dashed border-ink-200 bg-ink-50/50 space-y-2">
-            <Server className="h-8 w-8 text-slate-300 mx-auto" />
+          <div className="p-8 text-center rounded-xl border border-dashed border-border bg-muted/20 space-y-2">
+            <Server className="h-8 w-8 text-muted-foreground/60 mx-auto" />
             <h4 className="text-sm font-semibold text-foreground">No services attached</h4>
             <p className="text-xs text-muted-foreground max-w-md mx-auto">
               Attach services to this escalation policy so that when alerts fire on a service,
@@ -285,21 +285,22 @@ export default async function PolicyDetailPage({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {services.map(service => (
               <Link key={service.id} href={`/services/${service.id}`} className="block group">
-                <div className="p-4 rounded-xl border border-ink-200/80 bg-card hover:border-primary/50 hover:bg-primary/5 transition-all flex items-start justify-between shadow-2xs">
+                <div className="p-4 rounded-xl border border-border bg-card hover:border-primary/50 hover:bg-primary/5 transition-all flex items-start justify-between shadow-2xs">
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="font-semibold text-xs text-foreground group-hover:text-primary transition-colors flex items-center gap-1.5 truncate">
-                      <Server className="h-3.5 w-3.5 text-ink-400 group-hover:text-primary shrink-0 transition-colors" />
+                      <Server className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary shrink-0 transition-colors" />
                       <span className="truncate">{service.name}</span>
                     </div>
                     {service.team ? (
-                      <p className="text-[11px] text-muted-foreground truncate">
-                        Team: <span className="font-medium text-ink-700">{service.team.name}</span>
+                      <p className="text-xs text-muted-foreground truncate">
+                        Team:{' '}
+                        <span className="font-medium text-foreground">{service.team.name}</span>
                       </p>
                     ) : (
-                      <p className="text-[11px] text-ink-400 italic">No team assigned</p>
+                      <p className="text-xs text-muted-foreground italic">No team assigned</p>
                     )}
                   </div>
-                  <ExternalLink className="h-3.5 w-3.5 text-slate-300 group-hover:text-primary shrink-0 ml-2 transition-colors" />
+                  <ExternalLink className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary shrink-0 ml-2 transition-colors" />
                 </div>
               </Link>
             ))}
@@ -311,7 +312,7 @@ export default async function PolicyDetailPage({
 
   // Tab 3: Policy Activity History Content
   const activityContent = (
-    <Card className="border-ink-200/80 bg-card shadow-2xs">
+    <Card className="border-border bg-card shadow-2xs">
       <CardHeader className="pb-4">
         <CardTitle className="text-base font-bold flex items-center gap-2">
           <Activity className="h-4 w-4 text-primary" />
@@ -427,7 +428,7 @@ export default async function PolicyDetailPage({
   );
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
+    <div className="w-full space-y-6">
       {/* Centralized Hero Header */}
       <DetailHeroBanner
         breadcrumb={{

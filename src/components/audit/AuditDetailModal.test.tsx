@@ -38,6 +38,7 @@ describe('AuditDetailModal', () => {
     expect(screen.getByText('INCIDENT_CREATE')).toBeInTheDocument();
     expect(screen.getByText('Dushyant')).toBeInTheDocument();
     expect(screen.getByText('inc_9999')).toBeInTheDocument();
-    expect(screen.getByText(/API Outage/)).toBeInTheDocument();
+    expect(screen.getByText('API Outage')).toBeInTheDocument();
+    expect(screen.getByText(/"title": "API Outage"/)).toBeInTheDocument();
   });
 });

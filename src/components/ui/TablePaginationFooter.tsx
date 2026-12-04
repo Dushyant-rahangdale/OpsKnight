@@ -17,6 +17,7 @@ export type TablePaginationFooterProps = {
   nextHref?: string;
   pageHref?: (page: number) => string;
   onPageChange?: (page: number) => void;
+  keyboardHint?: string;
   className?: string;
 };
 
@@ -39,6 +40,7 @@ export default function TablePaginationFooter({
   nextHref,
   pageHref,
   onPageChange,
+  keyboardHint,
   className,
 }: TablePaginationFooterProps) {
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
@@ -69,6 +71,12 @@ export default function TablePaginationFooter({
         </span>{' '}
         {unitLabel}
       </div>
+
+      {keyboardHint && (
+        <span className="hidden lg:inline-flex items-center rounded border border-border bg-card px-2 py-0.5 font-mono text-2xs text-muted-foreground">
+          {keyboardHint}
+        </span>
+      )}
 
       <div className="flex items-center gap-1.5">
         {isLinkMode ? (

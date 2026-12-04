@@ -43,6 +43,7 @@ import {
   Building2,
   Briefcase,
   AlertTriangle,
+  Eye,
   Trash2,
   User,
   UserX,
@@ -58,6 +59,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import TruncatedText from '@/components/patterns/TruncatedText';
 import type { UserDependencyReport } from '@/lib/users/dependencies';
 
 type Team = {
@@ -100,6 +102,7 @@ type UserCardProps = {
   onGenerateInvite?: () => void;
   onUpdateRole?: (role: string) => void;
   onAddToTeam?: (teamId: string) => void;
+  onInspect?: () => void;
   /** False when the workspace requires SSO, so password resets cannot be used. */
   passwordResetAvailable?: boolean;
 };
@@ -160,6 +163,7 @@ export function UserActionsMenu({
   onGetDependencies,
   onUpdateRole,
   onAddToTeam,
+  onInspect,
   passwordResetAvailable = true,
 }: UserActionsMenuProps) {
   const router = useRouter();
@@ -263,7 +267,7 @@ export function UserActionsMenu({
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7 rounded-md hover:bg-accent text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+            className="h-11 w-11 sm:h-7 sm:w-7 rounded-md hover:bg-accent text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
           >
             <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
             <span className="sr-only">Open user actions for {user.name}</span>
@@ -273,6 +277,11 @@ export function UserActionsMenu({
           <DropdownMenuLabel>User Actions</DropdownMenuLabel>
           <DropdownMenuSeparator />
 
+          {onInspect && (
+            <DropdownMenuItem onClick={onInspect} className="cursor-pointer">
+              <Eye /> Quick Inspect
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onClick={() => router.push(`/users/${user.id}`)}>
             <User /> View Full Profile
           </DropdownMenuItem>
@@ -662,7 +671,7 @@ export function UserEmail({ user, showMeta = false }: { user: DirectoryUser; sho
   };
   return (
     <span className="flex min-w-0 items-center gap-1" title={meta || undefined}>
-      <span className="truncate">{user.email}</span>
+      <TruncatedText text={user.email} />
       {showMeta && meta && (
         <span className="hidden min-w-0 shrink-4 truncate text-muted-foreground/80 xl:inline">
           · {meta}
@@ -745,10 +754,11 @@ export function UserTeams({
         <span
           key={member.id}
           className="inline-flex min-w-0 max-w-[120px] items-center gap-1 rounded-md border border-border/60 bg-muted/40 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground"
-          title={`${member.team.name} (${member.role})`}
         >
           <Users className="h-2.5 w-2.5 shrink-0 opacity-60" aria-hidden="true" />
-          <span className="truncate">{member.team.name}</span>
+          <TruncatedText text={`${member.team.name} (${member.role})`}>
+            {member.team.name}
+          </TruncatedText>
         </span>
       ))}
       {memberships.length > 2 && (
@@ -767,77 +777,90 @@ export function UserTeams({
   );
 }
 
-/** Card view: identity, role, non-active status and the menu on top; job/department and teams below. */
+/** Card view: identity, role, status and actions cleanly organized; job/department and teams in footer. */
 export function UserCard({ selected, onSelect, ...props }: UserCardProps) {
-  const { user, isCurrentUser, isAdmin } = props;
+  const { user, isCurrentUser, isAdmin, onInspect } = props;
   return (
     <div
       className={cn(
-        'group relative flex flex-col gap-2.5 rounded-lg border bg-card p-3 text-card-foreground transition-colors',
+        'group relative flex flex-col justify-between overflow-hidden rounded-lg border bg-card text-card-foreground shadow-xs transition-colors',
         selected
           ? 'border-primary bg-primary/3 ring-1 ring-primary/30'
-          : 'border-border/70 hover:border-border hover:bg-muted/30'
+          : 'border-border hover:border-foreground/25 hover:bg-muted/20'
       )}
     >
-      <div className="flex items-start gap-2.5">
-        {isAdmin && !isCurrentUser && (
-          <div className="flex h-8 items-center">
-            <Checkbox
-              checked={selected}
-              onCheckedChange={onSelect}
-              aria-label={`Select ${user.name}`}
-            />
-          </div>
-        )}
-        <Link href={`/users/${user.id}`} tabIndex={-1} aria-hidden="true" className="shrink-0">
-          <UserAvatar
-            userId={user.id}
-            avatarUrl={user.avatarUrl}
-            name={user.name}
-            gender={user.gender}
-            size="sm"
-            className="rounded-full ring-1 ring-border/80"
-            aria-hidden
-          />
-        </Link>
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <Link
-              href={`/users/${user.id}`}
-              className="truncate rounded-sm text-sm font-medium text-foreground underline-offset-2 hover:text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {user.name}
+      <div className="space-y-2.5 p-3.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-start gap-2.5">
+            {isAdmin && !isCurrentUser && (
+              <div className="flex h-8 shrink-0 items-center">
+                <Checkbox
+                  checked={selected}
+                  onCheckedChange={onSelect}
+                  aria-label={`Select ${user.name}`}
+                />
+              </div>
+            )}
+            <Link href={`/users/${user.id}`} tabIndex={-1} aria-hidden="true" className="shrink-0">
+              <UserAvatar
+                userId={user.id}
+                avatarUrl={user.avatarUrl}
+                name={user.name}
+                gender={user.gender}
+                size="sm"
+                className="rounded-full ring-1 ring-border"
+                aria-hidden
+              />
             </Link>
-            {isCurrentUser && <UserYouBadge />}
+            <div className="min-w-0">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Link
+                  href={`/users/${user.id}`}
+                  className="min-w-0 rounded-sm text-sm font-semibold text-foreground underline-offset-2 hover:text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <TruncatedText text={user.name} />
+                </Link>
+                {isCurrentUser && <UserYouBadge />}
+              </div>
+              <div className="text-xs text-muted-foreground">
+                <UserEmail user={user} />
+              </div>
+            </div>
           </div>
-          <div className="text-xs text-muted-foreground">
-            <UserEmail user={user} />
+          <div className="-mr-1.5 -mt-1.5 flex shrink-0 items-center gap-0.5">
+            {onInspect && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={onInspect}
+                aria-label={`Inspect ${user.name}`}
+                className="h-11 w-11 sm:h-7 sm:w-7 text-muted-foreground opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-opacity hover:text-foreground"
+              >
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            )}
+            <UserActionsMenu {...props} />
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+
+        <div className="flex flex-wrap items-center gap-2 pl-0.5">
           <UserRoleBadge user={user} />
-          {user.status !== 'ACTIVE' && <UserStatus status={user.status} />}
-          <UserActionsMenu {...props} />
+          <UserStatus status={user.status} />
         </div>
       </div>
 
-      <div className="flex min-h-6 min-w-0 items-center gap-1.5 overflow-hidden text-[11px] text-muted-foreground">
+      <div className="flex min-h-9 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-t border-border bg-muted/20 px-3.5 py-2 text-xs text-muted-foreground">
         {user.jobTitle && (
-          <span
-            className="inline-flex max-w-[130px] shrink-0 items-center gap-1 truncate"
-            title="Job title"
-          >
+          <span className="inline-flex max-w-[140px] shrink-0 items-center gap-1">
             <Briefcase className="h-3 w-3 shrink-0 opacity-60" aria-hidden="true" />
-            <span className="truncate">{user.jobTitle}</span>
+            <TruncatedText text={user.jobTitle} />
           </span>
         )}
         {user.department && (
-          <span
-            className="inline-flex max-w-[130px] shrink-0 items-center gap-1 truncate"
-            title="Department"
-          >
+          <span className="inline-flex max-w-[140px] shrink-0 items-center gap-1">
             <Building2 className="h-3 w-3 shrink-0 opacity-60" aria-hidden="true" />
-            <span className="truncate">{user.department}</span>
+            <TruncatedText text={user.department} />
           </span>
         )}
         {(user.jobTitle || user.department) && (

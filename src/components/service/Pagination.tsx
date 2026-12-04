@@ -9,6 +9,7 @@ type PaginationProps = {
   totalItems: number;
   itemsPerPage: number;
   itemLabel?: string;
+  keyboardHint?: string;
 };
 
 export default function Pagination({
@@ -17,6 +18,7 @@ export default function Pagination({
   totalItems,
   itemsPerPage,
   itemLabel = 'service',
+  keyboardHint,
 }: PaginationProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -40,6 +42,7 @@ export default function Pagination({
         totalCount={totalItems}
         itemLabel={itemLabel}
         pageHref={buildPageUrl}
+        keyboardHint={keyboardHint}
       />
     </nav>
   );

@@ -1,8 +1,9 @@
 import Link from 'next/link';
+import prisma from '@/lib/prisma';
 import { getUserPermissions } from '@/lib/rbac';
-import { isAdministratorRole } from '@/lib/authorization';
+import { isAdministratorRole, PAGEABLE_USER_WHERE } from '@/lib/authorization';
 import { getAllTemplates } from '../template-actions';
-import DetailHeroBanner from '@/components/ui/DetailHeroBanner';
+import { PageHeader } from '@/components/patterns';
 import TemplatesListClient from '@/components/incident/TemplatesListClient';
 import { Button } from '@/components/ui/shadcn/button';
 import { LayoutTemplate, Plus } from 'lucide-react';
@@ -14,8 +15,19 @@ export default async function TemplatesPage() {
   await requirePageAccess('/incidents/templates');
   const permissions = await getUserPermissions();
   const canManageTemplates = permissions.isResponderOrAbove;
+  const isAdmin = isAdministratorRole(permissions.role);
 
-  const templates = await getAllTemplates(permissions.id, isAdministratorRole(permissions.role));
+  const [templates, services, users] = await Promise.all([
+    getAllTemplates(permissions.id, isAdmin),
+    prisma.service.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
+    canManageTemplates
+      ? prisma.user.findMany({
+          where: { status: 'ACTIVE', ...PAGEABLE_USER_WHERE },
+          orderBy: { name: 'asc' },
+          select: { id: true, name: true },
+        })
+      : Promise.resolve([]),
+  ]);
 
   const totalCount = templates.length;
   const highUrgencyCount = templates.filter(t => t.defaultUrgency === 'HIGH').length;
@@ -23,58 +35,51 @@ export default async function TemplatesPage() {
   const servicesCount = new Set(templates.map(t => t.defaultServiceId).filter(Boolean)).size;
 
   return (
-    <main className="w-full px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-5">
-      {/* Unified Hero Banner */}
-      <DetailHeroBanner
-        breadcrumb={{
-          label: 'Incidents',
-          href: '/incidents',
-          current: 'Templates',
-        }}
-        tag="Standard Operating Procedures"
+    <div className="w-full space-y-5">
+      <PageHeader
+        eyebrow="Incident management"
         title="Incident Templates"
-        subtitle="Standardize incident triage with pre-configured titles, severities, runbooks, and service routing."
-        icon={
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-zinc-800/80 text-white border border-zinc-700/80 shadow-2xs">
-            <LayoutTemplate className="h-6 w-6 text-rose-500" aria-hidden="true" />
-          </div>
-        }
+        description="Standardize triage with pre-configured titles, severities, services, and responder roles."
+        icon={LayoutTemplate}
+        breadcrumbs={[{ label: 'Incidents', href: '/incidents' }, { label: 'Templates' }]}
         stats={[
           { label: 'Total', value: totalCount },
           {
             label: 'High Urgency',
             value: highUrgencyCount,
-            valueClassName: 'text-rose-400',
+            valueClassName: highUrgencyCount > 0 ? 'text-rose-400' : undefined,
           },
           {
-            label: 'Public SOPs',
+            label: 'Public',
             value: publicCount,
-            valueClassName: 'text-emerald-400',
+            valueClassName: publicCount > 0 ? 'text-emerald-400' : undefined,
           },
-          {
-            label: 'Services Linked',
-            value: servicesCount,
-          },
+          { label: 'Services Linked', value: servicesCount },
         ]}
-        actions={
-          canManageTemplates && (
-            <Link href="/incidents/templates/create">
-              <Button className="bg-white hover:bg-zinc-100 text-zinc-900 font-semibold shadow-2xs transition-all cursor-pointer">
-                <Plus className="w-4 h-4 mr-1.5" />
+        primaryAction={
+          canManageTemplates ? (
+            <Button
+              asChild
+              size="sm"
+              className="bg-zinc-100 font-semibold text-zinc-950 shadow-2xs hover:bg-white dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-100"
+            >
+              <Link href="/incidents/templates/create">
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 Create Template
-              </Button>
-            </Link>
-          )
+              </Link>
+            </Button>
+          ) : undefined
         }
       />
 
-      {/* Interactive Templates List with Search & Filtering */}
       <TemplatesListClient
         templates={templates}
+        services={services}
+        users={users}
         currentUserId={permissions.id}
         canManageTemplates={canManageTemplates}
-        isAdmin={permissions.role === 'ADMIN'}
+        isAdmin={isAdmin}
       />
-    </main>
+    </div>
   );
 }

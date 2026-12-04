@@ -21,11 +21,11 @@ describe('InviteUserModal', () => {
     expect(screen.getByTestId('user-create-form')).toBeInTheDocument();
 
     // Close button has proper accessibility labels and icon
-    const closeBtn = screen.getByRole('button', { name: /close dialog/i });
+    const closeBtn = screen.getByRole('button', { name: /close panel/i });
     expect(closeBtn).toBeInTheDocument();
     expect(closeBtn).toHaveAttribute('title', 'Close (Esc)');
 
-    // Close button closes the dialog
+    // Close button closes the sheet
     fireEvent.click(closeBtn);
     expect(screen.queryByText('Invite New User')).not.toBeInTheDocument();
   });

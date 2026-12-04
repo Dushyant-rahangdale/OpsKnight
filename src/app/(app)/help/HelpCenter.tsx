@@ -217,7 +217,7 @@ export default function HelpCenter({ mcpEntry }: { mcpEntry?: React.ReactNode })
   }, [selectedCategory, searchQuery]);
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-8 px-4 py-6 md:px-6 md:py-8">
+    <div className="w-full space-y-8">
       <PageHeader
         eyebrow="Documentation & Resources"
         title="Help Center"

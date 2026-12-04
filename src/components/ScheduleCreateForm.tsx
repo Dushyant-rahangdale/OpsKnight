@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { Alert, AlertDescription } from '@/components/ui/shadcn/alert';
-import { AlertCircle, Calendar, Loader2, Plus } from 'lucide-react';
+import { AlertCircle, Calendar, Loader2 } from 'lucide-react';
 import type { ScheduleActionState } from '@/lib/schedule-action-errors';
 import { HeroCreateSheet, useCreateParamState } from '@/components/patterns/CreateSheet';
 
@@ -22,17 +22,19 @@ type ScheduleCreateFormProps = {
 function SubmitButton() {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" disabled={pending} className="gap-2 font-medium shadow-2xs">
+    <Button
+      type="submit"
+      size="sm"
+      disabled={pending}
+      className="h-9 px-4 text-xs font-semibold cursor-pointer"
+    >
       {pending ? (
-        <>
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Creating schedule...
-        </>
+        <span className="flex items-center gap-2">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          Creating...
+        </span>
       ) : (
-        <>
-          <Plus className="h-4 w-4" />
-          Create Schedule
-        </>
+        'Create Schedule'
       )}
     </Button>
   );
@@ -79,7 +81,7 @@ export default function ScheduleCreateForm({
       icon={<Calendar className="h-5 w-5" />}
     >
       <form ref={formRef} action={formAction} className="flex min-h-0 flex-1 flex-col">
-        <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
           <div className="space-y-1.5">
             <Label htmlFor="name" className="text-xs font-medium text-foreground">
               Schedule Name <span className="text-destructive">*</span>
@@ -90,7 +92,7 @@ export default function ScheduleCreateForm({
               placeholder="e.g. Primary SRE Rotation"
               required
               maxLength={200}
-              className="text-sm"
+              className="h-10 sm:h-9 text-sm"
             />
           </div>
 
@@ -101,6 +103,11 @@ export default function ScheduleCreateForm({
             <TimeZoneSelect name="timeZone" defaultValue="UTC" />
           </div>
 
+          <p className="text-2xs text-muted-foreground">
+            Rotation layers, handoff windows, and responders are configured on the schedule page
+            immediately after creation.
+          </p>
+
           {state?.error && (
             <Alert variant="destructive" className="py-2 text-xs">
               <AlertCircle className="h-4 w-4" />
@@ -109,8 +116,14 @@ export default function ScheduleCreateForm({
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-3 border-t border-border bg-muted/30 px-6 py-4">
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+        <div className="sticky bottom-0 z-10 flex shrink-0 items-center justify-end gap-2 border-t border-border bg-card px-5 py-3.5 sm:px-6">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            className="h-9 px-4 text-xs font-medium cursor-pointer"
+          >
             Cancel
           </Button>
           <SubmitButton />

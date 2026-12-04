@@ -287,6 +287,7 @@ export default async function UsersPage({ searchParams }: UsersPageProps) {
                 itemLabel="user"
                 prevHref={page > 1 ? buildPaginationUrl(baseParams, page - 1) : undefined}
                 nextHref={page < totalPages ? buildPaginationUrl(baseParams, page + 1) : undefined}
+                keyboardHint="j/k navigate · o inspect · Enter open · x select"
               />
             </nav>
           )}

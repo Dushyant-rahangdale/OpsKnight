@@ -18,7 +18,6 @@ import {
   ShieldCheck,
   Send,
   FileCode2,
-  Sparkles,
   ArrowRight,
   Shield,
   HelpCircle,
@@ -191,11 +190,11 @@ export default function MicrosoftTeamsSetupWizard({
   return (
     <div className="space-y-6">
       {/* Wizard Progress Stepper Header */}
-      <div className="rounded-xl border bg-card p-4 sm:p-5 shadow-xs">
+      <div className="rounded-lg border border-border bg-card p-4 sm:p-5 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div>
             <h3 className="text-sm font-semibold flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-primary" />
+              <ShieldCheck className="h-4 w-4 text-primary" />
               Guided Setup: Zero-Doc Integration Wizard
             </h3>
             <p className="text-xs text-muted-foreground mt-0.5">

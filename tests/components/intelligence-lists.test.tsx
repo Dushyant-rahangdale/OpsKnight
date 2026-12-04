@@ -21,7 +21,13 @@ import type { AlertListRow } from '@/lib/intelligence/lists/alerts';
 import type { ChangeListRow } from '@/lib/intelligence/lists/changes';
 import type { AttentionItem } from '@/lib/intelligence/overview/attention-contract';
 
-beforeEach(() => push.mockReset());
+beforeEach(() => {
+  push.mockReset();
+  window.HTMLElement.prototype.hasPointerCapture = () => false;
+  window.HTMLElement.prototype.setPointerCapture = () => {};
+  window.HTMLElement.prototype.releasePointerCapture = () => {};
+  window.HTMLElement.prototype.scrollIntoView = () => {};
+});
 
 const alert = (overrides: Partial<AlertListRow> = {}): AlertListRow => ({
   id: 'alert-1',
@@ -278,7 +284,12 @@ describe('ListFilterBar', () => {
     },
   ];
 
-  it('navigates on change, leaving defaults and the cursor out of the URL', () => {
+  async function pickSelect(label: string, option: string) {
+    fireEvent.keyDown(screen.getByRole('combobox', { name: label }), { key: 'ArrowDown' });
+    fireEvent.click(await screen.findByRole('option', { name: option }));
+  }
+
+  it('navigates on change, leaving defaults and the cursor out of the URL', async () => {
     render(
       <ListFilterBar
         basePath="/alerts"
@@ -287,12 +298,12 @@ describe('ListFilterBar', () => {
         defaults={{ window: '24h' }}
       />
     );
-    fireEvent.change(screen.getByLabelText('Service'), { target: { value: 'svc-1' } });
+    await pickSelect('Service', 'Checkout');
     expect(push).toHaveBeenLastCalledWith('/alerts?service=svc-1');
-    fireEvent.change(screen.getByLabelText('Time range'), { target: { value: '7d' } });
+    await pickSelect('Time range', 'Last 7 days');
     expect(push).toHaveBeenLastCalledWith('/alerts?service=svc-1&window=7d');
-    fireEvent.change(screen.getByLabelText('Service'), { target: { value: '' } });
-    fireEvent.change(screen.getByLabelText('Time range'), { target: { value: '24h' } });
+    await pickSelect('Service', 'All services');
+    await pickSelect('Time range', 'Last 24 hours');
     expect(push).toHaveBeenLastCalledWith('/alerts');
   });
 

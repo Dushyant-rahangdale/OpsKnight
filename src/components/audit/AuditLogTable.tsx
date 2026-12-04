@@ -15,7 +15,8 @@ import UserAvatar from '@/components/UserAvatar';
 import { cn } from '@/lib/utils';
 import AuditActionBadge from './AuditActionBadge';
 import AuditDetailModal, { getEntityHref, AuditLogEntry } from './AuditDetailModal';
-import { EmptyState } from '@/components/patterns';
+import { EmptyState, TruncatedText } from '@/components/patterns';
+import { useListKeyboardNav } from '@/hooks/useListKeyboardNav';
 import {
   LogPagination,
   LogTableCard,
@@ -50,6 +51,11 @@ export default function AuditLogTable({
   hasFilters = false,
 }: AuditLogTableProps) {
   const [selectedLog, setSelectedLog] = useState<AuditLogEntry | null>(null);
+  const { focusedIndex, setFocusedIndex } = useListKeyboardNav({
+    items: logs,
+    disabled: Boolean(selectedLog),
+    onInspect: setSelectedLog,
+  });
 
   const clearHref = '/audit';
 
@@ -88,115 +94,186 @@ export default function AuditLogTable({
             }
           />
         ) : (
-          <LogTableScroll label="Audit log entries">
-            <Table className="min-w-[900px]">
-              <TableHeader className="bg-muted/40">
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className={cn(logHeadClass, 'w-[180px]')}>Time</TableHead>
-                  <TableHead className={logHeadClass}>Actor</TableHead>
-                  <TableHead className={logHeadClass}>Action</TableHead>
-                  <TableHead className={logHeadClass}>Entity</TableHead>
-                  <TableHead className={logHeadClass}>Details</TableHead>
-                  <TableHead className={cn(logHeadClass, 'w-[96px] text-right')}>
-                    <span className="sr-only">Open</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {logs.map(log => {
-                  const entityHref = getEntityHref(log.entityType, log.entityId);
-                  const actorName = log.actor?.name || log.actorName || 'System';
+          <>
+            <ul aria-label="Audit log entries" className="divide-y divide-border sm:hidden">
+              {logs.map(log => {
+                const entityHref = getEntityHref(log.entityType, log.entityId);
+                const actorName = log.actor?.name || log.actorName || 'System';
+                return (
+                  <li key={log.id} className="space-y-2 px-4 py-3.5 text-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1 space-y-1 overflow-hidden">
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                          <AuditActionBadge action={log.action} />
+                          <TruncatedText
+                            text={actorName}
+                            className="max-w-[180px] text-xs font-medium text-foreground"
+                          />
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          <span className="font-medium text-foreground/80">
+                            {log.entityType.replace(/_/g, ' ')}
+                          </span>
+                          {entityHref && log.entityId ? (
+                            <>
+                              {' · '}
+                              <Link href={entityHref} className="font-mono hover:underline">
+                                {log.entityId}
+                              </Link>
+                            </>
+                          ) : log.entityId ? (
+                            <span className="font-mono"> · {log.entityId}</span>
+                          ) : null}
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setSelectedLog(log)}
+                        aria-label={`Inspect details for ${log.action} by ${actorName}`}
+                        className="-mr-1.5 h-11 w-11 shrink-0 text-muted-foreground hover:text-foreground"
+                      >
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </div>
+                    {log.details && log.details !== '-' && (
+                      <TruncatedText
+                        as="code"
+                        text={log.details}
+                        className="rounded bg-muted/40 px-2 py-1 font-mono text-xs text-muted-foreground"
+                      />
+                    )}
+                    <div className="text-xs text-muted-foreground">
+                      <LogTimestamp date={log.createdAt} timeZone={userTimeZone} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
 
-                  return (
-                    <TableRow key={log.id} className={logRowClass}>
-                      <TableCell className={logCellClass}>
-                        <LogTimestamp date={log.createdAt} timeZone={userTimeZone} />
-                      </TableCell>
-                      <TableCell className={logCellClass}>
-                        <div className="flex items-center gap-3">
-                          {log.actor ? (
-                            <UserAvatar
-                              userId={log.actor.id || log.actor.name || 'user'}
-                              avatarUrl={log.actor.avatarUrl}
-                              name={log.actor.name}
-                              size="sm"
-                              aria-hidden
-                            />
-                          ) : (
-                            <div
-                              aria-hidden="true"
-                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-2xs font-semibold text-muted-foreground"
-                            >
-                              SYS
-                            </div>
+            <div className="hidden sm:block">
+              <LogTableScroll label="Audit log entries">
+                <Table className="min-w-[900px]">
+                  <TableHeader className="bg-muted/40">
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className={cn(logHeadClass, 'w-[180px]')}>Time</TableHead>
+                      <TableHead className={logHeadClass}>Actor</TableHead>
+                      <TableHead className={logHeadClass}>Action</TableHead>
+                      <TableHead className={logHeadClass}>Entity</TableHead>
+                      <TableHead className={logHeadClass}>Details</TableHead>
+                      <TableHead className={cn(logHeadClass, 'w-[96px] text-right')}>
+                        <span className="sr-only">Open</span>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {logs.map((log, index) => {
+                      const entityHref = getEntityHref(log.entityType, log.entityId);
+                      const actorName = log.actor?.name || log.actorName || 'System';
+                      const isFocused = focusedIndex === index;
+
+                      return (
+                        <TableRow
+                          key={log.id}
+                          onMouseEnter={() => setFocusedIndex(index)}
+                          className={cn(
+                            logRowClass,
+                            isFocused && 'bg-muted/40 ring-1 ring-inset ring-ring/40'
                           )}
-                          <div className="min-w-0">
-                            <div className="truncate font-medium text-foreground">
-                              {log.actor?.id ? (
-                                <Link
-                                  href={`/users/${log.actor.id}`}
-                                  className="rounded-sm hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                                >
-                                  {actorName}
-                                </Link>
+                        >
+                          <TableCell className={logCellClass}>
+                            <LogTimestamp date={log.createdAt} timeZone={userTimeZone} />
+                          </TableCell>
+                          <TableCell className={logCellClass}>
+                            <div className="flex items-center gap-3">
+                              {log.actor ? (
+                                <UserAvatar
+                                  userId={log.actor.id || log.actor.name || 'user'}
+                                  avatarUrl={log.actor.avatarUrl}
+                                  name={log.actor.name}
+                                  size="sm"
+                                  aria-hidden
+                                />
                               ) : (
-                                actorName
+                                <div
+                                  aria-hidden="true"
+                                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-2xs font-semibold text-muted-foreground"
+                                >
+                                  SYS
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <div className="min-w-0 font-medium text-foreground">
+                                  {log.actor?.id ? (
+                                    <Link
+                                      href={`/users/${log.actor.id}`}
+                                      className="inline-flex min-w-0 max-w-full rounded-sm hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                                    >
+                                      <TruncatedText text={actorName} />
+                                    </Link>
+                                  ) : (
+                                    <TruncatedText text={actorName} />
+                                  )}
+                                </div>
+                                <TruncatedText
+                                  as="div"
+                                  text={`${log.actor?.email || log.actorEmail || '—'}${log.channel?.startsWith('mcp:') ? ' · via AI assistant' : ''}`}
+                                  className="text-xs text-muted-foreground"
+                                />
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell className={logCellClass}>
+                            <AuditActionBadge action={log.action} />
+                          </TableCell>
+                          <TableCell className={logCellClass}>
+                            <div className="text-xs font-medium text-foreground">
+                              {log.entityType.replace(/_/g, ' ')}
+                            </div>
+                            <div className="max-w-[180px]">
+                              {entityHref ? (
+                                <Link
+                                  href={entityHref}
+                                  className="inline-flex max-w-full items-center gap-1 rounded-sm font-mono text-xs text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                  <TruncatedText text={log.entityId ?? ''} />
+                                  <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                </Link>
+                              ) : log.entityId ? (
+                                <MonoId value={log.entityId} label="entity ID" copyable={false} />
+                              ) : (
+                                <span className="text-xs text-muted-foreground">—</span>
                               )}
                             </div>
-                            <div className="truncate text-xs text-muted-foreground">
-                              {log.actor?.email || log.actorEmail || '—'}
-                              {log.channel?.startsWith('mcp:') && ' · via AI assistant'}
-                            </div>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell className={logCellClass}>
-                        <AuditActionBadge action={log.action} />
-                      </TableCell>
-                      <TableCell className={logCellClass}>
-                        <div className="text-xs font-medium text-foreground">
-                          {log.entityType.replace(/_/g, ' ')}
-                        </div>
-                        <div className="max-w-[180px]">
-                          {entityHref ? (
-                            <Link
-                              href={entityHref}
-                              title={log.entityId ?? undefined}
-                              className="inline-flex max-w-full items-center gap-1 rounded-sm font-mono text-xs text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                          </TableCell>
+                          <TableCell className={cn(logCellClass, 'max-w-[260px]')}>
+                            <TruncatedText
+                              as="code"
+                              text={log.details === '-' ? '—' : log.details || '—'}
+                              className="max-w-[260px] font-mono text-xs text-muted-foreground"
+                            />
+                          </TableCell>
+                          <TableCell className={cn(logCellClass, 'text-right')}>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setSelectedLog(log)}
+                              aria-label={`View details for ${log.action} by ${actorName}`}
+                              className="gap-1.5 text-muted-foreground hover:text-foreground"
                             >
-                              <span className="truncate">{log.entityId}</span>
-                              <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
-                            </Link>
-                          ) : log.entityId ? (
-                            <MonoId value={log.entityId} label="entity ID" copyable={false} />
-                          ) : (
-                            <span className="text-xs text-muted-foreground">—</span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className={cn(logCellClass, 'max-w-xs')}>
-                        <code className="block truncate font-mono text-xs text-muted-foreground">
-                          {log.details === '-' ? '—' : log.details}
-                        </code>
-                      </TableCell>
-                      <TableCell className={cn(logCellClass, 'text-right')}>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setSelectedLog(log)}
-                          aria-label={`View details for ${log.action} by ${actorName}`}
-                          className="gap-1.5 text-muted-foreground hover:text-foreground"
-                        >
-                          <Eye className="h-4 w-4" aria-hidden="true" />
-                          View
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </LogTableScroll>
+                              <Eye className="h-4 w-4" aria-hidden="true" />
+                              View
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </LogTableScroll>
+            </div>
+          </>
         )}
       </LogTableCard>
 

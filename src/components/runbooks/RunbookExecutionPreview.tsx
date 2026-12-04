@@ -172,7 +172,7 @@ export default function RunbookExecutionPreview({
       {preview && (
         <section
           aria-label="Execution preview"
-          className="overflow-hidden rounded-xl border border-border/80 dark:border-border/60 bg-background/80 dark:bg-background/40 backdrop-blur-xs text-sm shadow-2xs mt-2"
+          className="overflow-hidden rounded-lg border border-border bg-background text-sm shadow-xs mt-2"
         >
           <header className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border/60 bg-muted/30 px-4 py-3 sm:px-5">
             <div className="min-w-0">

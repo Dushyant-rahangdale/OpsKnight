@@ -28,6 +28,7 @@ import {
 import { cn } from '@/lib/utils';
 import SidebarThemeMenu from '@/components/theme/SidebarThemeMenu';
 import UserAvatar from '@/components/UserAvatar';
+import TruncatedText from '@/components/patterns/TruncatedText';
 import BrandLockup from '@/components/layout/BrandLockup';
 import { APP_VERSION } from '@/lib/constants';
 import {
@@ -266,7 +267,7 @@ export default function Sidebar({
         </span>
 
         {/* Label (expanded only) */}
-        {!isDesktopCollapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+        {!isDesktopCollapsed && <TruncatedText text={item.label} side="right" className="flex-1" />}
 
         {!isDesktopCollapsed && item.releaseStage && (
           <Badge
@@ -443,7 +444,7 @@ export default function Sidebar({
             >
               <Activity className="h-4.5 w-4.5" />
             </span>
-            <span className="min-w-0 flex-1 truncate">{page.name}</span>
+            <TruncatedText text={page.name} side="right" className="flex-1" />
           </Link>
           {showManageLink && (
             <Link
@@ -560,7 +561,7 @@ export default function Sidebar({
                       pageActive ? 'bg-emerald-400' : 'bg-zinc-600'
                     )}
                   />
-                  <span className="truncate flex-1">{page.name}</span>
+                  <TruncatedText text={page.name} side="right" className="flex-1" />
                   {page.isDefault && (
                     <span className="text-2xs font-medium text-zinc-400 bg-white/[0.06] px-1.5 py-0.5 rounded shrink-0">
                       default
@@ -677,11 +678,11 @@ export default function Sidebar({
           // Mobile positioning: Drawer slide-in
           isMobile && [
             'sidebar-mobile',
-            'fixed top-0 left-0 bottom-0 z-50 w-64 h-full shadow-2xl',
+            'fixed top-0 left-0 bottom-0 z-50 w-64 h-full',
             'transform transition-transform duration-250 ease-out',
             isMobileOpen
-              ? 'sidebar-mobile-open translate-x-0'
-              : '-translate-x-full pointer-events-none',
+              ? 'sidebar-mobile-open translate-x-0 shadow-2xl'
+              : '-translate-x-full shadow-none pointer-events-none',
           ]
         )}
       >
@@ -771,12 +772,18 @@ export default function Sidebar({
                   aria-hidden
                 />
                 <div className="flex-1 min-w-0 flex flex-col justify-center">
-                  <div className="text-sm font-medium text-zinc-100 truncate">
-                    {currentName || 'User'}
-                  </div>
-                  <div className="text-xs text-zinc-400 truncate">
-                    {currentEmail || 'user@example.com'}
-                  </div>
+                  <TruncatedText
+                    as="div"
+                    text={currentName || 'User'}
+                    side="right"
+                    className="text-sm font-medium text-zinc-100"
+                  />
+                  <TruncatedText
+                    as="div"
+                    text={currentEmail || 'user@example.com'}
+                    side="right"
+                    className="text-xs text-zinc-400"
+                  />
                 </div>
               </>
             )}

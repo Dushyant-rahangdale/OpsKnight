@@ -25,7 +25,7 @@ export default function ShortcutsPage() {
   const filtered = useMemo(() => filterShortcuts(searchQuery), [searchQuery]);
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 md:px-6 md:py-8">
+    <div className="w-full space-y-6">
       <PageHeader
         eyebrow="Operator Productivity"
         title="Keyboard Shortcuts"

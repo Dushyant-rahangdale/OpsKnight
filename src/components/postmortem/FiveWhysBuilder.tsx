@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
-import { Plus, Trash2, CheckCircle2, Sparkles, HelpCircle } from 'lucide-react';
+import { Plus, Trash2, CheckCircle2, GitBranch, HelpCircle } from 'lucide-react';
 
 export type FiveWhysStep = {
   id: string;
@@ -57,7 +57,7 @@ export default function FiveWhysBuilder({
       return (
         <div
           className={cn(
-            'p-4 border border-dashed rounded-lg text-center space-y-3 bg-ink-50/50',
+            'p-4 border border-dashed border-border rounded-lg text-center space-y-3 bg-muted/20',
             className
           )}
         >
@@ -82,7 +82,7 @@ export default function FiveWhysBuilder({
     return (
       <div
         className={cn(
-          'p-3 rounded-lg bg-ink-50 border border-ink-200/70 text-xs text-muted-foreground italic',
+          'p-3 rounded-lg bg-muted/40 border border-border text-xs text-muted-foreground italic',
           className
         )}
       >
@@ -95,7 +95,7 @@ export default function FiveWhysBuilder({
     <div className={cn('space-y-4', className)}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-primary" />
+          <GitBranch className="h-4 w-4 text-primary" />
           <h3 className="text-sm font-semibold text-foreground">5-Whys Root Cause Chain</h3>
         </div>
         {isEditable && steps.length < 7 && (
@@ -112,7 +112,7 @@ export default function FiveWhysBuilder({
         )}
       </div>
 
-      <div className="relative pl-6 space-y-4 before:absolute before:left-[11px] before:top-3 before:bottom-3 before:w-0.5 before:bg-ink-200">
+      <div className="relative pl-6 space-y-4 before:absolute before:left-[11px] before:top-3 before:bottom-3 before:w-0.5 before:bg-border">
         {steps.map((step, idx) => {
           const isLast = idx === steps.length - 1;
 
@@ -121,7 +121,7 @@ export default function FiveWhysBuilder({
               {/* Node Icon */}
               <div
                 className={cn(
-                  'absolute -left-6 top-1.5 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ring-4 ring-white z-10 transition-colors',
+                  'absolute -left-6 top-1.5 w-5 h-5 rounded-full flex items-center justify-center text-2xs font-bold ring-4 ring-card z-10 transition-colors',
                   isLast ? 'bg-emerald-600 text-white' : 'bg-primary text-primary-foreground'
                 )}
               >
@@ -131,10 +131,10 @@ export default function FiveWhysBuilder({
               {/* Step Card */}
               <div
                 className={cn(
-                  'p-3 rounded-lg border transition-all',
+                  'p-3 rounded-lg border transition-colors',
                   isLast
                     ? 'bg-emerald-50/50 border-emerald-200/80 shadow-xs dark:bg-emerald-500/10 dark:border-emerald-500/30'
-                    : 'bg-card border-ink-200 shadow-2xs'
+                    : 'bg-card border-border shadow-2xs'
                 )}
               >
                 {isEditable ? (
@@ -162,7 +162,7 @@ export default function FiveWhysBuilder({
                       value={step.answer}
                       onChange={e => handleFieldChange(idx, 'answer', e.target.value)}
                       placeholder="Identified reason / finding..."
-                      className="h-8 text-xs bg-ink-50"
+                      className="h-8 text-xs bg-muted/40"
                     />
                   </div>
                 ) : (

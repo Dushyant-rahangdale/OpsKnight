@@ -161,7 +161,7 @@ export default function AgentSetupInstructions({
   return (
     <div className="space-y-6">
       {/* 1. Target Configuration & Deployment Settings Card */}
-      <Card className="rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/60 backdrop-blur-xs shadow-2xs overflow-hidden">
+      <Card className="rounded-lg border border-border bg-card shadow-xs overflow-hidden">
         <CardHeader className="pb-4 border-b border-border/60 bg-muted/20 dark:bg-muted/10">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -384,7 +384,7 @@ export default function AgentSetupInstructions({
       </Card>
 
       {/* 2. Deployment Manifest & Commands Card */}
-      <Card className="rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/60 backdrop-blur-xs shadow-2xs overflow-hidden">
+      <Card className="rounded-lg border border-border bg-card shadow-xs overflow-hidden">
         <CardHeader className="pb-4 border-b border-border/60 bg-muted/20 dark:bg-muted/10">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -454,7 +454,7 @@ export default function AgentSetupInstructions({
       </Card>
 
       {/* 3. Preflight Diagnostics & Verification Checklist Card */}
-      <Card className="rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/60 backdrop-blur-xs shadow-2xs overflow-hidden">
+      <Card className="rounded-lg border border-border bg-card shadow-xs overflow-hidden">
         <details className="group" open>
           <summary className="cursor-pointer list-none select-none">
             <CardHeader className="pb-4 border-b border-border/60 bg-muted/20 dark:bg-muted/10">

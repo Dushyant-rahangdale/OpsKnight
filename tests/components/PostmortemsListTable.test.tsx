@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import PostmortemsListTable from '@/components/postmortem/PostmortemsListTable';
+import PostmortemsFilters from '@/components/postmortem/PostmortemsFilters';
+
+const routerPush = vi.fn();
+const routerReplace = vi.fn();
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+  useRouter: () => ({ refresh: vi.fn(), push: routerPush, replace: routerReplace }),
   useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/postmortems',
 }));
@@ -89,9 +93,36 @@ describe('PostmortemsListTable', () => {
     await waitFor(() => expect(mocks.notifySuccess).toHaveBeenCalledWith('Deleted 1 postmortem.'));
   });
 
-  it('renders the table with incident subtitle, visibility, author and item count', () => {
-    render(<PostmortemsListTable postmortems={[pm]} pagination={pagination} canManage />);
+  it('renders the table with separate Status and Visibility columns, incident subtitle, author and item count', () => {
+    const publishedPublic = {
+      ...pm,
+      id: 'pm-2',
+      title: 'Live outage review',
+      status: 'PUBLISHED',
+      isPublic: true,
+      incidentId: 'inc-2',
+      incident: { ...pm.incident, id: 'inc-2', title: 'Checkout down' },
+    };
+    const draftPublic = {
+      ...pm,
+      id: 'pm-3',
+      title: 'Queued outage review',
+      status: 'DRAFT',
+      isPublic: true,
+      incidentId: 'inc-3',
+      incident: { ...pm.incident, id: 'inc-3', title: 'Auth latency' },
+    };
+
+    render(
+      <PostmortemsListTable
+        postmortems={[pm, publishedPublic, draftPublic]}
+        pagination={{ ...pagination, totalItems: 3 }}
+        canManage
+      />
+    );
     const table = screen.getByRole('table', { name: 'Postmortems' });
+    expect(within(table).getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Visibility' })).toBeInTheDocument();
     expect(within(table).getByRole('link', { name: 'Search outage review' })).toHaveAttribute(
       'href',
       '/postmortems/inc-1'
@@ -101,8 +132,16 @@ describe('PostmortemsListTable', () => {
       '/incidents/inc-1'
     );
     expect(within(table).getByText('Private')).toBeInTheDocument();
-    expect(within(table).getByText('Ada')).toBeInTheDocument();
-    expect(within(table).getByTitle('3 action items')).toBeInTheDocument();
+    expect(within(table).getByTitle('Public — live on your status page')).toHaveTextContent(
+      'Public'
+    );
+    expect(
+      within(table).getByTitle(
+        'Public once published — will appear on your status page when published'
+      )
+    ).toHaveTextContent('Public');
+    expect(within(table).getAllByText('Ada')).toHaveLength(3);
+    expect(within(table).getAllByTitle('3 action items')).toHaveLength(3);
   });
 
   it('selecting rows shows the bulk delete bar (managers only)', () => {
@@ -122,5 +161,34 @@ describe('PostmortemsListTable', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Card view' }));
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getByRole('link', { name: 'Search outage review' })).toBeInTheDocument();
+  });
+});
+
+describe('PostmortemsFilters', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('filters independently by workflow status and audience visibility chips', () => {
+    render(
+      <PostmortemsFilters
+        services={[{ id: 's1', name: 'search' }]}
+        counts={{ all: 5, published: 2, drafts: 3, archived: 0, public: 4, private: 1 }}
+        postmortemsData={[pm]}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Published/i }));
+    expect(routerPush).toHaveBeenLastCalledWith('/postmortems?status=PUBLISHED', { scroll: false });
+
+    fireEvent.click(screen.getByRole('button', { name: /Public/i }));
+    expect(routerPush).toHaveBeenLastCalledWith('/postmortems?visibility=PUBLIC', {
+      scroll: false,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Private/i }));
+    expect(routerPush).toHaveBeenLastCalledWith('/postmortems?visibility=PRIVATE', {
+      scroll: false,
+    });
   });
 });

@@ -28,6 +28,7 @@ import type { JiraCapability } from '@/lib/jira-capabilities';
 import type { JiraIssueReference } from '@/lib/jira-references';
 import { ActionItemStatus } from '@prisma/client';
 import ActionItemJiraContext from '@/components/action-items/ActionItemJiraContext';
+import TruncatedText from '@/components/patterns/TruncatedText';
 import IncidentJiraContext from '@/components/jira/IncidentJiraContext';
 import DueDateBadge, { getDueDateStatus } from '@/components/action-items/DueDateBadge';
 import {
@@ -35,6 +36,7 @@ import {
   DirectoryHeader,
   DirectoryPrimaryCell,
   DirectoryTable,
+  FilterField,
   RelativeTime,
   useDirectoryColumns,
   useDirectoryView,
@@ -75,7 +77,7 @@ import {
   AlertOctagon,
   Circle,
   MoreVertical,
-  ChevronsUpDown,
+  ChevronDown,
   Check,
   Loader2,
   RotateCcw,
@@ -221,7 +223,7 @@ function OwnerLabel({
   className?: string;
 }) {
   const name = getOwnerName(item.owner, users, item.ownerName);
-  if (!item.owner) return <span className={cn('truncate', className)}>{name}</span>;
+  if (!item.owner) return <TruncatedText text={name} className={className} />;
   return (
     <span className={cn('flex min-w-0 items-center gap-1.5', className)}>
       <UserAvatar
@@ -232,7 +234,7 @@ function OwnerLabel({
         size="xs"
         aria-hidden
       />
-      <span className="truncate">{name}</span>
+      <TruncatedText text={name} />
     </span>
   );
 }
@@ -436,13 +438,19 @@ function ActionItemCard({
         </div>
       </div>
 
-      <h4 className="text-sm font-semibold text-foreground mb-0.5 leading-snug line-clamp-2">
-        {item.title}
-      </h4>
+      <TruncatedText
+        as="h4"
+        lines={2}
+        text={item.title}
+        className="text-sm font-semibold text-foreground mb-0.5 leading-snug"
+      />
       {item.description && (
-        <p className="text-xs text-muted-foreground line-clamp-1 mb-1.5" title={item.description}>
-          {item.description}
-        </p>
+        <TruncatedText
+          as="p"
+          lines={2}
+          text={item.description}
+          className="text-xs text-muted-foreground mb-1.5"
+        />
       )}
 
       <div className="mb-1.5 flex flex-col gap-1 empty:hidden">
@@ -463,18 +471,19 @@ function ActionItemCard({
             users={users}
             className="max-w-[150px] font-medium text-foreground"
           />
-          <span className="bg-muted px-1.5 py-0.5 rounded text-2xs font-mono text-muted-foreground truncate max-w-[100px]">
-            {item.serviceName}
-          </span>
+          <TruncatedText
+            text={item.serviceName}
+            className="bg-muted px-1.5 py-0.5 rounded text-2xs font-mono text-muted-foreground max-w-[110px]"
+          />
         </div>
-        <div className="truncate">
-          From{' '}
+        <div className="flex min-w-0 items-center gap-1">
+          <span className="shrink-0">From</span>
           <Link
             href={`/postmortems/${item.incidentId}`}
-            className="hover:underline text-primary"
+            className="min-w-0 flex-1 hover:underline text-primary"
             onClick={event => event.stopPropagation()}
           >
-            {item.incidentTitle}
+            <TruncatedText text={item.incidentTitle} />
           </Link>
         </div>
       </div>
@@ -912,130 +921,141 @@ export default function ActionItemsBoard({
         onResetFilters={handleReset}
         filters={
           <>
-            <Select
-              value={selectedStatus || 'all'}
-              onValueChange={value => {
-                const next = value === 'all' ? '' : value;
-                setSelectedStatus(next);
-                startTransition(() => router.push(buildFilterUrl({ status: next })));
-              }}
-            >
-              <SelectTrigger className="h-9 w-[130px] bg-ink-50/60 text-xs">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="OPEN">Open</SelectItem>
-                <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
-                <SelectItem value="COMPLETED">Completed</SelectItem>
-                <SelectItem value="BLOCKED">Blocked</SelectItem>
-              </SelectContent>
-            </Select>
+            <FilterField label="Status" htmlFor="action-items-filter-status">
+              <Select
+                value={selectedStatus || 'all'}
+                onValueChange={value => {
+                  const next = value === 'all' ? '' : value;
+                  setSelectedStatus(next);
+                  startTransition(() => router.push(buildFilterUrl({ status: next })));
+                }}
+              >
+                <SelectTrigger id="action-items-filter-status" className="h-9 w-[150px] text-sm">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Statuses</SelectItem>
+                  <SelectItem value="OPEN">Open</SelectItem>
+                  <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
+                  <SelectItem value="COMPLETED">Completed</SelectItem>
+                  <SelectItem value="BLOCKED">Blocked</SelectItem>
+                </SelectContent>
+              </Select>
+            </FilterField>
 
-            <Popover open={ownerPopoverOpen} onOpenChange={setOwnerPopoverOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  role="combobox"
-                  aria-expanded={ownerPopoverOpen}
-                  aria-label="Filter by owner"
-                  className="h-9 w-[150px] justify-between bg-ink-50/60 text-xs font-normal border-ink-200 hover:bg-ink-100/60"
-                >
-                  <span className="truncate">
-                    {selectedOwner
-                      ? users.find(u => u.id === selectedOwner)?.name ||
-                        ownerOptions.find(u => u.id === selectedOwner)?.name ||
-                        'Owner'
-                      : 'All Owners'}
-                  </span>
-                  <ChevronsUpDown className="ml-1 h-3.5 w-3.5 shrink-0 opacity-50" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-[240px] p-0" align="start">
-                <Command shouldFilter={false}>
-                  <CommandInput
-                    placeholder="Search owners..."
-                    value={ownerSearch}
-                    onValueChange={setOwnerSearch}
-                    className="h-8 text-xs"
-                  />
-                  <CommandList className="max-h-[220px]">
-                    {isSearchingOwners ? (
-                      <div className="flex items-center justify-center p-4 text-xs text-muted-foreground gap-2">
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Searching owners...
-                      </div>
-                    ) : ownerOptions.length === 0 ? (
-                      <CommandEmpty className="py-4 text-center text-xs text-muted-foreground">
-                        No owners found.
-                      </CommandEmpty>
-                    ) : (
-                      <CommandGroup>
-                        <CommandItem
-                          value="all"
-                          onSelect={() => {
-                            setSelectedOwner('');
-                            setOwnerPopoverOpen(false);
-                            startTransition(() => router.push(buildFilterUrl({ owner: '' })));
-                          }}
-                          className="cursor-pointer text-xs flex items-center justify-between"
-                        >
-                          <span>All Owners</span>
-                          {!selectedOwner && (
-                            <Check className="h-3.5 w-3.5 text-primary ml-2 shrink-0" />
-                          )}
-                        </CommandItem>
-                        {ownerOptions.map(user => (
+            <FilterField label="Owner">
+              <Popover open={ownerPopoverOpen} onOpenChange={setOwnerPopoverOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={ownerPopoverOpen}
+                    aria-label="Filter by owner"
+                    className="h-9 w-[170px] justify-between px-3 text-sm font-normal bg-background hover:border-foreground/25 hover:bg-background"
+                  >
+                    <span className="truncate">
+                      {selectedOwner
+                        ? users.find(u => u.id === selectedOwner)?.name ||
+                          ownerOptions.find(u => u.id === selectedOwner)?.name ||
+                          'Owner'
+                        : 'All Owners'}
+                    </span>
+                    <ChevronDown
+                      className={cn(
+                        'ml-2 h-4 w-4 shrink-0 opacity-50 transition-transform duration-150',
+                        ownerPopoverOpen && 'rotate-180'
+                      )}
+                    />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[240px] p-0" align="start">
+                  <Command shouldFilter={false}>
+                    <CommandInput
+                      placeholder="Search owners..."
+                      value={ownerSearch}
+                      onValueChange={setOwnerSearch}
+                      className="h-8 text-xs"
+                    />
+                    <CommandList className="max-h-[220px]">
+                      {isSearchingOwners ? (
+                        <div className="flex items-center justify-center p-4 text-xs text-muted-foreground gap-2">
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Searching owners...
+                        </div>
+                      ) : ownerOptions.length === 0 ? (
+                        <CommandEmpty className="py-4 text-center text-xs text-muted-foreground">
+                          No owners found.
+                        </CommandEmpty>
+                      ) : (
+                        <CommandGroup>
                           <CommandItem
-                            key={user.id}
-                            value={user.id}
+                            value="all"
                             onSelect={() => {
-                              setSelectedOwner(user.id);
+                              setSelectedOwner('');
                               setOwnerPopoverOpen(false);
-                              startTransition(() =>
-                                router.push(buildFilterUrl({ owner: user.id }))
-                              );
+                              startTransition(() => router.push(buildFilterUrl({ owner: '' })));
                             }}
                             className="cursor-pointer text-xs flex items-center justify-between"
                           >
-                            <div className="flex flex-col min-w-0">
-                              <span className="truncate font-medium">{user.name}</span>
-                              {user.email && (
-                                <span className="truncate text-2xs text-muted-foreground">
-                                  {user.email}
-                                </span>
-                              )}
-                            </div>
-                            {selectedOwner === user.id && (
+                            <span>All Owners</span>
+                            {!selectedOwner && (
                               <Check className="h-3.5 w-3.5 text-primary ml-2 shrink-0" />
                             )}
                           </CommandItem>
-                        ))}
-                      </CommandGroup>
-                    )}
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
+                          {ownerOptions.map(user => (
+                            <CommandItem
+                              key={user.id}
+                              value={user.id}
+                              onSelect={() => {
+                                setSelectedOwner(user.id);
+                                setOwnerPopoverOpen(false);
+                                startTransition(() =>
+                                  router.push(buildFilterUrl({ owner: user.id }))
+                                );
+                              }}
+                              className="cursor-pointer text-xs flex items-center justify-between"
+                            >
+                              <div className="flex flex-col min-w-0">
+                                <span className="truncate font-medium">{user.name}</span>
+                                {user.email && (
+                                  <span className="truncate text-2xs text-muted-foreground">
+                                    {user.email}
+                                  </span>
+                                )}
+                              </div>
+                              {selectedOwner === user.id && (
+                                <Check className="h-3.5 w-3.5 text-primary ml-2 shrink-0" />
+                              )}
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      )}
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
+            </FilterField>
 
-            <Select
-              value={selectedPriority || 'all'}
-              onValueChange={value => {
-                const next = value === 'all' ? '' : value;
-                setSelectedPriority(next);
-                startTransition(() => router.push(buildFilterUrl({ priority: next })));
-              }}
-            >
-              <SelectTrigger className="h-9 w-[130px] bg-ink-50/60 text-xs">
-                <SelectValue placeholder="Priority" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Priorities</SelectItem>
-                <SelectItem value="HIGH">High</SelectItem>
-                <SelectItem value="MEDIUM">Medium</SelectItem>
-                <SelectItem value="LOW">Low</SelectItem>
-              </SelectContent>
-            </Select>
+            <FilterField label="Priority" htmlFor="action-items-filter-priority">
+              <Select
+                value={selectedPriority || 'all'}
+                onValueChange={value => {
+                  const next = value === 'all' ? '' : value;
+                  setSelectedPriority(next);
+                  startTransition(() => router.push(buildFilterUrl({ priority: next })));
+                }}
+              >
+                <SelectTrigger id="action-items-filter-priority" className="h-9 w-[150px] text-sm">
+                  <SelectValue placeholder="Priority" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Priorities</SelectItem>
+                  <SelectItem value="HIGH">High</SelectItem>
+                  <SelectItem value="MEDIUM">Medium</SelectItem>
+                  <SelectItem value="LOW">Low</SelectItem>
+                </SelectContent>
+              </Select>
+            </FilterField>
           </>
         }
         actions={
@@ -1045,7 +1065,7 @@ export default function ActionItemsBoard({
               size="sm"
               onClick={handleExportCsv}
               disabled={filteredItems.length === 0}
-              className="h-9 gap-1.5 text-xs shadow-xs hover:bg-ink-100"
+              className="h-9 gap-1.5 text-xs shadow-2xs"
             >
               <Download className="h-3.5 w-3.5 text-muted-foreground" />
               {/* The export holds the loaded page only; say so when there are more pages. */}

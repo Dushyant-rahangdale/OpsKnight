@@ -107,7 +107,7 @@ export default function PostmortemActionItems({
   return (
     <div className="flex flex-col gap-4" id="action-items">
       {/* Add New Item Form */}
-      <Card className="bg-linear-to-br from-card to-ink-50">
+      <Card className="border-border bg-card shadow-xs">
         <CardHeader className="pb-3">
           <div className="flex justify-between items-center gap-3 flex-wrap">
             <CardTitle className="text-lg">Action Items</CardTitle>
@@ -118,7 +118,7 @@ export default function PostmortemActionItems({
                   <span className="text-sm text-muted-foreground">
                     {completedCount}/{actionItems.length} completed
                   </span>
-                  <div className="w-24 h-2 bg-ink-200 rounded-full overflow-hidden">
+                  <div className="w-24 h-2 bg-muted rounded-full overflow-hidden">
                     <div
                       className={cn(
                         'h-full transition-all duration-300',
@@ -345,7 +345,7 @@ export default function PostmortemActionItems({
 
                   {/* Edit Form */}
                   {editingId === item.id && (
-                    <div className="mt-3 p-3 bg-ink-50 rounded-md flex flex-col gap-2">
+                    <div className="mt-3 p-3 bg-muted/40 rounded-md flex flex-col gap-2">
                       <div className="space-y-1.5">
                         <Label>Title</Label>
                         <Input

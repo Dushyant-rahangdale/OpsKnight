@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition, type ReactNode } from 'react';
 import { CalendarClock, Loader2, Pencil, Plus, Repeat, Wrench } from 'lucide-react';
+import Select from '@/components/ui/Select';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -402,17 +403,20 @@ function ScheduleDialog({
 
           <div className="space-y-1.5">
             <Label htmlFor="mw-repeat">Repeat</Label>
-            <select
+            <Select
               id="mw-repeat"
               value={repeat}
               onChange={e => setRepeat(e.target.value as RepeatMode)}
-              className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-            >
-              {!editing && <option value="NONE">Does not repeat</option>}
-              <option value="DAILY">Daily</option>
-              <option value="WEEKLY">Weekly</option>
-              <option value="MONTHLY">Monthly</option>
-            </select>
+              size="sm"
+              fullWidth
+              className="h-9"
+              options={[
+                ...(!editing ? [{ value: 'NONE', label: 'Does not repeat' }] : []),
+                { value: 'DAILY', label: 'Daily' },
+                { value: 'WEEKLY', label: 'Weekly' },
+                { value: 'MONTHLY', label: 'Monthly' },
+              ]}
+            />
           </div>
 
           {recurring ? (
@@ -573,18 +577,15 @@ function ScheduleDialog({
 
           <div className="space-y-1.5">
             <Label htmlFor="mw-duration">Duration</Label>
-            <select
+            <Select
               id="mw-duration"
               name="duration"
               defaultValue={String(durationMinutes)}
-              className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-            >
-              {durations.map(d => (
-                <option key={d.minutes} value={d.minutes}>
-                  {d.label}
-                </option>
-              ))}
-            </select>
+              size="sm"
+              fullWidth
+              className="h-9"
+              options={durations.map(d => ({ value: String(d.minutes), label: d.label }))}
+            />
           </div>
 
           <fieldset className="space-y-1.5">

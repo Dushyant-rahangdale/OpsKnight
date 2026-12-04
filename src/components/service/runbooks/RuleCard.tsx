@@ -14,7 +14,7 @@ import {
   Server,
   Settings2,
   ShieldCheck,
-  Sparkles,
+  Lightbulb,
   Zap,
 } from 'lucide-react';
 import {
@@ -87,7 +87,7 @@ export function ArchivedRuleCard({
   binding: ServiceRunbookBinding;
 }) {
   return (
-    <article className="bg-card group relative overflow-hidden rounded-xl border border-dashed border-border/80 bg-card/60 backdrop-blur-xs p-3.5 sm:p-4 shadow-2xs hover:border-border transition-all">
+    <article className="bg-card group relative overflow-hidden rounded-lg border border-dashed border-border p-3.5 sm:p-4 shadow-xs hover:border-border/80 transition-colors">
       <div className="flex flex-wrap items-start justify-between gap-2.5">
         <div className="flex min-w-0 items-start gap-2.5">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted/60 border border-border/70 text-muted-foreground shadow-2xs">
@@ -164,25 +164,25 @@ export function RuleCard({
   const readinessView = binding.readiness ? readinessPresentation(binding.readiness.state) : null;
 
   return (
-    <article className="bg-card group relative overflow-hidden rounded-xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/50 backdrop-blur-xs shadow-2xs hover:border-border hover:shadow-md transition-all duration-200">
+    <article className="bg-card group relative overflow-hidden rounded-lg border border-border shadow-xs hover:border-primary/40 transition-colors">
       <span aria-hidden className={cn('absolute inset-y-0 left-0 w-1', accent)} />
       <div className="space-y-2.5 p-3 sm:p-3.5 pl-3.5 sm:pl-4">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
           <div className="flex items-start gap-2.5 min-w-0 flex-1">
             <div
               className={cn(
-                'flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-lg shadow-2xs transition-transform group-hover:scale-105',
+                'flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-md border',
                 binding.mode === 'AUTOMATIC'
-                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
                   : binding.mode === 'SUGGESTED'
-                    ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
-                    : 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20'
+                    ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
+                    : 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20'
               )}
             >
               {binding.mode === 'AUTOMATIC' ? (
                 <Zap className="h-3.5 w-3.5" />
               ) : binding.mode === 'SUGGESTED' ? (
-                <Sparkles className="h-3.5 w-3.5" />
+                <Lightbulb className="h-3.5 w-3.5" />
               ) : (
                 <Hand className="h-3.5 w-3.5" />
               )}

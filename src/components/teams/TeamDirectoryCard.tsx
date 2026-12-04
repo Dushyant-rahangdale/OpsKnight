@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { AlertTriangle, Users } from 'lucide-react';
 import UserAvatar from '@/components/UserAvatar';
-import { toneClasses } from '@/components/patterns';
+import { toneClasses, TruncatedText } from '@/components/patterns';
 import { cn } from '@/lib/utils';
 
 type TeamDirectoryCardProps = {
@@ -82,7 +82,7 @@ export function TeamLead({
           aria-hidden
         />
       </span>
-      <span className="truncate font-medium text-foreground">{lead.name}</span>
+      <TruncatedText text={lead.name} className="font-medium text-foreground" />
       <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
         Lead
       </span>
@@ -105,34 +105,42 @@ export default function TeamDirectoryCard({ team }: TeamDirectoryCardProps) {
       href={`/teams/${team.id}`}
       aria-labelledby={nameId}
       aria-describedby={`${leadId} ${detailsId}`}
-      className="group flex flex-col gap-3 rounded-lg border border-border bg-card p-3.5 shadow-2xs transition-colors duration-150 hover:border-primary/40 hover:bg-muted/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      className="group flex flex-col justify-between overflow-hidden rounded-lg border border-border bg-card shadow-xs transition-colors hover:border-foreground/25 hover:bg-muted/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
       {/* Row 1: identity + lead */}
-      <div className="flex items-start gap-2.5">
+      <div className="flex items-start gap-2.5 p-3.5">
         <span
           aria-hidden="true"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-inset ring-primary/20"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40 text-foreground"
         >
           <Users className="h-4 w-4" />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <p
+            <TruncatedText
+              as="p"
               id={nameId}
-              className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground group-hover:text-primary"
-            >
-              {team.name}
-            </p>
+              text={team.name}
+              className="flex-1 text-sm font-semibold text-foreground group-hover:text-primary"
+            />
             <TeamLead lead={lead} id={leadId} className="max-w-[45%]" />
           </div>
-          <p className="truncate text-xs text-muted-foreground">
-            {team.description || 'No description'}
-          </p>
+          {team.description && (
+            <TruncatedText
+              as="p"
+              lines={2}
+              text={team.description}
+              className="mt-0.5 text-xs text-muted-foreground"
+            />
+          )}
         </div>
       </div>
 
-      {/* Row 2: roster + coverage */}
-      <div id={detailsId} className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+      {/* Row 2: roster + coverage footer strip */}
+      <div
+        id={detailsId}
+        className="flex min-w-0 items-center gap-2 border-t border-border bg-muted/20 px-3.5 py-2 text-xs text-muted-foreground"
+      >
         {visibleMembers.length > 0 && (
           <span aria-hidden="true" className="flex shrink-0 items-center -space-x-1.5">
             {visibleMembers.map(member => (

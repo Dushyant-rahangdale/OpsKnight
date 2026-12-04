@@ -10,38 +10,33 @@ import { notify as toast } from '@/lib/toast';
 import Link from 'next/link';
 import * as z from 'zod/v3';
 import {
-  Activity,
   AlertCircle,
   AlertTriangle,
   ArrowUpRight,
   Check,
   ChevronDown,
-  ChevronsUpDown,
   Eye,
   FileText,
   Globe,
   Hash,
-  Info,
   LayoutTemplate,
   Loader2,
   Lock,
   PenLine,
   Radio,
   Search,
+  Server,
+  SlidersHorizontal,
   Users,
-  User as UserIcon,
   ShieldAlert,
-  Sparkles,
   X,
-  Zap,
 } from 'lucide-react';
 
 import { createIncident, getIncidentCreationContext } from '@/app/(app)/incidents/actions';
 import CustomFieldInput from '@/components/CustomFieldInput';
 import CreateIncidentSuggestions from '@/components/incident/CreateIncidentSuggestions';
+import TruncatedText from '@/components/patterns/TruncatedText';
 import UserAvatar from '@/components/UserAvatar';
-import StatusBadge from '@/components/incident/StatusBadge';
-import PriorityBadge from '@/components/incident/PriorityBadge';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { Button } from '@/components/ui/shadcn/button';
 import {
@@ -166,49 +161,40 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>;
 type OpenOptions = { serviceId?: string; templateId?: string } | null;
 
-const FIELD_LABEL_CLASS = 'text-xs font-semibold text-foreground flex items-center justify-between';
+const FIELD_LABEL_CLASS =
+  'text-xs font-medium text-foreground flex items-center justify-between gap-3';
 const CONTROL_CLASS =
-  'h-10 rounded-xl border-border/80 bg-background shadow-2xs transition-colors hover:border-border focus-visible:ring-2 focus-visible:ring-primary/20';
+  'h-10 sm:h-9 rounded-md border-border bg-background transition-colors hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring/20';
+const SEGMENT_TRACK_CLASS =
+  'rounded-md border border-border/90 bg-muted/75 p-0.5 dark:bg-zinc-900/90';
+const SEGMENT_ACTIVE_CLASS =
+  'bg-background font-semibold text-foreground shadow-xs ring-1 ring-border/90 dark:bg-zinc-800 dark:text-zinc-50 dark:ring-white/15';
+const SEGMENT_IDLE_CLASS = 'text-muted-foreground hover:text-foreground';
+const DROPDOWN_CONTENT_CLASS =
+  'pointer-events-auto overflow-hidden rounded-lg border border-border bg-popover p-0 text-popover-foreground shadow-xl';
+const DROPDOWN_LIST_CLASS = 'max-h-[260px] overflow-y-auto overscroll-contain p-1';
 
 const URGENCY_OPTIONS = [
   {
     value: 'HIGH' as const,
     label: 'High',
-    sublabel: 'Immediate Paging',
+    sublabel: 'Immediate paging',
     desc: 'Alerts on-call responders immediately via their configured notification channels',
-    icon: Zap,
-    selectedClass:
-      'border-rose-500/50 bg-rose-500/10 text-rose-700 ring-1 ring-rose-500/30 shadow-2xs dark:text-rose-300',
-    idleClass:
-      'border-border/80 bg-card hover:bg-muted/50 hover:border-border text-muted-foreground',
-    iconClass: 'text-rose-500',
-    badgeVariant: 'danger' as const,
+    dotClass: 'bg-rose-500',
   },
   {
     value: 'MEDIUM' as const,
     label: 'Medium',
-    sublabel: 'Standard Triage',
+    sublabel: 'Standard triage',
     desc: 'Pages on-call responders via their configured notification preferences',
-    icon: AlertCircle,
-    selectedClass:
-      'border-amber-500/50 bg-amber-500/10 text-amber-700 ring-1 ring-amber-500/30 shadow-2xs dark:text-amber-300',
-    idleClass:
-      'border-border/80 bg-card hover:bg-muted/50 hover:border-border text-muted-foreground',
-    iconClass: 'text-amber-500',
-    badgeVariant: 'warning' as const,
+    dotClass: 'bg-amber-500',
   },
   {
     value: 'LOW' as const,
     label: 'Low',
-    sublabel: 'Non-Urgent',
+    sublabel: 'Non-urgent',
     desc: INCIDENT_URGENCY_DEFINITIONS.LOW.description,
-    icon: Info,
-    selectedClass:
-      'border-emerald-500/50 bg-emerald-500/10 text-emerald-700 ring-1 ring-emerald-500/30 shadow-2xs dark:text-emerald-300',
-    idleClass:
-      'border-border/80 bg-card hover:bg-muted/50 hover:border-border text-muted-foreground',
-    iconClass: 'text-emerald-500',
-    badgeVariant: 'neutral' as const,
+    dotClass: 'bg-emerald-500',
   },
 ];
 
@@ -217,40 +203,30 @@ const PRIORITY_OPTIONS = [
     value: 'P1',
     label: INCIDENT_PRIORITY_DEFINITIONS.P1.label,
     description: INCIDENT_PRIORITY_DEFINITIONS.P1.description,
-    selectedClass:
-      'bg-rose-500/15 text-rose-700 border-rose-500/40 ring-1 ring-rose-500/30 shadow-2xs dark:text-rose-300',
     dotClass: 'bg-rose-500',
   },
   {
     value: 'P2',
     label: INCIDENT_PRIORITY_DEFINITIONS.P2.label,
     description: INCIDENT_PRIORITY_DEFINITIONS.P2.description,
-    selectedClass:
-      'bg-orange-500/15 text-orange-700 border-orange-500/40 ring-1 ring-orange-500/30 shadow-2xs dark:text-orange-300',
     dotClass: 'bg-orange-500',
   },
   {
     value: 'P3',
     label: INCIDENT_PRIORITY_DEFINITIONS.P3.label,
     description: INCIDENT_PRIORITY_DEFINITIONS.P3.description,
-    selectedClass:
-      'bg-amber-500/15 text-amber-700 border-amber-500/40 ring-1 ring-amber-500/30 shadow-2xs dark:text-amber-300',
     dotClass: 'bg-amber-500',
   },
   {
     value: 'P4',
     label: INCIDENT_PRIORITY_DEFINITIONS.P4.label,
     description: INCIDENT_PRIORITY_DEFINITIONS.P4.description,
-    selectedClass:
-      'bg-sky-500/15 text-sky-700 border-sky-500/40 ring-1 ring-sky-500/30 shadow-2xs dark:text-sky-300',
     dotClass: 'bg-sky-500',
   },
   {
     value: 'P5',
     label: INCIDENT_PRIORITY_DEFINITIONS.P5.label,
     description: INCIDENT_PRIORITY_DEFINITIONS.P5.description,
-    selectedClass:
-      'bg-slate-500/15 text-slate-700 border-slate-500/40 ring-1 ring-slate-500/30 shadow-2xs dark:text-zinc-300',
     dotClass: 'bg-slate-400',
   },
 ];
@@ -413,8 +389,8 @@ function CreateIncidentModalContent({
   const [customFieldValues, setCustomFieldValues] = useState<Record<string, string>>({});
   const [serviceOpen, setServiceOpen] = useState(false);
   const [assigneeOpen, setAssigneeOpen] = useState(false);
-  const [showPreview, setShowPreview] = useState(true);
   const [descTab, setDescTab] = useState<'write' | 'preview'>('write');
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const userOverrodeVisibility = useRef(false);
 
   const form = useForm<FormValues>({
@@ -431,17 +407,11 @@ function CreateIncidentModalContent({
     },
   });
 
-  const [
-    watchedTitle,
-    watchedServiceId,
-    watchedUrgency,
-    watchedPriority,
-    watchedAssigneeId,
-    watchedVisibility,
-  ] = useWatch({
-    control: form.control,
-    name: ['title', 'serviceId', 'urgency', 'priority', 'assigneeId', 'visibility'],
-  });
+  const [watchedTitle, watchedServiceId, watchedUrgency, watchedPriority, watchedAssigneeId] =
+    useWatch({
+      control: form.control,
+      name: ['title', 'serviceId', 'urgency', 'priority', 'assigneeId'],
+    });
 
   // Reset paths must re-derive the service default: the sync effect below only
   // reruns when the default changes, so a hard-coded PUBLIC would stick and
@@ -503,6 +473,10 @@ function CreateIncidentModalContent({
         contextServicesRef.current = ctx.services;
         setContextData(ctx);
         setLoading(false);
+
+        if (ctx.customFields?.some(f => f.required && !effectiveCustomFieldValue(f, undefined))) {
+          setAdvancedOpen(true);
+        }
 
         if (openOptions?.templateId) {
           const matched = ctx.templates.find(template => template.id === openOptions.templateId);
@@ -615,6 +589,7 @@ function CreateIncidentModalContent({
         return !effectiveCustomFieldValue(field, customFieldValues[field.id]);
       });
       if (missingCustomFields.length > 0) {
+        setAdvancedOpen(true);
         const names = missingCustomFields.map(f => f.name).join(', ');
         toast.warning(`Required field missing: ${names}`, {
           description: 'Please fill in all required custom fields before creating the incident.',
@@ -698,6 +673,11 @@ function CreateIncidentModalContent({
     [watchedPriority]
   );
 
+  const selectedUrgencyConfig = useMemo(
+    () => URGENCY_OPTIONS.find(u => u.value === watchedUrgency) ?? URGENCY_OPTIONS[0],
+    [watchedUrgency]
+  );
+
   const selectedTemplate = useMemo(
     () => templates.find(t => t.id === selectedTemplateId),
     [templates, selectedTemplateId]
@@ -710,73 +690,57 @@ function CreateIncidentModalContent({
 
   return (
     <DialogPrimitive.Content
-      className="fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[95vw] max-w-4xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-border/80 bg-card text-card-foreground shadow-2xl outline-hidden duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
+      className="fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[95vw] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-xl outline-hidden duration-150 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
       onKeyDown={handleKeyDown}
     >
       {/* Header */}
-      <div className="relative shrink-0 border-b border-zinc-800/80 bg-linear-to-b from-[#18181b] via-[#121216] to-[#09090b] px-5 sm:px-6 py-4 text-white shadow-2xs">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.06),transparent_60%)] pointer-events-none" />
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-zinc-700/60 bg-white/10 shadow-2xs backdrop-blur-md">
-              <Zap className="h-4.5 w-4.5 text-white" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <DialogPrimitive.Title className="text-base sm:text-lg font-bold tracking-tight text-white">
-                  Declare Incident
-                </DialogPrimitive.Title>
-                <Badge
-                  variant="neutral"
-                  size="xs"
-                  className="text-[10px] font-semibold uppercase bg-white/10 border-zinc-700/60 text-zinc-300"
-                >
-                  Triage Mode
-                </Badge>
-              </div>
-              <DialogPrimitive.Description className="text-xs text-zinc-400 truncate">
-                Notify on-call responders and initiate structured incident resolution.
-              </DialogPrimitive.Description>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono text-zinc-500 bg-white/5 border border-zinc-700/60 px-1.5 py-0.5 rounded">
-              Esc
-            </span>
-            <DialogPrimitive.Close asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer"
-                aria-label="Close create incident dialog"
-                title="Close (Esc)"
-              >
-                <X size={16} className="h-4 w-4 shrink-0" />
-                <span className="sr-only">Close</span>
-              </Button>
-            </DialogPrimitive.Close>
-          </div>
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3.5">
+        <div className="min-w-0 flex items-center gap-2">
+          <DialogPrimitive.Title className="text-[15px] font-semibold tracking-tight text-foreground truncate">
+            Declare Incident
+          </DialogPrimitive.Title>
+          {selectedTemplate && (
+            <TruncatedText
+              text={`/ ${selectedTemplate.name}`}
+              side="bottom"
+              className="hidden sm:block max-w-[220px] text-xs text-muted-foreground"
+            />
+          )}
+          <DialogPrimitive.Description className="sr-only">
+            Create an incident, assign responders, and trigger escalation policies.
+          </DialogPrimitive.Description>
         </div>
+
+        <DialogPrimitive.Close asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 sm:h-7 sm:w-7 shrink-0 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+            aria-label="Close create incident dialog"
+            title="Close (Esc)"
+          >
+            <X className="h-4 w-4 shrink-0" />
+            <span className="sr-only">Close</span>
+          </Button>
+        </DialogPrimitive.Close>
       </div>
 
       {/* Skeleton / Zero Layout Shift Loader */}
       {loading && (
-        <div className="flex-1 space-y-6 overflow-y-auto px-5 sm:px-6 py-6 animate-pulse">
-          <div className="h-14 rounded-xl bg-muted/50 border border-border/60" />
-          <div className="space-y-2">
-            <div className="h-4 w-28 bg-muted rounded" />
-            <div className="h-10 rounded-xl bg-muted/60" />
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 animate-pulse">
+          <div className="space-y-1.5">
+            <div className="h-3.5 w-24 bg-muted rounded" />
+            <div className="h-9 rounded-md bg-muted/60" />
           </div>
-          <div className="space-y-2">
-            <div className="h-4 w-32 bg-muted rounded" />
-            <div className="h-24 rounded-xl bg-muted/60" />
+          <div className="space-y-1.5">
+            <div className="h-3.5 w-28 bg-muted rounded" />
+            <div className="h-20 rounded-md bg-muted/60" />
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="h-10 rounded-xl bg-muted/60" />
-            <div className="h-10 rounded-xl bg-muted/60" />
+          <div className="grid grid-cols-2 gap-3">
+            <div className="h-9 rounded-md bg-muted/60" />
+            <div className="h-9 rounded-md bg-muted/60" />
           </div>
-          <div className="h-10 rounded-xl bg-muted/60" />
+          <div className="h-9 rounded-md bg-muted/60" />
         </div>
       )}
 
@@ -827,88 +791,15 @@ function CreateIncidentModalContent({
             }}
             className="flex min-h-0 flex-1 flex-col"
           >
-            <div className="flex-1 space-y-5 overflow-y-auto px-5 sm:px-6 py-5">
-              {/* Revamped Incident Template Area: No Scroller, Clear Wrap & Search */}
-              {templates.length > 0 && (
-                <div className="rounded-xl border border-border/80 bg-muted/30 p-3">
-                  <div className="flex items-center justify-between gap-2 mb-2 px-1">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                      <LayoutTemplate className="h-3.5 w-3.5 text-primary" />
-                      <span>Incident Templates</span>
-                      {selectedTemplate && (
-                        <span className="text-[10px] font-normal text-muted-foreground ml-1">
-                          (Active:{' '}
-                          <span className="font-semibold text-primary">
-                            {selectedTemplate.name}
-                          </span>
-                          )
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {templates.length > 4 && (
-                        <Popover open={templateSearchOpen} onOpenChange={setTemplateSearchOpen}>
-                          <PopoverTrigger asChild>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-6 px-2 text-[11px] font-medium gap-1 text-muted-foreground hover:text-foreground cursor-pointer"
-                            >
-                              <Search className="h-3 w-3" />
-                              Browse All ({templates.length})
-                            </Button>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-80 p-0" align="end">
-                            <Command>
-                              <CommandInput placeholder="Search templates..." className="h-9" />
-                              <CommandList>
-                                <CommandEmpty>No template found.</CommandEmpty>
-                                <CommandGroup heading="Available Templates">
-                                  {templates.map(tpl => (
-                                    <CommandItem
-                                      key={tpl.id}
-                                      value={tpl.name}
-                                      onSelect={() => {
-                                        setSelectedTemplateId(tpl.id);
-                                        applyTemplate(tpl);
-                                        setTemplateSearchOpen(false);
-                                      }}
-                                      className="cursor-pointer flex items-center justify-between"
-                                    >
-                                      <div className="flex flex-col min-w-0 pr-2">
-                                        <span className="font-semibold text-xs truncate">
-                                          {tpl.name}
-                                        </span>
-                                        {tpl.description && (
-                                          <span className="text-[10px] text-muted-foreground truncate">
-                                            {tpl.description}
-                                          </span>
-                                        )}
-                                      </div>
-                                      {tpl.id === selectedTemplateId && (
-                                        <Check className="h-3.5 w-3.5 text-primary shrink-0" />
-                                      )}
-                                    </CommandItem>
-                                  ))}
-                                </CommandGroup>
-                              </CommandList>
-                            </Command>
-                          </PopoverContent>
-                        </Popover>
-                      )}
-                      <Link
-                        href="/incidents/templates"
-                        onClick={onClose}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
-                      >
-                        Manage
-                        <ArrowUpRight className="h-3 w-3" />
-                      </Link>
-                    </div>
-                  </div>
-
-                  {/* Wrapped Quick Template Pills (No horizontal cutoffs) */}
-                  <div className="flex flex-wrap items-center gap-1.5">
+            {/* Single-line Templates Toolbar */}
+            {templates.length > 0 && (
+              <div className="shrink-0 border-b border-border bg-muted/25 px-5 py-2">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto no-scrollbar">
+                    <span className="mr-1 inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground">
+                      <LayoutTemplate className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Templates:</span>
+                    </span>
                     <button
                       type="button"
                       onClick={() => {
@@ -916,16 +807,14 @@ function CreateIncidentModalContent({
                         resetForm();
                       }}
                       className={cn(
-                        'text-xs font-medium px-3 py-1.5 rounded-lg border transition-all cursor-pointer',
-                        !selectedTemplateId
-                          ? 'bg-primary/10 border-primary/40 text-primary font-semibold shadow-2xs'
-                          : 'bg-background border-border/70 text-muted-foreground hover:text-foreground'
+                        'h-7 shrink-0 whitespace-nowrap rounded-md px-2.5 text-xs transition-colors cursor-pointer',
+                        !selectedTemplateId ? SEGMENT_ACTIVE_CLASS : SEGMENT_IDLE_CLASS
                       )}
                     >
                       Start from scratch
                     </button>
 
-                    {templates.slice(0, 6).map(tpl => {
+                    {templates.slice(0, 3).map(tpl => {
                       const isActive = selectedTemplateId === tpl.id;
                       return (
                         <button
@@ -936,27 +825,115 @@ function CreateIncidentModalContent({
                             applyTemplate(tpl);
                           }}
                           className={cn(
-                            'flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border transition-all cursor-pointer',
-                            isActive
-                              ? 'bg-primary/10 border-primary/40 text-primary font-semibold shadow-2xs'
-                              : 'bg-background border-border/70 text-muted-foreground hover:text-foreground'
+                            'inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs transition-colors cursor-pointer',
+                            isActive ? SEGMENT_ACTIVE_CLASS : SEGMENT_IDLE_CLASS
                           )}
                         >
-                          {isActive && <Check className="h-3 w-3 text-primary shrink-0" />}
-                          <span>{tpl.name}</span>
-                          {tpl.defaultService && (
-                            <span className="text-[10px] opacity-75 bg-muted px-1 py-0.5 rounded">
-                              {tpl.defaultService.name}
-                            </span>
-                          )}
+                          {isActive && <Check className="h-3 w-3 shrink-0" />}
+                          <TruncatedText text={tpl.name} side="bottom" className="max-w-[140px]" />
                         </button>
                       );
                     })}
                   </div>
-                </div>
-              )}
 
-              {/* Title & Quick Impact Tagging (Feature 6) */}
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    {templates.length > 3 && (
+                      <Popover open={templateSearchOpen} onOpenChange={setTemplateSearchOpen}>
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 px-2 text-xs font-medium gap-1 text-muted-foreground hover:text-foreground cursor-pointer"
+                          >
+                            <Search className="h-3 w-3" />
+                            All ({templates.length})
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent
+                          sideOffset={6}
+                          align="end"
+                          className={cn(DROPDOWN_CONTENT_CLASS, 'w-[min(340px,calc(100vw-2rem))]')}
+                        >
+                          <Command>
+                            <CommandInput
+                              placeholder="Search templates..."
+                              className="h-9 text-xs"
+                            />
+                            <CommandList
+                              className={DROPDOWN_LIST_CLASS}
+                              onWheel={event => event.stopPropagation()}
+                              onTouchMove={event => event.stopPropagation()}
+                            >
+                              <CommandEmpty className="py-6 text-center text-xs text-muted-foreground">
+                                No template found.
+                              </CommandEmpty>
+                              <CommandGroup heading="Templates">
+                                {templates.map(tpl => {
+                                  const isSelected = tpl.id === selectedTemplateId;
+                                  return (
+                                    <CommandItem
+                                      key={tpl.id}
+                                      value={tpl.name}
+                                      onSelect={() => {
+                                        setSelectedTemplateId(tpl.id);
+                                        applyTemplate(tpl);
+                                        setTemplateSearchOpen(false);
+                                      }}
+                                      className="flex cursor-pointer items-center justify-between gap-2.5 rounded-md px-2.5 py-2"
+                                    >
+                                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                        <div className="flex items-center gap-1.5 min-w-0">
+                                          <TruncatedText
+                                            text={tpl.name}
+                                            side="right"
+                                            className="text-xs font-medium text-foreground"
+                                          />
+                                          {tpl.defaultPriority && (
+                                            <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-2xs font-medium text-muted-foreground">
+                                              {tpl.defaultPriority}
+                                            </span>
+                                          )}
+                                        </div>
+                                        {(tpl.defaultService?.name || tpl.description) && (
+                                          <TruncatedText
+                                            text={[tpl.defaultService?.name, tpl.description]
+                                              .filter(Boolean)
+                                              .join(' · ')}
+                                            side="right"
+                                            className="text-2xs text-muted-foreground"
+                                          />
+                                        )}
+                                      </div>
+                                      <Check
+                                        className={cn(
+                                          'h-3.5 w-3.5 shrink-0 text-foreground transition-opacity',
+                                          isSelected ? 'opacity-100' : 'opacity-0'
+                                        )}
+                                      />
+                                    </CommandItem>
+                                  );
+                                })}
+                              </CommandGroup>
+                            </CommandList>
+                          </Command>
+                        </PopoverContent>
+                      </Popover>
+                    )}
+                    <Link
+                      href="/incidents/templates"
+                      onClick={onClose}
+                      className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap text-xs text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      Manage
+                      <ArrowUpRight className="h-3 w-3" />
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+              {/* Title & Description */}
               <div className="space-y-3.5">
                 <FormField
                   control={form.control}
@@ -965,16 +942,16 @@ function CreateIncidentModalContent({
                     <FormItem>
                       <FormLabel className={FIELD_LABEL_CLASS}>
                         <span>
-                          Incident Title <span className="text-rose-500">*</span>
+                          Incident Title <span className="text-destructive">*</span>
                         </span>
-                        <span className="text-[10px] font-normal text-muted-foreground tabular-nums">
+                        <span className="text-2xs font-normal text-muted-foreground tabular-nums">
                           {field.value?.length || 0}/255
                         </span>
                       </FormLabel>
                       <FormControl>
                         <Input
                           placeholder="e.g. Primary database connection pool exhausted in EU-West"
-                          className={cn(CONTROL_CLASS, 'px-3.5 text-sm font-medium')}
+                          className={cn(CONTROL_CLASS, 'px-3 text-sm font-medium')}
                           {...field}
                           ref={element => {
                             field.ref(element);
@@ -1001,166 +978,25 @@ function CreateIncidentModalContent({
                   onPickUrgency={value => form.setValue('urgency', value, { shouldDirty: true })}
                 />
 
-                {/* Feature 6: Quick Impact Tagging (Customer-Facing vs Internal) */}
-                <FormField
-                  control={form.control}
-                  name="visibility"
-                  render={({ field }) => (
-                    <FormItem className="space-y-1.5">
-                      <FormLabel className={FIELD_LABEL_CLASS}>
-                        <span>Impact Scope & Visibility</span>
-                        <span className="text-[10px] font-normal text-muted-foreground">
-                          {field.value === 'PUBLIC'
-                            ? 'Visible on Public Status Pages'
-                            : 'Internal Response Teams Only'}
-                        </span>
-                      </FormLabel>
-                      <FormControl>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          <button
-                            type="button"
-                            aria-pressed={field.value === 'PUBLIC'}
-                            onClick={() => {
-                              userOverrodeVisibility.current = true;
-                              field.onChange('PUBLIC');
-                            }}
-                            className={cn(
-                              'flex items-start gap-3 p-3 rounded-xl border text-left transition-all cursor-pointer',
-                              field.value === 'PUBLIC'
-                                ? 'border-sky-500/50 bg-sky-500/10 ring-1 ring-sky-500/30 shadow-2xs'
-                                : 'border-border/80 bg-card hover:bg-muted/50 hover:border-border text-muted-foreground'
-                            )}
-                          >
-                            <div
-                              className={cn(
-                                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border',
-                                field.value === 'PUBLIC'
-                                  ? 'border-sky-500/40 bg-sky-500/20 text-sky-600 dark:text-sky-400'
-                                  : 'border-border/80 bg-muted/50 text-muted-foreground'
-                              )}
-                            >
-                              <Globe className="h-4 w-4 shrink-0" />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="text-xs font-bold text-foreground">
-                                  Customer-Facing Outage
-                                </span>
-                                <div className="flex items-center gap-1.5">
-                                  {selectedService?.defaultIncidentVisibility === 'PUBLIC' && (
-                                    <Badge
-                                      variant="secondary"
-                                      size="xs"
-                                      className="text-[9px] font-medium px-1.5 py-0 border-sky-500/30 text-sky-700 dark:text-sky-300 bg-sky-500/10"
-                                    >
-                                      Service Default
-                                    </Badge>
-                                  )}
-                                  <Badge
-                                    variant="outline"
-                                    size="xs"
-                                    className={cn(
-                                      'text-[9px] font-semibold',
-                                      field.value === 'PUBLIC'
-                                        ? 'border-sky-500/40 text-sky-600 dark:text-sky-400 bg-sky-500/10'
-                                        : 'opacity-60'
-                                    )}
-                                  >
-                                    PUBLIC
-                                  </Badge>
-                                </div>
-                              </div>
-                              <p className="text-[11px] text-muted-foreground leading-tight mt-0.5">
-                                Visible on public status pages & client notification broadcasts.
-                              </p>
-                            </div>
-                          </button>
-
-                          <button
-                            type="button"
-                            aria-pressed={field.value === 'PRIVATE'}
-                            onClick={() => {
-                              userOverrodeVisibility.current = true;
-                              field.onChange('PRIVATE');
-                            }}
-                            className={cn(
-                              'flex items-start gap-3 p-3 rounded-xl border text-left transition-all cursor-pointer',
-                              field.value === 'PRIVATE'
-                                ? 'border-slate-500/50 bg-slate-500/10 ring-1 ring-slate-500/30 shadow-2xs'
-                                : 'border-border/80 bg-card hover:bg-muted/50 hover:border-border text-muted-foreground'
-                            )}
-                          >
-                            <div
-                              className={cn(
-                                'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border',
-                                field.value === 'PRIVATE'
-                                  ? 'border-slate-500/40 bg-slate-500/20 text-slate-700 dark:text-zinc-300'
-                                  : 'border-border/80 bg-muted/50 text-muted-foreground'
-                              )}
-                            >
-                              <Lock className="h-4 w-4 shrink-0" />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="text-xs font-bold text-foreground">
-                                  Internal System Only
-                                </span>
-                                <div className="flex items-center gap-1.5">
-                                  {selectedService?.defaultIncidentVisibility === 'PRIVATE' && (
-                                    <Badge
-                                      variant="secondary"
-                                      size="xs"
-                                      className="text-[9px] font-medium px-1.5 py-0 border-slate-500/30 text-slate-700 dark:text-zinc-300 bg-slate-500/10"
-                                    >
-                                      Service Default
-                                    </Badge>
-                                  )}
-                                  <Badge
-                                    variant="outline"
-                                    size="xs"
-                                    className={cn(
-                                      'text-[9px] font-semibold',
-                                      field.value === 'PRIVATE'
-                                        ? 'border-slate-500/40 text-slate-700 dark:text-zinc-300 bg-slate-500/10'
-                                        : 'opacity-60'
-                                    )}
-                                  >
-                                    INTERNAL
-                                  </Badge>
-                                </div>
-                              </div>
-                              <p className="text-[11px] text-muted-foreground leading-tight mt-0.5">
-                                Restricted to internal response teams; hidden from status pages.
-                              </p>
-                            </div>
-                          </button>
-                        </div>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {/* Feature 4: Description with Write & Preview Tabs */}
+                {/* Summary & Context — Unified Markdown Composer */}
                 <FormField
                   control={form.control}
                   name="description"
                   render={({ field }) => (
-                    <FormItem>
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <FormLabel className={FIELD_LABEL_CLASS}>
-                            <span>Summary & Context</span>
-                          </FormLabel>
-                          <div className="flex items-center rounded-lg border border-border/70 bg-muted/40 p-0.5 text-[11px]">
+                    <FormItem className="space-y-1.5">
+                      <FormLabel className={FIELD_LABEL_CLASS}>
+                        <span>Summary & Context</span>
+                      </FormLabel>
+
+                      <div className="overflow-hidden rounded-md border border-border bg-background transition-colors focus-within:border-foreground/30 focus-within:ring-2 focus-within:ring-ring/20">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-2.5 py-1.5 dark:bg-zinc-900/70">
+                          <div className="inline-flex items-center gap-0.5 text-xs">
                             <button
                               type="button"
                               onClick={() => setDescTab('write')}
                               className={cn(
-                                'flex items-center gap-1 px-2 py-0.5 rounded-md font-medium transition-all cursor-pointer',
-                                descTab === 'write'
-                                  ? 'bg-background text-foreground shadow-2xs font-semibold'
-                                  : 'text-muted-foreground hover:text-foreground'
+                                'inline-flex items-center gap-1 px-2 py-0.5 rounded-sm font-medium transition-colors cursor-pointer',
+                                descTab === 'write' ? SEGMENT_ACTIVE_CLASS : SEGMENT_IDLE_CLASS
                               )}
                             >
                               <PenLine className="h-3 w-3" />
@@ -1170,47 +1006,45 @@ function CreateIncidentModalContent({
                               type="button"
                               onClick={() => setDescTab('preview')}
                               className={cn(
-                                'flex items-center gap-1 px-2 py-0.5 rounded-md font-medium transition-all cursor-pointer',
-                                descTab === 'preview'
-                                  ? 'bg-background text-foreground shadow-2xs font-semibold'
-                                  : 'text-muted-foreground hover:text-foreground'
+                                'inline-flex items-center gap-1 px-2 py-0.5 rounded-sm font-medium transition-colors cursor-pointer',
+                                descTab === 'preview' ? SEGMENT_ACTIVE_CLASS : SEGMENT_IDLE_CLASS
                               )}
                             >
                               <Eye className="h-3 w-3" />
                               Preview
                             </button>
                           </div>
+
+                          {descTab === 'write' && (
+                            <div className="flex items-center gap-1">
+                              {QUICK_SNIPPETS.map(snip => (
+                                <button
+                                  key={snip.label}
+                                  type="button"
+                                  onClick={() => appendSnippet(snip.snippet)}
+                                  className="text-2xs px-1.5 py-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                                >
+                                  {snip.label}
+                                </button>
+                              ))}
+                            </div>
+                          )}
                         </div>
 
-                        {descTab === 'write' && (
-                          <div className="flex items-center gap-1.5">
-                            {QUICK_SNIPPETS.map(snip => (
-                              <button
-                                key={snip.label}
-                                type="button"
-                                onClick={() => appendSnippet(snip.snippet)}
-                                className="text-[10px] font-medium px-1.5 py-0.5 rounded border border-border/70 bg-background text-muted-foreground hover:text-foreground hover:border-primary/30 transition-colors cursor-pointer"
-                              >
-                                {snip.label}
-                              </button>
-                            ))}
-                          </div>
-                        )}
+                        <FormControl>
+                          {descTab === 'write' ? (
+                            <Textarea
+                              placeholder="Provide details on user impact, active symptoms, error rates, and initial hypotheses... (Markdown supported)"
+                              className="min-h-[82px] resize-y rounded-none border-0 bg-transparent px-3 py-2 text-sm leading-relaxed shadow-none focus-visible:ring-0"
+                              {...field}
+                            />
+                          ) : (
+                            <div className="min-h-[82px] px-3 py-2">
+                              {renderMarkdown(field.value || '')}
+                            </div>
+                          )}
+                        </FormControl>
                       </div>
-
-                      <FormControl>
-                        {descTab === 'write' ? (
-                          <Textarea
-                            placeholder="Provide details on user impact, active symptoms, error rates, and initial hypotheses... (Markdown supported)"
-                            className="min-h-[88px] resize-y rounded-xl border-border/80 bg-background px-3.5 py-2.5 text-sm leading-relaxed shadow-2xs transition-colors hover:border-border focus-visible:ring-2 focus-visible:ring-primary/20"
-                            {...field}
-                          />
-                        ) : (
-                          <div className="min-h-[88px] rounded-xl border border-border/80 bg-background/50 px-3.5 py-2.5 shadow-2xs">
-                            {renderMarkdown(field.value || '')}
-                          </div>
-                        )}
-                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -1218,7 +1052,7 @@ function CreateIncidentModalContent({
               </div>
 
               {/* Service and Assignee Routing */}
-              <div className="space-y-3 pt-1 border-t border-border/60">
+              <div className="space-y-3 pt-4 border-t border-border">
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                   {/* Affected Service */}
                   <FormField
@@ -1228,7 +1062,7 @@ function CreateIncidentModalContent({
                       <FormItem className="flex flex-col">
                         <FormLabel className={FIELD_LABEL_CLASS}>
                           <span>
-                            Affected Service <span className="text-rose-500">*</span>
+                            Affected Service <span className="text-destructive">*</span>
                           </span>
                         </FormLabel>
                         <Popover open={serviceOpen} onOpenChange={setServiceOpen}>
@@ -1238,85 +1072,138 @@ function CreateIncidentModalContent({
                                 type="button"
                                 variant="outline"
                                 role="combobox"
+                                aria-expanded={serviceOpen}
                                 aria-invalid={Boolean(form.formState.errors.serviceId)}
                                 className={cn(
                                   CONTROL_CLASS,
                                   'w-full justify-between px-3 text-sm font-normal',
+                                  serviceOpen && 'border-foreground/35 ring-2 ring-ring/15',
                                   form.formState.errors.serviceId &&
-                                    'border-rose-500 bg-rose-500/5 text-rose-600 ring-1 ring-rose-500/30 focus-visible:ring-rose-500/30 dark:text-rose-400'
+                                    'border-destructive bg-destructive/5 text-destructive focus-visible:ring-destructive/20'
                                 )}
                               >
                                 {field.value ? (
                                   <span className="flex min-w-0 items-center gap-2">
-                                    <Activity className="h-3.5 w-3.5 shrink-0 text-primary" />
-                                    <span className="truncate font-semibold text-foreground">
-                                      {selectedService?.name || 'Selected'}
+                                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border bg-muted/60 text-foreground">
+                                      <Server className="h-3 w-3" />
                                     </span>
+                                    <TruncatedText
+                                      text={selectedService?.name || 'Selected'}
+                                      className="font-medium text-foreground"
+                                    />
+                                    {selectedService?.team?.name && (
+                                      <TruncatedText
+                                        text={`· ${selectedService.team.name}`}
+                                        className="hidden sm:block max-w-[140px] shrink-0 text-xs text-muted-foreground"
+                                      />
+                                    )}
                                   </span>
                                 ) : (
                                   <span
                                     className={cn(
-                                      'flex items-center gap-1.5',
+                                      'truncate',
                                       form.formState.errors.serviceId
-                                        ? 'text-rose-600 dark:text-rose-400 font-medium'
+                                        ? 'text-destructive font-medium'
                                         : 'text-muted-foreground'
                                     )}
                                   >
-                                    <Activity
-                                      className={cn(
-                                        'h-3.5 w-3.5',
-                                        form.formState.errors.serviceId
-                                          ? 'text-rose-500'
-                                          : 'opacity-50'
-                                      )}
-                                    />
                                     Select affected service...{' '}
                                     {form.formState.errors.serviceId ? '(Required)' : ''}
                                   </span>
                                 )}
-                                <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                <ChevronDown
+                                  className={cn(
+                                    'ml-2 h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-150',
+                                    serviceOpen && 'rotate-180 text-foreground'
+                                  )}
+                                />
                               </Button>
                             </FormControl>
                           </PopoverTrigger>
                           <PopoverContent
-                            className="w-(--radix-popover-trigger-width) p-0"
+                            sideOffset={6}
                             align="start"
+                            className={cn(
+                              DROPDOWN_CONTENT_CLASS,
+                              'w-(--radix-popover-trigger-width) min-w-[280px]'
+                            )}
                           >
                             <Command>
-                              <CommandInput placeholder="Search services..." className="h-9" />
-                              <CommandList>
-                                <CommandEmpty>No service found.</CommandEmpty>
-                                <CommandGroup>
-                                  {services.map(service => (
-                                    <CommandItem
-                                      key={service.id}
-                                      value={service.name}
-                                      onSelect={() => {
-                                        form.setValue('serviceId', service.id, {
-                                          shouldValidate: true,
-                                        });
-                                        if (
-                                          !userOverrodeVisibility.current &&
-                                          service.defaultIncidentVisibility
-                                        ) {
-                                          form.setValue(
-                                            'visibility',
+                              <CommandInput
+                                placeholder="Search services by name or team..."
+                                className="h-9 text-xs"
+                              />
+                              <CommandList
+                                className={DROPDOWN_LIST_CLASS}
+                                onWheel={event => event.stopPropagation()}
+                                onTouchMove={event => event.stopPropagation()}
+                              >
+                                <CommandEmpty className="py-6 text-center text-xs text-muted-foreground">
+                                  No matching service found.
+                                </CommandEmpty>
+                                <CommandGroup heading="Workspace Services">
+                                  {services.map(service => {
+                                    const isSelected = service.id === field.value;
+                                    return (
+                                      <CommandItem
+                                        key={service.id}
+                                        value={`${service.name} ${service.team?.name || ''}`}
+                                        onSelect={() => {
+                                          form.setValue('serviceId', service.id, {
+                                            shouldValidate: true,
+                                          });
+                                          if (
+                                            !userOverrodeVisibility.current &&
                                             service.defaultIncidentVisibility
-                                          );
-                                        }
-                                        setServiceOpen(false);
-                                      }}
-                                      className="cursor-pointer flex items-center justify-between"
-                                    >
-                                      <div className="flex items-center gap-2 min-w-0">
-                                        <Activity className="h-3.5 w-3.5 text-primary shrink-0" />
-                                        <span className="truncate font-medium">{service.name}</span>
-                                      </div>
-                                      {service.id === field.value && (
-                                        <Check className="h-3.5 w-3.5 text-primary shrink-0 ml-2" />
-                                      )}
-                                    </CommandItem>
-                                  ))}
+                                          ) {
+                                            form.setValue(
+                                              'visibility',
+                                              service.defaultIncidentVisibility
+                                            );
+                                          }
+                                          setServiceOpen(false);
+                                        }}
+                                        className="flex cursor-pointer items-center justify-between gap-2.5 rounded-md px-2.5 py-2"
+                                      >
+                                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border bg-muted/60 text-foreground">
+                                            <Server className="h-3.5 w-3.5 text-muted-foreground" />
+                                          </span>
+                                          <div className="flex min-w-0 flex-1 flex-col">
+                                            <TruncatedText
+                                              text={service.name}
+                                              side="right"
+                                              className="text-xs font-medium text-foreground"
+                                            />
+                                            <TruncatedText
+                                              text={[
+                                                service.team?.name || 'No team',
+                                                service.policy?.name || 'No policy',
+                                              ].join(' · ')}
+                                              side="right"
+                                              className="text-2xs text-muted-foreground"
+                                            />
+                                          </div>
+                                        </div>
+
+                                        <div className="flex shrink-0 items-center gap-1.5">
+                                          {service.defaultIncidentVisibility && (
+                                            <span className="rounded border border-border/70 bg-muted/70 px-1.5 py-0.5 text-2xs font-medium text-muted-foreground">
+                                              {service.defaultIncidentVisibility === 'PRIVATE'
+                                                ? 'Internal'
+                                                : 'Public'}
+                                            </span>
+                                          )}
+                                          <Check
+                                            className={cn(
+                                              'h-3.5 w-3.5 shrink-0 text-foreground transition-opacity',
+                                              isSelected ? 'opacity-100' : 'opacity-0'
+                                            )}
+                                          />
+                                        </div>
+                                      </CommandItem>
+                                    );
+                                  })}
                                 </CommandGroup>
                               </CommandList>
                             </Command>
@@ -1343,21 +1230,24 @@ function CreateIncidentModalContent({
                                 type="button"
                                 variant="outline"
                                 role="combobox"
+                                aria-expanded={assigneeOpen}
                                 className={cn(
                                   CONTROL_CLASS,
-                                  'w-full justify-between px-3 text-sm font-normal'
+                                  'w-full justify-between px-3 text-sm font-normal',
+                                  assigneeOpen && 'border-foreground/35 ring-2 ring-ring/15'
                                 )}
                               >
                                 {field.value && field.value !== 'unassigned' ? (
                                   <span className="flex min-w-0 items-center gap-2">
                                     {selectedAssigneeTeam ? (
                                       <>
-                                        <div className="h-5 w-5 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-                                          <Users className="h-2.5 w-2.5" />
-                                        </div>
-                                        <span className="truncate font-medium text-foreground">
-                                          {selectedAssigneeTeam.name}
+                                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border bg-muted/60 text-foreground">
+                                          <Users className="h-3 w-3" />
                                         </span>
+                                        <TruncatedText
+                                          text={selectedAssigneeTeam.name}
+                                          className="font-medium text-foreground"
+                                        />
                                       </>
                                     ) : selectedAssigneeUser ? (
                                       <>
@@ -1370,34 +1260,53 @@ function CreateIncidentModalContent({
                                           className="border-border"
                                           aria-hidden
                                         />
-                                        <span className="truncate font-medium text-foreground">
-                                          {selectedAssigneeUser.name}
-                                        </span>
+                                        <TruncatedText
+                                          text={selectedAssigneeUser.name}
+                                          className="font-medium text-foreground"
+                                        />
                                       </>
                                     ) : (
                                       <span className="truncate font-medium">Assigned</span>
                                     )}
                                   </span>
                                 ) : (
-                                  <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-                                    <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-primary" />
+                                  <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
+                                    <Radio className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                                     <span className="truncate">
                                       Auto-assign (Escalation Policy)
                                     </span>
                                   </span>
                                 )}
-                                <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                <ChevronDown
+                                  className={cn(
+                                    'ml-2 h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-150',
+                                    assigneeOpen && 'rotate-180 text-foreground'
+                                  )}
+                                />
                               </Button>
                             </FormControl>
                           </PopoverTrigger>
-                          <PopoverContent className="w-[320px] p-0" align="start">
+                          <PopoverContent
+                            sideOffset={6}
+                            align="start"
+                            className={cn(
+                              DROPDOWN_CONTENT_CLASS,
+                              'w-(--radix-popover-trigger-width) min-w-[290px]'
+                            )}
+                          >
                             <Command>
                               <CommandInput
-                                placeholder="Search responders or teams..."
-                                className="h-9"
+                                placeholder="Search teams or responders..."
+                                className="h-9 text-xs"
                               />
-                              <CommandList>
-                                <CommandEmpty>No responder found.</CommandEmpty>
+                              <CommandList
+                                className={DROPDOWN_LIST_CLASS}
+                                onWheel={event => event.stopPropagation()}
+                                onTouchMove={event => event.stopPropagation()}
+                              >
+                                <CommandEmpty className="py-6 text-center text-xs text-muted-foreground">
+                                  No responder found.
+                                </CommandEmpty>
                                 <CommandGroup heading="Automatic Routing">
                                   <CommandItem
                                     value="unassigned auto-assign escalation policy"
@@ -1405,82 +1314,121 @@ function CreateIncidentModalContent({
                                       form.setValue('assigneeId', 'unassigned');
                                       setAssigneeOpen(false);
                                     }}
-                                    className="cursor-pointer"
+                                    className="flex cursor-pointer items-center justify-between gap-2.5 rounded-md px-2.5 py-2"
                                   >
-                                    <ShieldAlert className="mr-2 h-4 w-4 text-primary" />
-                                    <div className="flex flex-col">
-                                      <span className="font-semibold text-xs">
-                                        Auto-assign via Policy
+                                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border bg-muted/60 text-foreground">
+                                        <Radio className="h-3.5 w-3.5 text-muted-foreground" />
                                       </span>
-                                      <span className="text-[10px] text-muted-foreground">
-                                        Pages on-call responders bound to service
-                                      </span>
+                                      <div className="flex min-w-0 flex-col">
+                                        <span className="text-xs font-medium text-foreground">
+                                          Auto-assign via Policy
+                                        </span>
+                                        <span className="truncate text-2xs text-muted-foreground">
+                                          Pages on-call responders for selected service
+                                        </span>
+                                      </div>
                                     </div>
-                                    {field.value === 'unassigned' && (
-                                      <Check className="ml-auto h-3.5 w-3.5 text-primary" />
-                                    )}
+                                    <Check
+                                      className={cn(
+                                        'h-3.5 w-3.5 shrink-0 text-foreground transition-opacity',
+                                        field.value === 'unassigned' || !field.value
+                                          ? 'opacity-100'
+                                          : 'opacity-0'
+                                      )}
+                                    />
                                   </CommandItem>
                                 </CommandGroup>
 
                                 {teams.length > 0 && (
                                   <CommandGroup heading="Teams">
-                                    {teams.map(team => (
-                                      <CommandItem
-                                        key={team.id}
-                                        value={`team ${team.name}`}
-                                        onSelect={() => {
-                                          form.setValue('assigneeId', `team:${team.id}`);
-                                          setAssigneeOpen(false);
-                                        }}
-                                        className="cursor-pointer"
-                                      >
-                                        <span className="mr-2 flex h-5 w-5 items-center justify-center rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
-                                          <Users className="h-3 w-3" />
-                                        </span>
-                                        <span className="font-medium text-xs">{team.name}</span>
-                                        {field.value === `team:${team.id}` && (
-                                          <Check className="ml-auto h-3.5 w-3.5 text-primary" />
-                                        )}
-                                      </CommandItem>
-                                    ))}
+                                    {teams.map(team => {
+                                      const isSelected = field.value === `team:${team.id}`;
+                                      return (
+                                        <CommandItem
+                                          key={team.id}
+                                          value={`team ${team.name}`}
+                                          onSelect={() => {
+                                            form.setValue('assigneeId', `team:${team.id}`);
+                                            setAssigneeOpen(false);
+                                          }}
+                                          className="flex cursor-pointer items-center justify-between gap-2.5 rounded-md px-2.5 py-2"
+                                        >
+                                          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border bg-muted/60 text-foreground">
+                                              <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                                            </span>
+                                            <div className="flex min-w-0 flex-1 flex-col">
+                                              <TruncatedText
+                                                text={team.name}
+                                                side="right"
+                                                className="text-xs font-medium text-foreground"
+                                              />
+                                              <span className="text-2xs text-muted-foreground">
+                                                Team broadcast
+                                              </span>
+                                            </div>
+                                          </div>
+                                          <Check
+                                            className={cn(
+                                              'h-3.5 w-3.5 shrink-0 text-foreground transition-opacity',
+                                              isSelected ? 'opacity-100' : 'opacity-0'
+                                            )}
+                                          />
+                                        </CommandItem>
+                                      );
+                                    })}
                                   </CommandGroup>
                                 )}
 
                                 {users.length > 0 && (
                                   <CommandGroup heading="Direct Responders">
-                                    {users.map(user => (
-                                      <CommandItem
-                                        key={user.id}
-                                        value={`user ${user.name} ${user.email}`}
-                                        onSelect={() => {
-                                          form.setValue('assigneeId', `user:${user.id}`);
-                                          setAssigneeOpen(false);
-                                        }}
-                                        className="cursor-pointer"
-                                      >
-                                        <UserAvatar
-                                          userId={user.id}
-                                          name={user.name}
-                                          gender={user.gender}
-                                          avatarUrl={user.avatarUrl}
-                                          size="xs"
-                                          className="mr-2 border-border"
-                                          aria-hidden
-                                        />
-                                        <div className="flex flex-col min-w-0">
-                                          <span className="font-medium text-xs truncate">
-                                            {user.name}
-                                          </span>
-                                          <span className="text-[10px] text-muted-foreground truncate">
-                                            {user.email}
-                                          </span>
-                                        </div>
-                                        {(field.value === `user:${user.id}` ||
-                                          field.value === user.id) && (
-                                          <Check className="ml-auto h-3.5 w-3.5 text-primary shrink-0" />
-                                        )}
-                                      </CommandItem>
-                                    ))}
+                                    {users.map(user => {
+                                      const isSelected =
+                                        field.value === `user:${user.id}` ||
+                                        field.value === user.id;
+                                      return (
+                                        <CommandItem
+                                          key={user.id}
+                                          value={`user ${user.name} ${user.email}`}
+                                          onSelect={() => {
+                                            form.setValue('assigneeId', `user:${user.id}`);
+                                            setAssigneeOpen(false);
+                                          }}
+                                          className="flex cursor-pointer items-center justify-between gap-2.5 rounded-md px-2.5 py-2"
+                                        >
+                                          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                                            <UserAvatar
+                                              userId={user.id}
+                                              name={user.name}
+                                              gender={user.gender}
+                                              avatarUrl={user.avatarUrl}
+                                              size="xs"
+                                              className="shrink-0 border-border"
+                                              aria-hidden
+                                            />
+                                            <div className="flex min-w-0 flex-1 flex-col">
+                                              <TruncatedText
+                                                text={user.name}
+                                                side="right"
+                                                className="text-xs font-medium text-foreground"
+                                              />
+                                              <TruncatedText
+                                                text={user.email}
+                                                side="right"
+                                                className="text-2xs text-muted-foreground"
+                                              />
+                                            </div>
+                                          </div>
+                                          <Check
+                                            className={cn(
+                                              'h-3.5 w-3.5 shrink-0 text-foreground transition-opacity',
+                                              isSelected ? 'opacity-100' : 'opacity-0'
+                                            )}
+                                          />
+                                        </CommandItem>
+                                      );
+                                    })}
                                   </CommandGroup>
                                 )}
                               </CommandList>
@@ -1493,136 +1441,180 @@ function CreateIncidentModalContent({
                   />
                 </div>
 
-                {/* Feature 2: Live On-Call Responder Preview ("Who Gets Paged?") */}
-                <div className="rounded-xl border border-border/80 bg-muted/20 p-3">
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/10 text-primary mt-0.5">
-                      <Radio className="h-3.5 w-3.5" />
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-foreground">
-                          Who Gets Paged?
-                        </span>
-                        <Badge
-                          variant="neutral"
-                          size="xs"
-                          className="text-[9px] font-semibold uppercase"
-                        >
-                          Live Escalation Route
-                        </Badge>
-                      </div>
-
-                      {watchedAssigneeId && watchedAssigneeId !== 'unassigned' ? (
-                        <div className="text-xs text-foreground/90">
+                {/* Inline Escalation Route Summary — Borderless quiet hint when empty, framed callout when routed */}
+                {(!watchedAssigneeId || watchedAssigneeId === 'unassigned') && !selectedService ? (
+                  <div className="flex items-center gap-1.5 px-0.5 text-xs text-muted-foreground">
+                    <Radio className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
+                    <span>Select a service above to preview active escalation routing.</span>
+                  </div>
+                ) : (
+                  <div className="flex items-start gap-2 rounded-md border border-border/80 bg-muted/35 px-3 py-2 text-xs text-muted-foreground dark:bg-zinc-900/60">
+                    {watchedAssigneeId && watchedAssigneeId !== 'unassigned' ? (
+                      <>
+                        <Radio className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0">
                           {selectedAssigneeUser ? (
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-medium text-muted-foreground">
-                                Direct Responder:
-                              </span>
-                              <span className="font-semibold text-foreground">
+                            <span>
+                              Direct assignment to{' '}
+                              <span className="font-medium text-foreground">
                                 {selectedAssigneeUser.name}
-                              </span>
-                              <span className="text-[11px] text-muted-foreground">
+                              </span>{' '}
+                              <span className="text-muted-foreground">
                                 ({selectedAssigneeUser.email})
+                              </span>{' '}
+                              <span className="text-amber-600 dark:text-amber-400">
+                                &middot; Escalation rotation bypassed
                               </span>
-                              <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
-                                &bull; Escalation policy rotation will be bypassed
-                              </span>
-                            </div>
+                            </span>
                           ) : selectedAssigneeTeam ? (
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-medium text-muted-foreground">
-                                Direct Team:
-                              </span>
-                              <span className="font-semibold text-foreground">
+                            <span>
+                              Direct team broadcast to{' '}
+                              <span className="font-medium text-foreground">
                                 {selectedAssigneeTeam.name}
                               </span>
-                              <span className="text-[11px] text-muted-foreground">
-                                &bull; Broadcasts to all team members
-                              </span>
-                            </div>
+                            </span>
                           ) : (
                             <span>Explicitly assigned responder</span>
                           )}
                         </div>
-                      ) : selectedService ? (
-                        selectedService.policy ? (
-                          <div className="space-y-1 text-xs">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="text-muted-foreground">Policy:</span>
-                              <span className="font-semibold text-foreground">
-                                {selectedService.policy.name ||
-                                  (selectedService.team
-                                    ? `${selectedService.team.name} Escalation Policy`
-                                    : 'Default Workspace Policy')}
-                              </span>
-                              <span className="opacity-40">&bull;</span>
-                              <span className="text-muted-foreground">Step 1:</span>
-                              <span className="font-semibold text-primary">
-                                {selectedService.policy?.steps?.[0]?.targetSchedule?.name
-                                  ? `On-Call Schedule (${selectedService.policy.steps[0].targetSchedule.name})`
-                                  : selectedService.policy?.steps?.[0]?.targetUser?.name
-                                    ? `Direct (${selectedService.policy.steps[0].targetUser.name})`
-                                    : selectedService.policy?.steps?.[0]?.targetTeam?.name
-                                      ? `Team (${selectedService.policy.steps[0].targetTeam.name})`
-                                      : selectedService.team?.name
-                                        ? `${selectedService.team.name} Primary Shift`
-                                        : 'Primary On-Call Schedule'}
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-muted-foreground">
-                              {watchedUrgency === 'HIGH'
-                                ? '⚡ Urgent: Primary on-call will be paged immediately via their configured notification preferences (Push, SMS, WhatsApp, Email).'
-                                : watchedUrgency === 'MEDIUM'
-                                  ? '📣 Standard: Pages on-call responders via their configured notification preferences.'
-                                  : '📋 Non-urgent: Pages on-call during support hours; outside them, paging waits until support hours start.'}
-                            </p>
+                      </>
+                    ) : selectedService?.policy ? (
+                      <>
+                        <Radio className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                            <span>Escalation:</span>
+                            <span className="font-medium text-foreground">
+                              {selectedService.policy.name ||
+                                (selectedService.team
+                                  ? `${selectedService.team.name} Escalation Policy`
+                                  : 'Default Workspace Policy')}
+                            </span>
+                            <span className="opacity-50">&middot;</span>
+                            <span>Step 1:</span>
+                            <span className="font-medium text-foreground">
+                              {selectedService.policy?.steps?.[0]?.targetSchedule?.name
+                                ? `On-Call Schedule (${selectedService.policy.steps[0].targetSchedule.name})`
+                                : selectedService.policy?.steps?.[0]?.targetUser?.name
+                                  ? `Direct (${selectedService.policy.steps[0].targetUser.name})`
+                                  : selectedService.policy?.steps?.[0]?.targetTeam?.name
+                                    ? `Team (${selectedService.policy.steps[0].targetTeam.name})`
+                                    : selectedService.team?.name
+                                      ? `${selectedService.team.name} Primary Shift`
+                                      : 'Primary On-Call Schedule'}
+                            </span>
                           </div>
-                        ) : (
-                          <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/8 px-3 py-2">
-                            <span className="mt-0.5 shrink-0 text-amber-500">⚠</span>
-                            <div className="min-w-0 space-y-0.5">
-                              <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
-                                No escalation policy attached
-                              </p>
-                              <p className="text-[11px] text-muted-foreground">
-                                Assign an escalation policy to{' '}
-                                <span className="font-semibold">{selectedService.name}</span> in
-                                Service Settings so on-call responders are paged automatically.
-                              </p>
-                            </div>
-                          </div>
-                        )
-                      ) : (
-                        <p className="text-xs text-muted-foreground">
-                          Select an affected service above to preview active on-call responders and
-                          escalation policies.
-                        </p>
-                      )}
-                    </div>
+                          <p className="text-2xs text-muted-foreground">
+                            {watchedUrgency === 'HIGH'
+                              ? 'Immediate paging via configured notification channels (Push, SMS, WhatsApp, Email).'
+                              : watchedUrgency === 'MEDIUM'
+                                ? 'Standard paging via configured responder notification preferences.'
+                                : 'Queued for support hours; outside coverage, paging waits until support hours start.'}
+                          </p>
+                        </div>
+                      </>
+                    ) : selectedService ? (
+                      <div className="flex w-full items-start gap-2 rounded-sm border border-amber-500/30 bg-amber-500/[0.06] px-2.5 py-1.5">
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                            No escalation policy attached
+                          </p>
+                          <p className="text-2xs text-muted-foreground">
+                            Assign an escalation policy to{' '}
+                            <span className="font-medium text-foreground">
+                              {selectedService.name}
+                            </span>{' '}
+                            in Service Settings so on-call responders are paged automatically.
+                          </p>
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
-                </div>
-              </div>
+                )}
 
-              {/* Urgency & Priority */}
-              <div className="space-y-3 pt-1 border-t border-border/60">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {/* Visibility & Urgency side-by-side */}
+                <div className="grid grid-cols-1 gap-3.5 pt-1 sm:grid-cols-2">
+                  {/* Visibility */}
+                  <FormField
+                    control={form.control}
+                    name="visibility"
+                    render={({ field }) => (
+                      <FormItem className="space-y-1.5">
+                        <FormLabel className={FIELD_LABEL_CLASS}>
+                          <span>Visibility</span>
+                          <span className="flex items-center gap-1.5 text-2xs font-normal text-muted-foreground">
+                            {selectedService?.defaultIncidentVisibility === field.value && (
+                              <Badge variant="neutral" size="xs">
+                                Service Default
+                              </Badge>
+                            )}
+                            <span>{field.value === 'PUBLIC' ? 'Status page' : 'Internal'}</span>
+                          </span>
+                        </FormLabel>
+                        <FormControl>
+                          <div className={cn('grid grid-cols-2', SEGMENT_TRACK_CLASS)}>
+                            <button
+                              type="button"
+                              aria-pressed={field.value === 'PRIVATE'}
+                              onClick={() => {
+                                userOverrodeVisibility.current = true;
+                                field.onChange('PRIVATE');
+                              }}
+                              className={cn(
+                                'flex h-8 items-center justify-center gap-1.5 rounded-sm text-xs transition-all cursor-pointer',
+                                field.value === 'PRIVATE'
+                                  ? SEGMENT_ACTIVE_CLASS
+                                  : SEGMENT_IDLE_CLASS
+                              )}
+                            >
+                              <Lock className="h-3.5 w-3.5 shrink-0" />
+                              <span>Internal only</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              aria-pressed={field.value === 'PUBLIC'}
+                              onClick={() => {
+                                userOverrodeVisibility.current = true;
+                                field.onChange('PUBLIC');
+                              }}
+                              className={cn(
+                                'flex h-8 items-center justify-center gap-1.5 rounded-sm text-xs transition-all cursor-pointer',
+                                field.value === 'PUBLIC' ? SEGMENT_ACTIVE_CLASS : SEGMENT_IDLE_CLASS
+                              )}
+                            >
+                              <Globe
+                                className={cn(
+                                  'h-3.5 w-3.5 shrink-0',
+                                  field.value === 'PUBLIC' ? 'text-sky-600 dark:text-sky-400' : ''
+                                )}
+                              />
+                              <span>Customer-facing</span>
+                            </button>
+                          </div>
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
                   {/* Urgency */}
                   <FormField
                     control={form.control}
                     name="urgency"
                     render={({ field }) => (
-                      <FormItem>
+                      <FormItem className="space-y-1.5">
                         <FormLabel className={FIELD_LABEL_CLASS}>
-                          <span>Urgency (Paging Speed)</span>
+                          <span>Urgency</span>
+                          <span className="text-2xs font-normal text-muted-foreground">
+                            {selectedUrgencyConfig.sublabel}
+                          </span>
                         </FormLabel>
                         <FormControl>
-                          <div className="grid grid-cols-3 gap-1.5">
+                          <div className={cn('grid grid-cols-3', SEGMENT_TRACK_CLASS)}>
                             {URGENCY_OPTIONS.map(option => {
                               const selected = field.value === option.value;
-                              const Icon = option.icon;
-
                               return (
                                 <button
                                   key={option.value}
@@ -1630,67 +1622,18 @@ function CreateIncidentModalContent({
                                   aria-pressed={selected}
                                   onClick={() => field.onChange(option.value)}
                                   className={cn(
-                                    'flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all cursor-pointer',
-                                    selected ? option.selectedClass : option.idleClass
+                                    'flex h-8 items-center justify-center gap-1.5 rounded-sm text-xs transition-all cursor-pointer',
+                                    selected ? SEGMENT_ACTIVE_CLASS : SEGMENT_IDLE_CLASS
                                   )}
                                   title={option.desc}
                                 >
-                                  <Icon className={cn('h-3.5 w-3.5 mb-1', option.iconClass)} />
-                                  <span className="text-xs font-bold leading-tight">
-                                    {option.label}
-                                  </span>
-                                  <span className="text-[9px] opacity-75 font-normal leading-tight mt-0.5">
-                                    {option.sublabel}
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  {/* Priority */}
-                  <FormField
-                    control={form.control}
-                    name="priority"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className={FIELD_LABEL_CLASS}>
-                          <span>Priority (Severity)</span>
-                          {selectedPriorityConfig && (
-                            <span className="text-[10px] font-normal text-muted-foreground">
-                              {selectedPriorityConfig.label}
-                            </span>
-                          )}
-                        </FormLabel>
-                        <FormControl>
-                          <div className="grid grid-cols-5 gap-1.5">
-                            {PRIORITY_OPTIONS.map(p => {
-                              const selected = field.value === p.value;
-                              return (
-                                <button
-                                  key={p.value}
-                                  type="button"
-                                  aria-pressed={selected}
-                                  onClick={() => field.onChange(selected ? '' : p.value)}
-                                  className={cn(
-                                    'flex flex-col items-center justify-center p-2 rounded-xl border transition-all cursor-pointer',
-                                    selected
-                                      ? p.selectedClass
-                                      : 'border-border/80 bg-card hover:bg-muted/50 hover:border-border text-muted-foreground'
-                                  )}
-                                  title={`${p.value} (${p.label}): ${p.description}`}
-                                >
                                   <span
-                                    className={cn('h-1.5 w-1.5 rounded-full mb-1', p.dotClass)}
+                                    className={cn(
+                                      'h-1.5 w-1.5 rounded-full shrink-0',
+                                      option.dotClass
+                                    )}
                                   />
-                                  <span className="text-xs font-bold leading-tight">{p.value}</span>
-                                  <span className="text-[9px] opacity-75 font-normal leading-tight mt-0.5">
-                                    {p.label}
-                                  </span>
+                                  <span>{option.label}</span>
                                 </button>
                               );
                             })}
@@ -1701,137 +1644,110 @@ function CreateIncidentModalContent({
                     )}
                   />
                 </div>
+
+                {/* Full-width Priority Segmented Bar */}
+                <FormField
+                  control={form.control}
+                  name="priority"
+                  render={({ field }) => (
+                    <FormItem className="space-y-1.5">
+                      <FormLabel className={FIELD_LABEL_CLASS}>
+                        <span className="shrink-0">Priority</span>
+                        <span className="truncate text-right text-2xs font-normal text-muted-foreground">
+                          {selectedPriorityConfig ? (
+                            <>
+                              <span className="sm:hidden">{selectedPriorityConfig.label}</span>
+                              <span className="hidden sm:inline">
+                                {selectedPriorityConfig.value} &mdash;{' '}
+                                {selectedPriorityConfig.description}
+                              </span>
+                            </>
+                          ) : (
+                            'Optional'
+                          )}
+                        </span>
+                      </FormLabel>
+                      <FormControl>
+                        <div className={cn('grid grid-cols-5', SEGMENT_TRACK_CLASS)}>
+                          {PRIORITY_OPTIONS.map(p => {
+                            const selected = field.value === p.value;
+                            return (
+                              <button
+                                key={p.value}
+                                type="button"
+                                aria-pressed={selected}
+                                onClick={() => field.onChange(selected ? '' : p.value)}
+                                className={cn(
+                                  'flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-sm px-1.5 text-xs transition-all cursor-pointer',
+                                  selected ? SEGMENT_ACTIVE_CLASS : SEGMENT_IDLE_CLASS
+                                )}
+                                title={`${p.value} (${p.label}): ${p.description}`}
+                              >
+                                <span
+                                  className={cn('h-1.5 w-1.5 rounded-full shrink-0', p.dotClass)}
+                                />
+                                <span className="shrink-0">{p.value}</span>
+                                <span
+                                  className={cn(
+                                    'hidden sm:inline truncate text-2xs font-normal',
+                                    selected ? 'text-muted-foreground' : 'text-muted-foreground/80'
+                                  )}
+                                >
+                                  {p.label}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               </div>
 
-              {/* Live Incident Card Preview */}
-              <div className="rounded-xl border border-border/80 bg-muted/20 p-3">
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                    <Sparkles className="h-3.5 w-3.5 text-primary" />
-                    <span>Live Incident Card Preview</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowPreview(prev => !prev)}
-                    className="text-[11px] font-medium text-primary hover:underline cursor-pointer"
-                  >
-                    {showPreview ? 'Hide' : 'Show'}
-                  </button>
-                </div>
-
-                {showPreview && (
-                  <div className="group relative rounded-2xl border bg-card transition-all duration-150 overflow-hidden shadow-2xs border-border">
-                    {/* Status accent bar matching IncidentsListTable */}
-                    <div className="absolute left-0 top-3 bottom-3 w-1 rounded-r-full bg-rose-500 opacity-80" />
-
-                    <div className="flex gap-3 items-center pl-4 pr-3.5 py-3 md:py-3.5">
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-bold text-sm text-foreground leading-snug truncate block">
-                            {watchedTitle || 'Untitled Incident'}
-                          </span>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <StatusBadge status="OPEN" size="sm" showDot />
-                            {watchedPriority && (
-                              <PriorityBadge priority={watchedPriority} size="sm" />
-                            )}
-                            <Badge
-                              variant={
-                                watchedUrgency === 'HIGH'
-                                  ? 'danger'
-                                  : watchedUrgency === 'MEDIUM'
-                                    ? 'warning'
-                                    : 'neutral'
-                              }
-                              size="xs"
-                              className="uppercase"
-                            >
-                              {watchedUrgency}
-                            </Badge>
-                            <Badge
-                              variant="outline"
-                              size="xs"
-                              className={cn(
-                                'text-[10px] gap-1',
-                                watchedVisibility === 'PUBLIC'
-                                  ? 'border-sky-500/30 text-sky-600 dark:text-sky-400'
-                                  : 'border-border text-muted-foreground'
-                              )}
-                            >
-                              {watchedVisibility === 'PUBLIC' ? (
-                                <>
-                                  <Globe className="h-2.5 w-2.5" />
-                                  Public
-                                </>
-                              ) : (
-                                <>
-                                  <Lock className="h-2.5 w-2.5" />
-                                  Internal
-                                </>
-                              )}
-                            </Badge>
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                          <span className="font-semibold text-primary">
-                            {selectedService?.name || 'No service selected'}
-                          </span>
-                          <span className="opacity-40">&middot;</span>
-                          <span className="font-mono text-muted-foreground/80">#PREVIEW</span>
-                          <span className="opacity-40">&middot;</span>
-                          <span>Just now</span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0 pl-1">
-                        {selectedAssigneeUser ? (
-                          <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-muted/40 border border-border/70 text-[11px] font-medium text-foreground">
-                            <UserAvatar
-                              userId={selectedAssigneeUser.id}
-                              name={selectedAssigneeUser.name}
-                              gender={selectedAssigneeUser.gender}
-                              avatarUrl={selectedAssigneeUser.avatarUrl}
-                              size="xs"
-                              className="border-border"
-                              aria-hidden
-                            />
-                            <span className="truncate max-w-[90px]">
-                              {selectedAssigneeUser.name.split(' ')[0]}
-                            </span>
-                          </div>
-                        ) : selectedAssigneeTeam ? (
-                          <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-indigo-50/50 dark:bg-indigo-950/30 border border-indigo-200/50 dark:border-indigo-800/40 text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
-                            <Users className="h-3 w-3 text-indigo-600 dark:text-indigo-400" />
-                            <span className="truncate max-w-[90px]">
-                              {selectedAssigneeTeam.name}
-                            </span>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-1 text-[11px] text-muted-foreground/70 px-1">
-                            <UserIcon className="h-3 w-3 opacity-60" />
-                            <span>Auto-routed</span>
-                          </div>
-                        )}
-                      </div>
+              {/* Noticeable Collapsible Disclosure: Dedup Key & Custom Fields */}
+              <details
+                open={advancedOpen}
+                className="group overflow-hidden rounded-md border border-border bg-muted/40 transition-colors hover:border-foreground/25 dark:bg-zinc-900/60"
+              >
+                <summary
+                  onClick={event => {
+                    event.preventDefault();
+                    setAdvancedOpen(previous => !previous);
+                  }}
+                  className="flex cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-2.5 text-xs select-none [&::-webkit-details-marker]:hidden"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-foreground/80" />
+                    <div className="min-w-0 truncate">
+                      <span className="font-semibold text-foreground">Advanced options</span>
+                      <span className="hidden sm:inline text-muted-foreground">
+                        {' '}
+                        &middot; Deduplication key &amp; custom fields
+                      </span>
                     </div>
                   </div>
-                )}
-              </div>
 
-              {/* Advanced Accordion: Dedup Key & Custom Fields */}
-              <details className="group rounded-xl border border-border/80 bg-muted/20">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
-                  <div>
-                    <p className="text-xs font-semibold text-foreground">Advanced Options</p>
-                    <p className="text-[11px] text-muted-foreground">
-                      Alert deduplication key & workspace custom fields
-                    </p>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {customFields.some(f => f.required) ? (
+                      <Badge variant="warning" size="xs">
+                        Required
+                      </Badge>
+                    ) : customFields.length > 0 ? (
+                      <Badge variant="neutral" size="xs">
+                        {customFields.length} {customFields.length === 1 ? 'field' : 'fields'}
+                      </Badge>
+                    ) : null}
+                    <span className="text-2xs font-medium text-muted-foreground group-hover:text-foreground">
+                      <span className="group-open:hidden">Expand</span>
+                      <span className="hidden group-open:inline">Collapse</span>
+                    </span>
+                    <ChevronDown className="h-4 w-4 shrink-0 text-foreground/75 transition-transform duration-150 group-open:rotate-180" />
                   </div>
-                  <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
                 </summary>
 
-                <div className="border-t border-border/70 px-4 py-3.5 space-y-4">
+                <div className="space-y-4 border-t border-border bg-card px-3.5 py-3.5 dark:bg-zinc-950/35">
                   <FormField
                     control={form.control}
                     name="dedupKey"
@@ -1850,7 +1766,7 @@ function CreateIncidentModalContent({
                             className={cn(CONTROL_CLASS, 'font-mono text-xs')}
                           />
                         </FormControl>
-                        <p className="text-[11px] leading-relaxed text-muted-foreground">
+                        <p className="text-xs leading-relaxed text-muted-foreground">
                           Matching open incidents will be merged. A recently resolved match is
                           reopened only when the service&apos;s auto-reopen window is on; otherwise
                           the new incident is linked as a recurrence.
@@ -1861,10 +1777,8 @@ function CreateIncidentModalContent({
                   />
 
                   {customFields.length > 0 && (
-                    <div className="space-y-3 pt-2 border-t border-border/60">
-                      <p className="text-xs font-semibold text-foreground">
-                        Workspace Custom Fields
-                      </p>
+                    <div className="space-y-3 pt-2 border-t border-border">
+                      <p className="text-xs font-medium text-foreground">Workspace Custom Fields</p>
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         {customFields.map(field => (
                           <CustomFieldInput
@@ -1890,9 +1804,9 @@ function CreateIncidentModalContent({
             {Object.keys(form.formState.errors).length > 0 && (
               <div
                 role="alert"
-                className="mx-5 sm:mx-6 mb-2 flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-600 dark:text-rose-400 animate-in fade-in slide-in-from-bottom-2 duration-150"
+                className="flex shrink-0 items-center gap-2 border-t border-destructive/25 bg-destructive/10 px-5 py-2.5 text-xs font-medium text-destructive"
               >
-                <AlertCircle className="h-4 w-4 shrink-0 text-rose-500" />
+                <AlertCircle className="h-4 w-4 shrink-0 text-destructive" />
                 <span>
                   {form.formState.errors.serviceId && !form.formState.errors.title
                     ? 'Please select an Affected Service above before creating the incident.'
@@ -1904,27 +1818,19 @@ function CreateIncidentModalContent({
               </div>
             )}
 
-            {/* Sticky Action Footer */}
-            <div className="sticky bottom-0 z-10 flex shrink-0 items-center justify-between gap-4 border-t border-border/80 bg-card/95 backdrop-blur-xs px-5 sm:px-6 py-3.5">
-              <div className="hidden sm:flex items-center gap-2 text-[11px] text-muted-foreground">
-                <span className="inline-flex items-center gap-1">
-                  <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] shadow-2xs">
-                    ⌘
-                  </kbd>
-                  <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] shadow-2xs">
-                    Enter
-                  </kbd>
-                </span>
-                <span>to create</span>
-              </div>
+            {/* Footer */}
+            <div className="sticky bottom-0 z-10 flex shrink-0 items-center justify-between gap-4 border-t border-border bg-card px-5 py-3">
+              <span className="hidden sm:inline text-xs text-muted-foreground">
+                &#8984; Enter to create
+              </span>
 
-              <div className="ml-auto flex items-center gap-2.5">
+              <div className="ml-auto flex items-center gap-2">
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
                   onClick={onClose}
-                  className="h-9 px-4 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+                  className="h-9 px-4 text-xs font-medium cursor-pointer"
                 >
                   Cancel
                 </Button>
@@ -1932,7 +1838,7 @@ function CreateIncidentModalContent({
                   type="submit"
                   size="sm"
                   disabled={isPending}
-                  className="h-9 min-w-36 bg-primary px-5 font-semibold text-xs shadow-xs transition-all hover:bg-primary/90 hover:shadow-md cursor-pointer"
+                  className="h-9 min-w-32 bg-primary px-4 font-semibold text-xs text-primary-foreground transition-colors hover:bg-primary/90 cursor-pointer"
                 >
                   {isPending ? (
                     <span className="flex items-center gap-2">
@@ -1940,10 +1846,7 @@ function CreateIncidentModalContent({
                       Publishing Incident...
                     </span>
                   ) : (
-                    <span className="flex items-center gap-1.5">
-                      <Zap className="h-3.5 w-3.5" />
-                      Create Incident
-                    </span>
+                    'Create Incident'
                   )}
                 </Button>
               </div>
@@ -1966,7 +1869,7 @@ export default function CreateIncidentModal() {
       }}
     >
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
         {isOpen && (
           <CreateIncidentModalContent onClose={closeCreateIncident} openOptions={openOptions} />
         )}

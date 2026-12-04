@@ -53,7 +53,14 @@ function FilterSearchInput({ search }: { search: FilterBarSearch }) {
   const { value, onChange, placeholder = 'Search…', label, id, debounceMs = 0 } = search;
   const [draft, setDraft] = useState(value);
   const [synced, setSynced] = useState(value);
-  const skipNextDebounce = useRef(false);
+  const timerRef = useRef<number | null>(null);
+
+  const cancelTimer = () => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
 
   if (synced !== value) {
     setSynced(value);
@@ -61,23 +68,26 @@ function FilterSearchInput({ search }: { search: FilterBarSearch }) {
   }
 
   useEffect(() => {
-    if (debounceMs <= 0 || draft === value) return;
-    if (skipNextDebounce.current) {
-      skipNextDebounce.current = false;
-      return;
-    }
-    const timer = window.setTimeout(() => onChange(draft), debounceMs);
-    return () => window.clearTimeout(timer);
-  }, [draft, onChange, debounceMs, value]);
+    cancelTimer();
+    return cancelTimer;
+  }, [value]);
 
   const update = (next: string) => {
     setDraft(next);
-    if (debounceMs <= 0) onChange(next);
+    cancelTimer();
+    if (debounceMs <= 0) {
+      onChange(next);
+      return;
+    }
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      onChange(next);
+    }, debounceMs);
   };
 
   const clear = () => {
+    cancelTimer();
     setDraft('');
-    skipNextDebounce.current = true;
     onChange('');
   };
 
@@ -94,14 +104,14 @@ function FilterSearchInput({ search }: { search: FilterBarSearch }) {
         placeholder={placeholder}
         value={draft}
         onChange={e => update(e.target.value)}
-        className="h-9 bg-background pl-9 pr-8 text-sm transition-colors duration-150 hover:border-ink-300 [&::-webkit-search-cancel-button]:hidden"
+        className="h-9 bg-background pl-9 pr-8 text-sm shadow-2xs transition-colors duration-150 hover:border-foreground/25 [&::-webkit-search-cancel-button]:hidden"
       />
       {draft && (
         <button
           type="button"
           onClick={clear}
           aria-label="Clear search"
-          className="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          className="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
@@ -111,8 +121,8 @@ function FilterSearchInput({ search }: { search: FilterBarSearch }) {
 }
 
 /**
- * The list-page filter card: optional title row, search, filter slots, chips,
- * "Clear all" and a collapsible advanced section. Keep filter state in the URL.
+ * The list-page filter card: optional title row, quick-filter chips shelf,
+ * search + filter controls, "Clear all", and collapsible advanced filters.
  */
 export default function FilterBar({
   title,
@@ -134,6 +144,7 @@ export default function FilterBar({
   const [advancedOpen, setAdvancedOpen] = useState(defaultAdvancedOpen);
   const showClear = hasActiveFilters && Boolean(onClearAll);
   const hasHeader = Boolean(title || description);
+  const hasControlsRow = Boolean(search || filters || (!hasHeader && (showClear || actions)));
 
   const clearButton = showClear ? (
     <Button
@@ -141,7 +152,7 @@ export default function FilterBar({
       variant="ghost"
       size="sm"
       onClick={onClearAll}
-      className="h-9 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+      className="h-9 shrink-0 cursor-pointer gap-1.5 px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground"
     >
       <X className="h-3.5 w-3.5" aria-hidden="true" />
       <span>{clearLabel}</span>
@@ -151,15 +162,18 @@ export default function FilterBar({
   return (
     <section
       aria-label={typeof title === 'string' ? title : 'Filters'}
-      className={cn('rounded-lg border border-border bg-card shadow-xs', className)}
+      className={cn(
+        'overflow-hidden rounded-lg border border-border bg-card shadow-2xs',
+        className
+      )}
     >
       {hasHeader && (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 pb-0.5 pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-3.5 py-3">
           <div className="min-w-0">
             {title && (
-              <h2 className="flex items-center gap-2 font-display text-base font-semibold tracking-tight text-foreground">
+              <h2 className="flex items-center gap-2 font-display text-sm font-semibold tracking-tight text-foreground sm:text-base">
                 <span
-                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-foreground ring-1 ring-inset ring-border [&_svg]:h-3.5 [&_svg]:w-3.5"
+                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-muted text-foreground ring-1 ring-inset ring-border [&_svg]:h-3.5 [&_svg]:w-3.5"
                   aria-hidden
                 >
                   {icon ?? <Filter />}
@@ -168,79 +182,86 @@ export default function FilterBar({
               </h2>
             )}
             {description && (
-              <p className="mt-1 pl-9 text-xs text-muted-foreground">{description}</p>
+              <p className="mt-0.5 pl-8 text-xs text-muted-foreground">{description}</p>
             )}
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {clearButton}
-            {actions}
-          </div>
+          {(clearButton || actions) && (
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {clearButton}
+              {actions}
+            </div>
+          )}
         </div>
       )}
 
-      <div className={cn('space-y-2.5 p-2.5', hasHeader && 'px-3.5 pb-3 pt-1.5')}>
-        {chips && (
-          <div
-            role="group"
-            aria-label="Quick filters"
-            className="flex flex-wrap items-center gap-1.5"
-          >
-            {chips}
-          </div>
-        )}
+      {chips && (
+        <div
+          role="group"
+          aria-label="Quick filters"
+          className={cn(
+            'flex flex-wrap items-center gap-1.5 px-3 py-2.5',
+            hasControlsRow && 'border-b border-border/60 bg-muted/20'
+          )}
+        >
+          {chips}
+        </div>
+      )}
 
-        {(search || filters || (!hasHeader && (clearButton || actions))) && (
-          <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-between">
-            <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-              {search && <FilterSearchInput search={search} />}
-              {filters && (
-                // Phones: an even two-column grid, each control filling its cell
-                // (callers give triggers fixed desktop widths).
-                <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center max-sm:**:[[role=combobox]]:w-full max-sm:[&_button]:w-full">
-                  {filters}
-                </div>
-              )}
-              {!hasHeader && clearButton}
-            </div>
-            {!hasHeader && actions && (
-              <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border pt-2 md:border-t-0 md:pt-0">
-                {actions}
+      {hasControlsRow && (
+        <div className="flex flex-col gap-2 p-2.5 sm:px-3 sm:py-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            {search && <FilterSearchInput search={search} />}
+            {filters && (
+              // Phones: crisp 2-column grid where an odd trailing filter spans full width.
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center [&>*:last-child:nth-child(odd)]:col-span-2 max-sm:[&_[role=combobox]]:w-full max-sm:[&_select]:w-full max-sm:[&_input]:w-full">
+                {filters}
               </div>
             )}
+            {!hasHeader && !actions && clearButton}
           </div>
-        )}
+          {!hasHeader && actions && (
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border/60 pt-2 md:border-t-0 md:pt-0">
+              {clearButton}
+              {actions}
+            </div>
+          )}
+        </div>
+      )}
 
-        {advanced && (
-          <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
-            <CollapsibleTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-8 gap-1.5 px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{advancedLabel}</span>
+      {advanced && (
+        <Collapsible
+          open={advancedOpen}
+          onOpenChange={setAdvancedOpen}
+          className="border-t border-border/60 bg-muted/20"
+        >
+          <CollapsibleTrigger asChild>
+            <button
+              type="button"
+              className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              <span className="flex items-center gap-2">
+                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="font-medium text-foreground/90">{advancedLabel}</span>
                 {advancedActiveCount > 0 && (
-                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-2xs font-semibold tabular-nums text-primary-foreground">
+                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-foreground px-1.5 text-2xs font-semibold tabular-nums text-background">
                     {advancedActiveCount}
                   </span>
                 )}
-                <ChevronDown
-                  className={cn(
-                    'h-3.5 w-3.5 transition-transform duration-200',
-                    advancedOpen && 'rotate-180'
-                  )}
-                  aria-hidden="true"
-                />
-              </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="mt-2 grid grid-cols-1 gap-3 border-t border-border pt-3 data-[state=closed]:hidden sm:grid-cols-2 lg:grid-cols-4">
-              {advanced}
-            </CollapsibleContent>
-          </Collapsible>
-        )}
-      </div>
+              </span>
+              <ChevronDown
+                className={cn(
+                  'h-3.5 w-3.5 shrink-0 transition-transform duration-200',
+                  advancedOpen && 'rotate-180'
+                )}
+                aria-hidden="true"
+              />
+            </button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="grid grid-cols-1 gap-3 border-t border-border/60 bg-card/70 px-3 py-3 data-[state=closed]:hidden sm:grid-cols-2 lg:grid-cols-4">
+            {advanced}
+          </CollapsibleContent>
+        </Collapsible>
+      )}
     </section>
   );
 }
@@ -279,29 +300,29 @@ export type FilterChipTone = 'critical' | 'elevated' | 'ok' | 'info' | 'shift';
 
 const CHIP_TONES: Readonly<Record<FilterChipTone, { idle: string; active: string }>> = {
   critical: {
-    idle: '**:data-chip-icon:text-rose-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-800 dark:**:data-chip-icon:text-rose-400 dark:hover:border-rose-500/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-200',
+    idle: '**:data-chip-icon:text-rose-600 hover:border-rose-300/80 hover:bg-rose-50/70 hover:text-rose-900 dark:**:data-chip-icon:text-rose-400 dark:hover:border-rose-500/30 dark:hover:bg-rose-500/10 dark:hover:text-rose-200',
     active:
-      'border-rose-600 bg-rose-600 text-white hover:bg-rose-700 dark:border-rose-500 dark:bg-rose-500/90',
+      'border-rose-600 bg-rose-600 text-white shadow-2xs hover:bg-rose-700 dark:border-rose-400/40 dark:bg-rose-900/75 dark:text-rose-100 dark:hover:bg-rose-800/80',
   },
   elevated: {
-    idle: '**:data-chip-icon:text-amber-600 hover:border-amber-200 hover:bg-amber-50 hover:text-amber-800 dark:**:data-chip-icon:text-amber-400 dark:hover:border-amber-500/30 dark:hover:bg-amber-500/10 dark:hover:text-amber-200',
+    idle: '**:data-chip-icon:text-amber-600 hover:border-amber-300/80 hover:bg-amber-50/70 hover:text-amber-900 dark:**:data-chip-icon:text-amber-400 dark:hover:border-amber-500/30 dark:hover:bg-amber-500/10 dark:hover:text-amber-200',
     active:
-      'border-amber-500 bg-amber-500 text-zinc-950 hover:bg-amber-400 dark:border-amber-400 dark:bg-amber-400',
+      'border-amber-500 bg-amber-500 text-zinc-950 shadow-2xs hover:bg-amber-400 dark:border-amber-400/40 dark:bg-amber-900/75 dark:text-amber-100 dark:hover:bg-amber-800/80',
   },
   ok: {
-    idle: '**:data-chip-icon:text-emerald-600 hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-800 dark:**:data-chip-icon:text-emerald-400 dark:hover:border-emerald-500/30 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-200',
+    idle: '**:data-chip-icon:text-emerald-600 hover:border-emerald-300/80 hover:bg-emerald-50/70 hover:text-emerald-900 dark:**:data-chip-icon:text-emerald-400 dark:hover:border-emerald-500/30 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-200',
     active:
-      'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-500/90',
+      'border-emerald-600 bg-emerald-600 text-white shadow-2xs hover:bg-emerald-700 dark:border-emerald-400/40 dark:bg-emerald-900/75 dark:text-emerald-100 dark:hover:bg-emerald-800/80',
   },
   info: {
-    idle: '**:data-chip-icon:text-blue-600 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-800 dark:**:data-chip-icon:text-blue-400 dark:hover:border-blue-500/30 dark:hover:bg-blue-500/10 dark:hover:text-blue-200',
+    idle: '**:data-chip-icon:text-blue-600 hover:border-blue-300/80 hover:bg-blue-50/70 hover:text-blue-900 dark:**:data-chip-icon:text-blue-400 dark:hover:border-blue-500/30 dark:hover:bg-blue-500/10 dark:hover:text-blue-200',
     active:
-      'border-blue-600 bg-blue-600 text-white hover:bg-blue-700 dark:border-blue-500 dark:bg-blue-500/90',
+      'border-blue-600 bg-blue-600 text-white shadow-2xs hover:bg-blue-700 dark:border-blue-400/40 dark:bg-blue-900/75 dark:text-blue-100 dark:hover:bg-blue-800/80',
   },
   shift: {
-    idle: '**:data-chip-icon:text-violet-600 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-800 dark:**:data-chip-icon:text-violet-400 dark:hover:border-violet-500/30 dark:hover:bg-violet-500/10 dark:hover:text-violet-200',
+    idle: '**:data-chip-icon:text-violet-600 hover:border-violet-300/80 hover:bg-violet-50/70 hover:text-violet-900 dark:**:data-chip-icon:text-violet-400 dark:hover:border-violet-500/30 dark:hover:bg-violet-500/10 dark:hover:text-violet-200',
     active:
-      'border-violet-600 bg-violet-600 text-white hover:bg-violet-700 dark:border-violet-500 dark:bg-violet-500/90',
+      'border-violet-600 bg-violet-600 text-white shadow-2xs hover:bg-violet-700 dark:border-violet-400/40 dark:bg-violet-900/75 dark:text-violet-100 dark:hover:bg-violet-800/80',
   },
 };
 
@@ -346,6 +367,7 @@ export function FilterChip({
 }) {
   const removable = Boolean(onRemove);
   const toneClasses = tone ? chipToneClasses(tone) : null;
+  const isSelected = active || removable;
   return (
     <button
       type="button"
@@ -355,16 +377,16 @@ export function FilterChip({
       }
       onClick={removable ? onRemove : onClick}
       className={cn(
-        'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors duration-150',
+        'inline-flex h-7.5 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium transition-colors duration-150',
         'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-        'disabled:pointer-events-none disabled:opacity-50 [&_svg]:h-3.5 [&_svg]:w-3.5',
-        active || removable
+        'disabled:pointer-events-none disabled:opacity-50 [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:shrink-0',
+        isSelected
           ? toneClasses && active
             ? toneClasses.active
-            : 'border-primary bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80 dark:border-zinc-400/70 dark:bg-zinc-100/15 dark:text-zinc-50 dark:hover:bg-zinc-100/20'
+            : 'border-foreground bg-foreground text-background shadow-2xs hover:bg-foreground/90 dark:border-zinc-500/80 dark:bg-zinc-800 dark:text-zinc-100 dark:ring-1 dark:ring-inset dark:ring-white/10 dark:hover:bg-zinc-700/85'
           : toneClasses
             ? cn('border-border bg-background text-muted-foreground', toneClasses.idle)
-            : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground active:bg-ink-200',
+            : 'border-border bg-background text-muted-foreground hover:border-foreground/25 hover:bg-muted/60 hover:text-foreground',
         className
       )}
     >
@@ -374,7 +396,18 @@ export function FilterChip({
         </span>
       )}
       <span>{children}</span>
-      {typeof count === 'number' && <span className="tabular-nums opacity-80">{count}</span>}
+      {typeof count === 'number' && (
+        <span
+          className={cn(
+            'rounded-full px-1.5 py-px text-2xs font-semibold tabular-nums',
+            isSelected
+              ? 'bg-background/20 text-current dark:bg-white/12'
+              : 'bg-muted text-muted-foreground'
+          )}
+        >
+          {count}
+        </span>
+      )}
       {removable && <X aria-hidden="true" />}
     </button>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useId, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   DndContext,
@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/shadcn/card';
 import EmptyState from '@/components/ui/EmptyState';
 import { Clock, ShieldAlert } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { notify } from '@/lib/toast';
 import PolicyStepCreateForm from '@/components/PolicyStepCreateForm';
 import { useInFlightEscalationGuard } from './useInFlightEscalationGuard';
@@ -103,6 +104,7 @@ export default function StepsList({
   stepStats,
   suggestion,
 }: StepsListProps) {
+  const dndId = useId();
   const [steps, setSteps] = useState(initialSteps);
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -156,33 +158,53 @@ export default function StepsList({
   }
 
   return (
-    <Card className="border-ink-200/80 bg-card shadow-2xs">
-      <CardHeader className="border-b pb-4">
-        <CardTitle className="flex items-center gap-2 text-base font-bold">
-          <Clock className="h-4 w-4 text-primary" />
-          Escalation Steps
-        </CardTitle>
-        <CardDescription className="text-xs">
-          Defines the order and timing of notifications when an incident is triggered. Drag handles
-          to reorder or click delays to edit.
-        </CardDescription>
+    <Card className="border-border bg-card shadow-2xs">
+      <CardHeader className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <CardTitle className="flex items-center gap-2 text-base font-bold">
+            <Clock className="h-4 w-4 text-primary" />
+            Escalation Steps
+          </CardTitle>
+          <CardDescription className="mt-1 text-xs">
+            Defines the order and timing of notifications when an incident is triggered. Drag
+            handles to reorder or click delays to edit.
+          </CardDescription>
+        </div>
+        {canManage && (
+          <PolicyStepCreateForm
+            policyId={policyId}
+            users={users}
+            teams={teams}
+            schedules={schedules}
+            addStep={addStep}
+          />
+        )}
       </CardHeader>
-      <CardContent className="p-6 pt-8 space-y-0">
+      <CardContent className="p-5 sm:p-6">
         {steps.length === 0 ? (
           <EmptyState
             icon={<ShieldAlert className="h-6 w-6 text-muted-foreground/60" />}
             title="No steps defined yet"
-            description="Add a step below to configure escalation delays and notification targets."
+            description="Add an escalation step to configure notification delays and responder targets."
             size="sm"
           />
         ) : (
           <DndContext
+            id={dndId}
             sensors={sensors}
             collisionDetection={closestCenter}
             onDragEnd={handleDragEnd}
           >
             <SortableContext items={steps} strategy={verticalListSortingStrategy}>
-              <div className="pb-8 space-y-4">
+              <div
+                className={cn(
+                  'relative space-y-4',
+                  steps.length > 1 &&
+                    (canManage
+                      ? 'before:absolute before:left-12 before:top-4 before:bottom-4 before:w-px before:bg-border'
+                      : 'before:absolute before:left-4 before:top-4 before:bottom-4 before:w-px before:bg-border')
+                )}
+              >
                 {steps.map((step, index) => (
                   <SortableEscalationStepItem
                     key={step.id}
@@ -215,19 +237,6 @@ export default function StepsList({
         )}
 
         {inFlightDialog}
-
-        {canManage && (
-          <div className="pt-6 border-t border-ink-100">
-            <h3 className="font-semibold text-xs text-foreground mb-3">Add New Step</h3>
-            <PolicyStepCreateForm
-              policyId={policyId}
-              users={users}
-              teams={teams}
-              schedules={schedules}
-              addStep={addStep}
-            />
-          </div>
-        )}
       </CardContent>
     </Card>
   );

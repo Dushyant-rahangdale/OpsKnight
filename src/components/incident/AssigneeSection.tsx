@@ -205,7 +205,7 @@ export default function AssigneeSection({
           data-no-row-nav="true"
           onClick={e => e.stopPropagation()}
           className={cn(
-            'flex items-center gap-2 px-2 py-1 -ml-2 rounded-lg transition-colors',
+            'flex min-w-0 max-w-full items-center gap-2 px-2 py-1 sm:-ml-2 rounded-lg transition-colors',
             canManage ? 'cursor-pointer hover:bg-muted/60' : 'cursor-default'
           )}
           role="button"
@@ -219,25 +219,29 @@ export default function AssigneeSection({
                 gender={assignee.gender}
                 avatarUrl={assignee.avatarUrl}
                 size="xs"
-                className="border-border/80"
+                className="shrink-0 border-border/80"
                 aria-hidden
               />
-              <span className="text-sm font-medium text-foreground truncate max-w-[120px]">
+              <TruncatedText
+                text={assignee.name}
+                className="max-w-[120px] text-sm font-medium text-foreground"
+              >
                 {assignee.name.split(' ')[0]}
-              </span>
+              </TruncatedText>
             </>
           ) : team ? (
             <>
-              <div className="w-6 h-6 rounded-full bg-indigo-500/10 flex items-center justify-center border border-indigo-200/80 dark:border-indigo-800/60">
+              <div className="w-6 h-6 shrink-0 rounded-full bg-indigo-500/10 flex items-center justify-center border border-indigo-200/80 dark:border-indigo-800/60">
                 <UsersIcon className="h-3 w-3 text-indigo-600 dark:text-indigo-400" />
               </div>
-              <span className="text-sm font-medium text-foreground truncate max-w-[120px]">
-                {team.name}
-              </span>
+              <TruncatedText
+                text={team.name}
+                className="max-w-[120px] text-sm font-medium text-foreground"
+              />
             </>
           ) : (
             <>
-              <div className="w-6 h-6 rounded-full bg-muted flex items-center justify-center border border-border/80 text-muted-foreground">
+              <div className="w-6 h-6 shrink-0 rounded-full bg-muted flex items-center justify-center border border-border/80 text-muted-foreground">
                 <User className="h-3 w-3" />
               </div>
               <span className="text-sm italic text-muted-foreground">Unassigned</span>

@@ -1,18 +1,14 @@
 'use client';
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/shadcn/dialog';
 import { Button } from '@/components/ui/shadcn/button';
 import { UserPlus } from 'lucide-react';
 import UserCreateForm from '@/components/UserCreateForm';
 import { cn } from '@/lib/utils';
-import { heroPrimaryActionClass, useCreateParamState } from '@/components/patterns/CreateSheet';
+import {
+  HeroCreateSheet,
+  heroPrimaryActionClass,
+  useCreateParamState,
+} from '@/components/patterns/CreateSheet';
 
 type FormState = {
   error?: string | null;
@@ -45,65 +41,58 @@ export default function InviteUserModal({
 }: InviteUserModalProps) {
   const [open, handleOpenChange] = useCreateParamState(defaultOpen);
 
-  return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        {variant === 'hero' ? (
-          <Button
-            type="button"
-            size="sm"
-            disabled={disabled}
-            className={cn(heroPrimaryActionClass, className)}
-          >
-            <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{label}</span>
-          </Button>
-        ) : variant === 'banner' || variant === 'topbar' ? (
-          <Button
-            type="button"
-            size="sm"
-            disabled={disabled}
-            className={cn(
-              'h-8 sm:h-8.5 px-3 font-semibold text-xs gap-1.5 rounded-lg transition-colors shadow-2xs shrink-0 select-none cursor-pointer',
-              className
-            )}
-          >
-            <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{label}</span>
-          </Button>
-        ) : (
-          <Button
-            variant={variant}
-            size={size}
-            disabled={disabled}
-            className={cn(
-              'h-8 sm:h-9 font-semibold text-xs gap-1.5 shadow-2xs cursor-pointer',
-              className
-            )}
-          >
-            <UserPlus className="h-3.5 w-3.5" />
-            <span>{label}</span>
-          </Button>
+  const trigger =
+    variant === 'hero' ? (
+      <Button
+        type="button"
+        size="sm"
+        disabled={disabled}
+        className={cn(heroPrimaryActionClass, className)}
+      >
+        <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>{label}</span>
+      </Button>
+    ) : variant === 'banner' || variant === 'topbar' ? (
+      <Button
+        type="button"
+        size="sm"
+        disabled={disabled}
+        className={cn(
+          'h-8 sm:h-8.5 px-3 font-semibold text-xs gap-1.5 rounded-md transition-colors shrink-0 select-none cursor-pointer',
+          className
         )}
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-[490px] w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto overflow-x-hidden p-5 sm:p-6 rounded-2xl border shadow-2xl">
-        <DialogHeader className="space-y-1.5 pb-2">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-inset ring-primary/20">
-              <UserPlus className="h-4 w-4" />
-            </div>
-            <DialogTitle className="text-base font-bold">Invite New User</DialogTitle>
-          </div>
-          <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
-            Send an onboarding invitation and configure initial role permissions for this team
-            member.
-          </DialogDescription>
-        </DialogHeader>
+      >
+        <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>{label}</span>
+      </Button>
+    ) : (
+      <Button
+        type="button"
+        variant={variant}
+        size={size}
+        disabled={disabled}
+        className={cn('h-8 sm:h-9 font-semibold text-xs gap-1.5 cursor-pointer', className)}
+      >
+        <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>{label}</span>
+      </Button>
+    );
 
-        <div className="pt-2 w-full max-w-full min-w-0">
-          <UserCreateForm action={action} disabled={disabled} />
-        </div>
-      </DialogContent>
-    </Dialog>
+  return (
+    <HeroCreateSheet
+      open={open}
+      onOpenChange={handleOpenChange}
+      triggerLabel={label}
+      trigger={trigger}
+      title="Invite New User"
+      description="Send an onboarding invitation and configure initial role permissions for this team member."
+      icon={<UserPlus className="h-4 w-4" aria-hidden="true" />}
+    >
+      <UserCreateForm
+        action={action}
+        disabled={disabled}
+        onCancel={() => handleOpenChange(false)}
+      />
+    </HeroCreateSheet>
   );
 }

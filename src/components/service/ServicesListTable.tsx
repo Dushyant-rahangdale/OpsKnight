@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/shadcn/button';
@@ -8,13 +9,20 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/shadcn/dropdown-menu';
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/shadcn/sheet';
+import {
   MoreHorizontal,
-  CheckCircle2,
+  ArrowUpRight,
   AlertTriangle,
-  XCircle,
   Eye,
   Settings,
   Globe,
@@ -23,6 +31,7 @@ import {
   Server,
   Network,
   Plug,
+  Wrench,
 } from 'lucide-react';
 import EmptyState from '@/components/ui/EmptyState';
 import Pagination from '@/components/service/Pagination';
@@ -36,6 +45,7 @@ import {
   DirectoryHeader,
   DirectoryPrimaryCell,
   DirectoryTable,
+  TruncatedText,
   toneClasses,
   useDirectoryColumns,
   useDirectoryView,
@@ -77,39 +87,72 @@ type ServicesListTableProps = {
   };
 };
 
-const statusAccentClass: Record<string, string> = {
-  OPERATIONAL: toneClasses('ok').borderLeft,
-  DEGRADED: toneClasses('elevated').borderLeft,
-  CRITICAL: toneClasses('critical').borderLeft,
-};
+function serviceInitials(name: string): string {
+  const words = name
+    .trim()
+    .split(/[\s_-]+/)
+    .filter(Boolean);
+  if (words.length >= 2) return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  return name.trim().slice(0, 2).toUpperCase() || 'SV';
+}
+
+function monogramDotTone(status: string): string {
+  switch (status) {
+    case 'OPERATIONAL':
+      return 'bg-status-ok';
+    case 'DEGRADED':
+      return 'bg-status-elevated';
+    case 'CRITICAL':
+      return 'bg-status-critical';
+    default:
+      return 'bg-muted-foreground';
+  }
+}
+
+function ServiceMonogram({ name, status }: { name: string; status: string }) {
+  return (
+    <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40 font-mono text-xs font-semibold text-foreground">
+      {serviceInitials(name)}
+      <span
+        aria-hidden="true"
+        className={cn(
+          'absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-card',
+          monogramDotTone(status)
+        )}
+      />
+    </span>
+  );
+}
 
 function ServiceStatusBadge({ status }: { status: string }) {
+  const dot = <span className="h-1.5 w-1.5 rounded-full bg-current shrink-0" aria-hidden="true" />;
   if (status === 'OPERATIONAL') {
     return (
-      <Badge variant="success" size="sm" className="gap-1 pl-1 pr-2">
-        <CheckCircle2 className="h-3 w-3 fill-emerald-500 text-white" aria-hidden="true" />
+      <Badge variant="success" size="sm" className="gap-1.5">
+        {dot}
         Operational
       </Badge>
     );
   }
   if (status === 'DEGRADED') {
     return (
-      <Badge variant="warning" size="sm" className="gap-1 pl-1 pr-2">
-        <AlertTriangle className="h-3 w-3 fill-yellow-500 text-white" aria-hidden="true" />
+      <Badge variant="warning" size="sm" className="gap-1.5">
+        {dot}
         Degraded
       </Badge>
     );
   }
   if (status === 'CRITICAL') {
     return (
-      <Badge variant="danger" size="sm" className="gap-1 pl-1 pr-2">
-        <XCircle className="h-3 w-3 fill-red-500 text-white" aria-hidden="true" />
+      <Badge variant="danger" size="sm" className="gap-1.5">
+        {dot}
         Critical
       </Badge>
     );
   }
   return (
-    <Badge variant="neutral" size="sm">
+    <Badge variant="neutral" size="sm" className="gap-1.5">
+      {dot}
       Unknown
     </Badge>
   );
@@ -118,6 +161,7 @@ function ServiceStatusBadge({ status }: { status: string }) {
 function StatusCell({ service }: { service: ServiceListItem }) {
   return (
     <span className="flex flex-wrap items-center gap-1.5">
+      <ServiceStatusBadge status={service.dynamicStatus} />
       <ServiceIntelligenceBadges
         serviceId={service.id}
         // One "In maintenance" chip per row: the service's own window wins over a noise-control window.
@@ -127,13 +171,12 @@ function StatusCell({ service }: { service: ServiceListItem }) {
             : service.intelligenceBadges
         }
       />
-      <ServiceStatusBadge status={service.dynamicStatus} />
-      {service.maintenanceTitle && (
+      {service.maintenanceTitle ? (
         <Badge variant="info" size="xs" title={service.maintenanceTitle}>
           In maintenance
+          {service.attentionReasons?.length ? ` +${service.attentionReasons.length}` : ''}
         </Badge>
-      )}
-      {service.attentionReasons?.length ? (
+      ) : service.attentionReasons?.length ? (
         // The top reason on the badge says why this row ranks where it does; the rest are in the title.
         <Badge variant="warning" size="xs" title={service.attentionReasons.join('. ')}>
           <span className="sr-only">Needs attention: </span>
@@ -183,29 +226,47 @@ function OpenIncidents({ service, long = false }: { service: ServiceListItem; lo
 function PolicyLink({ policy }: { policy?: ServiceListItem['policy'] }) {
   if (!policy) return <span className="text-muted-foreground">—</span>;
   return (
-    <Link href={`/policies/${policy.id}`} className="relative z-10 truncate hover:underline">
-      {policy.name}
+    <Link
+      href={`/policies/${policy.id}`}
+      className="relative z-10 inline-flex min-w-0 max-w-full hover:underline"
+    >
+      <TruncatedText text={policy.name} />
     </Link>
   );
 }
 
-function ServiceActions({ service }: { service: ServiceListItem }) {
+function ServiceActions({
+  service,
+  onInspect,
+}: {
+  service: ServiceListItem;
+  onInspect?: (service: ServiceListItem) => void;
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
           size="sm"
-          className="h-8 w-8 p-0"
+          className="h-11 w-11 sm:h-8 sm:w-8 p-0 text-muted-foreground hover:text-foreground"
           aria-label={`Actions for ${service.name}`}
         >
           <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
+        {onInspect && (
+          <>
+            <DropdownMenuItem onClick={() => onInspect(service)} className="cursor-pointer">
+              <Eye aria-hidden="true" />
+              Quick inspect
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
         <DropdownMenuItem asChild>
           <Link href={`/services/${service.id}`} className="flex cursor-pointer items-center gap-2">
-            <Eye aria-hidden="true" />
+            <ArrowUpRight aria-hidden="true" />
             View Details
           </Link>
         </DropdownMenuItem>
@@ -240,7 +301,8 @@ const columns: DirectoryColumn<ServiceListItem>[] = [
       <DirectoryPrimaryCell
         href={`/services/${s.id}`}
         title={s.name}
-        subtitle={s.description || 'No description provided.'}
+        subtitle={s.description ?? undefined}
+        leading={<ServiceMonogram name={s.name} status={s.dynamicStatus} />}
       />
     ),
   },
@@ -285,22 +347,42 @@ const columns: DirectoryColumn<ServiceListItem>[] = [
 
 function mobileRow(s: ServiceListItem) {
   return (
-    <div className="min-w-0 space-y-1">
+    <div className="min-w-0 space-y-1.5">
       <div className="flex min-w-0 items-center justify-between gap-2">
-        <Link
-          href={`/services/${s.id}`}
-          className="truncate font-medium text-foreground hover:underline"
-        >
-          {s.name}
-        </Link>
-        <StatusCell service={s} />
+        <div className="flex min-w-0 items-center gap-2.5">
+          <ServiceMonogram name={s.name} status={s.dynamicStatus} />
+          <Link
+            href={`/services/${s.id}`}
+            className="min-w-0 text-sm font-semibold text-foreground hover:underline"
+          >
+            <TruncatedText text={s.name} />
+          </Link>
+        </div>
+        <ServiceStatusBadge status={s.dynamicStatus} />
       </div>
-      <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-        {s.team && <span className="truncate">{s.team.name}</span>}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-10 text-xs text-muted-foreground">
+        {s.team && (
+          <TruncatedText
+            text={s.team.name}
+            className="max-w-[160px] font-medium text-foreground/80"
+          />
+        )}
         {s.team && <span aria-hidden="true">·</span>}
         <span className="shrink-0">
           <OpenIncidents service={s} long />
         </span>
+        {s.slaTier && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span>{s.slaTier}</span>
+          </>
+        )}
+        {s.region && (
+          <>
+            <span aria-hidden="true">·</span>
+            <TruncatedText text={s.region} className="max-w-[140px]" />
+          </>
+        )}
       </div>
     </div>
   );
@@ -309,65 +391,210 @@ function mobileRow(s: ServiceListItem) {
 function ServiceCard({
   service,
   canManageServices,
+  onInspect,
 }: {
   service: ServiceListItem;
   canManageServices: boolean;
+  onInspect: (service: ServiceListItem) => void;
 }) {
   return (
-    <div
-      className={cn(
-        'relative rounded-lg border border-l-4 border-border bg-card p-3 transition-colors duration-150 hover:bg-muted/40 focus-within:ring-2 focus-within:ring-ring',
-        statusAccentClass[service.dynamicStatus] ?? 'border-l-border'
-      )}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 space-y-1">
-          {/* Stretched link: the whole card opens the service. */}
-          <Link
-            href={`/services/${service.id}`}
-            className="block truncate text-sm font-semibold text-foreground after:absolute after:inset-0 after:content-[''] hover:text-primary focus-visible:outline-hidden"
-          >
-            {service.name}
-          </Link>
-          <StatusCell service={service} />
-        </div>
-        {canManageServices && (
-          <div className="relative z-10 -mr-1 -mt-1">
-            <ServiceActions service={service} />
+    <div className="group relative flex flex-col justify-between overflow-hidden rounded-lg border border-border bg-card shadow-xs transition-colors hover:border-foreground/25 hover:bg-muted/20 focus-within:ring-2 focus-within:ring-ring">
+      <div className="space-y-2.5 p-3.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <ServiceMonogram name={service.name} status={service.dynamicStatus} />
+            <div className="min-w-0">
+              {/* Stretched link: the whole card opens the service. */}
+              <Link
+                href={`/services/${service.id}`}
+                className="block min-w-0 text-sm font-semibold text-foreground after:absolute after:inset-0 after:content-[''] hover:text-primary focus-visible:outline-hidden"
+              >
+                <TruncatedText text={service.name} className="relative z-10" />
+              </Link>
+              <div className="mt-1">
+                <StatusCell service={service} />
+              </div>
+            </div>
           </div>
+          {canManageServices ? (
+            <div className="relative z-10 -mr-1.5 -mt-1.5 shrink-0">
+              <ServiceActions service={service} onInspect={onInspect} />
+            </div>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => onInspect(service)}
+              aria-label={`Inspect ${service.name}`}
+              className="relative z-10 -mr-1.5 -mt-1.5 h-11 w-11 sm:h-8 sm:w-8 shrink-0 text-muted-foreground hover:text-foreground"
+            >
+              <Eye className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          )}
+        </div>
+        {service.description && (
+          <Link href={`/services/${service.id}`} className="block focus-visible:outline-hidden">
+            <TruncatedText
+              as="p"
+              lines={2}
+              text={service.description}
+              className="relative z-10 text-xs text-muted-foreground leading-relaxed"
+            />
+          </Link>
         )}
       </div>
-      <p className="mt-1.5 line-clamp-1 text-xs text-muted-foreground">
-        {service.description || 'No description provided.'}
-      </p>
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        {service.team && (
-          <span className="flex items-center gap-1">
-            <Users className="h-3 w-3" aria-hidden="true" />
-            {service.team.name}
-          </span>
-        )}
-        {service.region && (
-          <span className="flex items-center gap-1">
-            <Globe className="h-3 w-3" aria-hidden="true" />
-            {service.region}
-          </span>
-        )}
-        {service.slaTier && (
-          <span className="flex items-center gap-1">
-            <Shield className="h-3 w-3" aria-hidden="true" />
-            {service.slaTier}
-          </span>
-        )}
-        {service.policy && (
-          <span className="flex min-w-0 items-center gap-1">
-            <Network className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <PolicyLink policy={service.policy} />
-          </span>
-        )}
-        <OpenIncidents service={service} long />
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border bg-muted/20 px-3.5 py-2 text-xs text-muted-foreground">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          {service.team && (
+            <span className="relative z-10 flex min-w-0 items-center gap-1">
+              <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <TruncatedText text={service.team.name} className="max-w-[140px]" />
+            </span>
+          )}
+          {service.region && (
+            <span className="flex items-center gap-1">
+              <Globe className="h-3 w-3 shrink-0" aria-hidden="true" />
+              {service.region}
+            </span>
+          )}
+          {service.slaTier && (
+            <span className="flex items-center gap-1">
+              <Shield className="h-3 w-3 shrink-0" aria-hidden="true" />
+              {service.slaTier}
+            </span>
+          )}
+          {service.policy && (
+            <span className="relative z-10 flex min-w-0 items-center gap-1">
+              <Network className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <PolicyLink policy={service.policy} />
+            </span>
+          )}
+        </div>
+        <div className="shrink-0">
+          <OpenIncidents service={service} long />
+        </div>
       </div>
     </div>
+  );
+}
+
+function ServiceInspectSheet({
+  service,
+  onClose,
+}: {
+  service: ServiceListItem | null;
+  onClose: () => void;
+}) {
+  return (
+    <Sheet open={Boolean(service)} onOpenChange={open => !open && onClose()}>
+      <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+        {service && (
+          <>
+            <SheetHeader className="border-b border-border px-6 py-5 pr-12 text-left">
+              <div className="flex items-center gap-3">
+                <ServiceMonogram name={service.name} status={service.dynamicStatus} />
+                <div className="min-w-0">
+                  <SheetTitle className="text-base font-semibold wrap-break-word">
+                    <TruncatedText text={service.name} lines={2} />
+                  </SheetTitle>
+                  <SheetDescription className="text-xs text-muted-foreground">
+                    Service health & routing snapshot
+                  </SheetDescription>
+                </div>
+              </div>
+              <div className="pt-2">
+                <StatusCell service={service} />
+              </div>
+            </SheetHeader>
+
+            <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 text-sm">
+              {service.description && (
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {service.description}
+                </p>
+              )}
+
+              {service.maintenanceTitle && (
+                <div className="flex items-start gap-2.5 rounded-lg border border-status-info-border/30 bg-status-info-soft p-3 text-xs text-status-info-deep dark:border-status-info/40 dark:bg-status-info/15 dark:text-blue-300">
+                  <Wrench className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <div>
+                    <div className="font-semibold">Scheduled Maintenance</div>
+                    <div className="mt-0.5 opacity-90">{service.maintenanceTitle}</div>
+                  </div>
+                </div>
+              )}
+
+              {service.attentionReasons && service.attentionReasons.length > 0 && (
+                <div className="flex items-start gap-2.5 rounded-lg border border-status-elevated-border/30 bg-status-elevated-soft p-3 text-xs text-status-elevated-deep dark:border-status-elevated/40 dark:bg-status-elevated/15 dark:text-amber-300">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <div className="space-y-1">
+                    <div className="font-semibold">Attention Required</div>
+                    <ul className="list-inside list-disc space-y-0.5 opacity-90">
+                      {service.attentionReasons.map(reason => (
+                        <li key={reason}>{reason}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              )}
+
+              <dl className="divide-y divide-border rounded-lg border border-border bg-muted/20">
+                <div className="flex items-center justify-between gap-4 px-3.5 py-2.5 text-xs">
+                  <dt className="text-muted-foreground">Open incidents</dt>
+                  <dd>
+                    <OpenIncidents service={service} long />
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4 px-3.5 py-2.5 text-xs">
+                  <dt className="text-muted-foreground">Owning team</dt>
+                  <dd className="font-medium text-foreground">
+                    {service.team?.name ?? 'Unassigned'}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4 px-3.5 py-2.5 text-xs">
+                  <dt className="text-muted-foreground">Escalation policy</dt>
+                  <dd className="font-medium text-foreground">
+                    {service.policy ? (
+                      <Link href={`/policies/${service.policy.id}`} className="hover:underline">
+                        {service.policy.name}
+                      </Link>
+                    ) : (
+                      'None'
+                    )}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4 px-3.5 py-2.5 text-xs">
+                  <dt className="text-muted-foreground">SLA tier</dt>
+                  <dd className="font-medium text-foreground">{service.slaTier ?? '—'}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-4 px-3.5 py-2.5 text-xs">
+                  <dt className="text-muted-foreground">Region</dt>
+                  <dd className="font-medium text-foreground">{service.region ?? '—'}</dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/30 px-6 py-3.5">
+              <div className="flex items-center gap-2">
+                <Button asChild variant="outline" size="sm" className="h-8 text-xs">
+                  <Link href={`/services/${service.id}/integrations`}>Integrations</Link>
+                </Button>
+                <Button asChild variant="outline" size="sm" className="h-8 text-xs">
+                  <Link href={`/services/${service.id}/settings`}>Settings</Link>
+                </Button>
+              </div>
+              <Button asChild size="sm" className="h-8 gap-1.5 text-xs">
+                <Link href={`/services/${service.id}`}>
+                  <span>Open Service</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </Button>
+            </div>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -415,6 +642,7 @@ export default function ServicesListTable({
   const [view, setView] = useDirectoryView('services');
   const columnVisibility = useDirectoryColumns('services', columns);
   const { updateParams } = useServicesParams();
+  const [inspectedService, setInspectedService] = useState<ServiceListItem | null>(null);
   // The URL sort is `<key>_<direction>` (e.g. incidents_desc); "status" has no column.
   const [sortKey, sortDirection] = (currentSort ?? 'name_asc').split('_');
   const sort: DirectorySort | null =
@@ -474,13 +702,24 @@ export default function ServicesListTable({
           hiddenColumns={columnVisibility.hidden}
           sort={sort}
           onSortChange={next => updateParams({ sort: `${next.key}_${next.direction}` })}
-          rowActions={canManageServices ? s => <ServiceActions service={s} /> : undefined}
+          onInspect={setInspectedService}
+          inspectLabel={s => `Inspect ${s.name}`}
+          rowActions={
+            canManageServices
+              ? s => <ServiceActions service={s} onInspect={setInspectedService} />
+              : undefined
+          }
           mobileRow={mobileRow}
         />
       ) : (
         <DirectoryCardGrid>
           {services.map(service => (
-            <ServiceCard key={service.id} service={service} canManageServices={canManageServices} />
+            <ServiceCard
+              key={service.id}
+              service={service}
+              canManageServices={canManageServices}
+              onInspect={setInspectedService}
+            />
           ))}
         </DirectoryCardGrid>
       )}
@@ -492,8 +731,11 @@ export default function ServicesListTable({
           totalItems={pagination.totalItems}
           itemsPerPage={pagination.itemsPerPage}
           itemLabel="service"
+          keyboardHint="j/k navigate · o inspect · Enter open"
         />
       )}
+
+      <ServiceInspectSheet service={inspectedService} onClose={() => setInspectedService(null)} />
     </div>
   );
 }

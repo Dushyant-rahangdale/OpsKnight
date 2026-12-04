@@ -417,13 +417,14 @@ export async function getPostmortem(incidentId: string) {
 export async function getAllPostmortems(
   options: {
     status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+    visibility?: 'PUBLIC' | 'PRIVATE';
     search?: string;
     serviceId?: string;
     page?: number;
     limit?: number;
   } = {}
 ) {
-  const { status, search, serviceId } = options;
+  const { status, visibility, search, serviceId } = options;
   const safePage = parsePageParam(options.page);
   const safeLimit = parsePageSizeParam(options.limit, 50, 100);
 
@@ -431,6 +432,12 @@ export async function getAllPostmortems(
   // postmortemReadWhere already limits actors without draft access to published rows, so asking
   // for DRAFT or ARCHIVED returns nothing for them instead of silently listing published ones.
   const selectedWhere: Prisma.PostmortemWhereInput = status ? { status } : {};
+
+  if (visibility === 'PUBLIC') {
+    selectedWhere.isPublic = true;
+  } else if (visibility === 'PRIVATE') {
+    selectedWhere.isPublic = false;
+  }
 
   if (serviceId && serviceId !== 'all') {
     selectedWhere.incident = { serviceId };

@@ -3,17 +3,18 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from '@/components/ui/shadcn/dialog';
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/shadcn/sheet';
 import { Button } from '@/components/ui/shadcn/button';
 import UserAvatar from '@/components/UserAvatar';
 import AuditActionBadge from './AuditActionBadge';
 import { Copy, Check, ExternalLink, ShieldCheck, User, Layers } from 'lucide-react';
 import { formatDateTime } from '@/lib/timezone';
+import TruncatedText from '@/components/patterns/TruncatedText';
 
 export type AuditLogEntry = {
   id: string;
@@ -85,35 +86,42 @@ export default function AuditDetailModal({
     }
   };
 
+  const parsedEntries =
+    parsedObject && typeof parsedObject === 'object' && !Array.isArray(parsedObject)
+      ? Object.entries(parsedObject as Record<string, unknown>)
+      : [];
+
   return (
-    <Dialog open={isOpen} onOpenChange={open => !open && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col p-0 gap-0 overflow-hidden bg-card">
+    <Sheet open={isOpen} onOpenChange={open => !open && onClose()}>
+      <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
         {/* Header */}
-        <DialogHeader className="p-5 pr-14 border-b border-ink-100 bg-ink-50/50">
-          <div className="flex items-center justify-between gap-3 pr-2">
+        <SheetHeader className="border-b border-border bg-muted/20 px-6 py-5 pr-12 text-left">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-              <DialogTitle className="text-lg font-semibold">Audit Record Details</DialogTitle>
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <SheetTitle className="text-base font-semibold">Audit Record Details</SheetTitle>
             </div>
             <AuditActionBadge action={log.action} />
           </div>
-          <DialogDescription className="text-xs text-muted-foreground mt-1 break-all">
-            Recorded at {formatDateTime(log.createdAt, userTimeZone, { format: 'datetime' })} • ID:{' '}
-            {log.id}
-          </DialogDescription>
-        </DialogHeader>
+          <SheetDescription className="mt-1.5 text-xs text-muted-foreground break-all">
+            Recorded {formatDateTime(log.createdAt, userTimeZone, { format: 'datetime' })} • ID{' '}
+            <span className="font-mono">{log.id}</span>
+          </SheetDescription>
+        </SheetHeader>
 
         {/* Body Content */}
-        <div className="p-5 space-y-5 overflow-y-auto flex-1 text-sm">
+        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 text-sm">
           {/* Metadata Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* Actor Card */}
-            <div className="p-3 rounded-lg border border-ink-200/80 bg-ink-50/40 space-y-1.5 min-w-0 overflow-hidden">
-              <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+            <div className="min-w-0 space-y-1.5 overflow-hidden rounded-lg border border-border bg-muted/25 p-3">
+              <div className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <User className="h-3.5 w-3.5 shrink-0" />
                 Actor
               </div>
-              <div className="flex items-center gap-2.5 pt-0.5 min-w-0">
+              <div className="flex min-w-0 items-center gap-2.5 pt-0.5">
                 {log.actor ? (
                   <UserAvatar
                     userId={log.actor.id || log.actor.name || 'user'}
@@ -123,77 +131,101 @@ export default function AuditDetailModal({
                     aria-hidden
                   />
                 ) : (
-                  <div className="w-7 h-7 rounded-full bg-ink-200 flex items-center justify-center text-2xs font-semibold text-ink-600 shrink-0">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-2xs font-semibold text-muted-foreground">
                     SYS
                   </div>
                 )}
                 <div className="min-w-0 flex-1">
-                  <div className="font-semibold text-xs text-foreground truncate">
+                  <div className="min-w-0 text-xs font-semibold text-foreground">
                     {log.actor?.id ? (
                       <Link
                         href={`/users/${log.actor.id}`}
-                        className="hover:underline text-primary"
+                        className="inline-flex min-w-0 max-w-full text-primary hover:underline"
                       >
-                        {log.actor?.name || log.actorName || 'System'}
+                        <TruncatedText text={log.actor?.name || log.actorName || 'System'} />
                       </Link>
                     ) : (
-                      log.actor?.name || log.actorName || 'System'
+                      <TruncatedText text={log.actor?.name || log.actorName || 'System'} />
                     )}
                   </div>
-                  <div className="text-xs text-muted-foreground truncate">
-                    {log.actor?.email || log.actorEmail || 'system@opsknight.internal'}
-                  </div>
+                  <TruncatedText
+                    as="div"
+                    text={log.actor?.email || log.actorEmail || 'system@opsknight.internal'}
+                    className="text-xs text-muted-foreground"
+                  />
                 </div>
               </div>
             </div>
 
             {/* Target Entity Card */}
-            <div className="p-3 rounded-lg border border-ink-200/80 bg-ink-50/40 space-y-1.5 min-w-0 overflow-hidden">
-              <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+            <div className="min-w-0 space-y-1.5 overflow-hidden rounded-lg border border-border bg-muted/25 p-3">
+              <div className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <Layers className="h-3.5 w-3.5 shrink-0" />
                 Target Entity
               </div>
-              <div className="pt-0.5 min-w-0">
-                <div className="font-semibold text-xs text-foreground flex items-center gap-1.5 min-w-0">
-                  <span className="bg-ink-200/70 px-1.5 py-0.5 rounded text-xs font-mono shrink-0">
+              <div className="min-w-0 pt-0.5">
+                <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
+                  <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
                     {log.entityType}
                   </span>
                   {entityHref ? (
                     <Link
                       href={entityHref}
-                      title={log.entityId || ''}
-                      className="inline-flex items-center gap-1 text-primary hover:underline text-xs font-mono min-w-0 truncate"
+                      className="inline-flex min-w-0 items-center gap-1 font-mono text-xs text-primary hover:underline"
                     >
-                      <span className="truncate">{log.entityId}</span>
+                      <TruncatedText text={log.entityId || ''} />
                       <ExternalLink className="h-3 w-3 shrink-0 opacity-70" />
                     </Link>
                   ) : (
-                    <span
-                      className="font-mono text-xs text-muted-foreground truncate"
-                      title={log.entityId || 'N/A'}
-                    >
-                      {log.entityId || 'N/A'}
-                    </span>
+                    <TruncatedText
+                      text={log.entityId || 'N/A'}
+                      className="font-mono text-xs text-muted-foreground"
+                    />
                   )}
                 </div>
-                <div className="text-xs text-muted-foreground mt-1 truncate">
+                <div className="mt-1 truncate text-xs text-muted-foreground">
                   Scope: {log.entityType.replace(/_/g, ' ').toLowerCase()}
                 </div>
               </div>
             </div>
           </div>
 
+          {parsedEntries.length > 0 && (
+            <div className="space-y-2">
+              <span className="block text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Recorded Fields
+              </span>
+              <dl className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+                {parsedEntries.map(([key, value]) => (
+                  <div
+                    key={key}
+                    className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-3 px-3 py-2 text-xs"
+                  >
+                    <dt className="min-w-0 font-mono text-muted-foreground">
+                      <TruncatedText text={key} side="left" />
+                    </dt>
+                    <dd className="break-words font-mono text-foreground">
+                      {typeof value === 'object' && value !== null
+                        ? JSON.stringify(value)
+                        : String(value ?? '—')}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
+
           {/* Details / JSON Payload */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Payload / Changes Data
+              <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Raw JSON Payload
               </span>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={handleCopy}
-                className="h-7 px-2.5 text-xs gap-1 shadow-xs"
+                className="h-8 gap-1.5 px-2.5 text-xs shadow-xs"
               >
                 {copied ? (
                   <>
@@ -201,7 +233,7 @@ export default function AuditDetailModal({
                       className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400"
                       aria-hidden="true"
                     />
-                    <span className="text-emerald-600 font-medium dark:text-emerald-400">
+                    <span className="font-medium text-emerald-600 dark:text-emerald-400">
                       Copied!
                     </span>
                   </>
@@ -214,12 +246,12 @@ export default function AuditDetailModal({
               </Button>
             </div>
 
-            <div className="relative max-h-[280px] overflow-x-auto rounded-lg border border-border bg-muted/50 p-3.5 font-mono text-xs text-foreground">
+            <div className="relative max-h-[300px] overflow-x-auto rounded-lg border border-border bg-muted/40 p-3.5 font-mono text-xs text-foreground">
               <pre className="whitespace-pre leading-relaxed">{formattedJson}</pre>
             </div>
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }

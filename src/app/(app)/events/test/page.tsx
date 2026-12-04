@@ -82,7 +82,7 @@ export default function SendTestAlertPage() {
   const ok = response ? response.status < 300 : false;
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 md:px-6 md:py-8">
+    <div className="w-full space-y-6">
       <PageHeader
         eyebrow="Integration Testing"
         title="Send a test event"
@@ -97,7 +97,7 @@ export default function SendTestAlertPage() {
           event.preventDefault();
           void sendTestAlert();
         }}
-        className="space-y-5 rounded-lg border border-border bg-card p-4 shadow-xs md:p-6"
+        className="max-w-3xl space-y-5 rounded-lg border border-border bg-card p-4 shadow-xs md:p-6"
       >
         <div className="space-y-1.5">
           <Label htmlFor="test-event-key">

@@ -5,7 +5,7 @@ import { TRIGGER_LABELS } from '@/lib/runbooks/presentation/contracts';
 import { SearchableRunbookSelect } from '../SearchableRunbookSelect';
 import { SearchField } from '../ui/primitives';
 import { useRouter, usePathname } from 'next/navigation';
-import { Calendar, ChevronDown, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
+import { Calendar, ChevronDown, SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import {
@@ -130,14 +130,41 @@ export function ExecutionFilterBar({ query, children }: ExecutionFilterBarProps)
   };
 
   return (
-    <div className="rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/60 backdrop-blur-xs shadow-2xs transition-colors">
-      <form onSubmit={handleSearchSubmit} className="flex flex-wrap items-center gap-2 p-3 sm:p-4">
+    <div className="overflow-hidden rounded-lg border border-border bg-card shadow-2xs transition-colors">
+      {(children || query.attemptStatus === 'UNKNOWN') && (
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-border/60 bg-muted/20 px-3 py-2.5">
+          {children}
+          {query.attemptStatus === 'UNKNOWN' && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7.5 gap-1 rounded-full border-orange-500/40 bg-orange-500/10 px-2.5 text-xs text-orange-700 hover:bg-orange-500/15 dark:text-orange-300"
+              aria-label="Remove unknown outcomes filter"
+              onClick={() => {
+                const params = new URLSearchParams(query);
+                params.delete('attemptStatus');
+                params.delete('page');
+                router.push(`${pathname}?${params}`);
+              }}
+            >
+              Unknown outcomes
+              <X className="h-3 w-3" aria-hidden />
+            </Button>
+          )}
+        </div>
+      )}
+
+      <form
+        onSubmit={handleSearchSubmit}
+        className="flex flex-wrap items-center gap-2 p-2.5 sm:px-3"
+      >
         <SearchField
           value={searchTerm}
           onChange={e => setSearchTerm(e.target.value)}
           placeholder="Search by runbook name or execution ID"
           aria-label="Search executions"
-          className="min-w-56 flex-1 rounded-xl"
+          className="h-9 min-w-56 flex-1 rounded-md bg-background text-sm"
         />
 
         {/* Time Range Dropdown */}
@@ -152,9 +179,11 @@ export function ExecutionFilterBar({ query, children }: ExecutionFilterBarProps)
             }
           }}
         >
-          <SelectTrigger className="h-9 w-[145px] rounded-xl border border-input/80 dark:border-border/70 bg-background/80 hover:bg-accent/40 shadow-2xs text-xs font-medium focus:ring-2 focus:ring-primary/40 transition-colors">
-            <Calendar className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
-            <SelectValue placeholder="Time range" />
+          <SelectTrigger className="h-9 w-[160px] rounded-md border border-input bg-background text-sm font-normal shadow-2xs hover:border-foreground/25 transition-colors">
+            <div className="flex items-center gap-1.5 min-w-0 truncate">
+              <Calendar className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <SelectValue placeholder="Time range" />
+            </div>
           </SelectTrigger>
           <SelectContent>
             {TIME_RANGE_OPTIONS.map(opt => (
@@ -171,7 +200,7 @@ export function ExecutionFilterBar({ query, children }: ExecutionFilterBarProps)
               type="date"
               value={fromDate}
               onChange={e => setFromDate(e.target.value)}
-              className="h-9 w-38 rounded-xl text-xs"
+              className="h-9 w-38 rounded-md text-xs"
               aria-label="From date"
             />
             <span className="text-xs text-muted-foreground">to</span>
@@ -179,7 +208,7 @@ export function ExecutionFilterBar({ query, children }: ExecutionFilterBarProps)
               type="date"
               value={toDate}
               onChange={e => setToDate(e.target.value)}
-              className="h-9 w-38 rounded-xl text-xs"
+              className="h-9 w-38 rounded-md text-xs"
               aria-label="To date"
             />
             <Button
@@ -187,12 +216,12 @@ export function ExecutionFilterBar({ query, children }: ExecutionFilterBarProps)
               size="sm"
               variant="secondary"
               onClick={() => applyFilters({ timeRange: 'custom', from: fromDate, to: toDate })}
-              className="h-9 rounded-xl px-3 text-xs font-semibold"
+              className="h-9 rounded-md px-3 text-xs font-semibold"
             >
               Apply
             </Button>
             <span
-              className="text-[11px] text-muted-foreground tabular-nums"
+              className="text-2xs text-muted-foreground tabular-nums"
               title={`Date bounds evaluated in your timezone: ${userTimeZone}`}
             >
               ({userTimeZone})
@@ -205,12 +234,12 @@ export function ExecutionFilterBar({ query, children }: ExecutionFilterBarProps)
             <Button
               variant="outline"
               size="sm"
-              className="h-9 gap-1.5 rounded-xl border border-input/80 dark:border-border/70 bg-background/80 hover:bg-accent/40 shadow-2xs text-xs font-medium focus-visible:ring-2 focus-visible:ring-primary/40 transition-colors"
+              className="h-9 gap-1.5 rounded-md border border-input bg-background text-xs font-medium shadow-2xs hover:border-foreground/25 transition-colors"
             >
               <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
               More filters
               {moreFiltersCount > 0 && (
-                <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground tabular-nums">
+                <span className="rounded-full bg-foreground px-1.5 text-2xs font-semibold text-background tabular-nums">
                   {moreFiltersCount}
                 </span>
               )}
@@ -236,7 +265,7 @@ export function ExecutionFilterBar({ query, children }: ExecutionFilterBarProps)
               >
                 <SelectTrigger
                   id="execution-filter-trigger"
-                  className="h-9 rounded-xl border border-input/80 dark:border-border/70 bg-background/80 shadow-2xs text-xs font-medium"
+                  className="h-9 rounded-md border border-input bg-background text-sm shadow-2xs"
                 >
                   <SelectValue placeholder="Trigger" />
                 </SelectTrigger>
@@ -321,7 +350,7 @@ export function ExecutionFilterBar({ query, children }: ExecutionFilterBarProps)
                     value={value === 'all' ? '' : value}
                     onChange={e => onChange(e.target.value)}
                     placeholder={label}
-                    className="h-8 rounded-xl font-mono text-xs"
+                    className="h-9 rounded-md font-mono text-xs"
                   />
                 ))}
               </CollapsibleContent>
@@ -329,7 +358,7 @@ export function ExecutionFilterBar({ query, children }: ExecutionFilterBarProps)
             <Button
               type="button"
               size="sm"
-              className="w-full rounded-xl text-xs font-medium shadow-2xs"
+              className="w-full rounded-md text-xs font-medium shadow-2xs"
               onClick={() => applyFilters()}
             >
               Apply filters
@@ -340,8 +369,8 @@ export function ExecutionFilterBar({ query, children }: ExecutionFilterBarProps)
         <Button
           type="submit"
           size="sm"
-          variant="secondary"
-          className="h-9 rounded-xl text-xs font-medium shadow-2xs"
+          variant="outline"
+          className="h-9 rounded-md px-3 text-xs font-medium shadow-2xs"
         >
           Apply
         </Button>
@@ -352,37 +381,13 @@ export function ExecutionFilterBar({ query, children }: ExecutionFilterBarProps)
             variant="ghost"
             size="sm"
             onClick={clearAllFilters}
-            className="h-9 gap-1 rounded-xl text-xs text-muted-foreground hover:text-foreground"
+            className="h-9 gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground"
           >
-            <RotateCcw className="h-3 w-3" aria-hidden />
-            Reset
+            <X className="h-3.5 w-3.5" aria-hidden />
+            Clear all
           </Button>
         )}
       </form>
-
-      {(children || query.attemptStatus === 'UNKNOWN') && (
-        <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2.5">
-          {children}
-          {query.attemptStatus === 'UNKNOWN' && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-7 gap-1 rounded-full border-orange-500/40 bg-orange-500/10 px-3 text-xs text-orange-700 hover:bg-orange-500/15 dark:text-orange-300"
-              aria-label="Remove unknown outcomes filter"
-              onClick={() => {
-                const params = new URLSearchParams(query);
-                params.delete('attemptStatus');
-                params.delete('page');
-                router.push(`${pathname}?${params}`);
-              }}
-            >
-              Unknown outcomes
-              <X className="h-3 w-3" aria-hidden />
-            </Button>
-          )}
-        </div>
-      )}
     </div>
   );
 }

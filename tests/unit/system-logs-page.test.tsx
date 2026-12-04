@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import React from 'react';
 import SystemLogsPage from '@/app/(app)/system-logs/page';
 import SystemLogsError from '@/app/(app)/system-logs/error';
@@ -116,11 +116,14 @@ describe('SystemLogsPage & SystemLogsError', () => {
     render(pageElement);
 
     expect(screen.getByText('System Logs')).toBeDefined();
-    expect(screen.getByText('System initialization complete')).toBeDefined();
-    expect(screen.getByText('Unexpected crash report')).toBeDefined();
-    expect(screen.getByText('(no message)')).toBeDefined();
-    expect(screen.getByText('bootstrap')).toBeDefined();
-    expect(screen.getByText('Unknown time')).toBeDefined();
+    const desktopTable = within(screen.getByRole('table'));
+    const mobileList = within(screen.getByRole('list', { name: 'System log entries' }));
+    expect(desktopTable.getByText('System initialization complete')).toBeDefined();
+    expect(mobileList.getByText('System initialization complete')).toBeDefined();
+    expect(desktopTable.getByText('Unexpected crash report')).toBeDefined();
+    expect(desktopTable.getByText('(no message)')).toBeDefined();
+    expect(desktopTable.getByText('bootstrap')).toBeDefined();
+    expect(desktopTable.getByText('Unknown time')).toBeDefined();
     expect(screen.getByRole('navigation', { name: 'System log pages' })).toBeDefined();
   });
 
@@ -137,12 +140,15 @@ describe('SystemLogsPage & SystemLogsError', () => {
 
     render(await SystemLogsPage({ searchParams: Promise.resolve({}) }));
 
-    const toggle = screen.getByRole('button', { name: 'Show details for Queue worker crashed' });
+    const desktopTable = within(screen.getByRole('table'));
+    const toggle = desktopTable.getByRole('button', {
+      name: 'Show details for Queue worker crashed',
+    });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByText('at worker.run()')).toBeNull();
+    expect(desktopTable.queryByText('at worker.run()')).toBeNull();
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByText('at worker.run()')).toBeDefined();
+    expect(desktopTable.getByText('at worker.run()')).toBeDefined();
   });
 
   it('teaches the filtered-empty state with a clear action', async () => {
@@ -205,7 +211,10 @@ describe('SystemLogsPage & SystemLogsError', () => {
     });
     render(pageElement);
 
-    expect(screen.getByText('Database connection failed')).toBeDefined();
+    const desktopTable = within(screen.getByRole('table'));
+    const mobileList = within(screen.getByRole('list', { name: 'System log entries' }));
+    expect(desktopTable.getByText('Database connection failed')).toBeDefined();
+    expect(mobileList.getByText('Database connection failed')).toBeDefined();
     expect(screen.queryByText('Worker healthcheck ok')).toBeNull();
   });
 

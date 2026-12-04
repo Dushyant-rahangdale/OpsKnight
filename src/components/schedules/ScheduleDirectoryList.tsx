@@ -25,6 +25,7 @@ import {
   FilterBar,
   FilterChip,
   RelativeTime,
+  TruncatedText,
   toneClasses,
   useDirectoryColumns,
   useDirectoryView,
@@ -78,7 +79,7 @@ function Responder({ responder }: { responder: ScheduleResponder }) {
         size="xs"
         aria-hidden
       />
-      <span className="truncate">{responder.name}</span>
+      <TruncatedText text={responder.name} />
     </span>
   );
 }
@@ -104,7 +105,7 @@ const columns: DirectoryColumn<ScheduleItem>[] = [
         title={s.name}
         subtitle={plural(scheduleResponders(s).length, 'responder')}
         leading={
-          <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
+          <span className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-muted/40 text-foreground">
             <Calendar className="h-4 w-4" aria-hidden="true" />
           </span>
         }
@@ -169,9 +170,9 @@ function mobileRow(s: ScheduleItem) {
     <div className="min-w-0 space-y-1">
       <Link
         href={`/schedules/${s.id}`}
-        className="block truncate font-medium text-foreground hover:underline"
+        className="block min-w-0 font-medium text-foreground hover:underline"
       >
-        {s.name}
+        <TruncatedText text={s.name} />
       </Link>
       <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
         {s.onCallNow ? (
@@ -184,7 +185,7 @@ function mobileRow(s: ScheduleItem) {
         <span aria-hidden="true">·</span>
         <span className="shrink-0">{plural(s.layers.length, 'layer')}</span>
         <span aria-hidden="true">·</span>
-        <span className="truncate">{s.timeZone}</span>
+        <TruncatedText text={s.timeZone} />
       </div>
       {s.next && (
         <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">

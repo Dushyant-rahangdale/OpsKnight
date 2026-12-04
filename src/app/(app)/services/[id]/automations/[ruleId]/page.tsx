@@ -25,7 +25,7 @@ import {
   Server,
   Settings2,
   ShieldCheck,
-  Sparkles,
+  Lightbulb,
   Zap,
 } from 'lucide-react';
 import { z } from 'zod/v3';
@@ -179,7 +179,7 @@ export default async function AutomationRulePage({
     canManage && !rule.detachedAt && !rule.enabled && rule.mode === 'AUTOMATIC';
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
+    <div className="w-full space-y-6">
       <DetailHeroBanner
         statsPlacement="bottom"
         breadcrumb={{
@@ -211,7 +211,7 @@ export default async function AutomationRulePage({
         icon={
           <div
             className={cn(
-              'flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border shadow-inner transition-transform',
+              'flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border',
               rule.mode === 'AUTOMATIC'
                 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                 : rule.mode === 'SUGGESTED'
@@ -220,11 +220,11 @@ export default async function AutomationRulePage({
             )}
           >
             {rule.mode === 'AUTOMATIC' ? (
-              <Zap className="h-6 w-6" />
+              <Zap className="h-5 w-5" />
             ) : rule.mode === 'SUGGESTED' ? (
-              <Sparkles className="h-6 w-6" />
+              <Lightbulb className="h-5 w-5" />
             ) : (
-              <Hand className="h-6 w-6" />
+              <Hand className="h-5 w-5" />
             )}
           </div>
         }
@@ -357,18 +357,18 @@ export default async function AutomationRulePage({
       {/* Modernized Safety & Verification Pillars */}
       <section
         aria-label="What the evidence establishes"
-        className="rounded-2xl border border-border/80 dark:border-border/60 bg-card/70 dark:bg-card/50 backdrop-blur-xs p-4 sm:p-5 shadow-2xs space-y-3"
+        className="rounded-lg border border-border bg-card p-4 sm:p-5 shadow-xs space-y-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20 shadow-2xs">
+            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-muted text-foreground border border-border">
               <ShieldCheck className="h-4 w-4" />
             </div>
             <div>
               <h2 className="text-xs sm:text-sm font-bold text-foreground">
                 Safety & Verification Pillars
               </h2>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Boundary guarantees enforced before automated remediation dispatches
               </p>
             </div>
@@ -493,17 +493,17 @@ export default async function AutomationRulePage({
           className="order-first space-y-4 lg:sticky lg:top-16 lg:order-last lg:max-h-[calc(100dvh-5rem)] lg:overflow-y-auto lg:pb-4"
         >
           {/* Compact At a glance Card */}
-          <div className="rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/60 backdrop-blur-xs shadow-2xs overflow-hidden">
-            <div className="flex items-center justify-between border-b border-border/60 px-4 py-3 bg-muted/20">
+          <div className="rounded-lg border border-border bg-card shadow-xs overflow-hidden">
+            <div className="flex items-center justify-between border-b border-border px-4 py-3 bg-muted/30">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20 shadow-2xs">
+                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-muted text-foreground border border-border">
                   <Gauge className="h-4 w-4" />
                 </div>
                 <h3 className="text-xs sm:text-sm font-bold tracking-tight text-foreground">
                   At a glance
                 </h3>
               </div>
-              <span className="text-[10px] font-mono font-semibold uppercase text-muted-foreground px-2 py-0.5 rounded border border-border/70 bg-background/50">
+              <span className="text-2xs font-mono font-semibold uppercase text-muted-foreground px-2 py-0.5 rounded border border-border/70 bg-background/50">
                 Summary
               </span>
             </div>
@@ -534,17 +534,17 @@ export default async function AutomationRulePage({
           </div>
 
           {/* Compact Lifecycle Stepper Card */}
-          <div className="rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/60 backdrop-blur-xs shadow-2xs overflow-hidden">
-            <div className="flex items-center justify-between border-b border-border/60 px-4 py-3 bg-muted/20">
+          <div className="rounded-lg border border-border bg-card shadow-xs overflow-hidden">
+            <div className="flex items-center justify-between border-b border-border px-4 py-3 bg-muted/30">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-500 border border-indigo-500/20 shadow-2xs">
+                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-indigo-500/10 text-indigo-500 border border-indigo-500/20">
                   <Route className="h-4 w-4" />
                 </div>
                 <div>
                   <h3 className="text-xs sm:text-sm font-bold tracking-tight text-foreground">
                     Lifecycle
                   </h3>
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-2xs text-muted-foreground">
                     Configure → validate → activate → monitor
                   </p>
                 </div>
@@ -782,11 +782,11 @@ export default async function AutomationRulePage({
             title="Target & Topology"
             description="Designated agent or compute pool assigned to execute this automated runbook"
           >
-            <div className="rounded-xl border border-border/80 dark:border-border/60 bg-card/60 backdrop-blur-xs p-4 shadow-2xs space-y-3">
+            <div className="rounded-lg border border-border bg-card p-4 shadow-xs space-y-3">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20 shadow-2xs">
-                    <Server className="h-5 w-5" aria-hidden />
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-muted text-foreground border border-border">
+                    <Server className="h-4 w-4" aria-hidden />
                   </span>
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex items-center gap-2">
@@ -906,10 +906,10 @@ export default async function AutomationRulePage({
             title="Audit & Compliance"
             description="Cryptographic event trails for configuration changes, policy evaluations, and runs"
           >
-            <div className="rounded-xl border border-border/80 dark:border-border/60 bg-card/60 backdrop-blur-xs p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="rounded-lg border border-border bg-card p-4 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="flex items-start sm:items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 shadow-2xs">
-                  <ScrollText className="h-5 w-5" />
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-muted text-foreground border border-border">
+                  <ScrollText className="h-4 w-4" />
                 </div>
                 <div>
                   <h3 className="text-xs sm:text-sm font-bold text-foreground">

@@ -70,7 +70,7 @@ export default function PieChart({
             key={index}
             d={segment.path}
             fill={segment.color}
-            stroke="#ffffff"
+            stroke="hsl(var(--ui-card))"
             strokeWidth="2"
             className="analytics-pie-segment"
             style={{ cursor: onSegmentClick ? 'pointer' : 'default' }}

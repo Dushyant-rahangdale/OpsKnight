@@ -41,19 +41,19 @@ export function SectionCard({
     <section
       id={id}
       className={cn(
-        'scroll-mt-24 rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/50 backdrop-blur-xs shadow-2xs hover:border-border transition-colors overflow-hidden',
+        'scroll-mt-24 rounded-lg border border-border bg-card shadow-xs transition-colors overflow-hidden',
         tone === 'danger' && 'border-destructive/40 bg-destructive/2',
         tone === 'warning' && 'border-amber-500/40 bg-amber-500/2',
         className
       )}
     >
       {(title || actions) && (
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border/60 px-5 py-4">
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-4">
           <div className="flex min-w-0 items-start gap-3">
             {Icon && (
               <span
                 className={cn(
-                  'mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border shadow-2xs',
+                  'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border',
                   TONE_SURFACE[tone ?? 'brand']
                 )}
               >
@@ -102,13 +102,13 @@ export function StatTile({
   const body = (
     <>
       <div className="flex items-center justify-between gap-2 min-w-0">
-        <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider truncate">
+        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider truncate">
           {label}
         </span>
         {Icon && (
           <span
             className={cn(
-              'flex h-7 w-7 items-center justify-center rounded-lg border shadow-2xs shrink-0',
+              'flex h-7 w-7 items-center justify-center rounded-md border shrink-0',
               // eslint-disable-next-line security/detect-object-injection -- tone is a typed enum of known tokens
               TONE_SURFACE[tone]
             )}
@@ -117,16 +117,16 @@ export function StatTile({
           </span>
         )}
       </div>
-      <div className="mt-2 text-2xl font-extrabold tracking-tight text-foreground tabular-nums">
+      <div className="mt-2 text-2xl font-bold tracking-tight text-foreground tabular-nums">
         {value}
       </div>
-      {hint && <div className="mt-1 truncate text-xs text-muted-foreground/80">{hint}</div>}
+      {hint && <div className="mt-1 truncate text-xs text-muted-foreground">{hint}</div>}
     </>
   );
   const classes = cn(
-    'block rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/60 backdrop-blur-xs p-4 sm:p-5 shadow-2xs transition-all duration-200',
+    'block rounded-lg border border-border bg-card p-4 sm:p-5 shadow-xs transition-colors',
     href &&
-      'hover:border-primary/40 hover:bg-primary/2 hover:shadow-md hover:-translate-y-0.5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+      'hover:border-primary/40 hover:bg-muted/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
     className
   );
   return href ? (
