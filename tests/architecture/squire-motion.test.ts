@@ -50,7 +50,10 @@ describe('Squire motion stays cheap', () => {
   it('keeps the mascot depth (shadow and lantern glow) as static layers, not filters', () => {
     const bar = css[0]!.text;
     expect(bar).toMatch(/\.sqbar-actor::before\s*\{[^}]*radial-gradient/);
+    expect(bar).toMatch(/\.sqbar-stage\.lit \.sqbar-actor::before\s*\{\s*opacity:\s*0/);
     expect(bar).toMatch(/\.sqbar-stage\.lit \.sqbar-actor::after\s*\{\s*opacity:\s*1/);
+    expect(bar).not.toMatch(/\.sqbar-actor\s*\{[^}]*transform-style:\s*preserve-3d/);
+    expect(bar).not.toMatch(/\.sqbar-glow\s*\{[^}]*mix-blend-mode:\s*screen/);
   });
 
   it('plays the pop (ring, flash, squash) once rather than looping it', () => {
