@@ -305,6 +305,9 @@
 .opsknight-squire[data-prop='shield'] .oksq-arm-r {
   transform: rotate(-16deg);
 }
+.opsknight-squire[data-prop='lantern'] .oksq-lantern-bounce {
+  opacity: 1;
+}
 .opsknight-squire[data-prop='lantern'] .oksq-arm-r {
   transform: rotate(-82deg);
 }
