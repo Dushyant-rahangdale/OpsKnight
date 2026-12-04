@@ -1,5 +1,26 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '@prisma/client';
+
+const processEventHook = vi.hoisted(() => ({
+  fn: null as
+    | ((
+        real: typeof import('@/lib/events').processEvent,
+        ...args: Parameters<typeof import('@/lib/events').processEvent>
+      ) => ReturnType<typeof import('@/lib/events').processEvent>)
+    | null,
+}));
+
+vi.mock('@/lib/events', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/events')>('@/lib/events');
+  return {
+    ...actual,
+    processEvent: (...args: Parameters<typeof actual.processEvent>) =>
+      processEventHook.fn
+        ? processEventHook.fn(actual.processEvent, ...args)
+        : actual.processEvent(...args),
+  };
+});
+
 import { processEvent, type EventPayload } from '@/lib/events';
 import { INTELLIGENCE_SETTINGS_DEFAULTS } from '@/lib/intelligence/contract';
 import {
@@ -546,6 +567,7 @@ describe('a service policy replaces the global one for the release sweep', () =>
 
 describe('stale snapshot eviction and retryable reversal', () => {
   afterEach(() => {
+    processEventHook.fn = null;
     vi.restoreAllMocks();
     setPrePagingSnapshotLoader(null);
   });
@@ -645,5 +667,310 @@ describe('stale snapshot eviction and retryable reversal', () => {
     );
     expect(await db.incident.count({ where: { serviceId: service.id } })).toBe(1);
     expect(await pagingJobs(retried.incidentId!)).toHaveLength(1);
+  });
+
+  it('recovers safely when the worker crashes mid-reversal before or after creating the incident', async () => {
+    const admin = await createTestUser({ role: 'ADMIN' });
+    const service = await createTestService('Reverse crash safety');
+    await db.noiseControlPolicy.create({
+      data: {
+        scopeKey: `service:${service.id}`,
+        serviceId: service.id,
+        mode: 'ON',
+        definition: {
+          schemaVersion: 1,
+          orchestration: {
+            rules: [
+              {
+                id: 'drop-probe',
+                name: 'Drop probe',
+                conditions: matchAll,
+                actions: [{ type: 'DROP' }],
+              },
+            ],
+          },
+        } as Prisma.InputJsonObject,
+      },
+    });
+    await primePrePagingSnapshot();
+    const dropped = await send(service.id, { severity: 'warning' }, 'crash-drop-1');
+    expect(dropped).toMatchObject({ action: 'dropped' });
+    const decision = await db.prePagingDecision.findFirstOrThrow({
+      where: { serviceId: service.id, action: 'DROP' },
+    });
+
+    // Case 1: Worker claimed pending reversal lease and died BEFORE calling processEvent -> expired lease reclaims cleanly.
+    await db.prePagingDecision.update({
+      where: { id: decision.id },
+      data: {
+        evidence: {
+          ...(decision.evidence as Record<string, unknown>),
+          reversal: {
+            state: 'pending',
+            leaseId: 'crashed-worker-1',
+            actorId: admin.id,
+            claimedAt: new Date(Date.now() - 60_000).toISOString(),
+            expiresAt: new Date(Date.now() - 30_000).toISOString(),
+          },
+        } as Prisma.InputJsonObject,
+      },
+    });
+    expect(
+      (await db.prePagingDecision.findUniqueOrThrow({ where: { id: decision.id } })).reversedAt
+    ).toBeNull();
+
+    const recovered = await reversePrePagingDecision(decision.id, {
+      actorId: admin.id,
+      source: 'UI',
+    });
+    expect(recovered.outcome).toBe('reversed');
+    if (recovered.outcome !== 'reversed' || !recovered.incidentId) {
+      throw new Error('Expected recovered reversal incident');
+    }
+    expect(await db.incident.count({ where: { serviceId: service.id } })).toBe(1);
+    expect(await pagingJobs(recovered.incidentId)).toHaveLength(1);
+    expect(
+      (await db.prePagingDecision.findUniqueOrThrow({ where: { id: decision.id } })).reversedAt
+    ).not.toBeNull();
+
+    // Case 2: Second decision where worker crashed AFTER processEvent created the reversal incident BEFORE finalizing reversedAt.
+    const dropped2 = await send(service.id, { severity: 'warning' }, 'crash-drop-2');
+    expect(dropped2).toMatchObject({ action: 'dropped' });
+    const decision2 = await db.prePagingDecision.findFirstOrThrow({
+      where: { serviceId: service.id, action: 'DROP', id: { not: decision.id } },
+    });
+    const alert2 = await db.alert.findUniqueOrThrow({ where: { id: decision2.alertId! } });
+    const replayDedupKey = `${alert2.dedupKey ?? decision2.id}:ungrouped:${decision2.id}`;
+    const preCreated = await processEvent(
+      {
+        event_action: 'trigger',
+        dedup_key: replayDedupKey,
+        payload: { summary: 'Created before crash', source: 'noise-controls', severity: 'warning' },
+      },
+      service.id,
+      'noise-controls:ungroup'
+    );
+    const preCreatedIncident = incidentOf(preCreated);
+    await db.prePagingDecision.update({
+      where: { id: decision2.id },
+      data: {
+        evidence: {
+          ...(decision2.evidence as Record<string, unknown>),
+          reversal: {
+            state: 'pending',
+            leaseId: 'crashed-worker-2',
+            actorId: admin.id,
+            claimedAt: new Date(Date.now() - 60_000).toISOString(),
+            expiresAt: new Date(Date.now() - 30_000).toISOString(),
+          },
+        } as Prisma.InputJsonObject,
+      },
+    });
+
+    const linkedRecovery = await reversePrePagingDecision(decision2.id, {
+      actorId: admin.id,
+      source: 'UI',
+    });
+    expect(linkedRecovery).toEqual({ outcome: 'reversed', incidentId: preCreatedIncident.id });
+    expect(await db.incident.count({ where: { id: preCreatedIncident.id } })).toBe(1);
+    expect(await pagingJobs(preCreatedIncident.id)).toHaveLength(1);
+  });
+
+  it('prevents concurrent reversals from creating duplicate incidents or pages', async () => {
+    const admin = await createTestUser({ role: 'ADMIN' });
+    const service = await createTestService('Reverse concurrent safety');
+    await db.noiseControlPolicy.create({
+      data: {
+        scopeKey: `service:${service.id}`,
+        serviceId: service.id,
+        mode: 'ON',
+        definition: {
+          schemaVersion: 1,
+          orchestration: {
+            rules: [
+              {
+                id: 'drop-probe',
+                name: 'Drop probe',
+                conditions: matchAll,
+                actions: [{ type: 'DROP' }],
+              },
+            ],
+          },
+        } as Prisma.InputJsonObject,
+      },
+    });
+    await primePrePagingSnapshot();
+    await send(service.id, { severity: 'warning' }, 'concurrent-drop-1');
+    const decision = await db.prePagingDecision.findFirstOrThrow({
+      where: { serviceId: service.id, action: 'DROP' },
+    });
+
+    const outcomes = await Promise.all([
+      reversePrePagingDecision(decision.id, { actorId: admin.id, source: 'UI' }),
+      reversePrePagingDecision(decision.id, { actorId: admin.id, source: 'UI' }),
+    ]);
+
+    expect(outcomes.some(o => o.outcome === 'reversed')).toBe(true);
+    expect(outcomes.filter(o => o.outcome === 'reversed')).toHaveLength(1);
+    expect(outcomes.filter(o => o.outcome === 'already_reversed')).toHaveLength(1);
+    expect(await db.incident.count({ where: { serviceId: service.id } })).toBe(1);
+  });
+
+  it('fences reversal completion and audit logging to the current lease owner after lease takeover', async () => {
+    const adminA = await createTestUser({ role: 'ADMIN' });
+    const adminB = await createTestUser({ role: 'ADMIN' });
+    const service = await createTestService('Reverse lease fencing');
+    await db.noiseControlPolicy.create({
+      data: {
+        scopeKey: `service:${service.id}`,
+        serviceId: service.id,
+        mode: 'ON',
+        definition: {
+          schemaVersion: 1,
+          orchestration: {
+            rules: [
+              {
+                id: 'drop-probe',
+                name: 'Drop probe',
+                conditions: matchAll,
+                actions: [{ type: 'DROP' }],
+              },
+            ],
+          },
+        } as Prisma.InputJsonObject,
+      },
+    });
+    await primePrePagingSnapshot();
+    await send(service.id, { severity: 'warning' }, 'lease-fence-1');
+    await send(service.id, { severity: 'warning' }, 'lease-fence-2');
+    const decisions = await db.prePagingDecision.findMany({
+      where: { serviceId: service.id, action: 'DROP' },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(decisions).toHaveLength(2);
+    const [decision1, decision2] = decisions;
+
+    const deferred = () => {
+      let resolve!: () => void;
+      const promise = new Promise<void>(r => {
+        resolve = r;
+      });
+      return { promise, resolve };
+    };
+
+    // Case 1: Worker A's lease expires -> Worker B takes over -> A resumes BEFORE B finishes.
+    // A must fail the lease fence (neither finalizing nor writing an audit record), while B completes.
+    const t0 = new Date('2026-12-01T12:00:00.000Z');
+    const tExpired = new Date(t0.getTime() + 20_000);
+    const aEntered = deferred();
+    const aResume = deferred();
+    const bEntered = deferred();
+    const bResume = deferred();
+    let calls = 0;
+    processEventHook.fn = async (real, ...args) => {
+      calls += 1;
+      if (calls === 1) {
+        aEntered.resolve();
+        await aResume.promise;
+        return real(...args);
+      }
+      if (calls === 2) {
+        bEntered.resolve();
+        await bResume.promise;
+        return real(...args);
+      }
+      return real(...args);
+    };
+
+    const workerA1 = reversePrePagingDecision(
+      decision1.id,
+      { actorId: adminA.id, source: 'UI' },
+      { now: t0 }
+    );
+    await aEntered.promise;
+
+    const workerB1 = reversePrePagingDecision(
+      decision1.id,
+      { actorId: adminB.id, source: 'UI' },
+      { now: tExpired }
+    );
+    await bEntered.promise;
+
+    // Resume stale Worker A first while B actively holds the new pending lease.
+    aResume.resolve();
+    await expect(workerA1).rejects.toMatchObject({ code: 'PRECONDITION_FAILED' });
+
+    const beforeBFinishes = await db.prePagingDecision.findUniqueOrThrow({
+      where: { id: decision1.id },
+    });
+    expect(beforeBFinishes.reversedAt).toBeNull();
+    expect(beforeBFinishes.reversedById).toBeNull();
+    expect(
+      await db.auditLog.count({
+        where: {
+          action: 'intelligence.noise.decision.reversed',
+          entityId: `prepaging-decision:${decision1.id}`,
+        },
+      })
+    ).toBe(0);
+
+    // Resume current owner Worker B: B finalizes and records the sole audit entry.
+    bResume.resolve();
+    const resB1 = await workerB1;
+    expect(resB1.outcome).toBe('reversed');
+
+    const final1 = await db.prePagingDecision.findUniqueOrThrow({ where: { id: decision1.id } });
+    expect(final1.reversedAt).not.toBeNull();
+    expect(final1.reversedById).toBe(adminB.id);
+    const audits1 = await db.auditLog.findMany({
+      where: {
+        action: 'intelligence.noise.decision.reversed',
+        entityId: `prepaging-decision:${decision1.id}`,
+      },
+    });
+    expect(audits1).toHaveLength(1);
+    expect(audits1[0].actorId).toBe(adminB.id);
+
+    // Case 2: Worker A's lease expires -> Worker B completes first -> stale A resumes later.
+    const a2Entered = deferred();
+    const a2Resume = deferred();
+    let calls2 = 0;
+    processEventHook.fn = async (real, ...args) => {
+      calls2 += 1;
+      if (calls2 === 1) {
+        a2Entered.resolve();
+        await a2Resume.promise;
+        return real(...args);
+      }
+      return real(...args);
+    };
+
+    const workerA2 = reversePrePagingDecision(
+      decision2.id,
+      { actorId: adminA.id, source: 'UI' },
+      { now: t0 }
+    );
+    await a2Entered.promise;
+
+    const resB2 = await reversePrePagingDecision(
+      decision2.id,
+      { actorId: adminB.id, source: 'UI' },
+      { now: tExpired }
+    );
+    expect(resB2.outcome).toBe('reversed');
+
+    a2Resume.resolve();
+    expect(await workerA2).toEqual({ outcome: 'already_reversed' });
+
+    const final2 = await db.prePagingDecision.findUniqueOrThrow({ where: { id: decision2.id } });
+    expect(final2.reversedById).toBe(adminB.id);
+    const audits2 = await db.auditLog.findMany({
+      where: {
+        action: 'intelligence.noise.decision.reversed',
+        entityId: `prepaging-decision:${decision2.id}`,
+      },
+    });
+    expect(audits2).toHaveLength(1);
+    expect(audits2[0].actorId).toBe(adminB.id);
   });
 });

@@ -1,5 +1,5 @@
 import 'server-only';
-import type { IncidentUrgency, Prisma } from '@prisma/client';
+import type { IncidentUrgency } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 import { addOperationalMetric, setOperationalGauge } from '@/lib/metrics/operational/registry';
@@ -8,7 +8,10 @@ import { purgePrePagingDecisions } from './decisions';
 import { hashHeartbeatToken } from './manage';
 import { backfillNoiseControlPolicyVersions } from './policy-versions';
 
-type Client = Prisma.TransactionClient | typeof prisma;
+type SweepClient = {
+  $queryRaw: typeof prisma.$queryRaw;
+  heartbeatMonitor: Pick<typeof prisma.heartbeatMonitor, 'updateMany' | 'count'>;
+};
 
 /** Heartbeat incidents are ingested under this integration id, so trigger and resolve share one dedup scope. */
 export const HEARTBEAT_INTEGRATION_ID = 'noise-controls:heartbeat';
@@ -127,6 +130,7 @@ type SweepMonitorRow = {
   urgency: IncidentUrgency;
   state: 'PENDING' | 'HEALTHY' | 'LATE';
   lastPingAt: Date | null;
+  lastIncidentId: string | null;
   createdAt: Date;
 };
 
@@ -139,26 +143,26 @@ type SweepMonitorRow = {
  */
 export async function sweepHeartbeatMonitors(
   now: Date = new Date(),
-  client: Client = prisma
+  client: SweepClient = prisma
 ): Promise<HeartbeatSweepResult> {
   const [monitors, unresolvedRecoveries] = await Promise.all([
     client.$queryRaw<SweepMonitorRow[]>`
       SELECT "id", "name", "serviceId", "intervalSeconds", "graceSeconds", "urgency",
-             "state"::text AS "state", "lastPingAt", "createdAt"
+             "state"::text AS "state", "lastPingAt", "lastIncidentId", "createdAt"
       FROM "HeartbeatMonitor"
       WHERE "enabled" = true AND "state" IN ('PENDING', 'HEALTHY', 'LATE')
       ORDER BY (COALESCE("lastPingAt", "createdAt") + make_interval(secs => "intervalSeconds")) ASC, "id" ASC
       LIMIT ${SWEEP_LIMIT}
     `,
-    client.$queryRaw<Array<{ id: string; name: string; serviceId: string }>>`
-      SELECT m."id", m."name", m."serviceId"
+    client.$queryRaw<Array<{ id: string; name: string; serviceId: string; lastIncidentId: string }>>`
+      SELECT m."id", m."name", m."serviceId", m."lastIncidentId"
       FROM "HeartbeatMonitor" m
       JOIN "Incident" i ON i."id" = m."lastIncidentId"
       WHERE m."enabled" = true
         AND m."state" = 'HEALTHY'
         AND m."lastIncidentId" IS NOT NULL
         AND i."status" <> 'RESOLVED'
-      ORDER BY m."lastPingAt" ASC, m."id" ASC
+      ORDER BY m."updatedAt" ASC, m."id" ASC
       LIMIT ${SWEEP_LIMIT}
     `,
   ]);
@@ -170,18 +174,38 @@ export async function sweepHeartbeatMonitors(
     resolved: 0,
   };
   for (const recovered of unresolvedRecoveries) {
-    if (await resolveMonitorIncident(recovered)) result.resolved += 1;
+    if (await resolveMonitorIncident(recovered)) {
+      result.resolved += 1;
+    } else {
+      // Push failing recoveries to the back of `ORDER BY updatedAt ASC` so persistent resolve
+      // failures cannot starve healthy recoveries further back in the backlog.
+      await client.heartbeatMonitor
+        .updateMany({
+          where: { id: recovered.id, state: 'HEALTHY', lastIncidentId: recovered.lastIncidentId },
+          data: { updatedAt: now },
+        })
+        .catch(() => undefined);
+    }
   }
   for (const monitor of monitors) {
     const anchor = monitor.lastPingAt ?? monitor.createdAt;
     const dueAt = anchor.getTime() + monitor.intervalSeconds * 1000;
     const missingAt = dueAt + monitor.graceSeconds * 1000;
     if (now.getTime() >= missingAt) {
-      result.missing += 1;
-      await client.heartbeatMonitor.updateMany({
-        where: { id: monitor.id, state: { not: 'MISSING' } },
+      // Fence both `state` and `lastPingAt` so a concurrent ping (`recordHeartbeat`) or parallel sweep
+      // cannot lose to a stale miss transition.
+      const markedMissing = await client.heartbeatMonitor.updateMany({
+        where: {
+          id: monitor.id,
+          enabled: true,
+          state: monitor.state,
+          lastPingAt: monitor.lastPingAt,
+        },
         data: { state: 'MISSING', missingSince: now },
       });
+      if (markedMissing.count !== 1) {
+        continue;
+      }
       try {
         const { processEvent } = await import('@/lib/events');
         const outcome = await processEvent(
@@ -204,11 +228,29 @@ export async function sweepHeartbeatMonitors(
           HEARTBEAT_INTEGRATION_ID
         );
         if ('incident' in outcome && outcome.incident) {
-          await client.heartbeatMonitor.updateMany({
-            where: { id: monitor.id },
+          const linked = await client.heartbeatMonitor.updateMany({
+            where: { id: monitor.id, state: 'MISSING', missingSince: now },
             data: { lastIncidentId: outcome.incident.id },
           });
-          result.raised += 1;
+          if (linked.count === 1) {
+            result.raised += 1;
+          } else {
+            // A recovery ping arrived mid-incident-creation: replace the previously read incident ID
+            // (null or a prior resolved incident) while still fencing against a newer miss cycle.
+            const recoveredLink = await client.heartbeatMonitor
+              .updateMany({
+                where: {
+                  id: monitor.id,
+                  state: 'HEALTHY',
+                  lastIncidentId: monitor.lastIncidentId,
+                },
+                data: { lastIncidentId: outcome.incident.id },
+              })
+              .catch(() => ({ count: 0 }));
+            if (recoveredLink.count === 1) {
+              await resolveMonitorIncident(monitor);
+            }
+          }
         }
       } catch (error) {
         logger.warn(
@@ -218,19 +260,27 @@ export async function sweepHeartbeatMonitors(
             error: error instanceof Error ? error.message : String(error),
           }
         );
-        // Let the next sweep try again rather than leaving a silent miss.
+        // Fence error recovery against our own missing claim so a stale failure never overwrites HEALTHY.
         await client.heartbeatMonitor.updateMany({
-          where: { id: monitor.id },
-          data: { state: 'LATE' },
+          where: { id: monitor.id, state: 'MISSING', missingSince: now },
+          data: { state: 'LATE', missingSince: null },
         });
       }
     } else if (now.getTime() >= dueAt) {
-      result.late += 1;
-      if (monitor.state !== 'LATE')
-        await client.heartbeatMonitor.updateMany({
-          where: { id: monitor.id, state: { not: 'MISSING' } },
+      if (monitor.state !== 'LATE') {
+        const markedLate = await client.heartbeatMonitor.updateMany({
+          where: {
+            id: monitor.id,
+            enabled: true,
+            state: monitor.state,
+            lastPingAt: monitor.lastPingAt,
+          },
           data: { state: 'LATE' },
         });
+        if (markedLate.count === 1) result.late += 1;
+      } else {
+        result.late += 1;
+      }
     }
   }
   const totalMissing = await client.heartbeatMonitor.count({
