@@ -159,10 +159,23 @@ describe('Squire analytics tools', () => {
       windowDays: 7,
     })) as Record<string, unknown>;
     expect(result).toMatchObject({
+      unit: 'minutes',
       previous: 20,
       current: 35,
       contributors: 'Checkout +12m',
       shareExplained: '80%',
+      link: '/reports?range=7d',
+    });
+    loadMetricChanges.mockResolvedValueOnce({
+      incidents: { previous: 12, current: 20, share: 0.75, line: 'API +6' },
+    });
+    expect(
+      await tool('explain_metric_change').execute({ metric: 'incidents', windowDays: 7 })
+    ).toMatchObject({
+      unit: 'incidents',
+      previous: 12,
+      current: 20,
+      link: '/reports?range=7d',
     });
     loadMetricChanges.mockResolvedValue({});
     expect(

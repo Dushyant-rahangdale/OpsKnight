@@ -9,7 +9,7 @@ import { neutralizeInstructions, redactPersonalData, redactSecrets } from '../ai
 import { opsHelpersOn, phraseOnDemand, type OnDemandDetail } from './on-demand';
 
 /** Bump when the instruction or the facts change, so cached explanations are not reused. */
-export const RUNBOOK_FAILURE_PROMPT = { id: 'runbooks.failure-explain', version: 1 } as const;
+export const RUNBOOK_FAILURE_PROMPT = { id: 'runbooks.failure-explain', version: 2 } as const;
 /** The failed step's output sent to the model, after redaction. */
 export const RUNBOOK_FAILURE_OUTPUT_BYTES = 4_096;
 
@@ -45,12 +45,16 @@ export async function explainRunbookFailure(
       failureCode: true,
       failureMessage: true,
       steps: {
-        where: { status: { in: ['FAILED', 'UNKNOWN'] } },
+        where: { status: { in: ['FAILED', 'UNKNOWN', 'WAITING_APPROVAL', 'CANCELLED'] } },
         orderBy: { sequence: 'desc' },
-        take: 1,
+        take: 5,
         select: {
           name: true,
+          stepKey: true,
           type: true,
+          status: true,
+          requiresApproval: true,
+          approvedAt: true,
           errorCode: true,
           errorMessage: true,
           outputPreview: true,
@@ -59,12 +63,30 @@ export async function explainRunbookFailure(
     },
   });
   if (!execution) return null;
-  const step = execution.steps[0];
+  const step =
+    execution.steps.find(s => s.status === 'FAILED' || s.status === 'UNKNOWN') ??
+    execution.steps.find(s => s.status === 'WAITING_APPROVAL') ??
+    execution.steps.find(s => s.status === 'CANCELLED' && s.requiresApproval) ??
+    execution.steps[0];
   const code = step?.errorCode ?? execution.failureCode;
   const guidance = runbookTroubleshooting(execution.status, code);
   const error = step?.errorMessage ?? execution.failureMessage;
+  const approvalGate = Boolean(step && (step.requiresApproval || step.type === 'APPROVAL'));
+  const approvalState = approvalGate ? (step?.approvedAt ? 'approved' : 'not approved') : null;
+  const stepKindLabel = step
+    ? step.requiresApproval && step.type !== 'APPROVAL'
+      ? `${step.type}, approval gate`
+      : step.type
+    : null;
+  const stepHeadline = !step
+    ? 'The execution failed.'
+    : step.status === 'WAITING_APPROVAL' || step.status === 'CANCELLED'
+      ? `Step “${step.name}” (${stepKindLabel}) ${
+          step.status === 'WAITING_APPROVAL' ? 'was waiting for approval' : 'was cancelled'
+        }${approvalState ? ` (${approvalState})` : ''}${code ? ` with ${code}` : ''}.`
+      : `Step “${step.name}” failed${code ? ` with ${code}` : ''}.`;
   const detail = [
-    step ? `Step “${step.name}” failed${code ? ` with ${code}` : ''}.` : 'The execution failed.',
+    stepHeadline,
     error ? `Error: ${redactRunbookOutput(error).slice(0, 300)}` : '',
     guidance ? `${guidance.title}: ${guidance.action}` : '',
   ]
@@ -72,7 +94,9 @@ export async function explainRunbookFailure(
     .join(' ');
 
   const facts = [
-    `Step: ${step ? `${step.name} (${step.type})` : 'unknown'}`,
+    `Step: ${step ? `${step.name} (${stepKindLabel}, status ${step.status})` : 'unknown'}`,
+    ...(step ? [`Step key: ${step.stepKey}`] : []),
+    ...(approvalGate ? [`Approval: required (${approvalState})`] : []),
     `Status: ${execution.status}${code ? `, code ${code}` : ''}`,
     error ? `Error: ${failureOutputForModel(error).slice(0, 500)}` : '',
     step?.outputPreview ? `Output:\n${failureOutputForModel(step.outputPreview)}` : '',

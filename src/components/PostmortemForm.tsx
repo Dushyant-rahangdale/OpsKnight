@@ -131,6 +131,12 @@ function extractNarrative(rawRootCause?: string | null): string {
   );
 }
 
+let draftLocalSequence = 0;
+function nextDraftId(prefix: string): string {
+  draftLocalSequence += 1;
+  return `${prefix}-${Date.now()}-${draftLocalSequence}`;
+}
+
 export default function PostmortemForm({
   incidentId,
   initialData,
@@ -299,6 +305,7 @@ export default function PostmortemForm({
       const draft = await generatePostmortemDraft(targetId, userTimeZone);
 
       // Update Form Fields
+      ensureSuggestedTitle(targetId);
       if (draft.summary) form.setValue('summary', draft.summary, { shouldDirty: true });
       if (draft.rootCause) form.setValue('rootCause', draft.rootCause, { shouldDirty: true });
       if (draft.resolution) form.setValue('resolution', draft.resolution, { shouldDirty: true });
@@ -312,7 +319,7 @@ export default function PostmortemForm({
       const inc = resolvedIncidents.find(i => i.id === targetId);
       const startingWhys: FiveWhysStep[] = [
         {
-          id: `why-1-${Date.now()}`,
+          id: nextDraftId('why-1'),
           question: `Why did ${inc?.service.name || 'the service'} experience unexpected degradation?`,
           answer: '',
         },
@@ -334,11 +341,29 @@ export default function PostmortemForm({
   };
 
   const [isAiDrafting, setIsAiDrafting] = useState(false);
+  const [assistLoadingFor, setAssistLoadingFor] = useState<string | null>(null);
+
+  const defaultPostmortemTitle = (targetId: string) => {
+    const inc = resolvedIncidents.find(item => item.id === targetId);
+    const titleText = inc?.title?.trim();
+    return titleText ? `Postmortem: ${titleText}`.slice(0, 200) : '';
+  };
+
+  const ensureSuggestedTitle = (targetId: string) => {
+    if (form.getValues('title')?.trim()) return false;
+    const suggested = defaultPostmortemTitle(targetId);
+    if (!suggested) return false;
+    form.setValue('title', suggested, { shouldDirty: true, shouldValidate: true });
+    return true;
+  };
 
   const handleAiDraft = async () => {
     const targetId = incidentId || selectedIncidentId;
     if (!targetId) {
       toast.error('Please select an incident first');
+      return;
+    }
+    if (!incidentId && assistLoadingFor === targetId) {
       return;
     }
     setIsAiDrafting(true);
@@ -358,8 +383,17 @@ export default function PostmortemForm({
         },
         actionItems,
         result.draft,
-        index => `ai-action-${Date.now()}-${index}`
+        index => `${nextDraftId('ai-action')}-${index}`
       );
+      const hasMergedContent =
+        Object.values(merged.fields).some(Boolean) || merged.addedItems.length > 0;
+      if (!hasMergedContent && merged.kept.length === 0) {
+        toast.error(
+          'AI could not generate draft content for this incident. Please try again or fill in the fields manually.'
+        );
+        return;
+      }
+      ensureSuggestedTitle(targetId);
       for (const [key, value] of Object.entries(merged.fields)) {
         if (value)
           form.setValue(key as 'summary' | 'rootCause' | 'resolution' | 'lessons', value, {
@@ -382,6 +416,9 @@ export default function PostmortemForm({
 
   // Postmortem intelligence: null while the switch is off, and then nothing below renders.
   const assistIncidentId = incidentId || selectedIncidentId;
+  const isAssistLoading = Boolean(
+    !incidentId && assistIncidentId && assistLoadingFor === assistIncidentId
+  );
   const [assist, setAssist] = useState<{ for: string; view: PostmortemAssistView } | null>(null);
   useEffect(() => {
     if (!assistIncidentId) return;
@@ -390,7 +427,12 @@ export default function PostmortemForm({
       .then(view => {
         if (live) setAssist(view ? { for: assistIncidentId, view } : null);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (live) {
+          setAssistLoadingFor(current => (current === assistIncidentId ? null : current));
+        }
+      });
     return () => {
       live = false;
     };
@@ -439,7 +481,13 @@ export default function PostmortemForm({
             <CardContent>
               <div className="space-y-1.5">
                 <Label>Resolved Incident</Label>
-                <Select value={selectedIncidentId} onValueChange={setSelectedIncidentId}>
+                <Select
+                  value={selectedIncidentId}
+                  onValueChange={nextId => {
+                    setSelectedIncidentId(nextId);
+                    setAssistLoadingFor(nextId || null);
+                  }}
+                >
                   <SelectTrigger>
                     <SelectValue placeholder="Select a resolved incident..." />
                   </SelectTrigger>
@@ -499,15 +547,15 @@ export default function PostmortemForm({
               variant="outline"
               size="sm"
               onClick={requestAutoDraft}
-              disabled={isDrafting || (!incidentId && !selectedIncidentId)}
+              disabled={isAssistLoading || isDrafting || isAiDrafting || (!incidentId && !selectedIncidentId)}
               className="bg-card hover:bg-purple-50 hover:text-purple-700 transition-colors border-purple-200 dark:hover:bg-purple-500/10 dark:hover:text-purple-300 dark:border-purple-500/30"
             >
-              {isDrafting ? (
+              {isDrafting || isAssistLoading ? (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
               ) : (
                 <Wand2 className="w-4 h-4 mr-2 text-purple-600 dark:text-purple-400" />
               )}
-              Auto-Draft
+              {isAssistLoading ? 'Loading incident…' : 'Auto-Draft'}
             </Button>
             <ConfirmDialog
               isOpen={confirmAutoDraft}
@@ -528,15 +576,15 @@ export default function PostmortemForm({
                 variant="outline"
                 size="sm"
                 onClick={handleAiDraft}
-                disabled={isAiDrafting || isDrafting || (!incidentId && !selectedIncidentId)}
-                className="ml-2 bg-white hover:bg-purple-50 hover:text-purple-700 transition-colors border-purple-200"
+                disabled={isAssistLoading || isAiDrafting || isDrafting || (!incidentId && !selectedIncidentId)}
+                className="ml-2 bg-card hover:bg-purple-50 hover:text-purple-700 transition-colors border-purple-200 dark:hover:bg-purple-500/10 dark:hover:text-purple-300 dark:border-purple-500/30"
               >
-                {isAiDrafting ? (
+                {isAiDrafting || isAssistLoading ? (
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                 ) : (
-                  <Sparkles className="w-4 h-4 mr-2 text-purple-600" />
+                  <Sparkles className="w-4 h-4 mr-2 text-purple-600 dark:text-purple-400" />
                 )}
-                Draft with AI
+                {isAssistLoading ? 'Loading incident…' : 'Draft with AI'}
               </Button>
             )}
           </CardHeader>
