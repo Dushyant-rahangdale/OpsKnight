@@ -68,6 +68,18 @@ function outcome(overrides: Partial<SimulationOutcome> = {}): SimulationOutcome 
     byAction: { SUPPRESS: 4 },
     bySource: {},
     matchedRules: {},
+    coverage: {
+      totalAlertsInWindow: 40,
+      alertsReplayed: 40,
+      droppedAlertsIncluded: 0,
+      excluded: {
+        truncatedByLimit: 0,
+        missingContext: 0,
+        nonTriggerOrDuplicateAlert: 0,
+        otherServicesScope: 0,
+      },
+      gaps: [],
+    },
     examples: [
       {
         incidentId: 'inc-1',
