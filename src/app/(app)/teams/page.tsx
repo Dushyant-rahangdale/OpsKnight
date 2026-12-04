@@ -145,7 +145,7 @@ export default async function TeamsPage({
   const canCreateTeam = permissions.isAdminOrResponder;
 
   return (
-    <main className="mx-auto w-full max-w-[1600px] space-y-6 p-4 md:p-6">
+    <main className="w-full space-y-5">
       <DetailHeroBanner
         tag="Organization & Ownership"
         title="Teams"

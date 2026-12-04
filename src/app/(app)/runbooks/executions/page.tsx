@@ -188,7 +188,7 @@ export default async function RunbookExecutionsPage({
   });
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-4 px-3 sm:px-4 md:px-6 py-4 md:py-5">
+    <div className="w-full space-y-4">
       <DetailHeroBanner
         tag="Automation Execution Engine"
         title="Executions"

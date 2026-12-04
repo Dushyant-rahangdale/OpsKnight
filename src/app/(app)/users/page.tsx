@@ -195,7 +195,7 @@ export default async function UsersPage({ searchParams }: UsersPageProps) {
   if (sortOrder !== 'desc') baseParams.set('sortOrder', sortOrder);
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
+    <div className="w-full space-y-5">
       {/* Centralized Hero Header with 4-Stat Capsule */}
       <DetailHeroBanner
         tag="Team & Member Access"
@@ -204,6 +204,16 @@ export default async function UsersPage({ searchParams }: UsersPageProps) {
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15 text-primary-foreground ring-1 ring-inset ring-primary-foreground/20">
             <Users className="h-6 w-6" aria-hidden="true" />
           </div>
+        }
+        actions={
+          <RestrictedAction allowed={isAdmin} anyOf="admin.manage">
+            <InviteUserModal
+              action={addUser}
+              disabled={!isAdmin}
+              variant="hero"
+              label="Invite User"
+            />
+          </RestrictedAction>
         }
         subtitle={
           <p className="text-xs text-primary-foreground/85 leading-relaxed">
@@ -251,16 +261,6 @@ export default async function UsersPage({ searchParams }: UsersPageProps) {
               totalCount,
               'users'
             )}
-            actions={
-              <RestrictedAction allowed={isAdmin} anyOf="admin.manage">
-                <InviteUserModal
-                  action={addUser}
-                  disabled={!isAdmin}
-                  variant="topbar"
-                  label="Invite User"
-                />
-              </RestrictedAction>
-            }
             users={users}
             currentUserId={currentUserId}
             isAdmin={isAdmin}

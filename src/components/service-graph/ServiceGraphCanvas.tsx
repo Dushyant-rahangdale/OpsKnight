@@ -110,20 +110,37 @@ const TIER_LABEL = {
 
 function useLayout(request: LayoutRequest): LayoutResult | null {
   const [state, setState] = useState<{ request: LayoutRequest; result: LayoutResult } | null>(null);
+  const immediateLayout = useMemo(
+    () => (request.edges.length === 0 ? gridLayout(request) : null),
+    [request]
+  );
+
   useEffect(() => {
+    if (immediateLayout) {
+      return;
+    }
+
     let worker: Worker | null = null;
     let done = false;
     const finish = (result: LayoutResult) => {
       if (done) return;
       done = true;
+      window.clearTimeout(fallbackTimer);
       setState({ request, result });
       worker?.terminate();
     };
+    const fallbackTimer = window.setTimeout(() => {
+      finish(gridLayout(request));
+    }, 1500);
+
     try {
       worker = new Worker(new URL('./layout.worker.ts', import.meta.url));
     } catch {
       finish(gridLayout(request));
-      return;
+      return () => {
+        done = true;
+        window.clearTimeout(fallbackTimer);
+      };
     }
     worker.onmessage = (event: MessageEvent<{ result?: LayoutResult; error?: string }>) =>
       finish(event.data.result ?? gridLayout(request));
@@ -131,9 +148,14 @@ function useLayout(request: LayoutRequest): LayoutResult | null {
     worker.postMessage({ id: 1, request });
     return () => {
       done = true;
+      window.clearTimeout(fallbackTimer);
       worker?.terminate();
     };
-  }, [request]);
+  }, [immediateLayout, request]);
+
+  if (immediateLayout) {
+    return immediateLayout;
+  }
   return state?.request === request ? state.result : null;
 }
 

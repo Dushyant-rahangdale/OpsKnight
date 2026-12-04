@@ -146,7 +146,7 @@ export default async function PoliciesPage({
   }));
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
+    <div className="w-full space-y-5">
       {/* Centralized Hero Header */}
       <DetailHeroBanner
         tag="Incident Response Routing"

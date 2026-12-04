@@ -498,7 +498,7 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
   const totalServices = operationalCount + degradedCount + criticalCount;
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
+    <div className="w-full space-y-5">
       {/* Centralized Hero Banner */}
       <DetailHeroBanner
         tag="Infrastructure Directory"

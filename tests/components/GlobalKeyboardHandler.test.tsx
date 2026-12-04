@@ -36,11 +36,13 @@ describe('GlobalKeyboardHandler', () => {
     expect(onShortcutsToggle).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves Shift+Cmd+C to the browser', () => {
+  it('leaves Cmd+C, Ctrl+C and Shift+Cmd+C to the browser', () => {
     const listener = vi.fn();
     window.addEventListener('openQuickCreate', listener);
     render(<GlobalKeyboardHandler onShortcutsToggle={vi.fn()} />);
 
+    fireEvent.keyDown(document.body, { key: 'c', metaKey: true });
+    fireEvent.keyDown(document.body, { key: 'c', ctrlKey: true });
     fireEvent.keyDown(document.body, { key: 'C', metaKey: true, shiftKey: true });
     expect(listener).not.toHaveBeenCalled();
 

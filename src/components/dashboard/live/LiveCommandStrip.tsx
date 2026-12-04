@@ -48,14 +48,15 @@ function Metric({
   variant?: 'primary' | 'secondary';
   groupDivider?: boolean;
 }) {
-  // Same anatomy as the PageHeader stat tile; colour only on numbers that demand action.
+  // Always sits on .ok-inverse-surface dark; use high-contrast dark-surface ink
+  // rather than toneClasses(), whose dark: variant tracks [data-theme="dark"] not .dark.
   const valueClass =
     value === null || value === 0
       ? 'text-muted-foreground'
       : emphasis === 'critical'
-        ? toneClasses('critical').text
+        ? 'text-rose-300'
         : emphasis === 'warning'
-          ? toneClasses('elevated').text
+          ? 'text-amber-300'
           : variant === 'secondary'
             ? 'text-muted-foreground'
             : 'text-foreground';
@@ -79,10 +80,7 @@ function Metric({
           {label}
         </span>
         {emphasis === 'critical' && value !== null && value > 0 && (
-          <span
-            className="h-1.5 w-1.5 shrink-0 rounded-full bg-status-critical motion-safe:animate-pulse"
-            aria-hidden
-          />
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-status-critical" aria-hidden />
         )}
         {emphasis === 'warning' && value !== null && value > 0 && (
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-status-elevated" aria-hidden />
@@ -311,9 +309,9 @@ export default function LiveCommandStrip({
                       className={cn(
                         'rounded-sm p-0 font-medium decoration-1 underline-offset-4 outline-hidden hover:underline focus-visible:underline',
                         fragment.tone === 'rose'
-                          ? cn(toneClasses('critical').text, 'font-semibold')
+                          ? 'text-rose-300 font-semibold'
                           : fragment.tone === 'amber'
-                            ? cn(toneClasses('elevated').text, 'font-semibold')
+                            ? 'text-amber-300 font-semibold'
                             : 'text-foreground font-medium'
                       )}
                     >

@@ -80,7 +80,7 @@ export default async function ChangesPage({
   const linked = rows.filter(row => row.linkedIncidentCount > 0).length;
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4 sm:space-y-6">
+    <div className="w-full space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="AIOps"
         title="Changes"

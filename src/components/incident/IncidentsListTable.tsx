@@ -938,7 +938,7 @@ export default function IncidentsListTable({
                         `Reassign to ${users.find(u => u.id === e.target.value)?.name ?? 'the selected user'}`
                       )
                     }
-                    className="h-9 rounded-md bg-white text-slate-900 px-2 text-sm shadow-xs"
+                    className="h-9 rounded-md border border-input bg-card text-foreground px-2 text-sm shadow-xs"
                     aria-label="Select assignee for bulk reassignment"
                     defaultValue=""
                   >
@@ -968,7 +968,7 @@ export default function IncidentsListTable({
                         `Set priority to ${e.target.value || 'Auto (Default)'}`
                       )
                     }
-                    className="h-9 rounded-md bg-white text-slate-900 px-2 text-sm shadow-xs"
+                    className="h-9 rounded-md border border-input bg-card text-foreground px-2 text-sm shadow-xs"
                     aria-label="Select priority for bulk update"
                     defaultValue=""
                   >
@@ -1074,7 +1074,7 @@ export default function IncidentsListTable({
                       if (mins) requestBulkChange('snooze', mins, `Snooze for ${mins} minutes`);
                     }}
                     disabled={isPending}
-                    className="h-9 rounded-md bg-white text-slate-900 px-2 text-sm shadow-xs"
+                    className="h-9 rounded-md border border-input bg-card text-foreground px-2 text-sm shadow-xs"
                     aria-label="Select snooze duration"
                     defaultValue=""
                   >
@@ -1106,7 +1106,7 @@ export default function IncidentsListTable({
                         `Set urgency to ${e.target.value}`
                       )
                     }
-                    className="h-9 rounded-md bg-white text-slate-900 px-2 text-sm shadow-xs"
+                    className="h-9 rounded-md border border-input bg-card text-foreground px-2 text-sm shadow-xs"
                     aria-label="Select urgency"
                     defaultValue=""
                   >
@@ -1131,7 +1131,7 @@ export default function IncidentsListTable({
                       e.target.value &&
                       requestBulkChange('status', e.target.value, `Set status to ${e.target.value}`)
                     }
-                    className="h-9 rounded-md bg-white text-slate-900 px-2 text-sm shadow-xs"
+                    className="h-9 rounded-md border border-input bg-card text-foreground px-2 text-sm shadow-xs"
                     aria-label="Select status"
                     defaultValue=""
                   >
@@ -1449,7 +1449,7 @@ export default function IncidentsListTable({
                     isSelected && 'ring-1 ring-primary/30 border-primary/50 bg-primary/5',
                     isFocused && 'ring-2 ring-primary/60 border-primary/70 shadow-xs bg-accent/25',
                     isNewlyIncoming &&
-                      'ring-2 ring-emerald-500/70 bg-emerald-500/8 shadow-xs shadow-emerald-500/20 animate-pulse',
+                      'ring-2 ring-emerald-500/70 bg-emerald-500/8 shadow-xs shadow-emerald-500/20',
                     navigatingId === incident.id && 'opacity-70 pointer-events-none'
                   )}
                   onClick={e => {

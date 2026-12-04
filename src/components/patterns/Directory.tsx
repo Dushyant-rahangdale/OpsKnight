@@ -227,7 +227,7 @@ function SegmentedToggle<V extends string>({
           title={optionLabel}
           onClick={() => onChange(option)}
           className={cn(
-            'inline-flex h-7 w-8 items-center justify-center rounded-[5px]',
+            'inline-flex min-h-11 min-w-11 sm:min-h-0 sm:h-7 sm:w-8 items-center justify-center rounded-[5px]',
             motion,
             'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
             value === option

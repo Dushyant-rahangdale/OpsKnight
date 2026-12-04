@@ -163,7 +163,7 @@ export default async function RunbooksPage({
   const executionCount = navigation.activeExecutions ?? 'Unknown';
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-4 px-3 sm:px-4 md:px-6 py-4 md:py-5">
+    <div className="w-full space-y-4">
       {/* Centralized Glassmorphic Hero Banner matching Services */}
       <DetailHeroBanner
         tag="Automation & Remediation Catalog"
@@ -298,18 +298,18 @@ export default async function RunbooksPage({
         />
 
         {/* Enterprise Execution Guarantee Callout */}
-        <div className="relative overflow-hidden rounded-xl border border-zinc-200/90 dark:border-zinc-800/80 bg-linear-to-r from-zinc-50/90 via-white to-zinc-50/70 dark:from-zinc-900/60 dark:via-zinc-900/40 dark:to-zinc-900/60 p-4 sm:p-5 shadow-2xs transition-colors">
+        <div className="relative overflow-hidden rounded-xl border border-border bg-card p-4 sm:p-5 transition-colors">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3.5 min-w-0">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/25">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/25">
                 <ShieldCheck className="h-5 w-5" aria-hidden="true" />
               </div>
               <div className="space-y-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-bold tracking-tight text-foreground">
+                  <h3 className="text-sm font-semibold tracking-tight text-foreground">
                     Enterprise Execution Guarantee
                   </h3>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-2xs font-semibold text-emerald-700 dark:text-emerald-300">
                     <Lock className="h-2.5 w-2.5" aria-hidden="true" />
                     Immutable &amp; Signed
                   </span>
@@ -322,11 +322,8 @@ export default async function RunbooksPage({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 self-start sm:self-center shrink-0 rounded-lg border border-border/80 bg-background/90 px-3 py-1.5 shadow-2xs">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:hidden" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-              </span>
+            <div className="flex items-center gap-2 self-start sm:self-center shrink-0 rounded-lg border border-border bg-muted/40 px-3 py-1.5">
+              <span className="inline-flex h-2 w-2 rounded-full bg-status-ok" aria-hidden="true" />
               <span className="text-xs font-semibold text-foreground tabular-nums">
                 {onlineAgents} Fleet Runners Online
               </span>

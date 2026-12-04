@@ -109,7 +109,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         acknowledgeScope={acknowledgeScope}
         canAssignSelf={canAssignSelf}
       >
-        <div className="w-full space-y-4 px-3 py-3 sm:px-4 md:px-6 lg:px-6">
+        <div className="w-full space-y-4">
           {onboardingSteps && <GetStartedChecklist steps={onboardingSteps} />}
           <LiveCommandStrip scopeMode={scopeMode} timeZone={timeZone} />
 

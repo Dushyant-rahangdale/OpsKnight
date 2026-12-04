@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { Boxes, Download } from 'lucide-react';
 import ImpactBars, { hours } from '@/components/analytics/ImpactBars';
+import ReportsNav from '@/components/reports/ReportsNav';
 import BusinessImpactFilters from '@/components/analytics/BusinessImpactFilters';
 import { KPI_CARD, KPI_GRID, KpiBody } from '@/components/analytics/KpiCard';
 import { SectionCard } from '@/components/analytics/SectionCard';
@@ -80,7 +82,6 @@ export default async function BusinessImpactPage({
         title="Business impact"
         description="How incidents affected each business service: uptime, response times and impacted hours."
         icon={Boxes}
-        breadcrumbs={[{ label: 'Analytics', href: '/reports' }, { label: 'Business impact' }]}
         primaryAction={
           canExport ? (
             <a
@@ -96,6 +97,9 @@ export default async function BusinessImpactPage({
           ) : undefined
         }
       />
+      <Suspense fallback={<div className="h-10 border-b border-border" aria-hidden />}>
+        <ReportsNav />
+      </Suspense>
       <BusinessImpactFilters params={params} teams={teams} />
       {report.truncated && (
         <InlineNotice tone="info">

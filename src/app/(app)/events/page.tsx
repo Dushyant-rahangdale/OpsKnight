@@ -5,7 +5,9 @@ import { getServerSession } from 'next-auth';
 import { getAuthOptions } from '@/lib/auth';
 import { getUserTimeZone } from '@/lib/timezone';
 import { Button } from '@/components/ui/shadcn/button';
+import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/patterns';
+import { pageHeaderActionClass } from '@/components/patterns/PageHeader';
 import { Activity, FlaskConical } from 'lucide-react';
 import { assertAdmin } from '@/lib/rbac';
 
@@ -88,14 +90,14 @@ export default async function EventLogsPage({ searchParams }: EventLogsPageProps
   });
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
+    <div className="w-full space-y-5">
       <PageHeader
         eyebrow="Audit & Telemetry"
         title="Event Logs"
         icon={Activity}
         description="Every incident lifecycle event across services: triggers, acknowledgements, escalations and resolutions."
         primaryAction={
-          <Button asChild size="sm" className="gap-2">
+          <Button asChild size="sm" className={cn('gap-2', pageHeaderActionClass)}>
             <Link href="/events/test">
               <FlaskConical className="h-4 w-4" aria-hidden="true" />
               Send a test event

@@ -8,6 +8,7 @@ import AnalyticsAsk from '@/components/analytics/AnalyticsAsk';
 import AnalyticsFilters from '@/components/analytics/AnalyticsFilters';
 import AnalyticsFreshness from '@/components/analytics/AnalyticsFreshness';
 import AnalyticsViews from '@/components/analytics/AnalyticsViews';
+import ReportsNav from '@/components/reports/ReportsNav';
 import { AvailabilitySection } from '@/components/analytics/AvailabilitySection';
 import { BreakdownSection } from '@/components/analytics/BreakdownSection';
 import { KpiGridSkeleton } from '@/components/analytics/KpiCard';
@@ -153,6 +154,10 @@ export default async function ReportsOverviewPage({
           ) : undefined
         }
       />
+
+      <Suspense fallback={<div className="h-10 border-b border-border" aria-hidden />}>
+        <ReportsNav />
+      </Suspense>
 
       {helpersOn && (
         <div className="space-y-3">

@@ -94,7 +94,7 @@ export default async function AlertsPage({
   const totalCount = total.ok ? total.data : null;
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-4 sm:space-y-6">
+    <div className="w-full space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="AIOps"
         title="Alerts"
