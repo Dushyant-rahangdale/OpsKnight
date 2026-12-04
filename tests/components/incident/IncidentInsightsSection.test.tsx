@@ -145,7 +145,7 @@ describe('Insights section (desktop)', () => {
     );
     expect(within(section()).getByText('Pip is investigating')).toBeInTheDocument();
     unmount();
-    await renderSection(
+    const failedView = await renderSection(
       quietInsights({
         ai: { summaryEnabled: true },
         proactive: proactive({
@@ -158,6 +158,38 @@ describe('Insights section (desktop)', () => {
     );
     expect(within(section()).getByText('Pip couldn’t finish')).toBeInTheDocument();
     expect(within(section()).getByRole('link', { name: /See evidence/ })).toBeInTheDocument();
+    expect(within(section()).getByRole('button', { name: 'Re-run investigation' })).toBeInTheDocument();
+    failedView.unmount();
+    loader.actor.mockResolvedValue(responder);
+    await renderSection(
+      quietInsights({
+        ai: { summaryEnabled: true },
+        proactive: proactive({
+          autoInvestigation: {
+            evidence: null,
+            decisions: [decision('EVIDENCE_ONLY:INVESTIGATION_UNAVAILABLE')],
+          },
+        }) as Insights['proactive'],
+      })
+    );
+    expect(within(section()).queryByRole('button', { name: 'Re-run investigation' })).toBeNull();
+  });
+
+  it('withholds Re-run investigation when no applicable investigation policy exists even for ADMIN', async () => {
+    await renderSection(
+      quietInsights({
+        canManage: true,
+        canRerunInvestigation: false,
+        ai: { summaryEnabled: true },
+        proactive: proactive({
+          autoInvestigation: {
+            evidence: null,
+            decisions: [decision('EVIDENCE_ONLY:INVESTIGATION_UNAVAILABLE')],
+          },
+        }) as Insights['proactive'],
+      })
+    );
+    expect(within(section()).queryByRole('button', { name: 'Re-run investigation' })).toBeNull();
   });
 
   it('AI off: only the chips, no assistant block, no summary button, no connection hint', async () => {

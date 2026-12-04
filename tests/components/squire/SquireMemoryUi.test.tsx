@@ -350,4 +350,54 @@ describe('Proactive Squire notes on the incident page', () => {
       '/postmortems/inc-1'
     );
   });
+
+  it('shows queued, delivered, suppressed, and failed brief delivery states across an empty reassessment', () => {
+    const decision = (
+      outcome: string,
+      delivery: Array<{ target: string; status: 'queued' | 'delivered' | 'suppressed' | 'failed'; reason?: string }>
+    ) => ({
+      createdAt: new Date('2026-11-08T10:15:00Z'),
+      completedAt: new Date('2026-11-08T10:15:05Z'),
+      mode: 'ON',
+      trigger: 'REASSESS',
+      depth: 'INVESTIGATE',
+      ranDepth: 'INVESTIGATE',
+      outcome,
+      ruleId: 'rule-1',
+      scopeKey: 'workspace',
+      costMicros: 1200,
+      linkedIncidentId: null,
+      feedback: null,
+      delivery,
+    });
+
+    render(
+      <ProactiveNotes
+        incidentId="inc-1"
+        notes={view({
+          briefing: null,
+          autoInvestigation: {
+            evidence: null,
+            decisions: [
+              decision('NOT_MATERIAL', []),
+              decision('DONE', [
+                { target: 'WAR_ROOM', status: 'delivered' },
+                { target: 'CHANNEL', status: 'queued', reason: 'pending_handoff' },
+                { target: 'EMAIL', status: 'suppressed', reason: 'destination_changed' },
+                { target: 'JIRA', status: 'suppressed', reason: 'superseded' },
+                { target: 'WEBHOOK', status: 'failed' },
+              ]),
+            ],
+          },
+        })}
+      />
+    );
+
+    const list = screen.getByRole('list', { name: 'Brief delivery status' });
+    expect(list).toHaveTextContent('War room · delivered');
+    expect(list).toHaveTextContent('Chat channel · queued (pending)');
+    expect(list).toHaveTextContent('Email · suppressed (destination changed)');
+    expect(list).toHaveTextContent('Jira · suppressed (superseded)');
+    expect(list).toHaveTextContent('Webhook · failed (retry scheduled)');
+  });
 });

@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
  * grid, size and type. Callers render `<ul className={KPI_GRID}>` of `<li className={KPI_CARD}>` holding a
  * `<KpiBody>`, and may add their own overlay or footer inside the `li`.
  */
-export const KPI_GRID = 'grid grid-cols-2 gap-3 md:grid-cols-4';
+export const KPI_GRID = 'grid grid-cols-2 gap-3 lg:grid-cols-4';
 export const KPI_CARD = 'min-w-0 rounded-lg border bg-card p-3 shadow-xs sm:p-4';
 
 /** Label and info button, the display numeral, then the delta / secondary line. */
@@ -30,8 +30,8 @@ export function KpiBody({
 }) {
   return (
     <>
-      <div className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-        <span className="truncate">{label}</span>
+      <div className="flex items-start gap-1 text-xs font-medium text-muted-foreground">
+        <span className="min-w-0 leading-snug">{label}</span>
         {info}
       </div>
       <p

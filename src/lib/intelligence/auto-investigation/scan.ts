@@ -5,6 +5,11 @@ import { enqueueWorkItems, WORK_KINDS } from '../jobs/work-queue';
 import { getAiSettings } from '../ai/settings';
 import { findReassessCandidates } from '../memory/proactive-live';
 import { AUTO_INVESTIGATION_LIMITS } from './contract';
+import {
+  LATEST_DELIVERY_DECISION_LATERAL_SQL,
+  outstandingDeliveryConditionSql,
+} from './deliver';
+import { ABANDONED_AFTER_MS, linkedRunRecoveryConditionSql } from './linked-recovery';
 import { autoInvestigationConfigured } from './policy';
 
 type Budget = { maxDbMs: number };
@@ -45,10 +50,11 @@ export async function scanAutoInvestigations(budget: Budget): Promise<number> {
     const now = await dbNow(tx);
     const fresh = new Date(now.getTime() - FIRST_EVALUATION_WINDOW_MS);
     const recent = new Date(now.getTime() - AUTO_INVESTIGATION_LIMITS.scanWindowMs);
+    const linkedDeadline = new Date(now.getTime() - ABANDONED_AFTER_MS);
     const notQueued = Prisma.sql`NOT EXISTS (
       SELECT 1 FROM "IntelligenceWorkItem" w
       WHERE w."kind" = ${WORK_KINDS.AUTO_INVESTIGATION} AND w."subjectKey" = i."id")`;
-    const [missed, changed, reassess] = await Promise.all([
+    const [missed, changed, recoverLinked, retryDelivery, reassess] = await Promise.all([
       tx.$queryRaw<Array<{ id: string; urgency: string; priority: string | null }>>(Prisma.sql`
         SELECT i."id", i."urgency"::text AS urgency, i."priority" FROM "Incident" i
         WHERE i."status"::text IN ('OPEN', 'ACKNOWLEDGED') AND i."createdAt" >= ${fresh}
@@ -74,10 +80,33 @@ export async function scanAutoInvestigations(budget: Budget): Promise<number> {
           AND ${notQueued}
         ORDER BY i."createdAt" ASC
         LIMIT ${AUTO_INVESTIGATION_LIMITS.scanBatch}`),
+      tx.$queryRaw<Array<{ id: string; urgency: string; priority: string | null }>>(Prisma.sql`
+        SELECT i."id", i."urgency"::text AS urgency, i."priority" FROM "Incident" i
+        CROSS JOIN LATERAL (
+          SELECT d."outcome", d."linkedIncidentId", d."createdAt" FROM "AutoInvestigationDecision" d
+          WHERE d."incidentId" = i."id" ORDER BY d."createdAt" DESC LIMIT 1
+        ) last
+        LEFT JOIN LATERAL (
+          SELECT p."outcome", p."createdAt" FROM "AutoInvestigationDecision" p
+          WHERE p."incidentId" = last."linkedIncidentId" ORDER BY p."createdAt" DESC LIMIT 1
+        ) peer ON true
+        WHERE i."status"::text IN ('OPEN', 'ACKNOWLEDGED') AND i."createdAt" >= ${recent}
+          AND ${linkedRunRecoveryConditionSql(linkedDeadline)}
+          AND ${notQueued}
+        ORDER BY i."createdAt" ASC
+        LIMIT ${AUTO_INVESTIGATION_LIMITS.scanBatch}`),
+      tx.$queryRaw<Array<{ id: string; urgency: string; priority: string | null }>>(Prisma.sql`
+        SELECT i."id", i."urgency"::text AS urgency, i."priority" FROM "Incident" i
+        ${LATEST_DELIVERY_DECISION_LATERAL_SQL}
+        WHERE i."createdAt" >= ${recent}
+          AND ${outstandingDeliveryConditionSql(now)}
+          AND ${notQueued}
+        ORDER BY i."createdAt" ASC
+        LIMIT ${AUTO_INVESTIGATION_LIMITS.scanBatch}`),
       aiReady ? findReassessCandidates(tx, [], now, { auto: true }) : Promise.resolve([]),
     ]);
     const items = new Map<string, number>();
-    for (const row of [...missed, ...changed])
+    for (const row of [...missed, ...changed, ...recoverLinked, ...retryDelivery])
       items.set(row.id, autoInvestigationPriority(row.urgency, row.priority));
     for (const id of reassess) if (!items.has(id)) items.set(id, 32);
     return [...items];

@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { logger } from '@/lib/logger';
 import { addOperationalMetric } from '@/lib/metrics/operational/registry';
 import { INTELLIGENCE_ENGINE_VERSION } from '../contract';
-import type { PrePagingDecisionResult, PrePagingInput } from './contract';
+import { flappingHistoryLimit, type PrePagingDecisionResult, type PrePagingInput } from './contract';
 import {
   evaluatePrePagingControls,
   resolvePolicy,
@@ -125,7 +125,7 @@ export function lookupPlan(
           dedupKey: input.dedupKey,
           fingerprintHash: definition.flapping.keyOnFingerprint ? input.fingerprintHash : null,
           since: since(definition.flapping.windowSeconds),
-          limit: 20,
+          limit: flappingHistoryLimit(definition.flapping.threshold),
         }
       : null,
     storm: definition.storm.enabled

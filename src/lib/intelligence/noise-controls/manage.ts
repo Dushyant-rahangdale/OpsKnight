@@ -23,7 +23,13 @@ import {
 } from './contract';
 import { refreshPrePagingSnapshot } from './cache';
 import { ensureCurrentVersion, lockNoiseScope, recordPublishedVersion } from './policy-versions';
-import { validateWindowTiming, windowSpans } from './recurrence';
+import {
+  changesSuppressOrDropBehavior,
+  noiseVersionChecksum,
+  releasesExistingHoldsOnLiveEdit,
+} from './versioning';
+import { enqueueNoiseUnsuppressSweep } from './sweep';
+import { isWindowActiveAt, validateWindowTiming, windowSpans } from './recurrence';
 
 type Client = Prisma.TransactionClient | typeof prisma;
 
@@ -145,12 +151,122 @@ export interface NoiseReadiness {
 export async function assessNoiseReadiness(
   serviceId: string | null,
   now: Date = new Date(),
-  client: Client = prisma
+  client: Client = prisma,
+  proposed?: {
+    definition?: NoiseControlDefinition;
+    revision?: number;
+    pipelineOrder?: NoiseControlModeValue;
+  }
 ): Promise<NoiseReadiness> {
   const since = new Date(now.getTime() - NOISE_READINESS.windowDays * 86_400_000);
+  const scopeKey = noiseScopeKey(serviceId);
+  const [policyRow, versions, serviceRow, standaloneRules, maintenanceWindows] = await Promise.all([
+    proposed?.definition && proposed.pipelineOrder !== undefined
+      ? Promise.resolve(null)
+      : client.noiseControlPolicy.findUnique({
+          where: { scopeKey },
+          select: { definition: true, revision: true, pipelineOrder: true },
+        }),
+    client.noiseControlPolicyVersion.findMany({
+      where: { scopeKey },
+      orderBy: { versionNumber: 'desc' },
+      take: 50,
+      select: {
+        id: true,
+        mode: true,
+        checksum: true,
+        policyRevision: true,
+        pipelineOrder: true,
+      },
+    }),
+    serviceId
+      ? client.service.findUnique({ where: { id: serviceId }, select: { teamId: true } })
+      : Promise.resolve(null),
+    client.suppressionRule.findMany({
+      where: {
+        enabled: true,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+        ...(serviceId ? { AND: [{ OR: [{ serviceId }, { serviceId: null }] }] } : {}),
+      },
+      select: { updatedAt: true },
+      take: 500,
+    }),
+    client.noiseMaintenanceWindow.findMany({
+      where: {
+        enabled: true,
+        endedAt: null,
+        startsAt: { lte: now },
+        OR: [{ recurrence: { not: null } }, { endsAt: { gt: now } }],
+      },
+      select: {
+        scope: true,
+        serviceId: true,
+        teamId: true,
+        startsAt: true,
+        endsAt: true,
+        recurrence: true,
+        endedAt: true,
+        updatedAt: true,
+      },
+      take: 500,
+    }),
+  ]);
+  const targetDefinition = proposed?.definition
+    ? proposed.definition
+    : policyRow
+      ? (noiseControlDefinitionSchema.safeParse(policyRow.definition).data ??
+        DEFAULT_NOISE_CONTROL_DEFINITION)
+      : DEFAULT_NOISE_CONTROL_DEFINITION;
+  const targetPipelineOrder = proposed?.pipelineOrder ?? policyRow?.pipelineOrder ?? 'OFF';
+  const targetChecksum = noiseVersionChecksum('SHADOW', targetDefinition);
+  const matchingVersionIds: string[] = [];
+  for (const version of versions) {
+    if (proposed?.revision !== undefined && version.policyRevision > proposed.revision) continue;
+    if (
+      version.mode !== 'SHADOW' ||
+      version.checksum !== targetChecksum ||
+      (version.pipelineOrder ?? 'OFF') !== targetPipelineOrder
+    ) {
+      break;
+    }
+    matchingVersionIds.push(version.id);
+  }
+  if (!matchingVersionIds.length) {
+    return {
+      ready: false,
+      shadowDecisions: 0,
+      reversed: 0,
+      falsePositiveRate: 0,
+      windowDays: NOISE_READINESS.windowDays,
+      minimumShadowDecisions: NOISE_READINESS.minimumShadowDecisions,
+      maxFalsePositiveRate: NOISE_READINESS.maxFalsePositiveRate,
+    };
+  }
+  let latestExternalControlAt: Date | null = null;
+  for (const rule of standaloneRules) {
+    if (!latestExternalControlAt || rule.updatedAt > latestExternalControlAt) {
+      latestExternalControlAt = rule.updatedAt;
+    }
+  }
+  for (const window of maintenanceWindows) {
+    if (!isWindowActiveAt(window, now)) continue;
+    const applies =
+      !serviceId ||
+      window.scope === 'ALL' ||
+      window.scope === 'LABEL' ||
+      (window.scope === 'SERVICE' && window.serviceId === serviceId) ||
+      (window.scope === 'TEAM' && serviceRow?.teamId && window.teamId === serviceRow.teamId);
+    if (!applies) continue;
+    if (!latestExternalControlAt || window.updatedAt > latestExternalControlAt) {
+      latestExternalControlAt = window.updatedAt;
+    }
+  }
+  const decisionSince =
+    latestExternalControlAt && latestExternalControlAt > since ? latestExternalControlAt : since;
   const where = {
-    createdAt: { gte: since },
+    createdAt: { gte: decisionSince },
     mode: 'SHADOW' as const,
+    policyVersionId: { in: matchingVersionIds },
     ...(serviceId ? { serviceId } : {}),
   };
   const [shadowDecisions, reversed] = await Promise.all([
@@ -204,14 +320,47 @@ async function publishPolicy(
     // A row saved before versioning (or by an older replica) becomes a version first, so the history
     // always contains the state being replaced and a rollback to it is possible.
     const replaced = previous ? await ensureCurrentVersion(tx, previous) : null;
-    if (request.mode === 'ON' && previous?.mode !== 'ON' && !request.acknowledgeReadiness) {
-      const readiness = await assessNoiseReadiness(serviceId, new Date(), tx);
-      if (!readiness.ready)
+    const previousDef = previous
+      ? (noiseControlDefinitionSchema.safeParse(previous.definition).data ??
+        DEFAULT_NOISE_CONTROL_DEFINITION)
+      : DEFAULT_NOISE_CONTROL_DEFINITION;
+    const nextPipelineOrder = request.pipelineOrder ?? previous?.pipelineOrder ?? 'OFF';
+    const previousPipelineOrder = previous?.pipelineOrder ?? 'OFF';
+    const turningOn = request.mode === 'ON' && previous?.mode !== 'ON';
+    const changingLiveHidingRules =
+      request.mode === 'ON' &&
+      previous?.mode === 'ON' &&
+      changesSuppressOrDropBehavior(
+        { mode: 'ON', pipelineOrder: previousPipelineOrder, definition: previousDef },
+        { mode: 'ON', pipelineOrder: nextPipelineOrder, definition: request.definition }
+      );
+    if ((turningOn || changingLiveHidingRules) && !request.acknowledgeReadiness) {
+      const readiness = await assessNoiseReadiness(serviceId, new Date(), tx, {
+        definition: request.definition,
+        pipelineOrder: nextPipelineOrder,
+        revision: previous?.revision ?? 0,
+      });
+      if (!readiness.ready) {
+        const prefix = changingLiveHidingRules
+          ? 'Live suppress/drop rules changed without fresh SHADOW evidence'
+          : 'Run in SHADOW first';
         throw invalid(
           'mode',
-          `Run in SHADOW first: ${readiness.shadowDecisions}/${readiness.minimumShadowDecisions} shadow decisions in ${readiness.windowDays} days, ${Math.round(readiness.falsePositiveRate * 100)}% marked wrong (max ${readiness.maxFalsePositiveRate * 100}%). Tick "I understand" to turn it on anyway.`
+          `${prefix}: ${readiness.shadowDecisions}/${readiness.minimumShadowDecisions} shadow decisions in ${readiness.windowDays} days, ${Math.round(readiness.falsePositiveRate * 100)}% marked wrong (max ${readiness.maxFalsePositiveRate * 100}%). Tick "I understand" to turn it on anyway.`
         );
+      }
     }
+    const shouldEnqueueUnsuppress =
+      (previous
+        ? releasesExistingHoldsOnLiveEdit(
+            { mode: previous.mode, pipelineOrder: previousPipelineOrder, definition: previousDef },
+            {
+              mode: request.mode,
+              pipelineOrder: nextPipelineOrder,
+              definition: request.definition,
+            }
+          )
+        : serviceId !== null);
     const data = {
       mode: request.mode,
       definition: request.definition as Prisma.InputJsonValue,
@@ -261,11 +410,14 @@ async function publishPolicy(
       },
       tx
     );
-    return { row, version };
+    return { row, version, shouldEnqueueUnsuppress };
   };
   const view = await (externalTx ? run(externalTx) : prisma.$transaction(run));
   // A joined transaction has not committed yet; its caller calls refreshSoon() afterwards.
-  if (!externalTx) refreshSoon();
+  if (!externalTx) {
+    refreshSoon();
+    if (view.shouldEnqueueUnsuppress) void enqueueNoiseUnsuppressSweep();
+  }
   return {
     scopeKey: view.row.scopeKey,
     serviceId: view.row.serviceId,
@@ -494,6 +646,7 @@ export async function endMaintenanceWindow(
     source: actor.source,
   });
   refreshSoon();
+  void enqueueNoiseUnsuppressSweep();
   return 'ended';
 }
 
@@ -558,6 +711,7 @@ export async function setMaintenanceWindowEnabled(
     source: actor.source,
   });
   refreshSoon();
+  if (!enabled) void enqueueNoiseUnsuppressSweep();
   return 'updated';
 }
 
@@ -649,6 +803,7 @@ export async function setSuppressionRuleEnabled(
     source: actor.source,
   });
   refreshSoon();
+  if (!enabled) void enqueueNoiseUnsuppressSweep();
   return 'updated';
 }
 
@@ -666,6 +821,7 @@ export async function deleteSuppressionRule(
     source: actor.source,
   });
   refreshSoon();
+  void enqueueNoiseUnsuppressSweep();
   return 'deleted';
 }
 

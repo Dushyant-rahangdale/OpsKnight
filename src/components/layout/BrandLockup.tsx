@@ -24,7 +24,7 @@ export default function BrandLockup({
       href="/"
       className={cn(
         'group flex items-center no-underline select-none transition-opacity hover:opacity-90',
-        isCollapsed ? 'justify-center w-full' : 'gap-2.5',
+        isCollapsed ? 'justify-center w-full' : 'gap-2 sm:gap-2.5',
         className
       )}
       aria-label="OpsKnight Home"
@@ -47,7 +47,7 @@ export default function BrandLockup({
           aria-level={1}
           className={cn(
             'font-extrabold font-display tracking-tight leading-none text-white',
-            isHeader ? 'text-lg' : 'text-base'
+            isHeader ? 'text-[15px] sm:text-lg' : 'text-base'
           )}
         >
           OpsKnight

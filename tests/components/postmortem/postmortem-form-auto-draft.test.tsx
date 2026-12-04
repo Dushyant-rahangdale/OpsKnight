@@ -3,6 +3,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import PostmortemForm from '@/components/PostmortemForm';
 import { deriveJiraCapability } from '@/lib/jira-capabilities';
 import { generatePostmortemDraft } from '@/app/(app)/postmortems/actions';
+import { draftPostmortemWithAiAction } from '@/app/(app)/postmortems/ai-actions';
+import { getPostmortemAssistAction } from '@/app/(app)/postmortems/intelligence-actions';
+import { notify as toast } from '@/lib/toast';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock('@/contexts/TimezoneContext', () => ({
@@ -85,5 +88,63 @@ describe('PostmortemForm Auto-Draft', () => {
 
     await waitFor(() => expect(generatePostmortemDraft).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.getByDisplayValue('Generated summary')).toBeInTheDocument());
+  });
+
+  it('disables Draft with AI during incident lookup, populates blank Title, and toasts on empty AI draft', async () => {
+    let resolveAssist!: (value: null) => void;
+    vi.mocked(getPostmortemAssistAction).mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          resolveAssist = resolve;
+        })
+    );
+    vi.mocked(draftPostmortemWithAiAction)
+      .mockResolvedValueOnce({
+        ok: true,
+        draft: { summary: '', rootCause: '', resolution: '', lessons: '', impact: '', actionItems: [] },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        draft: {
+          summary: 'AI summary',
+          rootCause: 'DB lock',
+          resolution: 'Restarted pool',
+          lessons: 'Add lock timeout',
+          impact: '',
+          actionItems: [],
+        },
+      });
+
+    render(
+      <PostmortemForm
+        incidentId=""
+        aiDraftAvailable
+        jiraCapability={jiraCapability}
+        resolvedIncidents={[
+          { id: 'inc-1', title: 'DB down', resolvedAt: null, service: { name: 'Database' } },
+        ]}
+      />
+    );
+
+    fireEvent.click(screen.getByText(/select a resolved incident/i).closest('button')!);
+    fireEvent.click(await screen.findByRole('option', { name: /DB down \(Database\)/ }));
+
+    const loadingButtons = screen.getAllByRole('button', { name: /loading incident/i });
+    expect(loadingButtons.length).toBeGreaterThanOrEqual(1);
+    for (const button of loadingButtons) expect(button).toBeDisabled();
+
+    resolveAssist(null);
+    const draftWithAi = await screen.findByRole('button', { name: /draft with ai/i });
+    await waitFor(() => expect(draftWithAi).not.toBeDisabled());
+
+    fireEvent.click(draftWithAi);
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/could not generate draft/i))
+    );
+    expect(screen.getByLabelText(/title/i)).toHaveValue('');
+
+    fireEvent.click(screen.getByRole('button', { name: /draft with ai/i }));
+    await waitFor(() => expect(screen.getByDisplayValue('AI summary')).toBeInTheDocument());
+    expect(screen.getByLabelText(/title/i)).toHaveValue('Postmortem: DB down');
   });
 });

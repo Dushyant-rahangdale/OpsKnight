@@ -1,5 +1,5 @@
 import 'server-only';
-import type { IncidentUrgency, Prisma } from '@prisma/client';
+import type { IncidentUrgency } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 import { addOperationalMetric, setOperationalGauge } from '@/lib/metrics/operational/registry';
@@ -8,11 +8,44 @@ import { purgePrePagingDecisions } from './decisions';
 import { hashHeartbeatToken } from './manage';
 import { backfillNoiseControlPolicyVersions } from './policy-versions';
 
-type Client = Prisma.TransactionClient | typeof prisma;
+type SweepClient = {
+  $queryRaw: typeof prisma.$queryRaw;
+  heartbeatMonitor: Pick<typeof prisma.heartbeatMonitor, 'updateMany' | 'count'>;
+};
 
 /** Heartbeat incidents are ingested under this integration id, so trigger and resolve share one dedup scope. */
 export const HEARTBEAT_INTEGRATION_ID = 'noise-controls:heartbeat';
 const SWEEP_LIMIT = 500;
+
+async function resolveMonitorIncident(monitor: {
+  id: string;
+  name: string;
+  serviceId: string;
+}): Promise<boolean> {
+  try {
+    const { processEvent } = await import('@/lib/events');
+    await processEvent(
+      {
+        event_action: 'resolve',
+        dedup_key: `heartbeat:${monitor.id}`,
+        payload: {
+          summary: `Heartbeat "${monitor.name}" recovered`,
+          source: 'heartbeat',
+          severity: 'info',
+        },
+      },
+      monitor.serviceId,
+      HEARTBEAT_INTEGRATION_ID
+    );
+    return true;
+  } catch (error) {
+    logger.warn('[Intelligence] Heartbeat recovery could not resolve its incident', {
+      monitorId: monitor.id,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return false;
+  }
+}
 
 const SEVERITY_FOR: Record<IncidentUrgency, 'critical' | 'error' | 'warning'> = {
   HIGH: 'critical',
@@ -63,29 +96,18 @@ export async function recordHeartbeat(
     data: { lastPingAt: now, state: 'HEALTHY', missingSince: null },
   });
   if (monitor.state === 'MISSING') {
-    try {
-      const { processEvent } = await import('@/lib/events');
-      await processEvent(
-        {
-          event_action: 'resolve',
-          dedup_key: `heartbeat:${monitor.id}`,
-          payload: {
-            summary: `Heartbeat "${monitor.name}" recovered`,
-            source: 'heartbeat',
-            severity: 'info',
-          },
-        },
-        monitor.serviceId,
-        HEARTBEAT_INTEGRATION_ID
-      );
-    } catch (error) {
-      logger.warn('[Intelligence] Heartbeat recovery could not resolve its incident', {
-        monitorId: monitor.id,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
+    await resolveMonitorIncident(monitor);
     addOperationalMetric('opsknight_heartbeat_pings_total', 1, { outcome: 'recovered' });
     return 'recovered';
+  }
+  if (monitor.lastIncidentId) {
+    const stillOpen = await prisma.incident.findFirst({
+      where: { id: monitor.lastIncidentId, status: { not: 'RESOLVED' } },
+      select: { id: true },
+    });
+    if (stillOpen) {
+      await resolveMonitorIncident(monitor);
+    }
   }
   addOperationalMetric('opsknight_heartbeat_pings_total', 1, { outcome: 'ok' });
   return 'ok';
@@ -96,45 +118,94 @@ export interface HeartbeatSweepResult {
   late: number;
   missing: number;
   raised: number;
+  resolved: number;
 }
+
+type SweepMonitorRow = {
+  id: string;
+  name: string;
+  serviceId: string;
+  intervalSeconds: number;
+  graceSeconds: number;
+  urgency: IncidentUrgency;
+  state: 'PENDING' | 'HEALTHY' | 'LATE';
+  lastPingAt: Date | null;
+  lastIncidentId: string | null;
+  createdAt: Date;
+};
 
 /**
  * Marks monitors LATE past their interval and MISSING past interval + grace; a newly missing monitor
- * raises an incident through `processEvent` (the normal ingestion path, with the normal paging). A
- * monitor that was never pinged is due from its creation, so a job that never started is noticed too.
+ * raises an incident through `processEvent` (the normal ingestion path, with the normal paging).
+ * Monitors are scanned by due time (`COALESCE(lastPingAt, createdAt) + intervalSeconds`) excluding
+ * already-MISSING monitors so dead monitors never starve later due checks, and any recovered HEALTHY
+ * monitor whose incident resolution previously failed is retried until resolved.
  */
 export async function sweepHeartbeatMonitors(
   now: Date = new Date(),
-  client: Client = prisma
+  client: SweepClient = prisma
 ): Promise<HeartbeatSweepResult> {
-  const monitors = await client.heartbeatMonitor.findMany({
-    where: { enabled: true, state: { not: 'PAUSED' } },
-    orderBy: { lastPingAt: 'asc' },
-    take: SWEEP_LIMIT,
-    select: {
-      id: true,
-      name: true,
-      serviceId: true,
-      intervalSeconds: true,
-      graceSeconds: true,
-      urgency: true,
-      state: true,
-      lastPingAt: true,
-      createdAt: true,
-    },
-  });
-  const result: HeartbeatSweepResult = { checked: monitors.length, late: 0, missing: 0, raised: 0 };
+  const [monitors, unresolvedRecoveries] = await Promise.all([
+    client.$queryRaw<SweepMonitorRow[]>`
+      SELECT "id", "name", "serviceId", "intervalSeconds", "graceSeconds", "urgency",
+             "state"::text AS "state", "lastPingAt", "lastIncidentId", "createdAt"
+      FROM "HeartbeatMonitor"
+      WHERE "enabled" = true AND "state" IN ('PENDING', 'HEALTHY', 'LATE')
+      ORDER BY (COALESCE("lastPingAt", "createdAt") + make_interval(secs => "intervalSeconds")) ASC, "id" ASC
+      LIMIT ${SWEEP_LIMIT}
+    `,
+    client.$queryRaw<Array<{ id: string; name: string; serviceId: string; lastIncidentId: string }>>`
+      SELECT m."id", m."name", m."serviceId", m."lastIncidentId"
+      FROM "HeartbeatMonitor" m
+      JOIN "Incident" i ON i."id" = m."lastIncidentId"
+      WHERE m."enabled" = true
+        AND m."state" = 'HEALTHY'
+        AND m."lastIncidentId" IS NOT NULL
+        AND i."status" <> 'RESOLVED'
+      ORDER BY m."updatedAt" ASC, m."id" ASC
+      LIMIT ${SWEEP_LIMIT}
+    `,
+  ]);
+  const result: HeartbeatSweepResult = {
+    checked: monitors.length,
+    late: 0,
+    missing: 0,
+    raised: 0,
+    resolved: 0,
+  };
+  for (const recovered of unresolvedRecoveries) {
+    if (await resolveMonitorIncident(recovered)) {
+      result.resolved += 1;
+    } else {
+      // Push failing recoveries to the back of `ORDER BY updatedAt ASC` so persistent resolve
+      // failures cannot starve healthy recoveries further back in the backlog.
+      await client.heartbeatMonitor
+        .updateMany({
+          where: { id: recovered.id, state: 'HEALTHY', lastIncidentId: recovered.lastIncidentId },
+          data: { updatedAt: now },
+        })
+        .catch(() => undefined);
+    }
+  }
   for (const monitor of monitors) {
     const anchor = monitor.lastPingAt ?? monitor.createdAt;
     const dueAt = anchor.getTime() + monitor.intervalSeconds * 1000;
     const missingAt = dueAt + monitor.graceSeconds * 1000;
     if (now.getTime() >= missingAt) {
-      result.missing += 1;
-      if (monitor.state === 'MISSING') continue;
-      await client.heartbeatMonitor.updateMany({
-        where: { id: monitor.id, state: { not: 'MISSING' } },
+      // Fence both `state` and `lastPingAt` so a concurrent ping (`recordHeartbeat`) or parallel sweep
+      // cannot lose to a stale miss transition.
+      const markedMissing = await client.heartbeatMonitor.updateMany({
+        where: {
+          id: monitor.id,
+          enabled: true,
+          state: monitor.state,
+          lastPingAt: monitor.lastPingAt,
+        },
         data: { state: 'MISSING', missingSince: now },
       });
+      if (markedMissing.count !== 1) {
+        continue;
+      }
       try {
         const { processEvent } = await import('@/lib/events');
         const outcome = await processEvent(
@@ -157,11 +228,29 @@ export async function sweepHeartbeatMonitors(
           HEARTBEAT_INTEGRATION_ID
         );
         if ('incident' in outcome && outcome.incident) {
-          await client.heartbeatMonitor.updateMany({
-            where: { id: monitor.id },
+          const linked = await client.heartbeatMonitor.updateMany({
+            where: { id: monitor.id, state: 'MISSING', missingSince: now },
             data: { lastIncidentId: outcome.incident.id },
           });
-          result.raised += 1;
+          if (linked.count === 1) {
+            result.raised += 1;
+          } else {
+            // A recovery ping arrived mid-incident-creation: replace the previously read incident ID
+            // (null or a prior resolved incident) while still fencing against a newer miss cycle.
+            const recoveredLink = await client.heartbeatMonitor
+              .updateMany({
+                where: {
+                  id: monitor.id,
+                  state: 'HEALTHY',
+                  lastIncidentId: monitor.lastIncidentId,
+                },
+                data: { lastIncidentId: outcome.incident.id },
+              })
+              .catch(() => ({ count: 0 }));
+            if (recoveredLink.count === 1) {
+              await resolveMonitorIncident(monitor);
+            }
+          }
         }
       } catch (error) {
         logger.warn(
@@ -171,22 +260,34 @@ export async function sweepHeartbeatMonitors(
             error: error instanceof Error ? error.message : String(error),
           }
         );
-        // Let the next sweep try again rather than leaving a silent miss.
+        // Fence error recovery against our own missing claim so a stale failure never overwrites HEALTHY.
         await client.heartbeatMonitor.updateMany({
-          where: { id: monitor.id },
-          data: { state: 'LATE' },
+          where: { id: monitor.id, state: 'MISSING', missingSince: now },
+          data: { state: 'LATE', missingSince: null },
         });
       }
     } else if (now.getTime() >= dueAt) {
-      result.late += 1;
-      if (monitor.state !== 'LATE')
-        await client.heartbeatMonitor.updateMany({
-          where: { id: monitor.id, state: { not: 'MISSING' } },
+      if (monitor.state !== 'LATE') {
+        const markedLate = await client.heartbeatMonitor.updateMany({
+          where: {
+            id: monitor.id,
+            enabled: true,
+            state: monitor.state,
+            lastPingAt: monitor.lastPingAt,
+          },
           data: { state: 'LATE' },
         });
+        if (markedLate.count === 1) result.late += 1;
+      } else {
+        result.late += 1;
+      }
     }
   }
-  setOperationalGauge('opsknight_heartbeat_monitors_missing', result.missing);
+  const totalMissing = await client.heartbeatMonitor.count({
+    where: { enabled: true, state: 'MISSING' },
+  });
+  result.missing = totalMissing;
+  setOperationalGauge('opsknight_heartbeat_monitors_missing', totalMissing);
   return result;
 }
 
@@ -206,7 +307,7 @@ export async function sweepPrePagingControls(
   now: Date = new Date()
 ): Promise<PrePagingSweepResult> {
   const result: PrePagingSweepResult = {
-    heartbeats: { checked: 0, late: 0, missing: 0, raised: 0 },
+    heartbeats: { checked: 0, late: 0, missing: 0, raised: 0, resolved: 0 },
     expiredRulesDisabled: 0,
     decisionsPurged: 0,
     policyVersionsCaptured: 0,

@@ -49,7 +49,7 @@ export const SQUIRE_MEMORY_HANDLERS: Partial<Record<WorkKind, Handler>> = {
     // Fix checks are scheduled by a person's confirmed resolve or runbook, not by a service opt-in.
     if (isVerificationSubject(item.subjectKey))
       await runVerificationJob(item.subjectKey, item.generation, settings);
-    else await runProactiveJob(item.subjectKey, item.generation, settings, signal);
+    else await runProactiveJob(item.subjectKey, item.generation, settings, signal, { force: item.force });
   },
 };
 

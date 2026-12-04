@@ -66,8 +66,16 @@ function rulesOf(
  * field, and orchestration rules by stable id (added, removed, changed field by field, order).
  */
 export function diffNoiseControlVersions(
-  before: { mode: NoiseControlModeValue; definition: Partial<NoiseControlDefinition> | null },
-  after: { mode: NoiseControlModeValue; definition: Partial<NoiseControlDefinition> | null }
+  before: {
+    mode: NoiseControlModeValue;
+    pipelineOrder?: NoiseControlModeValue | null;
+    definition: Partial<NoiseControlDefinition> | null;
+  },
+  after: {
+    mode: NoiseControlModeValue;
+    pipelineOrder?: NoiseControlModeValue | null;
+    definition: Partial<NoiseControlDefinition> | null;
+  }
 ): NoiseVersionDiffEntry[] {
   const changes: NoiseVersionDiffEntry[] = [];
   if (before.mode !== after.mode)
@@ -78,6 +86,19 @@ export function diffNoiseControlVersions(
       before: before.mode,
       after: after.mode,
     });
+  if (
+    before.pipelineOrder !== undefined &&
+    after.pipelineOrder !== undefined &&
+    (before.pipelineOrder ?? 'OFF') !== (after.pipelineOrder ?? 'OFF')
+  ) {
+    changes.push({
+      path: 'pipelineOrder',
+      kind: 'changed',
+      summary: `Pipeline order ${before.pipelineOrder ?? 'OFF'} → ${after.pipelineOrder ?? 'OFF'}`,
+      before: before.pipelineOrder ?? 'OFF',
+      after: after.pipelineOrder ?? 'OFF',
+    });
+  }
   const a = (before.definition ?? {}) as Record<string, unknown>;
   const b = (after.definition ?? {}) as Record<string, unknown>;
   if (!same(a.allowHighUrgency, b.allowHighUrgency))
@@ -145,4 +166,111 @@ export function diffNoiseControlVersions(
       after: order.after,
     });
   return changes;
+}
+
+const HIDING_ACTIONS: ReadonlySet<string> = new Set(['DROP', 'SUPPRESS', 'HOLD']);
+const ruleCanHideAlerts = (rule: OrchestrationRule | undefined): boolean =>
+  Boolean(rule?.enabled && rule.actions.some(action => HIDING_ACTIONS.has(action.type)));
+
+/**
+ * Whether editing an already-live (ON) policy alters what it can suppress, hold, dedup, group, or drop
+ * (including pipelineOrder). Such changes require fresh SHADOW evidence or an explicit audited override.
+ */
+export function changesSuppressOrDropBehavior(
+  before: {
+    mode: NoiseControlModeValue;
+    pipelineOrder?: NoiseControlModeValue | null;
+    definition: Partial<NoiseControlDefinition> | null;
+  },
+  after: {
+    mode: NoiseControlModeValue;
+    pipelineOrder?: NoiseControlModeValue | null;
+    definition: Partial<NoiseControlDefinition> | null;
+  }
+): boolean {
+  const sameOrder =
+    before.pipelineOrder === undefined ||
+    after.pipelineOrder === undefined ||
+    (before.pipelineOrder ?? 'OFF') === (after.pipelineOrder ?? 'OFF');
+  if (
+    sameOrder &&
+    noiseVersionChecksum(before.mode, before.definition) ===
+      noiseVersionChecksum(after.mode, after.definition)
+  ) {
+    return false;
+  }
+  const afterDef = after.definition ?? {};
+  const changes = diffNoiseControlVersions(before, after);
+  const afterRules = rulesOf(afterDef);
+  for (const entry of changes) {
+    if (entry.path === 'pipelineOrder') {
+      return true;
+    }
+    if (entry.path === 'allowHighUrgency') {
+      if (
+        afterDef.allowHighUrgency ||
+        afterDef.contentDedup?.enabled ||
+        afterDef.flapping?.enabled ||
+        afterDef.storm?.enabled ||
+        afterRules.some(ruleCanHideAlerts)
+      ) {
+        return true;
+      }
+      continue;
+    }
+    if (
+      entry.path.startsWith('contentDedup.') ||
+      entry.path.startsWith('flapping.') ||
+      entry.path.startsWith('storm.')
+    ) {
+      const section = entry.path.split('.')[0] as 'contentDedup' | 'flapping' | 'storm';
+      if (field(afterDef, section) && Boolean(field(field(afterDef, section), 'enabled'))) {
+        return true;
+      }
+      continue;
+    }
+    if (entry.path === 'orchestration.rules' && entry.kind === 'reordered') {
+      if (afterRules.some(ruleCanHideAlerts)) return true;
+      continue;
+    }
+    if (entry.path.startsWith('orchestration.rules[')) {
+      if (entry.kind !== 'removed' && ruleCanHideAlerts(entry.after as OrchestrationRule | undefined)) {
+        return true;
+      }
+      const beforeRule = entry.before as OrchestrationRule | undefined;
+      if (beforeRule && afterRules.some(ruleCanHideAlerts)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Whether a live policy transition can narrow, disable, or change active suppression/flapping holds
+ * so existing automatic holds must be rechecked and still-firing alerts released.
+ */
+export function releasesExistingHoldsOnLiveEdit(
+  before: {
+    mode: NoiseControlModeValue;
+    pipelineOrder?: NoiseControlModeValue | null;
+    definition: Partial<NoiseControlDefinition> | null;
+  },
+  after: {
+    mode: NoiseControlModeValue;
+    pipelineOrder?: NoiseControlModeValue | null;
+    definition: Partial<NoiseControlDefinition> | null;
+  }
+): boolean {
+  if (before.mode !== 'ON') return false;
+  if (after.mode !== 'ON') return true;
+  if (changesSuppressOrDropBehavior(before, after)) return true;
+  const changes = diffNoiseControlVersions(before, after);
+  return changes.some(
+    entry =>
+      entry.path === 'flapping.enabled' ||
+      entry.path.startsWith('flapping.') ||
+      entry.path === 'orchestration.rules' ||
+      entry.path.startsWith('orchestration.rules[')
+  );
 }

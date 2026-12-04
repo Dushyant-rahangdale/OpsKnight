@@ -2,11 +2,14 @@ import 'server-only';
 import { Prisma, type IncidentUrgency } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { INTELLIGENCE_ENGINE_VERSION } from '../contract';
+import { loadActiveEdges } from '../dependencies/service';
+import { topologyScope } from '../dependencies/graph';
 import { withDbBudget } from '../jobs/db-budget';
 import type { IntelligenceSettingsView } from '../settings/service';
 import { compilePolicy, loadPrePagingSnapshot } from './cache';
 import {
   DEFAULT_NOISE_CONTROL_DEFINITION,
+  GLOBAL_NOISE_SCOPE_KEY,
   noiseScopeKey,
   type NoiseControlDefinition,
   type PrePagingActionName,
@@ -51,13 +54,28 @@ export interface SimulationRequest {
 }
 
 export interface SimulationExample {
-  incidentId: string;
+  incidentId: string | null;
+  alertId?: string;
+  dropped?: boolean;
   serviceId: string;
   summary: string;
   action: PrePagingActionName;
   control: PrePagingControlName | null;
   reason: string;
   at: Date;
+}
+
+export interface SimulationCoverage {
+  totalAlertsInWindow: number;
+  alertsReplayed: number;
+  droppedAlertsIncluded: number;
+  excluded: {
+    truncatedByLimit: number;
+    missingContext: number;
+    nonTriggerOrDuplicateAlert: number;
+    otherServicesScope: number;
+  };
+  gaps: string[];
 }
 
 export interface SimulationOutcome {
@@ -83,11 +101,12 @@ export interface SimulationOutcome {
   /** Incidents each orchestration rule matched, decisive or not, by rule id. */
   matchedRules: Record<string, number>;
   examples: SimulationExample[];
+  coverage: SimulationCoverage;
 }
 
 type Row = {
   alertId: string;
-  incidentId: string;
+  incidentId: string | null;
   serviceId: string;
   teamId: string | null;
   status: string;
@@ -97,10 +116,30 @@ type Row = {
   fingerprintHash: string | null;
   labels: unknown;
   payload: unknown;
-  urgency: IncidentUrgency;
+  urgency: IncidentUrgency | null;
   createdAt: Date;
-  incidentCreatedAt: Date;
+  incidentCreatedAt: Date | null;
 };
+
+const syntheticKey = (row: Pick<Row, 'incidentId' | 'alertId'>) =>
+  row.incidentId ?? `dropped:${row.alertId}`;
+
+function hasPayloadContext(raw: unknown): raw is Record<string, unknown> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+  const record = raw as Record<string, unknown>;
+  return (
+    typeof record.summary === 'string' ||
+    typeof record.source === 'string' ||
+    typeof record.severity === 'string' ||
+    Object.keys(record).length > 0
+  );
+}
+
+function fallbackDroppedUrgency(severity: string | null): IncidentUrgency {
+  const level = severity?.toLowerCase();
+  if (level === 'critical' || level === 'error') return 'HIGH';
+  return 'LOW';
+}
 
 /**
  * Replays the pre-paging controls over the last `days` of alerts, read-only. Dedup, flapping and storm
@@ -125,20 +164,36 @@ export async function simulatePrePagingControls(
     },
   });
   try {
-    const rows = await withDbBudget(
+    const [rows, totalInWindow, otherServicesCount] = await withDbBudget(
       { maxDbMs: Math.max(settings.maxDbMs, 10_000) },
       tx =>
-        tx.$queryRaw<Row[]>`
-        SELECT a."id" AS "alertId", i."id" AS "incidentId", a."serviceId", s."teamId", a."status", a."dedupKey",
-               a."severity", a."resourceKey", a."fingerprintHash", a."labels", a."payload",
-               i."urgency", a."createdAt", i."createdAt" AS "incidentCreatedAt"
-        FROM "Alert" a
-        JOIN "Incident" i ON i."id" = a."incidentId"
-        JOIN "Service" s ON s."id" = a."serviceId"
-        WHERE a."createdAt" >= ${windowStart} AND a."createdAt" <= ${now}
-          ${request.serviceId ? Prisma.sql`AND a."serviceId" = ${request.serviceId}` : Prisma.empty}
-        ORDER BY a."createdAt" ASC
-        LIMIT ${SIMULATION_MAX_ALERTS + 1}`
+        Promise.all([
+          tx.$queryRaw<Row[]>`
+            SELECT a."id" AS "alertId", i."id" AS "incidentId", a."serviceId", s."teamId", a."status", a."dedupKey",
+                   a."severity", a."resourceKey", a."fingerprintHash", a."labels", a."payload",
+                   i."urgency", a."createdAt", i."createdAt" AS "incidentCreatedAt"
+            FROM "Alert" a
+            LEFT JOIN "Incident" i ON i."id" = a."incidentId"
+            JOIN "Service" s ON s."id" = a."serviceId"
+            WHERE a."createdAt" >= ${windowStart} AND a."createdAt" <= ${now}
+              ${request.serviceId ? Prisma.sql`AND a."serviceId" = ${request.serviceId}` : Prisma.empty}
+            ORDER BY a."createdAt" ASC
+            LIMIT ${SIMULATION_MAX_ALERTS + 1}`,
+          tx.alert.count({
+            where: {
+              createdAt: { gte: windowStart, lte: now },
+              ...(request.serviceId ? { serviceId: request.serviceId } : {}),
+            },
+          }),
+          request.serviceId
+            ? tx.alert.count({
+                where: {
+                  createdAt: { gte: windowStart, lte: now },
+                  serviceId: { not: request.serviceId },
+                },
+              })
+            : Promise.resolve(0),
+        ])
     );
     const truncated = rows.length > SIMULATION_MAX_ALERTS;
     const alerts = rows.slice(0, SIMULATION_MAX_ALERTS);
@@ -157,7 +212,10 @@ export async function simulatePrePagingControls(
     if (candidate) {
       const scopeKey = noiseScopeKey(request.serviceId ?? null);
       const policies = new Map<string, CompiledPolicy>(
-        [...snapshot.policies].map(([key, policy]) => [key, { ...policy, mode: 'SHADOW' as const }])
+        [...snapshot.policies].map(([key, policy]) => [
+          key,
+          policy.mode === 'OFF' ? policy : { ...policy, mode: 'SHADOW' as const },
+        ])
       );
       if (candidate.definition || !policies.has(scopeKey))
         policies.set(
@@ -173,17 +231,40 @@ export async function simulatePrePagingControls(
       const serviceTeams = new Map(snapshot.serviceTeams);
       for (const [serviceId, teamId] of candidate.serviceTeams ?? [])
         serviceTeams.set(serviceId, teamId);
+      let topology = snapshot.topology;
+      if (candidate.definition?.storm?.topology) {
+        const edges = await loadActiveEdges(prisma);
+        const mutableTopology = new Map(snapshot.topology);
+        const candidates = new Set<string>(alerts.map(a => a.serviceId));
+        if (request.serviceId) candidates.add(request.serviceId);
+        for (const edge of edges) {
+          candidates.add(edge.upstreamServiceId);
+          candidates.add(edge.downstreamServiceId);
+        }
+        const globalPol = policies.get(GLOBAL_NOISE_SCOPE_KEY);
+        for (const sid of candidates) {
+          const eff = policies.get(noiseScopeKey(sid)) ?? globalPol;
+          if (eff?.definition.storm.enabled && eff.definition.storm.topology) {
+            mutableTopology.set(sid, topologyScope(edges, sid) ?? [sid]);
+          }
+        }
+        topology = mutableTopology;
+      }
       snapshot = {
         ...snapshot,
         policies,
         windows: [...(candidate.windows ?? []), ...snapshot.windows],
         rules: [...(candidate.rules ?? []), ...snapshot.rules],
         serviceTeams,
+        topology,
       };
     } else {
-      // Preview what the saved controls would do, whatever mode they are in.
+      // Preview what the saved controls would do, honoring explicit per-service OFF overrides.
       const policies = new Map(
-        [...snapshot.policies].map(([key, policy]) => [key, { ...policy, mode: 'SHADOW' as const }])
+        [...snapshot.policies].map(([key, policy]) => [
+          key,
+          policy.mode === 'OFF' ? policy : { ...policy, mode: 'SHADOW' as const },
+        ])
       );
       snapshot = { ...snapshot, policies };
     }
@@ -191,9 +272,11 @@ export async function simulatePrePagingControls(
     // In-memory history for the lookups: rows are replayed in time order, so "earlier" means already seen.
     const seen: Row[] = [];
     const firstAlertOfIncident = new Map<string, string>();
-    for (const row of alerts)
+    for (const row of alerts) {
+      if (!row.incidentId) continue;
       if (!firstAlertOfIncident.has(row.incidentId))
         firstAlertOfIncident.set(row.incidentId, row.alertId);
+    }
     const labelsOf = (raw: unknown): Record<string, string> | null =>
       raw && typeof raw === 'object' && !Array.isArray(raw)
         ? Object.fromEntries(
@@ -210,13 +293,17 @@ export async function simulatePrePagingControls(
         yield row;
       }
     }
-    const opensIncident = (row: Row) => firstAlertOfIncident.get(row.incidentId) === row.alertId;
+    const opensIncident = (row: Row) =>
+      row.incidentId !== null
+        ? firstAlertOfIncident.get(row.incidentId) === row.alertId
+        : row.status === 'TRIGGERED' && hasPayloadContext(row.payload);
     /** Incidents this replay grouped under a storm parent: never parents themselves, as in the live lookup. */
     const stormChildren = new Set<string>();
     const lookups: PrePagingLookups = {
       async findOpenIncidentByFingerprint(serviceId, hash, since) {
         for (const row of recentRows(since))
           if (
+            row.incidentId !== null &&
             row.serviceId === serviceId &&
             row.fingerprintHash === hash &&
             row.status === 'TRIGGERED'
@@ -227,7 +314,8 @@ export async function simulatePrePagingControls(
       async countRecentIncidents(serviceIds, since) {
         const ids = new Set<string>();
         for (const row of recentRows(since))
-          if (serviceIds.includes(row.serviceId) && opensIncident(row)) ids.add(row.incidentId);
+          if (serviceIds.includes(row.serviceId) && opensIncident(row))
+            ids.add(syntheticKey(row));
         return ids.size;
       },
       async findStormParent(serviceIds, since, preferServiceId) {
@@ -235,13 +323,14 @@ export async function simulatePrePagingControls(
         // Same order as the live lookup: the alert's own service first, then the earliest.
         for (const row of recentRows(since))
           if (
+            row.incidentId !== null &&
             serviceIds.includes(row.serviceId) &&
             opensIncident(row) &&
             !stormChildren.has(row.incidentId) &&
             (!parent || row.serviceId === preferServiceId || parent.serviceId !== preferServiceId)
           )
             parent = row;
-        return parent ? { id: parent.incidentId } : null;
+        return parent && parent.incidentId ? { id: parent.incidentId } : null;
       },
       async recentAlertStatuses(serviceId, key, since, limit) {
         const statuses: string[] = [];
@@ -276,17 +365,39 @@ export async function simulatePrePagingControls(
       bySource: {},
       matchedRules: {},
       examples: [],
+      coverage: {
+        totalAlertsInWindow: totalInWindow,
+        alertsReplayed: 0,
+        droppedAlertsIncluded: 0,
+        excluded: {
+          truncatedByLimit: Math.max(0, totalInWindow - alerts.length),
+          missingContext: 0,
+          nonTriggerOrDuplicateAlert: 0,
+          otherServicesScope: otherServicesCount,
+        },
+        gaps: [],
+      },
     };
     for (const row of alerts) {
-      if (firstAlertOfIncident.get(row.incidentId) === row.alertId && row.status === 'TRIGGERED') {
+      const isLinkedFirst =
+        row.incidentId !== null && firstAlertOfIncident.get(row.incidentId) === row.alertId;
+      const isDroppedTrigger = row.incidentId === null && row.status === 'TRIGGERED';
+      const hasContext = !isDroppedTrigger || hasPayloadContext(row.payload);
+      if (isDroppedTrigger && !hasContext) {
+        outcome.coverage.excluded.missingContext += 1;
+        seen.push(row);
+        continue;
+      }
+      if ((isLinkedFirst && row.status === 'TRIGGERED') || (isDroppedTrigger && hasContext)) {
         const payload = (row.payload ?? {}) as Record<string, unknown>;
+        const derivedUrgency = row.urgency ?? fallbackDroppedUrgency(row.severity);
         const input: PrePagingInput = {
           serviceId: row.serviceId,
           teamId: row.teamId,
           source: typeof payload.source === 'string' ? payload.source : 'unknown',
           summary: typeof payload.summary === 'string' ? payload.summary : '',
           severity: row.severity,
-          urgency: row.urgency,
+          urgency: derivedUrgency,
           labels: labelsOf(row.labels) ?? {},
           resourceKey: row.resourceKey,
           fingerprintHash: row.fingerprintHash,
@@ -298,13 +409,15 @@ export async function simulatePrePagingControls(
           deadlineMs: 250,
         });
         outcome.incidentsEvaluated += 1;
+        outcome.coverage.alertsReplayed += 1;
+        if (row.incidentId === null) outcome.coverage.droppedAlertsIncluded += 1;
         if (
           decision.action === 'NONE' &&
           input.urgency === 'HIGH' &&
           !resolvePolicy(snapshot, input.serviceId)?.definition.allowHighUrgency
         )
           outcome.highUrgencyExempt += 1;
-        if (decision.action === 'GROUP_CHILD') stormChildren.add(row.incidentId);
+        if (decision.action === 'GROUP_CHILD') stormChildren.add(syntheticKey(row));
         if (decision.failOpen && decision.failOpen.reason !== 'off') outcome.failOpen += 1;
         const rowPolicy = resolvePolicy(snapshot, input.serviceId);
         if (rowPolicy && decideStatic(input, rowPolicy, snapshot, row.createdAt).guarded.length > 0)
@@ -335,6 +448,8 @@ export async function simulatePrePagingControls(
           if (outcome.examples.length < 10)
             outcome.examples.push({
               incidentId: row.incidentId,
+              alertId: row.alertId,
+              ...(row.incidentId === null ? { dropped: true } : {}),
               serviceId: row.serviceId,
               summary: input.summary.slice(0, 140),
               action: decision.action,
@@ -343,8 +458,39 @@ export async function simulatePrePagingControls(
               at: row.createdAt,
             });
         }
+      } else {
+        outcome.coverage.excluded.nonTriggerOrDuplicateAlert += 1;
       }
       seen.push(row);
+    }
+    if (outcome.coverage.excluded.truncatedByLimit > 0) {
+      outcome.coverage.gaps.push(
+        `${outcome.coverage.excluded.truncatedByLimit.toLocaleString('en-US')} older alerts in the window were excluded by the ${SIMULATION_MAX_ALERTS.toLocaleString('en-US')}-alert replay limit.`
+      );
+    }
+    if (outcome.coverage.excluded.missingContext > 0) {
+      outcome.coverage.gaps.push(
+        `${outcome.coverage.excluded.missingContext} previously dropped alert${outcome.coverage.excluded.missingContext === 1 ? ' lacks' : 's lack'} payload context and could not be replayed.`
+      );
+    }
+    if (outcome.coverage.droppedAlertsIncluded > 0) {
+      outcome.coverage.gaps.push(
+        `${outcome.coverage.droppedAlertsIncluded} previously dropped alert${outcome.coverage.droppedAlertsIncluded === 1 ? ' was' : 's were'} replayed from stored payloads with inferred urgency (no incident existed).`
+      );
+    }
+    if (outcome.coverage.excluded.nonTriggerOrDuplicateAlert > 0) {
+      outcome.coverage.gaps.push(
+        `${outcome.coverage.excluded.nonTriggerOrDuplicateAlert} resolved or follow-up alert${outcome.coverage.excluded.nonTriggerOrDuplicateAlert === 1 ? '' : 's'} were used as history only and not counted as new incident candidates.`
+      );
+    }
+    if (
+      request.serviceId &&
+      (snapshot.topology.get(request.serviceId)?.length ?? 0) > 1 &&
+      otherServicesCount > 0
+    ) {
+      outcome.coverage.gaps.push(
+        `${otherServicesCount} alerts on other services were outside this single-service replay, so cross-service storm correlation may be undercounted.`
+      );
     }
     await prisma.intelligenceEvaluationRun.update({
       where: { id: run.id },
@@ -367,6 +513,7 @@ export async function simulatePrePagingControls(
           guardedCritical: outcome.guardedCritical,
           byControl: outcome.byControl,
           byAction: outcome.byAction,
+          coverage: outcome.coverage as unknown as Prisma.InputJsonValue,
         },
       },
     });

@@ -36,7 +36,7 @@ export default async function NewWebhookPage({
 
   if (!service) {
     return (
-      <main className="mx-auto w-full max-w-4xl py-12 px-4">
+      <div className="mx-auto w-full max-w-4xl py-12 px-4">
         <Card className="text-center py-12">
           <CardContent className="flex flex-col items-center justify-center p-6 text-center">
             <h2 className="text-2xl font-bold mb-2">Service Not Found</h2>
@@ -48,14 +48,14 @@ export default async function NewWebhookPage({
             </Button>
           </CardContent>
         </Card>
-      </main>
+      </div>
     );
   }
 
   const createWebhookWithId = createWebhookIntegration.bind(null, id);
 
   return (
-    <main className="w-full px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
+    <div className="w-full px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
       <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
         <Link
           href="/services"
@@ -213,6 +213,6 @@ export default async function NewWebhookPage({
           </form>
         </Card>
       </div>
-    </main>
+    </div>
   );
 }

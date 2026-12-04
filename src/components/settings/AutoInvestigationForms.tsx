@@ -319,6 +319,10 @@ function ServiceScope({
           Only selected services
         </label>
       </div>
+      <p className="text-xs text-muted-foreground">
+        Incidents on services without an owning team or marked private on status pages still match
+        these rules (reading workspace-wide read-only with viewer-checked citations).
+      </p>
       {picked !== null && (
         <div className="space-y-2 rounded-md border border-border p-3">
           {picked.map(serviceId => (

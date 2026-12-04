@@ -20,6 +20,7 @@ import IncidentTimeline from '@/components/incident/detail/IncidentTimeline';
 import InsightsInspectorHost from './InsightsInspectorHost';
 import InsightsSections, { runbookTrackRecord } from './InsightsSections';
 import IntelligenceStrip from './IntelligenceStrip';
+import { RerunInvestigationButton } from './RerunInvestigationButton';
 import IntelligenceStateNote from './IntelligenceStateNote';
 import { CAPABILITIES, hasCapability } from '@/lib/authorization';
 
@@ -141,6 +142,7 @@ async function InsightsSection({
     decision?.mode === 'ON' &&
     (SQUIRE_FAILED.has(decision.outcome) || decision.outcome.endsWith('INVESTIGATION_UNAVAILABLE'));
   const canManage = Boolean(actor && hasCapability(actor.role, CAPABILITIES.INTELLIGENCE_MANAGE));
+  const canRerun = canManage && (insights.canRerunInvestigation ?? true);
   // Only asked when nothing else would fill the card: a person with no usable connection learns why.
   const noConnections =
     aiOn && !investigation && !ai && !running && !failed && actor
@@ -292,14 +294,17 @@ async function InsightsSection({
             </p>
           )}
           {(investigation || failed) && proactive && (
-            <a
-              href="?insights=briefing"
-              data-insights-open="briefing"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-foreground underline-offset-2 hover:underline"
-            >
-              {investigation ? 'See full investigation' : 'See evidence'}
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
+            <div className="flex flex-wrap items-center gap-3">
+              <a
+                href="?insights=briefing"
+                data-insights-open="briefing"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-foreground underline-offset-2 hover:underline"
+              >
+                {investigation ? 'See full investigation' : 'See evidence'}
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+              {canRerun && <RerunInvestigationButton incidentId={insights.incidentId} />}
+            </div>
           )}
         </div>
       )}

@@ -107,6 +107,7 @@ export const SQUIRE_BRIEF_FEEDBACK_ACTIONS = {
 } as const;
 
 export type SquireDestination = 'WAR_ROOM' | 'ALERT_THREAD';
+export type SquirePublishStatus = 'delivered' | 'queued' | 'suppressed' | 'failed';
 /** Alert-thread messages are recorded under their own kind, so they never collide with the war room's. */
 const storedKind = (update: SquireChannelUpdate) =>
   update.destination === 'ALERT_THREAD' ? `${update.kind}@ALERT` : update.kind;
@@ -238,16 +239,30 @@ interface ChannelTarget {
   rendered: unknown;
 }
 
-export async function publishSquireUpdate(update: SquireChannelUpdate): Promise<void> {
+export async function publishSquireUpdate(
+  update: SquireChannelUpdate
+): Promise<SquirePublishStatus> {
   try {
     const outcomes = await publish(update);
-    if (outcomes.some(outcome => RETRYABLE.has(outcome))) await scheduleRetry(update);
+    const hasRetryable = outcomes.some(outcome => RETRYABLE.has(outcome));
+    if (hasRetryable) await scheduleRetry(update);
+    if (!outcomes.length || outcomes.every(outcome => outcome === 'not_allowed')) {
+      return 'suppressed';
+    }
+    if (hasRetryable || outcomes.some(outcome => outcome === 'busy')) {
+      return 'queued';
+    }
+    if (outcomes.some(outcome => outcome === 'auth_failed' || outcome === 'failed')) {
+      return 'failed';
+    }
+    return 'delivered';
   } catch (error) {
     // Per-channel failures are counted in publish(); this only catches a failed lookup before them.
     logger.warn('[Squire] Channel update failed', {
       kind: update?.kind,
       error: error instanceof Error ? error.name : 'error',
     });
+    return 'failed';
   }
 }
 

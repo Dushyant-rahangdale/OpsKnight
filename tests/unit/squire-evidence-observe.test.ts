@@ -203,6 +203,73 @@ describe('SquireEvidenceRegistry.observe', () => {
     expect(out.error).toMatch(/could not be verified/);
   });
 
+  it('compacts oversized alert payloads and change diffs to the investigation step budget without failing verification', async () => {
+    const alertEvidence = registry();
+    const alertOut = (await alertEvidence.observe(
+      'get_alert_payload',
+      { incidentId: 'inc-1', alertId: 'alt-1' },
+      {
+        id: 'alt-1',
+        href: '/alerts/alt-1',
+        incidentId: 'inc-1',
+        title: 'High latency on checkout',
+        status: 'TRIGGERED',
+        severity: 'CRITICAL',
+        payload: {
+          summary: 'x'.repeat(2_000),
+          stacktrace: 'line\n'.repeat(400),
+        },
+        labels: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`label_${i}`, `val-${i}`])),
+        truncated: false,
+      },
+      1_800
+    )) as Observed;
+    expect(alertOut.error).toBeUndefined();
+    expect(alertEvidence.verified).toBe(true);
+    expect(alertOut.truncated).toBe(true);
+    expect(Buffer.byteLength(JSON.stringify(alertOut.data))).toBeLessThanOrEqual(1_800);
+    expect(alertOut.evidence.map(e => [e.kind, e.id])).toEqual([
+      ['alert', 'alt-1'],
+      ['incident', 'inc-1'],
+    ]);
+
+    const diffEvidence = registry();
+    const files = Array.from({ length: 10 }, (_, i) => ({
+      path: `src/services/checkout/handler_${i}.ts`,
+      status: 'modified',
+      additions: 12,
+      deletions: 4,
+    }));
+    const diffOut = (await diffEvidence.observe(
+      'get_change_diff',
+      { changeId: 'chg-1' },
+      {
+        kind: 'diff',
+        provider: 'github',
+        ref: 'c19324e4edca',
+        title: 'Tune checkout retries',
+        url: 'https://github.com/org/repo/commit/c19324e4edca',
+        connectionId: 'conn-gh',
+        changeId: 'chg-1',
+        filesChanged: 10,
+        additions: 120,
+        deletions: 40,
+        files,
+        patch: '+retryCount = 5\n'.repeat(200),
+        truncated: false,
+      },
+      1_800
+    )) as Observed;
+    expect(diffOut.error).toBeUndefined();
+    expect(diffEvidence.verified).toBe(true);
+    expect(diffOut.truncated).toBe(true);
+    expect(Buffer.byteLength(JSON.stringify(diffOut.data))).toBeLessThanOrEqual(1_800);
+    expect(diffOut.evidence.map(e => [e.kind, e.id]).sort()).toEqual([
+      ['change', 'chg-1'],
+      ['observability', 'conn-gh'],
+    ]);
+  });
+
   it('shows the model short handles and keeps uuid, digest and read time on the server', async () => {
     const evidence = registry();
     const out = (await evidence.observe(

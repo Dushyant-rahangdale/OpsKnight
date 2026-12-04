@@ -72,6 +72,12 @@ export async function readEvidencePackForActor(
   return note ? packForActor(actor, note.content) : null;
 }
 
+export interface DestinationDeliveryView {
+  target: string;
+  status: 'queued' | 'delivered' | 'suppressed' | 'failed';
+  reason?: string;
+}
+
 export interface AutoInvestigationDecisionView {
   createdAt: Date;
   completedAt: Date | null;
@@ -85,6 +91,33 @@ export interface AutoInvestigationDecisionView {
   costMicros: number | null;
   linkedIncidentId: string | null;
   feedback: string | null;
+  delivery: DestinationDeliveryView[];
+}
+
+function parseDeliveryView(facts: unknown): DestinationDeliveryView[] {
+  if (!facts || typeof facts !== 'object') return [];
+  const delivery = Reflect.get(facts, 'delivery');
+  if (!delivery || typeof delivery !== 'object') return [];
+  const raw = Reflect.get(delivery, 'destinations');
+  if (!Array.isArray(raw)) return [];
+  const result: DestinationDeliveryView[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const target = Reflect.get(item, 'target');
+    const status = Reflect.get(item, 'status');
+    const reason = Reflect.get(item, 'reason');
+    if (
+      typeof target === 'string' &&
+      (status === 'queued' || status === 'delivered' || status === 'suppressed' || status === 'failed')
+    ) {
+      result.push({
+        target,
+        status,
+        ...(typeof reason === 'string' && reason ? { reason } : {}),
+      });
+    }
+  }
+  return result;
 }
 
 /**
@@ -117,6 +150,7 @@ export async function getAutoInvestigationForActor(
         costMicros: true,
         linkedIncidentId: true,
         feedback: true,
+        facts: true,
       },
     }),
   ]);
@@ -124,5 +158,11 @@ export async function getAutoInvestigationForActor(
   if (!options.incidentReadable && !(await canReadIncident(actor, incidentId))) return null;
   const evidence = note ? await packForActor(actor, note.content) : null;
   if (!evidence && decisions.length === 0) return null;
-  return { evidence, decisions };
+  return {
+    evidence,
+    decisions: decisions.map(({ facts, ...row }) => ({
+      ...row,
+      delivery: parseDeliveryView(facts),
+    })),
+  };
 }

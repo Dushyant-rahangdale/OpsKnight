@@ -7,7 +7,7 @@ import { dbNow, withDbBudget } from '../jobs/db-budget';
 import { deferWorkItem, WORK_KINDS, type ClaimedWorkItem } from '../jobs/work-queue';
 import { resolveEffectivePolicy } from '../settings/service';
 import { getAiSettings } from '../ai/settings';
-import { PROACTIVE_LIMITS, proactiveAiActor } from '../memory/contract';
+import { PROACTIVE_LIMITS } from '../memory/contract';
 import { investigateIncident } from '../memory/proactive-investigation';
 import { writeProactiveNote } from '../memory/proactive';
 import { investigationContentSchema, type InvestigationContent } from '../memory/proactive-content';
@@ -21,12 +21,13 @@ import {
   withAttempt,
 } from '../memory/proactive-live';
 import {
-  AUTO_INVESTIGATION_LIMITS,
+  MATCH_TRIGGERS,
   estimatedTokens,
   parseDefinition,
   usesModel,
   type Depth,
   type RuleAction,
+  type Trigger,
 } from './contract';
 import { classificationTrigger, selectRule, type PolicyLink } from './evaluate';
 import { buildFacts, loadIncidentForFacts } from './facts';
@@ -38,10 +39,44 @@ import {
   type EvidencePack,
 } from './evidence';
 import { readVerdict, renderSummary, synthesizeSummary } from './synthesize';
-import { deliverAutoInvestigation } from './deliver';
+import {
+  DELIVERY_RETRY_MAX_ATTEMPTS,
+  deliverAutoInvestigation,
+  destinationEndpointDigest,
+  destinationKey,
+  findLatestDeliveryDecisionId,
+  initialDeliveryReceipt,
+  isDeliveryReceiptOutstanding,
+  isRetryableDestination,
+  nextDeliveryRetryAt,
+  persistDeliveryReceipt,
+  readDeliveryReceipt,
+  readDeliverySnapshot,
+  supersedePriorDeliveries,
+  suppressDisallowedDeliveryTargets,
+  type DeliveryInput,
+  type DeliveryReceipt,
+  type DeliveryTarget,
+} from './deliver';
+import {
+  ABANDONED_AFTER_MS,
+  AUTO_INVESTIGATION_BUDGET_MS,
+  correlatedRun,
+  reconcileWaitingOrDedupedRun,
+} from './linked-recovery';
+import {
+  admitAutoRun,
+  currentActiveRuleForScope,
+  lockAdmissionScopes,
+  microsPerToken,
+  spentOnIncident,
+} from './admission';
 import { EVIDENCE_NOTE_KIND } from './view';
 
 type Budget = { maxDbMs: number };
+type DbClient = Prisma.TransactionClient | typeof prisma;
+
+export { AUTO_INVESTIGATION_BUDGET_MS };
 
 /**
  * The AUTO_INVESTIGATION lane job: decide (policy), then gather evidence (no model), then summarise or
@@ -53,16 +88,13 @@ type Budget = { maxDbMs: number };
 
 export type AutoInvestigationOutcome = 'ran' | 'shadow' | 'waiting' | 'deduped' | 'skipped' | 'off';
 
-/** The lane's job budget for this kind; the investigation concludes this long before it ends. */
-export const AUTO_INVESTIGATION_BUDGET_MS = 180_000;
-/** A RUNNING decision older than this outlived any run: its process died. */
-const ABANDONED_AFTER_MS = 2 * AUTO_INVESTIGATION_BUDGET_MS;
 const INVESTIGATION_DEADLINE_MS = 150_000;
 /** An escalating summary below this top confidence hands over to the full investigation. */
 const ESCALATE_BELOW = 0.5;
 
 export interface RunDependencies extends EvidenceDependencies {
   now?: () => Date;
+  beforeReserveLock?: () => Promise<void>;
 }
 
 const metric = (mode: string, depth: string, outcome: string) => {
@@ -73,58 +105,6 @@ const metric = (mode: string, depth: string, outcome: string) => {
   }
 };
 
-/** Micro-dollars per model token from the last week of recorded spend; a fixed estimate before any. */
-async function microsPerToken(): Promise<number> {
-  const days = await prisma.aiUsageDay.findMany({
-    orderBy: { day: 'desc' },
-    take: 7,
-    select: { inputTokens: true, outputTokens: true, costMicros: true },
-  });
-  const tokens = days.reduce((sum, day) => sum + day.inputTokens + day.outputTokens, 0);
-  const cost = days.reduce((sum, day) => sum + Number(day.costMicros ?? 0), 0);
-  return tokens >= 10_000 && cost > 0
-    ? cost / tokens
-    : AUTO_INVESTIGATION_LIMITS.fallbackMicrosPerToken;
-}
-
-/** What this incident's model calls cost since `since` (every proactive call runs as the incident's identity). */
-async function spentOnIncident(incidentId: string, since: Date): Promise<number> {
-  const rows = await prisma.$queryRaw<Array<{ cost: bigint | null }>>(Prisma.sql`
-    SELECT COALESCE(SUM("costMicros"), 0)::bigint AS cost FROM "AiTokenReservation"
-    WHERE "actorId" = ${proactiveAiActor(incidentId)} AND "createdAt" >= ${since}`);
-  return Number(rows[0]?.cost ?? 0);
-}
-
-/** What one rule has spent since `since`: recorded cost, or the estimate for runs still in flight. */
-async function spentByRule(scopeKey: string, ruleId: string, since: Date): Promise<number> {
-  const rows = await prisma.$queryRaw<Array<{ cost: bigint | null }>>(Prisma.sql`
-    SELECT COALESCE(SUM(COALESCE("costMicros", "estimatedCostMicros")), 0)::bigint AS cost
-    FROM "AutoInvestigationDecision"
-    WHERE "scopeKey" = ${scopeKey} AND "ruleId" = ${ruleId} AND "mode" = 'ON'
-      AND "ranDepth" IN ('SUMMARY', 'INVESTIGATE', 'ESCALATING') AND "createdAt" >= ${since}`);
-  return Number(rows[0]?.cost ?? 0);
-}
-
-/**
- * What every model-backed run a policy governs has spent since `since`: the workspace counts all of them, a team
- * its services' incidents, a service its own.
- */
-async function spentByScope(scopeKey: string, since: Date): Promise<number> {
-  const [kind, id] = scopeKey.split(':');
-  const scope =
-    kind === 'TEAM'
-      ? Prisma.sql`AND "teamId" = ${id}`
-      : kind === 'SERVICE'
-        ? Prisma.sql`AND "serviceId" = ${id}`
-        : Prisma.empty;
-  const rows = await prisma.$queryRaw<Array<{ cost: bigint | null }>>(Prisma.sql`
-    SELECT COALESCE(SUM(COALESCE("costMicros", "estimatedCostMicros")), 0)::bigint AS cost
-    FROM "AutoInvestigationDecision"
-    WHERE "mode" = 'ON' AND "ranDepth" IN ('SUMMARY', 'INVESTIGATE', 'ESCALATING')
-      AND "createdAt" >= ${since} ${scope}`);
-  return Number(rows[0]?.cost ?? 0);
-}
-
 /**
  * Conclusion reuse: a recent run on another incident of the same service, opened by the same alert fingerprint,
  * whose evidence says the same thing (equal pack digest). Its conclusion is reused instead of paying again.
@@ -132,10 +112,12 @@ async function spentByScope(scopeKey: string, since: Date): Promise<number> {
 async function reusableConclusion(
   incidentId: string,
   serviceId: string,
+  teamId: string | null,
   fingerprint: string | null,
   digest: string,
   windowMinutes: number,
-  now: Date
+  now: Date,
+  requiredDepth?: Depth
 ): Promise<{ incidentId: string; content: InvestigationContent } | null> {
   if (!fingerprint || windowMinutes <= 0) return null;
   const since = new Date(now.getTime() - windowMinutes * 60_000);
@@ -153,23 +135,69 @@ async function reusableConclusion(
   });
   const ids = peers.flatMap(row => (row.incidentId ? [row.incidentId] : []));
   if (!ids.length) return null;
-  const notes = await prisma.squireProactiveNote.findMany({
-    where: {
-      incidentId: { in: ids },
-      kind: { in: [EVIDENCE_NOTE_KIND, 'INVESTIGATION'] },
-      updatedAt: { gte: since },
-    },
-    select: { incidentId: true, kind: true, content: true },
-  });
+  const [notes, decisions, latestBinding, latestConnection] = await Promise.all([
+    prisma.squireProactiveNote.findMany({
+      where: {
+        incidentId: { in: ids },
+        kind: { in: [EVIDENCE_NOTE_KIND, 'INVESTIGATION'] },
+        updatedAt: { gte: since },
+      },
+      select: { incidentId: true, kind: true, content: true, updatedAt: true },
+    }),
+    prisma.autoInvestigationDecision.findMany({
+      where: { incidentId: { in: ids }, createdAt: { gte: since } },
+      orderBy: { createdAt: 'desc' },
+      select: { incidentId: true, outcome: true },
+    }),
+    prisma.telemetryBinding
+      ?.findFirst?.({
+        where: { serviceId },
+        orderBy: { updatedAt: 'desc' },
+        select: { updatedAt: true },
+      })
+      ?.catch(() => null) ?? Promise.resolve(null),
+    prisma.observabilityConnection
+      ?.findFirst?.({
+        where: {
+          OR: [
+            { telemetryBindings: { some: { serviceId } } },
+            { allowedTeamIds: { isEmpty: true } },
+            ...(teamId ? [{ allowedTeamIds: { has: teamId } }] : []),
+          ],
+        },
+        orderBy: { updatedAt: 'desc' },
+        select: { updatedAt: true },
+      })
+      ?.catch(() => null) ?? Promise.resolve(null),
+  ]);
+  const latestDecisionByIncident = new Map<string, string>();
+  for (const row of decisions) {
+    if (!latestDecisionByIncident.has(row.incidentId)) {
+      latestDecisionByIncident.set(row.incidentId, row.outcome);
+    }
+  }
+  const latestConfigMs = Math.max(
+    latestBinding?.updatedAt?.getTime() ?? 0,
+    latestConnection?.updatedAt?.getTime() ?? 0
+  );
   for (const id of ids) {
+    const decisionOutcome = latestDecisionByIncident.get(id);
+    // Never reuse unavailable, error, evidence-only, or degraded fallback outcomes across incidents.
+    if (decisionOutcome !== 'DONE' && decisionOutcome !== 'REUSED') continue;
     const evidence = notes.find(note => note.incidentId === id && note.kind === EVIDENCE_NOTE_KIND);
     const conclusion = notes.find(note => note.incidentId === id && note.kind === 'INVESTIGATION');
+    if (latestConfigMs > 0 && (!conclusion || conclusion.updatedAt.getTime() < latestConfigMs)) {
+      continue;
+    }
     const sameEvidence =
       evidence &&
       typeof evidence.content === 'object' &&
       evidence.content !== null &&
       Reflect.get(evidence.content, 'digest') === digest;
     const parsed = conclusion ? investigationContentSchema.safeParse(conclusion.content) : null;
+    if (requiredDepth === 'INVESTIGATE' && parsed?.success && parsed.data.auto?.depth !== 'INVESTIGATE') {
+      continue;
+    }
     if (sameEvidence && parsed?.success && parsed.data.auto && !parsed.data.partial)
       return { incidentId: id, content: parsed.data };
   }
@@ -186,165 +214,185 @@ export const serviceSlug = (name: string | null | undefined): string | null => {
   return slug || null;
 };
 
-const startOfUtcDay = (at: Date) =>
-  new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()));
-const startOfUtcMonth = (at: Date) => new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), 1));
-const usd = (value: number) => Math.round(value * 1_000_000);
-
-/**
- * A run already concluded (or under way) on a correlated incident in the same group or the storm's parent, recent
- * enough for this rule: its id, so this incident links to it instead of paying again.
- */
-async function correlatedRun(incidentId: string, windowMinutes: number, now: Date) {
-  if (windowMinutes <= 0) return null;
-  const [members, parent] = await Promise.all([
-    prisma.correlationMember.findMany({
-      where: { incidentId, decision: 'ACCEPTED' },
-      select: { groupId: true },
-      take: 5,
-    }),
-    prisma.incidentRelationship.findFirst({
-      where: { sourceIncidentId: incidentId, type: 'PARENT_CHILD', decision: 'ACCEPTED' },
-      select: { targetIncidentId: true },
-    }),
-  ]);
-  const related = new Set<string>(parent ? [parent.targetIncidentId] : []);
-  if (members.length) {
-    const peers = await prisma.correlationMember.findMany({
-      where: {
-        groupId: { in: members.map(member => member.groupId) },
-        decision: 'ACCEPTED',
-        incidentId: { not: incidentId },
-      },
-      select: { incidentId: true },
-      take: 50,
-    });
-    for (const peer of peers) related.add(peer.incidentId);
-  }
-  if (!related.size) return null;
-  return prisma.autoInvestigationDecision.findFirst({
-    where: {
-      incidentId: { in: [...related] },
-      mode: 'ON',
-      ranDepth: { in: ['SUMMARY', 'INVESTIGATE', 'ESCALATING'] },
-      createdAt: { gte: new Date(now.getTime() - windowMinutes * 60_000) },
-      // A RUNNING row older than a run can last died with its process: never link to it.
-      OR: [
-        { outcome: 'DONE' },
-        { outcome: 'RUNNING', createdAt: { gte: new Date(now.getTime() - ABANDONED_AFTER_MS) } },
-      ],
-    },
-    orderBy: { createdAt: 'desc' },
-    select: { incidentId: true },
-  });
-}
-
-/** The ON policy and enabled rule an earlier auto run came from, if the chain still has them and nothing turned it OFF. */
-function currentRule(
-  chain: readonly PolicyLink[],
-  auto: { scopeKey: string | null; ruleId: string | null }
-): { policy: PolicyLink; rule: PolicyLink['definition']['rules'][number] } | null {
-  for (const policy of chain) {
-    if (policy.mode === 'OFF') return null;
-    if (policy.scopeKey !== auto.scopeKey) continue;
-    const rule = policy.definition.rules.find(row => row.id === auto.ruleId && row.enabled);
-    return policy.mode === 'ON' && rule ? { policy, rule } : null;
-  }
-  return null;
-}
-
-/**
- * Admission for a model-backed run: AI switches, the rule's money budget, every scoped money cap in the chain and
- * the workspace storm cap can only lower the depth (or skip, when the rule says so on exhaustion).
- */
-async function admit(input: {
-  policy: { scopeKey: string };
-  ruleId: string;
-  action: Pick<RuleAction, 'depth' | 'budget'>;
+/** Reconciles an outstanding delivery receipt against current policy rules and retries allowed targets. */
+async function reconcilePendingDelivery(input: {
+  incident: { id: string; title: string };
+  deliveryDecision: {
+    id: string;
+    scopeKey: string | null;
+    ruleId: string | null;
+    ranDepth: string | null;
+    outcome: string;
+    facts: unknown;
+  } | null;
   chain: readonly PolicyLink[];
-  estimate: number;
+  intelligenceOff: boolean;
+  existingNote: ReturnType<typeof investigationContentSchema.safeParse> | null | undefined;
   now: Date;
-  stormCap: { windowMinutes: number; maxRuns: number };
-}): Promise<{ depth: Depth; downgrade: string | null } | 'BUDGET_SKIPPED'> {
-  const { policy, ruleId, action, chain, estimate, now, stormCap } = input;
-  // Admission: AI switches, the rule's money budget and the workspace storm cap can only lower the depth.
-  let depth: Depth = action.depth;
-  let downgrade: string | null = null;
-  if (usesModel(depth)) {
-    const ai = await getAiSettings().catch(() => null);
-    const aiReady = Boolean(ai?.enabled && ai.squireEnabled);
-    const investigateReady = aiReady && Boolean(ai?.squireInvestigationEnabled);
-    if (!aiReady) {
-      depth = 'EVIDENCE';
-      downgrade = 'AI_OFF';
-    } else if ((depth === 'INVESTIGATE' || depth === 'ESCALATING') && !investigateReady) {
-      depth = 'SUMMARY';
-      downgrade = 'INVESTIGATION_OFF';
-    }
+  forceDueCheck: boolean;
+}): Promise<void> {
+  const { deliveryDecision, chain, intelligenceOff, existingNote, now, forceDueCheck } = input;
+  const priorReceipt = deliveryDecision ? readDeliveryReceipt(deliveryDecision.facts) : null;
+  if (!deliveryDecision || !isDeliveryReceiptOutstanding(priorReceipt, now, forceDueCheck)) {
+    return;
   }
-  if (usesModel(depth)) {
-    const [day, month] = await Promise.all([
-      action.budget.dailyUsd !== undefined
-        ? spentByRule(policy.scopeKey, ruleId, startOfUtcDay(now))
-        : Promise.resolve(0),
-      action.budget.monthlyUsd !== undefined
-        ? spentByRule(policy.scopeKey, ruleId, startOfUtcMonth(now))
-        : Promise.resolve(0),
-    ]);
-    const over =
-      (action.budget.dailyUsd !== undefined && day + estimate > usd(action.budget.dailyUsd)) ||
-      (action.budget.monthlyUsd !== undefined && month + estimate > usd(action.budget.monthlyUsd));
-    if (over) {
-      if (action.budget.onExhaustion === 'SKIP') {
-        return 'BUDGET_SKIPPED';
-      }
-      depth = 'EVIDENCE';
-      downgrade = 'BUDGET';
-    }
-  }
-  // Service, team and workspace money caps: every policy in the chain with a budget must have room.
-  for (const scoped of chain) {
-    const cap = scoped.definition.budget;
-    if (!usesModel(depth) || !cap || (cap.dailyUsd === undefined && cap.monthlyUsd === undefined))
-      continue;
-    const [day, month] = await Promise.all([
-      cap.dailyUsd !== undefined ? spentByScope(scoped.scopeKey, startOfUtcDay(now)) : 0,
-      cap.monthlyUsd !== undefined ? spentByScope(scoped.scopeKey, startOfUtcMonth(now)) : 0,
-    ]);
-    if (
-      (cap.dailyUsd !== undefined && day + estimate > usd(cap.dailyUsd)) ||
-      (cap.monthlyUsd !== undefined && month + estimate > usd(cap.monthlyUsd))
-    ) {
-      if (action.budget.onExhaustion === 'SKIP') {
-        return 'BUDGET_SKIPPED';
-      }
-      depth = 'EVIDENCE';
-      downgrade = `BUDGET_${scoped.scopeKey.split(':')[0]}`;
-    }
-  }
-  if (usesModel(depth)) {
-    const cap = stormCap;
-    const recent = await prisma.autoInvestigationDecision.count({
-      where: {
-        mode: 'ON',
-        ranDepth: { in: ['SUMMARY', 'INVESTIGATE', 'ESCALATING'] },
-        createdAt: { gte: new Date(now.getTime() - cap.windowMinutes * 60_000) },
-      },
+  const activeRule = intelligenceOff
+    ? null
+    : currentActiveRuleForScope(chain, deliveryDecision.scopeKey, deliveryDecision.ruleId);
+  const deliveryPlan = activeRule?.rule.action.delivery?.targets.length
+    ? activeRule.rule.action.delivery
+    : null;
+  const reconciledReceipt = suppressDisallowedDeliveryTargets(
+    priorReceipt,
+    deliveryPlan,
+    intelligenceOff ? 'intelligence_off' : 'policy_disabled',
+    now
+  );
+  const retryTargets = new Set<DeliveryTarget>(
+    reconciledReceipt.destinations
+      .filter(dest => isRetryableDestination(dest, reconciledReceipt.pendingDispatch))
+      .map(dest => dest.target)
+  );
+  if (deliveryPlan && retryTargets.size) {
+    const snapshot = readDeliverySnapshot(deliveryDecision.facts);
+    const parsedPack = snapshot
+      ? null
+      : await prisma.squireProactiveNote
+          .findUnique({
+            where: { incidentId_kind: { incidentId: input.incident.id, kind: EVIDENCE_NOTE_KIND } },
+            select: { content: true },
+          })
+          .then(noteRow => (noteRow ? evidencePackSchema.safeParse(noteRow.content) : null));
+    const depth =
+      deliveryDecision.ranDepth === 'INVESTIGATE' ||
+      deliveryDecision.ranDepth === 'SUMMARY' ||
+      deliveryDecision.ranDepth === 'EVIDENCE'
+        ? (deliveryDecision.ranDepth as Depth)
+        : 'EVIDENCE';
+    const evidenceOnlyDecision =
+      deliveryDecision.outcome.startsWith('EVIDENCE_ONLY') ||
+      deliveryDecision.outcome.startsWith('EMPTY') ||
+      depth === 'EVIDENCE';
+    const noteMatchesDecision = Boolean(
+      !evidenceOnlyDecision &&
+        existingNote?.success &&
+        (!existingNote.data.auto?.decisionId ||
+          existingNote.data.auto.decisionId === deliveryDecision.id)
+    );
+    await deliverAndRecordReceipt(deliveryDecision.id, deliveryDecision.facts, {
+      incidentId: input.incident.id,
+      decisionId: deliveryDecision.id,
+      title: input.incident.title,
+      depth,
+      plan: deliveryPlan,
+      answer: evidenceOnlyDecision
+        ? null
+        : snapshot
+          ? snapshot.answer
+          : noteMatchesDecision && existingNote?.success
+            ? chatSafeAnswer(existingNote.data)
+            : null,
+      pack: snapshot ? snapshot.pack : parsedPack?.success ? parsedPack.data : null,
+      revision:
+        reconciledReceipt.revision ??
+        (noteMatchesDecision && existingNote?.success ? existingNote.data.revision : undefined) ??
+        1,
+      onlyTargets: retryTargets,
+      priorDestinations: reconciledReceipt.destinations,
+      attempt: reconciledReceipt.attempts + 1,
+      now,
     });
-    if (recent >= cap.maxRuns) {
-      depth = 'EVIDENCE';
-      downgrade = 'STORM_CAP';
-    }
+  } else {
+    await persistDeliveryReceipt(
+      deliveryDecision.id,
+      deliveryDecision.facts,
+      reconciledReceipt
+    );
   }
-  return { depth, downgrade };
 }
 
 /** A workspace-wide run's findings stay on the incident page (checked per viewer); chat gets the link only. */
 const chatSafeAnswer = (content: InvestigationContent | null | undefined) =>
   content && content.readScope !== 'WORKSPACE' ? content.answer : null;
 
+async function deliverAndRecordReceipt(
+  decisionId: string,
+  baseFacts: unknown,
+  input: DeliveryInput
+): Promise<DeliveryReceipt> {
+  const now = input.now ?? new Date();
+  const attempt = input.attempt ?? 1;
+  let receipt: DeliveryReceipt;
+  try {
+    receipt = await deliverAutoInvestigation({ ...input, now, attempt });
+  } catch (error) {
+    const errorName = error instanceof Error ? error.name : 'error';
+    logger.warn('[Squire] Auto-investigation delivery failed', { error: errorName });
+    const iso = now.toISOString();
+    const priorMap = new Map((input.priorDestinations ?? []).map(item => [item.target, item]));
+    const destinations = input.plan.targets.map(target => {
+      const prior = priorMap.get(target);
+      if (input.onlyTargets && !input.onlyTargets.has(target) && prior) return prior;
+      const endpointDigest =
+        prior?.endpointDigest ?? destinationEndpointDigest(target, input.plan);
+      return {
+        target,
+        idempotencyKey:
+          prior?.idempotencyKey ??
+          destinationKey(input.incidentId, decisionId, target, endpointDigest),
+        endpointDigest,
+        ...(prior?.emailHashes ? { emailHashes: prior.emailHashes } : {}),
+        status: 'failed' as const,
+        error: errorName,
+        attempts: attempt,
+        updatedAt: iso,
+      };
+    });
+    receipt = {
+      decisionId,
+      outcome: 'failed',
+      destinations,
+      hasFailed: true,
+      pendingDispatch: false,
+      attempts: attempt,
+      nextRetryAt:
+        attempt < DELIVERY_RETRY_MAX_ATTEMPTS ? nextDeliveryRetryAt(now, attempt) : null,
+      revision: input.revision,
+    };
+  }
+  await persistDeliveryReceipt(decisionId, baseFacts, receipt);
+  return receipt;
+}
+
+async function resolveIncidentResolutionHints(
+  incident: NonNullable<Awaited<ReturnType<typeof loadIncidentForFacts>>>,
+  extraction: ReturnType<typeof parseDefinition>['extraction']
+): Promise<Parameters<typeof collectEvidence>[0]['resolution']> {
+  const facts = buildFacts(incident, 'CREATED', extraction);
+  const [alias, service] = await Promise.all([
+    prisma.catalogServiceAlias.findFirst({
+      where: { serviceId: incident.serviceId },
+      orderBy: { name: 'asc' },
+      select: { name: true },
+    }),
+    prisma.service.findUnique({
+      where: { id: incident.serviceId },
+      select: { name: true },
+    }),
+  ]);
+  return {
+    service: facts.serviceName ?? alias?.name ?? serviceSlug(service?.name) ?? null,
+    alternates: [alias?.name, serviceSlug(service?.name)].filter(
+      (name): name is string => Boolean(name) && name !== facts.serviceName
+    ),
+    env: facts.environment,
+    entity: facts.entity,
+    source: facts.source,
+  };
+}
+
 export async function runAutoInvestigation(
-  item: Pick<ClaimedWorkItem, 'subjectKey' | 'generation'>,
+  item: Pick<ClaimedWorkItem, 'subjectKey' | 'generation' | 'force'>,
   budget: Budget,
   signal?: AbortSignal,
   deps: RunDependencies = {}
@@ -355,6 +403,20 @@ export async function runAutoInvestigation(
   const loaded = await withDbBudget(budget, async tx => {
     const incident = await loadIncidentForFacts(tx, incidentId);
     if (!incident) return null;
+    const decisionSelect = {
+      id: true,
+      createdAt: true,
+      urgency: true,
+      priority: true,
+      trigger: true,
+      outcome: true,
+      linkedIncidentId: true,
+      scopeKey: true,
+      ruleId: true,
+      depth: true,
+      ranDepth: true,
+      facts: true,
+    } as const;
     const [now, chain, workspace, previous, note] = await Promise.all([
       deps.now ? Promise.resolve(deps.now()) : dbNow(tx),
       policyChain(incident.serviceId, incident.teamId, tx),
@@ -362,13 +424,26 @@ export async function runAutoInvestigation(
       tx.autoInvestigationDecision.findFirst({
         where: { incidentId },
         orderBy: { createdAt: 'desc' },
-        select: { createdAt: true, urgency: true, priority: true, trigger: true, outcome: true },
+        select: decisionSelect,
       }),
       tx.squireProactiveNote.findUnique({
         where: { incidentId_kind: { incidentId, kind: 'INVESTIGATION' } },
         select: { content: true, mode: true, model: true, createdAt: true, updatedAt: true },
       }),
     ]);
+    const deliveryDecision =
+      previous && readDeliveryReceipt(previous.facts)
+        ? previous
+        : previous
+          ? await findLatestDeliveryDecisionId(tx, incidentId).then(id =>
+              id
+                ? tx.autoInvestigationDecision.findUnique({
+                    where: { id },
+                    select: decisionSelect,
+                  })
+                : null
+            )
+          : null;
     const reopened = previous
       ? Boolean(
           await tx.incidentEvent.findFirst({
@@ -377,10 +452,10 @@ export async function runAutoInvestigation(
           })
         )
       : false;
-    return { incident, now, chain, workspace, previous, note, reopened };
+    return { incident, now, chain, workspace, previous, deliveryDecision, note, reopened };
   });
   if (!loaded) return 'skipped';
-  const { incident, now, chain, previous, note } = loaded;
+  const { incident, now, chain, previous, deliveryDecision, note } = loaded;
   // Close runs whose process died (deploy, OOM, reclaim) so they stop blocking dedup and counting as in flight.
   await prisma.autoInvestigationDecision.updateMany({
     where: {
@@ -395,18 +470,78 @@ export async function runAutoInvestigation(
   const auto = existing?.success ? existing.data.auto : undefined;
 
   const extraction = parseDefinition(loaded.workspace?.definition ?? {}).extraction;
-  const trigger = classificationTrigger(incident, previous, loaded.reopened, now, {
-    abandonedAfterMs: ABANDONED_AFTER_MS,
+
+  const linkedResolution = await reconcileWaitingOrDedupedRun(previous ?? null, {
+    now,
+    force: item.force,
+    reopened: loaded.reopened,
   });
+  if (linkedResolution === 'deduped') return 'deduped';
+  if (linkedResolution === 'waiting') return 'waiting';
+  const linkedRecoveryDue = linkedResolution === 'recover';
+
+  const computedTrigger = classificationTrigger(incident, previous, loaded.reopened, now, {
+    abandonedAfterMs: ABANDONED_AFTER_MS,
+    linkedRecoveryDue,
+  });
+  const forcedTrigger: Trigger =
+    previous && (MATCH_TRIGGERS as readonly string[]).includes(previous.trigger)
+      ? (previous.trigger as Trigger)
+      : 'CREATED';
+  const trigger =
+    item.force && (!computedTrigger || computedTrigger === 'CHANGED')
+      ? forcedTrigger
+      : computedTrigger;
   const intelligenceOff =
     (await resolveEffectivePolicy(incident.serviceId)).effectiveMode === 'OFF';
+  const processPendingDeliveryRetry = (forceDueCheck: boolean) =>
+    reconcilePendingDelivery({
+      incident: { id: incidentId, title: incident.title },
+      deliveryDecision,
+      chain,
+      intelligenceOff,
+      existingNote: existing,
+      now,
+      forceDueCheck,
+    });
+
   if (trigger === null) {
-    if (intelligenceOff) return 'off';
+    await processPendingDeliveryRetry(false);
+    const retireNote = async () => {
+      if (!auto || !existing?.success || !note || auto.action.reassess.mode === 'OFF') return;
+      const retired: InvestigationContent = {
+        ...existing.data,
+        auto: {
+          ...auto,
+          action: {
+            ...auto.action,
+            reassess: { ...auto.action.reassess, mode: 'OFF' },
+          },
+        },
+      };
+      await withDbBudget(budget, tx =>
+        writeProactiveNote(tx, {
+          incidentId,
+          kind: 'INVESTIGATION',
+          generation: item.generation,
+          mode: note.mode,
+          model: note.model,
+          content: retired as unknown as Prisma.InputJsonValue,
+        })
+      ).catch(() => undefined);
+    };
+    if (intelligenceOff) {
+      await retireNote();
+      return 'off';
+    }
     // Nothing about the incident changed: only a live re-assessment of an earlier auto run can be due.
     if (!auto || !existing?.success || !note || !open) return 'skipped';
     // The note holds a frozen copy of the rule: re-check that the policy is still ON and the rule still exists.
-    const governing = currentRule(chain, auto);
-    if (!governing) return 'skipped';
+    const governing = currentActiveRuleForScope(chain, auto.scopeKey, auto.ruleId);
+    if (!governing || governing.rule.action.reassess.mode === 'OFF') {
+      await retireNote();
+      return 'skipped';
+    }
     return reassess({
       chain,
       policy: governing.policy,
@@ -435,18 +570,27 @@ export async function runAutoInvestigation(
     });
   }
   const facts = buildFacts(incident, trigger === 'CHANGED' ? 'CREATED' : trigger, extraction);
-  const record = (data: {
-    mode: string;
-    depth: Depth;
-    outcome: string;
-    policy?: { id: string | null; revision: number; scopeKey: string } | null;
-    ruleId?: string | null;
-    ranDepth?: Depth | null;
-    estimatedCostMicros?: number;
-    linkedIncidentId?: string | null;
-    completedAt?: Date | null;
-  }) =>
-    prisma.autoInvestigationDecision.create({
+  const baseFacts = {
+    ...facts,
+    labels: undefined,
+    labelCount: Object.keys(facts.labels).length,
+  };
+  const record = (
+    data: {
+      mode: string;
+      depth: Depth;
+      outcome: string;
+      policy?: { id: string | null; revision: number; scopeKey: string } | null;
+      ruleId?: string | null;
+      ranDepth?: Depth | null;
+      estimatedCostMicros?: number;
+      linkedIncidentId?: string | null;
+      completedAt?: Date | null;
+      facts?: Record<string, unknown>;
+    },
+    client: DbClient = prisma
+  ) =>
+    client.autoInvestigationDecision.create({
       data: {
         incidentId,
         policyId: data.policy?.id ?? null,
@@ -460,9 +604,8 @@ export async function runAutoInvestigation(
         urgency: incident.urgency,
         priority: incident.priority,
         facts: {
-          ...facts,
-          labels: undefined,
-          labelCount: Object.keys(facts.labels).length,
+          ...baseFacts,
+          ...data.facts,
         } as unknown as Prisma.InputJsonValue,
         estimatedCostMicros: data.estimatedCostMicros ?? 0,
         outcome: data.outcome,
@@ -476,15 +619,18 @@ export async function runAutoInvestigation(
 
   // Recorded, so the scan does not re-enqueue the incident every minute while intelligence is off.
   if (intelligenceOff) {
+    await processPendingDeliveryRetry(true);
     await record({ mode: 'OFF', depth: 'NONE', outcome: 'INTELLIGENCE_OFF' });
     return 'off';
   }
   if (trigger === 'CHANGED') {
+    await processPendingDeliveryRetry(false);
     await record({ mode: 'OFF', depth: 'NONE', outcome: 'BASELINE' });
     return 'skipped';
   }
   const selection = selectRule(chain, facts, now);
   if (selection.kind === 'none') {
+    await processPendingDeliveryRetry(false);
     await record({
       mode: selection.policy?.mode ?? 'OFF',
       depth: 'NONE',
@@ -495,9 +641,18 @@ export async function runAutoInvestigation(
   }
   const { policy, rule } = selection;
   const action = rule.action;
-  const estimate = usesModel(action.depth)
-    ? Math.round(estimatedTokens(action) * (await microsPerToken()))
-    : 0;
+  const [estimate, aiSettings] = await Promise.all([
+    usesModel(action.depth)
+      ? microsPerToken().then(rate => Math.round(estimatedTokens(action) * rate))
+      : Promise.resolve(0),
+    usesModel(action.depth) ? getAiSettings().catch(() => null) : Promise.resolve(null),
+  ]);
+  const aiGates = {
+    aiReady: Boolean(aiSettings?.enabled && aiSettings.squireEnabled),
+    investigateReady: Boolean(
+      aiSettings?.enabled && aiSettings.squireEnabled && aiSettings.squireInvestigationEnabled
+    ),
+  };
   const base = { policy, ruleId: rule.id, estimatedCostMicros: estimate };
 
   if (policy.mode === 'SHADOW') {
@@ -521,45 +676,122 @@ export async function runAutoInvestigation(
     return 'skipped';
   }
 
-  const admitted = await admit({
-    policy,
-    ruleId: rule.id,
-    action,
-    chain,
-    estimate,
-    now,
-    stormCap: parseDefinition(loaded.workspace?.definition ?? {}).stormCap,
+  const stormCap = parseDefinition(loaded.workspace?.definition ?? {}).stormCap;
+  if (deps.beforeReserveLock) await deps.beforeReserveLock();
+  const reservation = await prisma.$transaction(async tx => {
+    await lockAdmissionScopes(tx, policy.scopeKey, rule.id, chain, 'run');
+    const admitted = await admitAutoRun(
+      {
+        policy,
+        ruleId: rule.id,
+        action,
+        chain,
+        estimate,
+        now,
+        stormCap,
+        aiGates,
+      },
+      tx
+    );
+    if (admitted === 'BUDGET_SKIPPED') {
+      await record({ ...base, mode: 'ON', depth: action.depth, outcome: 'BUDGET_SKIPPED' }, tx);
+      return { status: 'budget_skipped' as const };
+    }
+    const { depth, downgrade } = admitted;
+    if (!item.force && usesModel(depth)) {
+      const linked = await correlatedRun(incidentId, action.dedupWindowMinutes, now, tx);
+      if (linked?.status === 'DONE') {
+        await record(
+          {
+            ...base,
+            mode: 'ON',
+            depth: action.depth,
+            outcome: 'DEDUPED',
+            linkedIncidentId: linked.incidentId,
+          },
+          tx
+        );
+        return { status: 'deduped' as const };
+      }
+      if (linked?.status === 'RUNNING') {
+        return {
+          status: 'wait_linked' as const,
+          linkedIncidentId: linked.incidentId,
+          depth,
+          downgrade,
+        };
+      }
+    }
+    const decision = await record(
+      {
+        ...base,
+        estimatedCostMicros: usesModel(depth) ? estimate : 0,
+        mode: 'ON',
+        depth: action.depth,
+        ranDepth: depth,
+        outcome: 'RUNNING',
+        completedAt: null,
+      },
+      tx
+    );
+    return { status: 'reserved' as const, decision, depth, downgrade };
   });
-  if (admitted === 'BUDGET_SKIPPED') {
-    await record({ ...base, mode: 'ON', depth: action.depth, outcome: 'BUDGET_SKIPPED' });
+
+  if (reservation.status === 'budget_skipped') {
     metric('ON', action.depth, 'BUDGET_SKIPPED');
     return 'skipped';
   }
-  const { depth, downgrade } = admitted;
-  if (usesModel(depth)) {
-    const linked = await correlatedRun(incidentId, action.dedupWindowMinutes, now);
-    if (linked) {
-      await record({
-        ...base,
-        mode: 'ON',
-        depth: action.depth,
-        outcome: 'DEDUPED',
-        linkedIncidentId: linked.incidentId,
-      });
-      metric('ON', action.depth, 'DEDUPED');
-      return 'deduped';
+  if (reservation.status === 'deduped') {
+    metric('ON', action.depth, 'DEDUPED');
+    return 'deduped';
+  }
+  if (reservation.status === 'wait_linked') {
+    const autoUseAbove = parseDefinition(loaded.workspace?.definition ?? {}).autoUseSuggestionsAbove;
+    const resolution = await resolveIncidentResolutionHints(incident, extraction);
+    const localPack = await collectEvidence(
+      {
+        incidentId,
+        serviceId: incident.serviceId,
+        teamId: incident.teamId,
+        openedAt: incident.createdAt,
+        now,
+        resolution,
+        options: action.evidence,
+        leadAlert: incident.alerts[0] ?? null,
+        signal,
+        ...(autoUseAbove !== undefined ? { autoUseSuggestionsAbove: autoUseAbove } : {}),
+      },
+      deps
+    ).catch(() => null);
+    if (localPack) {
+      await withDbBudget(budget, tx =>
+        writeProactiveNote(tx, {
+          incidentId,
+          kind: EVIDENCE_NOTE_KIND,
+          generation: item.generation,
+          mode: 'BASIC',
+          model: null,
+          content: localPack as unknown as Prisma.InputJsonValue,
+        })
+      );
     }
+    await record({
+      ...base,
+      mode: 'ON',
+      depth: action.depth,
+      ranDepth: localPack ? 'EVIDENCE' : null,
+      outcome: 'WAITING_LINKED',
+      linkedIncidentId: reservation.linkedIncidentId,
+      completedAt: null,
+      facts: {
+        waitingDeadlineAt: new Date(now.getTime() + ABANDONED_AFTER_MS).toISOString(),
+      },
+    });
+    metric('ON', action.depth, 'WAITING_LINKED');
+    return 'waiting';
   }
 
-  const decision = await record({
-    ...base,
-    estimatedCostMicros: usesModel(depth) ? estimate : 0,
-    mode: 'ON',
-    depth: action.depth,
-    ranDepth: depth,
-    outcome: 'RUNNING',
-    completedAt: null,
-  });
+  const { decision, depth, downgrade } = reservation;
 
   let pack: EvidencePack | null = null;
   let ran: Depth = 'EVIDENCE';
@@ -640,14 +872,16 @@ export async function runAutoInvestigation(
       action,
     });
     const reused =
-      pack && usesModel(depth)
+      !item.force && pack && usesModel(depth)
         ? await reusableConclusion(
             incidentId,
             incident.serviceId,
+            incident.teamId,
             incident.alerts.find(alert => alert.fingerprintHash)?.fingerprintHash ?? null,
             pack.digest,
             action.dedupWindowMinutes,
-            now
+            now,
+            depth
           )
         : null;
     if (reused) {
@@ -690,7 +924,7 @@ export async function runAutoInvestigation(
       const summarized = await summarize();
       escalate = depth === 'ESCALATING' && (!summarized || weak);
     }
-    if (depth === 'INVESTIGATE' || escalate) {
+    if (!reused && (depth === 'INVESTIGATE' || escalate)) {
       const investigation = await investigateIncident(
         incidentId,
         incident.serviceId,
@@ -750,6 +984,25 @@ export async function runAutoInvestigation(
 
   const cost =
     usesModel(depth) && !linkedIncidentId ? await spentOnIncident(incidentId, startedAt) : 0;
+  const completedAt = new Date();
+  const revision = content?.revision ?? 1;
+  const shouldDeliver = Boolean((content || pack) && action.delivery.targets.length);
+  const initialDelivery = shouldDeliver
+    ? initialDeliveryReceipt(incidentId, decision.id, revision, action.delivery, completedAt)
+    : null;
+  const completionFacts: Record<string, unknown> = {
+    ...baseFacts,
+    ...(content ? { verdict: readVerdict(content.answer) } : {}),
+    ...(initialDelivery
+      ? {
+          delivery: initialDelivery,
+          deliverySnapshot: {
+            answer: chatSafeAnswer(content),
+            pack: pack ?? null,
+          },
+        }
+      : {}),
+  };
   await prisma.autoInvestigationDecision.update({
     where: { id: decision.id },
     data: {
@@ -758,37 +1011,37 @@ export async function runAutoInvestigation(
       costMicros: cost,
       linkedIncidentId,
       evidenceMs: pack ? Math.max(0, evidenceAt - incident.createdAt.getTime()) : null,
-      // The verdict, for quality reporting (inconclusive rate) without re-reading the note.
-      ...(content
+      // The verdict and initial durable delivery intent stored atomically with completion.
+      ...(content || initialDelivery
         ? {
-            facts: {
-              ...facts,
-              labels: undefined,
-              labelCount: Object.keys(facts.labels).length,
-              verdict: readVerdict(content.answer),
-            } as unknown as Prisma.InputJsonValue,
+            facts: completionFacts as unknown as Prisma.InputJsonValue,
           }
         : {}),
       ...(usage.inputTokens
         ? { inputTokens: usage.inputTokens, cacheReadTokens: usage.cacheReadTokens }
         : {}),
-      completedAt: new Date(),
+      completedAt,
     },
   });
+  if (content || pack) {
+    await supersedePriorDeliveries(prisma, incidentId, decision.id, completedAt).catch(
+      () => undefined
+    );
+  }
   metric('ON', content ? ran : 'EVIDENCE', outcome);
-  await deliverAutoInvestigation({
-    incidentId,
-    title: incident.title,
-    depth: content ? ran : 'EVIDENCE',
-    plan: action.delivery,
-    answer: chatSafeAnswer(content),
-    pack,
-    revision: content?.revision ?? 1,
-  }).catch(error =>
-    logger.warn('[Squire] Auto-investigation delivery failed', {
-      error: error instanceof Error ? error.name : 'error',
-    })
-  );
+  if (shouldDeliver) {
+    await deliverAndRecordReceipt(decision.id, completionFacts, {
+      incidentId,
+      decisionId: decision.id,
+      title: incident.title,
+      depth: content ? ran : 'EVIDENCE',
+      plan: action.delivery,
+      answer: chatSafeAnswer(content),
+      pack,
+      revision,
+      now: completedAt,
+    });
+  }
   return 'ran';
 }
 
@@ -888,18 +1141,56 @@ async function reassess(input: {
   // The rule no longer asks for a model run (depth lowered to EVIDENCE or NONE): nothing to re-assess.
   if (!usesModel(action.depth)) return keep();
   const ran = { depth: auto.depth, budget: action.budget };
-  const estimate = Math.round(estimatedTokens(ran) * (await microsPerToken()));
-  // Same money controls as a first run; a re-assessment that would be downgraded is not worth running.
-  const admitted = await admit({
-    policy: input.policy,
-    ruleId: auto.ruleId ?? '',
-    action: ran,
-    chain: input.chain,
-    estimate,
-    now,
-    stormCap: input.stormCap,
+  const [estimate, aiSettings] = await Promise.all([
+    microsPerToken().then(rate => Math.round(estimatedTokens(ran) * rate)),
+    getAiSettings().catch(() => null),
+  ]);
+  const aiGates = {
+    aiReady: Boolean(aiSettings?.enabled && aiSettings.squireEnabled),
+    investigateReady: Boolean(
+      aiSettings?.enabled && aiSettings.squireEnabled && aiSettings.squireInvestigationEnabled
+    ),
+  };
+  const reassessFacts = { signals: signalLines(signals) };
+  // Same money controls as a first run, serialized with other concurrent runs across matching scopes.
+  const decision = await prisma.$transaction(async tx => {
+    await lockAdmissionScopes(tx, input.policy.scopeKey, auto.ruleId ?? '', input.chain, 'reassess');
+    const admitted = await admitAutoRun(
+      {
+        policy: input.policy,
+        ruleId: auto.ruleId ?? '',
+        action: ran,
+        chain: input.chain,
+        estimate,
+        now,
+        stormCap: input.stormCap,
+        aiGates,
+      },
+      tx
+    );
+    if (admitted === 'BUDGET_SKIPPED' || admitted.depth !== auto.depth) return null;
+    return tx.autoInvestigationDecision.create({
+      data: {
+        incidentId,
+        scopeKey: auto.scopeKey,
+        ruleId: auto.ruleId,
+        mode: 'ON',
+        trigger: 'NEW_SIGNAL',
+        depth: auto.depth,
+        ranDepth: auto.depth,
+        urgency: incident.urgency,
+        priority: incident.priority,
+        facts: reassessFacts as Prisma.InputJsonValue,
+        serviceId: incident.serviceId,
+        teamId: incident.teamId,
+        estimatedCostMicros: estimate,
+        outcome: 'RUNNING',
+        completedAt: null,
+      },
+      select: { id: true },
+    });
   });
-  if (admitted === 'BUDGET_SKIPPED' || admitted.depth !== auto.depth) return keep();
+  if (!decision) return keep();
   const before = await prisma.squireProactiveNote.findUnique({
     where: { incidentId_kind: { incidentId, kind: EVIDENCE_NOTE_KIND } },
     select: { content: true },
@@ -911,25 +1202,6 @@ async function reassess(input: {
     usage.inputTokens += part.inputTokens;
     usage.cacheReadTokens += part.cacheReadTokens;
   };
-  const decision = await prisma.autoInvestigationDecision.create({
-    data: {
-      incidentId,
-      scopeKey: auto.scopeKey,
-      ruleId: auto.ruleId,
-      mode: 'ON',
-      trigger: 'NEW_SIGNAL',
-      depth: auto.depth,
-      ranDepth: auto.depth,
-      urgency: incident.urgency,
-      priority: incident.priority,
-      facts: { signals: signalLines(signals) } as Prisma.InputJsonValue,
-      serviceId: incident.serviceId,
-      teamId: incident.teamId,
-      estimatedCostMicros: estimate,
-      outcome: 'RUNNING',
-    },
-    select: { id: true },
-  });
   const pack = await collectEvidence(
     {
       incidentId,
@@ -1041,29 +1313,57 @@ async function reassess(input: {
   );
   // The depth that actually ran: a fallback brief is recorded and delivered as a brief.
   const ranDepth = fallback ? 'SUMMARY' : auto.depth;
+  const completedAt = new Date();
+  const revision = written.revision ?? 2;
+  const shouldDeliver = Boolean(saved && action.delivery.targets.length);
+  const initialDelivery = shouldDeliver
+    ? initialDeliveryReceipt(incidentId, decision.id, revision, action.delivery, completedAt)
+    : null;
+  const finalReassessFacts: Record<string, unknown> = {
+    ...reassessFacts,
+    verdict: readVerdict(written.answer),
+    ...(initialDelivery
+      ? {
+          delivery: initialDelivery,
+          deliverySnapshot: {
+            answer: chatSafeAnswer(written),
+            pack: pack ?? null,
+          },
+        }
+      : {}),
+  };
   await prisma.autoInvestigationDecision.update({
     where: { id: decision.id },
     data: {
       outcome: `${saved ? 'DONE' : 'STALE'}${fallback ? `:${fallback}` : ''}`,
       ranDepth,
       costMicros: cost,
+      facts: finalReassessFacts as unknown as Prisma.InputJsonValue,
       ...(usage.inputTokens
         ? { inputTokens: usage.inputTokens, cacheReadTokens: usage.cacheReadTokens }
         : {}),
-      completedAt: new Date(),
+      completedAt,
     },
   });
+  if (saved) {
+    await supersedePriorDeliveries(prisma, incidentId, decision.id, completedAt).catch(
+      () => undefined
+    );
+  }
   metric('ON', ranDepth, 'REASSESSED');
-  if (saved)
-    await deliverAutoInvestigation({
+  if (shouldDeliver) {
+    await deliverAndRecordReceipt(decision.id, finalReassessFacts, {
       incidentId,
+      decisionId: decision.id,
       title: incident.title,
       depth: ranDepth,
       plan: action.delivery,
       answer: chatSafeAnswer(written),
       pack,
-      revision: written.revision ?? 2,
-    }).catch(() => undefined);
+      revision,
+      now: completedAt,
+    });
+  }
   return 'ran';
 }
 

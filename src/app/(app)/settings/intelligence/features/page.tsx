@@ -14,6 +14,7 @@ import { getSquireMemorySettings } from '@/lib/intelligence/memory/settings';
 import { getIntelligenceSettings } from '@/lib/intelligence/settings/service';
 import {
   aiFeatureGroups,
+  countEnabledInvestigationServices,
   type AiFeatureState,
   type AiFeatureStatus,
 } from '@/lib/intelligence/settings/ai-features';
@@ -34,23 +35,36 @@ async function loadState(): Promise<AiFeatureState> {
     intelligence,
     digest,
     memory,
-    total,
+    services,
     briefing,
     nudge,
     draft,
-    investigation,
+    legacyInvestigationRows,
+    autoPolicies,
   ] = await Promise.all([
     getAiSettings(),
     listAiProviders().catch(() => []),
     getIntelligenceSettings(),
     getDigestSettings().catch(() => null),
     getSquireMemorySettings().catch(() => null),
-    prisma.service.count(),
+    prisma.service.findMany({ select: { id: true, teamId: true } }),
     prisma.squireServicePolicy.count({ where: { briefingEnabled: true } }),
     prisma.squireServicePolicy.count({ where: { nudgeAfterMinutes: { not: null } } }),
     prisma.squireServicePolicy.count({ where: { postmortemDraftEnabled: true } }),
-    prisma.squireServicePolicy.count({ where: { investigationEnabled: true } }),
+    prisma.squireServicePolicy.findMany({
+      where: { investigationEnabled: true },
+      select: { serviceId: true },
+    }),
+    prisma.autoInvestigationPolicy
+      .findMany({ select: { scopeKey: true, mode: true, inheritParent: true, definition: true } })
+      .catch(() => []),
   ]);
+  const total = services.length;
+  const investigation = countEnabledInvestigationServices(
+    services,
+    autoPolicies,
+    new Set(legacyInvestigationRows.map(row => row.serviceId))
+  );
   return {
     ai: {
       enabled: ai.enabled,

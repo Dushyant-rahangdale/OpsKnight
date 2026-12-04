@@ -250,14 +250,25 @@ export function buildAnalyticsTools(
             explanation: null,
             reason: 'No clear change to explain for this period and scope.',
           };
+        const unit = parsed.data.metric === 'incidents' ? 'incidents' : 'minutes';
+        const periodToken = (ANALYTICS_RANGES as readonly string[]).includes(`${windowDays}d`)
+          ? `${windowDays}d`
+          : undefined;
+        const query = queryFor(
+          pageFilters,
+          teamId ? `team=${encodeURIComponent(teamId)}` : undefined,
+          periodToken
+        );
         return {
           metric: parsed.data.metric,
+          unit,
           period: `the last ${windowDays} complete days against the ${windowDays} before`,
           previous: change.previous,
           current: change.current,
           contributors: change.line,
           shareExplained: `${Math.round(Math.min(change.share, 9.99) * 100)}%`,
-          note: 'Daily rollups of complete days, so these can differ slightly from the live numbers on the page.',
+          link: `/reports${query ? `?${query}` : ''}`,
+          note: `Rollup values for ${parsed.data.metric} are in ${unit} from complete daily rollups, so these can differ slightly from the live numbers on the page.`,
         };
       },
     },

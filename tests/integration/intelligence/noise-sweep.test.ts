@@ -485,4 +485,53 @@ describe('storm parent', () => {
     });
     expect(link.evidence).toMatchObject({ cascadedAt: expect.any(String) });
   });
+
+  it('releases still-firing holds on policy disable while leaving cleared and manually held incidents suppressed', async () => {
+    const service = await createTestService('Disable release');
+    await policy(service.id, { flapping: { enabled: true, threshold: 2, windowSeconds: 60 } });
+    await db.suppressionRule.create({
+      data: {
+        name: 'Suppress test',
+        serviceId: service.id,
+        matchers: [{ field: 'summary', op: 'contains', value: 'latency' }],
+        effect: 'SUPPRESS',
+      },
+    });
+    await primePrePagingSnapshot();
+
+    const firingId = incidentOf(await send(service.id, 'fire-1')).id;
+    const clearedId = incidentOf(await send(service.id, 'clear-1')).id;
+    expect((await incident(firingId)).status).toBe('SUPPRESSED');
+    expect((await incident(clearedId)).status).toBe('SUPPRESSED');
+
+    // Clear the second alert so it should remain suppressed when policy turns OFF.
+    await db.alert.updateMany({
+      where: { incidentId: clearedId },
+      data: { status: 'RESOLVED' },
+    });
+
+    // Manually suppress a third incident with a still-firing alert (must be preserved).
+    await db.noiseControlPolicy.update({
+      where: { scopeKey: `service:${service.id}` },
+      data: { mode: 'OFF' },
+    });
+    await primePrePagingSnapshot();
+    const manualId = incidentOf(await send(service.id, 'manual-keep')).id;
+    await db.$transaction(tx =>
+      applyIncidentLifecycleCommand(tx, {
+        incidentId: manualId,
+        command: 'SUPPRESS',
+        source: 'WEB',
+      })
+    );
+
+    await runUnsuppressSweep(budget);
+
+    expect((await incident(firingId)).status).toBe('OPEN');
+    expect(await escalationJobs(firingId)).toBe(1);
+    expect((await incident(clearedId)).status).toBe('SUPPRESSED');
+    expect(await escalationJobs(clearedId)).toBe(0);
+    expect((await incident(manualId)).status).toBe('SUPPRESSED');
+    expect(await escalationJobs(manualId)).toBe(0);
+  });
 });

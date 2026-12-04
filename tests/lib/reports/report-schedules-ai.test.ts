@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('@/lib/prisma', () => ({ default: {} }));
 
 import { getCatalogEntry, type CatalogEntry } from '@/lib/reports/catalog';
-import { sanitizeDraft } from '@/lib/reports/ai-builder';
+import { ensureTrendSeries, isTrendDashboardRequest, sanitizeDraft } from '@/lib/reports/ai-builder';
 import { cadenceLabel, nextRunAt } from '@/lib/reports/schedules';
 
 describe('scheduled report timing', () => {
@@ -76,5 +76,25 @@ describe('AI dashboard draft', () => {
     expect(draft.title).toBe('Payments SLA');
     expect(draft.range).toBeNull();
     expect(draft.picks.map(pick => pick.entry.id)).toEqual(['incidents', 'serviceTable']);
+  });
+
+  it('adds time-series trend widgets when a trend prompt only picked KPI numbers', () => {
+    const metrics = new Map<string, CatalogEntry>(
+      ['mttaP50', 'mttaP90', 'responseTimes', 'responseTimesP90', 'incidentVolume'].map(id => [
+        id,
+        getCatalogEntry(id)!,
+      ])
+    );
+    expect(isTrendDashboardRequest('MTTA trend')).toBe(true);
+    const enriched = ensureTrendSeries(
+      'MTTA trend',
+      [
+        { entry: metrics.get('mttaP50')!, viz: 'number' },
+        { entry: metrics.get('mttaP90')!, viz: 'number' },
+      ],
+      metrics
+    );
+    expect(enriched[0]).toMatchObject({ entry: { id: 'responseTimes', shape: 'series' }, viz: 'line' });
+    expect(enriched.some(item => item.entry.shape === 'series')).toBe(true);
   });
 });

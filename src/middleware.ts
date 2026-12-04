@@ -737,8 +737,8 @@ export function getSecurityHeaders(pathname = ''): Record<string, string> {
   const framable = STATUS_EMBED_PATH.test(pathname) || GRAPH_EMBED_PATH.test(pathname);
   const isProduction = process.env.NODE_ENV === 'production';
   const scriptSource = isProduction
-    ? "script-src 'self' 'unsafe-inline'"
-    : "script-src 'self' 'unsafe-eval' 'unsafe-inline'";
+    ? "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com"
+    : "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://static.cloudflareinsights.com";
   const headers: Record<string, string> = {
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
@@ -751,7 +751,7 @@ export function getSecurityHeaders(pathname = ''): Record<string, string> {
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "img-src 'self' data: https:",
       "font-src 'self' data: https://fonts.gstatic.com",
-      "connect-src 'self'",
+      "connect-src 'self' https://cloudflareinsights.com",
       "frame-ancestors 'none'",
       "manifest-src 'self'",
       "object-src 'none'",

@@ -18,11 +18,11 @@ function composed(plan: PrePagingLookupPlan): Prisma.Sql {
         ORDER BY a."createdAt" DESC LIMIT 1)`
     : none;
   const statuses = plan.flapping
-    ? Prisma.sql`(SELECT coalesce(json_agg(s."status" ORDER BY s."createdAt" DESC), '[]'::json) FROM (
-        SELECT "status", "createdAt" FROM "Alert"
+    ? Prisma.sql`(SELECT coalesce(json_agg(s."status" ORDER BY s."createdAt" DESC, s."id" DESC), '[]'::json) FROM (
+        SELECT "id", "status", "createdAt" FROM "Alert"
         WHERE "serviceId" = ${plan.serviceId} AND "createdAt" >= ${plan.flapping.since}
           AND ("dedupKey" = ${plan.flapping.dedupKey} OR (${plan.flapping.fingerprintHash}::text IS NOT NULL AND "fingerprintHash" = ${plan.flapping.fingerprintHash}))
-        ORDER BY "createdAt" DESC LIMIT ${plan.flapping.limit}) s)`
+        ORDER BY "createdAt" DESC, "id" DESC LIMIT ${plan.flapping.limit}) s)`
     : none;
   const stormCount = plan.storm
     ? Prisma.sql`(SELECT count(*) FROM "Incident"

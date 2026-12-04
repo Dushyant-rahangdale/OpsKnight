@@ -175,19 +175,47 @@ export function ReplaySummary({
       )}
       {outcome.truncated && (
         <p className="text-xs text-muted-foreground">
-          Only the most recent {outcome.alertsScanned.toLocaleString('en-US')} alerts were replayed.
+          Only the first {outcome.alertsScanned.toLocaleString('en-US')} alerts in the window were
+          replayed.
         </p>
+      )}
+      {outcome.coverage && (
+        <div className="space-y-1 text-xs text-muted-foreground" aria-label="Replay coverage">
+          <p>
+            Replayed {outcome.coverage.alertsReplayed.toLocaleString('en-US')} alert
+            {outcome.coverage.alertsReplayed === 1 ? '' : 's'}
+            {outcome.coverage.droppedAlertsIncluded > 0
+              ? ` (including ${outcome.coverage.droppedAlertsIncluded} previously dropped)`
+              : ''}
+            {outcome.coverage.totalAlertsInWindow > outcome.coverage.alertsReplayed
+              ? ` of ${outcome.coverage.totalAlertsInWindow.toLocaleString('en-US')} in window`
+              : ''}
+            .
+          </p>
+          {outcome.coverage.gaps.map(gap => (
+            <p key={gap}>{gap}</p>
+          ))}
+        </div>
       )}
       {outcome.examples.length > 0 && (
         <ul className="divide-y divide-border rounded-md border border-border bg-background">
-          {outcome.examples.map(example => (
-            <li key={`${example.incidentId}-${example.action}`} className="px-3 py-2 text-xs">
-              <a
-                className="font-medium underline-offset-2 hover:underline"
-                href={incidentHref(example.incidentId)}
-              >
-                {example.summary || example.incidentId}
-              </a>{' '}
+          {outcome.examples.map((example, idx) => (
+            <li
+              key={`${example.incidentId ?? example.alertId ?? idx}-${example.action}`}
+              className="px-3 py-2 text-xs"
+            >
+              {example.incidentId ? (
+                <a
+                  className="font-medium underline-offset-2 hover:underline"
+                  href={incidentHref(example.incidentId)}
+                >
+                  {example.summary || example.incidentId}
+                </a>
+              ) : (
+                <span className="font-medium">
+                  {example.summary || example.alertId || 'Previously dropped alert'}
+                </span>
+              )}{' '}
               <span className="text-muted-foreground">
                 · {ACTION_LABEL.get(example.action) ?? example.action.toLowerCase()} ·{' '}
                 {formatAt(example.at)}

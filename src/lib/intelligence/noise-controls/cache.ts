@@ -39,6 +39,11 @@ type Client = Prisma.TransactionClient | typeof prisma;
 
 let current: PrePagingSnapshot | null = null;
 let loading: Promise<PrePagingSnapshot | null> | null = null;
+let refreshFailedAt: number | null = null;
+
+/** Maximum time a stale snapshot may serve after a failed refresh before failing open. */
+export const MAX_STALE_SNAPSHOT_MS = PREPAGING_LIMITS.cacheRefreshMs;
+const MAX_ABSOLUTE_SNAPSHOT_AGE_MS = 3 * PREPAGING_LIMITS.cacheRefreshMs;
 
 const WINDOW_HORIZON_MS = 8 * 86_400_000;
 /**
@@ -202,15 +207,42 @@ export async function loadPrePagingSnapshot(
       );
   }
   const topology = new Map<string, readonly string[]>();
+  const globalPolicy = compiledPolicies.get(GLOBAL_NOISE_SCOPE_KEY);
+  const globalTopology = Boolean(
+    globalPolicy &&
+      globalPolicy.mode !== 'OFF' &&
+      globalPolicy.definition.storm.enabled &&
+      globalPolicy.definition.storm.topology
+  );
   if (
+    globalTopology ||
     [...compiledPolicies.values()].some(
       policy => policy.definition.storm.enabled && policy.definition.storm.topology
     )
   ) {
     const edges = await loadActiveEdges(client);
+    const serviceCandidates = new Set<string>();
     for (const policy of compiledPolicies.values()) {
-      if (!policy.serviceId || !policy.definition.storm.topology) continue;
-      topology.set(policy.serviceId, topologyScope(edges, policy.serviceId) ?? [policy.serviceId]);
+      if (policy.serviceId && policy.definition.storm.topology) {
+        serviceCandidates.add(policy.serviceId);
+      }
+    }
+    if (globalTopology) {
+      for (const edge of edges) {
+        serviceCandidates.add(edge.upstreamServiceId);
+        serviceCandidates.add(edge.downstreamServiceId);
+      }
+    }
+    for (const serviceId of serviceCandidates) {
+      const effective = compiledPolicies.get(`service:${serviceId}`) ?? globalPolicy;
+      if (
+        !effective ||
+        effective.mode === 'OFF' ||
+        !effective.definition.storm.enabled ||
+        !effective.definition.storm.topology
+      )
+        continue;
+      topology.set(serviceId, topologyScope(edges, serviceId) ?? [serviceId]);
     }
   }
   return {
@@ -241,10 +273,26 @@ export async function loadPrePagingSnapshot(
   };
 }
 
-/** Current snapshot, or null when this process has not loaded one yet (a load is started). Never blocks. */
+/** Current snapshot, or null when this process has not loaded one yet or a degraded replica exceeded max staleness. Never blocks. */
 export function getPrePagingSnapshot(now: number = Date.now()): PrePagingSnapshot | null {
   if (!current || now - current.loadedAt >= PREPAGING_LIMITS.cacheRefreshMs)
     void refreshPrePagingSnapshot();
+  if (
+    current &&
+    ((refreshFailedAt !== null && now - current.loadedAt >= MAX_STALE_SNAPSHOT_MS) ||
+      now - current.loadedAt > MAX_ABSOLUTE_SNAPSHOT_AGE_MS)
+  ) {
+    const ageSeconds = Math.round((now - current.loadedAt) / 1000);
+    addOperationalMetric('opsknight_prepaging_snapshot_stale_fallback_total', 1, {
+      stage: 'evicted_fail_open',
+    });
+    setOperationalGauge('opsknight_prepaging_snapshot_stale_duration_seconds', ageSeconds);
+    logger.warn(
+      '[Intelligence] Evicted stale pre-paging snapshot; failing open so paging is not blocked',
+      { ageSeconds }
+    );
+    current = null;
+  }
   return current;
 }
 
@@ -321,16 +369,50 @@ export function refreshPrePagingSnapshot(): Promise<PrePagingSnapshot | null> {
   if (loading) return loading;
   loading = withRefreshTimeout(loadSnapshot())
     .then(snapshot => {
+      const wasStaleSince = refreshFailedAt;
       current = snapshot;
+      refreshFailedAt = null;
       setOperationalGauge('opsknight_prepaging_snapshot_age_seconds', 0);
+      setOperationalGauge('opsknight_prepaging_snapshot_stale_duration_seconds', 0);
+      if (wasStaleSince !== null) {
+        logger.info('[Intelligence] Pre-paging snapshot refresh recovered from stale fallback', {
+          staleDurationSeconds: Math.round((Date.now() - wasStaleSince) / 1000),
+        });
+      }
       if (needsLookups(snapshot)) void warmNoiseLookupClient(warmLookupStatement);
       scheduleRefresh(snapshot);
       return snapshot;
     })
     .catch(error => {
+      const now = Date.now();
+      const firstStaleFallback = refreshFailedAt === null;
+      refreshFailedAt ??= now;
       addOperationalMetric('opsknight_prepaging_snapshot_refresh_failures_total', 1);
-      const ageMs = current ? Date.now() - current.loadedAt : 0;
+      const ageMs = current ? now - current.loadedAt : 0;
+      const staleDurationSeconds = Math.round((now - refreshFailedAt) / 1000);
       setOperationalGauge('opsknight_prepaging_snapshot_age_seconds', ageMs / 1000);
+      setOperationalGauge(
+        'opsknight_prepaging_snapshot_stale_duration_seconds',
+        staleDurationSeconds
+      );
+      if (current && ageMs >= MAX_STALE_SNAPSHOT_MS) {
+        addOperationalMetric('opsknight_prepaging_snapshot_stale_fallback_total', 1, {
+          stage: 'evicted_fail_open',
+        });
+        logger.warn(
+          '[Intelligence] Pre-paging snapshot exceeded max stale window during refresh failure; failing open',
+          {
+            ageSeconds: Math.round(ageMs / 1000),
+            staleDurationSeconds,
+            error: error instanceof Error ? error.message : String(error),
+          }
+        );
+        current = null;
+      } else if (current && firstStaleFallback) {
+        addOperationalMetric('opsknight_prepaging_snapshot_stale_fallback_total', 1, {
+          stage: 'serving_stale',
+        });
+      }
       const log = ageMs > 3 * PREPAGING_LIMITS.cacheRefreshMs ? logger.warn : logger.debug;
       log.call(
         logger,
@@ -365,6 +447,7 @@ export async function primePrePagingSnapshot(): Promise<PrePagingSnapshot | null
 export function resetPrePagingSnapshot(): void {
   current = null;
   loading = null;
+  refreshFailedAt = null;
   if (keepFresh) clearTimeout(keepFresh);
   keepFresh = null;
 }
@@ -418,7 +501,7 @@ export function prismaLookups(tx: Pick<Prisma.TransactionClient, '$queryRaw'>): 
         SELECT "status" FROM "Alert"
         WHERE "serviceId" = ${serviceId} AND "createdAt" >= ${since}
           AND ("dedupKey" = ${key.dedupKey} OR (${key.fingerprintHash}::text IS NOT NULL AND "fingerprintHash" = ${key.fingerprintHash}))
-        ORDER BY "createdAt" DESC LIMIT ${limit}`);
+        ORDER BY "createdAt" DESC, "id" DESC LIMIT ${limit}`);
       return rows.map(row => row.status);
     },
   };
@@ -464,8 +547,8 @@ const DEDUP_PART = [
         ORDER BY a."createdAt" DESC LIMIT 1)`,
 ] as const;
 const STATUSES_PART = [
-  `(SELECT coalesce(json_agg(s."status" ORDER BY s."createdAt" DESC), '[]'::json) FROM (
-        SELECT "status", "createdAt" FROM "Alert"
+  `(SELECT coalesce(json_agg(s."status" ORDER BY s."createdAt" DESC, s."id" DESC), '[]'::json) FROM (
+        SELECT "id", "status", "createdAt" FROM "Alert"
         WHERE "serviceId" = `,
   ` AND "createdAt" >= `,
   `
@@ -473,7 +556,7 @@ const STATUSES_PART = [
   ` OR (`,
   `::text IS NOT NULL AND "fingerprintHash" = `,
   `))
-        ORDER BY "createdAt" DESC LIMIT `,
+        ORDER BY "createdAt" DESC, "id" DESC LIMIT `,
   `) s)`,
 ] as const;
 const STORM_COUNT_PART = [

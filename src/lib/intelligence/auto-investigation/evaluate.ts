@@ -212,13 +212,16 @@ export function classificationTrigger(
   } | null,
   reopened: boolean,
   now: Date,
-  options: { abandonedAfterMs: number }
+  options: { abandonedAfterMs: number; linkedRecoveryDue?: boolean }
 ): Trigger | 'CHANGED' | null {
   if (!previous) return 'CREATED';
-  // A run that failed, or was abandoned mid-way (its job budget long past), is retried as what it was.
+  // A run that failed, was abandoned mid-way, or waited on a correlated run that never produced a brief is retried.
   const abandoned =
     previous.outcome === 'RUNNING' &&
     now.getTime() - previous.createdAt.getTime() > options.abandonedAfterMs;
+  if (options.linkedRecoveryDue) {
+    return MATCHABLE.has(previous.trigger) ? (previous.trigger as Trigger) : 'CREATED';
+  }
   if (
     (previous.outcome === 'FAILED' || previous.outcome === 'ABANDONED' || abandoned) &&
     MATCHABLE.has(previous.trigger)

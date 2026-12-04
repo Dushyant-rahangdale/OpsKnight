@@ -1,8 +1,9 @@
 import 'server-only';
-import type { IncidentStatus, Prisma } from '@prisma/client';
+import type { IncidentStatus, IncidentUrgency, Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { applyIncidentLifecycleCommand, repageOpenIncident } from '@/lib/incidents/lifecycle';
 import { logger } from '@/lib/logger';
+import { addOperationalMetric } from '@/lib/metrics/operational/registry';
 import { withDbBudget } from '../jobs/db-budget';
 import {
   enqueueWorkItems,
@@ -13,7 +14,8 @@ import {
 import { noiseControlDefinitionSchema, PREPAGING_LIMITS } from './contract';
 import { isWindowActiveAt } from './recurrence';
 import { compileSuppressionRule } from './cache';
-import { matchesAll } from './matchers';
+import { effectivePolicyFromMap, isCriticalAlert } from './evaluate';
+import { compileMatcher, matchesAll } from './matchers';
 import { alertRowToInput } from './preview';
 
 /**
@@ -51,7 +53,9 @@ interface SuppressedCandidate {
   id: string;
   createdAt: Date;
   generation: number;
+  urgency: IncidentUrgency | null;
   pauseReason: string | null;
+  pauseActorId: string | null;
   control: string | null;
   sourceId: string | null;
   evidence: Prisma.JsonValue;
@@ -86,8 +90,22 @@ async function endedReason(
   now: Date
 ): Promise<Map<string, string>> {
   const eligible = rows.filter(
-    row => row.pauseReason === NOISE_PAUSE_REASON && row.alertStatus === 'TRIGGERED'
+    row =>
+      row.pauseReason === NOISE_PAUSE_REASON &&
+      row.pauseActorId === null &&
+      row.alertStatus === 'TRIGGERED'
   );
+  if (!eligible.length) return new Map();
+
+  const serviceIds = [
+    ...new Set(eligible.map(row => row.alertServiceId).filter((id): id is string => Boolean(id))),
+  ];
+  const policies = await prisma.noiseControlPolicy.findMany({
+    where: { OR: [{ serviceId: null }, ...(serviceIds.length ? [{ serviceId: { in: serviceIds } }] : [])] },
+    select: { scopeKey: true, serviceId: true, mode: true, definition: true, updatedAt: true },
+  });
+  const policyByScope = new Map(policies.map(policy => [policy.scopeKey, policy]));
+
   const windowIds = [
     ...new Set(
       eligible
@@ -103,6 +121,8 @@ async function endedReason(
             select: {
               id: true,
               enabled: true,
+              effect: true,
+              coversCritical: true,
               startsAt: true,
               endsAt: true,
               recurrence: true,
@@ -127,56 +147,69 @@ async function endedReason(
         ])
       )
     : new Map();
-  // An orchestration SUPPRESS lasts only while the policy that applies to the alert's service (its own, else the
-  // global one, exactly as the hook resolves it) is ON and still holds the rule with a SUPPRESS action. A
-  // disabled or deleted rule, a policy switched off, or a service policy that replaced the global one releases it.
-  const orchRows = eligible.filter(row => row.control === 'ORCHESTRATION' && row.sourceId);
-  const suppressRulesByScope = new Map<string, { on: boolean; rules: Set<string> }>();
-  if (orchRows.length) {
-    const policies = await prisma.noiseControlPolicy.findMany({
-      where: {
-        OR: [
-          { serviceId: null },
-          { serviceId: { in: [...new Set(orchRows.map(row => row.alertServiceId ?? ''))] } },
-        ],
-      },
-      select: { serviceId: true, mode: true, definition: true },
-    });
-    for (const policy of policies) {
-      const parsed = noiseControlDefinitionSchema.safeParse(policy.definition);
-      suppressRulesByScope.set(policy.serviceId ?? '', {
-        on: policy.mode === 'ON',
-        rules: new Set(
-          parsed.success
-            ? parsed.data.orchestration.rules
-                .filter(
-                  rule => rule.enabled && rule.actions.some(action => action.type === 'SUPPRESS')
-                )
-                .map(rule => rule.id)
-            : []
-        ),
-      });
-    }
-  }
+
   const ended = new Map<string, string>();
   for (const row of eligible) {
+    const effective = effectivePolicyFromMap(policyByScope, row.alertServiceId);
+    if (!effective || effective.mode !== 'ON') {
+      ended.set(row.id, 'noise controls were turned off');
+      continue;
+    }
+    const parsedDef = noiseControlDefinitionSchema.safeParse(effective.definition);
+    const definition = parsedDef.success ? parsedDef.data : null;
+
     if (row.control === 'ORCHESTRATION') {
-      const effective =
-        suppressRulesByScope.get(row.alertServiceId ?? '') ?? suppressRulesByScope.get('');
-      const held = Boolean(effective?.on && row.sourceId && effective.rules.has(row.sourceId));
-      if (!held) ended.set(row.id, 'its orchestration rule ended');
+      const rule =
+        definition?.orchestration.rules.find(
+          candidate =>
+            candidate.id === row.sourceId &&
+            candidate.enabled &&
+            candidate.actions.some(action => action.type === 'SUPPRESS')
+        ) ?? null;
+      if (!rule) {
+        ended.set(row.id, 'its orchestration rule ended');
+      } else if (row.decidedAt && effective.updatedAt > row.decidedAt) {
+        const input = alertRowToInput({
+          serviceId: row.alertServiceId ?? '',
+          severity: row.severity,
+          urgency: row.urgency,
+          resourceKey: row.resourceKey,
+          fingerprintHash: row.fingerprintHash,
+          dedupKey: row.alertDedupKey,
+          labels: row.labels,
+          payload: row.payload,
+          createdAt: row.alertAt ?? now,
+        });
+        const critical = isCriticalAlert(row.urgency ?? 'MEDIUM', row.severity);
+        if (
+          (critical && !rule.coversCritical) ||
+          !matchesAll(rule.conditions.map(compileMatcher), input)
+        ) {
+          ended.set(row.id, 'its orchestration rule no longer matches');
+        }
+      }
     } else if (row.control === 'MAINTENANCE') {
       const window = row.sourceId ? windows.get(row.sourceId) : undefined;
+      const critical = isCriticalAlert(row.urgency ?? 'MEDIUM', row.severity);
       if (
         !window ||
         !window.enabled ||
+        window.effect !== 'SUPPRESS' ||
+        (critical && !window.coversCritical) ||
         (window.endedAt && window.endedAt <= now) ||
         !isWindowActiveAt(window, now)
       )
         ended.set(row.id, 'its maintenance window ended');
     } else if (row.control === 'SUPPRESSION') {
       const rule = row.sourceId ? rules.get(row.sourceId) : undefined;
-      if (!rule || !rule.enabled || (rule.expiresAt && rule.expiresAt <= now))
+      const critical = isCriticalAlert(row.urgency ?? 'MEDIUM', row.severity);
+      if (
+        !rule ||
+        !rule.enabled ||
+        rule.effect !== 'SUPPRESS' ||
+        (critical && !rule.coversCritical) ||
+        (rule.expiresAt && rule.expiresAt <= now)
+      )
         ended.set(row.id, 'its suppression rule ended');
       // Re-match only a rule edited after it suppressed: the stored alert lacks orchestration
       // transforms, so an untouched rule is trusted rather than re-judged on approximate input.
@@ -185,6 +218,7 @@ async function endedReason(
         const input = alertRowToInput({
           serviceId: row.alertServiceId ?? '',
           severity: row.severity,
+          urgency: row.urgency,
           resourceKey: row.resourceKey,
           fingerprintHash: row.fingerprintHash,
           dedupKey: row.alertDedupKey,
@@ -195,12 +229,17 @@ async function endedReason(
         if (
           !compiled ||
           compiled.effect !== 'SUPPRESS' ||
+          (critical && !compiled.coversCritical) ||
           (compiled.serviceId !== null && compiled.serviceId !== input.serviceId) ||
           !matchesAll(compiled.matchers, input)
         )
           ended.set(row.id, 'its suppression rule no longer matches');
       }
     } else if (row.control === 'FLAPPING') {
+      if (!definition?.flapping.enabled) {
+        ended.set(row.id, 'flapping suppression was turned off');
+        continue;
+      }
       // Quiet is measured from the key's last state change (its latest resolve), not its latest row:
       // a hard-down alert re-sending its trigger adds rows without ever changing state.
       const quiet = flapQuietSeconds(row.evidence);
@@ -224,7 +263,8 @@ export async function runUnsuppressSweep(
     budget,
     tx =>
       tx.$queryRaw<SuppressedCandidate[]>`
-      SELECT i.id, i."createdAt", i."escalationGeneration" AS generation, p.reason AS "pauseReason",
+      SELECT i.id, i."createdAt", i."escalationGeneration" AS generation, i.urgency::text AS urgency,
+             p.reason AS "pauseReason", p."actorId" AS "pauseActorId",
              d.control::text AS control, d."sourceId", d.evidence,
              a.status AS "alertStatus", a."createdAt" AS "alertAt", a."dedupKey" AS "alertDedupKey",
              r."createdAt" AS "lastResolvedAt", d."createdAt" AS "decidedAt",
@@ -232,7 +272,7 @@ export async function runUnsuppressSweep(
              a.labels, a.payload
       FROM "Incident" i
       LEFT JOIN LATERAL (
-        SELECT reason FROM "IncidentSlaPause"
+        SELECT reason, "actorId" FROM "IncidentSlaPause"
         WHERE "incidentId" = i.id AND "endedAt" IS NULL
         ORDER BY "startedAt" DESC LIMIT 1
       ) p ON true
@@ -257,7 +297,8 @@ export async function runUnsuppressSweep(
       WHERE i.status = 'SUPPRESSED'
         AND EXISTS (
           SELECT 1 FROM "IncidentSlaPause"
-          WHERE "incidentId" = i.id AND "endedAt" IS NULL AND reason = 'noise-control-suppression'
+          WHERE "incidentId" = i.id AND "endedAt" IS NULL
+            AND reason = 'noise-control-suppression' AND "actorId" IS NULL
         )
         -- Held by product maintenance (service-maintenance): its own end sweep releases these.
         AND i."maintenanceWindowId" IS NULL
@@ -283,7 +324,7 @@ export async function runUnsuppressSweep(
         current.maintenanceWindowId !== null
       )
         return;
-      await applyIncidentLifecycleCommand(tx, {
+      const lifecycle = await applyIncidentLifecycleCommand(tx, {
         incidentId: row.id,
         command: 'UNSUPPRESS',
         source: 'SYSTEM',
@@ -291,6 +332,16 @@ export async function runUnsuppressSweep(
         eventMessage: `Unsuppressed by noise controls: ${reason} and the alert is still firing. Paging now.`,
         now,
       });
+      if (lifecycle.changed) {
+        addOperationalMetric('opsknight_noise_holds_released_total', 1, {
+          control: row.control ?? 'UNKNOWN',
+        });
+        logger.info('[NoiseSweep] Released automatic noise hold', {
+          incidentId: row.id,
+          control: row.control,
+          reason,
+        });
+      }
     }).catch(error =>
       logger.error('[NoiseSweep] Un-suppress failed', {
         incidentId: row.id,
@@ -463,6 +514,15 @@ export function resetNoiseSweepSchedule(): void {
   inlineSchedule.checkedAt = 0;
 }
 
+/** Enqueues an immediate unsuppress sweep after an operator turns off or narrows a noise control. */
+export async function enqueueNoiseUnsuppressSweep(): Promise<void> {
+  schedule.checkedAt = 0;
+  inlineSchedule.checkedAt = 0;
+  await enqueueWorkItems([
+    { kind: WORK_KINDS.NOISE_SWEEP, subjectKey: NOISE_SWEEP_SUBJECTS.unsuppress },
+  ]).catch(() => undefined);
+}
+
 /**
  * Called once per lane cycle: nothing between intervals, then one indexed existence probe, and a coalesced
  * item only for a sweep that has candidates (no suppressed incident / no open storm link: no work queued).
@@ -473,6 +533,7 @@ async function dueNoiseSweeps(): Promise<string[]> {
     SELECT EXISTS (
              SELECT 1 FROM "IncidentSlaPause" sp JOIN "Incident" i ON i.id = sp."incidentId"
              WHERE sp."endedAt" IS NULL AND sp.reason = 'noise-control-suppression'
+               AND sp."actorId" IS NULL
                AND i.status = 'SUPPRESSED' AND i."maintenanceWindowId" IS NULL
            ) AS unsuppress,
            EXISTS (

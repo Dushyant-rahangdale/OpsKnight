@@ -478,7 +478,8 @@ export async function runProactiveJob(
   subject: string,
   generation: number,
   budget: Budget,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options: { force?: boolean } = {}
 ): Promise<ProactiveOutcome> {
   const parsed = parseProactiveSubject(subject);
   if (!parsed) return 'skipped';
@@ -590,6 +591,7 @@ export async function runProactiveJob(
     content = nudge as unknown as Prisma.InputJsonValue;
   } else if (kind === 'INVESTIGATION') {
     if (!policy.investigationEnabled) return 'off';
+    const force = Boolean(options.force);
     // An auto-investigation rule owns this incident's investigation: its own lane job writes and updates it.
     if (investigationContentSchema.safeParse(existing?.content).data?.auto) return 'off';
     if ((await governedServices([gathered.serviceId])).has(gathered.serviceId)) {
@@ -598,22 +600,23 @@ export async function runProactiveJob(
         select: { mode: true, ruleId: true },
         take: 20,
       });
-      if (decisions.length === 0) return 'skipped';
+      if (!force && decisions.length === 0) return 'skipped';
       if (decisions.some(row => row.mode === AUTO_OWNED.mode && row.ruleId !== null)) return 'off';
     }
-    // Live updates stop on resolve: a closed incident is never re-assessed.
-    if (!open) return 'skipped';
+    // Live updates stop on resolve unless a manager explicitly forced a re-run.
+    if (!open && !force) return 'skipped';
     if (existing) {
       const live = await reassess(incidentId, gathered, existing, budget, generation, {
         signal,
         deadline,
+        force,
       });
       if (live.outcome !== 'written') return live.outcome;
       await publishInvestigation(incidentId, facts.title, live.content, live.digest);
       return 'written';
     }
-    if (facts.urgency !== 'HIGH') return 'skipped';
-    if (now.getTime() - facts.createdAt.getTime() > PROACTIVE_LIMITS.investigationWindowMs)
+    if (!force && facts.urgency !== 'HIGH') return 'skipped';
+    if (!force && now.getTime() - facts.createdAt.getTime() > PROACTIVE_LIMITS.investigationWindowMs)
       return 'skipped';
     // AI only: without a model there is no investigation and no note (never a deterministic stand-in).
     // Nothing (or only a partial run) concluded: write nothing, the next scan retries.
@@ -712,13 +715,13 @@ async function reassess(
   },
   budget: Budget,
   generation: number,
-  run: { signal?: AbortSignal; deadline?: number }
+  run: { signal?: AbortSignal; deadline?: number; force?: boolean }
 ): Promise<
   | { outcome: 'written'; content: InvestigationContent; digest: InvestigationDigest }
   | { outcome: Exclude<ProactiveOutcome, 'written'> }
 > {
   const { now, serviceId } = gathered;
-  const { signal } = run;
+  const { signal, force } = run;
   // Same conclusion, same mode and model: only the note's attempt record (and so its debounce) moves.
   const keep = async (content: unknown) => {
     await withDbBudget(budget, tx =>
@@ -735,12 +738,13 @@ async function reassess(
   };
   const previous = investigationContentSchema.safeParse(existing.content);
   if (!previous.success) return keep(existing.content);
-  if (now.getTime() - existing.updatedAt.getTime() < PROACTIVE_LIMITS.reassessDebounceMs)
+  if (!force && now.getTime() - existing.updatedAt.getTime() < PROACTIVE_LIMITS.reassessDebounceMs)
     return { outcome: 'waiting' };
   const attempted = { ...previous.data, reassessedAt: withAttempt(previous.data, now) };
   if (
-    reassessmentsToday(previous.data, now) >= PROACTIVE_LIMITS.reassessPerIncidentDaily ||
-    now.getTime() - gathered.facts.createdAt.getTime() > PROACTIVE_LIMITS.reassessWindowMs
+    !force &&
+    (reassessmentsToday(previous.data, now) >= PROACTIVE_LIMITS.reassessPerIncidentDaily ||
+      now.getTime() - gathered.facts.createdAt.getTime() > PROACTIVE_LIMITS.reassessWindowMs)
   )
     return keep(attempted);
   const signals = await withDbBudget(budget, tx =>
@@ -750,13 +754,17 @@ async function reassess(
       since: assessedSince(previous.data, existing.createdAt),
     })
   );
-  if (!hasNewSignals(signals)) return keep(attempted);
+  if (!force && !hasNewSignals(signals)) return keep(attempted);
 
+  const signalSummary = signalLines(signals);
   const next = await investigateIncident(
     incidentId,
     serviceId,
     signal,
-    { answer: previous.data.answer, signals: signalLines(signals) },
+    {
+      answer: previous.data.answer,
+      signals: signalSummary.length ? signalSummary : force ? ['manual re-run requested'] : [],
+    },
     run.deadline
   ).catch(error => {
     logger.info('[Squire] Investigation update unavailable', {
@@ -765,7 +773,7 @@ async function reassess(
     return null;
   });
   // Nothing or only a partial run: the previous conclusion stands, nothing is published, no digest.
-  if (!next) return signal?.aborted ? { outcome: 'skipped' } : keep(attempted);
+  if (!next) return signal?.aborted || force ? { outcome: 'skipped' } : keep(attempted);
   const { content, digest } = nextInvestigationContent(previous.data, next, {
     startedAt: now,
     signals,
