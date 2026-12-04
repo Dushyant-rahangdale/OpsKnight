@@ -119,7 +119,8 @@ export async function scanAutoInvestigations(budget: Budget): Promise<number> {
         SELECT i."id", i."urgency"::text AS urgency, i."priority" FROM "Incident" i
         CROSS JOIN LATERAL (
           SELECT d."mode", d."outcome", d."facts" FROM "AutoInvestigationDecision" d
-          WHERE d."incidentId" = i."id" ORDER BY d."createdAt" DESC LIMIT 1
+          WHERE d."incidentId" = i."id" AND d."outcome" <> 'BASELINE'
+          ORDER BY d."createdAt" DESC LIMIT 1
         ) last
         WHERE i."createdAt" >= ${recent}
           AND last."mode" = 'ON'

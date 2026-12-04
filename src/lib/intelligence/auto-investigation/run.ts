@@ -603,6 +603,27 @@ export async function runAutoInvestigation(
         select: { content: true, mode: true, model: true, createdAt: true, updatedAt: true },
       }),
     ]);
+    const deliveryDecision =
+      previous?.outcome === 'BASELINE'
+        ? await tx.autoInvestigationDecision.findFirst({
+            where: { incidentId, outcome: { not: 'BASELINE' } },
+            orderBy: { createdAt: 'desc' },
+            select: {
+              id: true,
+              createdAt: true,
+              urgency: true,
+              priority: true,
+              trigger: true,
+              outcome: true,
+              linkedIncidentId: true,
+              scopeKey: true,
+              ruleId: true,
+              depth: true,
+              ranDepth: true,
+              facts: true,
+            },
+          })
+        : previous;
     const reopened = previous
       ? Boolean(
           await tx.incidentEvent.findFirst({
@@ -611,10 +632,10 @@ export async function runAutoInvestigation(
           })
         )
       : false;
-    return { incident, now, chain, workspace, previous, note, reopened };
+    return { incident, now, chain, workspace, previous, deliveryDecision, note, reopened };
   });
   if (!loaded) return 'skipped';
-  const { incident, now, chain, previous, note } = loaded;
+  const { incident, now, chain, previous, deliveryDecision, note } = loaded;
   // Close runs whose process died (deploy, OOM, reclaim) so they stop blocking dedup and counting as in flight.
   await prisma.autoInvestigationDecision.updateMany({
     where: {
@@ -689,88 +710,105 @@ export async function runAutoInvestigation(
       : computedTrigger;
   const intelligenceOff =
     (await resolveEffectivePolicy(incident.serviceId)).effectiveMode === 'OFF';
-  if (trigger === null) {
-    const priorReceipt = previous ? readDeliveryReceipt(previous.facts) : null;
+  const processPendingDeliveryRetry = async (forceDueCheck: boolean) => {
+    const priorReceipt = deliveryDecision ? readDeliveryReceipt(deliveryDecision.facts) : null;
     const retryDue =
       priorReceipt &&
       (priorReceipt.hasFailed || priorReceipt.pendingDispatch) &&
       priorReceipt.attempts < DELIVERY_RETRY_MAX_ATTEMPTS &&
-      (!priorReceipt.nextRetryAt || Date.parse(priorReceipt.nextRetryAt) <= now.getTime());
-    if (retryDue && previous) {
-      let governingLink: (typeof chain)[number] | undefined;
-      if (previous.scopeKey) {
-        for (const link of chain) {
-          if (link.mode === 'OFF') break;
-          if (link.scopeKey === previous.scopeKey) {
-            governingLink = link;
-            break;
-          }
-          if (!link.inheritParent) break;
+      (forceDueCheck ||
+        !priorReceipt.nextRetryAt ||
+        Date.parse(priorReceipt.nextRetryAt) <= now.getTime());
+    if (!retryDue || !deliveryDecision) return;
+
+    let governingLink: (typeof chain)[number] | undefined;
+    if (deliveryDecision.scopeKey) {
+      for (const link of chain) {
+        if (link.mode === 'OFF') break;
+        if (link.scopeKey === deliveryDecision.scopeKey) {
+          governingLink = link;
+          break;
         }
-      }
-      const ruleFromPolicy =
-        governingLink && governingLink.mode === 'ON' && previous.ruleId
-          ? governingLink.definition.rules.find(
-              row => row.id === previous.ruleId && row.enabled
-            )
-          : undefined;
-      const deliveryPlan =
-        !intelligenceOff && ruleFromPolicy?.action.delivery?.targets.length
-          ? ruleFromPolicy.action.delivery
-          : null;
-      const allowedTargets = new Set<DeliveryTarget>(deliveryPlan?.targets ?? []);
-      const reconciledReceipt = suppressDisallowedDeliveryTargets(
-        priorReceipt,
-        allowedTargets,
-        intelligenceOff ? 'intelligence_off' : 'policy_disabled',
-        now
-      );
-      const retryTargets = new Set<DeliveryTarget>(
-        reconciledReceipt.destinations
-          .filter(
-            dest =>
-              allowedTargets.has(dest.target) &&
-              (dest.status === 'failed' ||
-                (dest.status === 'queued' && reconciledReceipt.pendingDispatch))
-          )
-          .map(dest => dest.target)
-      );
-      if (deliveryPlan && retryTargets.size) {
-        const evidenceNote = await prisma.squireProactiveNote.findUnique({
-          where: { incidentId_kind: { incidentId, kind: EVIDENCE_NOTE_KIND } },
-          select: { content: true },
-        });
-        const parsedPack = evidenceNote
-          ? evidencePackSchema.safeParse(evidenceNote.content)
-          : null;
-        const depth =
-          previous.ranDepth === 'INVESTIGATE' ||
-          previous.ranDepth === 'SUMMARY' ||
-          previous.ranDepth === 'EVIDENCE'
-            ? (previous.ranDepth as Depth)
-            : 'EVIDENCE';
-        await deliverAndRecordReceipt(previous.id, previous.facts, {
-          incidentId,
-          title: incident.title,
-          depth,
-          plan: deliveryPlan,
-          answer: existing?.success ? chatSafeAnswer(existing.data) : null,
-          pack: parsedPack?.success ? parsedPack.data : null,
-          revision: reconciledReceipt.revision ?? existing?.data?.revision ?? 1,
-          onlyTargets: retryTargets,
-          priorDestinations: reconciledReceipt.destinations,
-          attempt: reconciledReceipt.attempts + 1,
-          now,
-        });
-      } else {
-        await prisma.autoInvestigationDecision
-          .update({
-            where: { id: previous.id },
-            data: { facts: deliveryFactsWith(previous.facts, reconciledReceipt) },
-          })
-          .catch(() => undefined);
+        if (!link.inheritParent) break;
       }
     }
+    const ruleFromPolicy =
+      governingLink && governingLink.mode === 'ON' && deliveryDecision.ruleId
+        ? governingLink.definition.rules.find(
+            row => row.id === deliveryDecision.ruleId && row.enabled
+          )
+        : undefined;
+    const deliveryPlan =
+      !intelligenceOff && ruleFromPolicy?.action.delivery?.targets.length
+        ? ruleFromPolicy.action.delivery
+        : null;
+    const allowedTargets = new Set<DeliveryTarget>(deliveryPlan?.targets ?? []);
+    const reconciledReceipt = suppressDisallowedDeliveryTargets(
+      priorReceipt,
+      allowedTargets,
+      intelligenceOff ? 'intelligence_off' : 'policy_disabled',
+      now
+    );
+    const retryTargets = new Set<DeliveryTarget>(
+      reconciledReceipt.destinations
+        .filter(
+          dest =>
+            allowedTargets.has(dest.target) &&
+            (dest.status === 'failed' ||
+              (dest.status === 'queued' && reconciledReceipt.pendingDispatch))
+        )
+        .map(dest => dest.target)
+    );
+    if (deliveryPlan && retryTargets.size) {
+      const evidenceNote = await prisma.squireProactiveNote.findUnique({
+        where: { incidentId_kind: { incidentId, kind: EVIDENCE_NOTE_KIND } },
+        select: { content: true },
+      });
+      const parsedPack = evidenceNote ? evidencePackSchema.safeParse(evidenceNote.content) : null;
+      const depth =
+        deliveryDecision.ranDepth === 'INVESTIGATE' ||
+        deliveryDecision.ranDepth === 'SUMMARY' ||
+        deliveryDecision.ranDepth === 'EVIDENCE'
+          ? (deliveryDecision.ranDepth as Depth)
+          : 'EVIDENCE';
+      const evidenceOnlyDecision =
+        deliveryDecision.outcome.startsWith('EVIDENCE_ONLY') ||
+        deliveryDecision.outcome.startsWith('EMPTY') ||
+        depth === 'EVIDENCE';
+      const noteMatchesDecision = Boolean(
+        !evidenceOnlyDecision &&
+          existing?.success &&
+          (!existing.data.auto?.decisionId ||
+            existing.data.auto.decisionId === deliveryDecision.id)
+      );
+      await deliverAndRecordReceipt(deliveryDecision.id, deliveryDecision.facts, {
+        incidentId,
+        title: incident.title,
+        depth,
+        plan: deliveryPlan,
+        answer: noteMatchesDecision && existing?.success ? chatSafeAnswer(existing.data) : null,
+        pack: parsedPack?.success ? parsedPack.data : null,
+        revision:
+          reconciledReceipt.revision ??
+          (noteMatchesDecision && existing?.success ? existing.data.revision : undefined) ??
+          1,
+        onlyTargets: retryTargets,
+        priorDestinations: reconciledReceipt.destinations,
+        attempt: reconciledReceipt.attempts + 1,
+        now,
+      });
+    } else {
+      await prisma.autoInvestigationDecision
+        .update({
+          where: { id: deliveryDecision.id },
+          data: { facts: deliveryFactsWith(deliveryDecision.facts, reconciledReceipt) },
+        })
+        .catch(() => undefined);
+    }
+  };
+
+  if (trigger === null) {
+    await processPendingDeliveryRetry(false);
     const retireNote = async () => {
       if (!auto || !existing?.success || !note || auto.action.reassess.mode === 'OFF') return;
       const retired: InvestigationContent = {
@@ -883,10 +921,12 @@ export async function runAutoInvestigation(
 
   // Recorded, so the scan does not re-enqueue the incident every minute while intelligence is off.
   if (intelligenceOff) {
+    await processPendingDeliveryRetry(true);
     await record({ mode: 'OFF', depth: 'NONE', outcome: 'INTELLIGENCE_OFF' });
     return 'off';
   }
   if (trigger === 'CHANGED') {
+    await processPendingDeliveryRetry(false);
     await record({ mode: 'OFF', depth: 'NONE', outcome: 'BASELINE' });
     return 'skipped';
   }
