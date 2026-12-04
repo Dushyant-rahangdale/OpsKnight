@@ -1,5 +1,6 @@
 import 'server-only';
 import { Prisma } from '@prisma/client';
+import { CACHE_READ_BUDGET_WEIGHT } from './contract';
 import { budgetKey, wouldExceed, type BudgetLimits, type BudgetScope } from './pricing';
 
 type Tx = Prisma.TransactionClient;
@@ -31,8 +32,8 @@ export interface UsageAttribution {
   cacheSavedMicros?: number;
 }
 
-/** Weight of one cache-read token against every token budget (daily, per-user, team, capability). */
-export const CACHE_READ_BUDGET_WEIGHT = 0.1;
+/** Weight of one cache-read token against every token budget; defined in the contract so pure code shares it. */
+export { CACHE_READ_BUDGET_WEIGHT };
 
 const toLimits = (row: {
   dailyTokenLimit: number | null;

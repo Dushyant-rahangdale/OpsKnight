@@ -1,5 +1,6 @@
 import { z } from 'zod/v4';
 import { assertSafeRegex } from '../noise-controls/contract';
+import { AI_SETTINGS_BOUNDS } from '../ai/contract';
 
 /**
  * Squire auto-investigation: which incidents Squire looks into on its own, how deeply, at what cost and where it
@@ -308,8 +309,16 @@ export const ruleActionSchema = z
       .default({ mode: 'ON_SIGNAL', debounceMinutes: 10, minDeltaPct: 0, maxPerDay: 12 }),
     budget: z
       .object({
-        /** Model tokens one run may use (planning and conclusion). */
-        maxTokens: z.number().int().min(4_000).max(60_000).optional(),
+        /**
+         * Model tokens one run may use (planning and conclusion). Unset uses the per-question investigation
+         * budget in AI settings; either way the lower of the two applies.
+         */
+        maxTokens: z
+          .number()
+          .int()
+          .min(4_000)
+          .max(AI_SETTINGS_BOUNDS.squireQuestionTokenBudget.max)
+          .optional(),
         /** Money this rule may spend per UTC day and per calendar month, in US dollars. */
         dailyUsd: z.number().min(0).max(100_000).optional(),
         monthlyUsd: z.number().min(0).max(1_000_000).optional(),
@@ -317,7 +326,13 @@ export const ruleActionSchema = z
       })
       .strict()
       .default({ onExhaustion: 'DOWNGRADE_TO_EVIDENCE' }),
-    maxSteps: z.number().int().min(1).max(12).optional(),
+    /** Planning steps; unset uses the investigation step limit in AI settings, and the lower applies. */
+    maxSteps: z
+      .number()
+      .int()
+      .min(1)
+      .max(AI_SETTINGS_BOUNDS.squireInvestigationMaxSteps.max)
+      .optional(),
     /** The model route the one-call summary uses. */
     synthesisRoute: z.enum(SYNTHESIS_ROUTES).default('SUMMARIZE'),
     /** Model routes the investigation's planner and conclusion use (defaults: CLASSIFY and DIAGNOSE). */

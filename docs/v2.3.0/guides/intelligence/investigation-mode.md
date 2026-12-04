@@ -74,12 +74,28 @@ complete.
 The assistant never changes anything during an investigation. To act, ask for the action afterwards and
 confirm the card as usual.
 
-### Partial answers
+### Limits and partial answers
 
-An investigation stops early when it reaches 12 steps, its per-question token budget (60,000 tokens, or a
-tenth of the daily budget if that is smaller), or you cancel it. You then get **Investigation (partial)**:
-what was checked, the evidence read, and suggested next checks. No cause is concluded from a partial
-answer. If the model is unavailable before anything is read, you get a basic-mode answer instead.
+Administrators set how deep an investigation may go in **Settings → Intelligence → AI → Investigation and
+model routing**:
+
+| Setting                  | Default | What it does                                                         |
+| ------------------------ | ------- | -------------------------------------------------------------------- |
+| Tokens per investigation | 150,000 | Planning, reads and the conclusion of one question together (8k–2M). |
+| Investigation steps      | 15      | Planning rounds of up to 4 reads each (3–30).                        |
+| Daily token budget       | 20M     | The whole workspace, per UTC day (under Safety and limits).          |
+| Daily tokens per person  | 3M      | Each person's share of the day, about 20 full-depth investigations.  |
+
+A question never plans past its token budget, nor past what is left of the person's or the workspace's day.
+Room for the conclusion is kept from the start, so reaching the step limit or the token budget still ends
+with ranked hypotheses drawn from what was read, plus a note naming the limit and the setting that raises it.
+Cache reads count at a tenth, as they do in the daily budgets.
+
+You get **Investigation (partial)** (what was checked, the evidence read and next checks, with no cause
+concluded) only when the conclusion itself cannot run: you cancel, the model refuses or fails, or not even
+the conclusion fits. If the model is unavailable before anything is read, you get a basic-mode answer
+instead. When a daily budget runs out, the assistant says whose (yours or the workspace's), that it resets at
+00:00 UTC, and which setting an administrator can raise.
 
 Each planning step is a separate model request, so per-person request limits and daily budgets apply.
 

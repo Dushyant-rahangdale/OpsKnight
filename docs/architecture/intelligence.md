@@ -555,12 +555,18 @@ columns untouched.
 ("why…", "what caused…", "investigate…", "root cause"; an ambiguous symptom question on an incident is
 classified by the `CLASSIFY` route) runs `squire/investigation/engine.ts` instead of the single streamed
 answer: a planner on the `CLASSIFY` route picks up to four read tools per step (deduplicated, unknown
-tools and malformed input dropped), they run in parallel under the person's permissions, and after at most
-12 steps a diagnosis on the `DIAGNOSE` route returns ranked hypotheses with a confidence and the evidence
-handles that support them, plus next checks. A per-question token ceiling (60,000 or a tenth of the daily
-budget, whichever is smaller, with a reserve for the conclusion) stops planning early. On the step limit,
-the ceiling, cancellation or a failed diagnosis the answer is a partial one listing what was checked and
-the evidence read; only when planning fails before any read does the turn fall back to basic mode.
+tools and malformed input dropped; the evidence pack is read at most once and never summarised away), they
+run in parallel under the person's permissions, and when planning ends a diagnosis on the `DIAGNOSE` route
+returns ranked hypotheses with a confidence and the evidence handles that support them, plus next checks.
+The step limit (`squireInvestigationMaxSteps`, default 15, at most 30) and the per-question token ceiling
+(`squireQuestionTokenBudget`, default 150,000, never more than either daily budget or what is left of the
+person's and the workspace's day) are AI settings. The ceiling counts cache reads at
+`CACHE_READ_BUDGET_WEIGHT`, and planning stops while the estimated conclusion (its prompt, the bounded
+evidence context and its output allowance) still fits, so reaching the step limit or the ceiling still ends
+in a conclusion, with a note naming the limit. Cancellation, a refused or failed diagnosis, or a conclusion
+that cannot fit gives a partial answer listing what was checked and the evidence read; only when planning
+fails before any read does the turn fall back to basic mode. Slack, Teams and MCP turns pass their cut-off
+as a deadline, so planning stops in time to conclude.
 Citations come only from evidence read in the turn: cited handles that were not read are removed and a
 hypothesis left with none is not shown. Each step is streamed as an `investigation` NDJSON event (sent
 when the step starts and again when it finishes, with the same index) and rendered as collapsible steps

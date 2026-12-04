@@ -353,7 +353,7 @@ export function AiSettingsForm({
         <Field
           name="dailyTokenBudget"
           label="Daily token budget"
-          help="Across people and background work, per UTC day. At the limit the assistant switches to basic answers."
+          help="Across people and background work, per UTC day. Default 20M (at most about $50 a day on a mid-size model; you pay only for what is used). At the limit the assistant switches to basic answers and tells people an administrator can raise it."
           type="number"
           min={b.dailyTokenBudget.min}
           max={b.dailyTokenBudget.max}
@@ -375,7 +375,7 @@ export function AiSettingsForm({
         <Field
           name="userDailyTokenBudget"
           label="Daily tokens per person"
-          help="Each person's share of the day, so one heavy user cannot use up the budget for everyone."
+          help="Each person's share of the day, so one heavy user cannot use up the budget for everyone. Default 3M: about 20 full-depth investigations. Keep it above the per-investigation budget."
           type="number"
           min={b.userDailyTokenBudget.min}
           max={b.userDailyTokenBudget.max}

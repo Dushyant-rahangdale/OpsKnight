@@ -245,6 +245,10 @@ export default async function IntelligenceAssistantPage({
       >
         <AiRoutingForm
           investigationEnabled={settings.squireInvestigationEnabled ?? false}
+          questionTokenBudget={settings.squireQuestionTokenBudget}
+          investigationMaxSteps={settings.squireInvestigationMaxSteps}
+          dailyTokenBudget={settings.dailyTokenBudget}
+          userDailyTokenBudget={settings.userDailyTokenBudget}
           spendControlsEnabled={settings.spendControlsEnabled ?? false}
           routing={settings.capabilityRouting ?? {}}
           providers={(providers ?? []).map(provider => ({

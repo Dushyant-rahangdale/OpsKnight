@@ -26,6 +26,13 @@ export async function saveAiRoutingAction(
     await updateAiRouting(
       {
         squireInvestigationEnabled: form.get('squireInvestigationEnabled') === 'on',
+        // Only a form that rendered the limits may change them.
+        ...(form.has('squireQuestionTokenBudget')
+          ? { squireQuestionTokenBudget: Number(text(form, 'squireQuestionTokenBudget')) }
+          : {}),
+        ...(form.has('squireInvestigationMaxSteps')
+          ? { squireInvestigationMaxSteps: Number(text(form, 'squireInvestigationMaxSteps')) }
+          : {}),
         capabilityRouting: routingFromForm(form),
         expectedRevision: Number(text(form, 'expectedRevision')),
       },

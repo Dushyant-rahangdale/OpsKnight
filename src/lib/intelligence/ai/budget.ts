@@ -368,6 +368,52 @@ export async function getAiSpendLevel(
   return spendLevel((row?.inputTokens ?? 0) + (row?.outputTokens ?? 0), limits);
 }
 
+/**
+ * What is left of today's budgets for one person: the workspace's and, for a person, their own share. Settled
+ * usage only (in-flight reservations are not subtracted), so this is a planning hint, not an admission check:
+ * the gateway still decides every call. Never negative.
+ */
+export async function todayAllowance(
+  actorId: string,
+  limits: Pick<TokenLimits, 'dailyTokenBudget' | 'userDailyTokenBudget'>,
+  now: Date = new Date()
+): Promise<{ workspace: number; person: number | null }> {
+  const day = utcDay(now);
+  const [row, personal] = await Promise.all([
+    prisma.aiUsageDay.findUnique({
+      where: { day },
+      select: { inputTokens: true, outputTokens: true },
+    }),
+    limits.userDailyTokenBudget && isPerson(actorId)
+      ? prisma.aiUsageUserDay.findUnique({
+          where: { day_userId: { day, userId: actorId } },
+          select: { tokens: true },
+        })
+      : Promise.resolve(null),
+  ]);
+  const used = (row?.inputTokens ?? 0) + (row?.outputTokens ?? 0);
+  return {
+    workspace: Math.max(0, limits.dailyTokenBudget - used),
+    person:
+      limits.userDailyTokenBudget && isPerson(actorId)
+        ? Math.max(0, limits.userDailyTokenBudget - (personal?.tokens ?? 0))
+        : null,
+  };
+}
+
+/**
+ * Which daily budget most likely refused a person. A request is refused when it does not fit what is left,
+ * not only when nothing is left, so the tighter of the two remainders is the one that bound it.
+ */
+export async function exhaustedBudget(
+  actorId: string,
+  limits: Pick<TokenLimits, 'dailyTokenBudget' | 'userDailyTokenBudget'>,
+  now: Date = new Date()
+): Promise<'person' | 'workspace'> {
+  const left = await todayAllowance(actorId, limits, now).catch(() => null);
+  return left && left.person !== null && left.person <= left.workspace ? 'person' : 'workspace';
+}
+
 export async function getTodayUsage(now: Date = new Date()) {
   const row = await prisma.aiUsageDay.findUnique({ where: { day: utcDay(now) } });
   return {
