@@ -232,6 +232,7 @@ const answer = [
 describe('chat brief card', () => {
   const input = {
     incidentId: 'inc_1',
+    decisionId: 'decision_1',
     title: 'Checkout 500s',
     depth: 'SUMMARY' as const,
     plan: definitionSchema.parse(quickSetupDefinition(QUICK_DEFAULTS, null)).rules[1]!.action
