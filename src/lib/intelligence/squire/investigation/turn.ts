@@ -229,7 +229,6 @@ export async function* streamInvestigation(input: {
     return;
   }
   const answer = redactSecrets(outcome.answer);
-  // eslint-disable-next-line security/detect-object-injection -- bound is a member of a closed union
   const limitNotice = outcome.stop === 'budget' ? BUDGET_NOTICES[ceiling.bound] : null;
   if (limitNotice) yield { type: 'notice', text: limitNotice };
   if (outcome.partial)

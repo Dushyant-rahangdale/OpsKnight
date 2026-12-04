@@ -394,7 +394,6 @@ export function renderDiagnosis(
     `_Investigated in ${meta.steps} step${meta.steps === 1 ? '' : 's'} with ${meta.reads} read${meta.reads === 1 ? '' : 's'}. Confidence is the model's estimate, not proof._`,
     ...(meta.limit
       ? [
-          // eslint-disable-next-line security/detect-object-injection -- limit is a member of a closed union
           `_Planning stopped because ${STOP_REASONS[meta.limit]}, so this conclusion is drawn from what was read. An administrator can allow deeper investigations in Settings → Intelligence → AI (${meta.limit === 'budget' ? 'tokens per investigation' : 'investigation steps'})._`,
         ]
       : []),
