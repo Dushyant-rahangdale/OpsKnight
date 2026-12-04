@@ -63,5 +63,8 @@ it('warns when one investigation could use more than a person has in a day', () 
       userDailyTokenBudget={300_000}
     />
   );
-  expect(screen.getByRole('status')).toHaveTextContent('Higher than "Daily tokens per person"');
+  expect(screen.getByText(/Higher than "Daily tokens per person"/)).toHaveAttribute(
+    'role',
+    'status'
+  );
 });
