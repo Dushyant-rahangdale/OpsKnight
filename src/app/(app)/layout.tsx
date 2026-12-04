@@ -182,7 +182,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                               />
                             </div>
                             <div className="hidden xl:block">
-                              <TopbarBreadcrumbs />
+                              <TopbarBreadcrumbs hideInSettings />
                             </div>
                           </div>
                           {/* 769px, not md (768px): the shell CSS and SidebarContext treat 768px as drawer mode. */}

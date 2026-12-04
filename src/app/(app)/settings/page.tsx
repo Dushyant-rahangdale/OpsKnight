@@ -1,80 +1,17 @@
-import { getUserPermissions } from '@/lib/rbac';
 import Link from 'next/link';
+import { getUserPermissions } from '@/lib/rbac';
 import prisma from '@/lib/prisma';
 import { SETTINGS_NAV_SECTIONS } from '@/components/settings/navConfig';
-import {
-  User,
-  Settings,
-  Shield,
-  Puzzle,
-  Bell,
-  ChevronRight,
-  Globe,
-  Activity,
-  MessageSquare,
-  KeyRound,
-  SlidersHorizontal,
-  ShieldCheck,
-  Terminal,
-  Bot,
-  Users,
-  Target,
-  FileLock2,
-  HeartPulse,
-  History,
-  Brain,
-  Sparkles,
-  Layers,
-  type LucideIcon,
-} from 'lucide-react';
-import { SlackLogo, JiraLogo, MicrosoftTeamsLogo } from '@/components/common/BrandLogos';
+import { Globe, KeyRound, Puzzle, Settings, SlidersHorizontal } from 'lucide-react';
 import { PageHeader } from '@/components/patterns';
 import SettingsSearchTrigger from '@/components/settings/SettingsSearchTrigger';
-import { settingsSectionHref } from '@/components/settings/settings-breadcrumbs';
-import { IntegrationStatusBadge } from '@/components/settings/integrations/IntegrationStatus';
+import { SettingsDirectory } from '@/components/settings/SettingsDirectory';
 import {
   loadIntegrationStates,
   type IntegrationStatus,
 } from '@/components/settings/integrations/load-integration-states';
 import { requirePageAccess } from '@/lib/access/server';
 import { canAccessPath } from '@/lib/access/pages';
-
-const itemIcons = new Map<string, LucideIcon | React.ComponentType<{ className?: string }>>([
-  ['profile', User],
-  ['security', Shield],
-  ['my-access', KeyRound],
-  ['access-requests', Users],
-  ['access-admin', ShieldCheck],
-  ['custom-fields', SlidersHorizontal],
-  ['incident-sla', Activity],
-  ['service-objectives', Target],
-  ['status-page', Globe],
-  ['api-keys', KeyRound],
-  ['audit-logs', History],
-  ['security-compliance', ShieldCheck],
-  ['privacy-requests', FileLock2],
-  ['slack', SlackLogo],
-  ['microsoft-teams', MicrosoftTeamsLogo],
-  ['chatops', MessageSquare],
-  ['mcp', Bot],
-  ['jira', JiraLogo],
-  ['health-center', HeartPulse],
-  ['system', Settings],
-  ['system-logs', Terminal],
-  ['notifications-admin', Bell],
-  ['notification-operations', Activity],
-  ['notification-history', Bell],
-  ['intelligence', Brain],
-  ['intelligence-setup', Sparkles],
-  ['intelligence-noise-controls', Bell],
-  ['intelligence-services', Layers],
-  ['intelligence-assistant', Bot],
-  ['ai-features', Sparkles],
-  ['intelligence-results-spend', Activity],
-  ['squire-action-history', History],
-  ['squire-feedback', MessageSquare],
-  ['squire', Brain],
-]);
 
 const notConnected: IntegrationStatus = { state: 'not_connected', label: 'Not connected' };
 const unavailable: IntegrationStatus = { state: 'error', label: "Couldn't check" };
@@ -182,16 +119,38 @@ export default async function SettingsOverviewPage() {
     : 0;
 
   const canAccess = (item: { href: string }) => canAccessPath(item.href, permissions.capabilities);
-  const sectionGroups = SETTINGS_NAV_SECTIONS.filter(section => section.id !== 'overview');
+  const directorySections = SETTINGS_NAV_SECTIONS.filter(section => section.id !== 'overview')
+    .map(section => ({
+      ...section,
+      items: section.items.filter(canAccess),
+    }))
+    .filter(section => section.items.length > 0);
+  const statusRecord = Object.fromEntries(itemStatuses.entries());
+  const setupAttention = permissions.isAdmin
+    ? [
+        ...(integrations && connectedIntegrations === 0
+          ? [{ label: 'Connect alert integrations', href: '/settings/integrations' }]
+          : []),
+        ...(!notifFailed && notificationProvidersCount === 0
+          ? [{ label: 'Configure notification providers', href: '/settings/notifications' }]
+          : []),
+        ...(!statusPageFailed && !statusPage?.enabled
+          ? [{ label: 'Enable public status page', href: '/settings/status-pages' }]
+          : []),
+        ...(!customFieldsFailed && customFieldsCount === 0
+          ? [{ label: 'Add custom incident fields', href: '/settings/custom-fields' }]
+          : []),
+      ]
+    : [];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <PageHeader
         eyebrow="Workspace Configuration"
         title="Settings"
         icon={Settings}
         description="Your account, workspace configuration, integrations and platform operations."
-        primaryAction={<SettingsSearchTrigger tone="inverse" />}
+        primaryAction={<SettingsSearchTrigger tone="inverse" alwaysShowLabel />}
         stats={
           permissions.isAdmin
             ? [
@@ -227,93 +186,35 @@ export default async function SettingsOverviewPage() {
         }
       />
 
-      {sectionGroups.map(section => {
-        const visibleItems = section.items.filter(canAccess);
-        if (visibleItems.length === 0) return null;
-        const headingId = `settings-section-${section.id}`;
-        const isIntegrations = section.id === 'integrations';
+      {setupAttention.length > 0 && (
+        <div
+          aria-label="Workspace setup recommendations"
+          className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 text-xs"
+        >
+          <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+            <span className="h-1.5 w-1.5 rounded-full bg-status-elevated" aria-hidden="true" />
+            Needs setup
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {setupAttention.map(item => (
+              <Link
+                key={item.href}
+                href={item.href}
+                prefetch={false}
+                className="rounded-md border border-border bg-muted/60 px-2 py-1 font-medium text-foreground transition-colors hover:bg-muted"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
-        return (
-          <section
-            key={section.id}
-            id={section.id}
-            aria-labelledby={headingId}
-            className="scroll-mt-24 space-y-3"
-          >
-            <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 px-1">
-              <div className="min-w-0">
-                <h2 id={headingId} className="text-base font-semibold text-foreground">
-                  {section.label}
-                </h2>
-                {section.description && (
-                  <p className="text-sm text-muted-foreground">{section.description}</p>
-                )}
-              </div>
-              {isIntegrations &&
-                canAccessPath('/settings/integrations', permissions.capabilities) && (
-                  <Link
-                    href={settingsSectionHref(section.id)}
-                    className="inline-flex items-center gap-1 rounded-sm text-sm font-medium text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    All integrations
-                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                )}
-            </div>
-
-            <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card shadow-xs">
-              {visibleItems.map(item => {
-                const ItemIcon = itemIcons.get(item.id) ?? Settings;
-                const status = itemStatuses.get(item.id);
-
-                return (
-                  <li key={item.id}>
-                    <Link
-                      href={item.href}
-                      className="group flex items-center justify-between gap-4 px-4 py-3.5 transition-colors duration-150 hover:bg-muted/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-muted sm:px-5"
-                    >
-                      <div className="flex min-w-0 items-center gap-3.5">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground">
-                          <ItemIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-medium text-foreground">
-                              {item.label}
-                            </span>
-                            {item.badge && (
-                              <span className="rounded-full border border-border px-1.5 text-2xs font-medium leading-4 text-muted-foreground">
-                                {item.badge}
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-0.5 max-w-2xl truncate text-xs text-muted-foreground">
-                            {item.description}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-3">
-                        {status && (
-                          <IntegrationStatusBadge
-                            state={status.state}
-                            label={status.label}
-                            className="hidden max-w-[180px] sm:inline-flex"
-                          />
-                        )}
-                        <ChevronRight
-                          className="h-4 w-4 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none"
-                          aria-hidden="true"
-                        />
-                      </div>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        );
-      })}
+      <SettingsDirectory
+        sections={directorySections}
+        itemStatuses={statusRecord}
+        showAllIntegrationsLink={canAccessPath('/settings/integrations', permissions.capabilities)}
+      />
     </div>
   );
 }

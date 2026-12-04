@@ -19,7 +19,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/shadcn/dropdown-menu';
-import { ChevronsUpDown, Loader2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronsUpDown, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 function TabUrlSync({
@@ -247,12 +247,20 @@ function ScrollableTabList({
     else if (tab.right > box.right) el.scrollLeft += tab.right - box.right + 24;
   }, [shownTab]);
 
+  const scrollByOffset = (delta: number) => {
+    scrollerRef.current?.scrollBy({ left: delta, behavior: 'smooth' });
+  };
+
   return (
     <div className="relative hidden min-w-0 flex-1 md:block">
       <div
         ref={scrollerRef}
         onScroll={updateFade}
-        className="overflow-x-auto scrollbar-none [&::-webkit-scrollbar]:hidden"
+        className={cn(
+          'overflow-x-auto scrollbar-none [&::-webkit-scrollbar]:hidden',
+          fade.left && 'pl-7',
+          fade.right && 'pr-7'
+        )}
       >
         <TabsList
           aria-label={label}
@@ -305,16 +313,28 @@ function ScrollableTabList({
         </TabsList>
       </div>
       {fade.left && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-px left-0 top-0 w-10 bg-linear-to-r from-background to-transparent"
-        />
+        <div className="pointer-events-none absolute bottom-px left-0 top-0 flex items-center bg-linear-to-r from-background via-background/95 to-transparent pr-3">
+          <button
+            type="button"
+            onClick={() => scrollByOffset(-220)}
+            aria-label="Scroll tabs left"
+            className="pointer-events-auto inline-flex h-6 w-6 items-center justify-center rounded-md border border-border bg-card text-muted-foreground shadow-2xs transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
       )}
       {fade.right && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-px right-0 top-0 w-10 bg-linear-to-l from-background to-transparent"
-        />
+        <div className="pointer-events-none absolute bottom-px right-0 top-0 flex items-center bg-linear-to-l from-background via-background/95 to-transparent pl-3">
+          <button
+            type="button"
+            onClick={() => scrollByOffset(220)}
+            aria-label="Scroll tabs right"
+            className="pointer-events-auto inline-flex h-6 w-6 items-center justify-center rounded-md border border-border bg-card text-muted-foreground shadow-2xs transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
       )}
     </div>
   );

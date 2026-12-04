@@ -177,21 +177,27 @@ export default function FeedbackPanel({
         </dl>
       )}
       {notes.length > 0 && (
-        <p
+        <ul
           data-feedback-footnote
           className={
             shown.length > 0
-              ? 'border-t pt-3 text-xs text-muted-foreground'
-              : 'text-xs text-muted-foreground'
+              ? 'space-y-1.5 border-t pt-3 text-xs text-muted-foreground'
+              : 'space-y-1.5 text-xs text-muted-foreground'
           }
         >
           {notes.map((note, index) => (
-            <span key={index}>
-              {index > 0 && ' '}
-              {note}
-            </span>
+            <li key={index} className="flex items-start gap-2 leading-relaxed">
+              <span
+                aria-hidden="true"
+                className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground/45"
+              />
+              <span>
+                {index > 0 && ' '}
+                {note}
+              </span>
+            </li>
           ))}
-        </p>
+        </ul>
       )}
     </div>
   );

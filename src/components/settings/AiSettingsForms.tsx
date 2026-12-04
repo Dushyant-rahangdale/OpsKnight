@@ -19,10 +19,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/shadcn/alert-dialog';
-import { ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
 import ConfirmButton from '@/components/ui/ConfirmButton';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
+import {
+  SectionPane,
+  useSectionWorkspaceOptional,
+} from '@/components/settings/layout/SectionTabWorkspace';
 import DeleteConfirmDialog from '@/components/ui/DeleteConfirmDialog';
 import { AI_SETTINGS_BOUNDS, type SquireLauncherStyle } from '@/lib/intelligence/ai/contract';
 import SquireAppearancePreview from '@/components/squire/SquireAppearancePreview';
@@ -103,6 +106,7 @@ function Field({
   required,
   placeholder,
   autoComplete,
+  unit,
 }: {
   name: string;
   label: string;
@@ -115,26 +119,41 @@ function Field({
   required?: boolean;
   placeholder?: string;
   autoComplete?: string;
+  unit?: string;
 }) {
   const id = useId();
+  const inputClass =
+    type === 'number'
+      ? `${fieldClass} tabular-nums${unit ? (unit.length > 4 ? ' pr-16' : ' pr-12') : ''}`
+      : fieldClass;
   return (
     <div className="space-y-1">
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
-      <input
-        id={id}
-        name={name}
-        type={type}
-        defaultValue={defaultValue}
-        disabled={disabled}
-        min={min}
-        max={max}
-        required={required}
-        placeholder={placeholder}
-        autoComplete={autoComplete}
-        className={fieldClass}
-      />
+      <div className={unit ? 'relative flex items-center' : undefined}>
+        <input
+          id={id}
+          name={name}
+          type={type}
+          defaultValue={defaultValue}
+          disabled={disabled}
+          min={min}
+          max={max}
+          required={required}
+          placeholder={placeholder}
+          autoComplete={autoComplete}
+          className={inputClass}
+        />
+        {unit && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute right-3 text-xs font-medium text-muted-foreground"
+          >
+            {unit}
+          </span>
+        )}
+      </div>
       {help && <p className="text-xs text-muted-foreground">{help}</p>}
     </div>
   );
@@ -265,12 +284,30 @@ export function AiSettingsForm({
     name: settings.squireName,
     animated: settings.squireAnimations,
   });
+  const workspace = useSectionWorkspaceOptional();
   const b = AI_SETTINGS_BOUNDS;
   const disabled = !canManage || pending;
+  const showSaveBar =
+    !workspace ||
+    workspace.showAll ||
+    workspace.activeId === 'assistant' ||
+    workspace.activeId === 'safety-limits' ||
+    workspace.activeId === 'advanced';
+
+  const handleInvalidCapture = (event: React.FormEvent<HTMLFormElement>) => {
+    if (!workspace || workspace.showAll) return;
+    const target = event.target as HTMLElement | null;
+    const section = target?.closest<HTMLElement>('[id]')?.id;
+    if (section === 'assistant' || section === 'safety-limits' || section === 'advanced') {
+      workspace.setActiveId(section);
+    }
+  };
+
   return (
     <form
       action={action}
       className="space-y-6"
+      onInvalidCapture={handleInvalidCapture}
       onChange={event => {
         const input = event.target;
         if (!(input instanceof HTMLInputElement)) return;
@@ -280,254 +317,265 @@ export function AiSettingsForm({
       }}
     >
       <input type="hidden" name="expectedRevision" value={settings.revision} />
-      <SettingsSection
-        id="assistant"
-        title="Assistant"
-        description="Its name and where people find it. Both switches below start differently: AI starts off, showing the assistant starts on."
-        contentClassName="space-y-4 py-4"
-      >
-      <Check
-        name="enabled"
-        label="Enable AI"
-        help="Lets the assistant use a language model from the providers below. Starts off: nothing leaves your environment until you turn it on and add a model."
-        defaultChecked={settings.enabled}
-        disabled={disabled}
-      />
-      <Check
-        name="squireEnabled"
-        label="Show the assistant"
-        help="Shown by default (this one starts on). Without AI it answers from your incident data."
-        defaultChecked={settings.squireEnabled}
-        disabled={disabled}
-      />
-      <Field
-        name="squireName"
-        label="Assistant name"
-        help="Shown in the button and the chat. Letters, numbers, spaces, apostrophes, dots and hyphens."
-        defaultValue={settings.squireName}
-        disabled={disabled}
-        required
-      />
-      <SelectField
-        name="squireLauncher"
-        label="Where people find it"
-        defaultValue={settings.squireLauncher}
-        disabled={disabled}
-        options={[
-          ['FLOATING', 'Floating button in the corner, plus global search'],
-          ['SEARCH_ONLY', 'Global search and incident pages only (no floating button)'],
-        ]}
-      />
-      <Check
-        name="squireAnimations"
-        label="Gentle animation"
-        help="Animate expressions while greeting, listening, investigating and responding. Always off for people whose system asks for reduced motion."
-        defaultChecked={settings.squireAnimations}
-        disabled={disabled}
-      />
-      <SquireAppearancePreview name={preview.name} animated={preview.animated} />
-      </SettingsSection>
+      <SectionPane ids={['assistant']}>
+        <SettingsSection
+          id="assistant"
+          title="Assistant"
+          description="Its name and where people find it. Both switches below start differently: AI starts off, showing the assistant starts on."
+          contentClassName="space-y-4 py-4"
+        >
+          <Check
+            name="enabled"
+            label="Enable AI"
+            help="Lets the assistant use a language model from the providers below. Starts off: nothing leaves your environment until you turn it on and add a model."
+            defaultChecked={settings.enabled}
+            disabled={disabled}
+          />
+          <Check
+            name="squireEnabled"
+            label="Show the assistant"
+            help="Shown by default (this one starts on). Without AI it answers from your incident data."
+            defaultChecked={settings.squireEnabled}
+            disabled={disabled}
+          />
+          <Field
+            name="squireName"
+            label="Assistant name"
+            help="Shown in the button and the chat. Letters, numbers, spaces, apostrophes, dots and hyphens."
+            defaultValue={settings.squireName}
+            disabled={disabled}
+            required
+          />
+          <SelectField
+            name="squireLauncher"
+            label="Where people find it"
+            defaultValue={settings.squireLauncher}
+            disabled={disabled}
+            options={[
+              ['FLOATING', 'Floating button in the corner, plus global search'],
+              ['SEARCH_ONLY', 'Global search and incident pages only (no floating button)'],
+            ]}
+          />
+          <Check
+            name="squireAnimations"
+            label="Gentle animation"
+            help="Animate expressions while greeting, listening, investigating and responding. Always off for people whose system asks for reduced motion."
+            defaultChecked={settings.squireAnimations}
+            disabled={disabled}
+          />
+          <SquireAppearancePreview name={preview.name} animated={preview.animated} />
+        </SettingsSection>
+      </SectionPane>
 
-      <SettingsSection
-        id="safety-limits"
-        title="Safety and limits"
-        description="What a model may see and how much it may spend."
-        contentClassName="space-y-4 py-4"
-      >
-        <p className="text-sm text-muted-foreground">
-          Each model has its own data limit, set where you add it: Internal models may see incident
-          titles and operational data; Personal models may also see incident text, notes and names.
-          Nothing above a model&apos;s limit is ever sent to it.
-        </p>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          name="requestsPerMinutePerUser"
-          label="Requests per minute, per user"
-          type="number"
-          min={b.requestsPerMinute.min}
-          max={b.requestsPerMinute.max}
-          defaultValue={settings.requestsPerMinutePerUser}
-          disabled={disabled}
-          required
-        />
-        <Field
-          name="dailyTokenBudget"
-          label="Daily token budget"
-          help="Across people and background work, per UTC day. Default 20M (at most about $50 a day on a mid-size model; you pay only for what is used). At the limit the assistant switches to basic answers and tells people an administrator can raise it."
-          type="number"
-          min={b.dailyTokenBudget.min}
-          max={b.dailyTokenBudget.max}
-          defaultValue={settings.dailyTokenBudget}
-          disabled={disabled}
-          required
-        />
-        <Field
-          name="backgroundEmbeddingBudgetPercent"
-          label="Background embedding allocation (%)"
-          help="Part of the daily budget, not extra spend. Default 20%; maximum 80%. Set 0 to pause backfills. Interactive search and saved vectors remain available. Token reservations use estimates; actual provider usage is charged when the call finishes."
-          type="number"
-          min={b.backgroundEmbeddingBudgetPercent.min}
-          max={b.backgroundEmbeddingBudgetPercent.max}
-          defaultValue={settings.backgroundEmbeddingBudgetPercent}
-          disabled={disabled}
-          required
-        />
-        <Field
-          name="userDailyTokenBudget"
-          label="Daily tokens per person"
-          help="Each person's share of the day, so one heavy user cannot use up the budget for everyone. Default 3M: about 20 full-depth investigations. Keep it above the per-investigation budget."
-          type="number"
-          min={b.userDailyTokenBudget.min}
-          max={b.userDailyTokenBudget.max}
-          defaultValue={settings.userDailyTokenBudget}
-          disabled={disabled}
-          required
-        />
-        <Field
-          name="maxOutputTokens"
-          label="Maximum answer length (tokens)"
-          type="number"
-          min={b.maxOutputTokens.min}
-          max={b.maxOutputTokens.max}
-          defaultValue={settings.maxOutputTokens}
-          disabled={disabled}
-          required
-        />
-        <Field
-          name="requestTimeoutMs"
-          label="Request timeout (ms)"
-          type="number"
-          min={b.requestTimeoutMs.min}
-          max={b.requestTimeoutMs.max}
-          defaultValue={settings.requestTimeoutMs}
-          disabled={disabled}
-          required
-        />
-      </div>
-      <input type="hidden" name="spendControlsPresent" value="1" />
-      <Check
-        name="spendControlsEnabled"
-        label="Spend controls"
-        help="Sends classification, investigation steps and summaries to each provider's small model and diagnosis, postmortems and assistant answers to its strong one (routes you set below still win). From 80% of a daily budget answers use the small model, are shorter and background AI pauses; at 100% the assistant and drafts stay basic until the next UTC day."
-        defaultChecked={settings.spendControlsEnabled ?? false}
-        disabled={disabled}
-      />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          name="backgroundAiBudgetPercent"
-          label="Background AI allocation (%)"
-          help="Part of the daily budget for work nobody is waiting on: proactive notes and handoff narratives. Shed first. Default 30%; maximum 80%; 0 pauses it."
-          type="number"
-          min={b.backgroundAiBudgetPercent.min}
-          max={b.backgroundAiBudgetPercent.max}
-          defaultValue={settings.backgroundAiBudgetPercent ?? 30}
-          disabled={disabled}
-          required
-        />
-        <Field
-          name="proactiveNotesPerServiceDaily"
-          label="AI-written notes per service per day"
-          help="Past this, proactive notes on that service are written without AI for the rest of the UTC day. 0 means never with AI."
-          type="number"
-          min={b.proactiveNotesPerServiceDaily.min}
-          max={b.proactiveNotesPerServiceDaily.max}
-          defaultValue={settings.proactiveNotesPerServiceDaily ?? 20}
-          disabled={disabled}
-          required
-        />
-      </div>
-      {/* Marks that this form carries the switch, so an unchecked box means "off" rather than "keep". */}
-      <input type="hidden" name="squireExtendedActionsPresent" value="1" />
-      <ExtendedActionsToggle defaultOn={settings.squireExtendedActions ?? false} disabled={disabled} />
-      </SettingsSection>
-
-      <SettingsSection id="advanced" title="Advanced" contentClassName="py-2">
-        <details className="group/adv">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-            <ChevronRight
-              className="h-4 w-4 text-muted-foreground transition-transform duration-150 group-open/adv:rotate-90 motion-reduce:transition-none"
-              aria-hidden="true"
+      <SectionPane ids={['safety-limits']}>
+        <SettingsSection
+          id="safety-limits"
+          title="Safety and limits"
+          description="What a model may see and how much it may spend."
+          contentClassName="space-y-4 py-4"
+        >
+          <p className="text-sm text-muted-foreground">
+            Each model has its own data limit, set where you add it: Internal models may see
+            incident titles and operational data; Personal models may also see incident text, notes
+            and names. Nothing above a model&apos;s limit is ever sent to it.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field
+              name="requestsPerMinutePerUser"
+              label="Requests per minute, per user"
+              type="number"
+              unit="req/min"
+              min={b.requestsPerMinute.min}
+              max={b.requestsPerMinute.max}
+              defaultValue={settings.requestsPerMinutePerUser}
+              disabled={disabled}
+              required
             />
-            Fallback, regions, search, caching, history and other surfaces
-          </summary>
-          <div className="space-y-4 pb-4 pt-2">
-      <Check
-        name="allowExternalFallback"
-        label="Allow fallback from self-hosted to external providers"
-        help="Off keeps data on your own infrastructure when a self-hosted model is down; the assistant then answers without AI."
-        defaultChecked={settings.allowExternalFallback}
-        disabled={disabled}
-      />
-      <Field
-        name="allowedDataRegions"
-        label="Allowed data regions (optional)"
-        help="Comma-separated, for example eu, eu-west. When set, only providers tagged with one of these regions are used. Leave blank to allow any."
-        defaultValue={settings.allowedDataRegions.join(', ')}
-        disabled={disabled}
-      />
-      <Check
-        name="embeddingsEnabled"
-        label="Semantic search for similar incidents"
-        help="Sends masked incident titles (numbers and identifiers removed) to a provider with an embedding model, to find similar incidents by meaning, not just wording. Vectors follow fingerprint retention."
-        defaultChecked={settings.embeddingsEnabled}
-        disabled={disabled}
-      />
-      {/* Marks that this form carries the switch, so an unchecked box means "off" rather than "keep". */}
-      <input type="hidden" name="resultCachePresent" value="1" />
-      <Check
-        name="resultCacheEnabled"
-        label="Reuse answers for unchanged facts"
-        help="When a summary, postmortem draft, briefing or handoff is requested again and nothing it reads has changed, the earlier answer is reused and no tokens are spent. Answers are encrypted, kept for up to 24 hours, never shared across teams or data classes, and dropped when a prompt changes."
-        defaultChecked={settings.resultCacheEnabled ?? false}
-        disabled={disabled}
-      />
-      <Check
-        name="squireHistoryEnabled"
-        label="Let people save assistant conversations"
-        help="Saved automatically when enabled, including without AI. Conversations are encrypted, private to each person, and kept for 90 days by default after the last message. Reading a chat does not extend its retention. Pausing AI or hiding the assistant keeps unexpired history. Turning this setting off deletes saved conversations in batches."
-        defaultChecked={settings.squireHistoryEnabled}
-        disabled={disabled}
-      />
-      <Field
-        name="squireHistoryRetentionDays"
-        label="Keep conversations after the last message (days)"
-        type="number"
-        min={1}
-        max={365}
-        defaultValue={settings.squireHistoryRetentionDays}
-        disabled={disabled}
-        required
-      />
-      <fieldset className="space-y-3 rounded-md border border-border p-3">
-        <legend className="px-1 text-sm font-medium">Assistant outside the web app</legend>
-        <input type="hidden" name="squireSurfaces" value="1" />
-        <Check
-          name="squireChatOpsEnabled"
-          label="Slack and Microsoft Teams"
-          help="People ask by mentioning @OpsKnight in any channel the app is in (plain-text @squire also works in incident channels), or with /incident ask in a war room. Answers use the asker's own permissions; suggested changes need a button press by the person who asked."
-          defaultChecked={settings.squireChatOpsEnabled ?? false}
-          disabled={disabled}
-        />
-        <Check
-          name="squireMcpEnabled"
-          label="AI assistants over MCP (ask_squire)"
-          help="Connected assistants can ask questions with the connection's user and permissions. Read-only: suggested changes are returned as descriptions and never run."
-          defaultChecked={settings.squireMcpEnabled ?? false}
-          disabled={disabled}
-        />
-        <Check
-          name="squireMobileEnabled"
-          label="Mobile incident pages"
-          help="Shows the assistant full screen on incident pages in the mobile view."
-          defaultChecked={settings.squireMobileEnabled ?? false}
-          disabled={disabled}
-        />
-      </fieldset>
+            <Field
+              name="maxOutputTokens"
+              label="Maximum answer length"
+              type="number"
+              unit="tokens"
+              min={b.maxOutputTokens.min}
+              max={b.maxOutputTokens.max}
+              defaultValue={settings.maxOutputTokens}
+              disabled={disabled}
+              required
+            />
+            <Field
+              name="requestTimeoutMs"
+              label="Request timeout"
+              type="number"
+              unit="ms"
+              min={b.requestTimeoutMs.min}
+              max={b.requestTimeoutMs.max}
+              defaultValue={settings.requestTimeoutMs}
+              disabled={disabled}
+              required
+            />
           </div>
-        </details>
-      </SettingsSection>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Field
+              name="dailyTokenBudget"
+              label="Daily token budget"
+              unit="tokens"
+              help="Across people and background work, per UTC day. Default 20M (at most about $50 a day on a mid-size model; you pay only for what is used). At the limit the assistant switches to basic answers and tells people an administrator can raise it."
+              type="number"
+              min={b.dailyTokenBudget.min}
+              max={b.dailyTokenBudget.max}
+              defaultValue={settings.dailyTokenBudget}
+              disabled={disabled}
+              required
+            />
+            <Field
+              name="userDailyTokenBudget"
+              label="Daily tokens per person"
+              unit="tokens"
+              help="Each person's share of the day, so one heavy user cannot use up the budget for everyone. Default 3M: about 20 full-depth investigations. Keep it above the per-investigation budget."
+              type="number"
+              min={b.userDailyTokenBudget.min}
+              max={b.userDailyTokenBudget.max}
+              defaultValue={settings.userDailyTokenBudget}
+              disabled={disabled}
+              required
+            />
+            <Field
+              name="backgroundEmbeddingBudgetPercent"
+              label="Background embedding share"
+              unit="%"
+              help="Part of the daily budget, not extra spend. Default 20%; maximum 80%. Set 0 to pause backfills. Interactive search and saved vectors remain available. Token reservations use estimates; actual provider usage is charged when the call finishes."
+              type="number"
+              min={b.backgroundEmbeddingBudgetPercent.min}
+              max={b.backgroundEmbeddingBudgetPercent.max}
+              defaultValue={settings.backgroundEmbeddingBudgetPercent}
+              disabled={disabled}
+              required
+            />
+          </div>
+          <input type="hidden" name="spendControlsPresent" value="1" />
+          <Check
+            name="spendControlsEnabled"
+            label="Spend controls"
+            help="Sends classification, investigation steps and summaries to each provider's small model and diagnosis, postmortems and assistant answers to its strong one (routes you set below still win). From 80% of a daily budget answers use the small model, are shorter and background AI pauses; at 100% the assistant and drafts stay basic until the next UTC day."
+            defaultChecked={settings.spendControlsEnabled ?? false}
+            disabled={disabled}
+          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              name="backgroundAiBudgetPercent"
+              label="Background AI allocation (%)"
+              help="Part of the daily budget for work nobody is waiting on: proactive notes and handoff narratives. Shed first. Default 30%; maximum 80%; 0 pauses it."
+              type="number"
+              min={b.backgroundAiBudgetPercent.min}
+              max={b.backgroundAiBudgetPercent.max}
+              defaultValue={settings.backgroundAiBudgetPercent ?? 30}
+              disabled={disabled}
+              required
+            />
+            <Field
+              name="proactiveNotesPerServiceDaily"
+              label="AI-written notes per service per day"
+              help="Past this, proactive notes on that service are written without AI for the rest of the UTC day. 0 means never with AI."
+              type="number"
+              min={b.proactiveNotesPerServiceDaily.min}
+              max={b.proactiveNotesPerServiceDaily.max}
+              defaultValue={settings.proactiveNotesPerServiceDaily ?? 20}
+              disabled={disabled}
+              required
+            />
+          </div>
+          {/* Marks that this form carries the switch, so an unchecked box means "off" rather than "keep". */}
+          <input type="hidden" name="squireExtendedActionsPresent" value="1" />
+          <ExtendedActionsToggle
+            defaultOn={settings.squireExtendedActions ?? false}
+            disabled={disabled}
+          />
+        </SettingsSection>
+      </SectionPane>
 
-      <div className="flex items-center gap-3">
+      <SectionPane ids={['advanced']}>
+        <SettingsSection
+          id="advanced"
+          title="Fallback, regions and surfaces"
+          description="Fallback rules, regional data constraints, semantic search, caching, conversation retention, and external surfaces."
+          contentClassName="space-y-4 py-4"
+        >
+          <Check
+            name="allowExternalFallback"
+            label="Allow fallback from self-hosted to external providers"
+            help="Off keeps data on your own infrastructure when a self-hosted model is down; the assistant then answers without AI."
+            defaultChecked={settings.allowExternalFallback}
+            disabled={disabled}
+          />
+          <Field
+            name="allowedDataRegions"
+            label="Allowed data regions (optional)"
+            help="Comma-separated, for example eu, eu-west. When set, only providers tagged with one of these regions are used. Leave blank to allow any."
+            defaultValue={settings.allowedDataRegions.join(', ')}
+            disabled={disabled}
+          />
+          <Check
+            name="embeddingsEnabled"
+            label="Semantic search for similar incidents"
+            help="Sends masked incident titles (numbers and identifiers removed) to a provider with an embedding model, to find similar incidents by meaning, not just wording. Vectors follow fingerprint retention."
+            defaultChecked={settings.embeddingsEnabled}
+            disabled={disabled}
+          />
+          {/* Marks that this form carries the switch, so an unchecked box means "off" rather than "keep". */}
+          <input type="hidden" name="resultCachePresent" value="1" />
+          <Check
+            name="resultCacheEnabled"
+            label="Reuse answers for unchanged facts"
+            help="When a summary, postmortem draft, briefing or handoff is requested again and nothing it reads has changed, the earlier answer is reused and no tokens are spent. Answers are encrypted, kept for up to 24 hours, never shared across teams or data classes, and dropped when a prompt changes."
+            defaultChecked={settings.resultCacheEnabled ?? false}
+            disabled={disabled}
+          />
+          <Check
+            name="squireHistoryEnabled"
+            label="Let people save assistant conversations"
+            help="Saved automatically when enabled, including without AI. Conversations are encrypted, private to each person, and kept for 90 days by default after the last message. Reading a chat does not extend its retention. Pausing AI or hiding the assistant keeps unexpired history. Turning this setting off deletes saved conversations in batches."
+            defaultChecked={settings.squireHistoryEnabled}
+            disabled={disabled}
+          />
+          <Field
+            name="squireHistoryRetentionDays"
+            label="Keep conversations after the last message (days)"
+            type="number"
+            min={1}
+            max={365}
+            defaultValue={settings.squireHistoryRetentionDays}
+            disabled={disabled}
+            required
+          />
+          <fieldset className="space-y-3 rounded-md border border-border p-3">
+            <legend className="px-1 text-sm font-medium">Assistant outside the web app</legend>
+            <input type="hidden" name="squireSurfaces" value="1" />
+            <Check
+              name="squireChatOpsEnabled"
+              label="Slack and Microsoft Teams"
+              help="People ask by mentioning @OpsKnight in any channel the app is in (plain-text @squire also works in incident channels), or with /incident ask in a war room. Answers use the asker's own permissions; suggested changes need a button press by the person who asked."
+              defaultChecked={settings.squireChatOpsEnabled ?? false}
+              disabled={disabled}
+            />
+            <Check
+              name="squireMcpEnabled"
+              label="AI assistants over MCP (ask_squire)"
+              help="Connected assistants can ask questions with the connection's user and permissions. Read-only: suggested changes are returned as descriptions and never run."
+              defaultChecked={settings.squireMcpEnabled ?? false}
+              disabled={disabled}
+            />
+            <Check
+              name="squireMobileEnabled"
+              label="Mobile incident pages"
+              help="Shows the assistant full screen on incident pages in the mobile view."
+              defaultChecked={settings.squireMobileEnabled ?? false}
+              disabled={disabled}
+            />
+          </fieldset>
+        </SettingsSection>
+      </SectionPane>
+
+      <div hidden={!showSaveBar} className={showSaveBar ? 'flex items-center gap-3' : undefined}>
         {canManage && (
           <Button type="submit" disabled={pending}>
             {pending ? 'Saving…' : 'Save'}

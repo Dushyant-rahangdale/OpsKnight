@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useOptionalRealtime } from '@/hooks/useRealtime';
 
 type Props = {
@@ -39,6 +40,8 @@ export default function OperationalStatus({
 }: Props) {
   const clearLabel = scoped ? 'Your scope is clear' : 'Green Corridor';
   const clearDetail = scoped ? 'No active incidents in your operational scope' : 'Systems Normal';
+  const pathname = usePathname();
+  const calmHeader = pathname === '/settings' || pathname?.startsWith('/settings/') === true;
   const realtime = useOptionalRealtime();
   const realtimeMetrics = realtime?.metrics ?? null;
 
@@ -186,24 +189,26 @@ export default function OperationalStatus({
         <button
           className={cn(
             'flex items-center gap-2 px-2.5 py-1 rounded-lg select-none border shrink-0 whitespace-nowrap transition-all duration-150 shadow-2xs cursor-pointer',
-            currentTheme.bg,
-            currentTheme.border,
-            currentTheme.text
+            calmHeader && (currentTone === 'danger' || currentTone === 'warning')
+              ? 'border-white/15 bg-white/[0.06] text-zinc-200 hover:bg-white/[0.1]'
+              : [currentTheme.bg, currentTheme.border, currentTheme.text]
           )}
         >
           {/* Textless dot: the ping ring scales past its 8px box by design, so the pill's
               nowrap (meant for the label) must not treat that as clipped text. */}
           <span className="relative flex h-2 w-2 shrink-0 whitespace-normal">
-            <span
-              className={cn(
-                'animate-ping absolute inline-flex h-full w-full rounded-full opacity-60',
-                currentTheme.dot
-              )}
-            />
+            {!calmHeader && (
+              <span
+                className={cn(
+                  'animate-ping absolute inline-flex h-full w-full rounded-full opacity-60',
+                  currentTheme.dot
+                )}
+              />
+            )}
             <span
               className={cn(
                 'relative inline-flex rounded-full h-2 w-2 shadow-2xs',
-                currentTheme.dotBg
+                calmHeader ? 'bg-zinc-400' : currentTheme.dotBg
               )}
             />
           </span>
@@ -223,11 +228,17 @@ export default function OperationalStatus({
             className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono font-medium tabular-nums text-zinc-300"
           >
             <span>
-              H <span className="font-bold text-rose-300">{critical}</span>
+              H{' '}
+              <span className={cn('font-bold', calmHeader ? 'text-zinc-200' : 'text-rose-300')}>
+                {critical}
+              </span>
             </span>
             <span className="text-zinc-600">·</span>
             <span>
-              M <span className="font-bold text-amber-300">{medium}</span>
+              M{' '}
+              <span className={cn('font-bold', calmHeader ? 'text-zinc-300' : 'text-amber-300')}>
+                {medium}
+              </span>
             </span>
             <span className="text-zinc-600">·</span>
             <span>

@@ -29,6 +29,7 @@ import {
   Terminal,
   UserCheck,
   Settings,
+  HeartPulse,
 } from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
 import { cn } from '@/lib/utils';
@@ -318,7 +319,7 @@ export default async function SystemSettingsPage() {
       impact: 'Notifications & Webhooks',
       required: false,
       actionHref: '/settings/system?section=app-url',
-      actionLabel: appUrl ? 'Edit in App URL tab →' : 'Configure in UI →',
+      actionLabel: appUrl ? 'Edit in App URL →' : 'Configure in UI →',
     },
     {
       key: 'DATABASE_URL',
@@ -516,17 +517,30 @@ export default async function SystemSettingsPage() {
         description="Core application configuration — App URL, SSO, data retention, and environment."
         badges={encryptionBadge}
         secondaryActions={
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className={cn('gap-2', pageHeaderActionClass)}
-          >
-            <Link href="/system-logs">
-              <Terminal className="h-4 w-4" aria-hidden="true" />
-              View system logs
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className={cn('gap-2', pageHeaderActionClass)}
+            >
+              <Link href="/settings/system/health">
+                <HeartPulse className="h-4 w-4" aria-hidden="true" />
+                Health Center
+              </Link>
+            </Button>
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className={cn('gap-2', pageHeaderActionClass)}
+            >
+              <Link href="/system-logs">
+                <Terminal className="h-4 w-4" aria-hidden="true" />
+                View system logs
+              </Link>
+            </Button>
+          </div>
         }
         statsPlacement="bottom"
         stats={[

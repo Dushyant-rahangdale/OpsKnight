@@ -37,6 +37,7 @@ export type DetailHeroBannerProps = {
   actions?: ReactNode;
   action?: ReactNode;
   alert?: ReactNode;
+  tone?: 'inverse' | 'surface';
   className?: string;
 };
 
@@ -135,6 +136,7 @@ export default function DetailHeroBanner({
   actions,
   action,
   alert,
+  tone = 'inverse',
   className,
 }: DetailHeroBannerProps) {
   const bannerActions = actions || action;
@@ -159,7 +161,12 @@ export default function DetailHeroBanner({
         </Link>
       )}
 
-      <div className="ok-inverse-surface rounded-xl border border-border bg-card px-4 py-3.5 text-card-foreground shadow-xs sm:px-5 sm:py-4">
+      <div
+        className={cn(
+          'rounded-xl border border-border bg-card px-4 py-3.5 text-card-foreground sm:px-5 sm:py-4',
+          tone === 'inverse' && 'ok-inverse-surface shadow-xs'
+        )}
+      >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 flex-1 items-start gap-3">
             {icon && <div className="shrink-0">{icon}</div>}

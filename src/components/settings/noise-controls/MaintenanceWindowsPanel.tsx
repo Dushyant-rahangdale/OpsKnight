@@ -296,7 +296,7 @@ export function MaintenanceWindowBuilder({
           </p>
         )}
       </div>
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-1 sm:col-span-2">
           <label htmlFor={`${id}-name`} className={labelClass}>
             Name
@@ -432,7 +432,7 @@ export function MaintenanceWindowBuilder({
         />
       </div>
 
-      <fieldset className="grid gap-3 sm:grid-cols-4">
+      <fieldset className="grid gap-3 sm:grid-cols-2">
         <legend className="mb-1 text-sm font-medium">When</legend>
         <div className="space-y-1">
           <label htmlFor={`${id}-start`} className={labelClass}>
@@ -462,7 +462,7 @@ export function MaintenanceWindowBuilder({
           />
           <FieldError id={`${id}-endsAt-error`} message={errors.endsAt} />
         </div>
-        <div className="space-y-1 sm:col-span-2">
+        <div className="space-y-1 sm:col-span-2 sm:max-w-md">
           <label htmlFor={`${id}-repeat`} className={labelClass}>
             Repeats
           </label>
@@ -484,7 +484,7 @@ export function MaintenanceWindowBuilder({
           </p>
         </div>
         {draft.preset === 'custom' && (
-          <div className="space-y-1 sm:col-span-4">
+          <div className="space-y-1 sm:col-span-2">
             <label htmlFor={`${id}-rrule`} className={labelClass}>
               RRULE
             </label>

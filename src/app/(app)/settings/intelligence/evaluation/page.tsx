@@ -1,4 +1,5 @@
 import { IntelligenceGroupHeader } from '@/components/settings/layout/IntelligenceGroupHeader';
+import { SectionTabWorkspace } from '@/components/settings/layout/SectionTabWorkspace';
 import { assertCapability } from '@/lib/rbac';
 import { CAPABILITIES, hasCapability, type AppRole } from '@/lib/authorization';
 import {
@@ -43,6 +44,7 @@ export default async function IntelligenceEvaluationPage({
       <MovedSectionRedirect group="evaluation" />
       <IntelligenceGroupHeader
         group="evaluation"
+        hideSectionTabs
         visible={visible}
         about={
           <p>
@@ -57,11 +59,38 @@ export default async function IntelligenceEvaluationPage({
       </IntelligenceGroupHeader>
       {!canManage && <ViewOnlyNotice what="Intelligence settings" />}
 
-      <GroupingQualitySection
-        params={{ serviceId: params?.serviceId, q: params?.q, after: params?.after }}
-      />
-      <InsightsSections canManage={canManage} />
-      <AiUsageSpendSections canManage={canManage} spendDays={spendDays} />
+      <SectionTabWorkspace
+        defaultSectionId="grouping-quality"
+        backHref="/settings"
+        backLabel="All settings"
+        groups={[
+          {
+            label: 'Quality & Insights',
+            sections: [
+              { id: 'grouping-quality', label: 'Grouping evaluation', icon: 'check' },
+              { id: 'answer-feedback', label: 'Answer evaluation', icon: 'clipboard' },
+              { id: 'insights', label: 'Insights', icon: 'trending' },
+              ...(canManage
+                ? [{ id: 'learned-weights', label: 'Learned weights', icon: 'scale' as const }]
+                : []),
+            ],
+          },
+          {
+            label: 'Usage & Spend',
+            sections: [
+              { id: 'usage', label: 'Usage', icon: 'bar-chart' },
+              { id: 'ai-spend', label: 'Spend and budgets', icon: 'coins' },
+              { id: 'model-prices', label: 'Model prices', icon: 'sliders' },
+            ],
+          },
+        ]}
+      >
+        <GroupingQualitySection
+          params={{ serviceId: params?.serviceId, q: params?.q, after: params?.after }}
+        />
+        <InsightsSections canManage={canManage} />
+        <AiUsageSpendSections canManage={canManage} spendDays={spendDays} />
+      </SectionTabWorkspace>
     </div>
   );
 }

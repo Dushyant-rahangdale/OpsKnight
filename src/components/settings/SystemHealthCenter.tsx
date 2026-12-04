@@ -283,18 +283,16 @@ export default function SystemHealthCenter({ initialReport, ingestionDetails }: 
         title="System Health Center"
         icon={Activity}
         badges={
-          <>
-            <span
-              className={cn(
-                pageHeaderBadgeClass,
-                report.overall === 'healthy' && 'border-emerald-500/40 text-emerald-300',
-                report.overall === 'degraded' && 'border-amber-500/40 text-amber-300',
-                report.overall === 'unhealthy' && 'border-rose-500/40 text-rose-300'
-              )}
-            >
-              {overallConfig.label}
-            </span>
-          </>
+          <span
+            className={cn(
+              pageHeaderBadgeClass,
+              report.overall === 'healthy' && 'border-emerald-500/40 text-emerald-300',
+              report.overall === 'degraded' && 'border-amber-500/40 text-amber-300',
+              report.overall === 'unhealthy' && 'border-rose-500/40 text-rose-300'
+            )}
+          >
+            {overallConfig.label}
+          </span>
         }
         description={
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-primary-foreground/80">
@@ -343,7 +341,9 @@ export default function SystemHealthCenter({ initialReport, ingestionDetails }: 
               <Radio
                 className={cn(
                   'h-3.5 w-3.5 transition-colors',
-                  autoRefresh ? 'text-emerald-300 animate-pulse' : 'text-primary-foreground/60'
+                  autoRefresh
+                    ? 'text-emerald-300 motion-safe:animate-pulse'
+                    : 'text-primary-foreground/60'
                 )}
               />
               <span className="text-xs font-semibold text-primary-foreground select-none">

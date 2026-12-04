@@ -7,7 +7,6 @@ import { type DetailStatItem } from '@/components/ui/DetailHeroBanner';
 import { SettingsPageHeader } from '@/components/settings/layout/SettingsPageHeader';
 import UserAvatar from '@/components/UserAvatar';
 import { pageHeaderBadgeClass } from '@/components/patterns/PageHeader';
-import { cn } from '@/lib/utils';
 import { AvatarPicker } from '@/components/settings/AvatarPicker';
 import { useAvatarUpdater } from '@/hooks/useUserAvatar';
 import { updateProfile } from '@/app/(app)/settings/actions';
@@ -178,10 +177,11 @@ export default function ProfileHeroBanner({ user, stats, localTime }: ProfileHer
             </span>
             {user.status && (
               <span
-                className={cn(
-                  pageHeaderBadgeClass,
-                  user.status === 'ACTIVE' && 'border-emerald-500/40 text-emerald-300'
-                )}
+                className={
+                  user.status === 'ACTIVE'
+                    ? `${pageHeaderBadgeClass} border-emerald-500/40 text-emerald-300`
+                    : pageHeaderBadgeClass
+                }
               >
                 {formatLabel(user.status)}
               </span>

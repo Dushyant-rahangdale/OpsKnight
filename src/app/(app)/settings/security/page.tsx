@@ -11,6 +11,10 @@ import SecurityRecentActivity, {
 import { SettingsPageHeader } from '@/components/settings/layout/SettingsPageHeader';
 import { pageHeaderBadgeClass } from '@/components/patterns/PageHeader';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
+import {
+  InlineSectionWorkspace,
+  SectionPane,
+} from '@/components/settings/layout/SectionTabWorkspace';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { Button } from '@/components/ui/shadcn/button';
 import Link from 'next/link';
@@ -146,183 +150,206 @@ export default async function SecuritySettingsPage() {
         ]}
       />
 
-      {/* Section 1: Password & Credentials */}
-      <SettingsSection
-        title="Password & Credentials"
-        description="Update your account password. Modifying your credentials will automatically terminate all other active sessions for your protection."
-        footer={
-          <p className="text-xs text-muted-foreground">
-            Passwords must contain at least 8 characters including uppercase, lowercase, numbers,
-            and symbols.
-          </p>
-        }
+      <InlineSectionWorkspace
+        label="Security sections"
+        defaultSectionId="credentials"
+        items={[
+          { id: 'credentials', label: 'Password' },
+          { id: 'sessions', label: 'Signed-in sessions' },
+          { id: 'sso', label: 'SSO & provisioning' },
+          { id: 'activity', label: 'Recent activity', count: recentAuditLogs.length },
+        ]}
       >
-        {passwordOperationsAllowed ? (
-          <SecurityForm hasPassword={hasPassword} />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Password creation and changes are blocked by the system authentication policy. Use your
-            organization&apos;s identity provider to manage your sign-in credentials.
-          </p>
-        )}
-      </SettingsSection>
-
-      {/* Section 2: Signed-in Sessions */}
-      <SettingsSection
-        title="Signed-in Sessions"
-        description="Every active browser and device session authenticated to your account. Each entry represents an individual authentication session, not just a device profile."
-        footer={
-          <p className="text-xs text-muted-foreground">
-            Revoke all sessions is the authoritative emergency control: it increments your identity
-            token version and invalidates every existing browser session.
-          </p>
-        }
-      >
-        <ActiveSessionsSection tokenVersion={user?.tokenVersion ?? 1} />
-      </SettingsSection>
-
-      {/* Section 3: Identity & Single Sign-On */}
-      <SettingsSection
-        title="Single Sign-On (SSO)"
-        description="Enterprise identity federation and third-party login providers."
-        footer={
-          isAdmin ? (
-            <div className="flex items-center justify-between">
+        <SectionPane ids={['credentials']}>
+          {/* Section 1: Password & Credentials */}
+          <SettingsSection
+            title="Password & Credentials"
+            description="Update your account password. Modifying your credentials will automatically terminate all other active sessions for your protection."
+            footer={
               <p className="text-xs text-muted-foreground">
-                As an administrator, you can configure workspace-wide OIDC providers in System
-                Settings.
+                Passwords must contain at least 8 characters including uppercase, lowercase,
+                numbers, and symbols.
               </p>
-              <Button variant="ghost" size="sm" asChild className="gap-1 text-xs h-8">
-                <Link href="/settings/system?section=sso">
-                  Configure Workspace SSO & SCIM
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </Link>
-              </Button>
-            </div>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              Single Sign-On configuration is centrally managed by your workspace administrators.
-            </p>
-          )
-        }
-      >
-        <p className="text-sm">
-          System policy: {systemPolicy.mode.replaceAll('_', ' ')}. Current session method:{' '}
-          {sessionAuthenticationLabel(session?.authenticationMethod)}.
-        </p>
-        <div className="divide-y text-sm">
-          <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <p className="font-medium text-foreground text-sm">Linked Identity</p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {isSsoLinked
-                  ? 'Your account is linked to enterprise identity providers (OIDC / OAuth).'
-                  : 'You sign in directly using email and password.'}
+            }
+          >
+            {passwordOperationsAllowed ? (
+              <SecurityForm hasPassword={hasPassword} />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Password creation and changes are blocked by the system authentication policy. Use
+                your organization&apos;s identity provider to manage your sign-in credentials.
               </p>
-            </div>
-            <div>
-              {isSsoLinked ? (
-                <Badge
-                  variant="outline"
-                  className="bg-primary/10 text-primary border-primary/20 text-xs"
-                >
-                  Identity Linked
-                </Badge>
+            )}
+          </SettingsSection>
+        </SectionPane>
+
+        <SectionPane ids={['sessions']}>
+          {/* Section 2: Signed-in Sessions */}
+          <SettingsSection
+            title="Signed-in Sessions"
+            description="Every active browser and device session authenticated to your account. Each entry represents an individual authentication session, not just a device profile."
+            footer={
+              <p className="text-xs text-muted-foreground">
+                Revoke all sessions is the authoritative emergency control: it increments your
+                identity token version and invalidates every existing browser session.
+              </p>
+            }
+          >
+            <ActiveSessionsSection tokenVersion={user?.tokenVersion ?? 1} />
+          </SettingsSection>
+        </SectionPane>
+
+        <SectionPane ids={['sso']}>
+          {/* Section 3: Identity & Single Sign-On */}
+          <SettingsSection
+            title="Single Sign-On (SSO)"
+            description="Enterprise identity federation and third-party login providers."
+            footer={
+              isAdmin ? (
+                <div className="flex items-center justify-between">
+                  <p className="text-xs text-muted-foreground">
+                    As an administrator, you can configure workspace-wide OIDC providers in System
+                    Settings.
+                  </p>
+                  <Button variant="ghost" size="sm" asChild className="gap-1 text-xs h-8">
+                    <Link href="/settings/system?section=sso">
+                      Configure Workspace SSO & SCIM
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </Link>
+                  </Button>
+                </div>
               ) : (
-                <Badge variant="outline" className="text-xs text-muted-foreground">
-                  Direct Auth
-                </Badge>
+                <p className="text-xs text-muted-foreground">
+                  Single Sign-On configuration is centrally managed by your workspace
+                  administrators.
+                </p>
+              )
+            }
+          >
+            <p className="text-sm">
+              System policy: {systemPolicy.mode.replaceAll('_', ' ')}. Current session method:{' '}
+              {sessionAuthenticationLabel(session?.authenticationMethod)}.
+            </p>
+            <div className="divide-y text-sm">
+              <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <p className="font-medium text-foreground text-sm">Linked Identity</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {isSsoLinked
+                      ? 'Your account is linked to enterprise identity providers (OIDC / OAuth).'
+                      : 'You sign in directly using email and password.'}
+                  </p>
+                </div>
+                <div>
+                  {isSsoLinked ? (
+                    <Badge
+                      variant="outline"
+                      className="bg-primary/10 text-primary border-primary/20 text-xs"
+                    >
+                      Identity Linked
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline" className="text-xs text-muted-foreground">
+                      Direct Auth
+                    </Badge>
+                  )}
+                </div>
+              </div>
+
+              {user?.lastOidcSync && (
+                <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <p className="font-medium text-foreground text-sm">
+                      Last Identity Provider Sync
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Synchronized profile claims and authorization tokens
+                    </p>
+                  </div>
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {new Date(user.lastOidcSync).toLocaleString()}
+                  </span>
+                </div>
+              )}
+
+              {user?.oidcIdentities && user.oidcIdentities.length > 0 && (
+                <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <p className="font-medium text-foreground text-sm">Linked Providers</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Third-party authentication connections
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {user.oidcIdentities.map((identity, idx) => (
+                      <Badge key={idx} variant="secondary" className="capitalize text-xs">
+                        {formatIssuerName(identity.issuer)}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
-          </div>
+          </SettingsSection>
 
-          {user?.lastOidcSync && (
-            <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <p className="font-medium text-foreground text-sm">Last Identity Provider Sync</p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Synchronized profile claims and authorization tokens
-                </p>
+          {/* Section 4: SCIM 2.0 User Provisioning Pointer (Admins only) */}
+          {isAdmin && (
+            <SettingsSection
+              title="SCIM 2.0 User Provisioning"
+              description="Automate identity lifecycle management: provision, synchronize, and de-provision users directly from Microsoft Entra ID, Okta, or other identity providers."
+              footer={
+                <div className="flex items-center justify-between">
+                  <p className="text-xs text-muted-foreground">
+                    OpsKnight implements RFC 7644 SCIM 2.0 for automated user lifecycle operations.
+                  </p>
+                  <Button variant="ghost" size="sm" asChild className="gap-1 text-xs h-8">
+                    <Link href="/settings/system?section=scim">
+                      Configure SCIM Provisioning
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </Link>
+                  </Button>
+                </div>
+              }
+            >
+              <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
+                <div>
+                  <p className="font-medium text-foreground">
+                    Centralized Enterprise Identity Control Plane
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    SCIM 2.0 endpoint credentials, tenant URL, and identity provider setup guides
+                    are managed alongside Single Sign-On in System Settings.
+                  </p>
+                </div>
+                <Button size="sm" asChild className="shrink-0 gap-1.5 text-xs h-8">
+                  <Link href="/settings/system?section=sso">
+                    Go to SSO & SCIM Settings
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </Link>
+                </Button>
               </div>
-              <span className="font-mono text-xs text-muted-foreground">
-                {new Date(user.lastOidcSync).toLocaleString()}
-              </span>
-            </div>
+            </SettingsSection>
           )}
 
-          {user?.oidcIdentities && user.oidcIdentities.length > 0 && (
-            <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <p className="font-medium text-foreground text-sm">Linked Providers</p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Third-party authentication connections
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {user.oidcIdentities.map((identity, idx) => (
-                  <Badge key={idx} variant="secondary" className="capitalize text-xs">
-                    {formatIssuerName(identity.issuer)}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </SettingsSection>
+          {mcpInForce && <McpConnectEntry />}
+        </SectionPane>
 
-      {/* Section 4: SCIM 2.0 User Provisioning Pointer (Admins only) */}
-      {isAdmin && (
-        <SettingsSection
-          title="SCIM 2.0 User Provisioning"
-          description="Automate identity lifecycle management: provision, synchronize, and de-provision users directly from Microsoft Entra ID, Okta, or other identity providers."
-          footer={
-            <div className="flex items-center justify-between">
+        <SectionPane ids={['activity']}>
+          {/* Section 5: Recent Security Activity */}
+          <SettingsSection
+            title="Recent Security Activity"
+            description="Audit history of authentication and credential events on your account."
+            footer={
               <p className="text-xs text-muted-foreground">
-                OpsKnight implements RFC 7644 SCIM 2.0 for automated user lifecycle operations.
+                All security events are immutable and archived in the OpsKnight compliance audit
+                trail.
               </p>
-              <Button variant="ghost" size="sm" asChild className="gap-1 text-xs h-8">
-                <Link href="/settings/system?section=scim">
-                  Configure SCIM Provisioning
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </Link>
-              </Button>
-            </div>
-          }
-        >
-          <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
-            <div>
-              <p className="font-medium text-foreground">
-                Centralized Enterprise Identity Control Plane
-              </p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                SCIM 2.0 endpoint credentials, tenant URL, and identity provider setup guides are
-                managed alongside Single Sign-On in System Settings.
-              </p>
-            </div>
-            <Button size="sm" asChild className="shrink-0 gap-1.5 text-xs h-8">
-              <Link href="/settings/system?section=sso">
-                Go to SSO & SCIM Settings
-                <ExternalLink className="h-3.5 w-3.5" />
-              </Link>
-            </Button>
-          </div>
-        </SettingsSection>
-      )}
-
-      {mcpInForce && <McpConnectEntry />}
-
-      {/* Section 5: Recent Security Activity */}
-      <SettingsSection
-        title="Recent Security Activity"
-        description="Audit history of authentication and credential events on your account."
-        footer={
-          <p className="text-xs text-muted-foreground">
-            All security events are immutable and archived in the OpsKnight compliance audit trail.
-          </p>
-        }
-      >
-        <SecurityRecentActivity events={recentAuditLogs} userEmail={email} />
-      </SettingsSection>
+            }
+          >
+            <SecurityRecentActivity events={recentAuditLogs} userEmail={email} />
+          </SettingsSection>
+        </SectionPane>
+      </InlineSectionWorkspace>
     </div>
   );
 }

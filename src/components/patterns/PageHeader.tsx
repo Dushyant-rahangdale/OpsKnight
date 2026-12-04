@@ -56,10 +56,23 @@ export const pageHeaderBadgeClass =
 
 type IconComponent = ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
 
-/** Icon tile used inside the always-dark header surface. */
-export function PageHeaderIcon({ icon: Icon }: { icon: IconComponent }) {
+/** Icon tile used inside PageHeader. */
+export function PageHeaderIcon({
+  icon: Icon,
+  tone = 'inverse',
+}: {
+  icon: IconComponent;
+  tone?: 'inverse' | 'surface';
+}) {
   return (
-    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15 text-primary-foreground ring-1 ring-inset ring-primary-foreground/20 sm:h-12 sm:w-12">
+    <div
+      className={cn(
+        'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11',
+        tone === 'surface'
+          ? 'border border-border bg-muted text-foreground'
+          : 'bg-primary-foreground/15 text-primary-foreground ring-1 ring-inset ring-primary-foreground/20 sm:h-12 sm:w-12'
+      )}
+    >
       <Icon className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden />
     </div>
   );
@@ -89,6 +102,7 @@ export type PageHeaderProps = {
   breadcrumbs?: BreadcrumbItem[] | ReactNode;
   /** Banner rendered under the header (e.g. an InlineNotice). */
   alert?: ReactNode;
+  tone?: 'inverse' | 'surface';
   className?: string;
 };
 
@@ -115,9 +129,14 @@ export default function PageHeader({
   statsPlacement,
   breadcrumbs,
   alert,
+  tone = 'inverse',
   className,
 }: PageHeaderProps) {
-  const iconNode = isIconComponent(icon) ? <PageHeaderIcon icon={icon} /> : (icon as ReactNode);
+  const iconNode = isIconComponent(icon) ? (
+    <PageHeaderIcon icon={icon} tone={tone} />
+  ) : (
+    (icon as ReactNode)
+  );
   const breadcrumbNode = Array.isArray(breadcrumbs) ? (
     <Breadcrumbs items={breadcrumbs as BreadcrumbItem[]} />
   ) : (
@@ -143,6 +162,7 @@ export default function PageHeader({
       statsPlacement={statsPlacement}
       actions={actions}
       alert={alert}
+      tone={tone}
       className={className}
     />
   );

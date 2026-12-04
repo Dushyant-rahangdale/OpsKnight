@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
 import { IntelligenceGroupHeader } from '@/components/settings/layout/IntelligenceGroupHeader';
+import { SectionPane, SectionTabWorkspace } from '@/components/settings/layout/SectionTabWorkspace';
 import DependenciesChangesSections from '../_sections/DependenciesChangesSections';
 import { ClearOverrideButton, ServicePolicyForm } from '@/components/settings/ServicePolicyForms';
 import { Badge } from '@/components/ui/shadcn/badge';
@@ -61,6 +62,7 @@ export default async function IntelligenceServicesPage({
     <div className="space-y-6">
       <IntelligenceGroupHeader
         group="services"
+        hideSectionTabs
         about={
           <p>
             What each service does with intelligence, and the inputs probable-cause suggestions rely
@@ -74,131 +76,167 @@ export default async function IntelligenceServicesPage({
       </IntelligenceGroupHeader>
       {!canManage && <ViewOnlyNotice what="Intelligence settings" />}
 
-      <SettingsSection
-        id="service-policies"
-        title="Per-service policies"
-        description="Services follow the global policy unless you give them their own. Overrides are versioned and audited."
+      <SectionTabWorkspace
+        defaultSectionId="service-policies"
+        backHref="/settings"
+        backLabel="All settings"
+        groups={[
+          {
+            label: 'Service Policies & Health',
+            sections: [
+              { id: 'service-policies', label: 'Per-service policies', icon: 'sliders' },
+              { id: 'alert-quality', label: 'Alert quality', icon: 'activity' },
+            ],
+          },
+          {
+            label: 'Dependencies & Changes',
+            sections: [
+              { id: 'dependencies', label: 'Dependencies', icon: 'network' },
+              {
+                id: 'topology-sources',
+                aliases: ['graph-embeds'],
+                label: 'Topology sources',
+                icon: 'git-branch',
+              },
+              { id: 'metric-evidence', label: 'Metric anomaly evidence', icon: 'bar-chart' },
+              { id: 'change-sources', label: 'Change sources', icon: 'zap' },
+            ],
+          },
+        ]}
       >
-        <LearnMore className="pt-3">
-          An override starts from what currently applies to the service. Turning an override off
-          never deletes its history. The list shows the first 50 matches.
-        </LearnMore>
-        <form method="get" role="search" className="flex flex-col gap-2 py-3 sm:flex-row">
-          <label htmlFor="service-search" className="sr-only">
-            Search services
-          </label>
-          <div className="relative w-full sm:max-w-sm">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              id="service-search"
-              name="q"
-              type="search"
-              defaultValue={q}
-              maxLength={100}
-              placeholder="Search services"
-              className="min-h-11 pl-9 sm:min-h-10"
-            />
-          </div>
-          <Button type="submit" variant="outline" className="min-h-11 sm:min-h-10">
-            Search
-          </Button>
-        </form>
-        {rows === null ? (
-          <EmptyState
-            size="sm"
-            variant="simple"
-            title="Service policies unavailable"
-            description="They could not be loaded. Refresh to try again."
-          />
-        ) : rows.length === 0 ? (
-          <EmptyState
-            size="sm"
-            variant="simple"
-            icon={<Layers aria-hidden="true" />}
-            title={q ? 'No services match' : 'No services yet'}
-            description={
-              q
-                ? 'Try another name, or clear the search to see every service.'
-                : 'Create a service first; its intelligence policy is set here.'
-            }
-            primaryAction={
-              q ? (
-                <Button asChild variant="outline" size="sm">
-                  <Link href="/settings/intelligence/services">Clear search</Link>
+        <SectionPane ids={['service-policies']}>
+          <SettingsSection
+            id="service-policies"
+            title="Per-service policies"
+            description="Services follow the global policy unless you give them their own. Overrides are versioned and audited."
+          >
+            <LearnMore className="pt-3">
+              An override starts from what currently applies to the service. Turning an override off
+              never deletes its history. The list shows the first 50 matches.
+            </LearnMore>
+            <form method="get" role="search" className="flex flex-col gap-2 py-3 sm:flex-row">
+              <label htmlFor="service-search" className="sr-only">
+                Search services
+              </label>
+              <div className="relative w-full sm:max-w-sm">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  id="service-search"
+                  name="q"
+                  type="search"
+                  defaultValue={q}
+                  maxLength={100}
+                  placeholder="Search services"
+                  className="min-h-11 pl-9 sm:min-h-10"
+                />
+              </div>
+              <Button type="submit" variant="outline" className="min-h-11 sm:min-h-10">
+                Search
+              </Button>
+              {q && (
+                <Button asChild variant="ghost" className="min-h-11 sm:min-h-10">
+                  <Link href="/settings/intelligence/services">Clear</Link>
                 </Button>
-              ) : undefined
-            }
-          />
-        ) : (
-          <ul className="mb-4 divide-y divide-border overflow-hidden rounded-lg border border-border">
-            {rows.map(row => (
-              <li key={row.serviceId}>
-                <details className="group/service">
-                  <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-3 py-2.5 transition-colors hover:bg-muted/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-                    <span className="flex min-w-0 items-center gap-2">
-                      <ChevronRight
-                        className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 group-open/service:rotate-90 motion-reduce:transition-none"
-                        aria-hidden="true"
-                      />
-                      <span className="truncate text-sm font-medium text-foreground">
-                        {row.serviceName}
-                      </span>
-                    </span>
-                    <span className="flex gap-2">
-                      <Badge variant={row.effectiveMode === 'OFF' ? 'secondary' : 'default'}>
-                        {`Suggestions: ${policyModeWord(row.effectiveMode)}`}
-                      </Badge>
-                      <Badge variant="outline">
-                        {`Noise controls: ${noiseModeWord(noiseModeFor(row.serviceId))}`}
-                      </Badge>
-                      <Badge variant="outline">{policySourceWord(row.source)}</Badge>
-                    </span>
-                  </summary>
-                  <div className="space-y-3 border-t border-border bg-muted/20 px-3 pb-4">
-                    <ServicePolicyForm
-                      key={`${row.serviceId}:${row.headVersion}:${ownNoise.get(row.serviceId)?.revision ?? 0}`}
-                      row={{
-                        ...row,
-                        noiseMode: noiseModeFor(row.serviceId),
-                        noiseSource: ownNoise.has(row.serviceId) ? 'service' : 'global',
-                        noiseRevision: ownNoise.get(row.serviceId)?.revision ?? 0,
-                      }}
-                      canManage={canManage && noiseKnown}
-                    />
-                    {canManage && !noiseKnown && (
-                      <p role="note" className="text-sm text-muted-foreground">
-                        Noise controls could not be loaded in full, so this form is read-only. Refresh
-                        to try again.
-                      </p>
-                    )}
-                    <div className="flex flex-wrap items-center gap-2">
-                      {canManage && row.source === 'service' && (
-                        <ClearOverrideButton
-                          serviceId={row.serviceId}
-                          serviceName={row.serviceName}
+              )}
+            </form>
+            {rows === null ? (
+              <EmptyState
+                size="sm"
+                variant="simple"
+                title="Service policies unavailable"
+                description="They could not be loaded. Refresh to try again."
+              />
+            ) : rows.length === 0 ? (
+              <EmptyState
+                size="sm"
+                variant="simple"
+                icon={<Layers aria-hidden="true" />}
+                title={q ? 'No services match' : 'No services yet'}
+                description={
+                  q
+                    ? 'Try another name, or clear the search to see every service.'
+                    : 'Create a service first; its intelligence policy is set here.'
+                }
+                primaryAction={
+                  q ? (
+                    <Button asChild variant="outline" size="sm">
+                      <Link href="/settings/intelligence/services">Clear search</Link>
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <ul className="mb-4 divide-y divide-border overflow-hidden rounded-lg border border-border">
+                {rows.map(row => (
+                  <li key={row.serviceId}>
+                    <details className="group/service">
+                      <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-3 py-2.5 transition-colors hover:bg-muted/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                        <span className="flex min-w-0 items-center gap-2">
+                          <ChevronRight
+                            className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 group-open/service:rotate-90 motion-reduce:transition-none"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate text-sm font-medium text-foreground">
+                            {row.serviceName}
+                          </span>
+                        </span>
+                        <span className="flex flex-wrap gap-1.5 sm:gap-2">
+                          <Badge variant={row.effectiveMode === 'OFF' ? 'secondary' : 'default'}>
+                            {`Suggestions: ${policyModeWord(row.effectiveMode)}`}
+                          </Badge>
+                          <Badge variant="outline">
+                            {`Noise controls: ${noiseModeWord(noiseModeFor(row.serviceId))}`}
+                          </Badge>
+                          <Badge variant="outline">{policySourceWord(row.source)}</Badge>
+                        </span>
+                      </summary>
+                      <div className="space-y-3 border-t border-border bg-muted/20 px-3 pb-4">
+                        <ServicePolicyForm
+                          key={`${row.serviceId}:${row.headVersion}:${ownNoise.get(row.serviceId)?.revision ?? 0}`}
+                          row={{
+                            ...row,
+                            noiseMode: noiseModeFor(row.serviceId),
+                            noiseSource: ownNoise.has(row.serviceId) ? 'service' : 'global',
+                            noiseRevision: ownNoise.get(row.serviceId)?.revision ?? 0,
+                          }}
+                          canManage={canManage && noiseKnown}
                         />
-                      )}
-                      <Button asChild variant="ghost" size="sm" className="min-h-11 sm:min-h-9">
-                        <Link
-                          href={`/settings/intelligence/services/${encodeURIComponent(row.serviceId)}/squire`}
-                        >
-                          <Bot aria-hidden="true" />
-                          Squire: proactive help and learned facts
-                        </Link>
-                      </Button>
-                    </div>
-                  </div>
-                </details>
-              </li>
-            ))}
-          </ul>
-        )}
-      </SettingsSection>
+                        {canManage && !noiseKnown && (
+                          <p role="note" className="text-sm text-muted-foreground">
+                            Noise controls could not be loaded in full, so this form is read-only.
+                            Refresh to try again.
+                          </p>
+                        )}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {canManage && row.source === 'service' && (
+                            <ClearOverrideButton
+                              serviceId={row.serviceId}
+                              serviceName={row.serviceName}
+                            />
+                          )}
+                          <Button asChild variant="ghost" size="sm" className="min-h-11 sm:min-h-9">
+                            <Link
+                              href={`/settings/intelligence/services/${encodeURIComponent(row.serviceId)}/squire`}
+                            >
+                              <Bot aria-hidden="true" />
+                              Squire: proactive help and learned facts
+                            </Link>
+                          </Button>
+                        </div>
+                      </div>
+                    </details>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SettingsSection>
+        </SectionPane>
 
-      <DependenciesChangesSections canManage={canManage} />
+        <DependenciesChangesSections canManage={canManage} />
+      </SectionTabWorkspace>
     </div>
   );
 }

@@ -52,14 +52,17 @@ export function AddTopologySourceForm() {
   const [state, action, pending] = useActionState(addTopologySourceAction, initial);
   const id = useId();
   return (
-    <form action={action} className="grid gap-3 py-4 sm:grid-cols-[1fr_2fr_auto_auto] sm:items-end">
+    <form
+      action={action}
+      className="grid gap-3 py-4 sm:grid-cols-2 lg:grid-cols-[minmax(9rem,1fr)_minmax(15rem,2fr)_7.5rem_auto] lg:items-end"
+    >
       <div className="space-y-1">
         <label htmlFor={`${id}-name`} className="text-sm font-medium">
           Name
         </label>
         <input id={`${id}-name`} name="name" required maxLength={100} className={fieldClass} />
       </div>
-      <div className="space-y-1">
+      <div className="space-y-1 sm:col-span-2 lg:col-span-1">
         <label htmlFor={`${id}-url`} className="text-sm font-medium">
           Catalog URL (https)
         </label>
@@ -87,11 +90,11 @@ export function AddTopologySourceForm() {
           className={fieldClass}
         />
       </div>
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending} className="sm:self-end lg:self-auto">
         {pending ? 'Saving…' : 'Add source'}
       </Button>
-      <BusinessSyncFields idPrefix={id} className="sm:col-span-4" />
-      <div className="sm:col-span-4">
+      <BusinessSyncFields idPrefix={id} className="sm:col-span-2 lg:col-span-4" />
+      <div className="sm:col-span-2 lg:col-span-4">
         <Status state={state} />
       </div>
     </form>

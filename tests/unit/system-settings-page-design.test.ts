@@ -27,24 +27,22 @@ describe('system settings redesign', () => {
     expect(page).toContain('Encryption key missing');
   });
 
-  it('uses SystemSettingsTabs (DetailTabs) for section navigation', () => {
+  it('uses SystemSettingsTabs (SectionTabWorkspace) for left-rail section navigation', () => {
     const page = readFileSync(pagePath, 'utf8');
     const tabs = readFileSync(tabsPath, 'utf8');
 
-    // Page delegates to SystemSettingsTabs
+    // Page delegates to SystemSettingsTabs and links to Health Center
     expect(page).toContain('SystemSettingsTabs');
+    expect(page).toContain('/settings/system/health');
+    expect(page).toContain('Health Center');
 
-    // Tabs component uses DetailTabs
-    expect(tabs).toContain('DetailTabs');
+    // Tabs component uses unified SectionTabWorkspace left rail (no horizontal tab overflow)
+    expect(tabs).toContain('SectionTabWorkspace');
 
-    // 4 tabs defined
+    // Core sections defined
     expect(tabs).toContain("id: 'app-url'");
     expect(tabs).toContain("id: 'sso'");
     expect(tabs).toContain("id: 'retention'");
     expect(tabs).toContain("id: 'environment'");
-
-    // Health Center shortcut action button in tabs toolbar
-    expect(tabs).toContain('/settings/system/health');
-    expect(tabs).toContain('Health Center');
   });
 });

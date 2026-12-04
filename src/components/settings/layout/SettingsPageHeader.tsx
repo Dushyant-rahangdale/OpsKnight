@@ -12,13 +12,19 @@ export type SettingsPageHeaderProps = Omit<PageHeaderProps, 'breadcrumbs'> & {
 };
 
 /**
- * The one header for every settings page: `PageHeader` on the always-dark surface, with the
- * settings breadcrumb trail and the settings-only search above it.
+ * The one header for every settings page: `PageHeader` on the always-dark obsidian surface,
+ * with the settings breadcrumb trail and settings search above it.
  */
-export function SettingsPageHeader({ trail, hideSearch, ...props }: SettingsPageHeaderProps) {
+export function SettingsPageHeader({
+  trail,
+  hideSearch,
+  tone = 'inverse',
+  ...props
+}: SettingsPageHeaderProps) {
   return (
     <PageHeader
       eyebrow="Workspace Settings"
+      tone={tone}
       {...props}
       breadcrumbs={
         <SettingsSubpageNav currentLabel={props.title} trail={trail} showSearch={!hideSearch} />

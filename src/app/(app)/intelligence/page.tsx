@@ -90,7 +90,7 @@ export default async function IntelligenceOverviewPage({
   const props = { scope, range, canManage, status };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-4 sm:space-y-5">
       <PageHeader
         eyebrow="Insights"
         title="Intelligence overview"
@@ -120,7 +120,6 @@ export default async function IntelligenceOverviewPage({
           adminHint="Turn it on to find similar and related incidents, possible causes, runbooks and triage suggestions. It starts by only watching: nothing changes for your team until you decide. Noise controls and response metrics below work either way."
           href="/settings/intelligence/setup"
           actionLabel="Get started"
-
           canManage={canManage}
           askText={askText}
           icon={<Brain aria-hidden="true" />}
@@ -137,15 +136,6 @@ export default async function IntelligenceOverviewPage({
         </InlineNotice>
       )}
 
-      {setup && setupStage(setup) !== 'acting' && (
-        <IntelligenceSetupChecklist state={setup} canManage={canManage} readiness={readiness} />
-      )}
-
-      {/* Live data (no cache), so "Updated" is this render and Refresh just re-renders. */}
-      <Suspense fallback={<div className="h-11 sm:h-5" aria-hidden />}>
-        <FreshnessControl asOf={range.until.toISOString()} invalidate={false} />
-      </Suspense>
-
       {!scope.global && (
         <InlineNotice tone="info">
           Showing your teams&apos; services and incidents only.
@@ -155,14 +145,24 @@ export default async function IntelligenceOverviewPage({
 
       {/* Keyed by window so every section's Suspense boundary shows its skeleton again on a switch. */}
       <Fragment key={`panels-${range.key}`}>
-        <Suspense fallback={<ImpactSkeleton />}>
-          <ImpactSection {...props} />
-        </Suspense>
+        <div className="space-y-2.5">
+          {/* Live data (no cache), so "Updated" is this render and Refresh just re-renders. */}
+          <Suspense fallback={<div className="h-11 sm:h-5" aria-hidden />}>
+            <FreshnessControl asOf={range.until.toISOString()} invalidate={false} />
+          </Suspense>
+          <Suspense fallback={<ImpactSkeleton />}>
+            <ImpactSection {...props} />
+          </Suspense>
+        </div>
 
         {/* Probes and operations insights in one ranked inbox. No skeleton: it is absent when empty. */}
         <Suspense fallback={null}>
           <AttentionSection actor={actor} />
         </Suspense>
+
+        {setup && setupStage(setup) !== 'acting' && (
+          <IntelligenceSetupChecklist state={setup} canManage={canManage} readiness={readiness} />
+        )}
 
         <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
           <Suspense

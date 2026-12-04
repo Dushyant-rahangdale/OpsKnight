@@ -1430,7 +1430,7 @@ export default function SquireLauncher({
           : dock.docked && open
             ? DOCK_WRAPPER_CLASS
             : // Floating, the panel clears the desktop status bar like everything else pinned to the bottom.
-              `fixed z-40 print:hidden ${open ? 'inset-0 sm:inset-auto sm:bottom-[calc(var(--status-bar-height,0px)+1rem)]' : 'bottom-4 max-sm:[body:has([data-mobile-command-bar])_&]:bottom-[calc(5.5rem+env(safe-area-inset-bottom))]'} ${side === 'left' ? 'left-0 sm:left-4' : 'right-0 sm:right-4'}`
+              `fixed z-40 print:hidden ${open ? 'inset-0 sm:inset-auto sm:bottom-[calc(var(--status-bar-height,0px)+1rem)]' : 'bottom-4 sm:bottom-[calc(var(--status-bar-height,0px)+1rem)] max-sm:[body:has([data-mobile-command-bar])_&]:bottom-[calc(5.5rem+env(safe-area-inset-bottom))]'} ${open ? (side === 'left' ? 'left-0 sm:left-4' : 'right-0 sm:right-4') : side === 'left' ? 'left-4' : 'right-4'}`
       }
       data-side={side}
       data-presentation={fullscreen ? 'fullscreen' : dock.docked && open ? 'docked' : 'panel'}
@@ -1462,13 +1462,15 @@ export default function SquireLauncher({
           aria-expanded={false}
           aria-controls={panelId}
           // An open right-side sheet (Insights inspector) owns that corner; the launcher steps aside until it closes.
-          className={`flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium shadow-lg transition hover:bg-accent focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 lg:[html[data-squire-bar=on]_&]:hidden ${side === 'left' ? '' : '[body:has([data-sheet-side=right][data-state=open])_&]:hidden'}`}
+          className={`flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium shadow-lg transition hover:bg-accent focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 lg:[html[data-squire-bar=on]_&]:hidden ${pathname?.startsWith('/settings') ? 'max-sm:px-2.5 max-sm:py-2' : ''} ${side === 'left' ? '' : '[body:has([data-sheet-side=right][data-state=open])_&]:hidden'}`}
         >
           <SquireAvatar
             animated={animated}
             state={busy || !online ? mascotState : incidentAttention ? 'alert' : 'idle'}
           />
-          <span>Ask {name}</span>
+          <span className={pathname?.startsWith('/settings') ? 'max-sm:sr-only' : undefined}>
+            Ask {name}
+          </span>
           {readyBackground.length > 0 ? (
             <>
               <span

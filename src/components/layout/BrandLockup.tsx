@@ -36,10 +36,7 @@ export default function BrandLockup({
         alt="OpsKnight"
         width={36}
         height={36}
-        className={cn(
-          'shrink-0 object-contain transition-transform duration-200 group-hover:scale-105',
-          isHeader ? 'h-8 w-8' : 'h-7 w-7'
-        )}
+        className={cn('shrink-0 object-contain', isHeader ? 'h-8 w-8' : 'h-7 w-7')}
         priority
       />
 
@@ -49,8 +46,8 @@ export default function BrandLockup({
           role="heading"
           aria-level={1}
           className={cn(
-            'font-extrabold font-display tracking-tight leading-none',
-            isHeader ? 'text-[17.5px] text-white' : 'text-[16px] text-foreground'
+            'font-extrabold font-display tracking-tight leading-none text-white',
+            isHeader ? 'text-lg' : 'text-base'
           )}
         >
           OpsKnight
