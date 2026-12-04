@@ -1,4 +1,5 @@
 import { transformUptimeKumaToEvent } from '@/lib/integrations/uptime-kuma';
+import type { Prisma } from '@prisma/client';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -273,16 +274,16 @@ function scriptSummary() {
   model.script = {
     shift: () => ({
       content: JSON.stringify({
-        headline: 'Errors quadrupled after release 42.',
+        headline: 'Request errors quadrupled; logs show payment timeouts.',
         hypotheses: [
           {
-            title: 'Payment dependency timeouts calls',
+            title: 'Payment dependency timeouts',
             explanation: 'Request errors rose 300% against last week; logs show payment timeouts.',
             confidence: 0.75,
             evidence: [refOf('Request errors (Datadog)'), refOf('Error logs (Datadog)')],
           },
         ],
-        nextChecks: ['Roll back release 42'],
+        nextChecks: ['Verify the failing payment dependency'],
         inconclusive: false,
       }),
     }),
@@ -812,6 +813,7 @@ describe('squire auto-investigation', () => {
       {
         serviceId: service.id,
         connectionId: connection.id,
+        environment: 'prod',
         selector: { service: 'checkout-api', env: 'production' },
         expectedRevision: 0,
       },
@@ -834,7 +836,7 @@ describe('squire auto-investigation', () => {
       where: { incidentId_kind: { incidentId: high.id, kind: 'INVESTIGATION' } },
     });
     const content = note.content as { answer: string; auto: { depth: string; ruleId: string } };
-    expect(content.answer).toContain('Payment dependency timeouts calls** — confidence 75%');
+    expect(content.answer).toContain('Payment dependency timeouts** — confidence 75%');
     expect(content.auto).toMatchObject({ depth: 'SUMMARY', ruleId: 'all' });
     const decision = await db.autoInvestigationDecision.findFirstOrThrow({
       where: { incidentId: high.id },
@@ -1345,7 +1347,8 @@ describe('squire auto-investigation', () => {
     const note = await db.squireProactiveNote.findUniqueOrThrow({
       where: { incidentId_kind: { incidentId: high.id, kind: 'EVIDENCE' } },
     });
-    const missing = (note.content as { missing: Array<{ reason: string; detail: string }> }).missing;
+    const missing = (note.content as { missing: Array<{ reason: string; detail: string }> })
+      .missing;
     expect(missing).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -1369,7 +1372,9 @@ describe('squire auto-investigation', () => {
       },
       audit
     );
-    await policy(audit, 'ON', [rule('all', {}, { depth: 'INVESTIGATE', delivery: { targets: [] } })]);
+    await policy(audit, 'ON', [
+      rule('all', {}, { depth: 'INVESTIGATE', delivery: { targets: [] } }),
+    ]);
 
     // First run fails in deep investigation (model returns malformed/error -> unavailable -> summary fallback).
     model.script = {
@@ -1405,7 +1410,9 @@ describe('squire auto-investigation', () => {
       },
       audit
     );
-    await policy(audit, 'ON', [rule('all', {}, { depth: 'INVESTIGATE', delivery: { targets: [] } })]);
+    await policy(audit, 'ON', [
+      rule('all', {}, { depth: 'INVESTIGATE', delivery: { targets: [] } }),
+    ]);
 
     scriptInvestigation();
     await run(high.id);
@@ -2065,7 +2072,14 @@ describe('squire auto-investigation', () => {
     expect(await run(high.id)).toBe('skipped');
     expect(model.requests.length).toBe(0);
     const updated = await db.autoInvestigationDecision.findUniqueOrThrow({ where: { id: dec.id } });
-    const receipt = (updated.facts as { delivery?: { hasFailed?: boolean; destinations?: Array<{ status: string; attempts: number }> } }).delivery;
+    const receipt = (
+      updated.facts as {
+        delivery?: {
+          hasFailed?: boolean;
+          destinations?: Array<{ status: string; attempts: number }>;
+        };
+      }
+    ).delivery;
     expect(receipt?.hasFailed).toBe(false);
     expect(receipt?.destinations?.[0]?.status).toBe('queued');
     expect(receipt?.destinations?.[0]?.attempts).toBe(2);
@@ -2581,7 +2595,9 @@ describe('squire auto-investigation', () => {
     expect(queued).not.toBeNull();
 
     expect(await run(high.id)).toBe('skipped');
-    const updatedDec = await db.autoInvestigationDecision.findUniqueOrThrow({ where: { id: dec.id } });
+    const updatedDec = await db.autoInvestigationDecision.findUniqueOrThrow({
+      where: { id: dec.id },
+    });
     const receipt = (
       updatedDec.facts as {
         delivery?: {
@@ -3177,9 +3193,8 @@ describe('squire auto-investigation', () => {
       ),
     ]);
 
-    const { destinationEndpointDigest, destinationEmailHashes, destinationKey } = await import(
-      '@/lib/intelligence/auto-investigation/deliver'
-    );
+    const { destinationEndpointDigest, destinationEmailHashes, destinationKey } =
+      await import('@/lib/intelligence/auto-investigation/deliver');
     const originalPlan = {
       targets: ['EMAIL'] as const,
       content: 'VERDICT' as const,
