@@ -168,24 +168,24 @@ function NoiseStatus({
         : { tone: 'neutral' as const, label: 'Noise controls off', detail: 'Not reducing pages' };
   const tone = toneClasses(state.tone);
   return (
-    <div className="flex min-w-0 flex-col items-start gap-1.5 border-t pt-3 sm:items-end sm:border-0 sm:pt-0">
+    <div className="flex min-w-0 flex-col items-start gap-1.5 border-t pt-3 sm:shrink-0 sm:items-end sm:border-0 sm:pt-0">
       <span
         className={cn(
-          'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium',
+          'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium',
           tone.soft
         )}
       >
-        <span aria-hidden="true" className={cn('h-1.5 w-1.5 rounded-full', tone.solid)} />
+        <span aria-hidden="true" className={cn('h-1.5 w-1.5 shrink-0 rounded-full', tone.solid)} />
         {state.label}
       </span>
-      <span className="text-xs text-muted-foreground">{state.detail}</span>
+      <span className="text-xs text-muted-foreground sm:text-right">{state.detail}</span>
       {canManage && (
         <Link
           href="/settings/intelligence/noise-controls"
-          className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
+          className="inline-flex min-h-11 items-center gap-1 whitespace-nowrap text-xs font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
         >
           Review noise controls
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         </Link>
       )}
     </div>

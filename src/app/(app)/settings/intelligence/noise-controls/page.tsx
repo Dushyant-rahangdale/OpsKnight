@@ -1,5 +1,6 @@
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
 import { IntelligenceGroupHeader } from '@/components/settings/layout/IntelligenceGroupHeader';
+import { SectionPane, SectionTabWorkspace } from '@/components/settings/layout/SectionTabWorkspace';
 import {
   DecisionList,
   KpiTiles,
@@ -141,7 +142,7 @@ export default async function NoiseControlsPage({
     <div className="space-y-6">
       <IntelligenceGroupHeader
         group="noise"
-        visible={['policy', 'simulation', 'decisions']}
+        hideSectionTabs
         badges={
           policy ? (
             <span className={pageHeaderBadgeClass}>
@@ -175,143 +176,193 @@ export default async function NoiseControlsPage({
 
       {kpis && <KpiTiles kpis={kpis} />}
 
-      <SettingsSection
-        id="policy"
-        title="Controls"
-        description="OFF ignores everything below, SHADOW records what would have happened, ON applies it."
+      <SectionTabWorkspace
+        defaultSectionId="policy"
+        backHref="/settings"
+        backLabel="All settings"
+        groups={[
+          {
+            label: 'Controls & Rules',
+            sections: [
+              {
+                id: 'policy',
+                label: 'Controls',
+                icon: 'sliders',
+                badge: policy ? noiseModeWord(policy.mode) : undefined,
+                badgeTone: policy?.mode === 'ON' ? 'positive' : 'neutral',
+              },
+              { id: 'suppression-rules', label: 'Suppression rules', icon: 'filter' },
+              { id: 'maintenance-windows', label: 'Maintenance windows', icon: 'calendar' },
+            ],
+          },
+          {
+            label: 'Monitors & Testing',
+            sections: [
+              { id: 'heartbeats', label: 'Heartbeat monitors', icon: 'heart' },
+              { id: 'simulation', label: 'Test against history', icon: 'play' },
+            ],
+          },
+          {
+            label: 'History & Versions',
+            sections: [
+              { id: 'decisions', label: 'Recent decisions', icon: 'history' },
+              { id: 'policy-history', label: 'Version history', icon: 'git-branch' },
+            ],
+          },
+        ]}
       >
-        <LearnMore className="pt-3">
-          Turning ON needs a week of shadow evidence, or an explicit acknowledgement.
-        </LearnMore>
-        {policy && readiness ? (
-          <NoisePolicyForm
-            policy={policy}
-            readiness={readiness}
-            services={services ?? []}
-            policies={policies ?? []}
-            selectedServiceId={serviceId}
-            canManage={canManage}
-            runbooks={runbooks ?? []}
-          />
-        ) : (
-          <EmptyState
-            size="sm"
-            variant="simple"
-            title="Policy unavailable"
-            description="The noise-control policy could not be loaded. Refresh to try again."
-          />
-        )}
-      </SettingsSection>
+        <SectionPane ids={['policy']}>
+          <SettingsSection
+            id="policy"
+            title="Controls"
+            description="OFF ignores everything below, SHADOW records what would have happened, ON applies it."
+          >
+            <LearnMore className="pt-3">
+              Turning ON needs a week of shadow evidence, or an explicit acknowledgement.
+            </LearnMore>
+            {policy && readiness ? (
+              <NoisePolicyForm
+                policy={policy}
+                readiness={readiness}
+                services={services ?? []}
+                policies={policies ?? []}
+                selectedServiceId={serviceId}
+                canManage={canManage}
+                runbooks={runbooks ?? []}
+              />
+            ) : (
+              <EmptyState
+                size="sm"
+                variant="simple"
+                title="Policy unavailable"
+                description="The noise-control policy could not be loaded. Refresh to try again."
+              />
+            )}
+          </SettingsSection>
+        </SectionPane>
 
-      <SettingsSection
-        id="suppression-rules"
-        title="Suppression rules"
-        description="Match on source, summary, severity, resource or labels. Rules expire, have an owner and are audited."
-      >
-        <LearnMore className="pt-3">
-          Suggestions come from services whose incidents mostly clear within minutes.
-        </LearnMore>
-        {canManage && (
-          <div className="py-4">
-            <SuppressionRuleBuilder
+        <SectionPane ids={['suppression-rules']}>
+          <SettingsSection
+            id="suppression-rules"
+            title="Suppression rules"
+            description="Match on source, summary, severity, resource or labels. Rules expire, have an owner and are audited."
+          >
+            <LearnMore className="pt-3">
+              Suggestions come from services whose incidents mostly clear within minutes.
+            </LearnMore>
+            {canManage && (
+              <div className="py-4">
+                <SuppressionRuleBuilder
+                  services={services ?? []}
+                  owners={ownerOptions}
+                  currentUserId={user.id}
+                  initialServiceId={serviceId}
+                />
+              </div>
+            )}
+            <SuggestionList suggestions={suggestions ?? []} canManage={canManage} />
+            <SuppressionRuleList rules={rules ?? []} canManage={canManage} />
+          </SettingsSection>
+        </SectionPane>
+
+        <SectionPane ids={['maintenance-windows']}>
+          <SettingsSection
+            id="maintenance-windows"
+            title="Maintenance windows"
+            description="Alerts in a window are stored and visible but never page, or page at a lower urgency."
+          >
+            <LearnMore className="pt-3">
+              Windows can repeat (weekly, weekdays, weekends, monthly or a custom RRULE) and can be
+              ended early. Test a window against the last 7 days before saving it.
+            </LearnMore>
+            <MaintenanceWindowsPanel
+              windows={windows ?? []}
               services={services ?? []}
-              owners={ownerOptions}
-              currentUserId={user.id}
-              initialServiceId={serviceId}
+              teams={teams ?? []}
+              canManage={canManage}
+              now={now}
             />
-          </div>
-        )}
-        <SuggestionList suggestions={suggestions ?? []} canManage={canManage} />
-        <SuppressionRuleList rules={rules ?? []} canManage={canManage} />
-      </SettingsSection>
+          </SettingsSection>
+        </SectionPane>
 
-      <SettingsSection
-        id="maintenance-windows"
-        title="Maintenance windows"
-        description="Alerts in a window are stored and visible but never page, or page at a lower urgency."
-      >
-        <LearnMore className="pt-3">
-          Windows can repeat (weekly, weekdays, weekends, monthly or a custom RRULE) and can be
-          ended early. Test a window against the last 7 days before saving it.
-        </LearnMore>
-        <MaintenanceWindowsPanel
-          windows={windows ?? []}
-          services={services ?? []}
-          teams={teams ?? []}
-          canManage={canManage}
-          now={now}
-        />
-      </SettingsSection>
+        <SectionPane ids={['heartbeats']}>
+          <SettingsSection
+            id="heartbeats"
+            title="Heartbeat monitors"
+            description="A job that stops pinging raises an incident on its service, and resolves it when the pings return."
+          >
+            <HeartbeatPanel
+              monitors={heartbeats ?? []}
+              services={services ?? []}
+              canManage={canManage}
+              appUrl={appUrl ?? ''}
+            />
+          </SettingsSection>
+        </SectionPane>
 
-      <SettingsSection
-        id="heartbeats"
-        title="Heartbeat monitors"
-        description="A job that stops pinging raises an incident on its service, and resolves it when the pings return."
-      >
-        <HeartbeatPanel
-          monitors={heartbeats ?? []}
-          services={services ?? []}
-          canManage={canManage}
-          appUrl={appUrl ?? ''}
-        />
-      </SettingsSection>
+        <SectionPane ids={['simulation']}>
+          <SettingsSection
+            id="simulation"
+            title="Test against history"
+            description="Replay the saved controls over recent incidents, read-only, to see what would have been held back."
+          >
+            {canManage ? (
+              <SimulationForm services={services ?? []} />
+            ) : (
+              <EmptyState
+                size="sm"
+                variant="simple"
+                title="Simulations are for managers"
+                description="Ask someone with intelligence management access to replay these controls."
+              />
+            )}
+          </SettingsSection>
+        </SectionPane>
 
-      <SettingsSection
-        id="simulation"
-        title="Test against history"
-        description="Replay the saved controls over recent incidents, read-only, to see what would have been held back."
-      >
-        {canManage ? (
-          <SimulationForm services={services ?? []} />
-        ) : (
-          <EmptyState
-            size="sm"
-            variant="simple"
-            title="Simulations are for managers"
-            description="Ask someone with intelligence management access to replay these controls."
-          />
-        )}
-      </SettingsSection>
+        <SectionPane ids={['decisions']}>
+          <SettingsSection
+            id="decisions"
+            title="Recent decisions"
+            description="Shadow and applied decisions, newest first. Every one can be reversed."
+          >
+            <LearnMore className="pt-3">
+              Reversing an applied decision re-ingests the alert so it pages; reversing a shadow
+              decision marks it wrong and counts against readiness.
+            </LearnMore>
+            <DecisionList decisions={decisions ?? []} canManage={canManage} />
+          </SettingsSection>
+        </SectionPane>
 
-      <SettingsSection
-        id="decisions"
-        title="Recent decisions"
-        description="Shadow and applied decisions, newest first. Every one can be reversed."
-      >
-        <LearnMore className="pt-3">
-          Reversing an applied decision re-ingests the alert so it pages; reversing a shadow
-          decision marks it wrong and counts against readiness.
-        </LearnMore>
-        <DecisionList decisions={decisions ?? []} canManage={canManage} />
-      </SettingsSection>
-
-      <SettingsSection
-        id="policy-history"
-        title="Orchestration and policy versions"
-        description="Compare versions, see what changed and roll back. Every publish is an immutable version."
-      >
-        <LearnMore className="pt-3">
-          Orchestration rules are versioned too, and decisions record the version they were made
-          under. Rolling back publishes a copy of the chosen version as the newest one, so history
-          is never rewritten.
-        </LearnMore>
-        {policy ? (
-          <PolicyVersionHistory
-            versions={versions ?? []}
-            serviceId={serviceId}
-            revision={policy.revision}
-            currentMode={policy.mode}
-            canManage={canManage}
-          />
-        ) : (
-          <EmptyState
-            size="sm"
-            variant="simple"
-            title="Version history unavailable"
-            description="The noise-control policy could not be loaded. Refresh to try again."
-          />
-        )}
-      </SettingsSection>
+        <SectionPane ids={['policy-history']}>
+          <SettingsSection
+            id="policy-history"
+            title="Orchestration and policy versions"
+            description="Compare versions, see what changed and roll back. Every publish is an immutable version."
+          >
+            <LearnMore className="pt-3">
+              Orchestration rules are versioned too, and decisions record the version they were made
+              under. Rolling back publishes a copy of the chosen version as the newest one, so
+              history is never rewritten.
+            </LearnMore>
+            {policy ? (
+              <PolicyVersionHistory
+                versions={versions ?? []}
+                serviceId={serviceId}
+                revision={policy.revision}
+                currentMode={policy.mode}
+                canManage={canManage}
+              />
+            ) : (
+              <EmptyState
+                size="sm"
+                variant="simple"
+                title="Version history unavailable"
+                description="The noise-control policy could not be loaded. Refresh to try again."
+              />
+            )}
+          </SettingsSection>
+        </SectionPane>
+      </SectionTabWorkspace>
     </div>
   );
 }

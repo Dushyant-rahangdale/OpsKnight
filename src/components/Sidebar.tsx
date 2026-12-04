@@ -27,7 +27,6 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import SidebarThemeMenu from '@/components/theme/SidebarThemeMenu';
-import AppearanceControl from '@/components/theme/AppearanceControl';
 import UserAvatar from '@/components/UserAvatar';
 import BrandLockup from '@/components/layout/BrandLockup';
 import { APP_VERSION } from '@/lib/constants';
@@ -58,10 +57,32 @@ function NavigationPendingIndicator() {
       aria-hidden="true"
       data-navigation-pending={pending ? 'true' : 'false'}
       className={cn(
-        'h-1.5 w-1.5 shrink-0 rounded-full bg-rose-400 transition-opacity',
+        'h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-200 transition-opacity',
         pending ? 'animate-pulse opacity-100' : 'opacity-0'
       )}
     />
+  );
+}
+
+function SidebarActiveMark() {
+  return (
+    <span
+      aria-hidden="true"
+      className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r-full bg-zinc-100"
+    />
+  );
+}
+
+function sidebarNavItemClass(active: boolean, collapsed: boolean, mobileTouch = false) {
+  return cn(
+    'group relative flex items-center rounded-lg font-medium transition-colors duration-150 select-none',
+    'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/30',
+    active
+      ? 'bg-white/[0.09] text-white font-semibold ring-1 ring-white/[0.12]'
+      : 'text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100',
+    collapsed
+      ? 'h-9 w-9 justify-center p-0 mx-auto'
+      : cn('w-full gap-2 px-2 text-sm', mobileTouch ? 'min-h-10 py-2' : 'min-h-8 py-1.5')
   );
 }
 
@@ -143,6 +164,7 @@ export default function Sidebar({
   // Segment match: /status-dashboard is its own nav entry, not a status page.
   const onStatusPageRoute = pathname === '/status' || pathname.startsWith('/status/');
   const statusPagesExpanded = statusPagesManuallyExpanded || onStatusPageRoute;
+  const onSettingsRoute = pathname === '/settings' || pathname.startsWith('/settings/');
 
   const isDesktopCollapsed = !isMobile && isCollapsed;
   const foldedRaw = useSyncExternalStore(subscribeFolded, readFolded, () => '');
@@ -228,34 +250,19 @@ export default function Sidebar({
             ? `${item.label}${item.releaseStage ? ` (${item.releaseStage})` : ''}${hasIncidents ? ` (${badgeText})` : ''}${countUnknown ? ' (count unavailable)' : ''}`
             : undefined
         }
-        className={cn(
-          'group relative flex items-center rounded-lg font-medium transition-all duration-150 select-none',
-          'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-500/40 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900',
-          // Hover and active states
-          'text-ink-400 hover:text-white hover:bg-slate-800/60',
-          active
-            ? 'bg-slate-800/90 text-white font-semibold shadow-2xs ring-1 ring-white/10'
-            : 'text-ink-400',
-          // Sizing
-          isDesktopCollapsed
-            ? 'h-10 w-10 justify-center p-0 mx-auto'
-            : 'px-2.5 py-2 gap-2.5 text-[13px] w-full'
-        )}
+        className={sidebarNavItemClass(active, isDesktopCollapsed, isMobile)}
       >
-        {/* Active edge indicator line (expanded only) */}
-        {active && !isDesktopCollapsed && (
-          <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-linear-to-b from-red-500 to-rose-600 shadow-[0_0_8px_rgba(244,63,94,0.6)]" />
-        )}
+        {/* Active hairline mark (expanded only) */}
+        {active && !isDesktopCollapsed && <SidebarActiveMark />}
 
         {/* Icon */}
         <span
           className={cn(
-            'shrink-0 flex items-center justify-center transition-transform duration-150',
-            active ? 'text-rose-400' : 'text-ink-400 group-hover:text-white',
-            'group-hover:scale-105'
+            'shrink-0 flex items-center justify-center transition-colors duration-150',
+            active ? 'text-white' : 'text-zinc-400 group-hover:text-zinc-100'
           )}
         >
-          <IconComponent className="h-[18px] w-[18px]" />
+          <IconComponent className="h-4.5 w-4.5" />
         </span>
 
         {/* Label (expanded only) */}
@@ -286,7 +293,7 @@ export default function Sidebar({
               variant="sidebar-danger"
               size="xs"
               aria-label={`${stats!.count} active incidents`}
-              className="ml-auto h-4.5 min-w-4.5 px-1.5 rounded-full text-[10.5px] font-bold bg-rose-600 text-white border-0 shadow-2xs"
+              className="ml-auto h-4.5 min-w-4.5 px-1.5 rounded-full text-2xs font-bold tabular-nums bg-rose-600 text-white border-0"
             >
               {badgeText}
             </Badge>
@@ -297,7 +304,7 @@ export default function Sidebar({
             size="xs"
             title="Active incident count unavailable"
             aria-label="Active incident count unavailable"
-            className="ml-auto h-4.5 min-w-4.5 px-1.5 rounded-full text-[10.5px] font-bold border-slate-600 text-ink-400"
+            className="ml-auto h-4.5 min-w-4.5 px-1.5 rounded-full text-2xs font-bold border-zinc-700 text-zinc-400"
           >
             ?
           </Badge>
@@ -314,7 +321,7 @@ export default function Sidebar({
           <TooltipContent
             side="right"
             sideOffset={12}
-            className="text-xs py-1 px-2.5 flex items-center gap-2 bg-zinc-900 text-white border-zinc-700 shadow-xl"
+            className="text-xs py-1 px-2.5 flex items-center gap-2 bg-zinc-900 text-white border-white/10 shadow-xl"
           >
             <span className="font-medium">{item.label}</span>
             {item.releaseStage && (
@@ -327,7 +334,7 @@ export default function Sidebar({
               </Badge>
             )}
             {hasIncidents && (
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white">
+              <span className="px-1.5 py-0.5 rounded-full text-2xs font-bold tabular-nums bg-rose-600 text-white">
                 {badgeText}
               </span>
             )}
@@ -357,19 +364,15 @@ export default function Sidebar({
               <Link
                 href="/settings/status-pages"
                 aria-label="Setup Status Page"
-                className={cn(
-                  'group relative flex items-center rounded-lg font-medium transition-all duration-150 select-none',
-                  'h-10 w-10 justify-center p-0 mx-auto',
-                  'text-ink-500 hover:text-white hover:bg-slate-800/60'
-                )}
+                className={sidebarNavItemClass(false, true)}
               >
-                <Globe className="h-[18px] w-[18px]" />
+                <Globe className="h-4.5 w-4.5" />
               </Link>
             </TooltipTrigger>
             <TooltipContent
               side="right"
               sideOffset={12}
-              className="text-xs bg-zinc-900 text-white border-zinc-700 shadow-xl"
+              className="text-xs bg-zinc-900 text-white border-white/10 shadow-xl"
             >
               Setup Status Page
             </TooltipContent>
@@ -380,17 +383,13 @@ export default function Sidebar({
         <div key="status-setup">
           <Link
             href="/settings/status-pages"
-            className={cn(
-              'group relative flex items-center rounded-lg font-medium transition-all duration-150 select-none',
-              'px-2.5 py-2 gap-2.5 text-[13px] w-full',
-              'text-ink-500 hover:text-slate-300 hover:bg-slate-800/40'
-            )}
+            className={sidebarNavItemClass(false, false, isMobile)}
           >
             <span className="shrink-0 flex items-center justify-center">
-              <Globe className="h-[18px] w-[18px]" />
+              <Globe className="h-4.5 w-4.5" />
             </span>
             <span className="min-w-0 flex-1 truncate">Status Page</span>
-            <span className="ml-auto text-[10px] text-slate-500 font-medium bg-slate-800 px-1.5 py-0.5 rounded">
+            <span className="ml-auto text-2xs text-zinc-400 font-medium bg-white/[0.06] border border-white/[0.08] px-1.5 py-0.5 rounded">
               Setup
             </span>
           </Link>
@@ -398,7 +397,7 @@ export default function Sidebar({
       );
     }
 
-    // Exactly one enabled page → direct link
+    // Exactly one enabled page -> direct link
     if (hasPages && statusPages.length === 1) {
       const page = statusPages[0];
       const href = statusPageHref(page);
@@ -412,21 +411,15 @@ export default function Sidebar({
                 href={href}
                 aria-current={active ? 'page' : undefined}
                 aria-label={page.name}
-                className={cn(
-                  'group relative flex items-center rounded-lg font-medium transition-all duration-150 select-none',
-                  'h-10 w-10 justify-center p-0 mx-auto',
-                  active
-                    ? 'bg-slate-800/90 text-white font-semibold shadow-2xs ring-1 ring-white/10'
-                    : 'text-ink-400 hover:text-white hover:bg-slate-800/60'
-                )}
+                className={sidebarNavItemClass(active, true)}
               >
-                <Activity className={cn('h-[18px] w-[18px]', active && 'text-rose-400')} />
+                <Activity className="h-4.5 w-4.5" />
               </Link>
             </TooltipTrigger>
             <TooltipContent
               side="right"
               sideOffset={12}
-              className="text-xs bg-zinc-900 text-white border-zinc-700 shadow-xl"
+              className="text-xs bg-zinc-900 text-white border-white/10 shadow-xl"
             >
               {page.name}
             </TooltipContent>
@@ -439,33 +432,23 @@ export default function Sidebar({
           <Link
             href={href}
             aria-current={active ? 'page' : undefined}
-            className={cn(
-              'relative flex items-center rounded-lg font-medium transition-all duration-150 select-none',
-              'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-500/40 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900',
-              'px-2.5 py-2 gap-2.5 text-[13px] w-full',
-              showManageLink && 'pr-8',
-              active
-                ? 'bg-slate-800/90 text-white font-semibold shadow-2xs ring-1 ring-white/10'
-                : 'text-ink-400 hover:text-white hover:bg-slate-800/60'
-            )}
+            className={cn(sidebarNavItemClass(active, false, isMobile), showManageLink && 'pr-8')}
           >
-            {active && (
-              <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-linear-to-b from-red-500 to-rose-600 shadow-[0_0_8px_rgba(244,63,94,0.6)]" />
-            )}
+            {active && <SidebarActiveMark />}
             <span
               className={cn(
-                'shrink-0 flex items-center justify-center group-hover:scale-105 transition-transform',
-                active ? 'text-rose-400' : 'text-ink-400 group-hover:text-white'
+                'shrink-0 flex items-center justify-center transition-colors',
+                active ? 'text-white' : 'text-zinc-400 group-hover:text-zinc-100'
               )}
             >
-              <Activity className="h-[18px] w-[18px]" />
+              <Activity className="h-4.5 w-4.5" />
             </span>
             <span className="min-w-0 flex-1 truncate">{page.name}</span>
           </Link>
           {showManageLink && (
             <Link
               href="/settings/status-pages"
-              className="absolute right-2 opacity-0 group-hover:opacity-100 transition-opacity text-ink-500 hover:text-slate-300 p-0.5 rounded"
+              className="absolute right-2 opacity-0 group-hover:opacity-100 transition-opacity text-zinc-400 hover:text-zinc-100 p-0.5 rounded"
               title="Manage status pages"
               aria-label="Manage status pages"
             >
@@ -476,7 +459,7 @@ export default function Sidebar({
       );
     }
 
-    // Multiple enabled pages → expandable accordion
+    // Multiple enabled pages -> expandable accordion
     const active = isOnStatusPage;
 
     if (isDesktopCollapsed) {
@@ -487,34 +470,28 @@ export default function Sidebar({
             <button
               type="button"
               aria-label="Status Pages"
-              className={cn(
-                'group relative flex items-center rounded-lg font-medium transition-all duration-150 select-none',
-                'h-10 w-10 justify-center p-0 mx-auto',
-                active
-                  ? 'bg-slate-800/90 text-white shadow-2xs ring-1 ring-white/10'
-                  : 'text-ink-400 hover:text-white hover:bg-slate-800/60'
-              )}
+              className={sidebarNavItemClass(active, true)}
             >
               {active && (
                 <span className="absolute top-1 right-1 flex h-2 w-2">
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
                 </span>
               )}
-              <Globe className={cn('h-[18px] w-[18px]', active && 'text-rose-400')} />
+              <Globe className="h-4.5 w-4.5" />
             </button>
           </TooltipTrigger>
           <TooltipContent
             side="right"
             sideOffset={12}
-            className="text-xs bg-zinc-900 text-white border-zinc-700 shadow-xl p-2 max-w-48"
+            className="text-xs bg-zinc-900 text-white border-white/10 shadow-xl p-2 max-w-48"
           >
-            <p className="font-semibold mb-1.5 text-slate-300">Status Pages</p>
+            <p className="font-semibold mb-1.5 text-zinc-200">Status Pages</p>
             <div className="flex flex-col gap-1">
               {statusPages.map(page => (
                 <Link
                   key={page.id}
                   href={statusPageHref(page)}
-                  className="flex items-center gap-1.5 text-ink-400 hover:text-white transition-colors"
+                  className="flex items-center gap-1.5 text-zinc-400 hover:text-white transition-colors"
                 >
                   <ExternalLink className="h-3 w-3 shrink-0" />
                   <span className="truncate">{page.name}</span>
@@ -534,42 +511,33 @@ export default function Sidebar({
           type="button"
           onClick={() => setStatusPagesExpanded(prev => !prev)}
           aria-expanded={statusPagesExpanded}
-          className={cn(
-            'group relative flex items-center rounded-lg font-medium transition-all duration-150 select-none w-full',
-            'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-500/40 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900',
-            'px-2.5 py-2 gap-2.5 text-[13px]',
-            active
-              ? 'bg-slate-800/90 text-white font-semibold shadow-2xs ring-1 ring-white/10'
-              : 'text-ink-400 hover:text-white hover:bg-slate-800/60'
-          )}
+          className={sidebarNavItemClass(active, false, isMobile)}
         >
-          {active && (
-            <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-linear-to-b from-red-500 to-rose-600 shadow-[0_0_8px_rgba(244,63,94,0.6)]" />
-          )}
+          {active && <SidebarActiveMark />}
           <span
             className={cn(
-              'shrink-0 flex items-center justify-center group-hover:scale-105 transition-transform',
-              active ? 'text-rose-400' : 'text-ink-400 group-hover:text-white'
+              'shrink-0 flex items-center justify-center transition-colors',
+              active ? 'text-white' : 'text-zinc-400 group-hover:text-zinc-100'
             )}
           >
-            <Globe className="h-[18px] w-[18px]" />
+            <Globe className="h-4.5 w-4.5" />
           </span>
           <span className="min-w-0 flex-1 truncate text-left">Status Pages</span>
           <span className="ml-auto flex items-center gap-1">
-            <span className="text-[10px] font-bold text-ink-500 tabular-nums">
+            <span className="text-2xs font-semibold text-zinc-400 tabular-nums">
               {statusPages.length}
             </span>
             {statusPagesExpanded ? (
-              <ChevronDown className="h-3.5 w-3.5 text-ink-500 transition-transform" />
+              <ChevronDown className="h-3.5 w-3.5 text-zinc-400 transition-transform" />
             ) : (
-              <ChevronRight className="h-3.5 w-3.5 text-ink-500 transition-transform" />
+              <ChevronRight className="h-3.5 w-3.5 text-zinc-400 transition-transform" />
             )}
           </span>
         </button>
 
         {/* Accordion body */}
         {statusPagesExpanded && (
-          <div className="mt-0.5 ml-3 pl-3 border-l border-slate-700/60 flex flex-col gap-0.5">
+          <div className="mt-1 ml-3 pl-3 border-l border-white/10 flex flex-col gap-0.5">
             {statusPages.map(page => {
               const href = statusPageHref(page);
               const pageActive = pathname === href || (page.isDefault && pathname === '/status');
@@ -579,22 +547,22 @@ export default function Sidebar({
                   href={href}
                   aria-current={pageActive ? 'page' : undefined}
                   className={cn(
-                    'flex items-center gap-2 px-2 py-1.5 rounded-md text-[12px] font-medium transition-all duration-100 select-none',
-                    'focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-rose-500/40',
+                    'flex items-center gap-2 px-2 py-1.5 rounded-md text-xs font-medium transition-colors select-none',
+                    'focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-white/30',
                     pageActive
-                      ? 'bg-slate-800/70 text-white'
-                      : 'text-ink-500 hover:text-slate-200 hover:bg-slate-800/40'
+                      ? 'bg-white/[0.08] text-white'
+                      : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]'
                   )}
                 >
                   <span
                     className={cn(
                       'h-1.5 w-1.5 rounded-full shrink-0',
-                      pageActive ? 'bg-emerald-400' : 'bg-slate-600'
+                      pageActive ? 'bg-emerald-400' : 'bg-zinc-600'
                     )}
                   />
                   <span className="truncate flex-1">{page.name}</span>
                   {page.isDefault && (
-                    <span className="text-[9px] font-semibold text-slate-500 bg-slate-800 px-1 py-0.5 rounded shrink-0">
+                    <span className="text-2xs font-medium text-zinc-400 bg-white/[0.06] px-1.5 py-0.5 rounded shrink-0">
                       default
                     </span>
                   )}
@@ -604,7 +572,7 @@ export default function Sidebar({
             {showManageLink && (
               <Link
                 href="/settings/status-pages"
-                className="flex items-center gap-2 px-2 py-1.5 rounded-md text-[11px] font-medium text-ink-600 hover:text-ink-400 hover:bg-slate-800/30 transition-colors mt-0.5"
+                className="flex items-center gap-2 px-2 py-1.5 rounded-md text-xs font-medium text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05] transition-colors mt-0.5"
               >
                 <Settings className="h-3 w-3 shrink-0" />
                 <span>Manage pages</span>
@@ -629,23 +597,15 @@ export default function Sidebar({
     const open = !foldable || !folded.has(sectionKey);
     const listId = `nav-section-${sectionKey.toLowerCase()}`;
     const heading = (
-      <>
-        {sectionConfig.dotClass && (
-          <span
-            aria-hidden="true"
-            className={cn('h-1.5 w-1.5 rounded-full shrink-0', sectionConfig.dotClass)}
-          />
-        )}
-        <span className="text-[10px] font-bold tracking-wider uppercase text-ink-400">
-          {sectionConfig.label}
-        </span>
-      </>
+      <span className="text-2xs font-semibold tracking-wider uppercase text-zinc-400">
+        {sectionConfig.label}
+      </span>
     );
 
     return (
       <div
         key={sectionKey}
-        className={cn('w-full', isDesktopCollapsed ? 'mb-2.5' : 'mb-3')}
+        className={cn('w-full', isDesktopCollapsed ? 'mb-2.5' : 'mb-3.5')}
         data-section={sectionKey}
       >
         {!isDesktopCollapsed &&
@@ -656,19 +616,19 @@ export default function Sidebar({
               onClick={() => toggleSection(sectionKey)}
               aria-expanded={open}
               aria-controls={listId}
-              className="group/section flex w-full min-h-7 items-center gap-1.5 mb-1 px-2 rounded-md hover:bg-slate-800/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-500/40"
+              className="group/section flex w-full min-h-7 items-center gap-1.5 mb-1 px-2.5 rounded-md hover:bg-white/[0.05] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/30"
             >
               {heading}
               <ChevronDown
                 aria-hidden="true"
                 className={cn(
-                  'ml-auto h-3 w-3 text-ink-400 opacity-0 transition-[transform,opacity] group-hover/section:opacity-100 group-focus-visible/section:opacity-100 motion-reduce:transition-none',
+                  'ml-auto h-3 w-3 text-zinc-400 opacity-0 transition-[transform,opacity] group-hover/section:opacity-100 group-focus-visible/section:opacity-100 motion-reduce:transition-none',
                   !open && '-rotate-90 opacity-100'
                 )}
               />
             </button>
           ) : (
-            <div className="flex min-h-7 items-center gap-1.5 mb-1 px-2">{heading}</div>
+            <div className="flex min-h-7 items-center gap-1.5 mb-1 px-2.5">{heading}</div>
           ))}
 
         {open && (
@@ -711,13 +671,13 @@ export default function Sidebar({
             'fixed top-14 left-0 bottom-0 z-30 transition-[width] duration-200 ease-in-out',
             'h-[calc(100vh-3.5rem)] h-[calc(100dvh-3.5rem)]',
             isDesktopCollapsed
-              ? 'sidebar-collapsed w-(--sidebar-width-collapsed,64px)'
-              : 'w-(--sidebar-width,240px)',
+              ? 'sidebar-collapsed w-(--sidebar-width-collapsed,56px)'
+              : 'w-(--sidebar-width,212px)',
           ],
           // Mobile positioning: Drawer slide-in
           isMobile && [
             'sidebar-mobile',
-            'fixed top-0 left-0 bottom-0 z-50 w-72 h-full shadow-2xl',
+            'fixed top-0 left-0 bottom-0 z-50 w-64 h-full shadow-2xl',
             'transform transition-transform duration-250 ease-out',
             isMobileOpen
               ? 'sidebar-mobile-open translate-x-0'
@@ -725,16 +685,16 @@ export default function Sidebar({
           ]
         )}
       >
-        {/* Mobile Header (Shown ONLY in mobile drawer) */}
+        {/* Mobile Header (Shown ONLY in mobile drawer, matches obsidian #09090b surface) */}
         {isMobile && (
-          <div className="flex items-center justify-between px-4 h-14 border-b border-border/70 shrink-0 bg-background">
+          <div className="flex items-center justify-between px-4 h-14 border-b border-white/[0.08] shrink-0">
             <BrandLockup variant="mobile" />
             <Button
               onClick={closeMobile}
               aria-label="Close navigation menu"
               variant="ghost"
               size="icon"
-              className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted"
+              className="h-9 w-9 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.08]"
             >
               <X className="h-5 w-5" />
             </Button>
@@ -750,11 +710,11 @@ export default function Sidebar({
           tabIndex={-1}
           className={cn(
             'sidebar-nav flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain focus:outline-hidden',
-            'scrollbar-thin [scrollbar-color:rgba(100,116,139,0.45)_transparent]',
+            'scrollbar-thin [scrollbar-color:rgba(255,255,255,0.16)_transparent]',
             '[&::-webkit-scrollbar]:w-1.5',
             '[&::-webkit-scrollbar-track]:bg-transparent',
-            '[&::-webkit-scrollbar-thumb]:bg-slate-600/50 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400/80 active:[&::-webkit-scrollbar-thumb]:bg-rose-500/90 [&::-webkit-scrollbar-thumb]:rounded-full transition-colors',
-            isDesktopCollapsed ? 'py-3 px-2' : 'p-3'
+            '[&::-webkit-scrollbar-thumb]:bg-white/15 hover:[&::-webkit-scrollbar-thumb]:bg-white/30 active:[&::-webkit-scrollbar-thumb]:bg-white/45 [&::-webkit-scrollbar-thumb]:rounded-full transition-colors',
+            isDesktopCollapsed ? 'py-3 px-2' : 'p-2.5'
           )}
         >
           {NAV_SECTION_ORDER.map(key => renderSection(key, groupedItems.get(key) ?? []))}
@@ -763,13 +723,16 @@ export default function Sidebar({
         {/* Sidebar Footer Section */}
         <div
           className={cn(
-            'mt-auto shrink-0 border-t border-white/10 bg-zinc-950/60',
-            isDesktopCollapsed ? 'p-2' : 'p-3'
+            'mt-auto shrink-0 border-t border-white/[0.08] bg-zinc-950',
+            isDesktopCollapsed ? 'p-2' : 'p-2.5'
           )}
         >
           {/* User Info Row */}
           <div
-            className={cn('flex items-center gap-2.5', isDesktopCollapsed ? 'justify-center' : '')}
+            className={cn(
+              'flex items-center gap-2.5',
+              isDesktopCollapsed ? 'justify-center' : 'px-0.5'
+            )}
           >
             {isDesktopCollapsed ? (
               <Tooltip delayDuration={150}>
@@ -781,18 +744,18 @@ export default function Sidebar({
                       gender={currentGender}
                       avatarUrl={userAvatar}
                       size="sm"
-                      className="border-white/10 h-8 w-8 shrink-0 hover:scale-105 transition-transform"
-                      fallbackClassName="bg-indigo-500/20 text-indigo-200 text-xs"
+                      className="border-white/10 h-8 w-8 shrink-0"
+                      fallbackClassName="bg-white/[0.08] text-zinc-100 ring-1 ring-white/10 text-xs"
                     />
                   </div>
                 </TooltipTrigger>
                 <TooltipContent
                   side="right"
                   sideOffset={12}
-                  className="text-xs bg-zinc-900 text-white border-zinc-700 shadow-xl"
+                  className="text-xs bg-zinc-900 text-white border-white/10 shadow-xl"
                 >
                   <p className="font-semibold">{currentName || 'User'}</p>
-                  <p className="text-ink-400 text-[10px]">{currentEmail}</p>
+                  <p className="text-zinc-400 text-2xs">{currentEmail}</p>
                 </TooltipContent>
               </Tooltip>
             ) : (
@@ -804,14 +767,14 @@ export default function Sidebar({
                   avatarUrl={userAvatar}
                   size="sm"
                   className="border-white/10 h-8 w-8 shrink-0"
-                  fallbackClassName="bg-indigo-500/20 text-indigo-200 text-xs"
+                  fallbackClassName="bg-white/[0.08] text-zinc-100 ring-1 ring-white/10 text-xs"
                   aria-hidden
                 />
                 <div className="flex-1 min-w-0 flex flex-col justify-center">
-                  <div className="text-[13px] font-semibold text-white truncate">
+                  <div className="text-sm font-medium text-zinc-100 truncate">
                     {currentName || 'User'}
                   </div>
-                  <div className="text-[11px] text-ink-400 font-medium truncate">
+                  <div className="text-xs text-zinc-400 truncate">
                     {currentEmail || 'user@example.com'}
                   </div>
                 </div>
@@ -819,12 +782,13 @@ export default function Sidebar({
             )}
           </div>
 
-          {/* Quick Action Bar (Expanded) */}
+          {/* Unified Obsidian Utility Strip (Expanded) */}
           {!isDesktopCollapsed && (
-            <div className="grid grid-cols-4 gap-1 mt-2.5 pt-2 border-t border-white/5">
+            <div className="mt-2.5 grid grid-cols-5 gap-1 rounded-lg border border-white/[0.08] bg-white/[0.04] p-1">
               <Link
                 href="/help"
-                className="flex items-center justify-center h-7 rounded-md hover:bg-white/10 text-ink-400 hover:text-white transition-colors"
+                prefetch={false}
+                className="flex items-center justify-center h-8 rounded-md hover:bg-white/[0.08] text-zinc-400 hover:text-white transition-colors"
                 title="Help & Support"
                 aria-label="Help & Support"
               >
@@ -833,7 +797,7 @@ export default function Sidebar({
               <button
                 type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent('toggleKeyboardShortcuts'))}
-                className="flex items-center justify-center h-7 rounded-md hover:bg-white/10 text-ink-400 hover:text-white transition-colors"
+                className="flex items-center justify-center h-8 rounded-md hover:bg-white/[0.08] text-zinc-400 hover:text-white transition-colors"
                 title="Keyboard Shortcuts (?)"
                 aria-label="Keyboard Shortcuts"
               >
@@ -841,16 +805,27 @@ export default function Sidebar({
               </button>
               <Link
                 href="/settings"
-                className="flex items-center justify-center h-7 rounded-md hover:bg-white/10 text-ink-400 hover:text-white transition-colors"
+                prefetch={false}
+                aria-current={onSettingsRoute ? 'page' : undefined}
+                className={cn(
+                  'flex items-center justify-center h-8 rounded-md transition-colors',
+                  onSettingsRoute
+                    ? 'bg-white/[0.14] text-white ring-1 ring-white/20'
+                    : 'hover:bg-white/[0.08] text-zinc-400 hover:text-white'
+                )}
                 title="Settings"
                 aria-label="Settings"
               >
                 <Settings className="h-3.5 w-3.5" />
               </Link>
+              <SidebarThemeMenu
+                side="top"
+                className="h-8 w-full rounded-md text-zinc-400 hover:bg-white/[0.08] hover:text-white"
+              />
               <Link
                 href="/auth/signout"
                 prefetch={false}
-                className="flex items-center justify-center h-7 rounded-md hover:bg-rose-500/20 text-ink-400 hover:text-rose-400 transition-colors"
+                className="flex items-center justify-center h-8 rounded-md hover:bg-rose-500/15 text-zinc-400 hover:text-rose-400 transition-colors"
                 title="Sign Out"
                 aria-label="Sign Out"
               >
@@ -861,13 +836,23 @@ export default function Sidebar({
 
           {/* Quick Action Bar (Collapsed) */}
           {isDesktopCollapsed && (
-            <div className="mt-2 flex flex-col gap-1.5 items-center pt-2 border-t border-white/10">
-              <SidebarThemeMenu side="right" className="h-8 w-8 [&_svg]:h-4 [&_svg]:w-4" />
+            <div className="mt-2 flex flex-col gap-1 items-center pt-2 border-t border-white/[0.08]">
+              <SidebarThemeMenu
+                side="right"
+                className="h-8 w-8 rounded-md text-zinc-400 hover:bg-white/[0.08] hover:text-white [&_svg]:h-4 [&_svg]:w-4"
+              />
               <Tooltip delayDuration={150}>
                 <TooltipTrigger asChild>
                   <Link
                     href="/settings"
-                    className="flex items-center justify-center h-8 w-8 rounded-md hover:bg-white/10 text-ink-400 hover:text-white transition-colors"
+                    prefetch={false}
+                    aria-current={onSettingsRoute ? 'page' : undefined}
+                    className={cn(
+                      'flex items-center justify-center h-8 w-8 rounded-md transition-colors',
+                      onSettingsRoute
+                        ? 'bg-white/[0.14] text-white ring-1 ring-white/20'
+                        : 'hover:bg-white/[0.08] text-zinc-400 hover:text-white'
+                    )}
                     aria-label="Settings"
                   >
                     <Settings className="h-4 w-4" />
@@ -876,7 +861,7 @@ export default function Sidebar({
                 <TooltipContent
                   side="right"
                   sideOffset={12}
-                  className="text-xs bg-zinc-900 text-white border-zinc-700 shadow-xl"
+                  className="text-xs bg-zinc-900 text-white border-white/10 shadow-xl"
                 >
                   Settings
                 </TooltipContent>
@@ -887,7 +872,7 @@ export default function Sidebar({
                   <Link
                     href="/auth/signout"
                     prefetch={false}
-                    className="flex items-center justify-center h-8 w-8 rounded-md hover:bg-rose-500/20 text-ink-400 hover:text-rose-400 transition-colors"
+                    className="flex items-center justify-center h-8 w-8 rounded-md hover:bg-rose-500/15 text-zinc-400 hover:text-rose-400 transition-colors"
                     aria-label="Sign Out"
                   >
                     <LogOut className="h-4 w-4" />
@@ -896,7 +881,7 @@ export default function Sidebar({
                 <TooltipContent
                   side="right"
                   sideOffset={12}
-                  className="text-xs bg-zinc-900 text-white border-zinc-700 shadow-xl"
+                  className="text-xs bg-zinc-900 text-white border-white/10 shadow-xl"
                 >
                   Sign Out
                 </TooltipContent>
@@ -904,22 +889,14 @@ export default function Sidebar({
             </div>
           )}
 
-          {/* Theme */}
-          {!isDesktopCollapsed && (
-            <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/5 pt-2">
-              <span className="text-2xs font-medium text-ink-400">Theme</span>
-              <AppearanceControl size="xs" />
-            </div>
-          )}
-
           {/* Metadata version info (the collapsed rail shows it in the status bar instead) */}
           {!isDesktopCollapsed && (
-            <div className="flex items-center justify-between mt-2 pt-2 border-t border-white/5 text-[10px] text-ink-400">
+            <div className="flex items-center justify-between mt-2 pt-2 border-t border-white/[0.06] text-2xs text-zinc-400">
               <a
                 href="https://opsknight.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-slate-300 transition-colors"
+                className="hover:text-zinc-200 transition-colors"
               >
                 opsknight.com
               </a>
@@ -927,7 +904,7 @@ export default function Sidebar({
                 href={`https://github.com/opsknight-labs/OpsKnight/releases/tag/${APP_VERSION}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-mono hover:text-slate-300 transition-colors"
+                className="font-mono hover:text-zinc-200 transition-colors"
                 title={`View ${APP_VERSION} release notes`}
               >
                 {APP_VERSION}

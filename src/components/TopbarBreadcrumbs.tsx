@@ -24,11 +24,15 @@ const ACRONYMS = new Set(['ai', 'api', 'sso', 'mcp', 'scim', 'sla', 'slo']);
 /** Segments whose page has a different name from its URL (the /reports hub is labelled Analytics). */
 const SEGMENT_LABELS = new Map([['reports', 'Analytics']]);
 
-export default function TopbarBreadcrumbs() {
+export default function TopbarBreadcrumbs({
+  hideInSettings = false,
+}: {
+  hideInSettings?: boolean;
+} = {}) {
   const pathname = usePathname();
 
-  // Don't show breadcrumbs on home page
-  if (pathname === '/') {
+  // Don't show breadcrumbs on home page or Settings subpages (which render their own breadcrumb bar)
+  if (!pathname || pathname === '/' || (hideInSettings && pathname.startsWith('/settings/'))) {
     return null;
   }
 

@@ -276,6 +276,13 @@ export async function HealthSection({ actor }: SectionProps & { actor: Authoriza
         SECTION_TITLES.health,
         'Intelligence runs off the paging path; a degraded lane never delays notifications.'
       )}
+      actions={
+        <DrilldownLink
+          id="overview-health"
+          href="/settings/intelligence"
+          label="Open Intelligence settings"
+        />
+      }
     >
       {result.ok && result.data ? (
         <HealthPanel data={result.data} />

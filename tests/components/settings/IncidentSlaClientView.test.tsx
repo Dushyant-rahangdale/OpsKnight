@@ -122,21 +122,27 @@ describe('IncidentSlaClientView', () => {
   });
 
   it('allows navigating between sub-tabs', () => {
+    const selectTab = (name: RegExp) => {
+      const tab = screen.getByRole('tab', { name });
+      fireEvent.mouseDown(tab, { button: 0, ctrlKey: false });
+      fireEvent.click(tab);
+    };
+
     render(<IncidentSlaClientView {...defaultProps} />);
 
     // Default active tab is objectives
     expect(screen.getByTestId('mock-sla-policy-settings')).toBeInTheDocument();
 
     // Switch to Alert Classification
-    fireEvent.click(screen.getByRole('button', { name: /Alert Classification/i }));
+    selectTab(/Alert Classification/i);
     expect(screen.getByTestId('mock-classification-settings')).toBeInTheDocument();
 
     // Switch to Support & Schedules
-    fireEvent.click(screen.getByRole('button', { name: /Support & Schedules/i }));
+    selectTab(/Support & Schedules/i);
     expect(screen.getByTestId('mock-operations-settings')).toBeInTheDocument();
 
     // Switch to Semantics & Reference
-    fireEvent.click(screen.getByRole('button', { name: /Semantics & Reference/i }));
+    selectTab(/Semantics & Reference/i);
     expect(screen.getByText('SLA Evaluation Semantics')).toBeInTheDocument();
     expect(screen.getByText(/Priority · P1–P5/i)).toBeInTheDocument();
     expect(screen.getByText(/Urgency · High/i)).toBeInTheDocument();

@@ -1,10 +1,8 @@
-import Link from 'next/link';
 import { AlertTriangle, CheckCircle2, MinusCircle } from 'lucide-react';
 import type { OverviewHealth } from '@/lib/intelligence/overview/health';
 import { formatCount } from '@/lib/intelligence/overview/window';
 import { toneClasses } from '@/components/patterns/status-tone';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/shadcn/button';
 import { NO_VALUE, StatGrid, StatTile } from './primitives';
 
 const LANE_TONE = { healthy: 'ok', degraded: 'elevated', disabled: 'neutral' } as const;
@@ -59,9 +57,6 @@ export default function HealthPanel({ data }: { data: OverviewHealth }) {
           hint={`${formatCount(backlog.quarantined)} quarantined`}
         />
       </StatGrid>
-      <Button asChild size="sm" variant="outline" className="h-11 sm:h-9">
-        <Link href="/settings/intelligence">Open Intelligence settings</Link>
-      </Button>
     </div>
   );
 }

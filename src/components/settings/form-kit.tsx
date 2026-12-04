@@ -108,7 +108,14 @@ export function UnsavedNotice({ state }: { state: { message: string; ok: boolean
   return (
     <span ref={marker}>
       {dirty && (
-        <span role="status" className="text-sm text-muted-foreground">
+        <span
+          role="status"
+          className="inline-flex items-center gap-1.5 rounded-md border border-status-elevated/30 bg-status-elevated-soft px-2.5 py-1 text-xs font-medium text-status-elevated-deep dark:bg-status-elevated/15 dark:text-amber-300"
+        >
+          <span
+            className="h-1.5 w-1.5 shrink-0 rounded-full bg-status-elevated"
+            aria-hidden="true"
+          />
           You have unsaved changes.
         </span>
       )}

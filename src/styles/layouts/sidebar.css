@@ -58,48 +58,24 @@
   width: var(--sidebar-width-collapsed);
 }
 
-/* Legacy toggle styles - kept for reference */
-
-/* Collapsed state - position below logo with resonating effect */
-
-/* Resonating glow animation - strong pulse */
-@keyframes sidebar-toggle-resonate {
-
-  0%,
-  100% {
-    box-shadow:
-      0 2px 10px rgba(0, 0, 0, 0.3),
-      0 0 0 0 rgba(255, 255, 255, 0.3);
-    border-color: rgba(255, 255, 255, 0.4);
-  }
-
-  50% {
-    box-shadow:
-      0 4px 20px rgba(0, 0, 0, 0.4),
-      0 0 25px 6px rgba(255, 255, 255, 0.25);
-    border-color: rgba(255, 255, 255, 0.6);
-  }
-}
-
 .sidebar .nav-item:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.65);
+  outline: 2px solid rgba(255, 255, 255, 0.45);
   outline-offset: 2px;
-  border-radius: 10px;
+  border-radius: 8px;
 }
 
 .sidebar .nav-item {
-  padding: 0.5rem 0.75rem; /* Fixed: 8px 12px */
+  padding: 0.5rem 0.75rem;
   text-decoration: none;
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  border-radius: 7px;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: 8px;
+  transition: background-color 0.15s ease, color 0.15s ease;
   background: transparent;
-  color: rgba(255, 255, 255, 0.9);
-  font-weight: 700;
-  font-size: 0.8125rem; /* 13px - compact */
-  letter-spacing: -0.005em;
+  color: rgba(244, 244, 245, 0.8);
+  font-weight: 500;
+  font-size: 0.875rem;
   border: 1px solid transparent;
   min-width: 0;
   position: relative;
@@ -108,41 +84,36 @@
 .sidebar.sidebar-collapsed .nav-item {
   justify-content: center;
   padding: 0.65rem;
-  border-radius: 10px;
+  border-radius: 8px;
 }
 
 .sidebar .nav-item:hover:not(.active) {
-  background: rgba(255, 255, 255, 0.1);
-  color: white;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
 }
 
 .sidebar .nav-item.active {
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.05) 100%);
-  color: white;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   position: relative;
-  overflow: hidden;
 }
 
 .sidebar .nav-item.active::before {
   content: '';
   position: absolute;
   left: 0;
-  top: 18%;
-  bottom: 18%;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: #38bdf8;
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+  top: 22%;
+  bottom: 22%;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: #f4f4f5;
 }
 
 .sidebar .nav-icon {
-  width: 18px; /* Fixed size */
-  height: 18px; /* Fixed size */
+  width: 18px;
+  height: 18px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -157,7 +128,6 @@
 .sidebar-nav {
   min-height: 0;
   /* critical for flex + scroll */
-  scrollbar-gutter: stable both-edges;
   overscroll-behavior: contain;
 }
 
@@ -172,25 +142,10 @@
   gap: 0;
 }
 
-/* Collapsed sidebar helpers */
-
 @media (prefers-reduced-motion: reduce) {
   .sidebar {
     animation: none !important;
-  }
-}
-
-@keyframes sidebar-ambient {
-  0% {
-    background-position: 0% 50%;
-  }
-
-  50% {
-    background-position: 100% 50%;
-  }
-
-  100% {
-    background-position: 0% 50%;
+    transition: none !important;
   }
 }
 
@@ -200,16 +155,14 @@
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.25rem;
 }
 
-/* Responsive sidebar branding */
-
-/* Sidebar Scrollbar (Up/Down Slider) Styling */
+/* Sidebar Scrollbar (Subtle Obsidian Track) */
 .sidebar-nav,
 .sidebar nav {
   scrollbar-width: thin;
-  scrollbar-color: rgba(100, 116, 139, 0.45) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
 }
 
 .sidebar-nav::-webkit-scrollbar,
@@ -225,22 +178,19 @@
 
 .sidebar-nav::-webkit-scrollbar-thumb,
 .sidebar nav::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.45);
+  background: rgba(255, 255, 255, 0.16);
   border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  transition: background 0.2s ease, box-shadow 0.2s ease;
+  transition: background-color 0.15s ease;
 }
 
 .sidebar-nav::-webkit-scrollbar-thumb:hover,
 .sidebar nav::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.75);
-  box-shadow: 0 0 6px rgba(244, 63, 94, 0.35);
+  background: rgba(255, 255, 255, 0.3);
 }
 
 .sidebar-nav::-webkit-scrollbar-thumb:active,
 .sidebar nav::-webkit-scrollbar-thumb:active {
-  background: #f43f5e;
-  box-shadow: 0 0 8px rgba(244, 63, 94, 0.6);
+  background: rgba(255, 255, 255, 0.45);
 }
 
 /* ========================================

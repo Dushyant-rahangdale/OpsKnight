@@ -33,6 +33,7 @@ export function IntelligenceGroupHeader({
   visible,
   badges,
   about,
+  hideSectionTabs = false,
 }: {
   group: IntelligenceSettingsGroupId;
   title?: string;
@@ -42,6 +43,8 @@ export function IntelligenceGroupHeader({
   badges?: ReactNode;
   /** The longer explanation, behind a closed "Learn more". */
   about?: ReactNode;
+  /** True when the page renders its own left rail (SectionTabWorkspace) for "On this page". */
+  hideSectionTabs?: boolean;
 }) {
   const definition = INTELLIGENCE_SETTINGS_GROUPS.find(candidate => candidate.id === group);
   if (!definition) return null;
@@ -59,7 +62,7 @@ export function IntelligenceGroupHeader({
       />
       <IntelligenceSubNav />
       {about && <LearnMore label="How this works">{about}</LearnMore>}
-      {sections.length > 1 && <SectionLinkTabs sections={sections} />}
+      {!hideSectionTabs && sections.length > 1 && <SectionLinkTabs sections={sections} />}
     </>
   );
 }

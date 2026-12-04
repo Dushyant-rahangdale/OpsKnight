@@ -390,9 +390,9 @@ test.describe.serial('intelligence responder workflows', () => {
     ).toHaveCount(0);
 
     // The settings page reflects what was configured and never offers AUTO.
-    await page.goto('/settings/intelligence');
+    await page.goto('/settings/intelligence#global-policy');
     await expect(page.getByRole('radio', { name: /Automatic/ })).toBeDisabled();
-    await page.goto('/settings/intelligence/ai');
+    await page.goto('/settings/intelligence/ai#assistant');
     await expect(page.getByRole('textbox', { name: 'Assistant name', exact: true })).toHaveValue(
       'Pip'
     );
@@ -409,7 +409,7 @@ test.describe.serial('intelligence responder workflows', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/settings/intelligence/ai');
+    await page.goto('/settings/intelligence/ai#safety-limits');
     await noHorizontalOverflow(page);
     const allocation = page.getByRole('spinbutton', {
       name: 'Background embedding allocation (%)',
@@ -436,7 +436,7 @@ test.describe.serial('intelligence responder workflows', () => {
       await expect(page.locator('#main-content').getByText(/Background embedding:/)).toContainText(
         `${percent}% of the total allowance`
       );
-      await page.goto('/settings/intelligence/ai');
+      await page.goto('/settings/intelligence/ai#safety-limits');
     }
     expect(
       (await prisma.aiSettings.findUniqueOrThrow({ where: { id: 'default' } })).dailyTokenBudget

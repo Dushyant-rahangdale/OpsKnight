@@ -1,21 +1,11 @@
 'use client';
 
 import React, { type ReactNode } from 'react';
-import DetailTabs from '@/components/ui/DetailTabs';
 import {
-  Activity,
-  Globe,
-  Shield,
-  UserCheck,
-  Database,
-  Key,
-  HeartPulse,
-  ArrowRight,
-} from 'lucide-react';
-import Link from 'next/link';
-import { Button } from '@/components/ui/shadcn/button';
-import { toneClasses } from '@/components/patterns/status-tone';
-import { cn } from '@/lib/utils';
+  SectionPane,
+  SectionTabWorkspace,
+  type WorkspaceSectionGroup,
+} from '@/components/settings/layout/SectionTabWorkspace';
 
 interface Props {
   overviewTab?: ReactNode;
@@ -32,6 +22,10 @@ interface Props {
   missingCount: number;
 }
 
+/**
+ * Grouped left-rail section workspace for `/settings/system`, replacing the wide scrolling tab bar
+ * with the same SectionTabWorkspace rail pattern used across Intelligence settings.
+ */
 export default function SystemSettingsTabs({
   overviewTab,
   automationTab,
@@ -46,137 +40,96 @@ export default function SystemSettingsTabs({
   allEnvOk,
   missingCount,
 }: Props) {
-  const tabs = [
+  const groups: WorkspaceSectionGroup[] = [
     ...(overviewTab
       ? [
           {
-            id: 'overview',
-            label: 'Overview',
-            icon: <Activity className="h-3.5 w-3.5" />,
-            badge: (
-              <span
-                className={cn(
-                  'rounded-full border px-1.5 py-0.5 text-2xs font-semibold',
-                  toneClasses('ok').soft
-                )}
-              >
-                Live
-              </span>
-            ),
-            content: overviewTab,
-          },
-        ]
-      : []),
-    ...(automationTab
-      ? [
-          {
-            id: 'automation',
-            label: 'Automation',
-            icon: <Shield className="h-3.5 w-3.5" />,
-            content: automationTab,
+            label: 'System Overview',
+            sections: [
+              {
+                id: 'overview',
+                label: 'Overview',
+                icon: 'activity' as const,
+                badge: 'Live',
+                badgeTone: 'positive' as const,
+              },
+            ],
           },
         ]
       : []),
     {
-      id: 'app-url',
-      label: 'App URL',
-      icon: <Globe className="h-3.5 w-3.5" />,
-      badge: !appUrlConfigured ? (
-        <span
-          className={cn(
-            'rounded-full border px-1.5 py-0.5 text-2xs font-semibold',
-            toneClasses('elevated').soft
-          )}
-        >
-          Fallback
-        </span>
-      ) : undefined,
-      content: appUrlTab,
+      label: 'Routing & Identity',
+      sections: [
+        {
+          id: 'app-url',
+          label: 'App URL',
+          icon: 'globe' as const,
+          badge: !appUrlConfigured ? 'Fallback' : undefined,
+          badgeTone: !appUrlConfigured ? ('attention' as const) : undefined,
+        },
+        {
+          id: 'sso',
+          label: 'SSO & Auth',
+          icon: 'shield' as const,
+          badge: ssoEnabled ? 'Enabled' : undefined,
+          badgeTone: ssoEnabled ? ('positive' as const) : undefined,
+        },
+        ...(scimTab
+          ? [
+              {
+                id: 'scim',
+                label: 'SCIM Provisioning',
+                icon: 'user-check' as const,
+                badge: scimEnabled ? 'Active' : 'SCIM 2.0',
+                badgeTone: scimEnabled ? ('positive' as const) : ('neutral' as const),
+              },
+            ]
+          : []),
+      ],
     },
     {
-      id: 'sso',
-      label: 'SSO / Authentication',
-      icon: <Shield className="h-3.5 w-3.5" />,
-      badge: ssoEnabled ? (
-        <span
-          className={cn(
-            'rounded-full border px-1.5 py-0.5 text-2xs font-semibold',
-            toneClasses('ok').soft
-          )}
-        >
-          Enabled
-        </span>
-      ) : undefined,
-      content: ssoTab,
-    },
-    ...(scimTab
-      ? [
-          {
-            id: 'scim',
-            label: 'SCIM Provisioning',
-            icon: <UserCheck className="h-3.5 w-3.5" />,
-            badge: scimEnabled ? (
-              <span
-                className={cn(
-                  'rounded-full border px-1.5 py-0.5 text-2xs font-semibold',
-                  toneClasses('ok').soft
-                )}
-              >
-                Active
-              </span>
-            ) : (
-              <span
-                className={cn(
-                  'rounded-full border px-1.5 py-0.5 text-2xs font-semibold',
-                  toneClasses(null).soft
-                )}
-              >
-                SCIM 2.0
-              </span>
-            ),
-            content: scimTab,
-          },
-        ]
-      : []),
-    {
-      id: 'retention',
-      label: 'Data Retention',
-      icon: <Database className="h-3.5 w-3.5" />,
-      content: retentionTab,
-    },
-    {
-      id: 'environment',
-      label: 'Environment',
-      icon: <Key className="h-3.5 w-3.5" />,
-      badge: !allEnvOk ? (
-        <span
-          className={cn(
-            'rounded-full border px-1.5 py-0.5 text-2xs font-semibold',
-            toneClasses('critical').soft
-          )}
-        >
-          {missingCount} missing
-        </span>
-      ) : undefined,
-      content: envTab,
+      label: 'Operations & Data',
+      sections: [
+        ...(automationTab
+          ? [
+              {
+                id: 'automation',
+                label: 'Automation',
+                icon: 'zap' as const,
+              },
+            ]
+          : []),
+        {
+          id: 'retention',
+          label: 'Data Retention',
+          icon: 'database' as const,
+        },
+        {
+          id: 'environment',
+          label: 'Environment',
+          icon: 'key' as const,
+          badge: !allEnvOk ? `${missingCount} missing` : undefined,
+          badgeTone: !allEnvOk ? ('attention' as const) : undefined,
+        },
+      ],
     },
   ];
 
   return (
-    <DetailTabs
-      tabs={tabs}
-      defaultTab={overviewTab ? 'overview' : 'app-url'}
-      urlParamName="section"
-      layout="auto"
-      actions={
-        <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 text-xs">
-          <Link href="/settings/system/health">
-            <HeartPulse className="h-3.5 w-3.5" aria-hidden="true" />
-            Health Center
-            <ArrowRight className="h-3 w-3" aria-hidden="true" />
-          </Link>
-        </Button>
-      }
-    />
+    <SectionTabWorkspace
+      groups={groups}
+      navLabel="System sections"
+      defaultSectionId={overviewTab ? 'overview' : 'app-url'}
+      backHref="/settings"
+      backLabel="All settings"
+    >
+      {overviewTab && <SectionPane ids={['overview']}>{overviewTab}</SectionPane>}
+      <SectionPane ids={['app-url']}>{appUrlTab}</SectionPane>
+      <SectionPane ids={['sso']}>{ssoTab}</SectionPane>
+      {scimTab && <SectionPane ids={['scim']}>{scimTab}</SectionPane>}
+      {automationTab && <SectionPane ids={['automation']}>{automationTab}</SectionPane>}
+      <SectionPane ids={['retention']}>{retentionTab}</SectionPane>
+      <SectionPane ids={['environment']}>{envTab}</SectionPane>
+    </SectionTabWorkspace>
   );
 }

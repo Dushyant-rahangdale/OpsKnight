@@ -137,14 +137,14 @@ export function StatTile({
   return (
     <div
       className={cn(
-        'min-w-0 flex-[1_1_9rem] space-y-0.5 border-border bg-card px-3 py-2.5',
+        'min-w-0 flex-[1_1_9.25rem] space-y-0.5 border-border bg-card px-3 py-2.5 sm:flex-[1_1_11.25rem]',
         FLUSH_TILE
       )}
     >
-      <dt className="line-clamp-2 text-xs font-medium text-muted-foreground">{label}</dt>
+      <dt className="text-xs font-medium leading-snug text-muted-foreground">{label}</dt>
       <dd
         className={cn(
-          'wrap-break-word font-display text-xl font-semibold tabular-nums group-data-flush/stats:text-2xl',
+          'wrap-break-word font-display text-lg font-semibold leading-snug tabular-nums sm:text-xl group-data-flush/stats:text-2xl',
           value === NO_VALUE ? 'text-muted-foreground' : 'text-foreground'
         )}
       >
@@ -192,7 +192,7 @@ export function StatGrid({
   label,
   children,
   flush = false,
-  columns = 2,
+  columns,
 }: {
   label: string;
   children: ReactNode;
@@ -208,7 +208,7 @@ export function StatGrid({
           data-flush=""
           className={cn(
             'group/stats -mb-px -mr-px grid [&>*:last-child:nth-child(odd)]:col-span-2',
-            statColumns(columns)
+            statColumns(columns ?? 2)
           )}
         >
           {children}
@@ -218,7 +218,12 @@ export function StatGrid({
   return (
     <dl
       aria-label={label}
-      className="flex flex-wrap gap-px overflow-hidden rounded-lg border border-border bg-border"
+      className={cn(
+        'gap-px overflow-hidden rounded-lg border border-border bg-border',
+        columns
+          ? cn('grid [&>*:last-child:nth-child(odd)]:col-span-2', statColumns(columns))
+          : 'flex flex-wrap'
+      )}
     >
       {children}
     </dl>

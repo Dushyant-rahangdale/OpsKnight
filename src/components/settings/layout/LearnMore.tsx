@@ -24,7 +24,7 @@ export function LearnMore({
         />
         {label}
       </summary>
-      <div className="max-w-3xl space-y-2 pb-1 pl-5 pt-1 text-sm leading-relaxed text-muted-foreground">
+      <div className="mt-1.5 max-w-3xl space-y-2 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-sm leading-relaxed text-muted-foreground">
         {children}
       </div>
     </details>

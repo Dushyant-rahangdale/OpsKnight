@@ -1662,7 +1662,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
 
   const settingsContent =
     activeTab === 'settings' ? (
-      <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <div className="grid gap-5 lg:grid-cols-[212px_minmax(0,1fr)]">
         <aside>
           <ServiceSettingsNav
             serviceId={id}

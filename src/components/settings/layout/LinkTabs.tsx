@@ -1,14 +1,7 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ChevronsUpDown } from 'lucide-react';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/shadcn/dropdown-menu';
 import { cn } from '@/lib/utils';
 
 export type LinkTabItem = { href: string; label: string; icon?: ReactNode };
@@ -17,45 +10,66 @@ const iconSlot = 'flex shrink-0 items-center [&_svg]:h-4 [&_svg]:w-4';
 
 /**
  * Navigation that looks and behaves like `DetailTabs` but moves between URLs (pages or `#section`
- * anchors): one scrolling row from `md` up, a "Section" picker on phones. Links stay real links, so
- * they work without JavaScript and keep `aria-current`.
+ * anchors): single horizontal scrollable strip on small viewports, wraps cleanly from `md` up.
+ * Links stay real links, work without JavaScript, and keep `aria-current`.
  */
 export function LinkTabs({
   items,
   activeHref,
   label,
+  compact = false,
   className,
 }: {
   items: readonly LinkTabItem[];
   activeHref: string | null;
-  /** Names the landmark and the phone picker ("On this page: Policy"). */
+  /** Names the navigation landmark. */
   label: string;
+  compact?: boolean;
   className?: string;
 }) {
   const current = items.find(item => item.href === activeHref) ?? items[0];
+  const activeLinkRef = useRef<HTMLAnchorElement>(null);
+
+  useEffect(() => {
+    const el = activeLinkRef.current;
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
+    }
+  }, [activeHref]);
+
   if (!current) return null;
   const currentValue = (href: string) =>
     href !== activeHref ? undefined : href.startsWith('#') ? 'location' : 'page';
   return (
     <nav aria-label={label} className={cn('min-w-0', className)}>
-      <div className="hidden overflow-x-auto rounded-lg bg-muted p-1 scrollbar-none md:block [&::-webkit-scrollbar]:hidden">
-        <ul className="flex w-max min-w-full items-center gap-1">
+      <div className="overflow-x-auto scrollbar-none rounded-xl border border-border/80 bg-muted/60 p-1">
+        <ul className="flex flex-nowrap items-center gap-1 md:flex-wrap">
           {items.map(item => {
             const active = item.href === activeHref;
             return (
-              <li key={item.href}>
+              <li key={item.href} className="shrink-0">
                 <Link
+                  ref={active ? activeLinkRef : undefined}
                   href={item.href}
                   aria-current={currentValue(item.href)}
                   className={cn(
-                    'group inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:min-h-9',
+                    'group inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
+                    compact ? 'gap-1.5 px-2.5 text-xs md:min-h-8' : 'gap-2 px-3 text-sm md:min-h-9',
                     active
-                      ? 'bg-card text-foreground shadow-xs ring-1 ring-border'
-                      : 'text-muted-foreground hover:text-foreground'
+                      ? 'bg-card text-foreground ring-1 ring-border'
+                      : 'text-muted-foreground hover:bg-background/60 hover:text-foreground'
                   )}
                 >
                   {item.icon && (
-                    <span className={cn(iconSlot, active && 'text-primary')} aria-hidden="true">
+                    <span
+                      className={cn(
+                        iconSlot,
+                        active
+                          ? 'text-foreground'
+                          : 'text-muted-foreground group-hover:text-foreground'
+                      )}
+                      aria-hidden="true"
+                    >
                       {item.icon}
                     </span>
                   )}
@@ -65,45 +79,6 @@ export function LinkTabs({
             );
           })}
         </ul>
-      </div>
-      <div className="md:hidden">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label={`${label}: ${current.label}`}
-              className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-border bg-card px-3 text-left text-sm font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {current.icon && (
-                <span className={cn(iconSlot, 'text-muted-foreground')} aria-hidden="true">
-                  {current.icon}
-                </span>
-              )}
-              <span className="min-w-0 truncate">{current.label}</span>
-              <ChevronsUpDown
-                aria-hidden="true"
-                className="ml-auto h-4 w-4 shrink-0 text-muted-foreground"
-              />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="start"
-            className="w-(--radix-dropdown-menu-trigger-width) max-w-[calc(100vw-2rem)]"
-          >
-            {items.map(item => (
-              <DropdownMenuItem key={item.href} asChild className="min-h-11 gap-2">
-                <Link href={item.href} aria-current={currentValue(item.href)}>
-                  {item.icon && (
-                    <span className={cn(iconSlot, 'text-muted-foreground')} aria-hidden="true">
-                      {item.icon}
-                    </span>
-                  )}
-                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                </Link>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
       </div>
     </nav>
   );
@@ -141,8 +116,9 @@ export function SectionLinkTabs({
   }, [ids]);
 
   return (
-    <div className="sticky top-0 z-20 -mx-1 bg-background/95 px-1 py-2 backdrop-blur-sm supports-backdrop-filter:bg-background/80">
+    <div className="sticky top-0 z-20 -mx-1 border-b border-border/60 bg-background/95 px-1 py-1.5 backdrop-blur-sm supports-backdrop-filter:bg-background/85">
       <LinkTabs
+        compact
         label="On this page"
         items={sections.map(section => ({ href: `#${section.id}`, label: section.label }))}
         activeHref={`#${activeId ?? sections[0]?.id ?? ''}`}
