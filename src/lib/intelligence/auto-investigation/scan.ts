@@ -5,7 +5,11 @@ import { enqueueWorkItems, WORK_KINDS } from '../jobs/work-queue';
 import { getAiSettings } from '../ai/settings';
 import { findReassessCandidates } from '../memory/proactive-live';
 import { AUTO_INVESTIGATION_LIMITS } from './contract';
-import { DELIVERY_RETRY_MAX_ATTEMPTS } from './deliver';
+import {
+  LATEST_DELIVERY_DECISION_LATERAL_SQL,
+  outstandingDeliveryConditionSql,
+} from './deliver';
+import { ABANDONED_AFTER_MS, linkedRunRecoveryConditionSql } from './linked-recovery';
 import { autoInvestigationConfigured } from './policy';
 
 type Budget = { maxDbMs: number };
@@ -21,7 +25,6 @@ export function autoInvestigationPriority(urgency: string, priority: string | nu
 
 /** A new incident is evaluated only while it is fresh; older ones are never investigated after the fact. */
 export const FIRST_EVALUATION_WINDOW_MS = 30 * 60_000;
-const LINKED_WAIT_DEADLINE_MS = 2 * 180_000;
 
 /**
  * Whether a freshly indexed incident should be handed to the auto-investigation lane. Called from the
@@ -47,7 +50,7 @@ export async function scanAutoInvestigations(budget: Budget): Promise<number> {
     const now = await dbNow(tx);
     const fresh = new Date(now.getTime() - FIRST_EVALUATION_WINDOW_MS);
     const recent = new Date(now.getTime() - AUTO_INVESTIGATION_LIMITS.scanWindowMs);
-    const linkedDeadline = new Date(now.getTime() - LINKED_WAIT_DEADLINE_MS);
+    const linkedDeadline = new Date(now.getTime() - ABANDONED_AFTER_MS);
     const notQueued = Prisma.sql`NOT EXISTS (
       SELECT 1 FROM "IntelligenceWorkItem" w
       WHERE w."kind" = ${WORK_KINDS.AUTO_INVESTIGATION} AND w."subjectKey" = i."id")`;
@@ -88,62 +91,15 @@ export async function scanAutoInvestigations(budget: Budget): Promise<number> {
           WHERE p."incidentId" = last."linkedIncidentId" ORDER BY p."createdAt" DESC LIMIT 1
         ) peer ON true
         WHERE i."status"::text IN ('OPEN', 'ACKNOWLEDGED') AND i."createdAt" >= ${recent}
-          AND last."linkedIncidentId" IS NOT NULL
-          AND (
-            (
-              last."outcome" = 'WAITING_LINKED'
-              AND (
-                last."createdAt" <= ${linkedDeadline}
-                OR peer."outcome" IS NULL
-                OR peer."outcome" <> 'RUNNING'
-                OR peer."createdAt" <= ${linkedDeadline}
-              )
-            )
-            OR (
-              last."outcome" = 'DEDUPED'
-              AND NOT EXISTS (
-                SELECT 1 FROM "SquireProactiveNote" pn
-                WHERE pn."incidentId" = last."linkedIncidentId" AND pn."kind" = 'INVESTIGATION'
-              )
-              AND (
-                peer."outcome" IS NULL
-                OR peer."outcome" <> 'RUNNING'
-                OR peer."createdAt" <= ${linkedDeadline}
-              )
-            )
-          )
+          AND ${linkedRunRecoveryConditionSql(linkedDeadline)}
           AND ${notQueued}
         ORDER BY i."createdAt" ASC
         LIMIT ${AUTO_INVESTIGATION_LIMITS.scanBatch}`),
       tx.$queryRaw<Array<{ id: string; urgency: string; priority: string | null }>>(Prisma.sql`
         SELECT i."id", i."urgency"::text AS urgency, i."priority" FROM "Incident" i
-        CROSS JOIN LATERAL (
-          SELECT d."mode", d."outcome", d."facts" FROM "AutoInvestigationDecision" d
-          WHERE d."incidentId" = i."id"
-            AND (
-              d."outcome" LIKE 'DONE%'
-              OR d."outcome" LIKE 'REUSED%'
-              OR d."outcome" LIKE 'EVIDENCE_ONLY%'
-              OR d."outcome" IN ('INTELLIGENCE_OFF', 'POLICY_OFF')
-            )
-          ORDER BY d."createdAt" DESC LIMIT 1
-        ) last
+        ${LATEST_DELIVERY_DECISION_LATERAL_SQL}
         WHERE i."createdAt" >= ${recent}
-          AND last."mode" = 'ON'
-          AND (
-            last."outcome" LIKE 'DONE%'
-            OR last."outcome" LIKE 'REUSED%'
-            OR last."outcome" LIKE 'EVIDENCE_ONLY%'
-          )
-          AND (
-            (last."facts"->'delivery'->>'hasFailed') = 'true'
-            OR (last."facts"->'delivery'->>'pendingDispatch') = 'true'
-          )
-          AND COALESCE((last."facts"->'delivery'->>'attempts')::int, 0) < ${DELIVERY_RETRY_MAX_ATTEMPTS}
-          AND (
-            (last."facts"->'delivery'->>'nextRetryAt') IS NULL
-            OR (last."facts"->'delivery'->>'nextRetryAt')::timestamptz <= ${now}
-          )
+          AND ${outstandingDeliveryConditionSql(now)}
           AND ${notQueued}
         ORDER BY i."createdAt" ASC
         LIMIT ${AUTO_INVESTIGATION_LIMITS.scanBatch}`),

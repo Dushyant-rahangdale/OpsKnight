@@ -2960,4 +2960,302 @@ describe('squire auto-investigation', () => {
     expect(decryptedPayload).toContain('Original Error rate');
     expect(decryptedPayload).not.toContain('Newer CPU saturation');
   });
+
+  it('gives an evidence-only run and subsequent revision-1 conclusion distinct deliveries and supersedes older failed handoffs', async () => {
+    const { audit, service, low } = await setup({ ai: true });
+    scriptSummary();
+
+    await policy(audit, 'ON', [
+      rule(
+        'evid-then-concl',
+        { services: { in: [service.id] } },
+        {
+          depth: 'EVIDENCE',
+          startDelaySeconds: 0,
+          delivery: { targets: ['EMAIL'], emails: ['oncall@example.com'] },
+          reassess: { mode: 'OFF', debounceMinutes: 30, maxPerDay: 4 },
+        }
+      ),
+    ]);
+
+    expect(await run(low.id)).toBe('ran');
+    const firstDec = await db.autoInvestigationDecision.findFirstOrThrow({
+      where: { incidentId: low.id },
+      orderBy: { createdAt: 'desc' },
+    });
+    // Simulate a still-failed/pending delivery on the evidence-only run (revision 1) before escalation.
+    const failedEvidFacts = {
+      ...(firstDec.facts as Record<string, unknown>),
+      delivery: {
+        decisionId: firstDec.id,
+        outcome: 'failed',
+        hasFailed: true,
+        pendingDispatch: false,
+        attempts: 1,
+        nextRetryAt: new Date(Date.now() + 10 * MIN).toISOString(),
+        revision: 1,
+        destinations: [
+          {
+            target: 'EMAIL',
+            idempotencyKey: `squire-auto-investigation:${low.id}:${firstDec.id}:email:evid`,
+            status: 'failed',
+            error: 'TransientError',
+            attempts: 1,
+            updatedAt: new Date().toISOString(),
+          },
+        ],
+      },
+    };
+    await db.autoInvestigationDecision.update({
+      where: { id: firstDec.id },
+      data: { facts: failedEvidFacts as never },
+    });
+
+    const beforeCount = await db.notification.count({
+      where: { incidentId: low.id, channel: 'EMAIL' },
+    });
+    expect(beforeCount).toBe(1);
+
+    // Upgrade rule to SUMMARY and raise incident urgency -> first AI conclusion ALSO has revision 1!
+    await policy(
+      audit,
+      'ON',
+      [
+        rule(
+          'evid-then-concl',
+          { services: { in: [service.id] } },
+          {
+            depth: 'SUMMARY',
+            startDelaySeconds: 0,
+            delivery: { targets: ['EMAIL'], emails: ['oncall@example.com'] },
+            reassess: { mode: 'OFF', debounceMinutes: 30, maxPerDay: 4 },
+          }
+        ),
+      ],
+      1
+    );
+    await db.incident.update({ where: { id: low.id }, data: { urgency: 'HIGH' } });
+
+    expect(await run(low.id)).toBe('ran');
+    const decisions = await db.autoInvestigationDecision.findMany({
+      where: { incidentId: low.id },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(decisions).toHaveLength(2);
+    const conclusionDec = decisions[0]!;
+    const oldEvidenceDec = decisions[1]!;
+
+    // Both briefs created separate Notification rows despite sharing revision 1, and old pending delivery was superseded.
+    const afterCount = await db.notification.count({
+      where: { incidentId: low.id, channel: 'EMAIL' },
+    });
+    expect(afterCount).toBe(2);
+
+    const oldReceipt = (
+      oldEvidenceDec.facts as {
+        delivery?: {
+          hasFailed?: boolean;
+          pendingDispatch?: boolean;
+          destinations?: Array<{ status: string; reason?: string }>;
+        };
+      }
+    ).delivery;
+    expect(oldReceipt?.hasFailed).toBe(false);
+    expect(oldReceipt?.pendingDispatch).toBe(false);
+    expect(oldReceipt?.destinations?.[0]).toEqual(
+      expect.objectContaining({ status: 'suppressed', reason: 'superseded' })
+    );
+    expect(conclusionDec.outcome).toBe('DONE');
+  });
+
+  it('recovers receipt writes after enqueue without creating duplicate notifications', async () => {
+    const { audit, service, high } = await setup({ ai: true });
+    scriptSummary();
+
+    await policy(audit, 'ON', [
+      rule(
+        'receipt-write-fail-recovery',
+        { services: { in: [service.id] } },
+        {
+          depth: 'SUMMARY',
+          startDelaySeconds: 0,
+          delivery: { targets: ['EMAIL'], emails: ['oncall@example.com'] },
+          reassess: { mode: 'OFF', debounceMinutes: 30, maxPerDay: 4 },
+        }
+      ),
+    ]);
+
+    // Let completion atomic write persist initialDelivery (pendingDispatch: true), then fail the post-delivery receipt write once.
+    const { default: appPrisma } = await import('@/lib/prisma');
+    const originalUpdate = appPrisma.autoInvestigationDecision.update.bind(
+      appPrisma.autoInvestigationDecision
+    );
+    let failedOnce = false;
+    const spy = vi.spyOn(appPrisma.autoInvestigationDecision, 'update').mockImplementation(((args: {
+      data?: { facts?: { delivery?: { pendingDispatch?: boolean } } };
+    }) => {
+      if (!failedOnce && args?.data?.facts?.delivery?.pendingDispatch === false) {
+        failedOnce = true;
+        return Promise.reject(new Error('SimulatedReceiptWriteTimeout')) as never;
+      }
+      return originalUpdate(args as never) as never;
+    }) as never);
+
+    try {
+      expect(await run(high.id)).toBe('ran');
+    } finally {
+      spy.mockRestore();
+    }
+    expect(failedOnce).toBe(true);
+
+    // Downstream Notification was ALREADY persisted before receipt update failed.
+    expect(await db.notification.count({ where: { incidentId: high.id, channel: 'EMAIL' } })).toBe(
+      1
+    );
+    const stranded = await db.autoInvestigationDecision.findFirstOrThrow({
+      where: { incidentId: high.id },
+      orderBy: { createdAt: 'desc' },
+    });
+    const strandedReceipt = (
+      stranded.facts as { delivery?: { pendingDispatch?: boolean; nextRetryAt?: string } }
+    ).delivery;
+    expect(strandedReceipt?.pendingDispatch).toBe(true);
+
+    // Backdate retry time so scanAutoInvestigations picks up the stranded receipt.
+    await db.autoInvestigationDecision.update({
+      where: { id: stranded.id },
+      data: {
+        facts: {
+          ...(stranded.facts as Record<string, unknown>),
+          delivery: { ...strandedReceipt, nextRetryAt: past(60_000).toISOString() },
+        } as never,
+      },
+    });
+
+    await scanAutoInvestigations(budget);
+    const queued = await db.intelligenceWorkItem.findUnique({
+      where: { kind_subjectKey: { kind: WORK_KINDS.AUTO_INVESTIGATION, subjectKey: high.id } },
+    });
+    expect(queued).not.toBeNull();
+
+    expect(await run(high.id)).toBe('skipped');
+    // Still ONLY ONE notification created across crash recovery!
+    expect(await db.notification.count({ where: { incidentId: high.id, channel: 'EMAIL' } })).toBe(
+      1
+    );
+    const healed = await db.autoInvestigationDecision.findUniqueOrThrow({
+      where: { id: stranded.id },
+    });
+    const healedReceipt = (
+      healed.facts as {
+        delivery?: {
+          pendingDispatch?: boolean;
+          hasFailed?: boolean;
+          destinations?: Array<{ status: string; attempts: number }>;
+        };
+      }
+    ).delivery;
+    expect(healedReceipt?.pendingDispatch).toBe(false);
+    expect(healedReceipt?.hasFailed).toBe(false);
+    expect(healedReceipt?.destinations?.[0]?.attempts).toBe(1);
+    expect(['queued', 'delivered']).toContain(healedReceipt?.destinations?.[0]?.status);
+  });
+
+  it('suppresses retry instead of sending an old brief when the configured destination changes to a new recipient', async () => {
+    const { audit, service, high } = await setup({ ai: true });
+    await policy(audit, 'ON', [
+      rule(
+        'edited-email-rule',
+        { services: { in: [service.id] } },
+        {
+          depth: 'SUMMARY',
+          startDelaySeconds: 0,
+          delivery: { targets: ['EMAIL'], emails: ['new-team@example.com'] },
+          reassess: { mode: 'OFF', debounceMinutes: 30, maxPerDay: 4 },
+        }
+      ),
+    ]);
+
+    const { destinationEndpointDigest, destinationEmailHashes, destinationKey } = await import(
+      '@/lib/intelligence/auto-investigation/deliver'
+    );
+    const originalPlan = {
+      targets: ['EMAIL'] as const,
+      content: 'VERDICT' as const,
+      updates: 'EDIT_IN_PLACE' as const,
+      minConfidence: 0,
+      suppressInconclusive: false,
+      suppressIfResolved: true,
+      maxPostsPerHour: 6,
+      emails: ['orig-team@example.com'],
+    };
+    const dec = await db.autoInvestigationDecision.create({
+      data: {
+        incidentId: high.id,
+        scopeKey: 'WORKSPACE',
+        ruleId: 'edited-email-rule',
+        mode: 'ON',
+        trigger: 'CREATED',
+        depth: 'SUMMARY',
+        ranDepth: 'SUMMARY',
+        urgency: 'HIGH',
+        serviceId: service.id,
+        teamId: high.teamId,
+        outcome: 'DONE',
+        createdAt: past(5 * MIN),
+        completedAt: past(5 * MIN),
+        facts: {},
+      },
+    });
+    const digest = destinationEndpointDigest('EMAIL', originalPlan as never);
+    await db.autoInvestigationDecision.update({
+      where: { id: dec.id },
+      data: {
+        facts: {
+          deliverySnapshot: { answer: '1. **Bad deploy** — confidence 90%', pack: null },
+          delivery: {
+            decisionId: dec.id,
+            outcome: 'failed',
+            hasFailed: true,
+            pendingDispatch: false,
+            attempts: 1,
+            nextRetryAt: past(60_000).toISOString(),
+            revision: 1,
+            destinations: [
+              {
+                target: 'EMAIL',
+                idempotencyKey: destinationKey(high.id, dec.id, 'EMAIL', digest),
+                endpointDigest: digest,
+                emailHashes: destinationEmailHashes(originalPlan as never),
+                status: 'failed',
+                error: 'TransientError',
+                attempts: 1,
+                updatedAt: past(5 * MIN).toISOString(),
+              },
+            ],
+          },
+        } as never,
+      },
+    });
+
+    await scanAutoInvestigations(budget);
+    expect(await run(high.id)).toBe('skipped');
+
+    expect(await db.notification.count({ where: { incidentId: high.id, channel: 'EMAIL' } })).toBe(
+      0
+    );
+    const updated = await db.autoInvestigationDecision.findUniqueOrThrow({ where: { id: dec.id } });
+    const receipt = (
+      updated.facts as {
+        delivery?: {
+          hasFailed?: boolean;
+          destinations?: Array<{ status: string; reason?: string }>;
+        };
+      }
+    ).delivery;
+    expect(receipt?.hasFailed).toBe(false);
+    expect(receipt?.destinations?.[0]).toEqual(
+      expect.objectContaining({ status: 'suppressed', reason: 'destination_changed' })
+    );
+  });
 });

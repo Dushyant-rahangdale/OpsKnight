@@ -30,6 +30,15 @@ const DELIVERY_STATUS_TONES: Readonly<
   suppressed: 'bg-muted text-muted-foreground',
   failed: 'bg-status-critical/15 text-status-critical',
 };
+const DELIVERY_REASON_LABELS: Readonly<Record<string, string>> = {
+  rate_limited: 'rate limited',
+  destination_changed: 'destination changed',
+  superseded: 'superseded',
+  policy_disabled: 'policy disabled',
+  intelligence_off: 'turned off',
+  quiet_hours: 'quiet hours',
+  pending_handoff: 'pending',
+};
 
 /** "12m before onset", "18h before onset", "3d before onset". */
 function beforeOnset(minutes: number): string {
@@ -128,6 +137,10 @@ export function ProactiveNotes({
   const { briefing, nudge, postmortemDraft, investigation, verification, autoInvestigation } =
     notes;
   const decision = autoInvestigation?.decisions[0];
+  const briefDelivery =
+    decision?.delivery.length
+      ? decision.delivery
+      : (autoInvestigation?.decisions.find(item => item.delivery.length > 0)?.delivery ?? []);
   // Unique per instance: the desktop inspector and the mobile sheet can both render the notes.
   const headingId = useId();
   return (
@@ -267,16 +280,25 @@ export function ProactiveNotes({
                   </>
                 )}
               </p>
-              {decision.delivery.length > 0 && (
+              {briefDelivery.length > 0 && (
                 <ul className="flex flex-wrap gap-1.5 text-2xs" aria-label="Brief delivery status">
-                  {decision.delivery.map(item => (
-                    <li
-                      key={item.target}
-                      className={`rounded-full px-2 py-0.5 font-medium ${DELIVERY_STATUS_TONES[item.status]}`}
-                    >
-                      {DELIVERY_TARGET_LABELS[item.target] ?? item.target} · {item.status}
-                    </li>
-                  ))}
+                  {briefDelivery.map(item => {
+                    const detail =
+                      item.reason && DELIVERY_REASON_LABELS[item.reason]
+                        ? ` (${DELIVERY_REASON_LABELS[item.reason]})`
+                        : item.status === 'failed'
+                          ? ' (retry scheduled)'
+                          : '';
+                    return (
+                      <li
+                        key={item.target}
+                        className={`rounded-full px-2 py-0.5 font-medium ${DELIVERY_STATUS_TONES[item.status]}`}
+                      >
+                        {DELIVERY_TARGET_LABELS[item.target] ?? item.target} · {item.status}
+                        {detail}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
