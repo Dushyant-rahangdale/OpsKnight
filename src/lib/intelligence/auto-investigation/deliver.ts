@@ -113,6 +113,49 @@ export function initialDeliveryReceipt(
   };
 }
 
+/**
+ * Marks pending or failed destinations outside `allowedTargets` as suppressed so a disabled, deleted,
+ * or edited rule never leaves unresolved retry receipts spinning in `scanAutoInvestigations`.
+ */
+export function suppressDisallowedDeliveryTargets(
+  receipt: DeliveryReceipt,
+  allowedTargets: ReadonlySet<DeliveryTarget>,
+  reason: string,
+  now: Date
+): DeliveryReceipt {
+  const iso = now.toISOString();
+  const destinations = receipt.destinations.map((dest): DestinationDeliveryState => {
+    if (
+      allowedTargets.has(dest.target) ||
+      (dest.status !== 'failed' && dest.status !== 'queued')
+    ) {
+      return dest;
+    }
+    return {
+      target: dest.target,
+      idempotencyKey: dest.idempotencyKey,
+      status: 'suppressed',
+      reason,
+      attempts: dest.attempts,
+      updatedAt: iso,
+    };
+  });
+  const hasFailed = destinations.some(d => d.status === 'failed');
+  const pendingDispatch = destinations.some(d => d.status === 'queued');
+  const anySucceeded = destinations.some(d => d.status === 'delivered' || d.status === 'queued');
+  return {
+    ...receipt,
+    destinations,
+    hasFailed,
+    pendingDispatch,
+    nextRetryAt:
+      (hasFailed || pendingDispatch) && receipt.attempts < DELIVERY_RETRY_MAX_ATTEMPTS
+        ? receipt.nextRetryAt
+        : null,
+    outcome: hasFailed ? (anySucceeded ? 'partial' : 'failed') : anySucceeded ? 'delivered' : 'nothing',
+  };
+}
+
 // shortcut: the signing secret is derived from the active encryption key, so rotating that key changes it;
 // store a dedicated secret if receivers need it to survive key rotation.
 export function autoInvestigationWebhookSecret(): string | null {

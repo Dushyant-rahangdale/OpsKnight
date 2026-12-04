@@ -2069,4 +2069,259 @@ describe('squire auto-investigation', () => {
     expect(receipt?.destinations?.[0]?.status).toBe('queued');
     expect(receipt?.destinations?.[0]?.attempts).toBe(2);
   });
+
+  it('preserves team-less incidents and honors service-inherited team OFF policies during reassessment scans', async () => {
+    const { audit } = await setup({ ai: true });
+    const teamOff = await createTestTeam('Team Off Reassess');
+    const teamlessSvc = await createTestService('Teamless Reassess Svc');
+    const inheritedOffSvc = await db.service.create({
+      data: { name: 'Inherited Team Off Svc', teamId: teamOff.id },
+    });
+
+    await savePolicy(
+      {
+        scopeKey: 'WORKSPACE',
+        mode: 'ON',
+        inheritParent: true,
+        definition: {
+          rules: [
+            rule(
+              'ws-reassess',
+              {},
+              {
+                depth: 'SUMMARY',
+                reassess: { mode: 'ON_SIGNAL', debounceMinutes: 5, maxPerDay: 4 },
+              }
+            ),
+          ],
+        },
+        expectedRevision: 0,
+        skipShadowCheck: true,
+      },
+      audit
+    );
+    await savePolicy(
+      {
+        scopeKey: `TEAM:${teamOff.id}`,
+        mode: 'OFF',
+        inheritParent: false,
+        definition: { rules: [] },
+        expectedRevision: 0,
+      },
+      audit
+    );
+
+    const past20m = past(20 * MIN);
+    const teamlessInc = await createTestIncident('Teamless open', teamlessSvc.id, {
+      urgency: 'HIGH',
+      createdAt: past(30 * MIN),
+    });
+    const inheritedOffInc = await createTestIncident('Inherited team off', inheritedOffSvc.id, {
+      urgency: 'HIGH',
+      createdAt: past(30 * MIN),
+    });
+
+    for (const [inc, svcId, svcTeamId] of [
+      [teamlessInc, teamlessSvc.id, null],
+      [inheritedOffInc, inheritedOffSvc.id, teamOff.id],
+    ] as const) {
+      await db.autoInvestigationDecision.create({
+        data: {
+          incidentId: inc.id,
+          scopeKey: 'WORKSPACE',
+          ruleId: 'ws-reassess',
+          mode: 'ON',
+          trigger: 'CREATED',
+          depth: 'SUMMARY',
+          ranDepth: 'SUMMARY',
+          urgency: 'HIGH',
+          facts: {},
+          serviceId: svcId,
+          teamId: svcTeamId,
+          outcome: 'DONE',
+          completedAt: past20m,
+        },
+      });
+      await db.squireProactiveNote.create({
+        data: {
+          incidentId: inc.id,
+          kind: 'INVESTIGATION',
+          generation: 1,
+          mode: 'AI',
+          createdAt: past20m,
+          content: {
+            v: 1,
+            answer: 'Initial',
+            partial: false,
+            sources: [{ kind: 'incident', id: inc.id }],
+            citations: [],
+            assessedAt: past20m.toISOString(),
+            revision: 1,
+            auto: {
+              decisionId: `dec-${inc.id}`,
+              ruleId: 'ws-reassess',
+              scopeKey: 'WORKSPACE',
+              depth: 'SUMMARY',
+              action: {
+                depth: 'SUMMARY',
+                startDelaySeconds: 0,
+                onlyIfStillOpen: true,
+                dedupWindowMinutes: 0,
+                reassess: { mode: 'ON_SIGNAL', debounceMinutes: 5, maxPerDay: 4 },
+              },
+            },
+          },
+        },
+      });
+      await db.$executeRaw`
+        UPDATE "SquireProactiveNote" SET "updatedAt" = ${past20m} WHERE "incidentId" = ${inc.id}
+      `;
+      await db.alert.create({
+        data: {
+          serviceId: svcId,
+          incidentId: inc.id,
+          severity: 'error',
+          createdAt: past(5 * MIN),
+          payload: { summary: 'new alert' },
+        },
+      });
+    }
+
+    await scanAutoInvestigations(budget);
+
+    const teamlessWork = await db.intelligenceWorkItem.findUnique({
+      where: {
+        kind_subjectKey: { kind: WORK_KINDS.AUTO_INVESTIGATION, subjectKey: teamlessInc.id },
+      },
+    });
+    const inheritedOffWork = await db.intelligenceWorkItem.findUnique({
+      where: {
+        kind_subjectKey: {
+          kind: WORK_KINDS.AUTO_INVESTIGATION,
+          subjectKey: inheritedOffInc.id,
+        },
+      },
+    });
+    expect(teamlessWork).not.toBeNull();
+    expect(inheritedOffWork).toBeNull();
+  });
+
+  it('does not retry failed delivery when the governing rule is disabled, deleted, or its policy is turned OFF', async () => {
+    const { audit, service, team, high } = await setup({ ai: true });
+    await policy(audit, 'ON', [
+      {
+        ...rule(
+          'disabled-retry-rule',
+          { services: { in: [service.id] } },
+          {
+            depth: 'SUMMARY',
+            delivery: {
+              targets: ['EMAIL'],
+              emails: ['oncall@example.com'],
+            },
+          }
+        ),
+        enabled: false,
+      },
+    ]);
+
+    await db.squireProactiveNote.create({
+      data: {
+        incidentId: high.id,
+        kind: 'INVESTIGATION',
+        generation: 1,
+        mode: 'AI',
+        content: {
+          v: 1,
+          answer: '1. **Database lock** — confidence 80%',
+          partial: false,
+          teamId: team.id,
+          sources: [{ kind: 'incident', id: high.id }],
+          citations: [],
+          revision: 1,
+          auto: {
+            decisionId: 'dec-frozen',
+            ruleId: 'disabled-retry-rule',
+            scopeKey: 'WORKSPACE',
+            depth: 'SUMMARY',
+            action: {
+              depth: 'SUMMARY',
+              startDelaySeconds: 0,
+              onlyIfStillOpen: true,
+              dedupWindowMinutes: 0,
+              delivery: {
+                targets: ['EMAIL'],
+                emails: ['frozen@example.com'],
+              },
+              reassess: { mode: 'OFF', debounceMinutes: 30, maxPerDay: 4 },
+            },
+          },
+        },
+      },
+    });
+
+    const dec = await db.autoInvestigationDecision.create({
+      data: {
+        incidentId: high.id,
+        scopeKey: 'WORKSPACE',
+        ruleId: 'disabled-retry-rule',
+        mode: 'ON',
+        trigger: 'CREATED',
+        depth: 'SUMMARY',
+        ranDepth: 'SUMMARY',
+        urgency: 'HIGH',
+        serviceId: service.id,
+        teamId: team.id,
+        outcome: 'DONE',
+        completedAt: past(2 * MIN),
+        facts: {
+          delivery: {
+            outcome: 'failed',
+            hasFailed: true,
+            pendingDispatch: false,
+            attempts: 1,
+            nextRetryAt: past(60_000).toISOString(),
+            revision: 1,
+            destinations: [
+              {
+                target: 'EMAIL',
+                idempotencyKey: `squire-auto-investigation:${high.id}:1:email`,
+                status: 'failed',
+                error: 'TransientError',
+                attempts: 1,
+                updatedAt: past(2 * MIN).toISOString(),
+              },
+            ],
+          },
+        },
+      },
+    });
+
+    const beforeNotifs = await db.notification.count({ where: { incidentId: high.id } });
+    expect(await run(high.id)).toBe('skipped');
+    const afterNotifs = await db.notification.count({ where: { incidentId: high.id } });
+    expect(afterNotifs).toBe(beforeNotifs);
+
+    const updated = await db.autoInvestigationDecision.findUniqueOrThrow({ where: { id: dec.id } });
+    const receipt = (
+      updated.facts as {
+        delivery?: {
+          hasFailed?: boolean;
+          pendingDispatch?: boolean;
+          destinations?: Array<{ status: string; reason?: string; attempts: number }>;
+        };
+      }
+    ).delivery;
+    expect(receipt?.hasFailed).toBe(false);
+    expect(receipt?.pendingDispatch).toBe(false);
+    expect(receipt?.destinations?.[0]?.status).toBe('suppressed');
+    expect(receipt?.destinations?.[0]?.reason).toBe('policy_disabled');
+    expect(receipt?.destinations?.[0]?.attempts).toBe(1);
+
+    await scanAutoInvestigations(budget);
+    const reQueued = await db.intelligenceWorkItem.findUnique({
+      where: { kind_subjectKey: { kind: WORK_KINDS.AUTO_INVESTIGATION, subjectKey: high.id } },
+    });
+    expect(reQueued).toBeNull();
+  });
 });

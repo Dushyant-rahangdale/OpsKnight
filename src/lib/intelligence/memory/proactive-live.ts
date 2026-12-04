@@ -155,9 +155,14 @@ export async function findReassessCandidates(
     const offServicesList = [...offServiceIds];
     const offTeamsList = [...offTeamIds];
     const onIntelList = [...onIntelServices];
+    const teamSql = Prisma.sql`COALESCE(i."teamId", svc."teamId")`;
     offFilter = Prisma.sql`
       ${offServicesList.length ? Prisma.sql`AND NOT (i."serviceId" = ANY(${offServicesList}::text[]))` : Prisma.empty}
-      ${offTeamsList.length ? Prisma.sql`AND NOT (cfg."scopeKey" = 'WORKSPACE' AND i."teamId" = ANY(${offTeamsList}::text[]))` : Prisma.empty}
+      ${
+        offTeamsList.length
+          ? Prisma.sql`AND NOT (cfg."scopeKey" = 'WORKSPACE' AND COALESCE(${teamSql} = ANY(${offTeamsList}::text[]), false))`
+          : Prisma.empty
+      }
       ${!globalIntelOn ? Prisma.sql`AND i."serviceId" = ANY(${onIntelList}::text[])` : Prisma.empty}
     `;
   }
@@ -175,6 +180,7 @@ export async function findReassessCandidates(
     SELECT n."incidentId" AS id
     FROM "SquireProactiveNote" n
     JOIN "Incident" i ON i."id" = n."incidentId"
+    JOIN "Service" svc ON svc."id" = i."serviceId"
     ${autoRulesSql}
     CROSS JOIN LATERAL (
       SELECT COALESCE(${utcFromJson(Prisma.sql`n."content"->>'assessedAt'`)}, n."createdAt") AS since
