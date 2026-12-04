@@ -253,6 +253,9 @@ export interface TracesSummary {
     services: string[];
     /** The span tree, depth-first, failing children before the slowest healthy children, capped. */
     spans: Array<{
+      environment?: string;
+      revision?: string;
+      workload?: string;
       depth: number;
       service: string;
       name: string;
@@ -286,6 +289,9 @@ export function summarizeTraces(window: TimeWindow, raw: readonly RawSpan[]): Tr
     const visit = (span: RawSpan, depth: number) => {
       if (ordered.length >= LIMITS.spansPerTrace || depth > 20) return;
       ordered.push({
+        ...(span.environment ? { environment: clip(span.environment, 128) } : {}),
+        ...(span.revision ? { revision: clip(span.revision, 128) } : {}),
+        ...(span.workload ? { workload: clip(span.workload, 128) } : {}),
         depth,
         service: clip(span.service, 80),
         name: clip(span.name, 120),

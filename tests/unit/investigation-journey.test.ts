@@ -40,7 +40,7 @@ import {
   resetEvidenceCache,
   type EvidenceRequest,
 } from '@/lib/intelligence/auto-investigation/evidence';
-import { summarizeSeries } from '@/lib/intelligence/connectors/normalize';
+import { summarizeSeries, summarizeTraces } from '@/lib/intelligence/connectors/normalize';
 import { ConnectorError } from '@/lib/intelligence/connectors/http';
 import { renderSummary } from '@/lib/intelligence/auto-investigation/synthesize';
 const request: EvidenceRequest = {
@@ -101,6 +101,84 @@ beforeEach(async () => {
   await resetEvidenceCache();
 });
 describe('incident journey fixtures through the worker collector', () => {
+  it('keeps APM cache entries separate across environments on the same connection', async () => {
+    bind('apm', 'DATADOG', [
+      {
+        id: 'kpis',
+        label: 'KPIs',
+        capability: 'apm',
+        signal: 'golden',
+        view: 'kpis',
+        baseline: false,
+      },
+    ]);
+    (state.bindings[0] as { environment: string }).environment = '';
+    const apm = vi.fn<NonNullable<ConnectorAdapter['apm']>>(async (_context, query) => ({
+      summary: { spans: 100, error_pct: query.environment === 'prod' ? 10 : 1 },
+    }));
+    for (const env of ['prod', 'staging', 'prod']) {
+      await collectEvidence(
+        { ...request, resolution: { ...request.resolution, env } },
+        {
+          admit: async () => true,
+          adapters: { DATADOG: { test: async () => {}, apm } },
+        }
+      );
+    }
+    expect(apm.mock.calls.map(call => call[1].environment)).toEqual(['prod', 'staging']);
+  });
+  it.each([false, true])(
+    'attributes distributed trace identity only to the mapped service (checkout failure: %s)',
+    async checkoutFails => {
+      bind('trace', 'TEMPO');
+      const traceId = 'b'.repeat(32);
+      const pack = await collectEvidence(
+        { ...request, referenceTraceId: traceId },
+        {
+          admit: async () => true,
+          adapters: {
+            TEMPO: {
+              test: async () => {},
+              traces: async () =>
+                summarizeTraces({ start: request.openedAt, end: request.now }, [
+                  {
+                    traceId,
+                    spanId: 'root',
+                    service: 'gateway',
+                    name: 'proxy',
+                    startMs: request.openedAt.getTime(),
+                    durationMs: 10,
+                    error: true,
+                    environment: 'prod',
+                    revision: 'gateway-sha',
+                    workload: 'gateway-pod',
+                  },
+                  {
+                    traceId,
+                    spanId: 'child',
+                    parentId: 'root',
+                    service: 'checkout',
+                    name: 'pay',
+                    startMs: request.openedAt.getTime(),
+                    durationMs: 5,
+                    error: checkoutFails,
+                    environment: 'prod',
+                    revision: 'checkout-sha',
+                    workload: 'checkout-pod',
+                  },
+                ]),
+            },
+          },
+        }
+      );
+      expect(pack.sections.find(section => section.signal === 'traces')?.identity).toMatchObject({
+        service: 'checkout',
+        revision: 'checkout-sha',
+        workload: 'checkout-pod',
+        failedOperation: checkoutFails,
+      });
+    }
+  );
   it('reports every failed repository read as an error and retains mixed coverage', async () => {
     bind('ci', 'GITHUB_ACTIONS');
     state.changes = ['api', 'web'].map(repo => ({

@@ -87,6 +87,18 @@ describe('recorded vendor fixtures', () => {
     expect(ctx.urls[0].pathname).toBe('/traces-apm*,apm-*/_search');
     expect(traces.traces[0]).toMatchObject({ rootService: 'checkout', errorCount: 2 });
   });
+  it('requests Elastic trace identity fields in the source projection', async () => {
+    const ctx = context('ELASTIC', () => ({}));
+    let body: Record<string, unknown> = {};
+    ctx.fetch = async (_url, init) => {
+      body = JSON.parse(String(init?.body));
+      return Response.json({ hits: { hits: [] } });
+    };
+    await CONNECTOR_ADAPTERS.ELASTIC.traces!(ctx, { traceId: 'a'.repeat(32), window: WINDOW });
+    expect(body._source).toEqual(
+      expect.arrayContaining(['service.environment', 'service.version', 'kubernetes.pod.name'])
+    );
+  });
 
   it('X-Ray trace summaries are read with a signed request in the connection region', async () => {
     const ctx = context('CLOUDWATCH', () => fixtures.xrayTraceSummaries, {

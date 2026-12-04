@@ -870,6 +870,7 @@ async function runRecipe(
       request.referenceTraceId ?? alertContext(request.leadAlert ?? null).traceId ?? '',
       query,
       vars.service ?? '',
+      vars.env ?? '',
       bucket(window.start),
       bucket(window.end),
     ].join('|');
@@ -1101,23 +1102,32 @@ async function runRecipe(
             'Connector did not return the requested exact trace'
           );
         const representative = traces.traces[0];
-        if (representative.environment && vars.env && representative.environment !== vars.env)
+        const serviceSpans = representative.spans.filter(span => span.service === vars.service);
+        const identitySpan = serviceSpans.find(span => span.error) ?? serviceSpans[0];
+        const rootIdentity =
+          representative.rootService === vars.service && identitySpan?.depth === 0
+            ? representative
+            : undefined;
+        const environment = identitySpan?.environment ?? rootIdentity?.environment;
+        const revision = identitySpan?.revision ?? rootIdentity?.revision;
+        const workload = identitySpan?.workload ?? rootIdentity?.workload;
+        if (environment && vars.env && environment !== vars.env)
           return skipped(
             'ENVIRONMENT_MISMATCH',
             'NOT_ALLOWED',
             'Returned trace is in a different environment'
           );
-        if (representative.environment) {
+        if (environment) {
           base.scopeVerified = true;
           base.identity = {
             ...base.identity!,
-            environment: request.resolution.env ?? representative.environment,
+            environment: request.resolution.env ?? environment,
           };
         }
         base.identity = {
           ...base.identity!,
-          ...(representative.revision ? { revision: representative.revision } : {}),
-          ...(representative.workload ? { workload: representative.workload } : {}),
+          ...(revision ? { revision } : {}),
+          ...(workload ? { workload } : {}),
           ...(representative.operationId ? { operationId: representative.operationId } : {}),
           ...(representative.startedAt ? { at: representative.startedAt } : {}),
         };
@@ -1126,9 +1136,7 @@ async function runRecipe(
           .slice(0, 3);
         base.identity = {
           ...base.identity!,
-          failedOperation: failingSpans.some(
-            span => span.service === vars.service || span.service === representative.rootService
-          ),
+          failedOperation: Boolean(identitySpan?.error) && !traces.searchOnly,
         };
         const errors = traces.traces.reduce((sum, trace) => sum + trace.errorCount, 0);
         const slowest = [...traces.traces].sort(
