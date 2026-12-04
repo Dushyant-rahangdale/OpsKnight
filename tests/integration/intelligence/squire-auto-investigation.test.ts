@@ -2765,7 +2765,7 @@ describe('squire auto-investigation', () => {
         { services: { in: [service.id] } },
         {
           depth: 'SUMMARY',
-          delivery: { targets: ['EMAIL'], emails: ['oncall@example.com'] },
+          delivery: { targets: ['EMAIL'], content: 'SUMMARY', emails: ['oncall@example.com'] },
           reassess: { mode: 'OFF', debounceMinutes: 30, maxPerDay: 4 },
         }
       ),
@@ -2787,6 +2787,30 @@ describe('squire auto-investigation', () => {
         createdAt: past(10 * MIN),
         completedAt: past(10 * MIN),
         facts: {
+          deliverySnapshot: {
+            answer: '1. **Database lock** — confidence 80%',
+            pack: {
+              v: 1,
+              generatedAt: past(10 * MIN).toISOString(),
+              window: { start: past(25 * MIN).toISOString(), end: past(10 * MIN).toISOString() },
+              baselineWindow: null,
+              resolution: { service: service.name, env: null, entity: null, source: null },
+              sections: [
+                {
+                  recipeId: 'errors',
+                  signal: 'errors',
+                  label: 'Original Error rate',
+                  connection: { id: 'conn-1', name: 'Prometheus', kind: 'PROMETHEUS' },
+                  binding: 'MANUAL',
+                  status: 'ok',
+                  metric: { mean: 0.42, last: 0.55, max: 0.9, deltaPct: 120 },
+                  summary: 'Original spike',
+                },
+              ],
+              missing: [],
+              digest: 'digest-orig-pack',
+            },
+          },
           delivery: {
             outcome: 'rate_limited',
             hasFailed: true,
@@ -2805,6 +2829,36 @@ describe('squire auto-investigation', () => {
               },
             ],
           },
+        },
+      },
+    });
+    // Intervening reassessment overwrites the EVIDENCE note before failing/no-op.
+    await db.squireProactiveNote.create({
+      data: {
+        incidentId: high.id,
+        kind: 'EVIDENCE',
+        generation: 2,
+        mode: 'BASIC',
+        content: {
+          v: 1,
+          generatedAt: past(2 * MIN).toISOString(),
+          window: { start: past(20 * MIN).toISOString(), end: past(2 * MIN).toISOString() },
+          baselineWindow: null,
+          resolution: { service: service.name, env: null, entity: null, source: null },
+          sections: [
+            {
+              recipeId: 'golden',
+              signal: 'golden',
+              label: 'Newer CPU saturation',
+              connection: { id: 'conn-1', name: 'Prometheus', kind: 'PROMETHEUS' },
+              binding: 'MANUAL',
+              status: 'ok',
+              metric: { mean: 0.99, last: 0.99, max: 1.0, deltaPct: 990 },
+              summary: 'Newer spike from overwritten reassessment note',
+            },
+          ],
+          missing: [],
+          digest: 'digest-overwritten-pack',
         },
       },
     });
@@ -2885,16 +2939,25 @@ describe('squire auto-investigation', () => {
     const retried = await db.autoInvestigationDecision.findUniqueOrThrow({
       where: { id: decDeliver.id },
     });
-    const receipt = (
-      retried.facts as {
-        delivery?: {
-          hasFailed?: boolean;
-          destinations?: Array<{ status: string; attempts: number }>;
-        };
-      }
-    ).delivery;
+    const retriedFacts = retried.facts as {
+      deliverySnapshot?: unknown;
+      delivery?: {
+        hasFailed?: boolean;
+        destinations?: Array<{ status: string; attempts: number }>;
+      };
+    };
+    const receipt = retriedFacts.delivery;
     expect(receipt?.hasFailed).toBe(false);
     expect(receipt?.destinations?.[0]?.status).toBe('queued');
     expect(receipt?.destinations?.[0]?.attempts).toBe(2);
+    expect(retriedFacts.deliverySnapshot).toBeUndefined();
+
+    const sentNotif = await db.notification.findFirstOrThrow({
+      where: { incidentId: high.id, channel: 'EMAIL' },
+      orderBy: { createdAt: 'desc' },
+    });
+    const decryptedPayload = await decrypt(sentNotif.payloadEncrypted!);
+    expect(decryptedPayload).toContain('Original Error rate');
+    expect(decryptedPayload).not.toContain('Newer CPU saturation');
   });
 });

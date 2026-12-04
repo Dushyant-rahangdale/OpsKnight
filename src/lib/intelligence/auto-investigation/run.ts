@@ -482,11 +482,30 @@ function readDeliveryReceipt(facts: unknown): DeliveryReceipt | null {
   };
 }
 
+function readDeliverySnapshot(facts: unknown): {
+  answer: string | null;
+  pack: EvidencePack | null;
+} | null {
+  if (!facts || typeof facts !== 'object' || Array.isArray(facts)) return null;
+  const raw = Reflect.get(facts, 'deliverySnapshot');
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const rawAnswer = Reflect.get(raw, 'answer');
+  const rawPack = Reflect.get(raw, 'pack');
+  const parsedPack = rawPack ? evidencePackSchema.safeParse(rawPack) : null;
+  return {
+    answer: typeof rawAnswer === 'string' ? rawAnswer : null,
+    pack: parsedPack?.success ? parsedPack.data : null,
+  };
+}
+
 function deliveryFactsWith(facts: unknown, delivery: DeliveryReceipt): Prisma.InputJsonValue {
   const base =
     facts && typeof facts === 'object' && !Array.isArray(facts)
-      ? (facts as Record<string, unknown>)
+      ? { ...(facts as Record<string, unknown>) }
       : {};
+  if (!delivery.hasFailed && !delivery.pendingDispatch) {
+    delete base.deliverySnapshot;
+  }
   return { ...base, delivery } as unknown as Prisma.InputJsonValue;
 }
 
@@ -764,11 +783,15 @@ export async function runAutoInvestigation(
         .map(dest => dest.target)
     );
     if (deliveryPlan && retryTargets.size) {
-      const evidenceNote = await prisma.squireProactiveNote.findUnique({
-        where: { incidentId_kind: { incidentId, kind: EVIDENCE_NOTE_KIND } },
-        select: { content: true },
-      });
-      const parsedPack = evidenceNote ? evidencePackSchema.safeParse(evidenceNote.content) : null;
+      const snapshot = readDeliverySnapshot(deliveryDecision.facts);
+      const parsedPack = snapshot
+        ? null
+        : await prisma.squireProactiveNote
+            .findUnique({
+              where: { incidentId_kind: { incidentId, kind: EVIDENCE_NOTE_KIND } },
+              select: { content: true },
+            })
+            .then(noteRow => (noteRow ? evidencePackSchema.safeParse(noteRow.content) : null));
       const depth =
         deliveryDecision.ranDepth === 'INVESTIGATE' ||
         deliveryDecision.ranDepth === 'SUMMARY' ||
@@ -790,8 +813,14 @@ export async function runAutoInvestigation(
         title: incident.title,
         depth,
         plan: deliveryPlan,
-        answer: noteMatchesDecision && existing?.success ? chatSafeAnswer(existing.data) : null,
-        pack: parsedPack?.success ? parsedPack.data : null,
+        answer: evidenceOnlyDecision
+          ? null
+          : snapshot
+            ? snapshot.answer
+            : noteMatchesDecision && existing?.success
+              ? chatSafeAnswer(existing.data)
+              : null,
+        pack: snapshot ? snapshot.pack : parsedPack?.success ? parsedPack.data : null,
         revision:
           reconciledReceipt.revision ??
           (noteMatchesDecision && existing?.success ? existing.data.revision : undefined) ??
@@ -1298,7 +1327,15 @@ export async function runAutoInvestigation(
   const completionFacts: Record<string, unknown> = {
     ...baseFacts,
     ...(content ? { verdict: readVerdict(content.answer) } : {}),
-    ...(initialDelivery ? { delivery: initialDelivery } : {}),
+    ...(initialDelivery
+      ? {
+          delivery: initialDelivery,
+          deliverySnapshot: {
+            answer: chatSafeAnswer(content),
+            pack: pack ?? null,
+          },
+        }
+      : {}),
   };
   await prisma.autoInvestigationDecision.update({
     where: { id: decision.id },
@@ -1613,7 +1650,15 @@ async function reassess(input: {
   const finalReassessFacts: Record<string, unknown> = {
     ...reassessFacts,
     verdict: readVerdict(written.answer),
-    ...(initialDelivery ? { delivery: initialDelivery } : {}),
+    ...(initialDelivery
+      ? {
+          delivery: initialDelivery,
+          deliverySnapshot: {
+            answer: chatSafeAnswer(written),
+            pack: pack ?? null,
+          },
+        }
+      : {}),
   };
   await prisma.autoInvestigationDecision.update({
     where: { id: decision.id },
