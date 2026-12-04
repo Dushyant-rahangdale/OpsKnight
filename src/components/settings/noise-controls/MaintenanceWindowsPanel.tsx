@@ -616,6 +616,11 @@ export default function MaintenanceWindowsPanel({
           onDone={editing ? () => setEditing(null) : undefined}
         />
       )}
+      <p className="text-xs text-muted-foreground">
+        Noise maintenance windows apply when the affected service&apos;s noise control policy is in
+        SHADOW or ON mode; turning a policy OFF releases automatic maintenance holds while leaving
+        manual holds untouched.
+      </p>
 
       <section aria-labelledby="maintenance-agenda-heading" className="space-y-2">
         <h3 id="maintenance-agenda-heading" className="text-sm font-semibold">

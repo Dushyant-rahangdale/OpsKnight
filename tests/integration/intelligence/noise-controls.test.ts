@@ -8,6 +8,7 @@ import {
 import { correlateIncident } from '@/lib/intelligence/correlation/handler';
 import { indexIncident } from '@/lib/intelligence/jobs/indexer';
 import { publishPolicyVersion } from '@/lib/intelligence/settings/service';
+import { runUnsuppressSweep } from '@/lib/intelligence/noise-controls/sweep';
 import {
   DEFAULT_NOISE_CONTROL_DEFINITION,
   assessNoiseReadiness,
@@ -22,6 +23,7 @@ import {
   listMaintenanceWindows,
   listPrePagingDecisions,
   loadPrePagingSnapshot,
+  primePrePagingSnapshot,
   prismaLookups,
   recordHeartbeat,
   recordPrePagingDecision,
@@ -793,5 +795,212 @@ describe('suggestions, simulation and correlation upgrades', () => {
     expect(outcome.byAction.DROP).toBe(1);
     expect(outcome.coverage.gaps.join('\n')).toMatch(/previously dropped alert/i);
     expect(outcome.coverage.gaps.join('\n')).toMatch(/payload context/i);
+  });
+
+  it('invalidates SHADOW readiness when pipelineOrder, standalone SuppressionRule, or active NoiseMaintenanceWindow changes', async () => {
+    const { service, actor } = await setup();
+    const ruleA = {
+      ...DEFAULT_NOISE_CONTROL_DEFINITION,
+      orchestration: {
+        rules: [
+          {
+            id: 'drop-info',
+            name: 'Drop info',
+            enabled: true,
+            coversCritical: false,
+            conditions: [{ field: 'severity' as const, op: 'equals' as const, value: 'info' }],
+            actions: [{ type: 'DROP' as const }],
+          },
+        ],
+      },
+    };
+    const shadow = await saveNoiseControlPolicy(
+      {
+        serviceId: service.id,
+        mode: 'SHADOW',
+        pipelineOrder: 'OFF',
+        definition: ruleA,
+        expectedRevision: 0,
+      },
+      actor
+    );
+    const oldAt = new Date(Date.now() - 120_000);
+    await db.prePagingDecision.createMany({
+      data: Array.from({ length: 55 }, () => ({
+        serviceId: service.id,
+        control: 'ORCHESTRATION' as const,
+        action: 'DROP' as const,
+        mode: 'SHADOW' as const,
+        applied: false,
+        reason: 'shadow',
+        evidence: {},
+        policyVersionId: shadow.versionId!,
+        createdAt: oldAt,
+      })),
+    });
+
+    expect(
+      await assessNoiseReadiness(service.id, new Date(), db, {
+        definition: ruleA,
+        pipelineOrder: 'OFF',
+      })
+    ).toMatchObject({ ready: true, shadowDecisions: 55 });
+
+    // Changing pipelineOrder makes previous SHADOW evidence non-matching.
+    expect(
+      await assessNoiseReadiness(service.id, new Date(), db, {
+        definition: ruleA,
+        pipelineOrder: 'ON',
+      })
+    ).toMatchObject({ ready: false, shadowDecisions: 0 });
+    await expect(
+      saveNoiseControlPolicy(
+        {
+          serviceId: service.id,
+          mode: 'ON',
+          pipelineOrder: 'ON',
+          definition: ruleA,
+          expectedRevision: shadow.revision,
+        },
+        actor
+      )
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+
+    // Adding a standalone SuppressionRule after old SHADOW decisions excludes stale decisions until fresh ones run.
+    const supp = await createSuppressionRule(
+      {
+        name: 'Standalone canary',
+        serviceId: service.id,
+        matchers: [{ field: 'severity', op: 'equals', value: 'info' }],
+        effect: 'SUPPRESS',
+      },
+      actor
+    );
+    expect(
+      await assessNoiseReadiness(service.id, new Date(), db, {
+        definition: ruleA,
+        pipelineOrder: 'OFF',
+      })
+    ).toMatchObject({ ready: false, shadowDecisions: 0 });
+
+    // Generate 50 fresh SHADOW decisions AFTER the standalone rule was created.
+    await db.prePagingDecision.createMany({
+      data: Array.from({ length: 50 }, () => ({
+        serviceId: service.id,
+        control: 'ORCHESTRATION' as const,
+        action: 'DROP' as const,
+        mode: 'SHADOW' as const,
+        applied: false,
+        reason: 'shadow',
+        evidence: {},
+        policyVersionId: shadow.versionId!,
+      })),
+    });
+    expect(
+      await assessNoiseReadiness(service.id, new Date(), db, {
+        definition: ruleA,
+        pipelineOrder: 'OFF',
+      })
+    ).toMatchObject({ ready: true, shadowDecisions: 50 });
+
+    // Disable standalone rule so only an active NoiseMaintenanceWindow is tested next.
+    await db.suppressionRule.update({ where: { id: supp.id }, data: { enabled: false } });
+    await createMaintenanceWindow(
+      {
+        name: 'Active upgrade window',
+        scope: 'SERVICE',
+        serviceId: service.id,
+        startsAt: new Date(Date.now() - 60_000).toISOString(),
+        endsAt: new Date(Date.now() + 3_600_000).toISOString(),
+        effect: 'SUPPRESS',
+      },
+      actor
+    );
+    expect(
+      await assessNoiseReadiness(service.id, new Date(), db, {
+        definition: ruleA,
+        pipelineOrder: 'OFF',
+      })
+    ).toMatchObject({ ready: false, shadowDecisions: 0 });
+  });
+
+  it('honors explicit service OFF overrides consistently across ingestion, simulation, and hold release sweeps', async () => {
+    const { service, admin, actor } = await setup();
+    const otherService = await createTestService('Billing', undefined);
+    const globalDef = {
+      ...DEFAULT_NOISE_CONTROL_DEFINITION,
+      orchestration: {
+        rules: [
+          {
+            id: 'global-suppress',
+            name: 'Global suppress',
+            enabled: true,
+            coversCritical: false,
+            conditions: [{ field: 'severity' as const, op: 'equals' as const, value: 'warning' }],
+            actions: [{ type: 'SUPPRESS' as const }],
+          },
+        ],
+      },
+    };
+    const g = await saveNoiseControlPolicy(
+      {
+        serviceId: null,
+        mode: 'ON',
+        definition: globalDef,
+        expectedRevision: 0,
+        acknowledgeReadiness: true,
+      },
+      actor
+    );
+    expect(g.mode).toBe('ON');
+    await primePrePagingSnapshot();
+
+    // Service `service` inherits global ON -> warning alert is suppressed.
+    const suppressed = await processEvent(
+      {
+        event_action: 'trigger',
+        dedup_key: 'inherit-global-1',
+        payload: { summary: 'warn', source: 'monitor', severity: 'warning' },
+      },
+      service.id,
+      'test'
+    );
+    if (!('incident' in suppressed) || !suppressed.incident) throw new Error('expected incident');
+    expect(suppressed.incident.status).toBe('SUPPRESSED');
+
+    // Now switch `service` explicitly to OFF while global remains ON.
+    await saveNoiseControlPolicy(
+      {
+        serviceId: service.id,
+        mode: 'OFF',
+        definition: DEFAULT_NOISE_CONTROL_DEFINITION,
+        expectedRevision: 0,
+      },
+      actor
+    );
+    await primePrePagingSnapshot();
+
+    // Simulation MUST respect the explicit OFF override on `service` while still previewing `otherService`.
+    await db.alert.create({
+      data: {
+        serviceId: otherService.id,
+        incidentId: null,
+        status: 'TRIGGERED',
+        severity: 'warning',
+        labels: {},
+        payload: { summary: 'warn', source: 'monitor' },
+      },
+    });
+    const sim = await simulatePrePagingControls(settings, {
+      days: 7,
+      createdById: admin.id,
+    });
+    expect(sim.byControl.ORCHESTRATION ?? 0).toBe(1);
+
+    // Release sweep releases automatic hold on `service` because its explicit policy is OFF!
+    await runUnsuppressSweep({ maxDbMs: 5_000 });
+    expect((await db.incident.findUniqueOrThrow({ where: { id: suppressed.incident.id } })).status).toBe(
+      'OPEN'
+    );
   });
 });

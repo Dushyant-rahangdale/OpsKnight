@@ -63,6 +63,7 @@ type AlertRow = {
   incidentId: string | null;
   serviceId: string;
   severity: string | null;
+  urgency?: 'LOW' | 'MEDIUM' | 'HIGH' | null;
   resourceKey: string | null;
   fingerprintHash: string | null;
   dedupKey: string | null;
@@ -88,7 +89,7 @@ export function alertRowToInput(row: Omit<AlertRow, 'incidentId'>): PrePagingInp
     source: typeof payload.source === 'string' ? payload.source : 'unknown',
     summary: typeof payload.summary === 'string' ? payload.summary : '',
     severity: row.severity,
-    urgency: 'MEDIUM',
+    urgency: row.urgency ?? 'MEDIUM',
     labels: stringLabels(row.labels),
     resourceKey: row.resourceKey,
     fingerprintHash: row.fingerprintHash,

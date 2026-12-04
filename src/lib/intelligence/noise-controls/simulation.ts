@@ -212,7 +212,10 @@ export async function simulatePrePagingControls(
     if (candidate) {
       const scopeKey = noiseScopeKey(request.serviceId ?? null);
       const policies = new Map<string, CompiledPolicy>(
-        [...snapshot.policies].map(([key, policy]) => [key, { ...policy, mode: 'SHADOW' as const }])
+        [...snapshot.policies].map(([key, policy]) => [
+          key,
+          policy.mode === 'OFF' ? policy : { ...policy, mode: 'SHADOW' as const },
+        ])
       );
       if (candidate.definition || !policies.has(scopeKey))
         policies.set(
@@ -256,9 +259,12 @@ export async function simulatePrePagingControls(
         topology,
       };
     } else {
-      // Preview what the saved controls would do, whatever mode they are in.
+      // Preview what the saved controls would do, honoring explicit per-service OFF overrides.
       const policies = new Map(
-        [...snapshot.policies].map(([key, policy]) => [key, { ...policy, mode: 'SHADOW' as const }])
+        [...snapshot.policies].map(([key, policy]) => [
+          key,
+          policy.mode === 'OFF' ? policy : { ...policy, mode: 'SHADOW' as const },
+        ])
       );
       snapshot = { ...snapshot, policies };
     }

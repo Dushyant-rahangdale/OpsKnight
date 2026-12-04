@@ -12,8 +12,10 @@ import {
   type PrePagingSnapshot,
 } from '@/lib/intelligence/noise-controls/evaluate';
 import {
+  changesSuppressOrDropBehavior,
   diffNoiseControlVersions,
   noiseVersionChecksum,
+  releasesExistingHoldsOnLiveEdit,
 } from '@/lib/intelligence/noise-controls/versioning';
 
 const dropDebug = {
@@ -219,5 +221,30 @@ describe('decisions reference the evaluated version (hot path unchanged)', () =>
     });
     const cold = await evaluatePrePagingControls(input, null, lookups);
     expect(cold).toMatchObject({ action: 'NONE', policyVersionId: null });
+  });
+
+  it('tracks pipelineOrder, rule removal, and flapping disablement for approval and hold release', () => {
+    const withRules = definition({
+      flapping: { enabled: true, threshold: 4, windowSeconds: 300 },
+      orchestration: { rules: [dropDebug] },
+    });
+    expect(
+      changesSuppressOrDropBehavior(
+        { mode: 'ON', pipelineOrder: 'OFF', definition: withRules },
+        { mode: 'ON', pipelineOrder: 'ON', definition: withRules }
+      )
+    ).toBe(true);
+    expect(
+      releasesExistingHoldsOnLiveEdit(
+        { mode: 'ON', definition: withRules },
+        { mode: 'ON', definition: definition({ orchestration: { rules: [] } }) }
+      )
+    ).toBe(true);
+    expect(
+      releasesExistingHoldsOnLiveEdit(
+        { mode: 'ON', definition: withRules },
+        { mode: 'OFF', definition: withRules }
+      )
+    ).toBe(true);
   });
 });

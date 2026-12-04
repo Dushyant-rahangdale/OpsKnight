@@ -23,9 +23,13 @@ import {
 } from './contract';
 import { refreshPrePagingSnapshot } from './cache';
 import { ensureCurrentVersion, lockNoiseScope, recordPublishedVersion } from './policy-versions';
-import { changesSuppressOrDropBehavior, noiseVersionChecksum } from './versioning';
+import {
+  changesSuppressOrDropBehavior,
+  noiseVersionChecksum,
+  releasesExistingHoldsOnLiveEdit,
+} from './versioning';
 import { enqueueNoiseUnsuppressSweep } from './sweep';
-import { validateWindowTiming, windowSpans } from './recurrence';
+import { isWindowActiveAt, validateWindowTiming, windowSpans } from './recurrence';
 
 type Client = Prisma.TransactionClient | typeof prisma;
 
@@ -148,22 +152,63 @@ export async function assessNoiseReadiness(
   serviceId: string | null,
   now: Date = new Date(),
   client: Client = prisma,
-  proposed?: { definition?: NoiseControlDefinition; revision?: number }
+  proposed?: {
+    definition?: NoiseControlDefinition;
+    revision?: number;
+    pipelineOrder?: NoiseControlModeValue;
+  }
 ): Promise<NoiseReadiness> {
   const since = new Date(now.getTime() - NOISE_READINESS.windowDays * 86_400_000);
   const scopeKey = noiseScopeKey(serviceId);
-  const [policyRow, versions] = await Promise.all([
-    proposed?.definition
+  const [policyRow, versions, serviceRow, standaloneRules, maintenanceWindows] = await Promise.all([
+    proposed?.definition && proposed.pipelineOrder !== undefined
       ? Promise.resolve(null)
       : client.noiseControlPolicy.findUnique({
           where: { scopeKey },
-          select: { definition: true, revision: true },
+          select: { definition: true, revision: true, pipelineOrder: true },
         }),
     client.noiseControlPolicyVersion.findMany({
       where: { scopeKey },
       orderBy: { versionNumber: 'desc' },
       take: 50,
-      select: { id: true, mode: true, checksum: true, policyRevision: true },
+      select: {
+        id: true,
+        mode: true,
+        checksum: true,
+        policyRevision: true,
+        pipelineOrder: true,
+      },
+    }),
+    serviceId
+      ? client.service.findUnique({ where: { id: serviceId }, select: { teamId: true } })
+      : Promise.resolve(null),
+    client.suppressionRule.findMany({
+      where: {
+        enabled: true,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+        ...(serviceId ? { AND: [{ OR: [{ serviceId }, { serviceId: null }] }] } : {}),
+      },
+      select: { updatedAt: true },
+      take: 500,
+    }),
+    client.noiseMaintenanceWindow.findMany({
+      where: {
+        enabled: true,
+        endedAt: null,
+        startsAt: { lte: now },
+        OR: [{ recurrence: { not: null } }, { endsAt: { gt: now } }],
+      },
+      select: {
+        scope: true,
+        serviceId: true,
+        teamId: true,
+        startsAt: true,
+        endsAt: true,
+        recurrence: true,
+        endedAt: true,
+        updatedAt: true,
+      },
+      take: 500,
     }),
   ]);
   const targetDefinition = proposed?.definition
@@ -172,11 +217,18 @@ export async function assessNoiseReadiness(
       ? (noiseControlDefinitionSchema.safeParse(policyRow.definition).data ??
         DEFAULT_NOISE_CONTROL_DEFINITION)
       : DEFAULT_NOISE_CONTROL_DEFINITION;
+  const targetPipelineOrder = proposed?.pipelineOrder ?? policyRow?.pipelineOrder ?? 'OFF';
   const targetChecksum = noiseVersionChecksum('SHADOW', targetDefinition);
   const matchingVersionIds: string[] = [];
   for (const version of versions) {
     if (proposed?.revision !== undefined && version.policyRevision > proposed.revision) continue;
-    if (version.mode !== 'SHADOW' || version.checksum !== targetChecksum) break;
+    if (
+      version.mode !== 'SHADOW' ||
+      version.checksum !== targetChecksum ||
+      (version.pipelineOrder ?? 'OFF') !== targetPipelineOrder
+    ) {
+      break;
+    }
     matchingVersionIds.push(version.id);
   }
   if (!matchingVersionIds.length) {
@@ -190,8 +242,29 @@ export async function assessNoiseReadiness(
       maxFalsePositiveRate: NOISE_READINESS.maxFalsePositiveRate,
     };
   }
+  let latestExternalControlAt: Date | null = null;
+  for (const rule of standaloneRules) {
+    if (!latestExternalControlAt || rule.updatedAt > latestExternalControlAt) {
+      latestExternalControlAt = rule.updatedAt;
+    }
+  }
+  for (const window of maintenanceWindows) {
+    if (!isWindowActiveAt(window, now)) continue;
+    const applies =
+      !serviceId ||
+      window.scope === 'ALL' ||
+      window.scope === 'LABEL' ||
+      (window.scope === 'SERVICE' && window.serviceId === serviceId) ||
+      (window.scope === 'TEAM' && serviceRow?.teamId && window.teamId === serviceRow.teamId);
+    if (!applies) continue;
+    if (!latestExternalControlAt || window.updatedAt > latestExternalControlAt) {
+      latestExternalControlAt = window.updatedAt;
+    }
+  }
+  const decisionSince =
+    latestExternalControlAt && latestExternalControlAt > since ? latestExternalControlAt : since;
   const where = {
-    createdAt: { gte: since },
+    createdAt: { gte: decisionSince },
     mode: 'SHADOW' as const,
     policyVersionId: { in: matchingVersionIds },
     ...(serviceId ? { serviceId } : {}),
@@ -251,17 +324,20 @@ async function publishPolicy(
       ? (noiseControlDefinitionSchema.safeParse(previous.definition).data ??
         DEFAULT_NOISE_CONTROL_DEFINITION)
       : DEFAULT_NOISE_CONTROL_DEFINITION;
+    const nextPipelineOrder = request.pipelineOrder ?? previous?.pipelineOrder ?? 'OFF';
+    const previousPipelineOrder = previous?.pipelineOrder ?? 'OFF';
     const turningOn = request.mode === 'ON' && previous?.mode !== 'ON';
     const changingLiveHidingRules =
       request.mode === 'ON' &&
       previous?.mode === 'ON' &&
       changesSuppressOrDropBehavior(
-        { mode: 'ON', definition: previousDef },
-        { mode: 'ON', definition: request.definition }
+        { mode: 'ON', pipelineOrder: previousPipelineOrder, definition: previousDef },
+        { mode: 'ON', pipelineOrder: nextPipelineOrder, definition: request.definition }
       );
     if ((turningOn || changingLiveHidingRules) && !request.acknowledgeReadiness) {
       const readiness = await assessNoiseReadiness(serviceId, new Date(), tx, {
         definition: request.definition,
+        pipelineOrder: nextPipelineOrder,
         revision: previous?.revision ?? 0,
       });
       if (!readiness.ready) {
@@ -275,7 +351,16 @@ async function publishPolicy(
       }
     }
     const shouldEnqueueUnsuppress =
-      previous?.mode === 'ON' && (request.mode !== 'ON' || changingLiveHidingRules);
+      (previous
+        ? releasesExistingHoldsOnLiveEdit(
+            { mode: previous.mode, pipelineOrder: previousPipelineOrder, definition: previousDef },
+            {
+              mode: request.mode,
+              pipelineOrder: nextPipelineOrder,
+              definition: request.definition,
+            }
+          )
+        : serviceId !== null);
     const data = {
       mode: request.mode,
       definition: request.definition as Prisma.InputJsonValue,

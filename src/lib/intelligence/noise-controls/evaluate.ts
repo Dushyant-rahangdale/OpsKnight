@@ -174,11 +174,22 @@ function failOpen(
   );
 }
 
+export function effectivePolicyFromMap<T>(
+  policies: ReadonlyMap<string, T>,
+  serviceId: string | null | undefined
+): T | null {
+  if (serviceId) {
+    const scoped = policies.get(`service:${serviceId}`);
+    if (scoped !== undefined) return scoped;
+  }
+  return policies.get('global') ?? null;
+}
+
 export function resolvePolicy(
   snapshot: PrePagingSnapshot,
   serviceId: string
 ): CompiledPolicy | null {
-  return snapshot.policies.get(`service:${serviceId}`) ?? snapshot.policies.get('global') ?? null;
+  return effectivePolicyFromMap(snapshot.policies, serviceId);
 }
 
 function windowApplies(

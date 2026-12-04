@@ -3,6 +3,7 @@ import type { IncidentStatus, IncidentUrgency, Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { applyIncidentLifecycleCommand, repageOpenIncident } from '@/lib/incidents/lifecycle';
 import { logger } from '@/lib/logger';
+import { addOperationalMetric } from '@/lib/metrics/operational/registry';
 import { withDbBudget } from '../jobs/db-budget';
 import {
   enqueueWorkItems,
@@ -13,7 +14,7 @@ import {
 import { noiseControlDefinitionSchema, PREPAGING_LIMITS } from './contract';
 import { isWindowActiveAt } from './recurrence';
 import { compileSuppressionRule } from './cache';
-import { isCriticalAlert } from './evaluate';
+import { effectivePolicyFromMap, isCriticalAlert } from './evaluate';
 import { compileMatcher, matchesAll } from './matchers';
 import { alertRowToInput } from './preview';
 
@@ -101,9 +102,9 @@ async function endedReason(
   ];
   const policies = await prisma.noiseControlPolicy.findMany({
     where: { OR: [{ serviceId: null }, ...(serviceIds.length ? [{ serviceId: { in: serviceIds } }] : [])] },
-    select: { serviceId: true, mode: true, definition: true, updatedAt: true },
+    select: { scopeKey: true, serviceId: true, mode: true, definition: true, updatedAt: true },
   });
-  const policyByScope = new Map(policies.map(policy => [policy.serviceId ?? '', policy]));
+  const policyByScope = new Map(policies.map(policy => [policy.scopeKey, policy]));
 
   const windowIds = [
     ...new Set(
@@ -120,6 +121,8 @@ async function endedReason(
             select: {
               id: true,
               enabled: true,
+              effect: true,
+              coversCritical: true,
               startsAt: true,
               endsAt: true,
               recurrence: true,
@@ -147,7 +150,7 @@ async function endedReason(
 
   const ended = new Map<string, string>();
   for (const row of eligible) {
-    const effective = policyByScope.get(row.alertServiceId ?? '') ?? policyByScope.get('');
+    const effective = effectivePolicyFromMap(policyByScope, row.alertServiceId);
     if (!effective || effective.mode !== 'ON') {
       ended.set(row.id, 'noise controls were turned off');
       continue;
@@ -169,6 +172,7 @@ async function endedReason(
         const input = alertRowToInput({
           serviceId: row.alertServiceId ?? '',
           severity: row.severity,
+          urgency: row.urgency,
           resourceKey: row.resourceKey,
           fingerprintHash: row.fingerprintHash,
           dedupKey: row.alertDedupKey,
@@ -186,16 +190,26 @@ async function endedReason(
       }
     } else if (row.control === 'MAINTENANCE') {
       const window = row.sourceId ? windows.get(row.sourceId) : undefined;
+      const critical = isCriticalAlert(row.urgency ?? 'MEDIUM', row.severity);
       if (
         !window ||
         !window.enabled ||
+        window.effect !== 'SUPPRESS' ||
+        (critical && !window.coversCritical) ||
         (window.endedAt && window.endedAt <= now) ||
         !isWindowActiveAt(window, now)
       )
         ended.set(row.id, 'its maintenance window ended');
     } else if (row.control === 'SUPPRESSION') {
       const rule = row.sourceId ? rules.get(row.sourceId) : undefined;
-      if (!rule || !rule.enabled || (rule.expiresAt && rule.expiresAt <= now))
+      const critical = isCriticalAlert(row.urgency ?? 'MEDIUM', row.severity);
+      if (
+        !rule ||
+        !rule.enabled ||
+        rule.effect !== 'SUPPRESS' ||
+        (critical && !rule.coversCritical) ||
+        (rule.expiresAt && rule.expiresAt <= now)
+      )
         ended.set(row.id, 'its suppression rule ended');
       // Re-match only a rule edited after it suppressed: the stored alert lacks orchestration
       // transforms, so an untouched rule is trusted rather than re-judged on approximate input.
@@ -204,6 +218,7 @@ async function endedReason(
         const input = alertRowToInput({
           serviceId: row.alertServiceId ?? '',
           severity: row.severity,
+          urgency: row.urgency,
           resourceKey: row.resourceKey,
           fingerprintHash: row.fingerprintHash,
           dedupKey: row.alertDedupKey,
@@ -214,6 +229,7 @@ async function endedReason(
         if (
           !compiled ||
           compiled.effect !== 'SUPPRESS' ||
+          (critical && !compiled.coversCritical) ||
           (compiled.serviceId !== null && compiled.serviceId !== input.serviceId) ||
           !matchesAll(compiled.matchers, input)
         )
@@ -308,7 +324,7 @@ export async function runUnsuppressSweep(
         current.maintenanceWindowId !== null
       )
         return;
-      await applyIncidentLifecycleCommand(tx, {
+      const lifecycle = await applyIncidentLifecycleCommand(tx, {
         incidentId: row.id,
         command: 'UNSUPPRESS',
         source: 'SYSTEM',
@@ -316,6 +332,16 @@ export async function runUnsuppressSweep(
         eventMessage: `Unsuppressed by noise controls: ${reason} and the alert is still firing. Paging now.`,
         now,
       });
+      if (lifecycle.changed) {
+        addOperationalMetric('opsknight_noise_holds_released_total', 1, {
+          control: row.control ?? 'UNKNOWN',
+        });
+        logger.info('[NoiseSweep] Released automatic noise hold', {
+          incidentId: row.id,
+          control: row.control,
+          reason,
+        });
+      }
     }).catch(error =>
       logger.error('[NoiseSweep] Un-suppress failed', {
         incidentId: row.id,
