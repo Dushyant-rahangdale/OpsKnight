@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState, type ReactNode } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/shadcn/button';
 import {
   Sheet,
@@ -16,13 +17,17 @@ import { cn } from '@/lib/utils';
 export const heroPrimaryActionClass =
   'h-9 gap-1.5 bg-zinc-100 px-3.5 text-xs font-semibold text-zinc-950 shadow-2xs transition-colors hover:bg-white dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-100 shrink-0 select-none cursor-pointer';
 
+/** Sync creation drawer visibility with both SSR `defaultOpen` and reactive `?create=1` URL state. */
 export function useCreateParamState(defaultOpen = false): [boolean, (open: boolean) => void] {
-  const [open, setOpen] = useState(defaultOpen);
-  const [syncedDefaultOpen, setSyncedDefaultOpen] = useState(defaultOpen);
+  const searchParams = useSearchParams();
+  // Outside App Router context (e.g. unit tests without a router provider), fall back to `defaultOpen`.
+  const createSignal = searchParams !== null ? searchParams.get('create') === '1' : defaultOpen;
+  const [open, setOpen] = useState(defaultOpen || createSignal);
+  const [syncedCreateSignal, setSyncedCreateSignal] = useState(createSignal);
 
-  if (syncedDefaultOpen !== defaultOpen) {
-    setSyncedDefaultOpen(defaultOpen);
-    setOpen(defaultOpen);
+  if (syncedCreateSignal !== createSignal) {
+    setSyncedCreateSignal(createSignal);
+    setOpen(createSignal);
   }
 
   const onOpenChange = useCallback((next: boolean) => {
