@@ -201,8 +201,8 @@ const nextConfig: NextConfig = {
   async headers() {
     const scriptSource =
       process.env.NODE_ENV === 'production'
-        ? "script-src 'self' 'unsafe-inline'"
-        : "script-src 'self' 'unsafe-eval' 'unsafe-inline'";
+        ? "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com"
+        : "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://static.cloudflareinsights.com";
 
     return [
       {
@@ -229,7 +229,7 @@ const nextConfig: NextConfig = {
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "img-src 'self' data: https: https://api.dicebear.com",
               "font-src 'self' data: https://fonts.gstatic.com",
-              "connect-src 'self'",
+              "connect-src 'self' https://cloudflareinsights.com",
               "frame-ancestors 'none'",
               "manifest-src 'self'",
               "object-src 'none'",

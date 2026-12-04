@@ -219,13 +219,13 @@ export default function OperationalStatus({
           <span className="sr-only">{`H ${critical} · M ${medium} · L ${low}`}</span>
           <span
             aria-hidden="true"
-            className="hidden sm:inline text-[11px] text-zinc-500/60 font-mono"
+            className="hidden lg:inline text-[11px] text-zinc-500/60 font-mono"
           >
             |
           </span>
           <span
             aria-hidden="true"
-            className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono font-medium tabular-nums text-zinc-300"
+            className="hidden lg:inline-flex items-center gap-1.5 text-[11px] font-mono font-medium tabular-nums text-zinc-300"
           >
             <span>
               H{' '}

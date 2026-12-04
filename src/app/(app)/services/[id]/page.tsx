@@ -1770,7 +1770,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
   ) : null;
 
   return (
-    <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
+    <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
       {/* Centralized Hero Header */}
       <DetailHeroBanner
         breadcrumb={{
@@ -1975,6 +1975,6 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
         }
         settingsContent={settingsContent}
       />
-    </main>
+    </div>
   );
 }

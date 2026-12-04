@@ -186,6 +186,10 @@ describe('status page middleware serving routes', () => {
     // Same carve-out in the static headers, so they do not re-add DENY to the embed page.
     const config = (await import('node:fs')).readFileSync('next.config.ts', 'utf8');
     expect(config).toContain('graph-embed/[^/]+/?$');
+    expect(framable['Content-Security-Policy']).toContain('https://static.cloudflareinsights.com');
+    expect(framable['Content-Security-Policy']).toContain('https://cloudflareinsights.com');
+    expect(config).toContain('https://static.cloudflareinsights.com');
+    expect(config).toContain('https://cloudflareinsights.com');
   });
 
   it('allows group JSON on custom domains and pins the slug to the resolved route', async () => {

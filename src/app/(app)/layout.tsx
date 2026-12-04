@@ -162,11 +162,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                       <SkipLinks />
                       <div className="app-shell flex min-h-screen flex-col">
                         <AppHeader>
-                          <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
-                            <BrandLockup variant="header" />
-                            <div className="mx-0.5 h-4 w-px bg-slate-800 sm:mx-1" />
+                          <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+                            <BrandLockup variant="header" className="shrink-0" />
+                            <div className="mx-0.5 hidden h-4 w-px bg-slate-800 sm:block sm:mx-1" />
                             <SidebarTrigger />
-                            <div className="hidden sm:block">
+                            <div className="hidden min-w-0 sm:block">
                               <OperationalStatus
                                 tone={activeShell.systemStatus}
                                 label={activeShell.statusLabel}
@@ -189,7 +189,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                           <div className="mx-auto hidden max-w-md flex-1 items-center justify-center px-2 min-[769px]:flex">
                             <SidebarSearch />
                           </div>
-                          <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+                          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2.5">
                             <Suspense fallback={null}>
                               <AttentionBadge actor={requestContext.actor} />
                             </Suspense>
