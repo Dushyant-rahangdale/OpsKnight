@@ -2756,4 +2756,145 @@ describe('squire auto-investigation', () => {
     expect(decryptedPayload).not.toContain('Stale unrelated hypothesis');
     expect(decryptedPayload).toContain('Error rate');
   });
+
+  it('keeps failed or deferred deliveries discoverable and retryable after intervening NOT_MATERIAL or NO_RESULT reassessments', async () => {
+    const { audit, service, team, high } = await setup({ ai: true });
+    await policy(audit, 'ON', [
+      rule(
+        'reassess-resilient-retry',
+        { services: { in: [service.id] } },
+        {
+          depth: 'SUMMARY',
+          delivery: { targets: ['EMAIL'], emails: ['oncall@example.com'] },
+          reassess: { mode: 'OFF', debounceMinutes: 30, maxPerDay: 4 },
+        }
+      ),
+    ]);
+
+    const decDeliver = await db.autoInvestigationDecision.create({
+      data: {
+        incidentId: high.id,
+        scopeKey: 'WORKSPACE',
+        ruleId: 'reassess-resilient-retry',
+        mode: 'ON',
+        trigger: 'CREATED',
+        depth: 'SUMMARY',
+        ranDepth: 'SUMMARY',
+        urgency: 'HIGH',
+        serviceId: service.id,
+        teamId: team.id,
+        outcome: 'DONE',
+        createdAt: past(10 * MIN),
+        completedAt: past(10 * MIN),
+        facts: {
+          delivery: {
+            outcome: 'rate_limited',
+            hasFailed: true,
+            pendingDispatch: false,
+            attempts: 1,
+            nextRetryAt: past(60_000).toISOString(),
+            revision: 1,
+            destinations: [
+              {
+                target: 'EMAIL',
+                idempotencyKey: `squire-auto-investigation:${high.id}:1:email`,
+                status: 'failed',
+                reason: 'rate_limited',
+                attempts: 1,
+                updatedAt: past(10 * MIN).toISOString(),
+              },
+            ],
+          },
+        },
+      },
+    });
+    await db.squireProactiveNote.create({
+      data: {
+        incidentId: high.id,
+        kind: 'INVESTIGATION',
+        generation: 1,
+        mode: 'AI',
+        content: {
+          v: 1,
+          answer: '1. **Database lock** — confidence 80%',
+          partial: false,
+          teamId: team.id,
+          sources: [{ kind: 'incident', id: high.id }],
+          citations: [],
+          revision: 1,
+          auto: {
+            decisionId: decDeliver.id,
+            ruleId: 'reassess-resilient-retry',
+            scopeKey: 'WORKSPACE',
+            depth: 'SUMMARY',
+            action: {
+              depth: 'SUMMARY',
+              startDelaySeconds: 0,
+              onlyIfStillOpen: true,
+              dedupWindowMinutes: 0,
+              reassess: { mode: 'OFF', debounceMinutes: 30, maxPerDay: 4 },
+            },
+          },
+        },
+      },
+    });
+
+    // Intervening non-delivering reassessment outcomes (NOT_MATERIAL, NO_RESULT) must not shadow decDeliver.
+    await db.autoInvestigationDecision.create({
+      data: {
+        incidentId: high.id,
+        scopeKey: 'WORKSPACE',
+        ruleId: 'reassess-resilient-retry',
+        mode: 'ON',
+        trigger: 'LIVE_SIGNAL',
+        depth: 'SUMMARY',
+        urgency: 'HIGH',
+        serviceId: service.id,
+        teamId: team.id,
+        outcome: 'NOT_MATERIAL',
+        createdAt: past(5 * MIN),
+        completedAt: past(5 * MIN),
+        facts: {},
+      },
+    });
+    await db.autoInvestigationDecision.create({
+      data: {
+        incidentId: high.id,
+        scopeKey: 'WORKSPACE',
+        ruleId: 'reassess-resilient-retry',
+        mode: 'ON',
+        trigger: 'LIVE_INTERVAL',
+        depth: 'SUMMARY',
+        urgency: 'HIGH',
+        serviceId: service.id,
+        teamId: team.id,
+        outcome: 'NO_RESULT:INVESTIGATION_UNAVAILABLE',
+        createdAt: past(2 * MIN),
+        completedAt: past(2 * MIN),
+        facts: {},
+      },
+    });
+
+    await scanAutoInvestigations(budget);
+    const queued = await db.intelligenceWorkItem.findUnique({
+      where: { kind_subjectKey: { kind: WORK_KINDS.AUTO_INVESTIGATION, subjectKey: high.id } },
+    });
+    expect(queued).not.toBeNull();
+
+    expect(await run(high.id)).toBe('skipped');
+    const retried = await db.autoInvestigationDecision.findUniqueOrThrow({
+      where: { id: decDeliver.id },
+    });
+    const receipt = (
+      retried.facts as {
+        delivery?: {
+          hasFailed?: boolean;
+          destinations?: Array<{ status: string; attempts: number }>;
+        };
+      }
+    ).delivery;
+    expect(receipt?.hasFailed).toBe(false);
+    expect(receipt?.destinations?.[0]?.status).toBe('queued');
+    expect(receipt?.destinations?.[0]?.attempts).toBe(2);
+  });
 });

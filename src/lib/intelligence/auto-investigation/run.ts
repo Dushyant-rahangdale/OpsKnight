@@ -576,6 +576,20 @@ export async function runAutoInvestigation(
   const loaded = await withDbBudget(budget, async tx => {
     const incident = await loadIncidentForFacts(tx, incidentId);
     if (!incident) return null;
+    const decisionSelect = {
+      id: true,
+      createdAt: true,
+      urgency: true,
+      priority: true,
+      trigger: true,
+      outcome: true,
+      linkedIncidentId: true,
+      scopeKey: true,
+      ruleId: true,
+      depth: true,
+      ranDepth: true,
+      facts: true,
+    } as const;
     const [now, chain, workspace, previous, note] = await Promise.all([
       deps.now ? Promise.resolve(deps.now()) : dbNow(tx),
       policyChain(incident.serviceId, incident.teamId, tx),
@@ -583,47 +597,37 @@ export async function runAutoInvestigation(
       tx.autoInvestigationDecision.findFirst({
         where: { incidentId },
         orderBy: { createdAt: 'desc' },
-        select: {
-          id: true,
-          createdAt: true,
-          urgency: true,
-          priority: true,
-          trigger: true,
-          outcome: true,
-          linkedIncidentId: true,
-          scopeKey: true,
-          ruleId: true,
-          depth: true,
-          ranDepth: true,
-          facts: true,
-        },
+        select: decisionSelect,
       }),
       tx.squireProactiveNote.findUnique({
         where: { incidentId_kind: { incidentId, kind: 'INVESTIGATION' } },
         select: { content: true, mode: true, model: true, createdAt: true, updatedAt: true },
       }),
     ]);
-    const deliveryDecision =
-      previous?.outcome === 'BASELINE'
+    const deliveryOutcome =
+      previous &&
+      (previous.outcome.startsWith('DONE') ||
+        previous.outcome.startsWith('REUSED') ||
+        previous.outcome.startsWith('EVIDENCE_ONLY') ||
+        previous.outcome === 'INTELLIGENCE_OFF' ||
+        previous.outcome === 'POLICY_OFF');
+    const deliveryDecision = deliveryOutcome
+      ? previous
+      : previous
         ? await tx.autoInvestigationDecision.findFirst({
-            where: { incidentId, outcome: { not: 'BASELINE' } },
-            orderBy: { createdAt: 'desc' },
-            select: {
-              id: true,
-              createdAt: true,
-              urgency: true,
-              priority: true,
-              trigger: true,
-              outcome: true,
-              linkedIncidentId: true,
-              scopeKey: true,
-              ruleId: true,
-              depth: true,
-              ranDepth: true,
-              facts: true,
+            where: {
+              incidentId,
+              OR: [
+                { outcome: { startsWith: 'DONE' } },
+                { outcome: { startsWith: 'REUSED' } },
+                { outcome: { startsWith: 'EVIDENCE_ONLY' } },
+                { outcome: { in: ['INTELLIGENCE_OFF', 'POLICY_OFF'] } },
+              ],
             },
+            orderBy: { createdAt: 'desc' },
+            select: decisionSelect,
           })
-        : previous;
+        : null;
     const reopened = previous
       ? Boolean(
           await tx.incidentEvent.findFirst({
