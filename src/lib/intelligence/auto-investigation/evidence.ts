@@ -215,6 +215,8 @@ const clip = (value: unknown, max: number) =>
 interface Binding {
   id: string | null;
   connectionId: string;
+  connectionName?: string;
+  connectionKind?: string;
   source: EvidenceSection['binding'];
   selector: TelemetrySelector;
   recipes: Recipe[] | null;
@@ -247,6 +249,7 @@ async function resolveBindings(request: EvidenceRequest): Promise<Binding[]> {
       selector: true,
       recipes: true,
       environment: true,
+      connection: { select: { name: true, kind: true } },
     },
   });
   const seen = new Set<string>();
@@ -259,6 +262,8 @@ async function resolveBindings(request: EvidenceRequest): Promise<Binding[]> {
     explicit.push({
       id: row.id,
       connectionId: row.connectionId,
+      connectionName: row.connection?.name,
+      connectionKind: row.connection?.kind,
       source: row.source as Binding['source'],
       selector: selector.success ? selector.data : {},
       recipes: recipes?.success ? recipes.data : null,
@@ -281,13 +286,15 @@ async function resolveBindings(request: EvidenceRequest): Promise<Binding[]> {
     orderBy: { name: 'asc' },
     // Enough to sort the alert's own tool first before the per-incident cap.
     take: 100,
-    select: { id: true, kind: true },
+    select: { id: true, name: true, kind: true },
   });
   const inferred = others
     .sort((a, b) => Number(preferred.has(b.kind)) - Number(preferred.has(a.kind)))
     .map(row => ({
       id: null,
       connectionId: row.id,
+      connectionName: row.name,
+      connectionKind: row.kind,
       source: 'INFERRED' as const,
       selector: {},
       recipes: null,
@@ -1533,11 +1540,13 @@ export async function collectEvidence(
   const jobs: Array<() => Promise<RecipeResult>> = [];
   const used: Array<{ id: string; connectionId: string }> = [];
   for (const binding of bindings) {
+    const connectionLabel = binding.connectionName
+      ? `${binding.connectionName.slice(0, 64)} (${binding.connectionId})`
+      : binding.connectionId;
     if (backingOff.has(backoffKey(binding.connectionId))) {
       missing.push({
         reason: 'RATE_LIMITED',
-        detail:
-          'A bound connection is backing off after a rate limit or failure; read again shortly.',
+        detail: `${connectionLabel} is backing off after a rate limit or failure; read again shortly.`,
       });
       continue;
     }
@@ -1545,7 +1554,9 @@ export async function collectEvidence(
     if (!lane || !lane.enabled) {
       missing.push({
         reason: 'CONNECTION_DISABLED',
-        detail: 'A bound connection is disabled or gone.',
+        detail: !lane
+          ? `Bound connection ${connectionLabel} is missing or deleted.`
+          : `${lane.connection.name.slice(0, 64)} (${binding.connectionId}) is disabled.`,
       });
       continue;
     }

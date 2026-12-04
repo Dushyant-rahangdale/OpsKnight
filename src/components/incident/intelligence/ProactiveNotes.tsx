@@ -6,6 +6,7 @@ import SquireMarkdown from '@/components/squire/SquireMarkdown';
 import { toneClasses } from '@/components/patterns/status-tone';
 import { EvidencePackView } from './EvidencePackView';
 import { AutoInvestigationFeedback } from './AutoInvestigationFeedback';
+import { RerunInvestigationButton } from './RerunInvestigationButton';
 import type {
   InvestigationView,
   ProactiveNotesView,
@@ -90,6 +91,7 @@ export function ProactiveNotes({
   action,
   assistantName = 'Squire',
   bare = false,
+  canManage = false,
 }: {
   incidentId: string;
   notes: ProactiveNotesView;
@@ -101,6 +103,8 @@ export function ProactiveNotes({
   assistantName?: string;
   /** Inside the inspector's trail: the step already has the heading and the action, so no own frame. */
   bare?: boolean;
+  /** Administrators may request a manual re-run of automatic investigation. */
+  canManage?: boolean;
 }) {
   const { briefing, nudge, postmortemDraft, investigation, verification, autoInvestigation } =
     notes;
@@ -243,10 +247,14 @@ export function ProactiveNotes({
             </p>
           )}
           {autoInvestigation.evidence && <EvidencePackView pack={autoInvestigation.evidence} />}
+          {canManage && <RerunInvestigationButton incidentId={incidentId} />}
           {decision?.mode === 'ON' && decision.completedAt && decision.ranDepth && (
             <AutoInvestigationFeedback incidentId={incidentId} current={decision.feedback} />
           )}
         </details>
+      )}
+      {!autoInvestigation && investigation && canManage && (
+        <RerunInvestigationButton incidentId={incidentId} />
       )}
 
       {briefing && (

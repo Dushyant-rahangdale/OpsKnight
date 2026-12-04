@@ -20,6 +20,7 @@ import IncidentTimeline from '@/components/incident/detail/IncidentTimeline';
 import InsightsInspectorHost from './InsightsInspectorHost';
 import InsightsSections, { runbookTrackRecord } from './InsightsSections';
 import IntelligenceStrip from './IntelligenceStrip';
+import { RerunInvestigationButton } from './RerunInvestigationButton';
 import IntelligenceStateNote from './IntelligenceStateNote';
 import { CAPABILITIES, hasCapability } from '@/lib/authorization';
 
@@ -292,14 +293,17 @@ async function InsightsSection({
             </p>
           )}
           {(investigation || failed) && proactive && (
-            <a
-              href="?insights=briefing"
-              data-insights-open="briefing"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-foreground underline-offset-2 hover:underline"
-            >
-              {investigation ? 'See full investigation' : 'See evidence'}
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
+            <div className="flex flex-wrap items-center gap-3">
+              <a
+                href="?insights=briefing"
+                data-insights-open="briefing"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-foreground underline-offset-2 hover:underline"
+              >
+                {investigation ? 'See full investigation' : 'See evidence'}
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+              {canManage && <RerunInvestigationButton incidentId={insights.incidentId} />}
+            </div>
           )}
         </div>
       )}

@@ -4,7 +4,80 @@
  * settings tabs (some are global switches, some per service, some on the Assistant tab), which is why this list
  * exists.
  */
+import { definitionSchema } from '../auto-investigation/contract';
+import { scopeChain } from '../auto-investigation/evaluate';
 import { intelligenceSettingsHref } from './routes';
+
+export interface AutoInvestigationPolicySummary {
+  scopeKey: string;
+  mode: string;
+  inheritParent: boolean;
+  definition: unknown;
+}
+
+function listFilterMatches(
+  filter: { in?: readonly string[]; notIn?: readonly string[] } | undefined,
+  value: string | null
+): boolean {
+  if (!filter) return true;
+  if (filter.in && filter.in.length > 0 && (!value || !filter.in.includes(value))) return false;
+  if (filter.notIn && value && filter.notIn.includes(value)) return false;
+  return true;
+}
+
+/**
+ * Counts services whose incidents can be automatically investigated by an active AutoInvestigationPolicy
+ * (service, team, or workspace rule) or a legacy per-service switch.
+ */
+export function countEnabledInvestigationServices(
+  services: ReadonlyArray<{ id: string; teamId: string | null }>,
+  policies: ReadonlyArray<AutoInvestigationPolicySummary>,
+  legacyServiceIds: ReadonlySet<string> = new Set()
+): number {
+  const byScope = new Map(
+    policies.map(policy => {
+      const parsed = definitionSchema.safeParse(policy.definition ?? {});
+      return [
+        policy.scopeKey,
+        {
+          ...policy,
+          rules: parsed.success ? parsed.data.rules : [],
+        },
+      ];
+    })
+  );
+  let count = 0;
+  for (const service of services) {
+    let decided = false;
+    for (const key of scopeChain(service.id, service.teamId)) {
+      const policy = byScope.get(key);
+      if (!policy) continue;
+      if (policy.mode === 'OFF') {
+        decided = true;
+        break;
+      }
+      const matchesService = policy.rules.some(
+        rule =>
+          rule.enabled &&
+          listFilterMatches(rule.match.services, service.id) &&
+          listFilterMatches(rule.match.teams, service.teamId)
+      );
+      if (matchesService) {
+        if (policy.mode === 'ON') count += 1;
+        decided = true;
+        break;
+      }
+      if (!policy.inheritParent) {
+        decided = true;
+        break;
+      }
+    }
+    if (!decided && legacyServiceIds.has(service.id)) {
+      count += 1;
+    }
+  }
+  return count;
+}
 
 export interface AiFeatureState {
   ai: {
@@ -197,7 +270,7 @@ export function aiFeatureGroups(state: AiFeatureState): AiFeatureGroup[] {
           what: 'Starts an investigation by itself when a high-urgency incident opens.',
           status: withModel(services.investigation > 0),
           detail: perService(services.investigation, services.total),
-          href: proactive,
+          href: intelligenceSettingsHref('assistant', 'auto-investigation'),
           linkLabel: 'Choose services',
         },
       ],

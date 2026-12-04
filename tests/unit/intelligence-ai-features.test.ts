@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { aiFeatureGroups, type AiFeatureState } from '@/lib/intelligence/settings/ai-features';
+import {
+  aiFeatureGroups,
+  countEnabledInvestigationServices,
+  type AiFeatureState,
+} from '@/lib/intelligence/settings/ai-features';
 
 const base: AiFeatureState = {
   ai: {
@@ -86,5 +90,56 @@ describe('aiFeatureGroups', () => {
       services: { total: 0, briefing: 0, nudge: 0, postmortemDraft: 0, investigation: 0 },
     };
     expect(find(empty, 'briefing').detail).toBe('No services yet');
+  });
+
+  it('links Automatic investigation to the auto-investigation settings section', () => {
+    expect(find(base, 'investigation').href).toBe('/settings/intelligence/ai#auto-investigation');
+  });
+});
+
+describe('countEnabledInvestigationServices', () => {
+  const services = [
+    { id: 'svc-1', teamId: 'team-1' },
+    { id: 'svc-2', teamId: 'team-1' },
+    { id: 'svc-3', teamId: null },
+  ];
+
+  it('counts workspace-wide rules while honoring service OFF overrides and selected-service filters', () => {
+    const workspaceOn = {
+      scopeKey: 'WORKSPACE',
+      mode: 'ON',
+      inheritParent: true,
+      definition: {
+        rules: [
+          { id: 'quick-main', label: 'Main', enabled: true, match: {}, action: { depth: 'INVESTIGATE' } },
+        ],
+      },
+    };
+    const serviceOff = {
+      scopeKey: 'SERVICE:svc-2',
+      mode: 'OFF',
+      inheritParent: true,
+      definition: { rules: [] },
+    };
+    expect(countEnabledInvestigationServices(services, [workspaceOn, serviceOff])).toBe(2);
+
+    const selectedOnly = {
+      scopeKey: 'WORKSPACE',
+      mode: 'ON',
+      inheritParent: true,
+      definition: {
+        rules: [
+          {
+            id: 'quick-main',
+            label: 'Main',
+            enabled: true,
+            match: { services: { in: ['svc-1'] } },
+            action: { depth: 'SUMMARY' },
+          },
+        ],
+      },
+    };
+    expect(countEnabledInvestigationServices(services, [selectedOnly])).toBe(1);
+    expect(countEnabledInvestigationServices(services, [selectedOnly], new Set(['svc-3']))).toBe(2);
   });
 });

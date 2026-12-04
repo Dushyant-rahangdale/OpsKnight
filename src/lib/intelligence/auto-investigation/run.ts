@@ -22,11 +22,13 @@ import {
 } from '../memory/proactive-live';
 import {
   AUTO_INVESTIGATION_LIMITS,
+  MATCH_TRIGGERS,
   estimatedTokens,
   parseDefinition,
   usesModel,
   type Depth,
   type RuleAction,
+  type Trigger,
 } from './contract';
 import { classificationTrigger, selectRule, type PolicyLink } from './evaluate';
 import { buildFacts, loadIncidentForFacts } from './facts';
@@ -132,10 +134,12 @@ async function spentByScope(scopeKey: string, since: Date): Promise<number> {
 async function reusableConclusion(
   incidentId: string,
   serviceId: string,
+  teamId: string | null,
   fingerprint: string | null,
   digest: string,
   windowMinutes: number,
-  now: Date
+  now: Date,
+  requiredDepth?: Depth
 ): Promise<{ incidentId: string; content: InvestigationContent } | null> {
   if (!fingerprint || windowMinutes <= 0) return null;
   const since = new Date(now.getTime() - windowMinutes * 60_000);
@@ -153,23 +157,69 @@ async function reusableConclusion(
   });
   const ids = peers.flatMap(row => (row.incidentId ? [row.incidentId] : []));
   if (!ids.length) return null;
-  const notes = await prisma.squireProactiveNote.findMany({
-    where: {
-      incidentId: { in: ids },
-      kind: { in: [EVIDENCE_NOTE_KIND, 'INVESTIGATION'] },
-      updatedAt: { gte: since },
-    },
-    select: { incidentId: true, kind: true, content: true },
-  });
+  const [notes, decisions, latestBinding, latestConnection] = await Promise.all([
+    prisma.squireProactiveNote.findMany({
+      where: {
+        incidentId: { in: ids },
+        kind: { in: [EVIDENCE_NOTE_KIND, 'INVESTIGATION'] },
+        updatedAt: { gte: since },
+      },
+      select: { incidentId: true, kind: true, content: true, updatedAt: true },
+    }),
+    prisma.autoInvestigationDecision.findMany({
+      where: { incidentId: { in: ids }, createdAt: { gte: since } },
+      orderBy: { createdAt: 'desc' },
+      select: { incidentId: true, outcome: true },
+    }),
+    prisma.telemetryBinding
+      ?.findFirst?.({
+        where: { serviceId },
+        orderBy: { updatedAt: 'desc' },
+        select: { updatedAt: true },
+      })
+      ?.catch(() => null) ?? Promise.resolve(null),
+    prisma.observabilityConnection
+      ?.findFirst?.({
+        where: {
+          OR: [
+            { telemetryBindings: { some: { serviceId } } },
+            { allowedTeamIds: { isEmpty: true } },
+            ...(teamId ? [{ allowedTeamIds: { has: teamId } }] : []),
+          ],
+        },
+        orderBy: { updatedAt: 'desc' },
+        select: { updatedAt: true },
+      })
+      ?.catch(() => null) ?? Promise.resolve(null),
+  ]);
+  const latestDecisionByIncident = new Map<string, string>();
+  for (const row of decisions) {
+    if (!latestDecisionByIncident.has(row.incidentId)) {
+      latestDecisionByIncident.set(row.incidentId, row.outcome);
+    }
+  }
+  const latestConfigMs = Math.max(
+    latestBinding?.updatedAt?.getTime() ?? 0,
+    latestConnection?.updatedAt?.getTime() ?? 0
+  );
   for (const id of ids) {
+    const decisionOutcome = latestDecisionByIncident.get(id);
+    // Never reuse unavailable, error, evidence-only, or degraded fallback outcomes across incidents.
+    if (decisionOutcome !== 'DONE' && decisionOutcome !== 'REUSED') continue;
     const evidence = notes.find(note => note.incidentId === id && note.kind === EVIDENCE_NOTE_KIND);
     const conclusion = notes.find(note => note.incidentId === id && note.kind === 'INVESTIGATION');
+    if (latestConfigMs > 0 && (!conclusion || conclusion.updatedAt.getTime() < latestConfigMs)) {
+      continue;
+    }
     const sameEvidence =
       evidence &&
       typeof evidence.content === 'object' &&
       evidence.content !== null &&
       Reflect.get(evidence.content, 'digest') === digest;
     const parsed = conclusion ? investigationContentSchema.safeParse(conclusion.content) : null;
+    if (requiredDepth === 'INVESTIGATE' && parsed?.success && parsed.data.auto?.depth !== 'INVESTIGATE') {
+      continue;
+    }
     if (sameEvidence && parsed?.success && parsed.data.auto && !parsed.data.partial)
       return { incidentId: id, content: parsed.data };
   }
@@ -344,7 +394,7 @@ const chatSafeAnswer = (content: InvestigationContent | null | undefined) =>
   content && content.readScope !== 'WORKSPACE' ? content.answer : null;
 
 export async function runAutoInvestigation(
-  item: Pick<ClaimedWorkItem, 'subjectKey' | 'generation'>,
+  item: Pick<ClaimedWorkItem, 'subjectKey' | 'generation' | 'force'>,
   budget: Budget,
   signal?: AbortSignal,
   deps: RunDependencies = {}
@@ -395,9 +445,14 @@ export async function runAutoInvestigation(
   const auto = existing?.success ? existing.data.auto : undefined;
 
   const extraction = parseDefinition(loaded.workspace?.definition ?? {}).extraction;
-  const trigger = classificationTrigger(incident, previous, loaded.reopened, now, {
+  const computedTrigger = classificationTrigger(incident, previous, loaded.reopened, now, {
     abandonedAfterMs: ABANDONED_AFTER_MS,
   });
+  const forcedTrigger: Trigger =
+    previous && (MATCH_TRIGGERS as readonly string[]).includes(previous.trigger)
+      ? (previous.trigger as Trigger)
+      : 'CREATED';
+  const trigger = computedTrigger ?? (item.force ? forcedTrigger : null);
   const intelligenceOff =
     (await resolveEffectivePolicy(incident.serviceId)).effectiveMode === 'OFF';
   if (trigger === null) {
@@ -536,7 +591,7 @@ export async function runAutoInvestigation(
     return 'skipped';
   }
   const { depth, downgrade } = admitted;
-  if (usesModel(depth)) {
+  if (!item.force && usesModel(depth)) {
     const linked = await correlatedRun(incidentId, action.dedupWindowMinutes, now);
     if (linked) {
       await record({
@@ -640,14 +695,16 @@ export async function runAutoInvestigation(
       action,
     });
     const reused =
-      pack && usesModel(depth)
+      !item.force && pack && usesModel(depth)
         ? await reusableConclusion(
             incidentId,
             incident.serviceId,
+            incident.teamId,
             incident.alerts.find(alert => alert.fingerprintHash)?.fingerprintHash ?? null,
             pack.digest,
             action.dedupWindowMinutes,
-            now
+            now,
+            depth
           )
         : null;
     if (reused) {
@@ -690,7 +747,7 @@ export async function runAutoInvestigation(
       const summarized = await summarize();
       escalate = depth === 'ESCALATING' && (!summarized || weak);
     }
-    if (depth === 'INVESTIGATE' || escalate) {
+    if (!reused && (depth === 'INVESTIGATE' || escalate)) {
       const investigation = await investigateIncident(
         incidentId,
         incident.serviceId,

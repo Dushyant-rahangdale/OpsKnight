@@ -1312,4 +1312,117 @@ describe('squire auto-investigation', () => {
     expect(decisions.filter(d => d.outcome === 'DONE:STORM_CAP')).toHaveLength(9);
     expect(decisions.every(d => !d.outcome.startsWith('FAILED'))).toBe(true);
   });
+
+  it('names the disabled connection in Not read when a bound connection is disabled', async () => {
+    const { audit, high, service } = await setup();
+    const disabled = await db.observabilityConnection.create({
+      data: {
+        name: 'E2E Prometheus',
+        kind: 'PROMETHEUS',
+        baseUrl: 'https://prom.example.test',
+        enabled: false,
+      },
+    });
+    await db.telemetryBinding.create({
+      data: {
+        serviceId: service.id,
+        connectionId: disabled.id,
+        selector: { matchers: 'job="checkout"' },
+      },
+    });
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'EVIDENCE' })]);
+    await run(high.id);
+    const note = await db.squireProactiveNote.findUniqueOrThrow({
+      where: { incidentId_kind: { incidentId: high.id, kind: 'EVIDENCE' } },
+    });
+    const missing = (note.content as { missing: Array<{ reason: string; detail: string }> }).missing;
+    expect(missing).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          reason: 'CONNECTION_DISABLED',
+          detail: expect.stringContaining(`E2E Prometheus (${disabled.id}) is disabled`),
+        }),
+      ])
+    );
+  });
+
+  it('never reuses INVESTIGATION_UNAVAILABLE outcomes, invalidates reuse on binding updates, and supports force re-runs', async () => {
+    const { audit, service, team, high, low, connection } = await setup({ ai: true });
+    await db.alert.updateMany({ data: { fingerprintHash: 'fp-unavailable' } });
+    await db.incident.update({ where: { id: low.id }, data: { urgency: 'HIGH' } });
+    await saveBinding(
+      {
+        serviceId: service.id,
+        connectionId: connection.id,
+        selector: { service: 'checkout' },
+        expectedRevision: 0,
+      },
+      audit
+    );
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'INVESTIGATE', delivery: { targets: [] } })]);
+
+    // First run fails in deep investigation (model returns malformed/error -> unavailable -> summary fallback).
+    model.script = {
+      shift: () => ({ status: 500, content: '{"error":"upstream"}' }),
+      length: 0,
+    } as unknown as FakeServer['script'];
+    await run(high.id);
+    const firstDecision = await db.autoInvestigationDecision.findFirstOrThrow({
+      where: { incidentId: high.id },
+    });
+    expect(firstDecision.outcome).toContain('INVESTIGATION_UNAVAILABLE');
+
+    // Second incident with same fingerprint must NOT reuse that unavailable run (and never record REUSED:INVESTIGATION_UNAVAILABLE).
+    scriptInvestigation();
+    await run(low.id);
+    const secondDecision = await db.autoInvestigationDecision.findFirstOrThrow({
+      where: { incidentId: low.id },
+    });
+    expect(secondDecision.outcome).toBe('DONE');
+    expect(secondDecision.outcome).not.toBe('REUSED:INVESTIGATION_UNAVAILABLE');
+    expect(secondDecision.linkedIncidentId).toBeNull();
+
+    // Update the binding so earlier conclusions become stale, then verify a third incident runs fresh instead of reusing `low`.
+    await db.telemetryBinding.updateMany({
+      where: { serviceId: service.id },
+      data: { selector: { service: 'checkout-v2' } },
+    });
+    const third = await createTestIncident('Checkout 500s #3', service.id, {
+      teamId: team.id,
+      urgency: 'HIGH',
+      createdAt: past(1 * MIN),
+    });
+    await db.alert.create({
+      data: {
+        serviceId: service.id,
+        incidentId: third.id,
+        severity: 'critical',
+        fingerprintHash: 'fp-unavailable',
+        labels: { 'labels.env': 'prod' },
+        payload: { summary: 'Checkout errors', source: 'Datadog', severity: 'critical' },
+      },
+    });
+    scriptInvestigation();
+    await run(third.id);
+    const thirdDecision = await db.autoInvestigationDecision.findFirstOrThrow({
+      where: { incidentId: third.id },
+    });
+    expect(thirdDecision.outcome).toBe('DONE');
+    expect(thirdDecision.linkedIncidentId).toBeNull();
+
+    // Explicit forced re-run on the first incident bypasses classification skip and runs cleanly.
+    scriptInvestigation();
+    const rerunOutcome = await runAutoInvestigation(
+      { subjectKey: high.id, generation: 99, force: true },
+      budget,
+      undefined,
+      deps
+    );
+    expect(rerunOutcome).toBe('ran');
+    const rerunDecisions = await db.autoInvestigationDecision.findMany({
+      where: { incidentId: high.id },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(rerunDecisions[0].outcome).toBe('DONE');
+  });
 });
