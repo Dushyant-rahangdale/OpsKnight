@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import prisma from '@/lib/prisma';
-import { getUserPermissions } from '@/lib/rbac';
-import { isAdministratorRole, PAGEABLE_USER_WHERE } from '@/lib/authorization';
+import { getCurrentAuthorizationActor, getUserPermissions } from '@/lib/rbac';
+import { isAdministratorRole } from '@/lib/authorization';
+import { loadTemplateEditorOptions } from '@/lib/incidents/template-editor-options';
 import { getAllTemplates } from '../template-actions';
 import { PageHeader } from '@/components/patterns';
 import TemplatesListClient from '@/components/incident/TemplatesListClient';
@@ -17,16 +17,11 @@ export default async function TemplatesPage() {
   const canManageTemplates = permissions.isResponderOrAbove;
   const isAdmin = isAdministratorRole(permissions.role);
 
-  const [templates, services, users] = await Promise.all([
+  const [templates, { services, users }] = await Promise.all([
     getAllTemplates(permissions.id, isAdmin),
-    prisma.service.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
     canManageTemplates
-      ? prisma.user.findMany({
-          where: { status: 'ACTIVE', ...PAGEABLE_USER_WHERE },
-          orderBy: { name: 'asc' },
-          select: { id: true, name: true },
-        })
-      : Promise.resolve([]),
+      ? getCurrentAuthorizationActor().then(loadTemplateEditorOptions)
+      : Promise.resolve({ services: [], users: [] }),
   ]);
 
   const totalCount = templates.length;

@@ -213,19 +213,30 @@ export default function ServiceRunbooks({
     ['library', 'agents', 'pools'].includes(resource)
   );
 
-  const query = (extra: Record<string, string> = {}) =>
-    new URLSearchParams({
+  const buildRunbooksHref = (overrides: Record<string, string | undefined> = {}) => {
+    const merged: Record<string, string | undefined> = {
       tab: 'runbooks',
-      rulesState,
-      rulesSearch,
-      ruleCatalog: catalogQuery,
-      ruleTargets: targetQuery,
-      ...extra,
-    }).toString();
+      rulesState: selectedState,
+      rulesSearch: rulesSearch.trim() || undefined,
+      ruleCatalog: catalogQuery || undefined,
+      ruleTargets: targetQuery || undefined,
+      ...overrides,
+    };
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(merged)) {
+      if (value) params.set(key, value);
+    }
+    return `/services/${serviceId}?${params.toString()}`;
+  };
 
   const archived = rulesState === 'archived';
   const hasActiveFilters = Boolean(
-    searchQuery.trim() || modeFilter !== 'ALL' || archived || catalogQuery || targetQuery
+    rulesSearch.trim() ||
+    searchQuery.trim() ||
+    modeFilter !== 'ALL' ||
+    archived ||
+    catalogQuery ||
+    targetQuery
   );
 
   if (loadError || loadErrors.includes('bindings')) {
@@ -368,8 +379,9 @@ export default function ServiceRunbooks({
                 count={bindings.length}
                 onClick={() => {
                   setModeFilter('ALL');
-                  if (archived)
-                    router.push(`/services/${serviceId}?tab=runbooks&rulesState=active`);
+                  if (archived) {
+                    router.push(buildRunbooksHref({ rulesState: 'active', rulesAfter: undefined }));
+                  }
                 }}
               >
                 All rules
@@ -381,8 +393,9 @@ export default function ServiceRunbooks({
                 count={countMode('AUTOMATIC')}
                 onClick={() => {
                   setModeFilter(modeFilter === 'AUTOMATIC' ? 'ALL' : 'AUTOMATIC');
-                  if (archived)
-                    router.push(`/services/${serviceId}?tab=runbooks&rulesState=active`);
+                  if (archived) {
+                    router.push(buildRunbooksHref({ rulesState: 'active', rulesAfter: undefined }));
+                  }
                 }}
               >
                 Automatic
@@ -394,8 +407,9 @@ export default function ServiceRunbooks({
                 count={countMode('SUGGESTED')}
                 onClick={() => {
                   setModeFilter(modeFilter === 'SUGGESTED' ? 'ALL' : 'SUGGESTED');
-                  if (archived)
-                    router.push(`/services/${serviceId}?tab=runbooks&rulesState=active`);
+                  if (archived) {
+                    router.push(buildRunbooksHref({ rulesState: 'active', rulesAfter: undefined }));
+                  }
                 }}
               >
                 Suggested
@@ -406,8 +420,9 @@ export default function ServiceRunbooks({
                 count={countMode('MANUAL')}
                 onClick={() => {
                   setModeFilter(modeFilter === 'MANUAL' ? 'ALL' : 'MANUAL');
-                  if (archived)
-                    router.push(`/services/${serviceId}?tab=runbooks&rulesState=active`);
+                  if (archived) {
+                    router.push(buildRunbooksHref({ rulesState: 'active', rulesAfter: undefined }));
+                  }
                 }}
               >
                 Manual
@@ -417,7 +432,10 @@ export default function ServiceRunbooks({
                 active={archived}
                 onClick={() =>
                   router.push(
-                    `/services/${serviceId}?tab=runbooks&rulesState=${archived ? 'active' : 'archived'}`
+                    buildRunbooksHref({
+                      rulesState: archived ? 'active' : 'archived',
+                      rulesAfter: undefined,
+                    })
                   )
                 }
               >
@@ -427,10 +445,21 @@ export default function ServiceRunbooks({
           }
           search={{
             id: `${ids}-search`,
-            value: searchQuery,
-            onChange: setSearchQuery,
+            value: rulesSearch,
+            onChange: value => {
+              const trimmed = value.trim();
+              setSearchQuery(trimmed);
+              router.push(
+                buildRunbooksHref({
+                  rulesSearch: trimmed || undefined,
+                  rulesAfter: undefined,
+                }),
+                { scroll: false }
+              );
+            },
             placeholder: 'Search rules by name, runbook, or target agent…',
             label: 'Search rules',
+            debounceMs: 300,
           }}
           filters={
             <FilterField label="Rule history" htmlFor={`${ids}-state`}>
@@ -439,11 +468,7 @@ export default function ServiceRunbooks({
                 onValueChange={value => {
                   const val = value === 'archived' ? 'archived' : 'active';
                   setSelectedState(val);
-                  const params = new URLSearchParams();
-                  params.set('tab', 'runbooks');
-                  if (val) params.set('rulesState', val);
-                  if (searchQuery) params.set('rulesSearch', searchQuery);
-                  router.push(`/services/${serviceId}?${params.toString()}`);
+                  router.push(buildRunbooksHref({ rulesState: val, rulesAfter: undefined }));
                 }}
               >
                 <SelectTrigger
@@ -543,7 +568,10 @@ export default function ServiceRunbooks({
           </p>
           <Button asChild variant="outline" size="sm" className="h-10 gap-1.5 text-xs sm:h-8">
             <Link
-              href={`/services/${serviceId}?${query({ rulesCheck: '1', rulesAfter: pagination?.after ?? '' })}`}
+              href={buildRunbooksHref({
+                rulesCheck: '1',
+                rulesAfter: pagination?.after || undefined,
+              })}
             >
               <ShieldCheck className="h-3.5 w-3.5 text-status-ok" aria-hidden />
               <span>Verify readiness</span>
@@ -614,8 +642,14 @@ export default function ServiceRunbooks({
               variant="outline"
               size="sm"
               onClick={() => {
-                setSearchQuery(rulesSearch);
+                setSearchQuery('');
                 setModeFilter('ALL');
+                if (rulesSearch) {
+                  router.push(
+                    buildRunbooksHref({ rulesSearch: undefined, rulesAfter: undefined }),
+                    { scroll: false }
+                  );
+                }
               }}
             >
               Reset Filters
@@ -636,14 +670,12 @@ export default function ServiceRunbooks({
           <div className="flex gap-2">
             {pagination.after && (
               <Button asChild variant="outline" size="sm" className="h-8 text-xs">
-                <Link href={`/services/${serviceId}?${query()}`}>First rules</Link>
+                <Link href={buildRunbooksHref({ rulesAfter: undefined })}>First rules</Link>
               </Button>
             )}
             {pagination.hasNext && (
               <Button asChild variant="outline" size="sm" className="h-8 text-xs">
-                <Link
-                  href={`/services/${serviceId}?${query({ rulesAfter: pagination.nextCursor ?? '' })}`}
-                >
+                <Link href={buildRunbooksHref({ rulesAfter: pagination.nextCursor || undefined })}>
                   Next rules
                 </Link>
               </Button>

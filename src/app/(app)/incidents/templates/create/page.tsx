@@ -1,7 +1,6 @@
-import prisma from '@/lib/prisma';
-import { PAGEABLE_USER_WHERE } from '@/lib/authorization';
 import Link from 'next/link';
-import { getUserPermissions } from '@/lib/rbac';
+import { getCurrentAuthorizationActor, getUserPermissions } from '@/lib/rbac';
+import { loadTemplateEditorOptions } from '@/lib/incidents/template-editor-options';
 import { redirect } from 'next/navigation';
 import TemplateCreateForm from '@/components/incident/TemplateCreateForm';
 import { PageHeader } from '@/components/patterns';
@@ -28,13 +27,8 @@ export default async function CreateTemplatePage({
     redirect('/incidents/templates');
   }
 
-  const [services, users, resolvedSearchParams] = await Promise.all([
-    prisma.service.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
-    prisma.user.findMany({
-      where: { status: 'ACTIVE', ...PAGEABLE_USER_WHERE },
-      orderBy: { name: 'asc' },
-      select: { id: true, name: true },
-    }),
+  const [{ services, users }, resolvedSearchParams] = await Promise.all([
+    getCurrentAuthorizationActor().then(loadTemplateEditorOptions),
     searchParams,
   ]);
   const errorCode = resolvedSearchParams?.error;
