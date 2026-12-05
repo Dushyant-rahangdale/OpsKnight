@@ -69,6 +69,65 @@ describe('FilterBar', () => {
     expect(onChange).toHaveBeenLastCalledWith('web');
   });
 
+  it('invokes the latest onChange callback when filters rerender before the debounce fires', () => {
+    vi.useFakeTimers();
+    const staleOnChange = vi.fn();
+    const latestOnChange = vi.fn();
+    const { rerender } = render(
+      <FilterBar
+        search={{ value: '', onChange: staleOnChange, placeholder: 'Search', debounceMs: 300 }}
+      />
+    );
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), {
+      target: { value: 'incident' },
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
+
+    // Simulate selecting another filter before debounce fires: callback updates while value stays ''.
+    rerender(
+      <FilterBar
+        search={{ value: '', onChange: latestOnChange, placeholder: 'Search', debounceMs: 300 }}
+      />
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
+
+    expect(staleOnChange).not.toHaveBeenCalled();
+    expect(latestOnChange).toHaveBeenCalledWith('incident');
+  });
+
+  it('clears a pending unsubmitted search draft and cancels timer when Clear all is clicked', () => {
+    vi.useFakeTimers();
+    const onChange = vi.fn();
+    const onClearAll = vi.fn();
+    render(
+      <FilterBar
+        hasActiveFilters
+        onClearAll={onClearAll}
+        search={{ value: '', onChange, placeholder: 'Search', debounceMs: 300 }}
+      />
+    );
+
+    const input = screen.getByRole('searchbox', { name: 'Search' });
+    fireEvent.change(input, { target: { value: 'database' } });
+    expect(input).toHaveValue('database');
+
+    fireEvent.click(screen.getByRole('button', { name: /clear all/i }));
+    expect(onClearAll).toHaveBeenCalledTimes(1);
+    expect(input).toHaveValue('');
+
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('exposes chip state and a collapsible advanced section', () => {
     const onToggle = vi.fn();
     const onRemove = vi.fn();

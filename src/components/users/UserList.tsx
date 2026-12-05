@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useMemo, type ReactNode } from 'react';
+import { useState, useCallback, useMemo, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -87,6 +87,17 @@ type User = {
     teamId: string;
     team: { name: string };
   }>;
+};
+
+type FieldOverride = {
+  value: string;
+  token: number;
+  settled: boolean;
+};
+
+type UserOverride = {
+  role?: FieldOverride;
+  status?: FieldOverride;
 };
 
 type Team = {
@@ -177,15 +188,51 @@ export default function UserList({
   const [isBulkActionPending, setIsBulkActionPending] = useState(false);
   const [bulkRotationImpact, setBulkRotationImpact] = useState<RotationImpact | null>(null);
   const [inspectedUserId, setInspectedUserId] = useState<string | null>(null);
-  const [optimisticOverrides, setOptimisticOverrides] = useState<
-    Map<string, { role?: string; status?: string }>
-  >(() => new Map());
+  const [optimisticOverrides, setOptimisticOverrides] = useState<Map<string, UserOverride>>(
+    () => new Map()
+  );
+  const [syncedUsers, setSyncedUsers] = useState(users);
+  const overrideSeqRef = useRef(0);
+
+  if (syncedUsers !== users) {
+    setSyncedUsers(users);
+    if (optimisticOverrides.size > 0) {
+      const prevById = new Map(syncedUsers.map(user => [user.id, user]));
+      const nextOverrides = new Map<string, UserOverride>();
+      for (const user of users) {
+        const current = optimisticOverrides.get(user.id);
+        if (!current) continue;
+        const prevUser = prevById.get(user.id);
+        const nextEntry: UserOverride = {};
+        // Drop overrides once their mutation has settled or authoritative props change that field.
+        if (current.role && !current.role.settled && (!prevUser || prevUser.role === user.role)) {
+          nextEntry.role = current.role;
+        }
+        if (
+          current.status &&
+          !current.status.settled &&
+          (!prevUser || prevUser.status === user.status)
+        ) {
+          nextEntry.status = current.status;
+        }
+        if (nextEntry.role || nextEntry.status) {
+          nextOverrides.set(user.id, nextEntry);
+        }
+      }
+      setOptimisticOverrides(nextOverrides);
+    }
+  }
 
   const effectiveUsers = useMemo(
     () =>
       users.map(user => {
         const patch = optimisticOverrides.get(user.id);
-        return patch ? { ...user, ...patch } : user;
+        if (!patch) return user;
+        return {
+          ...user,
+          ...(patch.role ? { role: patch.role.value } : {}),
+          ...(patch.status ? { status: patch.status.value } : {}),
+        };
       }),
     [users, optimisticOverrides]
   );
@@ -252,39 +299,151 @@ export default function UserList({
       );
   };
 
+  // Per-user callbacks shared by the table row menu and the card, with instant optimistic state.
+  const beginOptimistic = useCallback(
+    (userIds: string[], field: 'role' | 'status', value: string): number => {
+      const token = ++overrideSeqRef.current;
+      const entry: FieldOverride = { value, token, settled: false };
+      setOptimisticOverrides(prev => {
+        const next = new Map(prev);
+        for (const userId of userIds) {
+          const current = next.get(userId);
+          next.set(
+            userId,
+            field === 'role' ? { ...current, role: entry } : { ...current, status: entry }
+          );
+        }
+        return next;
+      });
+      return token;
+    },
+    []
+  );
+
+  const finishOptimistic = useCallback(
+    (userIds: string[], field: 'role' | 'status', token: number, failed: boolean) => {
+      setOptimisticOverrides(prev => {
+        let changed = false;
+        const next = new Map(prev);
+        for (const userId of userIds) {
+          const current = next.get(userId);
+          const entry = current ? (field === 'role' ? current.role : current.status) : undefined;
+          if (!current || !entry || entry.token !== token) continue;
+          changed = true;
+          const remaining = field === 'role' ? current.status : current.role;
+          if (failed) {
+            if (remaining) {
+              next.set(userId, field === 'role' ? { status: remaining } : { role: remaining });
+            } else {
+              next.delete(userId);
+            }
+          } else {
+            const settledEntry = { ...entry, settled: true };
+            next.set(
+              userId,
+              field === 'role'
+                ? { ...current, role: settledEntry }
+                : { ...current, status: settledEntry }
+            );
+          }
+        }
+        return changed ? next : prev;
+      });
+    },
+    []
+  );
+
+  const runOptimisticMutation = useCallback(
+    async (
+      userId: string,
+      field: 'role' | 'status',
+      value: string,
+      execute: () => Promise<{ error?: string } | undefined>,
+      successMessage: string,
+      errorMessage: string
+    ) => {
+      const token = beginOptimistic([userId], field, value);
+      try {
+        const result = await execute();
+        if (result?.error) {
+          finishOptimistic([userId], field, token, true);
+          toast.error(result.error);
+        } else {
+          finishOptimistic([userId], field, token, false);
+          toast.success(successMessage);
+        }
+      } catch {
+        finishOptimistic([userId], field, token, true);
+        toast.error(errorMessage);
+      }
+    },
+    [beginOptimistic, finishOptimistic]
+  );
+
   const handleBulkAction = async (action: 'DEACTIVATE' | 'ACTIVATE' | 'DELETE') => {
-    if (selectedIds.size === 0) return;
+    const targetIds = Array.from(selectedIds);
+    if (targetIds.length === 0) return;
     setIsBulkActionPending(true);
+    // Only disabled users transition on bulk activate; never flash INVITED/ACTIVE rows.
+    const optimisticIds =
+      action === 'ACTIVATE'
+        ? effectiveUsers
+            .filter(user => selectedIds.has(user.id) && user.status === 'DISABLED')
+            .map(user => user.id)
+        : action === 'DEACTIVATE'
+          ? targetIds
+          : [];
+    const optimisticStatus =
+      action === 'DEACTIVATE' ? 'DISABLED' : action === 'ACTIVATE' ? 'ACTIVE' : null;
+    const statusToken =
+      optimisticStatus && optimisticIds.length > 0
+        ? beginOptimistic(optimisticIds, 'status', optimisticStatus)
+        : null;
+    const optimisticSet = new Set(optimisticIds);
 
     try {
       if (bulkUpdateUsers) {
         const formData = new FormData();
         formData.set('bulkAction', action.toLowerCase());
-        Array.from(selectedIds).forEach(id => formData.append('userIds', id));
+        targetIds.forEach(id => formData.append('userIds', id));
         const res = await bulkUpdateUsers({}, formData);
         if (res?.error) {
+          if (statusToken !== null) finishOptimistic(optimisticIds, 'status', statusToken, true);
           toast.error(res.error);
         } else {
+          if (statusToken !== null) finishOptimistic(optimisticIds, 'status', statusToken, false);
           toast.success(
             res?.message ||
-              `${action === 'DELETE' ? 'Deleted' : action === 'ACTIVATE' ? 'Activated' : 'Deactivated'} ${selectedIds.size} user(s)`
+              `${action === 'DELETE' ? 'Deleted' : action === 'ACTIVATE' ? 'Activated' : 'Deactivated'} ${targetIds.length} user(s)`
           );
           setPickedIds(new Set());
         }
       } else {
         const results = await Promise.all(
-          Array.from(selectedIds).map(async id => {
+          targetIds.map(async id => {
             if (action === 'DEACTIVATE') return { id, result: await deactivateUser(id) };
             if (action === 'ACTIVATE') return { id, result: await reactivateUser(id) };
             return { id, result: await deleteUser(id) };
           })
         );
         const failures = results.filter(entry => entry.result?.error);
-        const succeeded = results.length - failures.length;
+        const succeededIds = results.filter(entry => !entry.result?.error).map(entry => entry.id);
+        if (statusToken !== null) {
+          const okOptimistic = succeededIds.filter(id => optimisticSet.has(id));
+          const failOptimistic = failures
+            .map(entry => entry.id)
+            .filter(id => optimisticSet.has(id));
+          if (okOptimistic.length > 0) {
+            finishOptimistic(okOptimistic, 'status', statusToken, false);
+          }
+          if (failOptimistic.length > 0) {
+            finishOptimistic(failOptimistic, 'status', statusToken, true);
+          }
+        }
 
-        if (succeeded > 0) {
+        if (succeededIds.length > 0) {
           toast.success(
-            `${action === 'DELETE' ? 'Deleted' : action === 'ACTIVATE' ? 'Activated' : 'Deactivated'} ${succeeded} user${succeeded === 1 ? '' : 's'}`
+            `${action === 'DELETE' ? 'Deleted' : action === 'ACTIVATE' ? 'Activated' : 'Deactivated'} ${succeededIds.length} user${succeededIds.length === 1 ? '' : 's'}`
           );
         }
         if (failures.length > 0) {
@@ -297,60 +456,48 @@ export default function UserList({
         setPickedIds(new Set(failures.map(entry => entry.id)));
       }
     } catch {
+      if (statusToken !== null) finishOptimistic(optimisticIds, 'status', statusToken, true);
       toast.error('Failed to perform bulk action');
     } finally {
       setIsBulkActionPending(false);
     }
   };
 
-  // Per-user callbacks shared by the table row menu and the card, with instant optimistic state.
-  const setOptimistic = useCallback(
-    (userId: string, patch: { role?: string; status?: string } | null) => {
-      setOptimisticOverrides(prev => {
-        const next = new Map(prev);
-        if (patch) next.set(userId, { ...next.get(userId), ...patch });
-        else next.delete(userId);
-        return next;
-      });
-    },
-    []
-  );
-
   const userProps = useCallback(
     (user: User) => {
       const handleUpdateRole = async (role: string) => {
-        setOptimistic(user.id, { role });
         const formData = new FormData();
         formData.append('role', role);
-        const result = await updateUserRole(user.id, formData);
-        if (result?.error) {
-          setOptimistic(user.id, null);
-          toast.error(result.error);
-        } else {
-          toast.success('Role updated');
-        }
+        await runOptimisticMutation(
+          user.id,
+          'role',
+          role,
+          () => updateUserRole(user.id, formData),
+          'Role updated',
+          'Failed to update role'
+        );
       };
 
       const handleDeactivate = async () => {
-        setOptimistic(user.id, { status: 'DISABLED' });
-        const result = await deactivateUser(user.id);
-        if (result?.error) {
-          setOptimistic(user.id, null);
-          toast.error(result.error);
-        } else {
-          toast.success('User disabled');
-        }
+        await runOptimisticMutation(
+          user.id,
+          'status',
+          'DISABLED',
+          () => deactivateUser(user.id),
+          'User disabled',
+          'Failed to disable user'
+        );
       };
 
       const handleReactivate = async () => {
-        setOptimistic(user.id, { status: 'ACTIVE' });
-        const result = await reactivateUser(user.id);
-        if (result?.error) {
-          setOptimistic(user.id, null);
-          toast.error(result.error);
-        } else {
-          toast.success('User reactivated');
-        }
+        await runOptimisticMutation(
+          user.id,
+          'status',
+          'ACTIVE',
+          () => reactivateUser(user.id),
+          'User reactivated',
+          'Failed to reactivate user'
+        );
       };
 
       const handleDelete = async () => {
@@ -396,7 +543,7 @@ export default function UserList({
       };
     },
     [
-      setOptimistic,
+      runOptimisticMutation,
       updateUserRole,
       deactivateUser,
       reactivateUser,

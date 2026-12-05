@@ -1,7 +1,8 @@
 'use client';
 
 import { useTransition } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { usePendingQueryParams } from '@/hooks/usePendingQueryParams';
 import { Button } from '@/components/ui/shadcn/button';
 import {
   Select,
@@ -42,20 +43,21 @@ export default function AuditFilters({
   logsData = [],
 }: AuditFiltersProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const { buildQuery, resetPendingQuery } = usePendingQueryParams();
   const [, startTransition] = useTransition();
 
   const updateParam = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (!value || value === 'ALL') {
-      params.delete(key);
-    } else {
-      params.set(key, value);
-    }
-    params.delete('page');
+    const { nextQuery } = buildQuery(params => {
+      if (!value || value === 'ALL') {
+        params.delete(key);
+      } else {
+        params.set(key, value);
+      }
+      params.delete('page');
+    });
 
     startTransition(() => {
-      router.push(`/audit?${params.toString()}`);
+      router.push(nextQuery ? `/audit?${nextQuery}` : '/audit');
     });
   };
 
@@ -66,6 +68,7 @@ export default function AuditFilters({
     currentVia !== 'ALL';
 
   const handleReset = () => {
+    resetPendingQuery();
     startTransition(() => {
       router.push('/audit');
     });

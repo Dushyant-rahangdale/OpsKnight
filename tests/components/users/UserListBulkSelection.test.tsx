@@ -108,4 +108,109 @@ describe('UserList bulk selection', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /close panel/i }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('reconciles reactivated invited users back to INVITED when refreshed props arrive', async () => {
+    let resolveReactivate!: () => void;
+    const reactivateUser = vi.fn(
+      () =>
+        new Promise<undefined>(resolve => {
+          resolveReactivate = () => resolve(undefined);
+        })
+    );
+    const disabledInvited = [{ ...person('u1', 'Alice'), status: 'DISABLED' }];
+    const restoredInvited = [{ ...person('u1', 'Alice'), status: 'INVITED' }];
+
+    const makeElement = (users: ReturnType<typeof person>[]) => (
+      <UserList
+        users={users}
+        currentUserId="me"
+        isAdmin
+        teams={[]}
+        updateUserRole={noop}
+        addUserToTeam={noop}
+        deactivateUser={noop}
+        reactivateUser={reactivateUser}
+        deleteUser={noop}
+        generateInvite={vi.fn(async () => ({ error: null }))}
+        getUserDependencyReport={vi.fn(async () => ({}))}
+      />
+    );
+
+    const { rerender } = render(makeElement(disabledInvited));
+
+    fireEvent.pointerDown(
+      screen.getAllByRole('button', { name: 'Open user actions for Alice' })[0],
+      { button: 0, pointerType: 'mouse' }
+    );
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Activate User' }));
+
+    // While in-flight, optimistic status renders Active.
+    expect(screen.getAllByText('Active').length).toBeGreaterThan(0);
+
+    resolveReactivate();
+    await waitFor(() => expect(reactivateUser).toHaveBeenCalledWith('u1'));
+
+    // Authoritative server refresh restores an account without password to INVITED.
+    rerender(makeElement(restoredInvited));
+    expect(screen.getAllByText('Invited').length).toBeGreaterThan(0);
+    expect(screen.queryAllByText('Active')).toHaveLength(0);
+
+    fireEvent.pointerDown(
+      screen.getAllByRole('button', { name: 'Open user actions for Alice' })[0],
+      { button: 0, pointerType: 'mouse' }
+    );
+    expect(await screen.findByRole('menuitem', { name: 'Get Invite Link' })).toBeInTheDocument();
+  });
+
+  it('replaces an earlier single-user override on a subsequent bulk status change', async () => {
+    const deactivateUser = vi.fn(async () => undefined);
+    const bulkUpdateUsers = vi.fn(async () => ({ success: true, message: 'Activated 1 user' }));
+    const activeUsers = [{ ...person('u1', 'Alice'), status: 'ACTIVE' }];
+
+    const makeElement = (users: ReturnType<typeof person>[]) => (
+      <UserList
+        users={users}
+        currentUserId="me"
+        isAdmin
+        teams={[]}
+        updateUserRole={noop}
+        addUserToTeam={noop}
+        deactivateUser={deactivateUser}
+        reactivateUser={noop}
+        deleteUser={noop}
+        generateInvite={vi.fn(async () => ({ error: null }))}
+        getUserDependencyReport={vi.fn(async () => ({}))}
+        bulkUpdateUsers={bulkUpdateUsers}
+      />
+    );
+
+    const { rerender } = render(makeElement(activeUsers));
+
+    // Trigger single-user deactivation override.
+    fireEvent.pointerDown(
+      screen.getAllByRole('button', { name: 'Open user actions for Alice' })[0],
+      { button: 0, pointerType: 'mouse' }
+    );
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Deactivate User' }));
+    const singleDialog = await screen.findByRole('alertdialog');
+    fireEvent.click(within(singleDialog).getByRole('button', { name: 'Deactivate' }));
+    await waitFor(() => expect(deactivateUser).toHaveBeenCalledWith('u1'));
+    expect(screen.getAllByText('Disabled').length).toBeGreaterThan(0);
+
+    // Select Alice and run bulk Activate before refreshed server props arrive.
+    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Select Alice' })[0]);
+    fireEvent.pointerDown(screen.getByRole('button', { name: /Actions/ }), {
+      button: 0,
+      pointerType: 'mouse',
+    });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Activate' }));
+
+    await waitFor(() => expect(bulkUpdateUsers).toHaveBeenCalledTimes(1));
+    expect(screen.getAllByText('Active').length).toBeGreaterThan(0);
+
+    // Authoritative server refresh confirms INVITED or ACTIVE cleanly without old single override.
+    rerender(makeElement([{ ...person('u1', 'Alice'), status: 'INVITED' }]));
+    expect(screen.getAllByText('Invited').length).toBeGreaterThan(0);
+    expect(screen.queryAllByText('Disabled')).toHaveLength(0);
+  });
 });

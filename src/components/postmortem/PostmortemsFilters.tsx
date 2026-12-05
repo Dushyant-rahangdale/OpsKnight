@@ -1,7 +1,8 @@
 'use client';
 
 import { useTransition } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { usePendingQueryParams } from '@/hooks/usePendingQueryParams';
 import { Button } from '@/components/ui/shadcn/button';
 import {
   Select,
@@ -56,7 +57,7 @@ export default function PostmortemsFilters({
   postmortemsData = [],
 }: PostmortemsFiltersProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const { buildQuery, resetPendingQuery } = usePendingQueryParams();
   const [, startTransition] = useTransition();
 
   const updateParam = (
@@ -64,16 +65,16 @@ export default function PostmortemsFilters({
     value: string,
     { replace = false }: { replace?: boolean } = {}
   ) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (!value || value === 'ALL') {
-      params.delete(key);
-    } else {
-      params.set(key, value);
-    }
-    params.delete('page'); // Reset to page 1
+    const { nextQuery } = buildQuery(params => {
+      if (!value || value === 'ALL') {
+        params.delete(key);
+      } else {
+        params.set(key, value);
+      }
+      params.delete('page'); // Reset to page 1
+    });
 
-    const qs = params.toString();
-    const nextUrl = qs ? `/postmortems?${qs}` : '/postmortems';
+    const nextUrl = nextQuery ? `/postmortems?${nextQuery}` : '/postmortems';
     startTransition(() => {
       if (replace) router.replace(nextUrl, { scroll: false });
       else router.push(nextUrl, { scroll: false });
@@ -90,6 +91,7 @@ export default function PostmortemsFilters({
     Boolean(currentServiceId && currentServiceId !== 'ALL');
 
   const handleReset = () => {
+    resetPendingQuery();
     startTransition(() => {
       router.push('/postmortems', { scroll: false });
     });

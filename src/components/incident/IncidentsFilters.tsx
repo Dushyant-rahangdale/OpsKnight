@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useState, useTransition } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { usePendingQueryParams } from '@/hooks/usePendingQueryParams';
 import { useCreateIncidentModal } from '@/contexts/IncidentCreationModalContext';
 import {
   Select,
@@ -73,33 +74,32 @@ export default function IncidentsFilters({
 }: IncidentsFiltersProps) {
   const router = useRouter();
   const { openCreateIncident } = useCreateIncidentModal();
-  const searchParams = useSearchParams();
+  const { buildQuery, resetPendingQuery } = usePendingQueryParams();
   const [isPending, startTransition] = useTransition();
   const [serviceOpen, setServiceOpen] = useState(false);
 
   const updateParams = useCallback(
     (updates: Record<string, string>, { replace = false }: { replace?: boolean } = {}) => {
-      const currentQuery = searchParams.toString();
-      const params = new URLSearchParams(currentQuery);
-      params.delete('page');
-      Object.entries(updates).forEach(([key, value]) => {
-        if (key === 'filter') {
-          params.delete('status');
-          if (value === '' || value === 'all') {
+      const { prevQuery, nextQuery } = buildQuery(params => {
+        params.delete('page');
+        Object.entries(updates).forEach(([key, value]) => {
+          if (key === 'filter') {
+            params.delete('status');
+            if (value === '' || value === 'all') {
+              params.delete(key);
+            } else {
+              params.set(key, value);
+            }
+            return;
+          }
+          if (value === 'all' || value === '' || value === 'newest') {
             params.delete(key);
           } else {
             params.set(key, value);
           }
-          return;
-        }
-        if (value === 'all' || value === '' || value === 'newest') {
-          params.delete(key);
-        } else {
-          params.set(key, value);
-        }
+        });
       });
-      const nextQuery = params.toString();
-      if (nextQuery === currentQuery) return;
+      if (nextQuery === prevQuery) return;
       startTransition(() => {
         const nextUrl = nextQuery ? `/incidents?${nextQuery}` : '/incidents';
         // Keep scroll position; search replaces history so Back isn't one entry per keystroke.
@@ -107,7 +107,7 @@ export default function IncidentsFilters({
         else router.push(nextUrl, { scroll: false });
       });
     },
-    [router, searchParams, startTransition]
+    [buildQuery, router, startTransition]
   );
 
   const onSearchChange = useCallback(
@@ -121,6 +121,7 @@ export default function IncidentsFilters({
   );
 
   const clearFilters = () => {
+    resetPendingQuery();
     startTransition(() => {
       router.push('/incidents', { scroll: false });
     });

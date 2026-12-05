@@ -2,7 +2,8 @@
 
 import { Fragment, useState, useTransition } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { usePendingQueryParams } from '@/hooks/usePendingQueryParams';
 import { AlertTriangle, Bug, ChevronDown, Info, ScrollText, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
@@ -91,24 +92,25 @@ export default function SystemLogsView({
 }) {
   const router = useRouter();
   const pathname = usePathname() ?? '/system-logs';
-  const searchParams = useSearchParams();
+  const { searchParams, buildQuery, resetPendingQuery } = usePendingQueryParams();
   const [, startTransition] = useTransition();
   const { userTimeZone } = useTimezone();
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [componentDraft, setComponentDraft] = useState(currentComponent);
 
   const updateParam = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams?.toString() ?? '');
-    if (!value || value === 'ALL') params.delete(key);
-    else params.set(key, value);
-    params.delete('page');
-    const query = params.toString();
-    startTransition(() => router.push(query ? `${pathname}?${query}` : pathname));
+    const { nextQuery } = buildQuery(params => {
+      if (!value || value === 'ALL') params.delete(key);
+      else params.set(key, value);
+      params.delete('page');
+    });
+    startTransition(() => router.push(nextQuery ? `${pathname}?${nextQuery}` : pathname));
   };
 
   const hasActiveFilters = Boolean(currentLevel || currentSearch || currentComponent);
   const clearAll = () => {
     setComponentDraft('');
+    resetPendingQuery();
     startTransition(() => router.push(pathname));
   };
 

@@ -49,11 +49,23 @@ export type FilterBarProps = {
   className?: string;
 };
 
-function FilterSearchInput({ search }: { search: FilterBarSearch }) {
+function FilterSearchInput({
+  search,
+  clearSignal = 0,
+}: {
+  search: FilterBarSearch;
+  clearSignal?: number;
+}) {
   const { value, onChange, placeholder = 'Search…', label, id, debounceMs = 0 } = search;
   const [draft, setDraft] = useState(value);
   const [synced, setSynced] = useState(value);
+  const [syncedClearSignal, setSyncedClearSignal] = useState(clearSignal);
   const timerRef = useRef<number | null>(null);
+  const onChangeRef = useRef(onChange);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
 
   const cancelTimer = () => {
     if (timerRef.current !== null) {
@@ -67,28 +79,33 @@ function FilterSearchInput({ search }: { search: FilterBarSearch }) {
     setDraft(value);
   }
 
+  if (syncedClearSignal !== clearSignal) {
+    setSyncedClearSignal(clearSignal);
+    setDraft('');
+  }
+
   useEffect(() => {
     cancelTimer();
     return cancelTimer;
-  }, [value]);
+  }, [value, clearSignal]);
 
   const update = (next: string) => {
     setDraft(next);
     cancelTimer();
     if (debounceMs <= 0) {
-      onChange(next);
+      onChangeRef.current(next);
       return;
     }
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;
-      onChange(next);
+      onChangeRef.current(next);
     }, debounceMs);
   };
 
   const clear = () => {
     cancelTimer();
     setDraft('');
-    onChange('');
+    onChangeRef.current('');
   };
 
   return (
@@ -142,16 +159,22 @@ export default function FilterBar({
   className,
 }: FilterBarProps) {
   const [advancedOpen, setAdvancedOpen] = useState(defaultAdvancedOpen);
+  const [clearSignal, setClearSignal] = useState(0);
   const showClear = hasActiveFilters && Boolean(onClearAll);
   const hasHeader = Boolean(title || description);
   const hasControlsRow = Boolean(search || filters || (!hasHeader && (showClear || actions)));
+
+  const handleClearAll = () => {
+    setClearSignal(prev => prev + 1);
+    onClearAll?.();
+  };
 
   const clearButton = showClear ? (
     <Button
       type="button"
       variant="ghost"
       size="sm"
-      onClick={onClearAll}
+      onClick={handleClearAll}
       className="h-9 shrink-0 cursor-pointer gap-1.5 px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground"
     >
       <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -210,7 +233,7 @@ export default function FilterBar({
       {hasControlsRow && (
         <div className="flex flex-col gap-2 p-2.5 sm:px-3 sm:py-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between">
           <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            {search && <FilterSearchInput search={search} />}
+            {search && <FilterSearchInput search={search} clearSignal={clearSignal} />}
             {filters && (
               // Phones: crisp 2-column grid where an odd trailing filter spans full width.
               <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center [&>*:last-child:nth-child(odd)]:col-span-2 max-sm:[&_[role=combobox]]:w-full max-sm:[&_select]:w-full max-sm:[&_input]:w-full">

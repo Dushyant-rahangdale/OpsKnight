@@ -2,7 +2,8 @@
 
 import { useTransition } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { usePendingQueryParams } from '@/hooks/usePendingQueryParams';
 import { cn } from '@/lib/utils';
 import {
   Table,
@@ -72,15 +73,16 @@ export default function EventsListTable({
   totalCount,
 }: EventsListTableProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const { searchParams, buildQuery, resetPendingQuery } = usePendingQueryParams();
   const [, startTransition] = useTransition();
 
   const updateParam = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (!value || value === 'ALL') params.delete(key);
-    else params.set(key, value);
-    params.delete('page');
-    startTransition(() => router.push(`/events?${params.toString()}`));
+    const { nextQuery } = buildQuery(params => {
+      if (!value || value === 'ALL') params.delete(key);
+      else params.set(key, value);
+      params.delete('page');
+    });
+    startTransition(() => router.push(nextQuery ? `/events?${nextQuery}` : '/events'));
   };
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
@@ -109,6 +111,7 @@ export default function EventsListTable({
   const hasActiveFilters = Boolean(currentSearch) || Boolean(currentService);
 
   const handleResetFilters = () => {
+    resetPendingQuery();
     startTransition(() => router.push('/events'));
   };
 

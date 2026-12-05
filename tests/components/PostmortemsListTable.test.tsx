@@ -182,13 +182,16 @@ describe('PostmortemsFilters', () => {
     expect(routerPush).toHaveBeenLastCalledWith('/postmortems?status=PUBLISHED', { scroll: false });
 
     fireEvent.click(screen.getByRole('button', { name: /Public/i }));
-    expect(routerPush).toHaveBeenLastCalledWith('/postmortems?visibility=PUBLIC', {
+    expect(routerPush).toHaveBeenLastCalledWith('/postmortems?status=PUBLISHED&visibility=PUBLIC', {
       scroll: false,
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Private/i }));
-    expect(routerPush).toHaveBeenLastCalledWith('/postmortems?visibility=PRIVATE', {
-      scroll: false,
-    });
+    expect(routerPush).toHaveBeenLastCalledWith(
+      '/postmortems?status=PUBLISHED&visibility=PRIVATE',
+      {
+        scroll: false,
+      }
+    );
   });
 });
