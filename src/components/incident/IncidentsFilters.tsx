@@ -28,6 +28,7 @@ import {
   Server,
   Check,
   ChevronDown,
+  Clock,
   Layers,
   Siren,
 } from 'lucide-react';
@@ -48,6 +49,8 @@ type IncidentsFiltersProps = {
   /** Noise-decision filter; shown only when the viewer may read intelligence. */
   showNoiseFilter?: boolean;
   currentNoise?: string;
+  /** Active resolution time window when viewing resolved incidents (e.g. `24h`). */
+  resolvedWindow?: string;
 };
 
 const TRIGGER = 'h-9 text-sm';
@@ -70,6 +73,7 @@ export default function IncidentsFilters({
   canCreateIncident: _canCreateIncident = false,
   showNoiseFilter = false,
   currentNoise = 'all',
+  resolvedWindow = '',
 }: IncidentsFiltersProps) {
   const router = useRouter();
   const { buildQuery, resetPendingQuery } = usePendingQueryParams();
@@ -83,12 +87,18 @@ export default function IncidentsFilters({
         Object.entries(updates).forEach(([key, value]) => {
           if (key === 'filter') {
             params.delete('status');
+            if (value !== 'resolved') {
+              params.delete('window');
+            }
             if (value === '' || value === 'all') {
               params.delete(key);
             } else {
               params.set(key, value);
             }
             return;
+          }
+          if (key === 'status' && value !== 'RESOLVED') {
+            params.delete('window');
           }
           if (value === 'all' || value === '' || value === 'newest') {
             params.delete(key);
@@ -139,7 +149,8 @@ export default function IncidentsFilters({
     currentFilter !== 'all' ||
     currentTeamId !== 'all' ||
     noiseActive ||
-    serviceActive;
+    serviceActive ||
+    resolvedWindow !== '';
 
   const toggleFilter = (value: string) =>
     updateParams({ filter: currentFilter === value ? 'all' : value, teamId: 'all' });
@@ -166,6 +177,11 @@ export default function IncidentsFilters({
       >
         Acknowledged
       </FilterChip>
+      {resolvedWindow === '24h' && (
+        <FilterChip icon={<Clock />} active onClick={() => updateParams({ window: '' })}>
+          Resolved · 24h
+        </FilterChip>
+      )}
       <FilterChip
         tone="critical"
         icon={<Siren />}

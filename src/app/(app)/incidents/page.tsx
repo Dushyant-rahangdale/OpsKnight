@@ -75,7 +75,9 @@ export default async function IncidentsPage({
   const currentServiceId = params.serviceId;
   const createdAfter = params.createdAfter ? new Date(params.createdAfter) : undefined;
   const createdBefore = params.createdBefore ? new Date(params.createdBefore) : undefined;
-  const resolvedWithin24h = params.window === '24h';
+  const isResolvedView = currentFilter === 'resolved' || currentStatus === 'RESOLVED';
+  // Only scope by resolution window when viewing resolved incidents so switching to active/open views never matches empty results.
+  const resolvedWithin24h = isResolvedView && params.window === '24h';
   const validCreatedAfter =
     createdAfter && !Number.isNaN(createdAfter.getTime()) ? createdAfter : undefined;
   const validCreatedBefore =
@@ -303,6 +305,7 @@ export default async function IncidentsPage({
     currentServiceId ? 'Service: Specific service' : null,
     validCreatedAfter ? `Created after: ${validCreatedAfter.toISOString().slice(0, 10)}` : null,
     validCreatedBefore ? `Created before: ${validCreatedBefore.toISOString().slice(0, 10)}` : null,
+    resolvedWithin24h ? 'Resolved: Last 24h' : null,
   ].filter((value): value is string => Boolean(value));
   // Chip/search filters, named alongside the drill-down so the strip lists every active filter.
   const filterScope = [
@@ -439,6 +442,7 @@ export default async function IncidentsPage({
           canCreateIncident={canCreateIncident}
           showNoiseFilter={canReadIntelligence}
           currentNoise={currentNoise ?? 'all'}
+          resolvedWindow={resolvedWithin24h ? '24h' : undefined}
         />
 
         {/* List */}
