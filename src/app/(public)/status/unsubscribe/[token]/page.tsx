@@ -1,4 +1,7 @@
 import Link from 'next/link';
+import { AlertTriangle, CheckCircle2, MailX } from 'lucide-react';
+import { StatusNoticeShell } from '@/components/status-pages/StatusNoticeShell';
+import { Button } from '@/components/ui/shadcn/button';
 import { logger } from '@/lib/logger';
 import { getStatusPagePublicUrl } from '@/lib/status-page-url';
 import { statusPageSlugMatches } from '@/lib/status-page-resolver';
@@ -48,134 +51,62 @@ export async function renderUnsubscribePage(
 
   if (status === 'invalid') {
     return (
-      <div
-        style={{
-          minHeight: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '2rem',
-        }}
-      >
-        <div style={{ textAlign: 'center', maxWidth: '600px' }}>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '1rem' }}>
-            Invalid Unsubscribe Link
-          </h1>
-          <p style={{ color: '#6b7280' }}>This unsubscribe link is invalid or has expired.</p>
-        </div>
-      </div>
+      <StatusNoticeShell
+        icon={<AlertTriangle className="h-6 w-6 text-amber-500" aria-hidden="true" />}
+        title="Invalid Unsubscribe Link"
+        description="This unsubscribe link is invalid or has expired."
+      />
     );
   }
 
   if (status === 'already_unsubscribed' && subscription) {
     return (
-      <div
-        style={{
-          minHeight: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '2rem',
-        }}
-      >
-        <div style={{ textAlign: 'center', maxWidth: '600px' }}>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '1rem' }}>
-            Already Unsubscribed
-          </h1>
-          <p style={{ color: '#6b7280' }}>
-            You have already unsubscribed from {subscription.statusPage.name} status updates.
-          </p>
-        </div>
-      </div>
+      <StatusNoticeShell
+        icon={<CheckCircle2 className="h-6 w-6 text-status-ok" aria-hidden="true" />}
+        title="Already Unsubscribed"
+        description={`You have already unsubscribed from ${subscription.statusPage.name} status updates.`}
+      />
     );
   }
 
   if (status === 'confirm' && subscription) {
     return (
-      <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: '2rem' }}>
-        <section style={{ textAlign: 'center', maxWidth: '600px' }}>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '1rem' }}>
-            Unsubscribe from status updates?
-          </h1>
-          <p style={{ color: '#6b7280', marginBottom: '1.5rem' }}>
-            Confirm that you no longer want updates from {subscription.statusPage.name}.
-          </p>
-          <form method="POST" action="/api/status/subscriptions/unsubscribe">
-            <input type="hidden" name="token" value={token} />
-            {expectedSlug && <input type="hidden" name="expectedSlug" value={expectedSlug} />}
-            <button type="submit">Confirm unsubscribe</button>
-          </form>
-        </section>
-      </main>
+      <StatusNoticeShell
+        icon={<MailX className="h-6 w-6 text-muted-foreground" aria-hidden="true" />}
+        title="Unsubscribe from status updates?"
+        description={`Confirm that you no longer want updates from ${subscription.statusPage.name}.`}
+      >
+        <form method="POST" action="/api/status/subscriptions/unsubscribe">
+          <input type="hidden" name="token" value={token} />
+          {expectedSlug && <input type="hidden" name="expectedSlug" value={expectedSlug} />}
+          <Button type="submit" variant="destructive" className="w-full">
+            Confirm unsubscribe
+          </Button>
+        </form>
+      </StatusNoticeShell>
     );
   }
 
   if (status === 'success' && subscription) {
     return (
-      <div
-        style={{
-          minHeight: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '2rem',
-          background: '#f9fafb',
-        }}
+      <StatusNoticeShell
+        icon={<CheckCircle2 className="h-6 w-6 text-status-ok" aria-hidden="true" />}
+        title="Successfully Unsubscribed"
+        description={`You have been unsubscribed from ${subscription.statusPage.name} status updates. You will no longer receive email notifications.`}
       >
-        <div
-          style={{
-            textAlign: 'center',
-            maxWidth: '600px',
-            background: 'white',
-            padding: '3rem',
-            borderRadius: '0.5rem',
-            boxShadow: '0 4px 6px rgba(0,0,0,0.1)',
-          }}
-        >
-          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>✓</div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '1rem' }}>
-            Successfully Unsubscribed
-          </h1>
-          <p style={{ color: '#6b7280', marginBottom: '2rem' }}>
-            You have been unsubscribed from {subscription.statusPage.name} status updates. You will
-            no longer receive email notifications.
-          </p>
-          <Link
-            href={getStatusPagePublicUrl(subscription.statusPage)}
-            style={{
-              display: 'inline-block',
-              padding: '0.75rem 1.5rem',
-              background: '#667eea',
-              color: 'white',
-              textDecoration: 'none',
-              borderRadius: '0.5rem',
-              fontWeight: '600',
-            }}
-          >
-            View Status Page
-          </Link>
-        </div>
-      </div>
+        <Button asChild className="w-full">
+          <Link href={getStatusPagePublicUrl(subscription.statusPage)}>View Status Page</Link>
+        </Button>
+      </StatusNoticeShell>
     );
   }
 
   // Error case
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '2rem',
-      }}
-    >
-      <div style={{ textAlign: 'center', maxWidth: '600px' }}>
-        <h1 style={{ fontSize: '1.5rem', fontWeight: 'bold', marginBottom: '1rem' }}>Error</h1>
-        <p style={{ color: '#6b7280' }}>
-          An error occurred while processing your unsubscribe request.
-        </p>
-      </div>
-    </div>
+    <StatusNoticeShell
+      icon={<AlertTriangle className="h-6 w-6 text-destructive" aria-hidden="true" />}
+      title="Error"
+      description="An error occurred while processing your unsubscribe request."
+    />
   );
 }

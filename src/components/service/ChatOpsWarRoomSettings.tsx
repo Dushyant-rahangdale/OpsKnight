@@ -2,11 +2,13 @@
 
 import { useActionState, useEffect, useMemo, useState } from 'react';
 import { useFormStatus } from 'react-dom';
+import { MessageSquare } from 'lucide-react';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { Button } from '@/components/ui/shadcn/button';
 import { SlackLogo, MicrosoftTeamsLogo } from '@/components/common/BrandLogos';
+import { NativeCheckbox } from '@/components/ui/NativeCheckbox';
 import { updateServiceChatOpsSettings } from '@/app/(app)/services/actions';
 import { notify } from '@/lib/toast';
 import type { WarRoomProviderSet, ServiceWarRoomPolicy } from '@/lib/incident-collaboration/types';
@@ -169,6 +171,7 @@ export default function ChatOpsWarRoomSettings({
       <input type="hidden" name="warRoomsEnabled" value={warRoomsEnabled ? 'true' : 'false'} />
       <SettingsSection
         title="ChatOps & war room"
+        icon={<MessageSquare className="h-4 w-4" />}
         description="Open a dedicated chat channel and video bridge for this service's incidents."
         action={
           <Badge variant={chatOpsEnabled ? 'success' : 'secondary'} size="xs">
@@ -192,7 +195,7 @@ export default function ChatOpsWarRoomSettings({
             {destinations.map(dest => (
               <li
                 key={dest.key}
-                className="flex min-w-0 items-center gap-3 rounded-md border border-border px-3 py-3"
+                className="flex min-w-0 items-center gap-3 rounded-lg border border-border/80 bg-muted/15 px-3.5 py-3"
               >
                 {dest.logo}
                 <div className="min-w-0 flex-1">
@@ -228,14 +231,13 @@ export default function ChatOpsWarRoomSettings({
         />
 
         <div className="space-y-4">
-          <label className="flex min-h-10 cursor-pointer items-start gap-3 rounded-md border border-border p-3 has-[input:disabled]:cursor-not-allowed has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring">
-            <input
-              type="checkbox"
+          <label className="flex min-h-10 cursor-pointer items-start gap-3 rounded-xl border border-border/80 bg-card p-3.5 transition-all hover:border-foreground/25 hover:bg-muted/25 has-[input:checked]:border-primary/60 has-[input:checked]:bg-primary/[0.04] has-[input:disabled]:cursor-not-allowed has-[input:disabled]:opacity-60">
+            <NativeCheckbox
               name="autoCreateWarRoom"
               defaultChecked={servicePolicy?.autoCreate ?? autoCreateWarRoom}
               disabled={!canManage || providerMode === 'DISABLED'}
               aria-describedby="autoCreateWarRoom-hint"
-              className="mt-0.5 h-4 w-4 shrink-0 accent-primary disabled:opacity-50"
+              className="mt-0.5"
             />
             <span className="min-w-0">
               <span className="block text-sm font-medium text-foreground">

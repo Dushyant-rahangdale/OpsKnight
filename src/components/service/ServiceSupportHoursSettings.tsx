@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/shadcn/input';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { saveSupportHoursPolicyAction } from '@/app/(app)/settings/incident-sla/actions';
 import { notify } from '@/lib/toast';
-import { Plus, Trash2, Loader2 } from 'lucide-react';
+import { CalendarClock, Plus, Trash2, Loader2 } from 'lucide-react';
 import { Label } from '@/components/ui/shadcn/label';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
 import ChoiceCards from '@/components/ui/ChoiceCards';
@@ -133,6 +133,7 @@ export default function ServiceSupportHoursSettings({
   return (
     <SettingsSection
       title="Support hours"
+      icon={<CalendarClock className="h-4 w-4" />}
       description="When responders are expected to be on hand. Support hours never pause SLA clocks."
       action={
         <>

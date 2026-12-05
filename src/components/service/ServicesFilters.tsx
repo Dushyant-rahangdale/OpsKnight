@@ -36,6 +36,9 @@ export function useServicesParams() {
             params.set(key, value);
           }
         });
+        if (!('page' in updates)) {
+          params.delete('page');
+        }
       });
 
       if (nextQuery === prevQuery) return;

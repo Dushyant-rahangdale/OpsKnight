@@ -5,7 +5,6 @@ import {
   Download,
   History,
   Inbox,
-  ShieldBan,
   ShieldCheck,
   ShieldPlus,
   Siren,
@@ -20,23 +19,15 @@ import { isCapability, roleLabel, type AppRole, type Capability } from '@/lib/au
 import { formatDateTime, getUserTimeZone } from '@/lib/timezone';
 import { SettingsPageHeader } from '@/components/settings/layout/SettingsPageHeader';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
-import {
-  Deadline,
-  ListEmpty,
-  RelativeTime,
-  ResponsiveCell,
-  ResponsiveRow,
-  ResponsiveTable,
-  StatusPill,
-  type PillTone,
-} from '@/components/settings/mcp/McpListKit';
-import { PersonCell, SectionAnchor, SectionBody } from '@/components/access/AccessUi';
+import { ViewOnlyNotice } from '@/components/settings/form-kit';
+import { Deadline, StatusPill, type PillTone } from '@/components/settings/mcp/McpListKit';
+import { SectionAnchor, SectionBody } from '@/components/access/AccessUi';
+import { MostDeniedTable, TemporaryGrantsTable } from '@/components/access/AccessDirectoryTables';
 import {
   InlineSectionWorkspace,
   SectionPane,
 } from '@/components/settings/layout/SectionTabWorkspace';
 import RoleMatrix from '@/components/access/RoleMatrix';
-import { EndGrantButton } from '@/components/access/AccessControls';
 import {
   AccessChecker,
   AccessPolicyForm,
@@ -173,6 +164,8 @@ export default async function AccessManagementPage() {
         </div>
       )}
 
+      {!isAdmin && <ViewOnlyNotice what="organization access controls" />}
+
       <InlineSectionWorkspace
         label="Access management sections"
         defaultSectionId="access-checker"
@@ -224,73 +217,23 @@ export default async function AccessManagementPage() {
               title="Temporary and emergency access"
               description="Access that ends automatically. End any of it early if it is no longer needed."
             >
-              {grants.length === 0 ? (
-                <ListEmpty
-                  icon={<Clock className="h-5 w-5" aria-hidden="true" />}
-                  title="Nobody has temporary access"
-                >
-                  Approved time-limited requests and emergency access show here until they end.
-                </ListEmpty>
-              ) : (
-                <div className="-mx-4 md:-mx-6">
-                  <ResponsiveTable
-                    caption="Temporary and emergency access"
-                    columns={[
-                      { label: 'Person' },
-                      { label: 'Access' },
-                      { label: 'Ends' },
-                      { label: 'Reason' },
-                      ...(isAdmin ? [{ label: 'Actions', srOnly: true }] : []),
-                    ]}
-                  >
-                    {grants.map(grant => (
-                      <ResponsiveRow key={grant.id}>
-                        <ResponsiveCell label="Person" primary>
-                          <PersonCell
-                            userId={grant.user.id}
-                            name={grant.user.name}
-                            email={grant.user.email}
-                            avatarUrl={grant.user.avatarUrl}
-                          />
-                        </ResponsiveCell>
-                        <ResponsiveCell label="Access">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-medium text-foreground">
-                              {grant.role
-                                ? roleLabel(grant.role as AppRole)
-                                : `Team ${grant.teamRole?.toLowerCase() ?? 'member'}`}
-                            </span>
-                            {grant.incidentId && (
-                              <StatusPill tone="neutral">One incident</StatusPill>
-                            )}
-                            {grant.source === 'BREAK_GLASS' && (
-                              <StatusPill tone="warning" dot>
-                                Emergency
-                              </StatusPill>
-                            )}
-                          </div>
-                        </ResponsiveCell>
-                        <ResponsiveCell label="Ends">
-                          <RelativeTime value={grant.expiresAt} now={now} timeZone={timeZone} />
-                        </ResponsiveCell>
-                        <ResponsiveCell label="Reason" className="max-w-xs">
-                          <span
-                            className="line-clamp-2 text-xs text-muted-foreground"
-                            title={grant.reason}
-                          >
-                            {grant.reason}
-                          </span>
-                        </ResponsiveCell>
-                        {isAdmin && (
-                          <ResponsiveCell label="Actions" primary align="end">
-                            <EndGrantButton grantId={grant.id} label="End access" />
-                          </ResponsiveCell>
-                        )}
-                      </ResponsiveRow>
-                    ))}
-                  </ResponsiveTable>
-                </div>
-              )}
+              <div className={grants.length > 0 ? '-mx-4 md:-mx-6' : undefined}>
+                <TemporaryGrantsTable
+                  timeZone={timeZone}
+                  canEnd={isAdmin}
+                  rows={grants.map(grant => ({
+                    id: grant.id,
+                    user: grant.user,
+                    accessLabel: grant.role
+                      ? roleLabel(grant.role as AppRole)
+                      : `Team ${grant.teamRole?.toLowerCase() ?? 'member'}`,
+                    isOneIncident: Boolean(grant.incidentId),
+                    isEmergency: grant.source === 'BREAK_GLASS',
+                    expiresAtIso: grant.expiresAt.toISOString(),
+                    reason: grant.reason,
+                  }))}
+                />
+              </div>
             </SettingsSection>
           </SectionAnchor>
         </SectionPane>
@@ -417,49 +360,21 @@ export default async function AccessManagementPage() {
               title="Most denied (last 7 days)"
               description="Pages and actions people were blocked from most often. Frequent denials usually mean someone needs a role, a team, or a custom role."
             >
-              {insights.length === 0 ? (
-                <ListEmpty
-                  icon={<ShieldBan className="h-5 w-5" aria-hidden="true" />}
-                  title="No access denials recorded"
-                >
-                  When someone is blocked from a page or action, it shows here.
-                </ListEmpty>
-              ) : (
-                <div className="-mx-4 md:-mx-6">
-                  <ResponsiveTable
-                    caption="Most denied pages and actions in the last 7 days"
-                    columns={[
-                      { label: 'Page or action' },
-                      { label: 'Needed' },
-                      { label: 'People', className: 'text-right' },
-                      { label: 'Times', className: 'text-right' },
-                    ]}
-                  >
-                    {insights.map(row => (
-                      <ResponsiveRow key={row.path}>
-                        <ResponsiveCell label="Page or action" primary>
-                          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-                            {row.path}
-                          </code>
-                        </ResponsiveCell>
-                        <ResponsiveCell label="Needed" className="text-xs text-muted-foreground">
-                          {row.capabilities.filter(isCapability).length
-                            ? describeRequirement(
-                                row.capabilities.filter(isCapability) as Capability[]
-                              ).rolesText
-                            : 'Team or item access'}
-                        </ResponsiveCell>
-                        <ResponsiveCell label="People" align="end" className="tabular-nums">
-                          {row.people}
-                        </ResponsiveCell>
-                        <ResponsiveCell label="Times" align="end" className="tabular-nums">
-                          {row.count}
-                        </ResponsiveCell>
-                      </ResponsiveRow>
-                    ))}
-                  </ResponsiveTable>
-                </div>
-              )}
+              <div className={insights.length > 0 ? '-mx-4 md:-mx-6' : undefined}>
+                <MostDeniedTable
+                  rows={insights.map(row => {
+                    const caps = row.capabilities.filter(isCapability) as Capability[];
+                    return {
+                      path: row.path,
+                      rolesText: caps.length
+                        ? describeRequirement(caps).rolesText
+                        : 'Team or item access',
+                      people: row.people,
+                      count: row.count,
+                    };
+                  })}
+                />
+              </div>
             </SettingsSection>
           </SectionAnchor>
         </SectionPane>

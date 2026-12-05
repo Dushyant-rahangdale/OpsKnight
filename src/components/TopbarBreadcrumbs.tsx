@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/shadcn/dropdown-menu';
 import { cn } from '@/lib/utils';
 import TruncatedText from '@/components/patterns/TruncatedText';
+import { useBreadcrumbOverride } from '@/components/navigation/BreadcrumbLabelContext';
 
 const ACRONYMS = new Set(['ai', 'api', 'sso', 'mcp', 'scim', 'sla', 'slo']);
 /** Segments whose page has a different name from its URL (the /reports hub is labelled Analytics). */
@@ -31,6 +32,7 @@ export default function TopbarBreadcrumbs({
   hideInSettings?: boolean;
 } = {}) {
   const pathname = usePathname();
+  const titleOverride = useBreadcrumbOverride(pathname);
 
   // Don't show breadcrumbs on home page or Settings subpages (which render their own breadcrumb bar)
   if (!pathname || pathname === '/' || (hideInSettings && pathname.startsWith('/settings/'))) {
@@ -41,27 +43,34 @@ export default function TopbarBreadcrumbs({
 
   const breadcrumbs = segments.map((segment, index) => {
     const href = '/' + segments.slice(0, index + 1).join('/');
-    const isId =
+    const rawIsId =
       /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(
         segment
       ) ||
       (segment.length >= 20 && /^[a-zA-Z0-9_-]+$/.test(segment)) ||
       /^c[a-z0-9]{16,}$/i.test(segment);
+    const isLast = index === segments.length - 1;
+    const isId = isLast && rawIsId && titleOverride ? false : rawIsId;
 
-    const label = isId
-      ? segment
-      : (SEGMENT_LABELS.get(segment) ?? segment)
-          .split('-')
-          .map(word =>
-            ACRONYMS.has(word) ? word.toUpperCase() : word.charAt(0).toUpperCase() + word.slice(1)
-          )
-          .join(' ');
+    const label =
+      isLast && rawIsId && titleOverride
+        ? titleOverride
+        : isId
+          ? segment
+          : (SEGMENT_LABELS.get(segment) ?? segment)
+              .split('-')
+              .map(word =>
+                ACRONYMS.has(word)
+                  ? word.toUpperCase()
+                  : word.charAt(0).toUpperCase() + word.slice(1)
+              )
+              .join(' ');
 
     return {
       href,
       label,
       isId,
-      isLast: index === segments.length - 1,
+      isLast,
     };
   });
 

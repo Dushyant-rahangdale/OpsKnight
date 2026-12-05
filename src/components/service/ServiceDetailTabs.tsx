@@ -2,10 +2,25 @@
 
 import React, { type ReactNode } from 'react';
 import DetailTabs, { DetailTabContent } from '@/components/ui/DetailTabs';
-import { BookOpen, Flame, LayoutDashboard, Settings, Sparkles, Wrench } from 'lucide-react';
+import { Badge } from '@/components/ui/shadcn/badge';
+import {
+  Flame,
+  LayoutDashboard,
+  Settings,
+  SlidersHorizontal,
+  Sparkles,
+  Workflow,
+  Wrench,
+} from 'lucide-react';
 
 export type ServiceDetailTab =
-  'overview' | 'incidents' | 'runbooks' | 'intelligence' | 'maintenance' | 'settings';
+  | 'overview'
+  | 'incidents'
+  | 'runbooks'
+  | 'automation'
+  | 'intelligence'
+  | 'maintenance'
+  | 'settings';
 
 export type ServiceDetailTabsProps = {
   defaultTab?: string;
@@ -14,8 +29,12 @@ export type ServiceDetailTabsProps = {
   /** Rendered only while Overview is the tab being viewed. */
   overviewContent: ReactNode;
   incidentsContent: ReactNode;
-  /** Runbooks and automation rules, with the page's own switch between them. */
+  /** Service runbooks bound to this service (`?tab=runbooks`). */
   runbooksContent: ReactNode;
+  /** Event-driven automation rules workspace (`?tab=automation`). */
+  showAutomationTab?: boolean;
+  automationContent?: ReactNode;
+  automationBadge?: ReactNode;
   maintenanceContent: ReactNode;
   maintenanceActive?: boolean;
   /** Escalation, response policy, notifications, integrations and the rest live here, one section at a time. */
@@ -28,7 +47,7 @@ export type ServiceDetailTabsProps = {
   actions?: ReactNode;
 };
 
-/** Operate the service from the tabs; everything that configures it sits behind Settings. */
+/** Operate the service from dedicated top-level tabs; everything that configures it sits behind Settings. */
 export default function ServiceDetailTabs({
   defaultTab = 'overview',
   activeIncidentCount,
@@ -36,6 +55,9 @@ export default function ServiceDetailTabs({
   overviewContent,
   incidentsContent,
   runbooksContent,
+  showAutomationTab = false,
+  automationContent,
+  automationBadge,
   maintenanceContent,
   maintenanceActive,
   settingsContent,
@@ -55,10 +77,24 @@ export default function ServiceDetailTabs({
     },
     {
       id: 'runbooks',
-      label: 'Runbooks & automation',
-      icon: <BookOpen className="h-4 w-4" />,
+      label: 'Runbooks',
+      icon: <Workflow className="h-4 w-4" />,
       count: runbooksCount,
     },
+    ...(showAutomationTab
+      ? [
+          {
+            id: 'automation',
+            label: 'Automation',
+            icon: <SlidersHorizontal className="h-4 w-4" />,
+            badge: automationBadge ?? (
+              <Badge variant="secondary" size="xs" className="text-[10px]">
+                Beta
+              </Badge>
+            ),
+          },
+        ]
+      : []),
     ...(showIntelligenceTab
       ? [{ id: 'intelligence', label: 'Intelligence', icon: <Sparkles className="h-4 w-4" /> }]
       : []),
@@ -72,14 +108,14 @@ export default function ServiceDetailTabs({
       id: 'settings',
       label: 'Settings',
       icon: <Settings className="h-4 w-4" />,
-      count: typeof settingsBadge === 'number' ? `${settingsBadge} to set up` : settingsBadge,
+      count: settingsBadge,
       countTone: 'attention' as const,
     },
   ];
 
   return (
     <DetailTabs
-      layout="auto"
+      layout="grid"
       tabs={tabItems}
       defaultTab={defaultTab}
       activeTab={defaultTab}
@@ -96,6 +132,11 @@ export default function ServiceDetailTabs({
       <DetailTabContent value="runbooks" className="mt-0 space-y-6">
         {runbooksContent}
       </DetailTabContent>
+      {showAutomationTab && (
+        <DetailTabContent value="automation" className="mt-0 space-y-6">
+          {automationContent}
+        </DetailTabContent>
+      )}
       {showIntelligenceTab && (
         <DetailTabContent value="intelligence" className="mt-0 space-y-6">
           {intelligenceContent}

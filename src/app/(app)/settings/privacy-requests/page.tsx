@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation';
+import { forbidden } from 'next/navigation';
 import { ShieldCheck } from 'lucide-react';
 import prisma from '@/lib/prisma';
 import { CAPABILITIES } from '@/lib/authorization';
@@ -12,7 +12,7 @@ export default async function PrivacyRequestsPage() {
   await requirePageAccess('/settings/privacy-requests');
   const permissions = await getUserPermissions();
   if (!permissions.capabilities.includes(CAPABILITIES.PRIVACY_READ)) {
-    redirect('/settings');
+    forbidden();
   }
   const canManage = permissions.capabilities.includes(CAPABILITIES.PRIVACY_REQUESTS_MANAGE);
   const canExport = permissions.capabilities.includes(CAPABILITIES.PRIVACY_EXPORT);

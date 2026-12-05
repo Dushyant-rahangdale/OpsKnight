@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { Textarea } from '@/components/ui/shadcn/textarea';
 import { Badge } from '@/components/ui/shadcn/badge';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Settings2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import EscalationPolicyCombobox from '@/components/service/EscalationPolicyCombobox';
 import { NativeSelect } from '@/components/automation/authoring/primitives';
@@ -108,6 +108,7 @@ export default function ServiceGeneralSettings({
     <form onSubmit={handleSubmit}>
       <SettingsSection
         title="General"
+        icon={<Settings2 className="h-4 w-4" />}
         description="Name, ownership, tier and default routing for this service."
         action={
           <Badge variant={selectedTier ? 'outline' : 'secondary'} size="sm">

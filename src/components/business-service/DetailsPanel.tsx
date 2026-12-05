@@ -42,20 +42,24 @@ export default function DetailsPanel({
       ? Object.entries(attributes).sort(([a], [b]) => a.localeCompare(b))
       : [];
   return (
-    <SectionCard id="bs-details" title="Details">
-      <dl className="space-y-3 text-sm">
-        <div>
+    <SectionCard id="bs-details" title="Service profile">
+      <dl className="divide-y divide-border/70 text-sm">
+        <div className="pb-3 flex items-center justify-between gap-2">
           <dt className={term}>Lifecycle</dt>
-          <dd>
+          <dd className="text-right font-medium text-foreground">
             {LIFECYCLE_LABEL[lifecycle]}
-            {environment && <span className="text-muted-foreground"> · {environment}</span>}
+            {environment && (
+              <span className="ml-1.5 rounded border border-border bg-muted/40 px-1.5 py-0.5 text-2xs font-medium text-muted-foreground">
+                {environment}
+              </span>
+            )}
           </dd>
         </div>
         {tags.length > 0 && (
-          <div>
+          <div className="py-3">
             <dt className={term}>Tags</dt>
             <dd>
-              <ul aria-label="Tags" className="mt-1 flex flex-wrap gap-1.5">
+              <ul aria-label="Tags" className="mt-1.5 flex flex-wrap gap-1.5">
                 {tags.map(tag => (
                   <li key={tag} className={chip}>
                     {tag}
@@ -66,20 +70,20 @@ export default function DetailsPanel({
           </div>
         )}
         {links.length > 0 && (
-          <div>
+          <div className="py-3">
             <dt className={term}>Links</dt>
             <dd>
-              <ul aria-label="Links" className="mt-1 space-y-1">
+              <ul aria-label="Links" className="mt-1.5 space-y-1.5">
                 {links.map(entry => (
                   <li key={entry.url}>
                     <a
                       href={entry.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-medium text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/25 px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {entry.label}
-                      <ExternalLink className="h-3 w-3" aria-hidden />
+                      <ExternalLink className="h-3 w-3 text-muted-foreground" aria-hidden />
                       <span className="sr-only">(opens in a new tab)</span>
                     </a>
                   </li>
@@ -89,17 +93,19 @@ export default function DetailsPanel({
           </div>
         )}
         {attributeEntries.length > 0 && (
-          <div>
+          <div className="py-3">
             <dt className={term}>Attributes</dt>
             <dd>
               <dl
                 aria-label="Custom attributes"
-                className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs"
+                className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-md border border-border/60 bg-muted/20 p-2.5 text-xs"
               >
                 {attributeEntries.map(([key, value]) => (
                   <div key={key} className="contents">
                     <dt className="font-mono text-muted-foreground">{key}</dt>
-                    <dd className="min-w-0 break-words">{String(value)}</dd>
+                    <dd className="min-w-0 break-words font-medium text-foreground">
+                      {String(value)}
+                    </dd>
                   </div>
                 ))}
               </dl>
@@ -107,9 +113,9 @@ export default function DetailsPanel({
           </div>
         )}
         {contactChannel && (
-          <div>
+          <div className="py-3 flex items-center justify-between gap-2">
             <dt className={term}>Contact</dt>
-            <dd className="break-words">
+            <dd className="min-w-0 break-words text-right font-medium">
               {contactHref ? (
                 <a
                   href={contactHref}
@@ -126,11 +132,13 @@ export default function DetailsPanel({
             </dd>
           </div>
         )}
-        <div>
+        <div className="py-3 flex items-center justify-between gap-2">
           <dt className={term}>Last reviewed</dt>
-          <dd>{lastReviewedAt ? <RelativeTime date={lastReviewedAt} /> : 'Never'}</dd>
+          <dd className="text-right font-medium text-foreground">
+            {lastReviewedAt ? <RelativeTime date={lastReviewedAt} /> : 'Never'}
+          </dd>
         </div>
-        {children}
+        {children && <div className="pt-3">{children}</div>}
       </dl>
     </SectionCard>
   );

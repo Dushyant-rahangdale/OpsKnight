@@ -87,31 +87,35 @@ export function ArchivedRuleCard({
   binding: ServiceRunbookBinding;
 }) {
   return (
-    <article className="bg-card group relative overflow-hidden rounded-lg border border-dashed border-border p-3.5 sm:p-4 shadow-xs hover:border-border/80 transition-colors">
-      <div className="flex flex-wrap items-start justify-between gap-2.5">
-        <div className="flex min-w-0 items-start gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted/60 border border-border/70 text-muted-foreground shadow-2xs">
-            <Archive className="h-4 w-4" aria-hidden />
-          </span>
-          <div className="min-w-0">
-            <h3 className="wrap-break-word text-sm sm:text-base font-bold text-foreground">
-              {binding.name || binding.runbook.name}
-            </h3>
-            <p className="mt-0.5 text-xs text-muted-foreground">Rule detached · Archived history</p>
+    <article className="group relative overflow-hidden rounded-xl border border-dashed border-border/80 bg-card shadow-2xs transition-colors hover:border-border">
+      <div className="space-y-2.5 p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2.5">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/50 text-muted-foreground shadow-2xs">
+              <Archive className="h-4 w-4" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <h3 className="wrap-break-word text-sm font-semibold text-foreground sm:text-base">
+                {binding.name || binding.runbook.name}
+              </h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Rule detached · Archived history
+              </p>
+            </div>
           </div>
+          <RuleStatusPill kind="ARCHIVED" />
         </div>
-        <RuleStatusPill kind="ARCHIVED" />
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          This rule cannot be triggered. Its configuration parameters, condition rules, and past
+          execution evidence are permanently preserved for audit.
+        </p>
       </div>
-      <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground">
-        This rule cannot be triggered. Its configuration parameters, condition rules, and past
-        execution evidence are permanently preserved for audit.
-      </p>
-      <div className="mt-3 pt-2.5 border-t border-border/60 flex items-center justify-between">
+      <div className="flex items-center justify-between border-t border-border/60 bg-muted/20 px-4 py-2.5 dark:bg-muted/10">
         <Button
           asChild
           variant="outline"
           size="sm"
-          className="h-8 gap-1.5 shadow-2xs text-xs font-semibold"
+          className="h-8 gap-1.5 rounded-lg text-xs font-medium shadow-2xs"
         >
           <Link href={`/services/${serviceId}/automations/${binding.id}`}>
             <FileSearch className="h-3.5 w-3.5" aria-hidden />
@@ -164,48 +168,45 @@ export function RuleCard({
   const readinessView = binding.readiness ? readinessPresentation(binding.readiness.state) : null;
 
   return (
-    <article className="bg-card group relative overflow-hidden rounded-lg border border-border shadow-xs hover:border-primary/40 transition-colors">
+    <article className="group relative overflow-hidden rounded-xl border border-border/90 bg-card shadow-2xs transition-colors hover:border-border">
       <span aria-hidden className={cn('absolute inset-y-0 left-0 w-1', accent)} />
-      <div className="space-y-2.5 p-3 sm:p-3.5 pl-3.5 sm:pl-4">
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
-          <div className="flex items-start gap-2.5 min-w-0 flex-1">
-            <div
-              className={cn(
-                'flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-md border',
-                binding.mode === 'AUTOMATIC'
-                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
-                  : binding.mode === 'SUGGESTED'
-                    ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
-                    : 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20'
-              )}
-            >
+      <div className="space-y-3 p-4 pl-5">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-muted/40 text-muted-foreground shadow-2xs">
               {binding.mode === 'AUTOMATIC' ? (
-                <Zap className="h-3.5 w-3.5" />
+                <Zap className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               ) : binding.mode === 'SUGGESTED' ? (
-                <Lightbulb className="h-3.5 w-3.5" />
+                <Lightbulb className="h-4 w-4 text-amber-600 dark:text-amber-400" />
               ) : (
-                <Hand className="h-3.5 w-3.5" />
+                <Hand className="h-4 w-4" />
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <h3 className="text-sm font-bold leading-snug">
+              <h3 className="text-sm font-semibold leading-snug sm:text-[15px]">
                 <Link
                   href={rulePath}
-                  className="wrap-break-word text-foreground hover:text-primary transition-colors focus-visible:underline"
+                  className="wrap-break-word text-foreground transition-colors hover:text-primary focus-visible:underline"
                 >
                   {binding.name || binding.runbook.name}
                 </Link>
               </h3>
-              <p className="line-clamp-1 mt-0.5 text-xs text-muted-foreground">
+              <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
                 Runs{' '}
-                <strong className="font-semibold text-foreground/90">{binding.runbook.name}</strong>
+                <strong className="font-medium text-foreground/90">{binding.runbook.name}</strong>
                 {binding.runbook.description ? ` · ${binding.runbook.description}` : ''}
+              </p>
+              <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Server className="h-3.5 w-3.5 shrink-0 text-muted-foreground/80" aria-hidden />
+                <span className="min-w-0 wrap-break-word">
+                  Target: {presentation.target} · Trigger: {presentation.trigger}
+                </span>
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-start sm:self-auto sm:justify-end">
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5 self-start sm:self-auto sm:justify-end">
             <RuleStatusPill kind={kind} />
-            <span className="inline-flex items-center gap-1 rounded-md border border-border/80 bg-muted/50 px-2 py-0.5 text-[10px] font-mono font-medium text-foreground shadow-2xs">
+            <span className="inline-flex items-center gap-1 rounded-md border border-border/70 bg-muted/40 px-2 py-0.5 font-mono text-[11px] font-medium text-muted-foreground">
               {binding.versionStrategy === 'PINNED'
                 ? `v${binding.runbookVersion?.version ?? '?'} pinned`
                 : 'Latest published'}
@@ -213,18 +214,9 @@ export function RuleCard({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <div className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-muted/30 px-2 py-0.5 text-muted-foreground text-[11px] shadow-2xs">
-            <Server className="h-3 w-3 text-primary shrink-0" />
-            <span className="min-w-0 wrap-break-word">
-              Target: {presentation.target} · Trigger: {presentation.trigger}
-            </span>
-          </div>
-        </div>
-
-        <dl className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border/70 rounded-lg border border-border/70 bg-muted/20">
-          <div className="min-w-0 px-2.5 py-1.5">
-            <dt className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+        <dl className="grid grid-cols-1 divide-y divide-border/70 rounded-lg border border-border/75 bg-muted/20 dark:bg-muted/15 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <div className="min-w-0 px-3 py-2">
+            <dt className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               <Clock className="h-3 w-3 text-muted-foreground" /> Last Run
             </dt>
             <dd className="mt-0.5 min-w-0">
@@ -243,26 +235,26 @@ export function RuleCard({
               )}
             </dd>
           </div>
-          <div className="min-w-0 px-2.5 py-1.5">
-            <dt className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+          <div className="min-w-0 px-3 py-2">
+            <dt className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               <Activity className="h-3 w-3 text-muted-foreground" /> Executions
             </dt>
             <dd className="mt-0.5 flex items-baseline gap-1.5">
-              <span className="text-sm font-extrabold tracking-tight text-foreground tabular-nums">
+              <span className="text-sm font-semibold tracking-tight text-foreground tabular-nums">
                 {executionCount}
               </span>
-              <span className="text-[10px] text-muted-foreground">runs</span>
+              <span className="text-[11px] text-muted-foreground">runs</span>
             </dd>
           </div>
-          <div className="min-w-0 px-2.5 py-1.5">
-            <dt className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+          <div className="min-w-0 px-3 py-2">
+            <dt className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               <ShieldCheck className="h-3 w-3 text-muted-foreground" /> Fleet Readiness
             </dt>
             <dd className="mt-0.5 text-xs">
               {readinessView ? (
                 <span
                   className={cn(
-                    'inline-flex items-center gap-1.5 font-semibold text-xs',
+                    'inline-flex items-center gap-1.5 text-xs font-semibold',
                     TONE_TEXT[readinessView.tone]
                   )}
                 >
@@ -276,19 +268,13 @@ export function RuleCard({
                   {readinessView.label}
                 </span>
               ) : (
-                <span className="font-medium text-muted-foreground text-xs">Not checked</span>
+                <span className="text-xs font-medium text-muted-foreground">
+                  {binding.enabled ? 'Not checked' : 'Rule paused'}
+                </span>
               )}
             </dd>
           </div>
         </dl>
-
-        {!binding.readiness && (
-          <p className="text-xs text-muted-foreground">
-            {binding.enabled
-              ? 'Readiness not checked yet. Open Rule evidence or check visible rules.'
-              : 'Rule paused · Target checks not run.'}
-          </p>
-        )}
 
         {binding.readiness && (
           <section
@@ -339,12 +325,12 @@ export function RuleCard({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 border-t border-border/70 bg-muted/20 px-3 sm:px-3.5 py-1.5 pl-3.5 sm:pl-4">
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-border/70 bg-muted/20 px-3.5 py-2 pl-4 dark:bg-muted/15 sm:px-4 sm:pl-5">
         {binding.enabled && (
           <Button
             asChild
             size="sm"
-            className="h-7.5 px-2.5 gap-1.5 shadow-2xs font-semibold text-xs"
+            className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-medium shadow-2xs"
           >
             <Link href={`${rulePath}#run-now`}>
               <Play className="h-3 w-3" aria-hidden />
@@ -356,7 +342,7 @@ export function RuleCard({
           asChild
           variant="outline"
           size="sm"
-          className="h-7.5 px-2.5 gap-1.5 shadow-2xs font-semibold text-xs"
+          className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-medium shadow-2xs"
         >
           <Link href={rulePath}>
             <FileSearch className="h-3 w-3" aria-hidden />
@@ -367,7 +353,7 @@ export function RuleCard({
           asChild
           size="sm"
           variant="ghost"
-          className="h-7.5 px-2 gap-1.5 font-semibold text-xs text-muted-foreground hover:text-foreground"
+          className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
         >
           <Link href={`/runbooks/${binding.runbookId}`}>
             <BookOpen className="h-3 w-3" aria-hidden />
@@ -388,15 +374,15 @@ export function RuleCard({
         )}
       </div>
 
-      <details className="group/manage border-t border-border/60 [&_summary::-webkit-details-marker]:hidden">
-        <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 px-3 sm:px-3.5 py-1.5 pl-3.5 sm:pl-4 text-[10px] font-bold uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+      <details className="group/manage border-t border-border/60 bg-muted/10 [&_summary::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-1.5 pl-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground transition-colors hover:bg-muted/20 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4 sm:pl-5">
           Manage rule
           <ChevronDown
             className="h-3.5 w-3.5 transition-transform group-open/manage:rotate-180"
             aria-hidden
           />
         </summary>
-        <div className="space-y-3 border-t border-border/60 px-3.5 sm:px-4 py-3 pl-4 sm:pl-4.5">
+        <div className="space-y-3 border-t border-border/60 bg-card px-3.5 py-3.5 pl-4 sm:px-4 sm:pl-5">
           <div>
             <h4 className="mb-2 text-xs font-semibold text-foreground">Inputs</h4>
             <InputSummary
@@ -484,7 +470,11 @@ function RuleConfigureSheet({
       title={`Configure ${binding.name || binding.runbook.name}`}
       description={`Runs ${binding.runbook.name}. Changes apply to future runs; existing executions are unaffected.`}
       trigger={
-        <Button variant="outline" size="sm" className="h-7.5 px-2.5 gap-1.5 text-xs font-semibold">
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-medium shadow-2xs"
+        >
           <Settings2 className="h-3.5 w-3.5" aria-hidden />
           <span>Configure</span>
         </Button>

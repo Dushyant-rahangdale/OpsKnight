@@ -197,9 +197,11 @@ export default async function ServiceIntelligenceTab({
         windowDays: SERVICE_INTELLIGENCE_LIMITS.changeWindowDays,
       })
     ),
-    section('noise', 'Noise controls', noise, data =>
-      NoiseStatusPanel({ status: data, serviceId: service.id, timeZone, canManage })
-    ),
+    aiStatus?.aiEnabled
+      ? section('noise', 'Noise controls', noise, data =>
+          NoiseStatusPanel({ status: data, serviceId: service.id, timeZone, canManage })
+        )
+      : null,
     section('recurring', 'Recurring problems', recurring, data =>
       RecurringProblemsPanel({ problems: data, timeZone, windowDays: RECURRING_WINDOW_DAYS })
     ),

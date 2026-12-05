@@ -111,8 +111,19 @@ function CheckList({
                   onChange={() =>
                     onChange(checked ? value.filter(id => id !== option.id) : [...value, option.id])
                   }
-                  className="h-4 w-4 rounded border-border"
+                  className="peer sr-only"
                 />
+                <span
+                  aria-hidden
+                  className={cn(
+                    'flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring',
+                    checked
+                      ? 'border-foreground bg-foreground text-background'
+                      : 'border-input bg-background'
+                  )}
+                >
+                  {checked && <Check className="h-3 w-3" strokeWidth={3} />}
+                </span>
                 <span className="min-w-0 flex-1 truncate">{option.name}</span>
                 {option.hint && (
                   <span className="truncate text-xs text-muted-foreground">{option.hint}</span>

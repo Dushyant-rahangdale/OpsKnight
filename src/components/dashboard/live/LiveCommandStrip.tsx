@@ -461,8 +461,7 @@ export default function LiveCommandStrip({
         <Metric
           testId="counter-resolved"
           label="Resolved · 24h"
-          // The incident list has no resolved-at filter, so say the link is not limited to 24 hours.
-          title="Open all resolved incidents (the list is not limited to the last 24 hours)"
+          title="Open incidents resolved in the last 24 hours"
           value={trend?.resolved24h ?? null}
           context={
             trend
@@ -474,7 +473,7 @@ export default function LiveCommandStrip({
           emphasis="none"
           variant="secondary"
           active={false}
-          onClick={() => router.push('/incidents?filter=resolved')}
+          onClick={() => router.push('/incidents?filter=resolved&window=24h')}
         />
       </div>
     </section>

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CheckCircle2, History, Inbox, Lock, Route, Users } from 'lucide-react';
+import { CheckCircle2, Inbox, Lock, Route, Users } from 'lucide-react';
 
 import prisma from '@/lib/prisma';
 import { requirePageAccessSnapshot } from '@/lib/access/server';
@@ -13,15 +13,11 @@ import {
 } from '@/lib/access/requests';
 import { permanentRoleKeepsAccess, roleLabel, type AppRole } from '@/lib/authorization';
 import { formatDateTime, getUserTimeZone } from '@/lib/timezone';
+import { EmptyState } from '@/components/patterns';
 import { SettingsPageHeader } from '@/components/settings/layout/SettingsPageHeader';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
-import {
-  ListEmpty,
-  RelativeTime,
-  ResponsiveCell,
-  ResponsiveRow,
-  ResponsiveTable,
-} from '@/components/settings/mcp/McpListKit';
+import { RelativeTime } from '@/components/settings/mcp/McpListKit';
+import { DecidedRequestsTable } from '@/components/access/AccessDirectoryTables';
 import { PersonCell, RequestStatusPill, SectionBody } from '@/components/access/AccessUi';
 import { DecideRequestControls } from '@/components/access/AccessControls';
 import { cn } from '@/lib/utils';
@@ -226,16 +222,19 @@ export default async function AccessRequestsPage({
         }
       >
         {pending.length === 0 ? (
-          <ListEmpty
+          <EmptyState
+            variant="simple"
+            size="sm"
             icon={<Inbox className="h-5 w-5" aria-hidden="true" />}
             title={
               isOrgAdmin || managesTeams ? 'You’re all caught up' : 'Nothing for you to review'
             }
-          >
-            {isOrgAdmin || managesTeams
-              ? 'New requests appear here and in your notifications.'
-              : 'You can review requests for teams you own or administer. You don’t manage any team yet.'}
-          </ListEmpty>
+            description={
+              isOrgAdmin || managesTeams
+                ? 'New requests appear here and in your notifications.'
+                : 'You can review requests for teams you own or administer. You don’t manage any team yet.'
+            }
+          />
         ) : (
           <SectionBody>
             <ul className="space-y-4">
@@ -279,54 +278,21 @@ export default async function AccessRequestsPage({
         title="Recently decided"
         description="Requests you could review that were decided, cancelled or expired in the last 30 days."
       >
-        {history.length === 0 ? (
-          <ListEmpty
-            icon={<History className="h-5 w-5" aria-hidden="true" />}
-            title="No decisions yet"
-          >
-            Approved, declined, cancelled and expired requests show here for 30 days.
-          </ListEmpty>
-        ) : (
-          <div className="-mx-4 md:-mx-6">
-            <ResponsiveTable
-              caption="Recently decided access requests"
-              columns={[
-                { label: 'Person' },
-                { label: 'Request' },
-                { label: 'Outcome' },
-                { label: 'Details' },
-              ]}
-            >
-              {history.map(request => {
-                const status = effectiveAccessRequestStatus(request, now);
-                return (
-                  <ResponsiveRow key={request.id}>
-                    <ResponsiveCell label="Person" primary>
-                      <PersonCell
-                        userId={request.requester.id}
-                        name={request.requester.name}
-                        email={request.requester.email}
-                        avatarUrl={request.requester.avatarUrl}
-                      />
-                    </ResponsiveCell>
-                    <ResponsiveCell label="Request">
-                      {describeAccessRequest(request)}
-                    </ResponsiveCell>
-                    <ResponsiveCell label="Outcome">
-                      <RequestStatusPill status={status} />
-                    </ResponsiveCell>
-                    <ResponsiveCell label="Details" className="text-xs text-muted-foreground">
-                      {decisionText(request, status, timeZone)}
-                      {request.decisionNote && (
-                        <span className="mt-0.5 block italic">“{request.decisionNote}”</span>
-                      )}
-                    </ResponsiveCell>
-                  </ResponsiveRow>
-                );
-              })}
-            </ResponsiveTable>
-          </div>
-        )}
+        <div className={history.length > 0 ? '-mx-4 md:-mx-6' : undefined}>
+          <DecidedRequestsTable
+            rows={history.map(request => {
+              const status = effectiveAccessRequestStatus(request, now);
+              return {
+                id: request.id,
+                requester: request.requester,
+                description: describeAccessRequest(request),
+                status,
+                detailText: decisionText(request, status, timeZone),
+                decisionNote: request.decisionNote ?? null,
+              };
+            })}
+          />
+        </div>
       </SettingsSection>
     </div>
   );

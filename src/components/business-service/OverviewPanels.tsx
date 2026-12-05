@@ -133,7 +133,7 @@ export function OverviewKpis({
       ? budgetForecastText(forecastBudgetExhaustion({ ...slo, dailyMinutes: budgetDaily }))
       : null;
   return (
-    <ul className={KPI_GRID} aria-label="Key metrics">
+    <ul className={cn(KPI_GRID, slo && 'xl:grid-cols-5')} aria-label="Key metrics">
       {slo && (
         <li className={KPI_CARD}>
           <KpiBody

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { RefreshCcw } from 'lucide-react';
 import { SettingsRow } from '@/components/settings/layout/SettingsRow';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
 import { Badge } from '@/components/ui/shadcn/badge';
@@ -124,16 +125,22 @@ export default function ServiceIncidentHygieneSettings({
   return (
     <SettingsSection
       title="Incident hygiene"
+      icon={<RefreshCcw className="h-4 w-4" />}
       description="Keep open incidents honest: close abandoned ones, nudge owners of quiet big ones."
       action={
-        <Badge variant="secondary" size="sm">
+        <Badge variant={onCount > 0 ? 'info' : 'secondary'} size="sm">
           {onCount} of 3 on
         </Badge>
       }
       footer={
-        canManage && dirty ? (
-          <div className="flex justify-end">
-            <Button size="sm" onClick={save} loading={isPending} disabled={isPending}>
+        canManage ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p role="status" className="text-xs text-muted-foreground">
+              {dirty
+                ? 'You have unsaved changes.'
+                : 'Evaluated continuously across open incidents.'}
+            </p>
+            <Button size="sm" onClick={save} loading={isPending} disabled={!dirty || isPending}>
               Save
             </Button>
           </div>

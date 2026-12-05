@@ -164,7 +164,7 @@ export default function AddIntegrationGrid({ serviceId }: AddIntegrationGridProp
                 type="button"
                 onClick={() => handleTypeClick(type.value)}
                 aria-label={`Add ${type.label} integration`}
-                className="group flex h-full w-full items-start gap-2.5 rounded-lg border border-border bg-card p-2.5 text-left transition-colors hover:border-primary/40 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="group flex h-full w-full items-start gap-2.5 rounded-xl border border-border/80 bg-card p-3 text-left transition-all hover:border-primary/50 hover:bg-muted/35 hover:shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md ring-1 ring-border [&_svg]:h-4 [&_svg]:w-4"

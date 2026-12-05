@@ -49,8 +49,13 @@ export default function ChoiceCards<T extends string>({
           <label
             key={choice.value}
             className={cn(
-              'flex items-start gap-3 rounded-lg border border-border bg-card p-4 has-[input:checked]:border-primary has-[input:checked]:bg-primary/5 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring',
-              choice.disabled || disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+              'group relative flex items-start gap-3 rounded-xl border border-border/80 bg-card p-4 transition-all',
+              'hover:border-foreground/25 hover:bg-muted/25',
+              'has-[input:checked]:border-primary/70 has-[input:checked]:bg-primary/[0.04] has-[input:checked]:ring-1 has-[input:checked]:ring-primary/25 has-[input:checked]:shadow-2xs',
+              'has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring has-[input:focus-visible]:ring-offset-2',
+              choice.disabled || disabled
+                ? 'cursor-not-allowed opacity-50 hover:border-border/80 hover:bg-card'
+                : 'cursor-pointer'
             )}
           >
             <input
@@ -63,12 +68,20 @@ export default function ChoiceCards<T extends string>({
                 setInternal(choice.value);
                 onChange?.(choice.value);
               }}
-              className="mt-1"
+              className="peer sr-only"
             />
-            <span>
-              <span className="block text-sm font-semibold">{choice.title}</span>
+            <span
+              aria-hidden="true"
+              className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-muted-foreground/40 bg-background transition-colors peer-checked:border-primary peer-checked:bg-primary peer-checked:[&>span]:opacity-100"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-primary-foreground opacity-0 transition-opacity" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold leading-snug text-foreground">
+                {choice.title}
+              </span>
               {choice.body && (
-                <span className="block text-sm font-normal text-muted-foreground">
+                <span className="mt-0.5 block text-xs leading-relaxed font-normal text-muted-foreground">
                   {choice.body}
                 </span>
               )}

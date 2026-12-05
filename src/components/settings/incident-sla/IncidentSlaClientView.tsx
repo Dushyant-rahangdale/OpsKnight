@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import {
   Clock,
   SlidersHorizontal,
@@ -88,8 +88,6 @@ type Props = {
   };
 };
 
-type SubTabId = 'objectives' | 'classification' | 'operations' | 'semantics';
-
 /** Whole hours as "2h", anything else in minutes, so 30 and 90 minute targets are not rounded to hours. */
 const formatTarget = (ms: number) =>
   ms % 3_600_000 === 0 ? `${ms / 3_600_000}h` : `${Math.round(ms / 60_000)}m`;
@@ -104,8 +102,6 @@ export default function IncidentSlaClientView({
   supportHoursPolicy,
   scheduler,
 }: Props) {
-  const [activeTab, setActiveTab] = useState<SubTabId>('objectives');
-
   const fallbackText =
     policy?.baseAckTargetMs != null && policy?.baseResolveTargetMs != null
       ? `${formatTarget(policy.baseAckTargetMs)} ack / ${formatTarget(policy.baseResolveTargetMs)} res`
@@ -268,10 +264,9 @@ export default function IncidentSlaClientView({
 
       <DetailTabs
         label="SLA sections"
-        layout="auto"
-        syncWithUrl={false}
-        activeTab={activeTab}
-        onTabChange={next => setActiveTab(next as SubTabId)}
+        layout="grid"
+        syncWithUrl
+        defaultTab="objectives"
         tabs={[
           {
             id: 'objectives',

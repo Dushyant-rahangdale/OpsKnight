@@ -47,21 +47,35 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
   const SaveIcon = indicator.icon;
   const mode = status?.mode ?? 'DISABLED';
 
+  const statusHint = publishBlockedReason
+    ? { id: hintId, text: publishBlockedReason, tone: 'error' as const }
+    : mode === 'LIVE'
+      ? {
+          id: undefined,
+          text: 'Publishing while LIVE stages a candidate version for parallel shadow evaluation without interrupting routing.',
+          tone: 'muted' as const,
+        }
+      : !status?.enabled
+        ? {
+            id: undefined,
+            text: 'SHADOW and LIVE require global automation enabled.',
+            tone: 'warn' as const,
+          }
+        : null;
+
   return (
-    <header className="overflow-hidden rounded-xl border border-border/80 bg-card text-card-foreground shadow-2xs">
-      <div className="flex flex-col gap-3 p-3.5 sm:p-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-w-0 items-center gap-3">
+    <header className="overflow-hidden rounded-xl border border-border/90 bg-card text-card-foreground shadow-2xs">
+      <div className="flex flex-col gap-3.5 bg-muted/25 p-4 dark:bg-muted/15 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
           <div
             aria-hidden="true"
-            className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary sm:flex"
+            className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-background/90 text-muted-foreground shadow-2xs sm:flex"
           >
             <Workflow className="h-4.5 w-4.5" />
           </div>
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
-                Automation
-              </h2>
+              <h2 className="text-base font-semibold tracking-tight text-foreground">Automation</h2>
               <Badge
                 variant="secondary"
                 className="px-1.5 py-0 text-[10px] font-semibold uppercase tracking-wider text-foreground/80"
@@ -75,7 +89,7 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
                   Loading…
                 </Badge>
               )}
-              <div className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-muted/40 px-2 py-0.5 text-xs font-medium text-muted-foreground">
+              <div className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background px-2 py-0.5 text-xs font-medium text-muted-foreground shadow-2xs">
                 <SaveIcon
                   aria-hidden="true"
                   className={cn(
@@ -110,57 +124,39 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
         </div>
 
         {status?.canPublish ? (
-          <div className="flex flex-col gap-1 sm:items-end">
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              <NativeSelect
-                aria-label="Automation mode"
-                wrapperClassName="w-full sm:w-auto"
-                className={cn(
-                  'h-9 text-xs font-medium w-full sm:w-auto',
-                  status.mode === 'LIVE' &&
-                    'border-emerald-500/50 bg-emerald-50/20 text-emerald-900 font-semibold dark:border-emerald-500/40 dark:bg-emerald-950/20 dark:text-emerald-300',
-                  status.mode === 'SHADOW' &&
-                    'border-amber-500/50 bg-amber-50/20 text-amber-900 font-semibold dark:border-amber-500/40 dark:bg-amber-950/20 dark:text-amber-300'
-                )}
-                value={status.mode}
-                disabled={busy}
-                onChange={event => onModeChange(event.target.value)}
-              >
-                <option value="DISABLED">DISABLED · off</option>
-                <option value="SHADOW" disabled={!status.enabled}>
-                  SHADOW · compare only
-                </option>
-                <option value="LIVE" disabled={!status.enabled}>
-                  LIVE · apply routing
-                </option>
-              </NativeSelect>
-              <Button
-                size="sm"
-                className="h-9 gap-1.5 px-3.5 text-xs font-medium shadow-2xs transition-all w-full sm:w-auto"
-                disabled={busy || !!publishBlockedReason}
-                aria-describedby={publishBlockedReason ? hintId : undefined}
-                onClick={onPublish}
-              >
-                <Rocket className="h-3.5 w-3.5" aria-hidden="true" />
-                {mode === 'LIVE' ? 'Publish candidate' : 'Publish'}
-              </Button>
-            </div>
-            {publishBlockedReason && (
-              <p id={hintId} className="text-[11px] text-destructive sm:text-right">
-                {publishBlockedReason}
-              </p>
-            )}
-            {mode === 'LIVE' && !publishBlockedReason && (
-              <p className="text-[11px] text-muted-foreground/80 sm:text-right">
-                Publishing while LIVE stages a candidate version for parallel shadow evaluation
-                without interrupting routing.
-              </p>
-            )}
-            {!status.enabled && !publishBlockedReason && (
-              <p className="text-[11px] text-amber-600 dark:text-amber-400 sm:text-right">
-                SHADOW and LIVE require global automation enabled.
-              </p>
-            )}
+          <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center">
+            <NativeSelect
+              aria-label="Automation mode"
+              wrapperClassName="w-full sm:w-auto"
+              className={cn(
+                'h-9 w-full text-xs font-medium shadow-2xs sm:w-auto',
+                status.mode === 'LIVE' &&
+                  'border-emerald-500/50 bg-emerald-500/10 font-semibold text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-950/30 dark:text-emerald-300',
+                status.mode === 'SHADOW' &&
+                  'border-amber-500/50 bg-amber-500/10 font-semibold text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-300'
+              )}
+              value={status.mode}
+              disabled={busy}
+              onChange={event => onModeChange(event.target.value)}
+            >
+              <option value="DISABLED">DISABLED · off</option>
+              <option value="SHADOW" disabled={!status.enabled}>
+                SHADOW · compare only
+              </option>
+              <option value="LIVE" disabled={!status.enabled}>
+                LIVE · apply routing
+              </option>
+            </NativeSelect>
+            <Button
+              size="sm"
+              className="h-9 w-full gap-1.5 rounded-lg px-3.5 text-xs font-medium shadow-2xs transition-all sm:w-auto"
+              disabled={busy || !!publishBlockedReason}
+              aria-describedby={publishBlockedReason ? hintId : undefined}
+              onClick={onPublish}
+            >
+              <Rocket className="h-3.5 w-3.5" aria-hidden="true" />
+              {mode === 'LIVE' ? 'Publish candidate' : 'Publish'}
+            </Button>
           </div>
         ) : (
           status && (
@@ -171,6 +167,23 @@ export const WorkspaceHeader = memo(function WorkspaceHeader({
           )
         )}
       </div>
+      {status?.canPublish && statusHint && (
+        <div className="border-t border-border/60 bg-background/60 px-4 py-2">
+          <p
+            id={statusHint.id}
+            className={cn(
+              'text-[11px] leading-relaxed',
+              statusHint.tone === 'error'
+                ? 'font-medium text-destructive'
+                : statusHint.tone === 'warn'
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-muted-foreground'
+            )}
+          >
+            {statusHint.text}
+          </p>
+        </div>
+      )}
     </header>
   );
 });

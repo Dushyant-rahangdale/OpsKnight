@@ -10,6 +10,7 @@ import {
 } from '@/lib/authorization-filters';
 import IncidentsListTable from '@/components/incident/IncidentsListTable';
 import IncidentsFilters from '@/components/incident/IncidentsFilters';
+import CreateIncidentButton from '@/components/incident/CreateIncidentButton';
 import {
   buildIncidentOrderBy,
   buildIncidentWhere,
@@ -55,6 +56,7 @@ export default async function IncidentsPage({
     serviceId?: string;
     createdAfter?: string;
     createdBefore?: string;
+    window?: string;
     noise?: string;
   }>;
 }) {
@@ -73,6 +75,7 @@ export default async function IncidentsPage({
   const currentServiceId = params.serviceId;
   const createdAfter = params.createdAfter ? new Date(params.createdAfter) : undefined;
   const createdBefore = params.createdBefore ? new Date(params.createdBefore) : undefined;
+  const resolvedWithin24h = params.window === '24h';
   const validCreatedAfter =
     createdAfter && !Number.isNaN(createdAfter.getTime()) ? createdAfter : undefined;
   const validCreatedBefore =
@@ -123,6 +126,11 @@ export default async function IncidentsPage({
 
   if (currentTeamId !== 'all') {
     where.teamId = currentTeamId === 'mine' ? { in: userTeamIds } : currentTeamId;
+  }
+  if (resolvedWithin24h) {
+    // Matches the 24h resolved counter on LiveCommandStrip cleanly.
+    // eslint-disable-next-line react-hooks/purity
+    where.resolvedAt = { gte: new Date(Date.now() - 86_400_000) };
   }
   // Alerts held by a maintenance window stay out of the default view (as incident.io
   // does); the Suppressed filter still lists them.
@@ -314,6 +322,14 @@ export default async function IncidentsPage({
       <DetailHeroBanner
         tag="Real-Time Response Center"
         title="Incidents"
+        actions={
+          canCreateIncident ? (
+            <CreateIncidentButton
+              size="sm"
+              className="border border-zinc-700/80 bg-zinc-800/90 text-zinc-100 shadow-2xs hover:bg-zinc-700 hover:text-white active:bg-zinc-600 focus-visible:ring-zinc-400 focus-visible:ring-offset-zinc-950"
+            />
+          ) : undefined
+        }
         icon={
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15 text-primary-foreground ring-1 ring-inset ring-primary-foreground/20">
             <AlertTriangle className="h-6 w-6" aria-hidden="true" />

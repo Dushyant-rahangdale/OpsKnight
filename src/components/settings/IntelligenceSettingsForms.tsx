@@ -11,6 +11,7 @@ import {
 } from '@/app/(app)/settings/intelligence/actions';
 import ChoiceCards, { type Choice } from '@/components/ui/ChoiceCards';
 import { Button } from '@/components/ui/shadcn/button';
+import { Checkbox } from '@/components/ui/shadcn/checkbox';
 import {
   INTELLIGENCE_SETTINGS_BOUNDS,
   type IntelligenceModeValue,
@@ -94,19 +95,18 @@ export function IntelligenceSettingsForm({
   const b = INTELLIGENCE_SETTINGS_BOUNDS;
   const disabled = !canManage || pending;
   return (
-    <form action={action} className="space-y-6 py-4">
+    <form action={action} className="space-y-4 py-4">
       <input type="hidden" name="expectedRevision" value={settings.revision} />
-      <div className="flex items-start gap-3">
-        <input
+      <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-card/50 p-3.5 transition-colors hover:bg-muted/30">
+        <Checkbox
           id={enabledId}
           name="enabled"
-          type="checkbox"
           defaultChecked={settings.enabled}
           disabled={disabled}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+          className="mt-0.5 shrink-0"
         />
-        <div>
-          <label htmlFor={enabledId} className="text-sm font-medium">
+        <div className="space-y-1">
+          <label htmlFor={enabledId} className="cursor-pointer text-sm font-medium">
             Enable OpsKnight Intelligence
           </label>
           <p className="text-xs text-muted-foreground">
@@ -115,17 +115,16 @@ export function IntelligenceSettingsForm({
           </p>
         </div>
       </div>
-      <div className="flex items-start gap-3">
-        <input
+      <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-card/50 p-3.5 transition-colors hover:bg-muted/30">
+        <Checkbox
           id={`${enabledId}-handoff`}
           name="handoffSummaryEnabled"
-          type="checkbox"
           defaultChecked={settings.handoffSummaryEnabled}
           disabled={disabled}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+          className="mt-0.5 shrink-0"
         />
-        <div>
-          <label htmlFor={`${enabledId}-handoff`} className="text-sm font-medium">
+        <div className="space-y-1">
+          <label htmlFor={`${enabledId}-handoff`} className="cursor-pointer text-sm font-medium">
             Send shift handoff summaries
           </label>
           <p className="text-xs text-muted-foreground">
@@ -135,17 +134,16 @@ export function IntelligenceSettingsForm({
           </p>
         </div>
       </div>
-      <div className="flex items-start gap-3">
-        <input
+      <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-card/50 p-3.5 transition-colors hover:bg-muted/30">
+        <Checkbox
           id={`${enabledId}-helpers`}
           name="opsHelpersEnabled"
-          type="checkbox"
           defaultChecked={settings.opsHelpersEnabled}
           disabled={disabled}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+          className="mt-0.5 shrink-0"
         />
-        <div>
-          <label htmlFor={`${enabledId}-helpers`} className="text-sm font-medium">
+        <div className="space-y-1">
+          <label htmlFor={`${enabledId}-helpers`} className="cursor-pointer text-sm font-medium">
             Show small helpers
           </label>
           <p className="text-xs text-muted-foreground">
@@ -158,17 +156,19 @@ export function IntelligenceSettingsForm({
           </p>
         </div>
       </div>
-      <div className="flex items-start gap-3">
-        <input
+      <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-card/50 p-3.5 transition-colors hover:bg-muted/30">
+        <Checkbox
           id={`${enabledId}-automation-fields`}
           name="automationIntelligenceFieldsEnabled"
-          type="checkbox"
           defaultChecked={settings.automationIntelligenceFieldsEnabled}
           disabled={disabled}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+          className="mt-0.5 shrink-0"
         />
-        <div>
-          <label htmlFor={`${enabledId}-automation-fields`} className="text-sm font-medium">
+        <div className="space-y-1">
+          <label
+            htmlFor={`${enabledId}-automation-fields`}
+            className="cursor-pointer text-sm font-medium"
+          >
             Use intelligence signals in automation rules
           </label>
           <p className="text-xs text-muted-foreground">
@@ -178,17 +178,19 @@ export function IntelligenceSettingsForm({
           </p>
         </div>
       </div>
-      <div className="flex items-start gap-3">
-        <input
+      <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-card/50 p-3.5 transition-colors hover:bg-muted/30">
+        <Checkbox
           id={`${enabledId}-page-context`}
           name="pageContextEnabled"
-          type="checkbox"
           defaultChecked={settings.pageContextEnabled}
           disabled={disabled}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+          className="mt-0.5 shrink-0"
         />
-        <div>
-          <label htmlFor={`${enabledId}-page-context`} className="text-sm font-medium">
+        <div className="space-y-1">
+          <label
+            htmlFor={`${enabledId}-page-context`}
+            className="cursor-pointer text-sm font-medium"
+          >
             Add leads to page emails
           </label>
           <p className="text-xs text-muted-foreground">
@@ -199,17 +201,16 @@ export function IntelligenceSettingsForm({
           </p>
         </div>
       </div>
-      <div className="flex items-start gap-3">
-        <input
+      <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-card/50 p-3.5 transition-colors hover:bg-muted/30">
+        <Checkbox
           id={`${enabledId}-people`}
           name="peopleInsightsEnabled"
-          type="checkbox"
           defaultChecked={settings.peopleInsightsEnabled}
           disabled={disabled}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+          className="mt-0.5 shrink-0"
         />
-        <div>
-          <label htmlFor={`${enabledId}-people`} className="text-sm font-medium">
+        <div className="space-y-1">
+          <label htmlFor={`${enabledId}-people`} className="cursor-pointer text-sm font-medium">
             Suggest people
           </label>
           <p className="text-xs text-muted-foreground">
@@ -219,17 +220,19 @@ export function IntelligenceSettingsForm({
           </p>
         </div>
       </div>
-      <div className="flex items-start gap-3">
-        <input
+      <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-card/50 p-3.5 transition-colors hover:bg-muted/30">
+        <Checkbox
           id={`${enabledId}-war-room-kickoff`}
           name="warRoomKickoffEnabled"
-          type="checkbox"
           defaultChecked={settings.warRoomKickoffEnabled}
           disabled={disabled}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+          className="mt-0.5 shrink-0"
         />
-        <div>
-          <label htmlFor={`${enabledId}-war-room-kickoff`} className="text-sm font-medium">
+        <div className="space-y-1">
+          <label
+            htmlFor={`${enabledId}-war-room-kickoff`}
+            className="cursor-pointer text-sm font-medium"
+          >
             Post a kickoff message in new war rooms
           </label>
           <p className="text-xs text-muted-foreground">
@@ -239,17 +242,19 @@ export function IntelligenceSettingsForm({
           </p>
         </div>
       </div>
-      <div className="flex items-start gap-3">
-        <input
+      <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-card/50 p-3.5 transition-colors hover:bg-muted/30">
+        <Checkbox
           id={`${enabledId}-war-room-capture`}
           name="warRoomCaptureEnabled"
-          type="checkbox"
           defaultChecked={settings.warRoomCaptureEnabled}
           disabled={disabled}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+          className="mt-0.5 shrink-0"
         />
-        <div>
-          <label htmlFor={`${enabledId}-war-room-capture`} className="text-sm font-medium">
+        <div className="space-y-1">
+          <label
+            htmlFor={`${enabledId}-war-room-capture`}
+            className="cursor-pointer text-sm font-medium"
+          >
             Save war-room messages to the incident timeline
           </label>
           <p className="text-xs text-muted-foreground">
@@ -445,31 +450,29 @@ export function IntelligencePolicyForm({
       <p className="text-xs text-muted-foreground">
         Applies to every service without its own setting. Nothing here changes who is paged or when.
       </p>
-      <div className="flex items-start gap-3">
-        <input
+      <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-card/50 p-3.5 transition-colors hover:bg-muted/30">
+        <Checkbox
           id={`${id}-sim`}
           name="similarityEnabled"
-          type="checkbox"
           defaultChecked={similarityEnabled}
           disabled={disabled}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+          className="mt-0.5 shrink-0"
         />
-        <label htmlFor={`${id}-sim`} className="text-sm font-medium">
+        <label htmlFor={`${id}-sim`} className="cursor-pointer text-sm font-medium">
           Find similar past incidents
         </label>
       </div>
-      <div className="flex items-start gap-3">
-        <input
+      <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-card/50 p-3.5 transition-colors hover:bg-muted/30">
+        <Checkbox
           id={`${id}-resp`}
           name="responseEnabled"
-          type="checkbox"
           defaultChecked={responseEnabled}
           disabled={disabled}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+          className="mt-0.5 shrink-0"
         />
-        <label htmlFor={`${id}-resp`} className="text-sm font-medium">
+        <label htmlFor={`${id}-resp`} className="cursor-pointer text-sm font-medium">
           Suggest probable causes and runbooks
-          <span className="block text-xs font-normal text-muted-foreground">
+          <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
             Uses recent changes, service dependencies and past runbook results. Recommendations
             only; nothing is run.
           </span>
@@ -545,16 +548,15 @@ export function TriagePolicyForm({
   return (
     <form action={action} className="space-y-4 border-t border-border py-4">
       <input type="hidden" name="expectedHeadVersion" value={headVersion} />
-      <div className="flex min-h-11 items-center gap-3">
-        <input
+      <div className="flex min-h-11 items-center gap-3 rounded-lg border border-border/80 bg-card/50 px-3.5 py-2.5 transition-colors hover:bg-muted/30">
+        <Checkbox
           id={`${id}-triage`}
           name="triageEnabled"
-          type="checkbox"
           defaultChecked={enabled}
           disabled={!canManage || pending}
-          className="h-4 w-4"
+          className="shrink-0"
         />
-        <label htmlFor={`${id}-triage`} className="text-sm font-medium">
+        <label htmlFor={`${id}-triage`} className="cursor-pointer text-sm font-medium">
           Suggest triage: urgency, owner, duplicates and expected time to resolve
         </label>
       </div>

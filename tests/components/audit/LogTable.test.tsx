@@ -54,6 +54,7 @@ describe('log table kit', () => {
 
     const mobileList = screen.getByRole('list', { name: 'Audit log entries' });
     expect(within(mobileList).getByText('Priya')).toBeInTheDocument();
+    expect(within(mobileList).getByText('name: Checkout API · sla tier: Gold')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Inspect details for SERVICE_UPDATED/ }));
     const sheet = screen.getByRole('dialog');

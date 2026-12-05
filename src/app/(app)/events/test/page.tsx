@@ -197,6 +197,28 @@ export default function SendTestAlertPage() {
           </Select>
         </div>
 
+        <details className="rounded-lg border border-border/80 bg-muted/20 px-4 py-3 text-xs">
+          <summary className="cursor-pointer select-none font-medium text-foreground">
+            Preview request payload
+          </summary>
+          <pre className="mt-3 max-h-60 overflow-auto rounded-md border border-border bg-background p-3 font-mono text-xs leading-relaxed text-foreground">
+            {JSON.stringify(
+              {
+                event_action: eventAction,
+                dedup_key: dedupKey.trim() || 'test_alert_<timestamp>',
+                payload: {
+                  summary,
+                  source: 'OpsKnight-test-ui',
+                  severity,
+                  custom_details: { test: true },
+                },
+              },
+              null,
+              2
+            )}
+          </pre>
+        </details>
+
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
           <Button asChild variant="outline">
             <Link href="/events">Cancel</Link>

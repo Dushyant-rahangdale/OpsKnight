@@ -6,8 +6,9 @@ import { BellRing, ShieldOff } from 'lucide-react';
 import { DecisionChip, SeverityChip } from '@/components/intelligence/lists/AlertsTable';
 import { ListChip, ListWhen } from '@/components/intelligence/lists/shared';
 import { EmptyState, PageHeader } from '@/components/patterns';
-import { pageHeaderActionClass } from '@/components/patterns/PageHeader';
+import { heroPrimaryActionClass, pageHeaderActionClass } from '@/components/patterns/PageHeader';
 import { Button } from '@/components/ui/shadcn/button';
+import { CAPABILITIES, hasCapability } from '@/lib/authorization';
 import { getCurrentAuthorizationActor, getCurrentUser } from '@/lib/rbac';
 import { getUserTimeZone } from '@/lib/timezone';
 import { readAlertReference } from '@/lib/intelligence/squire/references';
@@ -78,8 +79,12 @@ export default async function AlertReferencePage({ params }: { params: Promise<{
   const { id } = await params;
   let alert;
   let listed = null;
+  let canCreateIncident = false;
   try {
     const actor = await getCurrentAuthorizationActor();
+    canCreateIncident =
+      hasCapability(actor.role, CAPABILITIES.INCIDENT_CREATE_ALL) ||
+      hasCapability(actor.role, CAPABILITIES.INCIDENT_CREATE_SCOPED);
     alert = await readAlertReference(actor, id);
     // The alerts list also shows alerts that never opened an incident (held back by a noise control);
     // those have no citation record, so they are read through the list's own scoped loader.
@@ -107,6 +112,7 @@ export default async function AlertReferencePage({ params }: { params: Promise<{
           incidentId: null,
         }
       : notFound();
+  const payloadJson = alert?.payloadJson ?? null;
   const decision = listed?.decision ?? null;
 
   return (
@@ -127,6 +133,24 @@ export default async function AlertReferencePage({ params }: { params: Promise<{
             <Button asChild size="sm" className={cn('h-11 sm:h-9', pageHeaderActionClass)}>
               <Link href={`/incidents/${incidentId}`}>Open incident</Link>
             </Button>
+          ) : listed ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                asChild
+                size="sm"
+                variant="outline"
+                className={cn('h-11 sm:h-9', pageHeaderActionClass)}
+              >
+                <Link href={`/services/${listed.serviceId}`}>View service</Link>
+              </Button>
+              {canCreateIncident && (
+                <Button asChild size="sm" className={cn('h-11 sm:h-9', heroPrimaryActionClass)}>
+                  <Link href={`/incidents/create?serviceId=${listed.serviceId}`}>
+                    Create incident
+                  </Link>
+                </Button>
+              )}
+            </div>
           ) : undefined
         }
         stats={[
@@ -192,6 +216,19 @@ export default async function AlertReferencePage({ params }: { params: Promise<{
             )}
           </DetailSection>
         </div>
+      )}
+
+      {payloadJson && (
+        <details className="overflow-hidden rounded-lg border border-border bg-card shadow-xs">
+          <summary className="cursor-pointer select-none px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/30 sm:px-5">
+            Raw alert payload (secrets redacted)
+          </summary>
+          <div className="border-t border-border px-4 py-4 sm:px-5">
+            <pre className="max-h-96 overflow-auto rounded-md border border-border bg-muted/40 p-3 font-mono text-xs leading-relaxed text-foreground">
+              {payloadJson}
+            </pre>
+          </div>
+        </details>
       )}
     </article>
   );

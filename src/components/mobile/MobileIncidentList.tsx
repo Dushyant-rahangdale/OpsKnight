@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import SwipeableIncidentCard from '@/components/mobile/SwipeableIncidentCard';
 import MobileCachedDataNotice from '@/components/mobile/MobileCachedDataNotice';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import { logger } from '@/lib/logger';
 import { readCache, writeCache } from '@/lib/mobile-cache';
 import { readMobileCacheStatus } from '@/lib/mobile-cache-status';
@@ -40,6 +41,7 @@ export default function MobileIncidentList({
   const [updatingIds, setUpdatingIds] = useState<Set<string>>(() => new Set());
   const [errorMessage, setErrorMessage] = useState('');
   const [cachedAt, setCachedAt] = useState<Date | null>(null);
+  const [snoozeTargetId, setSnoozeTargetId] = useState<string | null>(null);
   const cacheKey = useMemo(() => {
     if (typeof window === 'undefined') return `mobile-incidents:${filter}`;
     const projection = new URLSearchParams(window.location.search);
@@ -84,14 +86,6 @@ export default function MobileIncidentList({
 
   const handleStatusUpdate = async (id: string, status: 'ACKNOWLEDGED' | 'SNOOZED') => {
     if (updatingIds.has(id)) return;
-    // A swipe is easy to trigger while scrolling; pausing escalation needs an explicit yes.
-    if (
-      status === 'SNOOZED' &&
-      // eslint-disable-next-line no-alert -- blocking confirm keeps the swipe handler synchronous; an async dialog would need a pending-swipe state machine
-      !window.confirm('Snooze this incident for 1 hour? Escalation pauses until then.')
-    ) {
-      return;
-    }
     setUpdatingIds(current => new Set(current).add(id));
     setErrorMessage('');
 
@@ -171,12 +165,32 @@ export default function MobileIncidentList({
           }
           onSnooze={
             incident.status === 'OPEN'
-              ? () => handleStatusUpdate(incident.id, 'SNOOZED')
+              ? () => {
+                  if (!updatingIds.has(incident.id)) {
+                    setSnoozeTargetId(incident.id);
+                  }
+                }
               : undefined
           }
           isUpdating={updatingIds.has(incident.id)}
         />
       ))}
+      <ConfirmDialog
+        isOpen={Boolean(snoozeTargetId)}
+        title="Snooze incident?"
+        message="Snooze this incident for 1 hour? Escalation pauses until then."
+        confirmText="Snooze for 1 hour"
+        cancelText="Cancel"
+        variant="warning"
+        onCancel={() => setSnoozeTargetId(null)}
+        onConfirm={() => {
+          const targetId = snoozeTargetId;
+          setSnoozeTargetId(null);
+          if (targetId) {
+            void handleStatusUpdate(targetId, 'SNOOZED');
+          }
+        }}
+      />
     </div>
   );
 }

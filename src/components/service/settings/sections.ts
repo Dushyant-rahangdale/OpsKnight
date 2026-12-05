@@ -1,6 +1,5 @@
 import {
   Bell,
-  Lock,
   MessagesSquare,
   Plug,
   RefreshCcw,
@@ -16,10 +15,7 @@ import {
 export const SERVICE_SETTINGS_GROUPS = [
   {
     label: 'Service',
-    sections: [
-      { id: 'general', label: 'General', icon: SlidersHorizontal },
-      { id: 'access', label: 'Access & visibility', icon: Lock },
-    ],
+    sections: [{ id: 'general', label: 'General & visibility', icon: SlidersHorizontal }],
   },
   {
     label: 'Response',
@@ -51,13 +47,14 @@ export const SERVICE_SETTINGS_GROUPS = [
 ] as const;
 
 export type ServiceSettingsSection =
-  (typeof SERVICE_SETTINGS_GROUPS)[number]['sections'][number]['id'];
+  (typeof SERVICE_SETTINGS_GROUPS)[number]['sections'][number]['id'] | 'access';
 
 const SECTION_IDS = new Set<string>(
   SERVICE_SETTINGS_GROUPS.flatMap(group => group.sections.map(section => section.id))
 );
 
 export function parseServiceSettingsSection(value: string | undefined): ServiceSettingsSection {
+  if (value === 'access') return 'general';
   return value && SECTION_IDS.has(value) ? (value as ServiceSettingsSection) : 'general';
 }
 
@@ -69,5 +66,6 @@ export const LEGACY_TAB_SECTIONS: Record<string, ServiceSettingsSection> = {
 };
 
 export function serviceSettingsHref(serviceId: string, section: ServiceSettingsSection) {
-  return `/services/${serviceId}?tab=settings&section=${section}`;
+  const target = section === 'access' ? 'general' : section;
+  return `/services/${serviceId}?tab=settings&section=${target}`;
 }

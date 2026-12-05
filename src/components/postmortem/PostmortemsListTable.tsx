@@ -1,5 +1,7 @@
 'use client';
 
+import { decodeHtmlEntities } from '@/lib/html-sanitize';
+
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -133,7 +135,7 @@ function IncidentLine({ pm }: { pm: PostmortemListItem }) {
         href={`/incidents/${pm.incidentId}`}
         className="min-w-0 hover:text-primary hover:underline"
       >
-        <TruncatedText text={pm.incident.title} />
+        <TruncatedText text={decodeHtmlEntities(pm.incident.title)} />
       </Link>
       <span aria-hidden="true">·</span>
       <TruncatedText
@@ -323,13 +325,16 @@ export default function PostmortemsListTable({
       header: 'Postmortem',
       // max-w-0 + w-full: take the spare width and truncate instead of pushing columns off-screen.
       className: 'w-full max-w-0',
-      cell: pm => (
-        <DirectoryPrimaryCell
-          href={`/postmortems/${pm.incidentId}`}
-          title={<span title={`${pm.title} (ID: ${pm.id})`}>{pm.title}</span>}
-          subtitle={<IncidentLine pm={pm} />}
-        />
-      ),
+      cell: pm => {
+        const cleanTitle = decodeHtmlEntities(pm.title);
+        return (
+          <DirectoryPrimaryCell
+            href={`/postmortems/${pm.incidentId}`}
+            title={<span title={`${cleanTitle} (ID: ${pm.id})`}>{cleanTitle}</span>}
+            subtitle={<IncidentLine pm={pm} />}
+          />
+        );
+      },
     },
     {
       id: 'status',

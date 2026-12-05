@@ -3,7 +3,6 @@
 import { useCallback, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { usePendingQueryParams } from '@/hooks/usePendingQueryParams';
-import { useCreateIncidentModal } from '@/contexts/IncidentCreationModalContext';
 import {
   Select,
   SelectContent,
@@ -68,12 +67,11 @@ export default function IncidentsFilters({
   currentServiceId = 'all',
   teams = [],
   services = [],
-  canCreateIncident = false,
+  canCreateIncident: _canCreateIncident = false,
   showNoiseFilter = false,
   currentNoise = 'all',
 }: IncidentsFiltersProps) {
   const router = useRouter();
-  const { openCreateIncident } = useCreateIncidentModal();
   const { buildQuery, resetPendingQuery } = usePendingQueryParams();
   const [isPending, startTransition] = useTransition();
   const [serviceOpen, setServiceOpen] = useState(false);
@@ -485,24 +483,11 @@ export default function IncidentsFilters({
     </>
   );
 
-  const actions = (
-    <>
-      {isPending && (
-        <span role="status" className="animate-pulse text-xs text-muted-foreground">
-          Loading…
-        </span>
-      )}
-      {canCreateIncident && (
-        <Button
-          size="sm"
-          className="h-9 px-3.5 text-xs font-semibold"
-          onClick={() => openCreateIncident()}
-        >
-          Create incident
-        </Button>
-      )}
-    </>
-  );
+  const actions = isPending ? (
+    <span role="status" className="animate-pulse text-xs text-muted-foreground">
+      Loading…
+    </span>
+  ) : undefined;
 
   return (
     <div>
@@ -524,7 +509,7 @@ export default function IncidentsFilters({
         defaultAdvancedOpen={advancedActiveCount > 0}
         hasActiveFilters={hasActiveFilters}
         onClearAll={clearFilters}
-        actions={canCreateIncident || isPending ? actions : undefined}
+        actions={actions}
       />
     </div>
   );

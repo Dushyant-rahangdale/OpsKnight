@@ -101,6 +101,13 @@ export default async function CreatePostmortemPage() {
         description="Select a resolved incident and document what happened, why it occurred, and follow-up actions."
         icon={FileWarning}
         breadcrumbs={[{ label: 'Postmortems', href: '/postmortems' }, { label: 'Create' }]}
+        stats={[
+          {
+            label: 'Eligible incidents',
+            value: resolvedIncidents.length,
+            icon: <FileWarning className="h-3.5 w-3.5" aria-hidden />,
+          },
+        ]}
       />
 
       {resolvedIncidents.length === 0 ? (

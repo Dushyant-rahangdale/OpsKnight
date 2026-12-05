@@ -11,6 +11,7 @@ import RuleConfigurationCheck from '@/components/runbooks/RuleConfigurationCheck
 afterEach(cleanup);
 
 const lifecycle = {
+  id: 'rule-1',
   serviceId: 'svc',
   version: 3,
   readinessState: 'CONFIGURATION_VALID' as const,
@@ -34,7 +35,7 @@ describe('automation rule page components', () => {
       'done',
     ]);
     expect(list).toHaveTextContent('Version 3 selected');
-    expect(list).toHaveTextContent('3 / 4 Agents have fresh accepted policy evidence.');
+    expect(list).toHaveTextContent('3 / 4 Agents have accepted policy evidence.');
   });
 
   it('marks detached rules as unable to activate', () => {

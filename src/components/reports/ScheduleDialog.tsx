@@ -82,6 +82,7 @@ export default function ScheduleDialog({
   dashboardName,
   schedules,
   people,
+  initialEditingId = null,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -90,11 +91,11 @@ export default function ScheduleDialog({
   filters: string;
   schedules: ScheduleSummary[];
   people: Array<{ id: string; name: string }>;
+  initialEditingId?: string | 'new' | null;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [confirm, confirmDialog] = useConfirm();
-  const [editingId, setEditingId] = useState<string | 'new' | null>(null);
   const [query, setQuery] = useState('');
   const browserZone = useMemo(() => {
     try {
@@ -116,28 +117,33 @@ export default function ScheduleDialog({
     enabled: true,
     aiSummary: false,
   };
-  const [form, setForm] = useState<Form>(blank);
+  const scheduleForForm = (schedule: ScheduleSummary | null | undefined): Form =>
+    schedule
+      ? {
+          cadence: schedule.cadence,
+          hour: schedule.hour,
+          weekday: schedule.weekday,
+          dayOfMonth: schedule.dayOfMonth,
+          timeZone: schedule.timeZone,
+          filters: schedule.filters,
+          recipientUserIds: schedule.recipients.map(person => person.id),
+          chatChannel: schedule.chatChannel ?? '',
+          chatUrl: '',
+          enabled: schedule.enabled,
+          aiSummary: schedule.aiSummary,
+        }
+      : blank;
+  const initialSchedule =
+    initialEditingId && initialEditingId !== 'new'
+      ? schedules.find(schedule => schedule.id === initialEditingId)
+      : null;
+  const [editingId, setEditingId] = useState<string | 'new' | null>(initialEditingId);
+  const [form, setForm] = useState<Form>(() => scheduleForForm(initialSchedule));
   const mine = schedules.filter(schedule => schedule.mine);
 
   const edit = (schedule: ScheduleSummary | null) => {
     setEditingId(schedule?.id ?? 'new');
-    setForm(
-      schedule
-        ? {
-            cadence: schedule.cadence,
-            hour: schedule.hour,
-            weekday: schedule.weekday,
-            dayOfMonth: schedule.dayOfMonth,
-            timeZone: schedule.timeZone,
-            filters: schedule.filters,
-            recipientUserIds: schedule.recipients.map(person => person.id),
-            chatChannel: schedule.chatChannel ?? '',
-            chatUrl: '',
-            enabled: schedule.enabled,
-            aiSummary: schedule.aiSummary,
-          }
-        : blank
-    );
+    setForm(scheduleForForm(schedule));
   };
 
   const save = () =>

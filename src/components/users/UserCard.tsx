@@ -564,8 +564,8 @@ export function UserActionsMenu({
             )}
 
             {linkError && (
-              <div className="p-3 bg-red-50 text-red-600 text-sm rounded-md flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4" />
+              <div className="flex items-center gap-2 rounded-md border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
                 {linkError}
               </div>
             )}

@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/shadcn/skeleton';
 import TruncatedText from '@/components/patterns/TruncatedText';
+import { BreadcrumbTitleSync } from '@/components/navigation/BreadcrumbLabelContext';
 
 export type DetailStatItem = {
   label: string;
@@ -153,6 +154,7 @@ export default function DetailHeroBanner({
 
   return (
     <header className={cn('space-y-3', className)}>
+      <BreadcrumbTitleSync title={title} />
       {breadcrumbSlot}
       {!breadcrumbSlot && breadcrumb && (
         <Link

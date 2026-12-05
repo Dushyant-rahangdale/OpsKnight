@@ -4,9 +4,11 @@ import IncidentSlaClientView from '@/components/settings/incident-sla/IncidentSl
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/settings/incident-sla',
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({
     refresh: vi.fn(),
     push: vi.fn(),
+    replace: vi.fn(),
   }),
 }));
 

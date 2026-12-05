@@ -7,6 +7,7 @@ import {
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { createPrismaClient } from '../src/lib/db/create-client';
+import { seedIntelligenceAndAiDefaults } from './seed-ai';
 
 const prisma = createPrismaClient();
 
@@ -2733,6 +2734,43 @@ async function clearDatabase() {
     prisma.serviceDependency.deleteMany(),
     prisma.savedGraphView.deleteMany(),
     prisma.prePagingDecision.deleteMany(),
+    prisma.correlationDecisionEvent.deleteMany(),
+    prisma.correlationMember.deleteMany(),
+    prisma.correlationGroup.deleteMany(),
+    prisma.intelligencePolicyVersion.deleteMany(),
+    prisma.intelligencePolicy.deleteMany(),
+    prisma.intelligenceEvaluationRun.deleteMany(),
+    prisma.intelligenceFeedback.deleteMany(),
+    prisma.intelligenceFinding.deleteMany(),
+    prisma.intelligencePattern.deleteMany(),
+    prisma.intelligenceWorkItem.deleteMany(),
+    prisma.intelligenceCursor.deleteMany(),
+    prisma.intelligenceAnalysisSnapshot.deleteMany(),
+    prisma.intelligenceDigestRun.deleteMany(),
+    prisma.intelligenceDigestSettings.deleteMany(),
+    prisma.intelligenceSettings.deleteMany(),
+    prisma.squireProactiveNote.deleteMany(),
+    prisma.squireChannelMessage.deleteMany(),
+    prisma.squireBackgroundTurn.deleteMany(),
+    prisma.squireMessage.deleteMany(),
+    prisma.squireDialogueState.deleteMany(),
+    prisma.squireConversation.deleteMany(),
+    prisma.squireUserMemory.deleteMany(),
+    prisma.squireUserSettings.deleteMany(),
+    prisma.squireMemorySettings.deleteMany(),
+    prisma.squireFeedback.deleteMany(),
+    prisma.squireActionReceipt.deleteMany(),
+    prisma.squireMcpInvestigation.deleteMany(),
+    prisma.aiTokenReservation.deleteMany(),
+    prisma.aiUsageBreakdownDay.deleteMany(),
+    prisma.aiUsageUserDay.deleteMany(),
+    prisma.aiUsageDay.deleteMany(),
+    prisma.aiPromptGuidance.deleteMany(),
+    prisma.aiResultCache.deleteMany(),
+    prisma.aiBudget.deleteMany(),
+    prisma.aiProviderBreaker.deleteMany(),
+    prisma.aiProvider.deleteMany(),
+    prisma.aiSettings.deleteMany(),
     prisma.noiseControlPolicy.deleteMany(),
     prisma.noiseControlPolicyVersion.deleteMany(),
     prisma.suppressionRule.deleteMany(),
@@ -3574,6 +3612,12 @@ async function main() {
     policies,
     services,
     incidents,
+  });
+
+  await seedIntelligenceAndAiDefaults(prisma, {
+    adminId: admin.id,
+    enableOpsInsights: true,
+    enableKnowledgeAndDigest: true,
   });
 
   await seedNoiseAndChangeIntelligence({

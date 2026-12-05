@@ -1,5 +1,5 @@
 import { getUserPermissions } from '@/lib/rbac';
-import { redirect } from 'next/navigation';
+import { forbidden } from 'next/navigation';
 import { SettingsPageHeader } from '@/components/settings/layout/SettingsPageHeader';
 import { pageHeaderActionClass, pageHeaderBadgeClass } from '@/components/patterns/PageHeader';
 import { cn } from '@/lib/utils';
@@ -27,7 +27,7 @@ export default async function NotificationProviderSettingsPage() {
   const permissions = await getUserPermissions();
 
   if (!permissions.isAdmin) {
-    redirect('/settings');
+    forbidden();
   }
 
   const providers = await getNotificationProviders();

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { Button } from '@/components/ui/shadcn/button';
+import { Checkbox } from '@/components/ui/shadcn/checkbox';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { Badge } from '@/components/ui/shadcn/badge';
@@ -9,7 +10,7 @@ import { SettingsSection } from '@/components/settings/layout/SettingsSection';
 import { notify } from '@/lib/toast';
 import { saveIncidentSlaPolicyAction } from '@/app/(app)/settings/incident-sla/actions';
 import { getIncidentPriorityDefinition } from '@/lib/incidents/priority';
-import { Loader2 } from 'lucide-react';
+import { Clock, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 type Rule = {
@@ -216,15 +217,14 @@ export default function IncidentSlaPolicySettings({
     <div className="space-y-6">
       {isService && (
         <div className="space-y-4">
-          <div className="flex items-start gap-3">
-            <input
+          <div className="flex items-start gap-3 rounded-lg border border-border/80 bg-muted/15 p-3">
+            <Checkbox
               id={`${scopeKey}-inherit`}
-              type="checkbox"
               checked={inherit}
               disabled={!canManage || pending}
-              onChange={e => setInherit(e.target.checked)}
+              onCheckedChange={checked => setInherit(checked === true)}
               aria-describedby={`${scopeKey}-inherit-description`}
-              className="mt-0.5 h-4 w-4 shrink-0 rounded border-border text-primary focus-visible:ring-2 focus-visible:ring-ring"
+              className="mt-0.5 shrink-0"
             />
             <div className="space-y-1">
               <label
@@ -316,13 +316,14 @@ export default function IncidentSlaPolicySettings({
                     className="grid grid-cols-2 items-center gap-3 p-3 sm:grid-cols-[1.5fr_1fr_1fr]"
                   >
                     <div className="col-span-2 flex min-w-0 items-center gap-2.5 sm:col-span-1">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         id={`rule-enable-${rule.priority}`}
                         checked={rule.enabled}
                         disabled={!canManage || pending}
-                        onChange={e => updateRule(rule.priority, 'enabled', e.target.checked)}
-                        className="h-4 w-4 shrink-0 cursor-pointer rounded border-border text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                        onCheckedChange={checked =>
+                          updateRule(rule.priority, 'enabled', checked === true)
+                        }
+                        className="shrink-0"
                       />
                       <label
                         htmlFor={`rule-enable-${rule.priority}`}
@@ -398,6 +399,7 @@ export default function IncidentSlaPolicySettings({
   return (
     <SettingsSection
       title="Incident response SLA"
+      icon={<Clock className="h-4 w-4" />}
       description="Acknowledgement and resolution targets, with optional overrides per priority."
       action={
         <>

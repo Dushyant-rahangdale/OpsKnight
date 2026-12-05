@@ -114,14 +114,12 @@ export default async function PostmortemsPage({
           canCreate && incidentsWithoutPostmortem > 0 ? (
             <Button
               asChild
-              className="gap-2 shadow-2xs font-semibold bg-zinc-100 text-zinc-950 hover:bg-white dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-100"
+              size="sm"
+              className="h-9 gap-1.5 bg-zinc-100 px-3.5 text-xs font-semibold text-zinc-950 shadow-2xs transition-colors hover:bg-white dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-100 shrink-0"
             >
               <Link href="/postmortems/create">
                 <Plus className="h-4 w-4" />
                 Create Postmortem
-                <span className="ml-1 rounded bg-zinc-950/10 px-1.5 py-0.5 text-xs font-bold text-zinc-950 tabular-nums">
-                  {incidentsWithoutPostmortem}
-                </span>
               </Link>
             </Button>
           ) : undefined

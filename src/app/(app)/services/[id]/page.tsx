@@ -20,7 +20,10 @@ import {
   serviceSettingsHref,
   type ServiceSettingsSection,
 } from '@/components/service/settings/sections';
-import { ServiceSettingsNav } from '@/components/service/settings/ServiceSettingsNav';
+import {
+  ServiceSettingsNav,
+  type ServiceSettingStatus,
+} from '@/components/service/settings/ServiceSettingsNav';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
 import ServiceOutboundWebhooks from '@/components/service/ServiceOutboundWebhooks';
 import {
@@ -31,6 +34,15 @@ import {
 } from '@/lib/rbac';
 import { formatDateTime, getUserTimeZone } from '@/lib/timezone';
 import { incidentReadWhere, serviceReadWhere } from '@/lib/authorization-filters';
+import { businessServiceReadWhere } from '@/lib/business-services/commands';
+import { canReadSharedObjectiveHistory, serviceObjectiveReadWhere } from '@/lib/slo/authorization';
+import {
+  formatObjectiveTarget,
+  formatObjectiveValue,
+  formatObjectiveWindow,
+  summarizeObjective,
+  type ObjectiveHealth,
+} from '@/components/settings/serviceObjectiveSummary';
 import { deleteService, updateService, deleteIntegration } from '../actions';
 import { explainIntegrationsAction } from './integration-helper-actions';
 import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
@@ -50,7 +62,10 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/shadcn/card';
 import { Button } from '@/components/ui/shadcn/button';
 import { Badge } from '@/components/ui/shadcn/badge';
-import DetailHeroBanner from '@/components/ui/DetailHeroBanner';
+import PageHeader, {
+  pageHeaderActionClass,
+  pageHeaderBadgeClass,
+} from '@/components/patterns/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import DeleteConfirmDialog from '@/components/ui/DeleteConfirmDialog';
 import ServiceDetailTabs from '@/components/service/ServiceDetailTabs';
@@ -93,7 +108,10 @@ import type { SLAMetrics } from '@/lib/sla';
 
 // Icons
 import {
+  AlertTriangle,
+  BellRing,
   Globe,
+  Lock,
   ShieldCheck,
   Flame,
   Zap,
@@ -108,6 +126,7 @@ import {
   ChevronDown,
   Wrench,
   Plug,
+  Plus,
   Settings,
 } from 'lucide-react';
 
@@ -147,6 +166,7 @@ import {
   getServiceWarRoomPolicy,
 } from '@/lib/incident-collaboration/policy';
 import { INTEGRATION_TYPES, IntegrationType } from '@/components/service/integration-types';
+import { resolveEscalationTarget } from '@/lib/escalation/target-resolution';
 import {
   denyResourceAccess,
   requirePageAccess,
@@ -309,6 +329,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
       return undefined;
     });
   const intelligenceAccessPromise = resolveServiceIntelligenceAccess(actor, id).catch(() => null);
+  const aiStatusPromise = getAiPublicStatus().catch(() => null);
   // Off the Maintenance tab only the active window matters (header badge and tab label).
   const maintenancePromise = onMaintenanceTab
     ? Promise.all([
@@ -427,11 +448,14 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
     notFound();
   }
 
-  // Intelligence tab: offered only to readers of intelligence, and not at all to a responder while both
-  // engines are off for this service. Its data loads only when the tab is the one being viewed.
-  const intelligenceAccess = await intelligenceAccessPromise;
+  // Intelligence tab: offered only when AI is enabled and intelligence readers have data to view.
+  const [intelligenceAccess, aiPublicStatus] = await Promise.all([
+    intelligenceAccessPromise,
+    aiStatusPromise,
+  ]);
+  const aiEnabled = Boolean(aiPublicStatus?.aiEnabled);
   // A stale ?tab=intelligence link would otherwise select Overview without loading its content.
-  if (activeTab === 'intelligence' && !intelligenceAccess?.visible) {
+  if (activeTab === 'intelligence' && (!aiEnabled || !intelligenceAccess?.visible)) {
     redirect(`/services/${id}`);
   }
 
@@ -771,24 +795,210 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
       { serviceId: id, status: { in: ['OPEN' as const, 'ACKNOWLEDGED' as const] } },
     ],
   };
-  const [overviewIncidents, hasSupportHours, overviewActiveCount, aiHelpersOn, aiStatus] =
+  const canReadChanges = hasCapability(actor.role, CAPABILITIES.INTELLIGENCE_READ);
+  const canReadChangeDetail = hasCapability(actor.role, CAPABILITIES.INTELLIGENCE_SUGGESTIONS_READ);
+  const canReadSloHistory = canReadSharedObjectiveHistory(actor);
+
+  function objectiveHealthMeta(health: ObjectiveHealth): {
+    label: string;
+    tone: 'ok' | 'elevated' | 'critical' | 'neutral';
+  } {
+    switch (health) {
+      case 'MEETING':
+        return { label: 'Meeting', tone: 'ok' };
+      case 'AT_RISK':
+        return { label: 'At risk', tone: 'elevated' };
+      case 'BREACHED':
+        return { label: 'Breached', tone: 'critical' };
+      case 'NO_DATA':
+        return { label: 'No data', tone: 'neutral' };
+      case 'PARTIAL':
+        return { label: 'Partial window', tone: 'neutral' };
+      case 'UNAVAILABLE':
+        return { label: 'Unavailable', tone: 'neutral' };
+      case 'NOT_MEASURED':
+        return { label: 'Not measured yet', tone: 'neutral' };
+      case 'RESTRICTED':
+        return { label: 'Not shared', tone: 'neutral' };
+      default:
+        return { label: 'Not evaluated', tone: 'neutral' };
+    }
+  }
+
+  const firstPolicyStep = service.policy?.steps?.[0];
+  const integrationTypeLabelMap = new Map(INTEGRATION_TYPES.map(item => [item.value, item.label]));
+
+  const [
+    overviewIncidents,
+    hasSupportHours,
+    overviewActiveCount,
+    aiHelpersOn,
+    upstreamDependencies,
+    downstreamDependencies,
+    businessMemberships,
+    overviewChanges,
+    overviewObjectives,
+    overviewUrgencyRows,
+    overviewIntegrations,
+    overviewLiveResponders,
+  ] =
     activeTab === 'overview'
       ? await Promise.all([
           prisma.incident.findMany({
             where: overviewIncidentWhere,
             orderBy: { createdAt: 'desc' },
             take: 5,
-            select: { id: true, title: true, status: true, urgency: true, createdAt: true },
+            select: {
+              id: true,
+              title: true,
+              status: true,
+              urgency: true,
+              createdAt: true,
+              assignee: {
+                select: { id: true, name: true, avatarUrl: true, gender: true },
+              },
+            },
           }),
           prisma.responseSupportHoursPolicy
             .count({ where: { scopeKey: `service:${id}`, sealedAt: { not: null } } })
             .then(count => count > 0)
             .catch(() => false),
           activeIncidentsCount ?? prisma.incident.count({ where: overviewIncidentWhere }),
-          opsHelpersOn().catch(() => false),
-          getAiPublicStatus().catch(() => null),
+          aiEnabled ? opsHelpersOn().catch(() => false) : Promise.resolve(false),
+          prisma.serviceDependency
+            .findMany({
+              where: {
+                downstreamServiceId: id,
+                status: 'ACTIVE',
+                upstream: serviceReadWhere(actor),
+              },
+              orderBy: { createdAt: 'desc' },
+              take: 6,
+              select: {
+                dependencyType: true,
+                upstream: { select: { id: true, name: true, status: true } },
+              },
+            })
+            .catch(() => []),
+          prisma.serviceDependency
+            .findMany({
+              where: {
+                upstreamServiceId: id,
+                status: 'ACTIVE',
+                downstream: serviceReadWhere(actor),
+              },
+              orderBy: { createdAt: 'desc' },
+              take: 6,
+              select: {
+                dependencyType: true,
+                downstream: { select: { id: true, name: true, status: true } },
+              },
+            })
+            .catch(() => []),
+          prisma.businessServiceMember
+            .findMany({
+              where: {
+                serviceId: id,
+                businessService: businessServiceReadWhere(actor),
+              },
+              orderBy: { critical: 'desc' },
+              take: 6,
+              select: {
+                critical: true,
+                businessService: { select: { id: true, name: true, criticality: true } },
+              },
+            })
+            .catch(() => []),
+          canReadChanges
+            ? prisma.changeEvent
+                .findMany({
+                  where: { serviceId: id },
+                  orderBy: { occurredAt: 'desc' },
+                  take: 5,
+                  select: {
+                    id: true,
+                    kind: true,
+                    summary: true,
+                    version: true,
+                    source: true,
+                    occurredAt: true,
+                  },
+                })
+                .catch(() => [])
+            : Promise.resolve([]),
+          prisma.serviceObjective
+            .findMany({
+              where: { ...serviceObjectiveReadWhere(actor), serviceId: id, activeTo: null },
+              orderBy: { createdAt: 'desc' },
+              take: 5,
+              select: {
+                id: true,
+                name: true,
+                metricType: true,
+                target: true,
+                comparator: true,
+                windowType: true,
+                windowValue: true,
+                snapshots: {
+                  orderBy: { periodEnd: 'desc' },
+                  take: canReadSloHistory ? 1 : 0,
+                  select: { value: true, breached: true, dataState: true, periodEnd: true },
+                },
+              },
+            })
+            .catch(() => []),
+          prisma.incident
+            .groupBy({
+              by: ['urgency'],
+              where: overviewIncidentWhere,
+              _count: { _all: true },
+            })
+            .catch(() => []),
+          prisma.integration
+            .findMany({
+              where: { serviceId: id },
+              orderBy: [{ enabled: 'desc' }, { createdAt: 'desc' }],
+              take: 25,
+              select: { id: true, name: true, type: true, enabled: true },
+            })
+            .catch(() => []),
+          (async () => {
+            if (!firstPolicyStep) return [];
+            if (firstPolicyStep.targetType === 'USER' && firstPolicyStep.targetUser) {
+              return [
+                {
+                  id: firstPolicyStep.targetUser.id,
+                  name: firstPolicyStep.targetUser.name,
+                  avatarUrl: firstPolicyStep.targetUser.avatarUrl,
+                  gender: firstPolicyStep.targetUser.gender,
+                },
+              ];
+            }
+            const targetId =
+              firstPolicyStep.targetType === 'TEAM'
+                ? firstPolicyStep.targetTeamId
+                : firstPolicyStep.targetType === 'SCHEDULE'
+                  ? firstPolicyStep.targetScheduleId
+                  : null;
+            if (!targetId) return [];
+            const ids = await resolveEscalationTarget(
+              firstPolicyStep.targetType,
+              targetId,
+              now,
+              firstPolicyStep.notifyOnlyTeamLead
+            ).catch(() => []);
+            if (ids.length === 0) return [];
+            return prisma.user
+              .findMany({
+                where: { id: { in: ids.slice(0, 4) } },
+                orderBy: { name: 'asc' },
+                select: { id: true, name: true, avatarUrl: true, gender: true },
+              })
+              .catch(() => []);
+          })(),
         ])
-      : [[], false, 0, false, null];
+      : [[], false, 0, false, [], [], [], [], [], [], [], []];
+  const aiStatus = aiPublicStatus;
   const hasNotificationChannel = Boolean(
     service.slackChannel ||
     service.slackWebhookUrl ||
@@ -797,121 +1007,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
     service._count.microsoftTeamsDestinations ||
     service._count.webhookIntegrations
   );
-  const overviewContent =
-    activeTab === 'overview' ? (
-      <ServiceOverview
-        serviceName={service.name}
-        canManage={canManageService}
-        setup={[
-          {
-            id: 'escalation',
-            label: 'Escalation policy attached',
-            description: 'Decides who is paged, and in what order, when an incident opens.',
-            done: Boolean(service.escalationPolicyId),
-            href: serviceSettingsHref(id, 'escalation'),
-          },
-          {
-            id: 'integrations',
-            label: 'Alert source connected',
-            description: 'Send alerts from monitoring tools so incidents open on their own.',
-            done: service._count.integrations > 0,
-            href: serviceSettingsHref(id, 'integrations'),
-          },
-          {
-            id: 'notifications',
-            label: 'Team channel connected',
-            description: 'Post incident updates to Slack, Microsoft Teams or a webhook.',
-            done: hasNotificationChannel,
-            href: serviceSettingsHref(id, 'notifications'),
-          },
-          {
-            id: 'support-hours',
-            label: 'Support hours defined',
-            description: 'Set when this service is supported. Until then, workspace hours apply.',
-            done: hasSupportHours,
-            href: serviceSettingsHref(id, 'response'),
-          },
-          {
-            id: 'runbooks',
-            label: 'Runbook attached',
-            description: 'Give responders a tested first step for the incidents this service has.',
-            done: (runbookRuleCount ?? 0) > 0,
-            href: `/services/${id}?tab=runbooks`,
-          },
-        ]}
-        incidents={overviewIncidents.map(incident => ({
-          id: incident.id,
-          title: incident.title,
-          status: incident.status,
-          urgency: incident.urgency,
-          openedLabel: formatDateTime(incident.createdAt, userTimeZone, { format: 'relative' }),
-        }))}
-        activeIncidentCount={overviewActiveCount}
-        incidentsHref={`/services/${id}?tab=incidents`}
-        escalationHref={serviceSettingsHref(id, 'escalation')}
-        policy={
-          service.policy
-            ? {
-                href: `/policies/${service.policy.id}`,
-                name: service.policy.name,
-                steps: (service.policy.steps ?? []).slice(0, 4).map(step => ({
-                  id: step.id,
-                  target:
-                    step.targetUser?.name ||
-                    step.targetTeam?.name ||
-                    step.targetSchedule?.name ||
-                    'No target',
-                  kind: step.targetUser
-                    ? 'person'
-                    : step.targetTeam
-                      ? 'team'
-                      : step.targetSchedule
-                        ? 'on-call schedule'
-                        : 'nobody paged',
-                  delayMinutes: step.delayMinutes,
-                })),
-              }
-            : null
-        }
-        about={[
-          ...(service.team ? [{ label: 'Team', value: service.team.name }] : []),
-          ...(service.slaTier ? [{ label: 'Tier', value: service.slaTier }] : []),
-          ...(service.region ? [{ label: 'Region', value: service.region }] : []),
-          { label: 'Ack target', value: `${service.targetAckMinutes} min` },
-          { label: 'Resolve target', value: `${service.targetResolveMinutes} min` },
-          {
-            label: 'Created',
-            value: formatDateTime(service.createdAt, userTimeZone, { format: 'date' }),
-          },
-        ]}
-        insight={
-          aiHelpersOn ? (
-            <OnDemandExplain
-              label="Explain this service's health"
-              load={serviceHealthBriefAction.bind(null, id)}
-            />
-          ) : undefined
-        }
-        setupSuggest={
-          aiHelpersOn && canManageService ? (
-            <OnDemandExplain
-              label="Suggest a setup from similar services"
-              load={serviceSetupSuggestionsAction.bind(null, id)}
-            />
-          ) : undefined
-        }
-        insightAction={
-          aiHelpersOn && aiStatus?.squireEnabled ? (
-            <AskSquireAbout
-              assistantName={aiStatus.squireName}
-              subject={service.name}
-              question={`How is ${service.name} doing, and what should we fix first?`}
-              evidence={{ kind: 'service', id: service.id, label: service.name }}
-            />
-          ) : undefined
-        }
-      />
-    ) : null;
+  // Overview section is assembled below once activeMaintenance has resolved.
 
   // --- TAB: INCIDENTS ---
   const incidentsContent = (
@@ -974,6 +1070,19 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
   const escalationContent = (
     <SettingsSection
       title="Escalation & on-call"
+      icon={<BellRing className="h-4 w-4" />}
+      badge={
+        service.policy ? (
+          <Badge variant="outline" size="xs" className="tabular-nums">
+            {service.policy.steps?.length ?? 0}{' '}
+            {(service.policy.steps?.length ?? 0) === 1 ? 'step' : 'steps'}
+          </Badge>
+        ) : (
+          <Badge variant="warning" size="xs">
+            Needs setup
+          </Badge>
+        )
+      }
       description="Who is paged when this service has an incident, and in what order."
       action={
         <>
@@ -999,19 +1108,19 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
       {service.policy ? (
         <div className="space-y-3">
           <div>
-            <p className="text-sm font-medium text-foreground">{service.policy.name}</p>
+            <p className="text-sm font-semibold text-foreground">{service.policy.name}</p>
             {service.policy.description && (
-              <p className="text-sm text-muted-foreground">{service.policy.description}</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">{service.policy.description}</p>
             )}
           </div>
           <ol
             aria-label="Escalation steps"
-            className="divide-y divide-border rounded-md border border-border"
+            className="divide-y divide-border/80 rounded-lg border border-border/80 bg-muted/15"
           >
             {service.policy.steps?.map((step, idx: number) => (
-              <li key={step.id} className="flex items-center justify-between gap-4 px-3 py-3">
+              <li key={step.id} className="flex items-center justify-between gap-4 px-3.5 py-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/10 text-xs font-semibold tabular-nums text-primary">
                     {idx + 1}
                   </span>
                   <div className="min-w-0">
@@ -1032,8 +1141,8 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                     </p>
                   </div>
                 </div>
-                <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="flex shrink-0 items-center gap-1 rounded-md border border-border/70 bg-background/80 px-2 py-0.5 text-2xs font-medium tabular-nums text-muted-foreground">
+                  <Clock className="h-3 w-3" aria-hidden="true" />
                   {step.delayMinutes === 0 ? 'No delay' : `${step.delayMinutes} min delay`}
                 </span>
               </li>
@@ -1056,299 +1165,330 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
       : new Map<string, string | null>();
 
   const integrationHelpersOn =
-    showsSection('integrations') && (await opsHelpersOn().catch(() => false));
+    aiEnabled && showsSection('integrations') && (await opsHelpersOn().catch(() => false));
 
   // --- SETTINGS: INGEST INTEGRATIONS ---
   const integrationsContent = (
-    <div className="space-y-4">
-      <div className="space-y-1">
-        <h2 className="text-base font-semibold tracking-tight text-foreground">
-          Ingest integrations
-          <span className="ml-2 text-sm font-normal text-muted-foreground">
-            {service.integrations?.length || 0}
-          </span>
-        </h2>
-        <p className="max-w-3xl text-sm text-muted-foreground">
-          Monitoring tools, APM providers and other alert sources that open incidents on this
-          service.
-        </p>
-      </div>
-      {integrationHelpersOn && (
-        <OnDemandExplain
-          label="Why no alerts?"
-          load={explainIntegrationsAction.bind(null, service.id)}
-        />
-      )}
+    <div className="space-y-6">
+      <SettingsSection
+        title="Ingest integrations"
+        icon={<Zap className="h-4 w-4" />}
+        badge={
+          <Badge
+            variant={(service.integrations?.length || 0) > 0 ? 'success' : 'warning'}
+            size="xs"
+            className="tabular-nums"
+          >
+            {service.integrations?.length || 0} configured
+          </Badge>
+        }
+        description="Monitoring tools, APM providers and other alert sources that open incidents on this service."
+        action={
+          canManageService ? (
+            <Button asChild size="sm" variant="outline" className="gap-1.5">
+              <a href="#add-integration">
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Add alert source</span>
+              </a>
+            </Button>
+          ) : undefined
+        }
+        contentClassName="space-y-4 py-4 md:py-5"
+      >
+        {integrationHelpersOn && (
+          <OnDemandExplain
+            label="Why no alerts?"
+            load={explainIntegrationsAction.bind(null, service.id)}
+          />
+        )}
 
-      {service.integrations && service.integrations.length > 0 ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-          {service.integrations.map(integration => {
-            const integrationType = integration.type as IntegrationType;
-            const typeInfo = INTEGRATION_TYPES.find(t => t.value === integrationType) || {
-              label: integration.type,
-              icon: <Webhook className="h-4 w-4 text-white" />,
-              category: 'Other' as const,
-              iconBg: '#475569',
-            };
-            const displayKey = integrationDisplayKeys.get(integration.id) ?? null;
-            const webhookUrl =
-              canManageService && displayKey
-                ? getWebhookUrl(appBaseUrl, integrationType, integration.id, displayKey)
-                : null;
-            const keylessWebhookUrl =
-              canManageService && displayKey
-                ? getWebhookUrl(appBaseUrl, integrationType, integration.id, displayKey, {
-                    includeKey: false,
-                  })
-                : null;
+        {service.integrations && service.integrations.length > 0 ? (
+          <div className="space-y-4">
+            {service.integrations.map(integration => {
+              const integrationType = integration.type as IntegrationType;
+              const typeInfo = INTEGRATION_TYPES.find(t => t.value === integrationType) || {
+                label: integration.type,
+                icon: <Webhook className="h-4 w-4 text-white" />,
+                category: 'Other' as const,
+                iconBg: '#475569',
+              };
+              const displayKey = integrationDisplayKeys.get(integration.id) ?? null;
+              const webhookUrl =
+                canManageService && displayKey
+                  ? getWebhookUrl(appBaseUrl, integrationType, integration.id, displayKey)
+                  : null;
+              const keylessWebhookUrl =
+                canManageService && displayKey
+                  ? getWebhookUrl(appBaseUrl, integrationType, integration.id, displayKey, {
+                      includeKey: false,
+                    })
+                  : null;
 
-            return (
-              <Card
-                key={integration.id}
-                className="border-border shadow-2xs flex flex-col justify-between overflow-hidden"
-              >
-                <CardHeader className="border-b border-border px-4 py-3">
-                  <div className="flex items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md"
-                        aria-hidden="true"
-                        style={{ backgroundColor: typeInfo.iconBg }}
-                      >
-                        {typeInfo.icon}
-                      </div>
-                      <div className="space-y-0.5 min-w-0">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <CardTitle
-                            className="truncate text-sm font-semibold"
-                            title={integration.name}
-                          >
-                            {integration.name}
-                          </CardTitle>
-                          <Badge variant="outline" size="xs" className="shrink-0 font-normal">
-                            {typeInfo.category}
-                          </Badge>
+              return (
+                <Card
+                  key={integration.id}
+                  className="border-border shadow-2xs flex flex-col justify-between overflow-hidden"
+                >
+                  <CardHeader className="border-b border-border px-4 py-3">
+                    <div className="flex items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md"
+                          aria-hidden="true"
+                          style={{ backgroundColor: typeInfo.iconBg }}
+                        >
+                          {typeInfo.icon}
                         </div>
-                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                          <span>{typeInfo.label}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>
-                            {formatDateTime(integration.createdAt, userTimeZone, {
-                              format: 'date',
-                            })}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <IntegrationStatusToggle
-                        integrationId={integration.id}
-                        serviceId={id}
-                        initialEnabled={integration.enabled}
-                        canManage={canManageService}
-                        integrationName={integration.name}
-                      />
-                      {canManageService && (
-                        <DeleteIntegrationButton
-                          action={async () => {
-                            'use server';
-                            return deleteIntegration(integration.id, id);
-                          }}
-                          integrationName={integration.name}
-                          variant="icon"
-                        />
-                      )}
-                    </div>
-                  </div>
-                </CardHeader>
-
-                <CardContent className="flex flex-1 flex-col justify-between space-y-3 p-4 text-sm">
-                  <div className="space-y-2">
-                    {!canManageService ? (
-                      <p className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
-                        Connection details are visible to service managers only.
-                      </p>
-                    ) : !displayKey ? (
-                      <InlineNotice tone="warning">
-                        This integration&apos;s key could not be decrypted, so its connection
-                        details can&apos;t be shown. Rotate the key to issue a new one, and check
-                        that the encryption keyring is configured on every replica.
-                      </InlineNotice>
-                    ) : integrationType === 'EVENTS_API_V2' && webhookUrl ? (
-                      <div className="space-y-3">
-                        <CredentialField
-                          id={`${integration.id}-endpoint`}
-                          label="Events API endpoint"
-                          value={webhookUrl}
-                        />
-                        <CredentialField
-                          id={`${integration.id}-routing-key`}
-                          label="Routing key"
-                          icon={<Key className="h-3.5 w-3.5" aria-hidden="true" />}
-                          value={displayKey}
-                          hint={
-                            <>
-                              Send it as{' '}
-                              <code className="rounded bg-muted px-1 font-mono text-foreground">
-                                Authorization: Token token=&lt;ROUTING_KEY&gt;
-                              </code>
-                            </>
-                          }
-                        />
-                        <details className="group overflow-hidden rounded-md border border-border">
-                          <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 px-3 text-xs font-medium text-muted-foreground select-none hover:bg-muted/40 hover:text-foreground [&::-webkit-details-marker]:hidden">
-                            <span className="flex items-center gap-1.5">
-                              <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
-                              Send a test alert with cURL
-                            </span>
-                            <ChevronDown
-                              className="h-4 w-4 transition-transform group-open:rotate-180"
-                              aria-hidden="true"
-                            />
-                          </summary>
-                          <div className="space-y-2 border-t border-border bg-muted/40 p-3">
-                            <div className="flex justify-end">
-                              <CopyButton
-                                text={`curl -X POST ${webhookUrl} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Token token=${displayKey}" \\\n  -d ${quickTestCurlBody(id, service.name)}`}
-                              />
-                            </div>
-                            <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-foreground select-all">
-                              {`curl -X POST ${webhookUrl} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Token token=${displayKey.substring(0, 10)}..." \\\n  -d ${quickTestCurlBody(id, service.name)}`}
-                            </pre>
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <CardTitle
+                              className="truncate text-sm font-semibold"
+                              title={integration.name}
+                            >
+                              {integration.name}
+                            </CardTitle>
+                            <Badge variant="outline" size="xs" className="shrink-0 font-normal">
+                              {typeInfo.category}
+                            </Badge>
                           </div>
-                        </details>
+                          <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <span>{typeInfo.label}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>
+                              {formatDateTime(integration.createdAt, userTimeZone, {
+                                format: 'date',
+                              })}
+                            </span>
+                          </div>
+                        </div>
                       </div>
-                    ) : webhookUrl ? (
-                      <div className="space-y-3">
-                        {URL_ONLY_INTEGRATION_TYPES.has(integration.type) ? (
-                          <CredentialField
-                            id={`${integration.id}-url`}
-                            label="Webhook URL"
-                            value={webhookUrl}
-                            hint="This sender can't add a header, so the URL carries the key. Treat the whole URL as a secret."
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <IntegrationStatusToggle
+                          integrationId={integration.id}
+                          serviceId={id}
+                          initialEnabled={integration.enabled}
+                          canManage={canManageService}
+                          integrationName={integration.name}
+                        />
+                        {canManageService && (
+                          <DeleteIntegrationButton
+                            action={async () => {
+                              'use server';
+                              return deleteIntegration(integration.id, id);
+                            }}
+                            integrationName={integration.name}
+                            variant="icon"
                           />
-                        ) : (
-                          <>
+                        )}
+                      </div>
+                    </div>
+                  </CardHeader>
+
+                  <CardContent className="flex flex-1 flex-col justify-between space-y-3 p-4 text-sm">
+                    <div className="space-y-2">
+                      {!canManageService ? (
+                        <p className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+                          Connection details are visible to service managers only.
+                        </p>
+                      ) : !displayKey ? (
+                        <InlineNotice tone="warning">
+                          This integration&apos;s key could not be decrypted, so its connection
+                          details can&apos;t be shown. Rotate the key to issue a new one, and check
+                          that the encryption keyring is configured on every replica.
+                        </InlineNotice>
+                      ) : integrationType === 'EVENTS_API_V2' && webhookUrl ? (
+                        <div className="space-y-3">
+                          <div className="grid gap-3 md:grid-cols-2">
                             <CredentialField
-                              id={`${integration.id}-url`}
-                              label="Webhook URL"
-                              value={keylessWebhookUrl ?? ''}
+                              id={`${integration.id}-endpoint`}
+                              label="Events API endpoint"
+                              value={webhookUrl}
                             />
                             <CredentialField
-                              id={`${integration.id}-key-header`}
-                              label="Key header (recommended)"
+                              id={`${integration.id}-routing-key`}
+                              label="Routing key"
                               icon={<Key className="h-3.5 w-3.5" aria-hidden="true" />}
-                              value={`${INTEGRATION_KEY_HEADER}: ${displayKey}`}
+                              value={displayKey}
                               hint={
                                 <>
-                                  A header keeps the key out of proxy logs and the sender&apos;s
-                                  history. <code className="font-mono">Authorization: Bearer</code>{' '}
-                                  works too.
+                                  Send it as{' '}
+                                  <code className="rounded bg-muted px-1 font-mono text-foreground">
+                                    Authorization: Token token=&lt;ROUTING_KEY&gt;
+                                  </code>
                                 </>
                               }
                             />
-                            <details className="group overflow-hidden rounded-md border border-border">
-                              <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 px-3 text-xs font-medium text-muted-foreground select-none hover:bg-muted/40 hover:text-foreground [&::-webkit-details-marker]:hidden">
-                                <span>Sender can only be given a URL?</span>
-                                <ChevronDown
-                                  className="h-4 w-4 transition-transform group-open:rotate-180"
-                                  aria-hidden="true"
-                                />
-                              </summary>
-                              <div className="border-t border-border p-3">
-                                <CredentialField
-                                  id={`${integration.id}-url-with-key`}
-                                  label="URL with key"
-                                  value={webhookUrl}
-                                  hint="The key then appears in proxy logs and the sender's history. Treat the whole URL as a secret."
+                          </div>
+                          <details className="group overflow-hidden rounded-md border border-border">
+                            <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 px-3 text-xs font-medium text-muted-foreground select-none hover:bg-muted/40 hover:text-foreground [&::-webkit-details-marker]:hidden">
+                              <span className="flex items-center gap-1.5">
+                                <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
+                                Send a test alert with cURL
+                              </span>
+                              <ChevronDown
+                                className="h-4 w-4 transition-transform group-open:rotate-180"
+                                aria-hidden="true"
+                              />
+                            </summary>
+                            <div className="space-y-2 border-t border-border bg-muted/40 p-3">
+                              <div className="flex justify-end">
+                                <CopyButton
+                                  text={`curl -X POST ${webhookUrl} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Token token=${displayKey}" \\\n  -d ${quickTestCurlBody(id, service.name)}`}
                                 />
                               </div>
-                            </details>
-                          </>
-                        )}
+                              <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-foreground select-all">
+                                {`curl -X POST ${webhookUrl} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Token token=${displayKey.substring(0, 10)}..." \\\n  -d ${quickTestCurlBody(id, service.name)}`}
+                              </pre>
+                            </div>
+                          </details>
+                        </div>
+                      ) : webhookUrl ? (
+                        <div className="space-y-3">
+                          {URL_ONLY_INTEGRATION_TYPES.has(integration.type) ? (
+                            <CredentialField
+                              id={`${integration.id}-url`}
+                              label="Webhook URL"
+                              value={webhookUrl}
+                              hint="This sender can't add a header, so the URL carries the key. Treat the whole URL as a secret."
+                            />
+                          ) : (
+                            <>
+                              <div className="grid gap-3 md:grid-cols-2">
+                                <CredentialField
+                                  id={`${integration.id}-url`}
+                                  label="Webhook URL"
+                                  value={keylessWebhookUrl ?? ''}
+                                />
+                                <CredentialField
+                                  id={`${integration.id}-key-header`}
+                                  label="Key header (recommended)"
+                                  icon={<Key className="h-3.5 w-3.5" aria-hidden="true" />}
+                                  value={`${INTEGRATION_KEY_HEADER}: ${displayKey}`}
+                                  hint={
+                                    <>
+                                      A header keeps the key out of proxy logs and the sender&apos;s
+                                      history.{' '}
+                                      <code className="font-mono">Authorization: Bearer</code> works
+                                      too.
+                                    </>
+                                  }
+                                />
+                              </div>
+                              <details className="group overflow-hidden rounded-md border border-border">
+                                <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 px-3 text-xs font-medium text-muted-foreground select-none hover:bg-muted/40 hover:text-foreground [&::-webkit-details-marker]:hidden">
+                                  <span>Sender can only be given a URL?</span>
+                                  <ChevronDown
+                                    className="h-4 w-4 transition-transform group-open:rotate-180"
+                                    aria-hidden="true"
+                                  />
+                                </summary>
+                                <div className="border-t border-border p-3">
+                                  <CredentialField
+                                    id={`${integration.id}-url-with-key`}
+                                    label="URL with key"
+                                    value={webhookUrl}
+                                    hint="The key then appears in proxy logs and the sender's history. Treat the whole URL as a secret."
+                                  />
+                                </div>
+                              </details>
+                            </>
+                          )}
 
-                        {(!UNSIGNABLE_INTEGRATION_TYPES.has(integration.type) ||
-                          integration.signatureSecret) && (
-                          <div className="border-t border-border pt-3">
-                            <IntegrationSecretControl
-                              integrationId={integration.id}
-                              serviceId={id}
-                              hasSecret={Boolean(integration.signatureSecret)}
-                              signingSupported={!UNSIGNABLE_INTEGRATION_TYPES.has(integration.type)}
-                              className="w-full"
-                            />
-                          </div>
-                        )}
-                      </div>
-                    ) : null}
-                  </div>
-                  {canManageResponsePolicy && (
-                    <details className="group border-t border-border pt-1 text-sm">
-                      <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between text-xs font-medium text-muted-foreground select-none hover:text-foreground [&::-webkit-details-marker]:hidden">
-                        <span>Classification overrides</span>
-                        <ChevronDown
-                          className="h-4 w-4 transition-transform group-open:rotate-180"
-                          aria-hidden="true"
-                        />
-                      </summary>
-                      <div className="mt-2">
-                        {(() => {
-                          const policy =
-                            integrationClassificationPolicies.find(
-                              (candidate: ClassificationPolicyWithRules) =>
-                                candidate.scopeKey === `integration:${integration.id}`
-                            ) ?? null;
-                          return (
-                            <IncidentClassificationSettings
-                              scopeKey={`integration:${integration.id}`}
-                              policy={
-                                policy
-                                  ? {
-                                      version: policy.version,
-                                      derivePriorityFromUrgency: policy.derivePriorityFromUrgency,
-                                      priorityFallbackMode: policy.priorityFallbackMode as
-                                        'INHERIT' | 'ENABLED' | 'DISABLED',
-                                      rules: policy.rules.map(
-                                        (rule: ClassificationPolicyWithRules['rules'][number]) => ({
-                                          matchValue: rule.matchValue as
-                                            'critical' | 'error' | 'warning' | 'info',
-                                          priorityMode: rule.priorityMode as
-                                            'INHERIT' | 'FALLBACK' | 'SET' | 'CLEAR',
-                                          priority: rule.priority as
-                                            'P1' | 'P2' | 'P3' | 'P4' | 'P5' | null,
-                                          urgencyMode: rule.urgencyMode as
-                                            'INHERIT' | 'SET' | 'DEFAULT',
-                                          urgency: rule.urgency as 'HIGH' | 'MEDIUM' | 'LOW' | null,
-                                        })
-                                      ),
-                                    }
-                                  : null
-                              }
-                            />
-                          );
-                        })()}
-                      </div>
-                    </details>
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      ) : (
-        <EmptyState
-          icon={<Zap className="h-8 w-8 text-primary" />}
-          title="No integrations configured yet"
-          description="Add a monitoring integration below to begin receiving automated alerts from CloudWatch, Datadog, Prometheus, Grafana, and more."
-        />
-      )}
+                          {(!UNSIGNABLE_INTEGRATION_TYPES.has(integration.type) ||
+                            integration.signatureSecret) && (
+                            <div className="border-t border-border pt-3">
+                              <IntegrationSecretControl
+                                integrationId={integration.id}
+                                serviceId={id}
+                                hasSecret={Boolean(integration.signatureSecret)}
+                                signingSupported={
+                                  !UNSIGNABLE_INTEGRATION_TYPES.has(integration.type)
+                                }
+                                className="w-full"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      ) : null}
+                    </div>
+                    {canManageResponsePolicy && (
+                      <details className="group border-t border-border pt-1 text-sm">
+                        <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between text-xs font-medium text-muted-foreground select-none hover:text-foreground [&::-webkit-details-marker]:hidden">
+                          <span>Classification overrides</span>
+                          <ChevronDown
+                            className="h-4 w-4 transition-transform group-open:rotate-180"
+                            aria-hidden="true"
+                          />
+                        </summary>
+                        <div className="mt-2">
+                          {(() => {
+                            const policy =
+                              integrationClassificationPolicies.find(
+                                (candidate: ClassificationPolicyWithRules) =>
+                                  candidate.scopeKey === `integration:${integration.id}`
+                              ) ?? null;
+                            return (
+                              <IncidentClassificationSettings
+                                scopeKey={`integration:${integration.id}`}
+                                policy={
+                                  policy
+                                    ? {
+                                        version: policy.version,
+                                        derivePriorityFromUrgency: policy.derivePriorityFromUrgency,
+                                        priorityFallbackMode: policy.priorityFallbackMode as
+                                          'INHERIT' | 'ENABLED' | 'DISABLED',
+                                        rules: policy.rules.map(
+                                          (
+                                            rule: ClassificationPolicyWithRules['rules'][number]
+                                          ) => ({
+                                            matchValue: rule.matchValue as
+                                              'critical' | 'error' | 'warning' | 'info',
+                                            priorityMode: rule.priorityMode as
+                                              'INHERIT' | 'FALLBACK' | 'SET' | 'CLEAR',
+                                            priority: rule.priority as
+                                              'P1' | 'P2' | 'P3' | 'P4' | 'P5' | null,
+                                            urgencyMode: rule.urgencyMode as
+                                              'INHERIT' | 'SET' | 'DEFAULT',
+                                            urgency: rule.urgency as
+                                              'HIGH' | 'MEDIUM' | 'LOW' | null,
+                                          })
+                                        ),
+                                      }
+                                    : null
+                                }
+                              />
+                            );
+                          })()}
+                        </div>
+                      </details>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border/90 bg-muted/15 px-4 py-8 text-center">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-background text-primary">
+              <Zap className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <p className="text-sm font-medium text-foreground">No integrations configured yet</p>
+            <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
+              Add a monitoring integration below to begin receiving automated alerts from
+              CloudWatch, Datadog, Prometheus, Grafana, and more.
+            </p>
+          </div>
+        )}
+      </SettingsSection>
 
       {canManageService && (
         <SettingsSection
+          id="add-integration"
           title="Add an alert source"
+          icon={<Plug className="h-4 w-4" />}
           description="Pick a provider to get a webhook endpoint and key for this service."
-          contentClassName="py-4"
+          contentClassName="py-4 md:py-5"
         >
           <AddIntegrationGrid serviceId={id} />
         </SettingsSection>
@@ -1358,7 +1498,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
 
   // Sections only service managers may open; others see why instead of a blank form.
   const managersOnly = (title: string, what: string) => (
-    <SettingsSection title={title} contentClassName="py-4">
+    <SettingsSection title={title} icon={<Lock className="h-4 w-4" />} contentClassName="py-4">
       <InlineNotice tone="info" title="Managed by the service owners">
         Only people who can manage {service.name} can view or change {what}.
       </InlineNotice>
@@ -1393,6 +1533,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
   );
 
   const tuningSuggest =
+    aiEnabled &&
     canManageService &&
     showsSection('response', 'lifecycle') &&
     (await opsHelpersOn().catch(() => false)) ? (
@@ -1405,8 +1546,9 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
   const renderSettingsSection = (section: ServiceSettingsSection) => {
     switch (section) {
       case 'general':
+      case 'access':
         return canManageService ? (
-          <>
+          <div className="space-y-6">
             {errorCode === 'duplicate-service' && (
               <InlineNotice tone="error" title="Duplicate service">
                 A service with this name already exists. Please choose a unique name.
@@ -1428,10 +1570,16 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
               canManageService={canManageService}
               action={boundUpdateService}
             />
-          </>
+            <ServiceVisibilitySettings
+              key={`visibility-${id}`}
+              serviceId={id}
+              defaultIncidentVisibility={service.defaultIncidentVisibility || 'PUBLIC'}
+              canManage={canManageService}
+            />
+          </div>
         ) : (
           <SettingsSection
-            title="General"
+            title="General & visibility"
             description="View only. The owning team's managers and admins can change these."
             contentClassName="py-2"
           >
@@ -1443,6 +1591,12 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                 ['SLA tier', service.slaTier ?? 'Not set'],
                 ['Region', service.region ?? 'Not set'],
                 ['Escalation policy', service.policy?.name ?? 'None'],
+                [
+                  'Incident visibility',
+                  service.defaultIncidentVisibility === 'PRIVATE'
+                    ? 'Private (team & responders)'
+                    : 'Public (workspace)',
+                ],
               ].map(([label, value]) => (
                 <div key={label} className="grid gap-1 py-3 sm:grid-cols-[180px_1fr]">
                   <dt className="text-muted-foreground">{label}</dt>
@@ -1451,17 +1605,6 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
               ))}
             </dl>
           </SettingsSection>
-        );
-      case 'access':
-        return canManageService ? (
-          <ServiceVisibilitySettings
-            key={`visibility-${id}`}
-            serviceId={id}
-            defaultIncidentVisibility={service.defaultIncidentVisibility || 'PUBLIC'}
-            canManage={canManageService}
-          />
-        ) : (
-          managersOnly('Access & visibility', 'the default incident visibility')
         );
       case 'escalation':
         return escalationContent;
@@ -1598,6 +1741,12 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
         ) : (
           <SettingsSection
             title="Jira"
+            icon={<Plug className="h-4 w-4" />}
+            badge={
+              <Badge variant="secondary" size="xs">
+                Not connected
+              </Badge>
+            }
             description="Open Jira issues for this service's incidents and action items."
             contentClassName="py-4"
           >
@@ -1617,6 +1766,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
         return canDeleteService ? (
           <SettingsSection
             title="Delete service"
+            icon={<AlertTriangle className="h-4 w-4" />}
             tone="danger"
             description={
               <>
@@ -1642,10 +1792,42 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                 }
               />
             }
+            contentClassName="py-4 md:py-5"
           >
-            <p className="py-4 text-sm text-muted-foreground">
-              You will be asked to type the service name to confirm.
-            </p>
+            <div className="space-y-3">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                What will be permanently deleted
+              </p>
+              <ul className="grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
+                <li className="flex items-center justify-between rounded-md border border-border/80 bg-muted/20 px-3 py-2">
+                  <span>Ingest integrations</span>
+                  <span className="font-mono text-xs font-semibold text-foreground">
+                    {service._count.integrations}
+                  </span>
+                </li>
+                <li className="flex items-center justify-between rounded-md border border-border/80 bg-muted/20 px-3 py-2">
+                  <span>Outbound webhooks</span>
+                  <span className="font-mono text-xs font-semibold text-foreground">
+                    {service._count.webhookIntegrations}
+                  </span>
+                </li>
+                <li className="flex items-center justify-between rounded-md border border-border/80 bg-muted/20 px-3 py-2">
+                  <span>Slack &amp; Teams links</span>
+                  <span className="font-mono text-xs font-semibold text-foreground">
+                    {service._count.slackDestinations + service._count.microsoftTeamsDestinations}
+                  </span>
+                </li>
+                <li className="flex items-center justify-between rounded-md border border-border/80 bg-muted/20 px-3 py-2">
+                  <span>Routing, SLAs &amp; runbook bindings</span>
+                  <span className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                    Removed
+                  </span>
+                </li>
+              </ul>
+              <p className="text-xs text-muted-foreground">
+                You will be asked to type the service name to confirm deletion.
+              </p>
+            </div>
           </SettingsSection>
         ) : (
           managersOnly('Danger zone', 'deleting this service')
@@ -1660,15 +1842,43 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
   };
   const settingsAttentionCount = Object.keys(settingsAttention).length;
 
+  const activeNotifChannelsCount = (service.serviceNotificationChannels || []).filter(ch =>
+    ['SLACK', 'MICROSOFT_TEAMS', 'WEBHOOK'].includes(ch)
+  ).length;
+  const settingsStatuses: Partial<Record<ServiceSettingsSection, ServiceSettingStatus>> = {
+    ...(service.slaTier ? { general: { label: service.slaTier, tone: 'neutral' } } : {}),
+    ...(service.escalationPolicyId ? { escalation: { label: 'Active', tone: 'positive' } } : {}),
+    ...(service.ackTimeoutMinutes ||
+    service.autoResolveAfterMinutes ||
+    service.autoReopenWindowMinutes
+      ? { lifecycle: { label: 'Custom', tone: 'positive' } }
+      : {}),
+    notifications:
+      activeNotifChannelsCount > 0
+        ? { label: `${activeNotifChannelsCount} on`, tone: 'positive' }
+        : { label: 'Off', tone: 'neutral' },
+    ...(service.autoCreateWarRoom || service.microsoftTeamsWarRoomAutoCreate
+      ? { 'war-room': { label: 'Auto', tone: 'positive' } }
+      : {}),
+    ...(service._count.integrations > 0
+      ? { integrations: { label: String(service._count.integrations), tone: 'positive' } }
+      : {}),
+    ...(service._count.webhookIntegrations > 0
+      ? { webhooks: { label: String(service._count.webhookIntegrations), tone: 'positive' } }
+      : {}),
+    ...(service.jiraServiceMapping ? { jira: { label: 'Linked', tone: 'positive' } } : {}),
+  };
+
   const settingsContent =
     activeTab === 'settings' ? (
-      <div className="grid gap-5 lg:grid-cols-[212px_minmax(0,1fr)]">
+      <div className="grid gap-5 lg:grid-cols-[248px_minmax(0,1fr)]">
         <aside>
           <ServiceSettingsNav
             serviceId={id}
             active={settingsSection}
             hidden={canDeleteService ? [] : ['danger']}
             attention={settingsAttention}
+            statuses={settingsStatuses}
           />
         </aside>
         <div className="min-w-0 space-y-4">
@@ -1730,76 +1940,301 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
     recurring: w.scheduleId !== null,
   }));
   const activeMaintenance = maintenanceWindows.find(w => w.phase === 'ACTIVE');
+
+  let highCount = 0;
+  let mediumCount = 0;
+  let lowCount = 0;
+  for (const row of overviewUrgencyRows) {
+    if (row.urgency === 'HIGH') highCount += row._count._all;
+    else if (row.urgency === 'MEDIUM') mediumCount += row._count._all;
+    else if (row.urgency === 'LOW') lowCount += row._count._all;
+  }
+
+  const slackCount =
+    service._count.slackDestinations > 0
+      ? service._count.slackDestinations
+      : service.slackChannel || service.slackWebhookUrl
+        ? 1
+        : 0;
+  const teamsCount = service._count.microsoftTeamsDestinations;
+  const webhookCount =
+    service._count.webhookIntegrations > 0
+      ? service._count.webhookIntegrations
+      : service.webhookUrl
+        ? 1
+        : 0;
+  const jiraConnected = Boolean(service.jiraServiceMapping);
+  const activeIntegrationsCount =
+    overviewIntegrations.length > 0
+      ? overviewIntegrations.filter(item => item.enabled).length
+      : service._count.integrations;
+
+  const overviewContent =
+    activeTab === 'overview' ? (
+      <ServiceOverview
+        serviceName={service.name}
+        canManage={canManageService}
+        setup={[
+          {
+            id: 'escalation',
+            label: 'Escalation policy attached',
+            description: 'Decides who is paged, and in what order, when an incident opens.',
+            done: Boolean(service.escalationPolicyId),
+            href: serviceSettingsHref(id, 'escalation'),
+          },
+          {
+            id: 'integrations',
+            label: 'Alert source connected',
+            description: 'Send alerts from monitoring tools so incidents open on their own.',
+            done: service._count.integrations > 0,
+            href: serviceSettingsHref(id, 'integrations'),
+          },
+          {
+            id: 'notifications',
+            label: 'Team channel connected',
+            description: 'Post incident updates to Slack, Microsoft Teams or a webhook.',
+            done: hasNotificationChannel,
+            href: serviceSettingsHref(id, 'notifications'),
+          },
+          {
+            id: 'support-hours',
+            label: 'Support hours defined',
+            description: 'Set when this service is supported. Until then, workspace hours apply.',
+            done: hasSupportHours,
+            href: serviceSettingsHref(id, 'response'),
+          },
+          {
+            id: 'runbooks',
+            label: 'Runbook attached',
+            description: 'Give responders a tested first step for the incidents this service has.',
+            done: (runbookRuleCount ?? 0) > 0,
+            href: `/services/${id}?tab=runbooks`,
+          },
+        ]}
+        incidents={overviewIncidents.map(incident => ({
+          id: incident.id,
+          title: incident.title,
+          status: incident.status,
+          urgency: incident.urgency,
+          openedLabel: formatDateTime(incident.createdAt, userTimeZone, { format: 'relative' }),
+          assignee: incident.assignee,
+        }))}
+        activeIncidentCount={overviewActiveCount}
+        incidentSummary={{ highCount, mediumCount, lowCount }}
+        incidentsHref={`/services/${id}?tab=incidents`}
+        escalationHref={serviceSettingsHref(id, 'escalation')}
+        policy={
+          service.policy
+            ? {
+                href: `/policies/${service.policy.id}`,
+                name: service.policy.name,
+                liveResponders: overviewLiveResponders,
+                steps: (service.policy.steps ?? []).slice(0, 4).map(step => ({
+                  id: step.id,
+                  target:
+                    step.targetUser?.name ||
+                    step.targetTeam?.name ||
+                    step.targetSchedule?.name ||
+                    'No target',
+                  kind: step.targetUser
+                    ? 'person'
+                    : step.targetTeam
+                      ? 'team'
+                      : step.targetSchedule
+                        ? 'on-call schedule'
+                        : 'nobody paged',
+                  delayMinutes: step.delayMinutes,
+                })),
+              }
+            : null
+        }
+        wiring={{
+          integrations: {
+            totalCount: service._count.integrations,
+            activeCount: activeIntegrationsCount,
+            items: overviewIntegrations.slice(0, 5).map(item => ({
+              id: item.id,
+              name: item.name,
+              typeLabel: integrationTypeLabelMap.get(item.type as IntegrationType) ?? item.type,
+              enabled: item.enabled,
+            })),
+            href: serviceSettingsHref(id, 'integrations'),
+          },
+          notifications: {
+            channelCount: slackCount + teamsCount + webhookCount + (jiraConnected ? 1 : 0),
+            slackCount,
+            teamsCount,
+            webhookCount,
+            jiraConnected,
+            href: serviceSettingsHref(id, 'notifications'),
+          },
+          safeguards: {
+            runbookCount: runbookRuleCount ?? 0,
+            canReadRunbooks,
+            runbooksHref: `/services/${id}?tab=runbooks`,
+            supportHoursDefined: hasSupportHours,
+            supportHoursHref: serviceSettingsHref(id, 'response'),
+            maintenance: activeMaintenance
+              ? {
+                  title: activeMaintenance.title,
+                  endsLabel: activeMaintenance.endsLabel,
+                  href: `/services/${id}?tab=maintenance`,
+                }
+              : null,
+            maintenanceHref: `/services/${id}?tab=maintenance`,
+            autoWarRoom: Boolean(
+              service.autoCreateWarRoom || service.microsoftTeamsWarRoomAutoCreate
+            ),
+            ackTimeoutMinutes: service.ackTimeoutMinutes,
+            autoResolveAfterMinutes: service.autoResolveAfterMinutes,
+          },
+        }}
+        serviceMeta={{
+          serviceId: service.id,
+          team: service.team ? { id: service.team.id, name: service.team.name } : null,
+          visibilityLabel:
+            service.defaultIncidentVisibility === 'PRIVATE'
+              ? 'Private (team & responders)'
+              : 'Public (workspace)',
+          settingsHref: serviceSettingsHref(id, 'general'),
+        }}
+        about={[
+          ...(service.team ? [{ label: 'Team', value: service.team.name }] : []),
+          ...(service.slaTier ? [{ label: 'Tier', value: service.slaTier }] : []),
+          ...(service.region ? [{ label: 'Region', value: service.region }] : []),
+          { label: 'Ack target', value: `${service.targetAckMinutes} min` },
+          { label: 'Resolve target', value: `${service.targetResolveMinutes} min` },
+          {
+            label: 'Created',
+            value: formatDateTime(service.createdAt, userTimeZone, { format: 'date' }),
+          },
+        ]}
+        dependencies={{
+          graphHref: `/services/graph?focus=svc:${id}`,
+          upstream: upstreamDependencies.map(dep => ({
+            id: dep.upstream.id,
+            name: dep.upstream.name,
+            status: dep.upstream.status,
+            dependencyType: dep.dependencyType,
+          })),
+          downstream: downstreamDependencies.map(dep => ({
+            id: dep.downstream.id,
+            name: dep.downstream.name,
+            status: dep.downstream.status,
+            dependencyType: dep.dependencyType,
+          })),
+          businessServices: businessMemberships.map(member => ({
+            id: member.businessService.id,
+            name: member.businessService.name,
+            critical: member.critical,
+            criticality: member.businessService.criticality,
+          })),
+        }}
+        changes={
+          canReadChanges
+            ? {
+                href: `/changes?serviceId=${id}`,
+                items: overviewChanges.map(change => ({
+                  id: change.id,
+                  kind: change.kind,
+                  summary: change.summary,
+                  version: change.version,
+                  source: change.source,
+                  occurredLabel: formatDateTime(change.occurredAt, userTimeZone, {
+                    format: 'relative',
+                  }),
+                  canOpen: canReadChangeDetail,
+                })),
+              }
+            : undefined
+        }
+        objectives={{
+          manageHref: `/settings/service-objectives`,
+          items: overviewObjectives.map(objective => {
+            const summary = summarizeObjective({
+              metricType: objective.metricType,
+              target: objective.target,
+              comparator: objective.comparator,
+              snapshot: objective.snapshots[0] ?? null,
+              canReadHistory: canReadSloHistory,
+            });
+            const meta = objectiveHealthMeta(summary.health);
+            return {
+              id: objective.id,
+              name: objective.name,
+              targetLabel: formatObjectiveTarget(
+                objective.metricType,
+                objective.comparator,
+                objective.target
+              ),
+              windowLabel: formatObjectiveWindow(objective.windowType, objective.windowValue),
+              currentLabel: formatObjectiveValue(objective.metricType, summary.value),
+              healthLabel: meta.label,
+              healthTone: meta.tone,
+              budgetRemainingPct:
+                summary.budgetRemaining !== null ? Math.round(summary.budgetRemaining * 100) : null,
+            };
+          }),
+        }}
+        insight={
+          aiHelpersOn ? (
+            <OnDemandExplain
+              label="Explain this service's health"
+              load={serviceHealthBriefAction.bind(null, id)}
+            />
+          ) : undefined
+        }
+        setupSuggest={
+          aiHelpersOn && canManageService ? (
+            <OnDemandExplain
+              label="Suggest a setup from similar services"
+              load={serviceSetupSuggestionsAction.bind(null, id)}
+            />
+          ) : undefined
+        }
+        insightAction={
+          aiHelpersOn && aiStatus?.squireEnabled ? (
+            <AskSquireAbout
+              assistantName={aiStatus.squireName}
+              subject={service.name}
+              question={`How is ${service.name} doing, and what should we fix first?`}
+              evidence={{ kind: 'service', id: service.id, label: service.name }}
+            />
+          ) : undefined
+        }
+      />
+    ) : null;
   const canReadAutomation = hasCapability(actor.role, CAPABILITIES.AUTOMATION_READ);
-  // Runbooks and automation rules answer the same question (what runs on an incident), so they share a tab.
-  const runbooksViewSwitch = canReadAutomation ? (
-    <nav aria-label="Runbooks and automation">
-      <ul className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 sm:inline-grid">
-        {(
-          [
-            ['runbooks', 'Runbooks'],
-            ['automation', 'Automation rules'],
-          ] as const
-        ).map(([view, label]) => {
-          const current = (activeTab === 'automation' ? 'automation' : 'runbooks') === view;
-          return (
-            <li key={view}>
-              <Link
-                href={`/services/${id}?tab=${view}`}
-                scroll={false}
-                aria-current={current ? 'page' : undefined}
-                className={cn(
-                  'flex min-h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9',
-                  current
-                    ? 'bg-card text-foreground shadow-xs ring-1 ring-border'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                {label}
-                {view === 'automation' && (
-                  <Badge variant="secondary" size="xs">
-                    Beta
-                  </Badge>
-                )}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
-  ) : null;
 
   return (
     <div className="w-full space-y-6">
       {/* Centralized Hero Header */}
-      <DetailHeroBanner
-        breadcrumb={{
-          label: 'Services',
-          href: '/services',
-          current: service.name,
-        }}
-        tag="Service"
+      <PageHeader
+        eyebrow="Service"
         title={service.name}
-        actions={
+        icon={Server}
+        breadcrumbs={[{ label: 'Services', href: '/services' }, { label: service.name }]}
+        secondaryActions={
           <>
-            <CreateIncidentButton serviceId={id} size="sm" className="h-9 gap-1.5">
-              <Flame className="h-4 w-4" aria-hidden="true" />
-              Create incident
-            </CreateIncidentButton>
             {canManageService && (
               <Button
                 asChild
                 variant="outline"
                 size="sm"
-                className="h-9 w-9 gap-1.5 px-0 sm:w-auto sm:px-3"
+                className={cn('gap-1.5', pageHeaderActionClass)}
               >
                 <Link href={`/services/${id}?tab=maintenance`} scroll={false}>
                   <Wrench className="h-4 w-4" aria-hidden="true" />
-                  <span className="sr-only sm:not-sr-only">Schedule maintenance</span>
+                  <span className="max-sm:sr-only">Schedule maintenance</span>
                 </Link>
               </Button>
             )}
-            <Button asChild variant="outline" size="icon" className="h-9 w-9">
+            <Button
+              asChild
+              variant="outline"
+              size="icon"
+              className={cn('h-9 w-9', pageHeaderActionClass)}
+            >
               <Link
                 href={serviceSettingsHref(id, 'general')}
                 scroll={false}
@@ -1810,10 +2245,15 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
             </Button>
           </>
         }
-        icon={
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15 text-primary-foreground ring-1 ring-inset ring-primary-foreground/20">
-            <Server className="h-6 w-6" aria-hidden="true" />
-          </div>
+        primaryAction={
+          <CreateIncidentButton
+            serviceId={id}
+            size="sm"
+            className="h-9 gap-1.5 bg-zinc-100 px-3.5 text-xs font-semibold text-zinc-950 shadow-2xs transition-colors hover:bg-white dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-100"
+          >
+            <Flame className="h-4 w-4" aria-hidden="true" />
+            Create incident
+          </CreateIncidentButton>
         }
         badges={
           <>
@@ -1829,32 +2269,23 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
             )}
 
             {service.team && (
-              <Badge variant="outline" size="xs" className="gap-1">
+              <span className={pageHeaderBadgeClass}>
                 <Users className="h-3 w-3" aria-hidden="true" />
                 {service.team.name}
-              </Badge>
+              </span>
             )}
 
-            {service.slaTier && (
-              <Badge variant="outline" size="xs" className="gap-1">
-                {service.slaTier}
-              </Badge>
-            )}
+            {service.slaTier && <span className={pageHeaderBadgeClass}>{service.slaTier}</span>}
 
             {service.region && (
-              <Badge variant="outline" size="xs" className="gap-1">
+              <span className={pageHeaderBadgeClass}>
                 <Globe className="h-3 w-3" aria-hidden="true" />
                 {service.region}
-              </Badge>
+              </span>
             )}
           </>
         }
-        subtitle={
-          <div className="space-y-1">
-            <p>{service.description || 'No description yet.'}</p>
-            <p className="text-xs">Reliability figures cover the last 30 days.</p>
-          </div>
-        }
+        description={service.description || undefined}
         stats={(
           [
             ['Availability', Activity, heroFigures.then(f => f.availability)],
@@ -1876,15 +2307,21 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
       {/* Tabbed Workspace */}
       <ServiceDetailTabs
         defaultTab={
-          activeTab === 'intelligence' && !intelligenceAccess?.visible
+          activeTab === 'intelligence' && (!aiEnabled || !intelligenceAccess?.visible)
             ? 'overview'
-            : activeTab === 'automation'
-              ? 'runbooks'
+            : activeTab === 'automation' && !canReadAutomation
+              ? 'overview'
               : activeTab
         }
-        showIntelligenceTab={Boolean(intelligenceAccess?.visible)}
+        showAutomationTab={canReadAutomation}
+        automationContent={
+          canReadAutomation && activeTab === 'automation' ? (
+            <AutomationShell serviceId={service.id} />
+          ) : undefined
+        }
+        showIntelligenceTab={aiEnabled && Boolean(intelligenceAccess?.visible)}
         intelligenceContent={
-          intelligenceAccess?.visible && activeTab === 'intelligence' ? (
+          aiEnabled && intelligenceAccess?.visible && activeTab === 'intelligence' ? (
             <Suspense fallback={<ServiceIntelligenceTabSkeleton />}>
               <ServiceIntelligenceTab access={intelligenceAccess} timeZone={userTimeZone} />
             </Suspense>
@@ -1907,18 +2344,12 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
         }
         incidentsContent={incidentsContent}
         runbooksContent={
-          canReadAutomation && activeTab === 'automation' ? (
-            <>
-              {runbooksViewSwitch}
-              <AutomationShell serviceId={service.id} />
-            </>
-          ) : !canReadRunbooks ? (
+          !canReadRunbooks ? (
             <p className="p-4 text-sm text-muted-foreground">
               Runbook access requires additional permission.
             </p>
           ) : (
-            <>
-              {runbooksViewSwitch}
+            <div className="space-y-4">
               <Suspense fallback={null}>
                 <MissingRunbookSuggestions
                   serviceId={service.id}
@@ -1970,7 +2401,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                 unattendedWriteDetails={unattendedWriteDetails}
                 canAuthorizeUnattendedWrites={canAuthorizeUnattendedWrites}
               />
-            </>
+            </div>
           )
         }
         settingsContent={settingsContent}

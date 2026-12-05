@@ -426,16 +426,23 @@ class Logger {
         break;
     }
 
-    // Send client-side logs to the server
-    if (typeof window !== 'undefined') {
-      // Only send logs that meet the configured level
-      // For now, let's limit to warn/error to avoid spamming the server
-      // unless configured otherwise, but the user requested migration of console.error
-      // so ensuring errors are sent is key.
-
-      // Use fire-and-forget to avoid blocking interaction
-      // Use keepalive to ensure logs are sent even if page unloads
+    // Send client-side logs to the server (warn/error only, deduplicated per window to avoid 429 bursts)
+    if (typeof window !== 'undefined' && (entry.level === 'warn' || entry.level === 'error')) {
       try {
+        const key = `${entry.level}:${entry.message}`;
+        const now = Date.now();
+        const cache =
+          (window as unknown as { __okLogSeen?: Map<string, number> }).__okLogSeen ??
+          new Map<string, number>();
+        (window as unknown as { __okLogSeen?: Map<string, number> }).__okLogSeen = cache;
+        const lastSent = cache.get(key) ?? 0;
+        if (now - lastSent < 10_000) return;
+        cache.set(key, now);
+        if (cache.size > 50) {
+          for (const [k, ts] of cache) {
+            if (now - ts > 10_000) cache.delete(k);
+          }
+        }
         const pending = fetch('/api/logs/ingest', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

@@ -4,6 +4,7 @@ import { isAdministratorRole } from '@/lib/authorization';
 import { loadTemplateEditorOptions } from '@/lib/incidents/template-editor-options';
 import { getAllTemplates } from '../template-actions';
 import { PageHeader } from '@/components/patterns';
+import { heroPrimaryActionClass } from '@/components/patterns/PageHeader';
 import TemplatesListClient from '@/components/incident/TemplatesListClient';
 import { Button } from '@/components/ui/shadcn/button';
 import { LayoutTemplate, Plus } from 'lucide-react';
@@ -53,11 +54,7 @@ export default async function TemplatesPage() {
         ]}
         primaryAction={
           canManageTemplates ? (
-            <Button
-              asChild
-              size="sm"
-              className="bg-zinc-100 font-semibold text-zinc-950 shadow-2xs hover:bg-white dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-100"
-            >
+            <Button asChild size="sm" className={heroPrimaryActionClass}>
               <Link href="/incidents/templates/create">
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 Create Template

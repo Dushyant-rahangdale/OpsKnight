@@ -15,7 +15,12 @@ import {
   type AutoInvestigationActionState,
 } from '@/app/(app)/settings/intelligence/ai/auto-investigation-actions';
 import { Button } from '@/components/ui/shadcn/button';
-import { ActionMessage as Status } from '@/components/settings/form-kit';
+import { Checkbox } from '@/components/ui/shadcn/checkbox';
+import { Switch } from '@/components/ui/shadcn/switch';
+import {
+  ActionMessage as Status,
+  fieldClass as formFieldClass,
+} from '@/components/settings/form-kit';
 import { EvidencePackView } from '@/components/incident/intelligence/EvidencePackView';
 import type { SimulationResult } from '@/lib/intelligence/auto-investigation/simulate';
 import {
@@ -129,24 +134,26 @@ export function AutoInvestigationQuickSetup({
     >
       <input type="hidden" name="expectedRevision" value={revision} />
       <fieldset key={`quick-${resets}`} disabled={disabled} className="space-y-4">
-        <label htmlFor={`${id}-enabled`} className="flex items-start gap-3">
-          <input
-            id={`${id}-enabled`}
-            type="checkbox"
-            role="switch"
-            name="enabled"
-            checked={enabled}
-            onChange={event => setEnabled(event.target.checked)}
-            className="mt-1 h-4 w-4"
-          />
-          <span>
-            <span className="text-sm font-medium">Investigate new incidents automatically</span>
+        <div className="flex items-start justify-between gap-4 rounded-lg border border-border/80 bg-muted/20 p-3.5">
+          <div className="space-y-1">
+            <label htmlFor={`${id}-enabled`} className="cursor-pointer text-sm font-medium">
+              Investigate new incidents automatically
+            </label>
             <span className="block text-sm text-muted-foreground">
               After paging, Squire checks every connected tool (metrics, logs, traces, errors, code
               changes, CI and deploys) for the incident’s service and posts a brief on the incident.
             </span>
-          </span>
-        </label>
+          </div>
+          <Switch
+            id={`${id}-enabled`}
+            form="__detached__"
+            checked={enabled}
+            onCheckedChange={setEnabled}
+            disabled={disabled}
+            className="mt-0.5 shrink-0"
+          />
+          {enabled && <input type="hidden" name="enabled" value="on" />}
+        </div>
         <div className={enabled ? 'space-y-4' : 'space-y-4 opacity-60'}>
           <div className="space-y-1">
             <p className="text-sm font-medium" id={`${id}-depth-label`}>
@@ -187,7 +194,7 @@ export function AutoInvestigationQuickSetup({
                 name="incidents"
                 value={incidents}
                 onChange={event => setIncidents(event.target.value as QuickSetup['incidents'])}
-                className="block w-full rounded-md border border-input bg-background px-2 py-1.5"
+                className={formFieldClass}
               >
                 {QUICK_INCIDENTS.map(option => (
                   <option key={option.value} value={option.value}>
@@ -208,45 +215,49 @@ export function AutoInvestigationQuickSetup({
                 value={cap}
                 onChange={event => setCap(event.target.value)}
                 placeholder="No cap"
-                className="block w-full rounded-md border border-input bg-background px-2 py-1.5"
+                className={formFieldClass}
               />
             </label>
           </div>
           <ServiceScope services={services} picked={picked} onChange={setPicked} />
           {depth !== 'INVESTIGATE' && (
-            <label htmlFor={`${id}-top`} className="flex items-start gap-2 text-sm">
-              <input
+            <div className="flex items-center gap-2.5 text-sm">
+              <Checkbox
                 id={`${id}-top`}
-                type="checkbox"
-                name="investigateTopPriority"
+                form="__detached__"
                 checked={top}
-                onChange={event => setTop(event.target.checked)}
-                className="mt-0.5"
+                onCheckedChange={checked => setTop(checked === true)}
+                disabled={disabled}
+                className="shrink-0"
               />
-              <span>Full investigation for P1 and P2 incidents</span>
-            </label>
+              <label htmlFor={`${id}-top`} className="cursor-pointer">
+                Full investigation for P1 and P2 incidents
+              </label>
+              {top && <input type="hidden" name="investigateTopPriority" value="on" />}
+            </div>
           )}
           {depth === 'INVESTIGATE' && (
             <input type="hidden" name="investigateTopPriority" value="on" />
           )}
-          <label htmlFor={`${id}-chat`} className="flex items-start gap-2 text-sm">
-            <input
+          <div className="flex items-start gap-2.5 text-sm">
+            <Checkbox
               id={`${id}-chat`}
-              type="checkbox"
-              name="postToChat"
+              form="__detached__"
               checked={chat}
-              onChange={event => setChat(event.target.checked)}
-              className="mt-0.5"
+              onCheckedChange={checked => setChat(checked === true)}
+              disabled={disabled}
+              className="mt-0.5 shrink-0"
             />
-            <span>
+            <label htmlFor={`${id}-chat`} className="cursor-pointer">
               Post the brief in Slack or Teams
               <span className="block text-muted-foreground">
                 In the incident’s war room channel and under the alert notification, edited in place
                 as Squire learns more. Only titles, confidence and metric changes are posted, never
                 log text.
               </span>
-            </span>
-          </label>
+            </label>
+            {chat && <input type="hidden" name="postToChat" value="on" />}
+          </div>
         </div>
       </fieldset>
       {customRules && (
@@ -343,15 +354,15 @@ function ServiceScope({
                   onChange={event => setQuery(event.target.value)}
                   onKeyDown={event => event.key === 'Enter' && event.preventDefault()}
                   placeholder="Search services"
-                  className="block w-full rounded-md border border-input bg-background px-2 py-1.5"
+                  className={formFieldClass}
                 />
-                <label className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-                  <input
-                    type="checkbox"
+                <label className="flex shrink-0 cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                  <Checkbox
                     checked={onlyPicked}
-                    onChange={event => setOnlyPicked(event.target.checked)}
+                    onCheckedChange={checked => setOnlyPicked(checked === true)}
+                    className="shrink-0"
                   />
-                  Show selected only
+                  <span>Show selected only</span>
                 </label>
               </div>
               <div
@@ -369,15 +380,15 @@ function ServiceScope({
                   return (
                     <label
                       key={service.id}
-                      className={`flex items-center gap-2 rounded px-1 py-1 hover:bg-muted ${
+                      className={`flex items-center gap-2 rounded px-1 py-1.5 hover:bg-muted ${
                         !checked && full ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
                       }`}
                     >
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={checked}
                         disabled={!checked && full}
-                        onChange={event => toggle(service.id, event.target.checked)}
+                        onCheckedChange={state => toggle(service.id, state === true)}
+                        className="shrink-0"
                       />
                       <span className="truncate" title={service.name}>
                         {service.name}
@@ -504,14 +515,16 @@ export function AutoInvestigationPolicyEditor({
           </p>
         </fieldset>
         {canInherit ? (
-          <label htmlFor={`${id}-inherit`} className="flex items-start gap-2 text-sm">
-            <input
+          <label
+            htmlFor={`${id}-inherit`}
+            className="flex cursor-pointer items-start gap-2.5 text-sm"
+          >
+            <Checkbox
               id={`${id}-inherit`}
-              type="checkbox"
               name="inheritParent"
               defaultChecked={value?.inheritParent ?? true}
               disabled={disabled}
-              className="mt-0.5"
+              className="mt-0.5 shrink-0"
             />
             <span>
               <span className="font-medium">Fall back to the parent scope</span>
@@ -744,7 +757,7 @@ export function TelemetryBindingForm({
               name="connectionId"
               defaultValue={value?.connectionId ?? connections[0]?.id}
               disabled={disabled}
-              className="w-full rounded-md border border-input bg-background px-2 py-1.5"
+              className={formFieldClass}
             >
               {connections.map(connection => (
                 <option key={connection.id} value={connection.id}>
@@ -806,15 +819,18 @@ export function TelemetryBindingForm({
             Blank uses the vetted defaults for this kind of connection.
           </span>
         </label>
-        <label htmlFor={`${id}-enabled`} className="flex items-center gap-2 text-sm">
-          <input
+        <label
+          htmlFor={`${id}-enabled`}
+          className="flex cursor-pointer items-center gap-2.5 text-sm"
+        >
+          <Checkbox
             id={`${id}-enabled`}
-            type="checkbox"
             name="enabled"
             defaultChecked={value?.enabled ?? true}
             disabled={disabled}
+            className="shrink-0"
           />
-          Enabled
+          <span>Enabled</span>
         </label>
         {canManage && (
           <Button type="submit" size="sm" disabled={pending || connections.length === 0}>
@@ -913,18 +929,18 @@ function Choices({
       <legend className="text-xs font-medium">{legend}</legend>
       <div className="flex flex-wrap gap-x-3 gap-y-1">
         {options.map(option => (
-          <label key={option} className="flex items-center gap-1 text-xs">
-            <input
-              type="checkbox"
+          <label key={option} className="flex cursor-pointer items-center gap-1.5 text-xs">
+            <Checkbox
               name={name}
               checked={value.includes(option)}
-              onChange={event =>
+              onCheckedChange={checked =>
                 onChange(
-                  event.target.checked ? [...value, option] : value.filter(item => item !== option)
+                  checked === true ? [...value, option] : value.filter(item => item !== option)
                 )
               }
+              className="shrink-0"
             />
-            {option}
+            <span>{option}</span>
           </label>
         ))}
       </div>

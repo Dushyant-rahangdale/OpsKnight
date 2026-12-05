@@ -15,10 +15,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/shadcn/select';
-import { RefreshCw, Send, Webhook } from 'lucide-react';
+import { Bell, Radio, RefreshCw, Send, Webhook } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { SlackLogo, MicrosoftTeamsLogo } from '@/components/common/BrandLogos';
+import { NativeCheckbox } from '@/components/ui/NativeCheckbox';
 import { updateServiceNotificationSettings } from '@/app/(app)/services/actions';
 import { InlineNotice } from '@/components/ui/InlineNotice';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
@@ -557,9 +558,10 @@ export default function ServiceNotificationSettings({
 
         <SettingsSection
           title="Incident event triggers"
+          icon={<Bell className="h-4 w-4" />}
           description="Choose which incident changes this service posts to its chat channels and webhooks. On-call paging is not affected."
           action={
-            <Badge variant="secondary" size="xs">
+            <Badge variant={activeTriggers > 0 ? 'info' : 'secondary'} size="xs">
               {activeTriggers} of {TRIGGERS.length} on
             </Badge>
           }
@@ -608,11 +610,24 @@ export default function ServiceNotificationSettings({
 
         <SettingsSection
           title="Channels"
+          icon={<Radio className="h-4 w-4" />}
           description="Turn on the places this service posts incident updates."
           action={
-            <Badge variant="secondary" size="xs">
+            <Badge variant={channels.length > 0 ? 'success' : 'secondary'} size="xs">
               {channels.length} on
             </Badge>
+          }
+          footer={
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>Outbound webhook URLs are configured separately from channel routing.</span>
+              <Link
+                href={`/services/${serviceId}?tab=settings&section=webhooks`}
+                scroll={false}
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                Manage outbound webhooks →
+              </Link>
+            </div>
           }
           contentClassName="py-4"
         >
@@ -667,6 +682,7 @@ export default function ServiceNotificationSettings({
         {channels.includes('SLACK') && (
           <SettingsSection
             title="Slack channels"
+            icon={<SlackLogo className="h-4 w-4" />}
             description={
               <>
                 Post incident cards to up to {MAX_SLACK_DESTINATIONS} Slack channels. The workspace
@@ -952,15 +968,13 @@ export default function ServiceNotificationSettings({
                     className={cn(fieldClass, 'font-mono')}
                   />
                   {slackWebhookConfigured && (
-                    <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-muted-foreground sm:min-h-0">
-                      <input
-                        type="checkbox"
+                    <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm text-muted-foreground sm:min-h-0">
+                      <NativeCheckbox
                         name="clearSlackWebhookUrl"
                         value="true"
                         onChange={() => setWebhookFieldEdited(true)}
-                        className="h-4 w-4 shrink-0 accent-primary"
                       />
-                      Remove the stored webhook on save. The URL is never shown again.
+                      <span>Remove the stored webhook on save. The URL is never shown again.</span>
                     </label>
                   )}
                 </div>
@@ -973,9 +987,16 @@ export default function ServiceNotificationSettings({
           <TeamsChannelsSection serviceId={serviceId} adoptRevision={adoptRevision} />
         )}
 
-        <div className="flex flex-col-reverse gap-3 rounded-lg border border-border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-end md:px-6">
-          <p role="status" aria-live="polite" className="text-sm text-muted-foreground sm:mr-auto">
-            {unsaved ? 'You have unsaved changes.' : ''}
+        <div className="flex flex-col-reverse gap-3 rounded-xl border border-border/90 bg-card px-4 py-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between md:px-6">
+          <p
+            role="status"
+            aria-live="polite"
+            className={cn(
+              'text-xs',
+              unsaved ? 'font-medium text-foreground' : 'text-muted-foreground'
+            )}
+          >
+            {unsaved ? 'You have unsaved changes.' : 'Notification preferences saved.'}
           </p>
           <Button type="submit" className="w-full sm:w-auto">
             Save notifications

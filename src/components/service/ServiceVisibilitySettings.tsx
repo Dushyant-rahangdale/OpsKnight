@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { Button } from '@/components/ui/shadcn/button';
-import { Loader2 } from 'lucide-react';
+import { Globe, Loader2, Lock } from 'lucide-react';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
 import ChoiceCards from '@/components/ui/ChoiceCards';
 import { updateServiceDefaultVisibility } from '@/app/(app)/services/actions';
@@ -64,6 +64,9 @@ export default function ServiceVisibilitySettings({
   return (
     <SettingsSection
       title="Default incident visibility"
+      icon={
+        savedVisibility === 'PUBLIC' ? <Globe className="h-4 w-4" /> : <Lock className="h-4 w-4" />
+      }
       description="Whether new incidents on this service start public or private."
       action={
         <Badge variant={savedVisibility === 'PUBLIC' ? 'info' : 'secondary'} size="sm">

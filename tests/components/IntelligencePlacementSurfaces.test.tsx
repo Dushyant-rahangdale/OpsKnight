@@ -567,10 +567,11 @@ describe('ServiceDetailTabs', () => {
     settingsContent: <p>settings</p>,
   };
 
-  it('opens on Overview, with runbooks and automation sharing one tab', () => {
-    render(<ServiceDetailTabs {...base} />);
+  it('opens on Overview, with separate Runbooks and Automation tabs', () => {
+    render(<ServiceDetailTabs {...base} showAutomationTab automationContent={<p>automation</p>} />);
     expect(screen.getByRole('tab', { name: /Overview/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('overview')).toBeInTheDocument();
+    expect(screen.getAllByRole('tab', { name: /runbooks/i })).toHaveLength(1);
     expect(screen.getAllByRole('tab', { name: /automation/i })).toHaveLength(1);
   });
 

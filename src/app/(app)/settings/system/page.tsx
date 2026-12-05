@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
 import { cn } from '@/lib/utils';
+import { forbidden } from 'next/navigation';
 import Link from 'next/link';
 import ScimSettingsSection from '@/components/settings/ScimSettingsSection';
 import { getScimConfig } from '@/lib/scim';
@@ -165,24 +166,7 @@ export default async function SystemSettingsPage() {
     );
   }
   if (loaded.kind === 'forbidden') {
-    return (
-      <div className="space-y-6">
-        <SettingsPageHeader
-          eyebrow="System Administration"
-          icon={Settings}
-          title="System Settings"
-          description="Application-wide configuration and defaults."
-        />
-        <Alert variant="destructive">
-          <Shield className="h-4 w-4" />
-          <AlertTitle>Admin Role Required</AlertTitle>
-          <AlertDescription>
-            Your current role is <strong>{loaded.role}</strong>. Contact an administrator for access
-            to system settings.
-          </AlertDescription>
-        </Alert>
-      </div>
-    );
+    forbidden();
   }
 
   const { systemSettings, rawOidcConfig, scimConfig, effectivePolicy, automationSettings } = loaded;

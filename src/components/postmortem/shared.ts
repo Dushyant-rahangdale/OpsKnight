@@ -39,9 +39,9 @@ export const ACTION_ITEM_STATUS_CONFIG = {
 };
 
 export const ACTION_ITEM_PRIORITY_CONFIG = {
-  HIGH: { color: 'text-red-500', bg: 'bg-red-500/20', label: 'High' },
-  MEDIUM: { color: 'text-amber-500', bg: 'bg-amber-500/20', label: 'Medium' },
-  LOW: { color: 'text-gray-500', bg: 'bg-gray-500/20', label: 'Low' },
+  HIGH: { color: 'text-red-600 dark:text-red-400', bg: 'bg-red-500/15', label: 'High' },
+  MEDIUM: { color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-500/15', label: 'Medium' },
+  LOW: { color: 'text-muted-foreground', bg: 'bg-muted', label: 'Low' },
 };
 
 export const TIMELINE_EVENT_TYPE_CONFIG = {

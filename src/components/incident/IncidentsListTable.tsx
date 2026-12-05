@@ -1052,11 +1052,12 @@ export default function IncidentsListTable({
                     disabled={isPending}
                     placeholder="Resolution note (at least 10 characters)"
                     aria-label="Resolution note for the selected incidents"
-                    className="h-9 min-w-0 flex-1 sm:w-72 sm:flex-none rounded-md bg-white text-slate-900 px-2 text-sm shadow-xs"
+                    className="h-9 min-w-0 flex-1 sm:w-72 sm:flex-none rounded-md border border-input bg-background text-foreground px-2.5 text-sm shadow-xs"
                   />
                   <Button
                     size="sm"
-                    className="bg-white text-primary hover:bg-white/90 dark:text-slate-900"
+                    variant="secondary"
+                    className="border border-border bg-background text-foreground hover:bg-muted"
                     disabled={isPending || bulkResolutionNote.trim().length < 10}
                     onClick={() =>
                       requestBulkChange(
@@ -1091,11 +1092,12 @@ export default function IncidentsListTable({
                     disabled={isPending}
                     placeholder="Reason (optional)"
                     aria-label="Reopen reason for the selected incidents"
-                    className="h-9 min-w-0 flex-1 sm:w-72 sm:flex-none rounded-md bg-white text-slate-900 px-2 text-sm shadow-xs"
+                    className="h-9 min-w-0 flex-1 sm:w-72 sm:flex-none rounded-md border border-input bg-background text-foreground px-2.5 text-sm shadow-xs"
                   />
                   <Button
                     size="sm"
-                    className="bg-white text-primary hover:bg-white/90 dark:text-slate-900"
+                    variant="secondary"
+                    className="border border-border bg-background text-foreground hover:bg-muted"
                     disabled={isPending}
                     onClick={() =>
                       requestBulkChange(
@@ -1216,7 +1218,8 @@ export default function IncidentsListTable({
 
                   <Button
                     size="sm"
-                    className="bg-white text-primary hover:bg-white/90 dark:text-slate-900"
+                    variant="secondary"
+                    className="border border-border bg-background text-foreground hover:bg-muted"
                     disabled={isPending}
                     onClick={() => setBulkAction('resolve')}
                   >

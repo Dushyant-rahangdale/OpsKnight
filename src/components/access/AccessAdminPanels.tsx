@@ -22,7 +22,8 @@ import { Checkbox } from '@/components/ui/shadcn/checkbox';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { Switch } from '@/components/ui/shadcn/switch';
-import { ListEmpty, StatusPill } from '@/components/settings/mcp/McpListKit';
+import { EmptyState } from '@/components/patterns';
+import { StatusPill } from '@/components/settings/mcp/McpListKit';
 import { PersonCell } from '@/components/access/AccessUi';
 import SimpleSelect from '@/components/access/SimpleSelect';
 import { cn } from '@/lib/utils';
@@ -484,14 +485,13 @@ export function WhoHasAccess() {
             {data.roles.length ? data.roles.map(role => roleLabel(role)).join(', ') : 'none'}
           </p>
           {total === 0 ? (
-            <div className="rounded-lg border border-dashed border-border">
-              <ListEmpty
-                icon={<UserSearch className="h-5 w-5" aria-hidden />}
-                title="Nobody has this permission"
-              >
-                Assign a role or a custom role that includes it.
-              </ListEmpty>
-            </div>
+            <EmptyState
+              variant="dashed"
+              size="sm"
+              icon={<UserSearch className="h-5 w-5" aria-hidden />}
+              title="Nobody has this permission"
+              description="Assign a role or a custom role that includes it."
+            />
           ) : (
             <ul className="divide-y divide-border rounded-lg border border-border">
               {data.byRole.map(user => (
@@ -610,20 +610,19 @@ export function CustomRolesManager({
   return (
     <div className="space-y-5">
       {roles.length === 0 && !editing ? (
-        <div className="rounded-lg border border-dashed border-border">
-          <ListEmpty
-            icon={<ShieldPlus className="h-5 w-5" aria-hidden />}
-            title="No custom roles yet"
-            action={
-              <Button onClick={() => edit(null)} className="gap-1.5">
-                <Plus className="h-4 w-4" aria-hidden />
-                New custom role
-              </Button>
-            }
-          >
-            Give specific people extra permissions without making them Responders or Admins.
-          </ListEmpty>
-        </div>
+        <EmptyState
+          variant="dashed"
+          size="sm"
+          icon={<ShieldPlus className="h-5 w-5" aria-hidden />}
+          title="No custom roles yet"
+          description="Give specific people extra permissions without making them Responders or Admins."
+          action={
+            <Button onClick={() => edit(null)} className="gap-1.5">
+              <Plus className="h-4 w-4" aria-hidden />
+              New custom role
+            </Button>
+          }
+        />
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {roles.map(role => (

@@ -1,6 +1,6 @@
 import prisma from '@/lib/prisma';
 import { getUserPermissions } from '@/lib/rbac';
-import { redirect } from 'next/navigation';
+import { forbidden, redirect } from 'next/navigation';
 import { SettingsPageHeader } from '@/components/settings/layout/SettingsPageHeader';
 import { IntegrationStatusBadge } from '@/components/settings/integrations/IntegrationStatus';
 import { MessageSquare, Video, Archive, Hash } from 'lucide-react';
@@ -15,7 +15,7 @@ export default async function GlobalChatOpsIntegrationPage() {
   await requirePageAccess('/settings/integrations/chatops');
   const permissions = await getUserPermissions();
   if (!permissions) redirect('/login');
-  if (!permissions.isAdmin) redirect('/settings');
+  if (!permissions.isAdmin) forbidden();
 
   const [config, slackIntegration, teamsConfig, teamsDestinationsCount, globalWarRoomPolicy] =
     await Promise.all([

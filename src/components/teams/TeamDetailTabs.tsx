@@ -2,19 +2,22 @@
 
 import { type ReactNode } from 'react';
 import DetailTabs, { DetailTabContent } from '@/components/ui/DetailTabs';
-import { LayoutDashboard, Users, Shield, Activity, Settings2 } from 'lucide-react';
+import { LayoutDashboard, Users, Shield, AlertTriangle, Activity, Settings2 } from 'lucide-react';
 
-export type TeamDetailTab = 'overview' | 'members' | 'services' | 'activity' | 'settings';
+export type TeamDetailTab =
+  'overview' | 'members' | 'services' | 'incidents' | 'activity' | 'settings';
 
 type TeamDetailTabsProps = {
   defaultTab?: string;
   overview: ReactNode;
   members: ReactNode;
   services: ReactNode;
+  incidents: ReactNode;
   activity: ReactNode;
   settings: ReactNode;
   memberCount?: number;
   serviceCount?: number;
+  activeIncidentCount?: number;
 };
 
 export default function TeamDetailTabs({
@@ -22,10 +25,12 @@ export default function TeamDetailTabs({
   overview,
   members,
   services,
+  incidents,
   activity,
   settings,
   memberCount = 0,
   serviceCount = 0,
+  activeIncidentCount = 0,
 }: TeamDetailTabsProps) {
   const tabItems = [
     {
@@ -44,6 +49,12 @@ export default function TeamDetailTabs({
       label: 'Services',
       icon: <Shield className="h-3.5 w-3.5" />,
       count: serviceCount > 0 ? serviceCount : undefined,
+    },
+    {
+      id: 'incidents',
+      label: 'Incidents',
+      icon: <AlertTriangle className="h-3.5 w-3.5" />,
+      count: activeIncidentCount > 0 ? activeIncidentCount : undefined,
     },
     {
       id: 'activity',
@@ -67,6 +78,9 @@ export default function TeamDetailTabs({
       </DetailTabContent>
       <DetailTabContent value="services" className="mt-0 space-y-6">
         {services}
+      </DetailTabContent>
+      <DetailTabContent value="incidents" className="mt-0 space-y-6">
+        {incidents}
       </DetailTabContent>
       <DetailTabContent value="activity" className="mt-0 space-y-6">
         {activity}

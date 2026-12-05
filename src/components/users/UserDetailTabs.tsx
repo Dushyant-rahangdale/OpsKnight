@@ -141,9 +141,12 @@ export default function UserDetailTabs({
     string,
     'default' | 'success' | 'warning' | 'destructive' | 'neutral' | 'info'
   > = {
+    OPEN: 'destructive',
     TRIGGERED: 'destructive',
     ACKNOWLEDGED: 'warning',
     RESOLVED: 'success',
+    SNOOZED: 'neutral',
+    SUPPRESSED: 'neutral',
     CLOSED: 'neutral',
   };
 
@@ -254,7 +257,7 @@ export default function UserDetailTabs({
                 </span>
                 <span className="font-semibold text-foreground">
                   {user.department || (
-                    <span className="text-muted-foreground/60 italic">Engineering</span>
+                    <span className="text-muted-foreground/60 italic">Not specified</span>
                   )}
                 </span>
               </div>
@@ -265,7 +268,7 @@ export default function UserDetailTabs({
                 </span>
                 <span className="font-semibold text-foreground">
                   {user.jobTitle || (
-                    <span className="text-muted-foreground/60 italic">On-Call Engineer</span>
+                    <span className="text-muted-foreground/60 italic">Not specified</span>
                   )}
                 </span>
               </div>

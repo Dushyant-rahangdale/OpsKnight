@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation';
+import { forbidden } from 'next/navigation';
 import prisma from '@/lib/prisma';
 import { CAPABILITIES } from '@/lib/authorization';
 import { getUserPermissions } from '@/lib/rbac';
@@ -29,7 +29,7 @@ export default async function SecurityCompliancePage({
   // Read-only readiness diagnostics — not certification or legal conclusions
   const permissions = await getUserPermissions();
   if (!permissions.capabilities.includes(CAPABILITIES.COMPLIANCE_READ)) {
-    redirect('/settings');
+    forbidden();
   }
 
   const params = await searchParams;

@@ -25,9 +25,25 @@ export default function PrintView({
   filters: string;
 }) {
   useEffect(() => {
-    // Charts load lazily; give them a moment before opening the dialog.
-    const timer = setTimeout(() => window.print(), 1500);
-    return () => clearTimeout(timer);
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Wait for web fonts before triggering print so cards lay out cleanly; bail if unmounted early.
+    const schedule = () => {
+      if (cancelled) return;
+      timer = setTimeout(() => {
+        if (!cancelled) window.print();
+      }, 350);
+    };
+    const fontsReady = document.fonts?.ready;
+    if (fontsReady && typeof fontsReady.then === 'function') {
+      void fontsReady.then(schedule, schedule);
+    } else {
+      schedule();
+    }
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
   }, []);
   return (
     <div className="mx-auto max-w-[1100px] space-y-4 bg-background p-6 print:p-0">

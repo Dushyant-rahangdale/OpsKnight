@@ -18,6 +18,7 @@ import { getJiraCapabilities } from '@/lib/jira-capabilities';
 import { serializeJiraIssueReference } from '@/lib/jira-references';
 import { getAiSettings } from '@/lib/intelligence/ai/settings';
 import { requirePageAccess } from '@/lib/access/server';
+import { decodeHtmlEntities } from '@/lib/html-sanitize';
 
 export default async function PostmortemPage({
   params,
@@ -138,7 +139,7 @@ export default async function PostmortemPage({
         <PageHeader
           eyebrow="Learning & Reliability"
           title="Create Postmortem"
-          description={`Incident: ${incidentContext.title}`}
+          description={`Incident: ${decodeHtmlEntities(incidentContext.title)}`}
           icon={FileWarning}
           breadcrumbs={[{ label: 'Postmortems', href: '/postmortems' }, { label: 'Create' }]}
         />
@@ -163,11 +164,14 @@ export default async function PostmortemPage({
     );
   }
 
+  const displayTitle = decodeHtmlEntities(postmortem.title);
+  const displayIncidentTitle = decodeHtmlEntities(postmortem.incident.title);
+
   return (
     <div className="w-full space-y-6">
       <PageHeader
         eyebrow="Learning & Reliability"
-        title={postmortem.title}
+        title={displayTitle}
         description={
           <>
             Postmortem for{' '}
@@ -175,12 +179,12 @@ export default async function PostmortemPage({
               href={`/incidents/${incidentId}`}
               className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
             >
-              {postmortem.incident.title}
+              {displayIncidentTitle}
             </Link>
           </>
         }
         icon={FileWarning}
-        breadcrumbs={[{ label: 'Postmortems', href: '/postmortems' }, { label: postmortem.title }]}
+        breadcrumbs={[{ label: 'Postmortems', href: '/postmortems' }, { label: displayTitle }]}
       />
 
       {canView ? (

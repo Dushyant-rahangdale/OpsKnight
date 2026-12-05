@@ -16,6 +16,7 @@ type Step = {
 };
 
 export type RuleLifecycleInput = {
+  id: string;
   serviceId: string;
   version: number | null;
   readinessState: BindingReadiness['state'];
@@ -52,7 +53,10 @@ export function ruleLifecycleSteps(input: RuleLifecycleInput): Step[] {
               ? 'current'
               : 'todo',
       detail: readinessPresentation(input.readinessState).label,
-      link: { href: '#checks', label: 'Review configuration and policy checks' },
+      link: {
+        href: `/services/${input.serviceId}/automations/${input.id}?tab=readiness`,
+        label: 'Inspect configuration & policy checks',
+      },
     },
     {
       key: 'activate',
@@ -65,7 +69,7 @@ export function ruleLifecycleSteps(input: RuleLifecycleInput): Step[] {
           : 'Rule paused',
       note:
         input.mode === 'AUTOMATIC' && input.eligibleAgents !== null
-          ? `${input.certifiedAgents} / ${input.eligibleAgents} Agents have fresh accepted policy evidence. ${Math.max(0, input.eligibleAgents - input.certifiedAgents)} still require certification.`
+          ? `${input.certifiedAgents} / ${input.eligibleAgents} Agents have accepted policy evidence.`
           : undefined,
     },
     {
@@ -73,7 +77,10 @@ export function ruleLifecycleSteps(input: RuleLifecycleInput): Step[] {
       title: 'Monitor',
       state: active ? (input.executionCount > 0 ? 'done' : 'current') : 'todo',
       detail: `${input.executionCount} recent executions`,
-      link: { href: '#history', label: 'Inspect outcomes and evidence' },
+      link: {
+        href: `/services/${input.serviceId}/automations/${input.id}?tab=history`,
+        label: 'View execution history',
+      },
     },
   ];
 }
@@ -129,40 +136,32 @@ export function RuleLifecycleStepper(props: RuleLifecycleInput) {
             <span
               aria-hidden="true"
               className={cn(
-                'relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full ring-4 ring-background shadow-2xs z-10 transition-colors',
+                'relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ring-4 ring-card transition-colors',
                 badgeClass
               )}
             >
               <Icon className="h-3.5 w-3.5 shrink-0" />
             </span>
-            <div className="min-w-0 space-y-0.5 text-xs pt-0.5">
-              <p className="flex items-center gap-2 font-bold text-foreground">
+            <div className="min-w-0 space-y-0.5 pt-0.5 text-xs">
+              <p className="flex items-center gap-2 font-semibold text-foreground">
                 {step.title}
                 <span className="sr-only">({label})</span>
               </p>
-              <p className="text-muted-foreground/90 leading-relaxed">{step.detail}</p>
+              <p className="leading-relaxed text-muted-foreground">{step.detail}</p>
               {step.note && (
-                <p className="text-[11px] text-muted-foreground leading-relaxed pt-0.5">
+                <p className="pt-0.5 text-[11px] leading-relaxed text-muted-foreground">
                   {step.note}
                 </p>
               )}
               {step.link && (
                 <div className="pt-0.5">
-                  {step.link.href.startsWith('#') ? (
-                    <a
-                      href={step.link.href}
-                      className="font-semibold text-primary hover:underline underline-offset-2"
-                    >
-                      {step.link.label}
-                    </a>
-                  ) : (
-                    <Link
-                      href={step.link.href}
-                      className="font-semibold text-primary hover:underline underline-offset-2"
-                    >
-                      {step.link.label}
-                    </Link>
-                  )}
+                  <Link
+                    href={step.link.href}
+                    scroll={false}
+                    className="font-medium text-primary underline-offset-2 hover:underline"
+                  >
+                    {step.link.label}
+                  </Link>
                 </div>
               )}
             </div>

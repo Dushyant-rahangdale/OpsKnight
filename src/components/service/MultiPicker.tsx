@@ -67,7 +67,7 @@ export function MultiPicker({
   }, [options, query, value]);
   const id = label.toLowerCase().replace(/\s+/g, '-');
   return (
-    <fieldset className="space-y-2">
+    <fieldset className="min-w-0 space-y-2">
       <legend className="text-sm font-semibold text-foreground">
         {label}{' '}
         <span className="font-normal text-muted-foreground tabular-nums">({value.length})</span>
@@ -97,7 +97,13 @@ export function MultiPicker({
           visible.map(option => {
             const checked = selected.has(option.id);
             return (
-              <li key={option.id} className={cn('flex items-center', checked && 'bg-muted/30')}>
+              <li
+                key={option.id}
+                className={cn(
+                  'flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap',
+                  checked && 'bg-muted/30'
+                )}
+              >
                 <label
                   className={cn(
                     'flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-2 text-sm transition-colors hover:bg-muted/50'
@@ -118,7 +124,7 @@ export function MultiPicker({
                     className={cn(
                       'flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring',
                       checked
-                        ? 'border-primary bg-primary text-primary-foreground'
+                        ? 'border-foreground bg-foreground text-background'
                         : 'border-input bg-background'
                     )}
                   >
@@ -126,12 +132,16 @@ export function MultiPicker({
                   </span>
                   <span className="min-w-0 flex-1 truncate font-medium">{option.name}</span>
                   {option.hint && (
-                    <span className="shrink-0 truncate text-xs text-muted-foreground">
+                    <span className="max-w-28 shrink-0 truncate text-xs text-muted-foreground">
                       {option.hint}
                     </span>
                   )}
                 </label>
-                {checked && rowAddon && <span className="shrink-0 pr-2">{rowAddon(option)}</span>}
+                {checked && rowAddon && (
+                  <span className="shrink-0 pr-3 pb-2 pl-10 sm:pl-0 sm:pb-0 sm:pr-2.5">
+                    {rowAddon(option)}
+                  </span>
+                )}
               </li>
             );
           })

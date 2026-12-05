@@ -18,9 +18,14 @@ export type ImpactMetrics = {
 interface PostmortemImpactInputProps {
   metrics: ImpactMetrics;
   onChange: (metrics: ImpactMetrics) => void;
+  embedded?: boolean;
 }
 
-export default function PostmortemImpactInput({ metrics, onChange }: PostmortemImpactInputProps) {
+export default function PostmortemImpactInput({
+  metrics,
+  onChange,
+  embedded = false,
+}: PostmortemImpactInputProps) {
   const updateMetric = <K extends keyof ImpactMetrics>(key: K, value: ImpactMetrics[K]) => {
     onChange({ ...metrics, [key]: value });
   };
@@ -33,122 +38,140 @@ export default function PostmortemImpactInput({ metrics, onChange }: PostmortemI
     updateMetric('servicesAffected', services);
   };
 
+  const fieldsGrid = (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="space-y-1.5">
+        <Label htmlFor="pm-impact-users">Users Affected</Label>
+        <Input
+          id="pm-impact-users"
+          type="number"
+          min="0"
+          placeholder="0"
+          className="tabular-nums"
+          value={metrics.usersAffected?.toString() || ''}
+          onChange={e =>
+            updateMetric('usersAffected', e.target.value ? parseInt(e.target.value) : undefined)
+          }
+        />
+        <p className="text-xs text-muted-foreground">Impacted users</p>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="pm-impact-downtime">Downtime (min)</Label>
+        <Input
+          id="pm-impact-downtime"
+          type="number"
+          min="0"
+          placeholder="0"
+          className="tabular-nums"
+          value={metrics.downtimeMinutes?.toString() || ''}
+          onChange={e =>
+            updateMetric('downtimeMinutes', e.target.value ? parseInt(e.target.value) : undefined)
+          }
+        />
+        <p className="text-xs text-muted-foreground">Total downtime duration</p>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="pm-impact-error-rate">Error Rate (%)</Label>
+        <Input
+          id="pm-impact-error-rate"
+          type="number"
+          min="0"
+          placeholder="0"
+          step="0.1"
+          className="tabular-nums"
+          value={metrics.errorRate?.toString() || ''}
+          onChange={e =>
+            updateMetric('errorRate', e.target.value ? parseFloat(e.target.value) : undefined)
+          }
+        />
+        <p className="text-xs text-muted-foreground">Peak error percentage</p>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="pm-impact-api-errors">API Errors</Label>
+        <Input
+          id="pm-impact-api-errors"
+          type="number"
+          min="0"
+          placeholder="0"
+          className="tabular-nums"
+          value={metrics.apiErrors?.toString() || ''}
+          onChange={e =>
+            updateMetric('apiErrors', e.target.value ? parseInt(e.target.value) : undefined)
+          }
+        />
+        <p className="text-xs text-muted-foreground">Total failed API requests</p>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="pm-impact-sla">SLA Breaches</Label>
+        <Input
+          id="pm-impact-sla"
+          type="number"
+          min="0"
+          placeholder="0"
+          className="tabular-nums"
+          value={metrics.slaBreaches?.toString() || ''}
+          onChange={e =>
+            updateMetric('slaBreaches', e.target.value ? parseInt(e.target.value) : undefined)
+          }
+        />
+        <p className="text-xs text-muted-foreground">SLA threshold violations</p>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="pm-impact-perf">Degradation (%)</Label>
+        <Input
+          id="pm-impact-perf"
+          type="number"
+          min="0"
+          placeholder="0"
+          step="0.1"
+          className="tabular-nums"
+          value={metrics.performanceDegradation?.toString() || ''}
+          onChange={e =>
+            updateMetric(
+              'performanceDegradation',
+              e.target.value ? parseFloat(e.target.value) : undefined
+            )
+          }
+        />
+        <p className="text-xs text-muted-foreground">Latency or throughput drop</p>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="pm-impact-revenue">Revenue Impact ($)</Label>
+        <Input
+          id="pm-impact-revenue"
+          type="number"
+          min="0"
+          placeholder="0"
+          step="0.01"
+          className="tabular-nums"
+          value={metrics.revenueImpact?.toString() || ''}
+          onChange={e =>
+            updateMetric('revenueImpact', e.target.value ? parseFloat(e.target.value) : undefined)
+          }
+        />
+        <p className="text-xs text-muted-foreground">Estimated cost (optional)</p>
+      </div>
+      <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
+        <Label htmlFor="pm-impact-services">Services Affected</Label>
+        <Input
+          id="pm-impact-services"
+          placeholder="api-gateway, postgres"
+          value={metrics.servicesAffected?.join(', ') || ''}
+          onChange={e => updateServicesAffected(e.target.value)}
+        />
+        <p className="text-xs text-muted-foreground">Comma-separated service names</p>
+      </div>
+    </div>
+  );
+
+  if (embedded) return fieldsGrid;
+
   return (
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="text-base">Impact Assessment</CardTitle>
       </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <Label>Users Affected</Label>
-            <Input
-              type="number"
-              placeholder="0"
-              value={metrics.usersAffected?.toString() || ''}
-              onChange={e =>
-                updateMetric('usersAffected', e.target.value ? parseInt(e.target.value) : undefined)
-              }
-            />
-            <p className="text-xs text-muted-foreground">Number of users impacted</p>
-          </div>
-          <div className="space-y-1.5">
-            <Label>Downtime (minutes)</Label>
-            <Input
-              type="number"
-              placeholder="0"
-              value={metrics.downtimeMinutes?.toString() || ''}
-              onChange={e =>
-                updateMetric(
-                  'downtimeMinutes',
-                  e.target.value ? parseInt(e.target.value) : undefined
-                )
-              }
-            />
-            <p className="text-xs text-muted-foreground">Total downtime duration</p>
-          </div>
-          <div className="space-y-1.5">
-            <Label>Error Rate (%)</Label>
-            <Input
-              type="number"
-              placeholder="0"
-              step="0.1"
-              value={metrics.errorRate?.toString() || ''}
-              onChange={e =>
-                updateMetric('errorRate', e.target.value ? parseFloat(e.target.value) : undefined)
-              }
-            />
-            <p className="text-xs text-muted-foreground">Peak error rate percentage</p>
-          </div>
-          <div className="space-y-1.5">
-            <Label>API Errors</Label>
-            <Input
-              type="number"
-              placeholder="0"
-              value={metrics.apiErrors?.toString() || ''}
-              onChange={e =>
-                updateMetric('apiErrors', e.target.value ? parseInt(e.target.value) : undefined)
-              }
-            />
-            <p className="text-xs text-muted-foreground">Total API errors during incident</p>
-          </div>
-          <div className="space-y-1.5">
-            <Label>SLA Breaches</Label>
-            <Input
-              type="number"
-              placeholder="0"
-              value={metrics.slaBreaches?.toString() || ''}
-              onChange={e =>
-                updateMetric('slaBreaches', e.target.value ? parseInt(e.target.value) : undefined)
-              }
-            />
-            <p className="text-xs text-muted-foreground">Number of SLA violations</p>
-          </div>
-          <div className="space-y-1.5">
-            <Label>Performance Degradation (%)</Label>
-            <Input
-              type="number"
-              placeholder="0"
-              step="0.1"
-              value={metrics.performanceDegradation?.toString() || ''}
-              onChange={e =>
-                updateMetric(
-                  'performanceDegradation',
-                  e.target.value ? parseFloat(e.target.value) : undefined
-                )
-              }
-            />
-            <p className="text-xs text-muted-foreground">Performance impact percentage</p>
-          </div>
-          <div className="space-y-1.5">
-            <Label>Revenue Impact ($)</Label>
-            <Input
-              type="number"
-              placeholder="0"
-              step="0.01"
-              value={metrics.revenueImpact?.toString() || ''}
-              onChange={e =>
-                updateMetric(
-                  'revenueImpact',
-                  e.target.value ? parseFloat(e.target.value) : undefined
-                )
-              }
-            />
-            <p className="text-xs text-muted-foreground">Estimated revenue impact (optional)</p>
-          </div>
-          <div className="space-y-1.5">
-            <Label>Services Affected</Label>
-            <Input
-              placeholder="Service 1, Service 2, Service 3"
-              value={metrics.servicesAffected?.join(', ') || ''}
-              onChange={e => updateServicesAffected(e.target.value)}
-            />
-            <p className="text-xs text-muted-foreground">
-              Comma-separated list of affected services
-            </p>
-          </div>
-        </div>
-      </CardContent>
+      <CardContent>{fieldsGrid}</CardContent>
     </Card>
   );
 }

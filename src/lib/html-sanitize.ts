@@ -21,3 +21,22 @@ export function sanitizeUrl(url: string | null | undefined): string {
   }
   return '#';
 }
+
+const ENTITY_MAP: Record<string, string> = {
+  '&amp;': '&',
+  '&lt;': '<',
+  '&gt;': '>',
+  '&quot;': '"',
+  '&#39;': "'",
+  '&#039;': "'",
+  '&#x27;': "'",
+};
+
+/** Decodes basic HTML entities for plain-text React rendering (e.g. stored `&gt;` titles). */
+export function decodeHtmlEntities(value: string | null | undefined): string {
+  if (!value) return '';
+  return value.replace(
+    /&(?:amp|lt|gt|quot|#0?39|#x27);/gi,
+    entity => ENTITY_MAP[entity.toLowerCase()] ?? entity
+  );
+}

@@ -29,6 +29,7 @@ import DetailHeroBanner from '@/components/ui/DetailHeroBanner';
 import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
 import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
 import { explainPolicyAction } from '../helper-actions';
+import { ViewOnlyNotice } from '@/components/settings/form-kit';
 import {
   Card,
   CardContent,
@@ -39,7 +40,6 @@ import {
 import { Button } from '@/components/ui/shadcn/button';
 import {
   ShieldAlert,
-  ShieldCheck,
   Settings,
   AlertTriangle,
   Server,
@@ -387,42 +387,19 @@ export default async function PolicyDetailPage({
               </div>
             </form>
           ) : (
-            <div className="bg-muted/50 p-4 rounded-xl text-xs text-muted-foreground italic border border-border/60">
-              You do not have permission to edit this policy. Admin role required.
-            </div>
+            <ViewOnlyNotice what="this escalation policy" />
           )}
         </CardContent>
       </Card>
 
       {/* Danger Zone Card */}
-      {canManagePolicies ? (
+      {canManagePolicies && (
         <DeletePolicyCard
           policyId={policy.id}
           policyName={policy.name}
           servicesUsingPolicy={services.map(s => ({ id: s.id, name: s.name }))}
           deletePolicyAction={deletePolicy}
         />
-      ) : (
-        <Card className="overflow-hidden border-border/70 shadow-2xs">
-          <CardHeader className="border-b bg-muted/20 px-4 py-3 sm:px-5">
-            <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-muted text-muted-foreground ring-1 ring-inset ring-border/40">
-                <ShieldCheck className="h-4 w-4" />
-              </div>
-              <div>
-                <CardTitle className="text-sm font-semibold">Access Control</CardTitle>
-                <CardDescription className="text-xs">
-                  Policy modification permissions
-                </CardDescription>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="p-4 sm:p-5">
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Escalation policy configuration and deletion are restricted to team administrators.
-            </p>
-          </CardContent>
-        </Card>
       )}
     </div>
   );

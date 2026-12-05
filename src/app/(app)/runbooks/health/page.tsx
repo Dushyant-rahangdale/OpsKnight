@@ -99,7 +99,7 @@ export default async function RunbookHealthPage() {
           ? 'Worker redundancy is unverified'
           : 'Runbook worker evidence missing or degraded',
       description: health.workers.reason,
-      actionHref: '/api/health?mode=readiness',
+      actionHref: '/settings/system/health',
       actionLabel: 'Inspect worker deployment',
     });
 
@@ -231,7 +231,7 @@ export default async function RunbookHealthPage() {
       severity: 'danger',
       title: 'Local Execution Worker Error',
       description: `In-process runbook worker reported a fault: ${runbookWorkerError}`,
-      actionHref: '/api/health?mode=readiness',
+      actionHref: '/settings/system/health',
       actionLabel: 'Inspect Worker',
     });
   }

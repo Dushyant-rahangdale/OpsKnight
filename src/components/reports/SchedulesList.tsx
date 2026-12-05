@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarClock, Loader2, Mail, MessageSquare } from 'lucide-react';
+import { CalendarClock, Loader2, Mail, MessageSquare, Plus } from 'lucide-react';
 import {
   deleteScheduleAction,
   leaveScheduleAction,
@@ -11,9 +11,10 @@ import {
 } from '@/app/(app)/reports/dashboards/actions';
 import { EmptyState } from '@/components/patterns';
 import { Button } from '@/components/ui/shadcn/button';
+import Select from '@/components/ui/Select';
 import { Switch } from '@/components/ui/shadcn/switch';
 import { notify } from '@/lib/toast';
-import type { ScheduleSummary } from './ScheduleDialog';
+import ScheduleDialog, { type ScheduleSummary } from './ScheduleDialog';
 import { useConfirm } from './useConfirm';
 
 type Row = ScheduleSummary & { dashboardId: string; dashboardName: string; description: string };
@@ -23,15 +24,31 @@ export default function SchedulesList({
   views,
   isAdmin,
   linksEnabled,
+  canSchedule = false,
+  dashboards = [],
+  people = [],
 }: {
   schedules: Row[];
   views: Array<{ id: string; name: string; query: string }>;
   isAdmin: boolean;
   linksEnabled: boolean;
+  canSchedule?: boolean;
+  dashboards?: Array<{ id: string; name: string }>;
+  people?: Array<{ id: string; name: string }>;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [confirm, confirmDialog] = useConfirm();
+  const [selectedDashboardId, setSelectedDashboardId] = useState(dashboards[0]?.id ?? '');
+  const [dialogTarget, setDialogTarget] = useState<{
+    dashboardId: string;
+    dashboardName: string;
+    mode: string | 'new';
+  } | null>(null);
+
+  const activeDashboard =
+    dashboards.find(dashboard => dashboard.id === selectedDashboardId) ?? dashboards[0] ?? null;
+
   const act = (work: () => Promise<{ ok: boolean; error?: string }>, message: string) =>
     start(async () => {
       const result = await work();
@@ -46,18 +63,69 @@ export default function SchedulesList({
   return (
     <div className="space-y-6">
       {confirmDialog}
+      {dialogTarget && (
+        <ScheduleDialog
+          key={`${dialogTarget.dashboardId}-${dialogTarget.mode}`}
+          open
+          onOpenChange={open => {
+            if (!open) setDialogTarget(null);
+          }}
+          dashboardId={dialogTarget.dashboardId}
+          dashboardName={dialogTarget.dashboardName}
+          filters=""
+          schedules={schedules.filter(
+            schedule => schedule.dashboardId === dialogTarget.dashboardId
+          )}
+          people={people}
+          initialEditingId={dialogTarget.mode}
+        />
+      )}
       <section aria-labelledby="schedules-heading" className="space-y-3">
-        <div>
-          <h2 id="schedules-heading" className="font-display text-lg font-semibold">
-            Dashboard deliveries
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Schedules you set up and ones that send to you. Create one from a dashboard’s menu.
-          </p>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="schedules-heading" className="font-display text-lg font-semibold">
+              Dashboard deliveries
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Schedules you set up and ones that send to you.
+            </p>
+          </div>
+          {canSchedule && activeDashboard && (
+            <div className="flex flex-wrap items-center gap-2">
+              {dashboards.length > 1 && (
+                <Select
+                  size="sm"
+                  aria-label="Dashboard to schedule"
+                  className="h-9 min-w-[200px]"
+                  value={activeDashboard.id}
+                  options={dashboards.map(dashboard => ({
+                    value: dashboard.id,
+                    label: dashboard.name,
+                  }))}
+                  onChange={event => setSelectedDashboardId(event.target.value)}
+                />
+              )}
+              <Button
+                type="button"
+                size="sm"
+                className="h-9 gap-1.5"
+                onClick={() =>
+                  setDialogTarget({
+                    dashboardId: activeDashboard.id,
+                    dashboardName: activeDashboard.name,
+                    mode: 'new',
+                  })
+                }
+              >
+                <Plus className="h-4 w-4" aria-hidden />
+                New schedule
+              </Button>
+            </div>
+          )}
         </div>
         {/* Open when there is nothing yet: that is when people look for how to start. */}
         <details
-          open={schedules.length === 0}
+          open={schedules.length === 0 && (!canSchedule || !activeDashboard)}
           className="group rounded-lg border bg-card px-4 py-3 text-sm"
         >
           <summary className="cursor-pointer select-none font-medium">
@@ -97,11 +165,33 @@ export default function SchedulesList({
             size="sm"
             icon={<CalendarClock className="h-5 w-5" aria-hidden />}
             title="No scheduled dashboards"
-            description="Follow the steps above to email a dashboard or post it to Slack or Teams on a schedule."
+            description="Schedule a saved dashboard delivery to email a summary or post it to Slack or Teams."
             action={
-              <Button asChild variant="outline" size="sm">
-                <Link href="/reports/dashboards">Browse dashboards</Link>
-              </Button>
+              canSchedule && activeDashboard ? (
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() =>
+                      setDialogTarget({
+                        dashboardId: activeDashboard.id,
+                        dashboardName: activeDashboard.name,
+                        mode: 'new',
+                      })
+                    }
+                  >
+                    <Plus className="h-4 w-4" aria-hidden />
+                    Schedule {activeDashboard.name}
+                  </Button>
+                  <Button asChild variant="outline" size="sm">
+                    <Link href="/reports/dashboards">Browse dashboards</Link>
+                  </Button>
+                </div>
+              ) : (
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/reports/dashboards">Browse dashboards</Link>
+                </Button>
+              )
             }
           />
         ) : (
@@ -153,22 +243,41 @@ export default function SchedulesList({
                   )}
                 </div>
                 {schedule.mine ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={pending}
-                    onClick={() => {
-                      void confirm({
-                        title: 'Delete this schedule?',
-                        message: 'Nobody on it will get this report any more.',
-                        confirmText: 'Delete schedule',
-                      }).then(sure => {
-                        if (sure) act(() => deleteScheduleAction(schedule.id), 'Schedule deleted');
-                      });
-                    }}
-                  >
-                    Delete
-                  </Button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {canSchedule && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={pending}
+                        onClick={() =>
+                          setDialogTarget({
+                            dashboardId: schedule.dashboardId,
+                            dashboardName: schedule.dashboardName,
+                            mode: schedule.id,
+                          })
+                        }
+                      >
+                        Edit
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={pending}
+                      onClick={() => {
+                        void confirm({
+                          title: 'Delete this schedule?',
+                          message: 'Nobody on it will get this report any more.',
+                          confirmText: 'Delete schedule',
+                        }).then(sure => {
+                          if (sure)
+                            act(() => deleteScheduleAction(schedule.id), 'Schedule deleted');
+                        });
+                      }}
+                    >
+                      Delete
+                    </Button>
+                  </div>
                 ) : (
                   <Button
                     size="sm"

@@ -4,6 +4,7 @@ import AutoRefresh from '@/components/business-service/AutoRefresh';
 import WhyStatusCard, { type WhyReason } from '@/components/business-service/WhyStatusCard';
 import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
 import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
+import { getAiSettings } from '@/lib/intelligence/ai/settings';
 import { businessServiceModellingAction, businessServiceNarrativeAction } from './helper-actions';
 import DependencyHealthSummary from '@/components/business-service/DependencyHealthSummary';
 import ActivityPanel from '@/components/business-service/ActivityPanel';
@@ -699,6 +700,53 @@ export default async function BusinessServiceOverviewPage({
     />
   );
 
+  const [aiSettings, helpersActive] = await Promise.all([
+    getAiSettings().catch(() => ({ enabled: false })),
+    opsHelpersOn().catch(() => false),
+  ]);
+  const showAiHelpers = aiSettings.enabled && helpersActive;
+
+  const incidentsSection = (
+    <Suspense fallback={<SectionSkeleton title="Incidents" height="h-40" />}>
+      {canReadIncidents ? (
+        <IncidentsSection id={item.id} memberIds={memberIds} actor={actor} />
+      ) : (
+        <IncidentCountSection id={item.id} actor={actor} open={own?.openIncidentCount ?? 0} />
+      )}
+    </Suspense>
+  );
+
+  const kpiSection = (
+    <Suspense fallback={<KpiGridSkeleton count={item.sloTarget === null ? 4 : 5} />}>
+      <KpiSection
+        id={item.id}
+        actor={actor}
+        slo={
+          item.sloTarget === null
+            ? null
+            : { target: item.sloTarget, windowDays: item.sloWindowDays }
+        }
+      />
+    </Suspense>
+  );
+
+  const timelineSection = (
+    <Suspense
+      fallback={<SectionSkeleton title={`Impact, last ${impactDays} days`} height="h-24" />}
+    >
+      <TimelineSection
+        id={item.id}
+        actor={actor}
+        days={impactDays}
+        showIncidents={canReadIncidents}
+        cost={canReadIncidents ? item : undefined}
+        canUnmark={canManage}
+      />
+    </Suspense>
+  );
+
+  const hasUrgentActivity = impacted || (own?.openIncidentCount ?? 0) > 0;
+
   const overview = (
     <div className="space-y-4 sm:space-y-6">
       <Suspense fallback={null}>
@@ -721,14 +769,12 @@ export default async function BusinessServiceOverviewPage({
           )}
         </InlineNotice>
       )}
-      {/* Healthy services skip the "why" card; an impacted one leads with it and its incidents. */}
       {impacted && own && (
         <WhyStatusCard
           status={own.status}
           reasons={whyReasons}
           explain={
-            // Only when health itself has reasons: the "no members" line alone has nothing to explain.
-            own.reasons.length > 0 && (await opsHelpersOn().catch(() => false)) ? (
+            own.reasons.length > 0 && showAiHelpers ? (
               <OnDemandExplain
                 label="Explain in plain words"
                 load={businessServiceNarrativeAction.bind(null, item.id)}
@@ -737,60 +783,44 @@ export default async function BusinessServiceOverviewPage({
           }
         />
       )}
-      <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="min-w-0 space-y-4 sm:space-y-6">
-          <Suspense fallback={<SectionSkeleton title="Incidents" height="h-40" />}>
-            {canReadIncidents ? (
-              <IncidentsSection id={item.id} memberIds={memberIds} actor={actor} />
-            ) : (
-              <IncidentCountSection id={item.id} actor={actor} open={own?.openIncidentCount ?? 0} />
-            )}
-          </Suspense>
-          <Suspense fallback={<KpiGridSkeleton count={item.sloTarget === null ? 4 : 5} />}>
-            <KpiSection
-              id={item.id}
-              actor={actor}
-              slo={
-                item.sloTarget === null
-                  ? null
-                  : { target: item.sloTarget, windowDays: item.sloWindowDays }
-              }
-            />
-          </Suspense>
-          <Suspense
-            fallback={<SectionSkeleton title={`Impact, last ${impactDays} days`} height="h-24" />}
-          >
-            <TimelineSection
-              id={item.id}
-              actor={actor}
-              days={impactDays}
-              showIncidents={canReadIncidents}
-              cost={canReadIncidents ? item : undefined}
-              canUnmark={canManage}
-            />
-          </Suspense>
+      {kpiSection}
+      <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-12">
+        <div className="min-w-0 space-y-4 sm:space-y-6 lg:col-span-8">
+          {hasUrgentActivity ? (
+            <>
+              {incidentsSection}
+              {timelineSection}
+            </>
+          ) : (
+            <>
+              {timelineSection}
+              {incidentsSection}
+            </>
+          )}
           {canReadIncidents && (
             <Suspense fallback={<SectionSkeleton title="Customer impact" height="h-24" />}>
               <CustomerImpactSection item={item} actor={actor} canAdd={canManage} />
             </Suspense>
           )}
         </div>
-        <DetailsPanel
-          lifecycle={item.lifecycle}
-          environment={item.environment}
-          tags={item.tags}
-          links={links}
-          attributes={item.customAttributes}
-          contactChannel={item.contactChannel}
-          contactHref={contactChannelHref(item.contactChannel)}
-          lastReviewedAt={item.lastReviewedAt}
-        >
-          <DependencyHealthSummary
-            supporting={related(children)}
-            technicalCount={technical.length}
-            tabHref={`/services/business/${item.id}?tab=dependencies`}
-          />
-        </DetailsPanel>
+        <div className="min-w-0 lg:col-span-4">
+          <DetailsPanel
+            lifecycle={item.lifecycle}
+            environment={item.environment}
+            tags={item.tags}
+            links={links}
+            attributes={item.customAttributes}
+            contactChannel={item.contactChannel}
+            contactHref={contactChannelHref(item.contactChannel)}
+            lastReviewedAt={item.lastReviewedAt}
+          >
+            <DependencyHealthSummary
+              supporting={related(children)}
+              technicalCount={technical.length}
+              tabHref={`/services/business/${item.id}?tab=dependencies`}
+            />
+          </DetailsPanel>
+        </div>
       </div>
     </div>
   );
@@ -904,13 +934,11 @@ export default async function BusinessServiceOverviewPage({
         <HealthUnavailable message="Live status could not be loaded. Members, dependencies, status pages and followers below are current; refresh in a moment to try again." />
       )}
 
-      <div className="-mb-2 flex justify-end sm:-mb-3">
-        <AutoRefresh seconds={60} renderedAt={renderedAt} />
-      </div>
       <DetailTabs
         label="Business service sections"
         defaultTab={tab}
         navigationMode="server"
+        actions={<AutoRefresh seconds={60} renderedAt={renderedAt} />}
         tabs={[
           { id: 'overview', label: 'Overview', content: tab === 'overview' ? overview : null },
           {
@@ -929,16 +957,14 @@ export default async function BusinessServiceOverviewPage({
                       ) : undefined
                     }
                   />
-                  {canManage &&
-                    memberIds.length > 0 &&
-                    (await opsHelpersOn().catch(() => false)) && (
-                      <div className="mt-4">
-                        <OnDemandExplain
-                          label="Suggest members"
-                          load={businessServiceModellingAction.bind(null, item.id)}
-                        />
-                      </div>
-                    )}
+                  {canManage && memberIds.length > 0 && showAiHelpers && (
+                    <div className="mt-4">
+                      <OnDemandExplain
+                        label="Suggest members"
+                        load={businessServiceModellingAction.bind(null, item.id)}
+                      />
+                    </div>
+                  )}
                 </div>
               ) : null,
           },

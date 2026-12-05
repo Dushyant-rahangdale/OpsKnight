@@ -7,7 +7,15 @@ import { getCurrentAuthorizationActor, getUserPermissions } from '@/lib/rbac';
 import { dashboardUserReadWhere, postmortemReadWhere } from '@/lib/authorization-filters';
 import ActionItemsBoard, { type BoardActionItem } from '@/components/action-items/ActionItemsBoard';
 import DetailHeroBanner from '@/components/ui/DetailHeroBanner';
-import { CheckSquare, Circle, Clock, CheckCircle2, AlertOctagon } from 'lucide-react';
+import {
+  CheckSquare,
+  Circle,
+  Clock,
+  CheckCircle2,
+  AlertOctagon,
+  AlertTriangle,
+  Flame,
+} from 'lucide-react';
 import { getJiraCapabilitiesByServiceIds } from '@/lib/jira-capabilities';
 import { serializeJiraIssueReference } from '@/lib/jira-references';
 import { recurredActionItemIds } from '@/lib/intelligence/helpers/action-item-suggest-loader';
@@ -31,6 +39,7 @@ export default async function ActionItemsPage({
     page?: string;
     search?: string;
     q?: string;
+    overdue?: string;
   }>;
 }) {
   await requirePageAccess('/action-items');
@@ -42,6 +51,7 @@ export default async function ActionItemsPage({
   const status = parseEnumValue(params.status, ALLOWED_STATUSES);
   const owner = params.owner;
   const priority = parseEnumValue(params.priority, ALLOWED_PRIORITIES);
+  const overdueOnly = params.overdue === '1';
   const requestedPage = parsePageParam(params.page);
   const searchQuery = (params.search || params.q || '').trim();
 
@@ -79,12 +89,20 @@ export default async function ActionItemsPage({
     ];
   }
 
-  const filterWhere: Prisma.ActionItemWhereInput = {
-    ...baseWhere,
-    ...(status ? { status: status as ActionItemStatus } : {}),
-  };
-
   const now = new Date();
+
+  const filterWhere: Prisma.ActionItemWhereInput = overdueOnly
+    ? {
+        AND: [
+          baseWhere,
+          { dueDate: { lt: actionItemOverdueBefore(now) } },
+          status ? { status: status as ActionItemStatus } : { status: { not: 'COMPLETED' } },
+        ],
+      }
+    : {
+        ...baseWhere,
+        ...(status ? { status: status as ActionItemStatus } : {}),
+      };
 
   // Aggregate stats directly from database
   const [statusCounts, overdueCount, highPriorityCount, totalCount, seedUsers, selectedOwnerUser] =
@@ -255,11 +273,21 @@ export default async function ActionItemsPage({
     canManage
   );
 
-  const buildStatUrl = (targetStatus?: string) => {
+  const buildStatUrl = ({
+    targetStatus,
+    targetPriority,
+    targetOverdue,
+  }: {
+    targetStatus?: string;
+    targetPriority?: string;
+    targetOverdue?: boolean;
+  } = {}) => {
     const p = new URLSearchParams();
     if (targetStatus && targetStatus !== status) p.set('status', targetStatus);
+    if (targetOverdue) p.set('overdue', '1');
+    const resolvedPriority = targetPriority !== undefined ? targetPriority : priority;
+    if (resolvedPriority) p.set('priority', resolvedPriority);
     if (owner) p.set('owner', owner);
-    if (priority) p.set('priority', priority);
     if (searchQuery) p.set('search', searchQuery);
     const qs = p.toString();
     return qs ? `/action-items?${qs}` : '/action-items';
@@ -287,50 +315,70 @@ export default async function ActionItemsPage({
             label: 'Total',
             value: stats.total,
             icon: <CheckSquare className="h-3.5 w-3.5" />,
-            href: buildStatUrl(undefined),
-            active: !status,
+            href: buildStatUrl({ targetPriority: '' }),
+            active: !status && !overdueOnly && !priority,
           },
           {
             label: 'Open',
             value: stats.open,
             icon: <Circle className="h-3.5 w-3.5 text-blue-200" />,
             valueClassName: stats.open > 0 ? 'text-blue-200' : undefined,
-            href: buildStatUrl('OPEN'),
-            active: status === 'OPEN',
+            href: buildStatUrl({ targetStatus: 'OPEN' }),
+            active: status === 'OPEN' && !overdueOnly,
           },
           {
             label: 'In Progress',
             value: stats.inProgress,
             icon: <Clock className="h-3.5 w-3.5 text-amber-200" />,
             valueClassName: stats.inProgress > 0 ? 'text-amber-200' : undefined,
-            href: buildStatUrl('IN_PROGRESS'),
-            active: status === 'IN_PROGRESS',
+            href: buildStatUrl({ targetStatus: 'IN_PROGRESS' }),
+            active: status === 'IN_PROGRESS' && !overdueOnly,
           },
           {
             label: 'Completed',
             value: stats.completed,
             icon: <CheckCircle2 className="h-3.5 w-3.5 text-emerald-200" />,
             valueClassName: stats.completed > 0 ? 'text-emerald-200' : undefined,
-            href: buildStatUrl('COMPLETED'),
-            active: status === 'COMPLETED',
+            href: buildStatUrl({ targetStatus: 'COMPLETED' }),
+            active: status === 'COMPLETED' && !overdueOnly,
           },
           {
             label: 'Blocked',
             value: stats.blocked,
             icon: <AlertOctagon className="h-3.5 w-3.5 text-rose-200" />,
             valueClassName: stats.blocked > 0 ? 'text-rose-200' : undefined,
-            href: buildStatUrl('BLOCKED'),
-            active: status === 'BLOCKED',
+            href: buildStatUrl({ targetStatus: 'BLOCKED' }),
+            active: status === 'BLOCKED' && !overdueOnly,
+          },
+          {
+            label: 'Overdue',
+            value: stats.overdue,
+            icon: <AlertTriangle className="h-3.5 w-3.5 text-rose-200" />,
+            valueClassName: stats.overdue > 0 ? 'text-rose-200' : undefined,
+            href: buildStatUrl({ targetOverdue: !overdueOnly }),
+            active: overdueOnly,
+          },
+          {
+            label: 'High Priority',
+            value: stats.highPriority,
+            icon: <Flame className="h-3.5 w-3.5 text-amber-200" />,
+            valueClassName: stats.highPriority > 0 ? 'text-amber-200' : undefined,
+            href: buildStatUrl({
+              targetStatus: status,
+              targetOverdue: overdueOnly,
+              targetPriority: priority === 'HIGH' ? '' : 'HIGH',
+            }),
+            active: priority === 'HIGH',
           },
         ]}
       />
 
       <ActionItemsBoard
-        key={`${status || 'all'}-${owner || 'all'}-${priority || 'all'}-${pagination.page}-${searchQuery}`}
+        key={`${status || 'all'}-${owner || 'all'}-${priority || 'all'}-${overdueOnly ? 'overdue' : 'any'}-${pagination.page}-${searchQuery}`}
         actionItems={filteredItems}
         users={users}
         canManage={canManage}
-        filters={{ status, owner, priority }}
+        filters={{ status, owner, priority, overdue: overdueOnly }}
         initialSearch={searchQuery}
         jiraCapabilitiesByServiceId={jiraCapabilitiesByServiceId}
         pagination={{

@@ -136,21 +136,34 @@ export function AgentFleetTable({
           <caption className="sr-only">Agent fleet</caption>
           <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
             <tr>
-              {[
-                'Agent',
-                'Status',
-                'Version · Platform',
-                'Labels',
-                'Last heartbeat',
-                'Capabilities',
-                'Workload',
-                'Pools',
-              ].map(title => (
-                <th className="px-4 py-2.5 font-medium" key={title} scope="col">
-                  {title}
-                </th>
-              ))}
-              <th className="px-4 py-2.5 text-right font-medium" scope="col">
+              <th className="px-3 py-2.5 font-medium" scope="col">
+                Agent
+              </th>
+              <th className="px-3 py-2.5 font-medium" scope="col">
+                Status
+              </th>
+              <th className="hidden px-3 py-2.5 font-medium xl:table-cell" scope="col">
+                Version · Platform
+              </th>
+              <th className="hidden px-3 py-2.5 font-medium 2xl:table-cell" scope="col">
+                Labels
+              </th>
+              <th className="px-3 py-2.5 font-medium whitespace-nowrap" scope="col">
+                Last heartbeat
+              </th>
+              <th className="hidden px-3 py-2.5 font-medium xl:table-cell" scope="col">
+                Capabilities
+              </th>
+              <th className="px-3 py-2.5 font-medium" scope="col">
+                Workload
+              </th>
+              <th className="px-3 py-2.5 font-medium" scope="col">
+                Pools
+              </th>
+              <th
+                className="sticky right-0 bg-muted/95 px-3 py-2.5 text-right font-medium backdrop-blur-xs"
+                scope="col"
+              >
                 <span className="sr-only">Actions</span>
               </th>
             </tr>
@@ -168,7 +181,7 @@ export function AgentFleetTable({
                     selectedId === agent.id && 'bg-primary/5'
                   )}
                 >
-                  <td className="max-w-[18rem] px-4 py-3">
+                  <td className="max-w-[16rem] px-3 py-3">
                     <div className="flex items-center gap-2">
                       <StatusDot status={agent.effectiveStatus} />
                       <button
@@ -197,10 +210,10 @@ export function AgentFleetTable({
                       </p>
                     ))}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-3 whitespace-nowrap">
                     <RunbookStatusBadge status={agent.effectiveStatus} size="sm" />
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="hidden px-3 py-3 xl:table-cell">
                     <span className="font-mono text-foreground">
                       {agent.version ? `v${agent.version}` : 'Not reported'}
                     </span>
@@ -208,20 +221,20 @@ export function AgentFleetTable({
                       {agent.platform || 'Not reported'}
                     </span>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="hidden px-3 py-3 2xl:table-cell">
                     <LabelChips labels={agent.labels} />
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3">
+                  <td className="whitespace-nowrap px-3 py-3">
                     <Heartbeat value={agent.lastHeartbeatAt} userTimeZone={userTimeZone} />
                   </td>
-                  <td className="px-4 py-3 tabular-nums">
+                  <td className="hidden px-3 py-3 tabular-nums xl:table-cell">
                     {caps > 0 ? (
                       `${caps} configured`
                     ) : (
                       <span className="text-muted-foreground">None</span>
                     )}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+                  <td className="whitespace-nowrap px-3 py-3 tabular-nums">
                     <span className="text-foreground">{agent.activeAttemptCount} running</span>
                     <span className="block text-[11px] text-muted-foreground">
                       {agent.spoolDepth} spooled ·{' '}
@@ -235,18 +248,21 @@ export function AgentFleetTable({
                       </span>
                     </span>
                   </td>
-                  <td className="max-w-48 px-4 py-3">
+                  <td className="max-w-44 px-3 py-3">
                     <TruncatedText text={poolSummary(agent)} />
                   </td>
-                  <td className="px-4 py-3 text-right" onClick={event => event.stopPropagation()}>
+                  <td
+                    className="sticky right-0 whitespace-nowrap bg-card/95 px-3 py-3 text-right backdrop-blur-xs"
+                    onClick={event => event.stopPropagation()}
+                  >
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => setSelectedId(agent.id)}
-                      className="h-8 gap-1 text-xs"
+                      className="h-8 shrink-0 gap-1 whitespace-nowrap text-xs"
                     >
                       Inspect Agent
-                      <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     </Button>
                   </td>
                 </tr>

@@ -85,7 +85,7 @@ export default function ActionItemJiraBadge({
             )}
             {showUnlink && (
               <button
-                className="rounded p-0.5 text-muted-foreground hover:text-destructive hover:bg-red-50 transition-colors dark:hover:bg-red-500/10"
+                className="rounded p-0.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                 onClick={() => {
                   setError(null);
                   startTransition(async () => {
