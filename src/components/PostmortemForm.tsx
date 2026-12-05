@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState, useTransition } from 'react';
+import dynamic from 'next/dynamic';
+import { Skeleton } from '@/components/ui/shadcn/skeleton';
 import {
   upsertPostmortem,
   type PostmortemData,
@@ -36,8 +38,11 @@ import {
   FormDescription,
 } from '@/components/ui/shadcn/form';
 import { useRouter } from 'next/navigation';
-import PostmortemTimelineBuilder from './postmortem/PostmortemTimelineBuilder';
 import PostmortemImpactInput from './postmortem/PostmortemImpactInput';
+
+const PostmortemTimelineBuilder = dynamic(() => import('./postmortem/PostmortemTimelineBuilder'), {
+  loading: () => <Skeleton className="h-48 w-full rounded-lg" />,
+});
 import PostmortemActionItems from './postmortem/PostmortemActionItems';
 import FiveWhysBuilder, { type FiveWhysStep } from './postmortem/FiveWhysBuilder';
 import ContributingFactorsSelector, {
@@ -47,7 +52,7 @@ import IncidentJiraContext from '@/components/jira/IncidentJiraContext';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { useTimezone } from '@/contexts/TimezoneContext';
 import { formatDateTime } from '@/lib/timezone';
-import { AlertCircle, AlertTriangle, Loader2, Wand2, Sparkles } from 'lucide-react';
+import { AlertCircle, AlertTriangle, GitBranch, Loader2, Wand2, Sparkles } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod/v3';
@@ -474,7 +479,7 @@ export default function PostmortemForm({
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
         {/* Incident Selection */}
         {!incidentId && resolvedIncidents.length > 0 && (
-          <Card className="bg-linear-to-br from-card to-ink-50 shadow-md">
+          <Card className="border-border bg-card shadow-xs">
             <CardHeader>
               <CardTitle className="text-xl">Select Incident</CardTitle>
             </CardHeader>
@@ -539,7 +544,7 @@ export default function PostmortemForm({
         <PostmortemRecurrenceStrip recurrence={assistView?.recurrence} />
 
         {/* Basic Information */}
-        <Card className="bg-linear-to-br from-card to-ink-50 shadow-md">
+        <Card className="border-border bg-card shadow-xs">
           <CardHeader className="flex flex-row justify-between items-center space-y-0 pb-4">
             <CardTitle className="text-xl">Basic Information</CardTitle>
             <Button
@@ -547,7 +552,12 @@ export default function PostmortemForm({
               variant="outline"
               size="sm"
               onClick={requestAutoDraft}
-              disabled={isAssistLoading || isDrafting || isAiDrafting || (!incidentId && !selectedIncidentId)}
+              disabled={
+                isAssistLoading ||
+                isDrafting ||
+                isAiDrafting ||
+                (!incidentId && !selectedIncidentId)
+              }
               className="bg-card hover:bg-purple-50 hover:text-purple-700 transition-colors border-purple-200 dark:hover:bg-purple-500/10 dark:hover:text-purple-300 dark:border-purple-500/30"
             >
               {isDrafting || isAssistLoading ? (
@@ -576,7 +586,12 @@ export default function PostmortemForm({
                 variant="outline"
                 size="sm"
                 onClick={handleAiDraft}
-                disabled={isAssistLoading || isAiDrafting || isDrafting || (!incidentId && !selectedIncidentId)}
+                disabled={
+                  isAssistLoading ||
+                  isAiDrafting ||
+                  isDrafting ||
+                  (!incidentId && !selectedIncidentId)
+                }
                 className="ml-2 bg-card hover:bg-purple-50 hover:text-purple-700 transition-colors border-purple-200 dark:hover:bg-purple-500/10 dark:hover:text-purple-300 dark:border-purple-500/30"
               >
                 {isAiDrafting || isAssistLoading ? (
@@ -681,7 +696,7 @@ export default function PostmortemForm({
         </Card>
 
         {/* Timeline */}
-        <Card className="bg-linear-to-br from-card to-ink-50 shadow-md">
+        <Card className="border-border bg-card shadow-xs">
           <CardHeader>
             <CardTitle className="text-xl">Incident Timeline</CardTitle>
           </CardHeader>
@@ -694,10 +709,10 @@ export default function PostmortemForm({
         <PostmortemImpactInput metrics={impactMetrics} onChange={setImpactMetrics} />
 
         {/* Root Cause Analysis & 5-Whys Studio */}
-        <Card className="bg-linear-to-br from-card to-ink-50 shadow-md">
+        <Card className="border-border bg-card shadow-xs">
           <CardHeader className="pb-3">
-            <CardTitle className="text-xl flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-primary" />
+            <CardTitle className="text-base flex items-center gap-2">
+              <GitBranch className="h-4 w-4 text-primary" />
               Root Cause Analysis & 5-Whys Studio
             </CardTitle>
           </CardHeader>
@@ -718,7 +733,7 @@ export default function PostmortemForm({
             </div>
 
             {/* 5-Whys Interactive Builder */}
-            <div className="pt-4 border-t border-ink-200/80">
+            <div className="pt-4 border-t border-border">
               <FiveWhysBuilder
                 initialSteps={fiveWhysSteps}
                 onChange={setFiveWhysSteps}
@@ -731,7 +746,7 @@ export default function PostmortemForm({
               control={form.control}
               name="rootCause"
               render={({ field }) => (
-                <FormItem className="pt-4 border-t border-ink-200/80">
+                <FormItem className="pt-4 border-t border-border">
                   <FormLabel>Technical Root Cause Narrative</FormLabel>
                   <FormControl>
                     <Textarea
@@ -753,7 +768,7 @@ export default function PostmortemForm({
               control={form.control}
               name="resolution"
               render={({ field }) => (
-                <FormItem className="pt-4 border-t border-ink-200/80">
+                <FormItem className="pt-4 border-t border-border">
                   <FormLabel>Mitigation & Resolution Steps</FormLabel>
                   <FormControl>
                     <Textarea
@@ -782,7 +797,7 @@ export default function PostmortemForm({
         <PostmortemActionSuggestions suggestions={suggestions} onAdd={addSuggestion} />
 
         {/* Lessons Learned */}
-        <Card className="bg-linear-to-br from-card to-ink-50 shadow-md">
+        <Card className="border-border bg-card shadow-xs">
           <CardHeader>
             <CardTitle className="text-xl">Lessons Learned</CardTitle>
           </CardHeader>
@@ -821,7 +836,7 @@ export default function PostmortemForm({
         <PostmortemQualityChecklist issues={qualityIssues} />
 
         {/* Form Actions */}
-        <div className="flex justify-end gap-3 pt-4 border-t border-ink-200">
+        <div className="flex justify-end gap-3 pt-4 border-t border-border">
           <Button
             type="button"
             variant="outline"

@@ -70,7 +70,7 @@ export function RuleReadiness({
   })).filter(group => group.items.length > 0);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border/80 dark:border-border/60 bg-card/60 backdrop-blur-xs shadow-2xs">
+    <div className="overflow-hidden rounded-lg border border-border bg-card shadow-xs">
       {activeGroups.map((group, groupIdx) => {
         const Icon = group.icon;
         return (

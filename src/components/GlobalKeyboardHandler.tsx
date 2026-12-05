@@ -74,21 +74,10 @@ export default function GlobalKeyboardHandler({ onShortcutsToggle }: KeyboardHan
         onShortcutsToggleRef.current();
       }
 
-      // C or Cmd+C / Ctrl+C for Quick Create Menu
-      // Shift+Cmd/Ctrl+C belongs to the browser (DevTools inspect), not Quick Create.
-      if (e.key.toLowerCase() === 'c' && !e.altKey && !((e.metaKey || e.ctrlKey) && e.shiftKey)) {
-        if (e.metaKey || e.ctrlKey) {
-          // If Cmd/Ctrl is held, only trigger if no text is currently selected
-          const selectedText = window.getSelection()?.toString();
-          if (!selectedText || selectedText.trim().length === 0) {
-            e.preventDefault();
-            window.dispatchEvent(new CustomEvent('openQuickCreate'));
-          }
-        } else {
-          // Plain 'c' without modifiers
-          e.preventDefault();
-          window.dispatchEvent(new CustomEvent('openQuickCreate'));
-        }
+      // Plain 'c' (without Cmd/Ctrl/Alt) opens Quick Create; never hijack system Cmd+C / Ctrl+C copy.
+      if (e.key.toLowerCase() === 'c' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent('openQuickCreate'));
       }
 
       // N key for new incident (when on incidents page)

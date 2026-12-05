@@ -1,7 +1,8 @@
 'use client';
 
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useCallback, useTransition } from 'react';
+import { usePendingQueryParams } from '@/hooks/usePendingQueryParams';
 import {
   Select,
   SelectContent,
@@ -23,7 +24,7 @@ type UserFiltersProps = {
 
 export default function UserFilters({ teams }: UserFiltersProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const { searchParams, buildQuery, resetPendingQuery } = usePendingQueryParams();
   const [, startTransition] = useTransition();
 
   const query = searchParams.get('q') || '';
@@ -32,29 +33,30 @@ export default function UserFilters({ teams }: UserFiltersProps) {
   const teamId = searchParams.get('teamId') || '';
 
   const createQueryString = useCallback(
-    (name: string, value: string) => {
-      const params = new URLSearchParams(searchParams.toString());
-      if (value) {
-        params.set(name, value);
-      } else {
-        params.delete(name);
-      }
-      // Reset page when filtering
-      if (name !== 'page') {
-        params.delete('page');
-      }
-      return params.toString();
-    },
-    [searchParams]
+    (name: string, value: string) =>
+      buildQuery(params => {
+        if (value) {
+          params.set(name, value);
+        } else {
+          params.delete(name);
+        }
+        // Reset page when filtering
+        if (name !== 'page') {
+          params.delete('page');
+        }
+      }).nextQuery,
+    [buildQuery]
   );
 
   const handleFilterChange = (name: string, value: string) => {
+    const qs = createQueryString(name, value);
     startTransition(() => {
-      router.push(`/users?${createQueryString(name, value)}`);
+      router.push(qs ? `/users?${qs}` : '/users');
     });
   };
 
   const clearFilters = () => {
+    resetPendingQuery();
     startTransition(() => {
       router.push('/users');
     });

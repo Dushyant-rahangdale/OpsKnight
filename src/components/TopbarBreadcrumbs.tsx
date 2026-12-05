@@ -19,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/shadcn/dropdown-menu';
 import { cn } from '@/lib/utils';
+import TruncatedText from '@/components/patterns/TruncatedText';
 
 const ACRONYMS = new Set(['ai', 'api', 'sso', 'mcp', 'scim', 'sla', 'slo']);
 /** Segments whose page has a different name from its URL (the /reports hub is labelled Analytics). */
@@ -88,12 +89,8 @@ export default function TopbarBreadcrumbs({
                   <DropdownMenuContent align="start">
                     {breadcrumbs.slice(0, -2).map(breadcrumb => (
                       <DropdownMenuItem key={breadcrumb.href} asChild>
-                        <Link
-                          href={breadcrumb.href}
-                          title={breadcrumb.label}
-                          className="truncate no-underline"
-                        >
-                          {breadcrumb.label}
+                        <Link href={breadcrumb.href} className="min-w-0 max-w-60 no-underline">
+                          <TruncatedText text={breadcrumb.label} side="right" />
                         </Link>
                       </DropdownMenuItem>
                     ))}
@@ -108,25 +105,24 @@ export default function TopbarBreadcrumbs({
                   {breadcrumb.isLast ? (
                     <BreadcrumbPage
                       className={cn(
-                        'text-zinc-100 font-medium text-xs truncate max-w-[240px]',
+                        'text-zinc-100 font-medium text-xs max-w-[240px]',
                         breadcrumb.isId &&
                           'font-mono text-[11px] font-normal px-1.5 py-0.5 rounded bg-zinc-800/90 border border-zinc-700/70 text-zinc-200 tracking-tight'
                       )}
-                      title={breadcrumb.label}
                     >
-                      {breadcrumb.label}
+                      <TruncatedText text={breadcrumb.label} side="bottom" />
                     </BreadcrumbPage>
                   ) : (
                     <BreadcrumbLink
                       asChild
                       className={cn(
-                        'text-zinc-400 hover:text-zinc-100 transition-colors text-xs font-medium',
+                        'text-zinc-400 hover:text-zinc-100 transition-colors text-xs font-medium max-w-[180px]',
                         breadcrumb.isId &&
                           'font-mono text-[11px] px-1.5 py-0.5 rounded bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 hover:text-zinc-100'
                       )}
                     >
-                      <Link href={breadcrumb.href} title={breadcrumb.label}>
-                        {breadcrumb.label}
+                      <Link href={breadcrumb.href} className="inline-flex min-w-0">
+                        <TruncatedText text={breadcrumb.label} side="bottom" />
                       </Link>
                     </BreadcrumbLink>
                   )}
@@ -142,25 +138,24 @@ export default function TopbarBreadcrumbs({
                 {breadcrumb.isLast ? (
                   <BreadcrumbPage
                     className={cn(
-                      'text-zinc-100 font-medium text-xs truncate max-w-[240px]',
+                      'text-zinc-100 font-medium text-xs max-w-[240px]',
                       breadcrumb.isId &&
                         'font-mono text-[11px] font-normal px-1.5 py-0.5 rounded bg-zinc-800/90 border border-zinc-700/70 text-zinc-200 tracking-tight'
                     )}
-                    title={breadcrumb.label}
                   >
-                    {breadcrumb.label}
+                    <TruncatedText text={breadcrumb.label} side="bottom" />
                   </BreadcrumbPage>
                 ) : (
                   <BreadcrumbLink
                     asChild
                     className={cn(
-                      'text-zinc-400 hover:text-zinc-100 transition-colors text-xs font-medium',
+                      'text-zinc-400 hover:text-zinc-100 transition-colors text-xs font-medium max-w-[180px]',
                       breadcrumb.isId &&
                         'font-mono text-[11px] px-1.5 py-0.5 rounded bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 hover:text-zinc-100'
                     )}
                   >
-                    <Link href={breadcrumb.href} title={breadcrumb.label}>
-                      {breadcrumb.label}
+                    <Link href={breadcrumb.href} className="inline-flex min-w-0">
+                      <TruncatedText text={breadcrumb.label} side="bottom" />
                     </Link>
                   </BreadcrumbLink>
                 )}

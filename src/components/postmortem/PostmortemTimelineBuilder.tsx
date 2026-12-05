@@ -90,9 +90,9 @@ export default function PostmortemTimelineBuilder({
   return (
     <div className="flex flex-col gap-4">
       {/* Add New Event Form */}
-      <Card className="bg-linear-to-br from-card to-ink-50">
+      <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-lg">Add Timeline Event</CardTitle>
+          <CardTitle className="text-base">Add Timeline Event</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <div className="grid grid-cols-2 gap-3">
@@ -170,25 +170,25 @@ export default function PostmortemTimelineBuilder({
               TIMELINE_EVENT_TYPE_CONFIG[event.type as keyof typeof TIMELINE_EVENT_TYPE_CONFIG] ||
               TIMELINE_EVENT_TYPE_CONFIG.DETECTION;
             return (
-              <Card key={event.id} className={cn('bg-card border-l-4', config.border)}>
+              <Card key={event.id} className="bg-card border-border">
                 <CardContent className="p-4">
                   <div className="flex justify-between items-start mb-2">
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-1">
                         <span
                           className={cn(
-                            'px-2 py-0.5 rounded text-xs font-semibold',
+                            'px-2 py-0.5 rounded-md text-xs font-semibold',
                             config.bg,
                             config.color
                           )}
                         >
                           {config.label}
                         </span>
-                        <span className="text-sm text-muted-foreground">
+                        <span className="text-xs text-muted-foreground tabular-nums">
                           {formatDateTime(event.timestamp, userTimeZone, { format: 'datetime' })}
                         </span>
                       </div>
-                      <h4 className="text-base font-semibold mb-1">{event.title}</h4>
+                      <h4 className="text-sm font-semibold mb-1">{event.title}</h4>
                       {event.description && (
                         <p className="text-sm text-muted-foreground mb-1">{event.description}</p>
                       )}
@@ -196,23 +196,29 @@ export default function PostmortemTimelineBuilder({
                         <p className="text-xs text-muted-foreground">Actor: {event.actor}</p>
                       )}
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex gap-1.5">
                       <Button
                         variant="outline"
                         size="sm"
+                        aria-label={`Edit ${event.title}`}
                         onClick={() => setEditingId(editingId === event.id ? null : event.id)}
                       >
-                        <Pencil className="w-4 h-4" />
+                        <Pencil className="w-3.5 h-3.5" />
                       </Button>
-                      <Button variant="outline" size="sm" onClick={() => deleteEvent(event.id)}>
-                        <Trash2 className="w-4 h-4" />
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Delete ${event.title}`}
+                        onClick={() => deleteEvent(event.id)}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
                       </Button>
                     </div>
                   </div>
 
                   {/* Edit Form */}
                   {editingId === event.id && (
-                    <div className="mt-3 p-3 bg-ink-50 rounded-md flex flex-col gap-2">
+                    <div className="mt-3 p-3 bg-muted/40 border border-border/60 rounded-lg flex flex-col gap-2">
                       <div className="space-y-1.5">
                         <Label>Type</Label>
                         <Select

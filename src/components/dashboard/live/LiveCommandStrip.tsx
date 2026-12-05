@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Monitor } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { toneClasses } from '@/components/patterns/status-tone';
 import LiveClock from '@/components/dashboard/LiveClock';
 import {
   LIVE_SCOPES,
@@ -48,14 +47,15 @@ function Metric({
   variant?: 'primary' | 'secondary';
   groupDivider?: boolean;
 }) {
-  // Same anatomy as the PageHeader stat tile; colour only on numbers that demand action.
+  // Always sits on .ok-inverse-surface dark; use high-contrast dark-surface ink
+  // rather than toneClasses(), whose dark: variant tracks [data-theme="dark"] not .dark.
   const valueClass =
     value === null || value === 0
       ? 'text-muted-foreground'
       : emphasis === 'critical'
-        ? toneClasses('critical').text
+        ? 'text-rose-300'
         : emphasis === 'warning'
-          ? toneClasses('elevated').text
+          ? 'text-amber-300'
           : variant === 'secondary'
             ? 'text-muted-foreground'
             : 'text-foreground';
@@ -79,10 +79,7 @@ function Metric({
           {label}
         </span>
         {emphasis === 'critical' && value !== null && value > 0 && (
-          <span
-            className="h-1.5 w-1.5 shrink-0 rounded-full bg-status-critical motion-safe:animate-pulse"
-            aria-hidden
-          />
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-status-critical" aria-hidden />
         )}
         {emphasis === 'warning' && value !== null && value > 0 && (
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-status-elevated" aria-hidden />
@@ -311,9 +308,9 @@ export default function LiveCommandStrip({
                       className={cn(
                         'rounded-sm p-0 font-medium decoration-1 underline-offset-4 outline-hidden hover:underline focus-visible:underline',
                         fragment.tone === 'rose'
-                          ? cn(toneClasses('critical').text, 'font-semibold')
+                          ? 'text-rose-300 font-semibold'
                           : fragment.tone === 'amber'
-                            ? cn(toneClasses('elevated').text, 'font-semibold')
+                            ? 'text-amber-300 font-semibold'
                             : 'text-foreground font-medium'
                       )}
                     >
@@ -335,7 +332,7 @@ export default function LiveCommandStrip({
             role="radiogroup"
             aria-label="Incident scope"
             data-testid="scope-switch"
-            className="inline-flex h-8 items-center rounded-md border border-border bg-muted/60 p-0.5 text-xs font-medium"
+            className="inline-flex items-center rounded-md border border-border bg-muted/60 p-0.5 text-xs font-medium sm:h-8"
           >
             {LIVE_SCOPES.map(scope => (
               <button
@@ -347,7 +344,7 @@ export default function LiveCommandStrip({
                 data-icon-button
                 onClick={() => setQuery({ scope })}
                 className={cn(
-                  'h-full whitespace-nowrap rounded-sm px-2.5 outline-hidden transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring',
+                  'min-h-11 sm:min-h-0 sm:h-full whitespace-nowrap rounded-sm px-2.5 outline-hidden transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring',
                   query.scope === scope
                     ? 'bg-card text-foreground shadow-2xs'
                     : 'text-muted-foreground hover:text-foreground'
@@ -369,7 +366,7 @@ export default function LiveCommandStrip({
               }
             }}
             title="Full-screen operations command console for office TVs and NOC screens"
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-foreground outline-hidden transition-colors duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex h-11 sm:h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-foreground outline-hidden transition-colors duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Monitor className="h-3.5 w-3.5 shrink-0" aria-hidden />
             <span className="hidden sm:inline">Operations Console</span>
@@ -409,7 +406,7 @@ export default function LiveCommandStrip({
           value={summary?.slaAtRisk ?? null}
           context={
             summary?.slaDueSoon || summary?.slaRecentlyBreached ? (
-              <span className={cn(toneClasses('elevated').text, 'font-medium')}>
+              <span className="font-medium text-amber-300">
                 {[
                   summary.slaRecentlyBreached
                     ? `${summary.slaRecentlyBreached} breached <1h`
@@ -436,7 +433,7 @@ export default function LiveCommandStrip({
           value={summary?.unassigned ?? null}
           context={
             summary?.unassignedCritical ? (
-              <span className={cn(toneClasses('critical').text, 'font-medium')}>
+              <span className="font-medium text-rose-300">
                 {summary.unassignedCritical} of them critical
               </span>
             ) : summary ? (

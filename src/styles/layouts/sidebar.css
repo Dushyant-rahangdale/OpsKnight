@@ -40,11 +40,12 @@
     transform: translateX(-100%);
     transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
     background: #09090b !important;
-    box-shadow: 0 0 50px rgba(0, 0, 0, 0.5) !important;
+    box-shadow: none !important;
   }
 
   .sidebar.sidebar-mobile-open {
     transform: translateX(0) !important;
+    box-shadow: 0 0 50px rgba(0, 0, 0, 0.5) !important;
   }
 }
 

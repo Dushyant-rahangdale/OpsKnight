@@ -39,4 +39,32 @@ describe('ScheduleCalendar loaded range', () => {
       false
     );
   });
+
+  it('renders mobile agenda shifts and empty state for months with no shifts', () => {
+    const now = new Date();
+    const { rerender } = render(
+      <ScheduleCalendar
+        shifts={[
+          {
+            id: 'shift-1',
+            start: now.toISOString(),
+            end: new Date(now.getTime() + 3_600_000).toISOString(),
+            label: 'Primary: Alex OnCall',
+            layerId: 'l1',
+            userId: 'u1',
+            source: 'schedule',
+            user: { name: 'Alex OnCall', avatarUrl: null, gender: null },
+          },
+        ]}
+        timeZone="UTC"
+      />
+    );
+    const agenda = screen.getByLabelText('On-call shifts agenda');
+    expect(agenda.textContent).toContain('Alex OnCall');
+
+    rerender(<ScheduleCalendar shifts={[]} timeZone="UTC" />);
+    expect(screen.getByLabelText('On-call shifts agenda').textContent).toContain(
+      'No scheduled shifts'
+    );
+  });
 });

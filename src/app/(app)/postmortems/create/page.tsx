@@ -6,10 +6,10 @@ import { getCurrentAuthorizationActor, getUserPermissions } from '@/lib/rbac';
 import { dashboardUserReadWhere, incidentReadWhere } from '@/lib/authorization-filters';
 import prisma from '@/lib/prisma';
 import Link from 'next/link';
-import { Card, CardContent } from '@/components/ui/shadcn/card';
+import { EmptyState, PageHeader } from '@/components/patterns';
 import { Button } from '@/components/ui/shadcn/button';
 import { Alert, AlertDescription } from '@/components/ui/shadcn/alert';
-import { AlertTriangle, ArrowLeft } from 'lucide-react';
+import { AlertTriangle, FileWarning } from 'lucide-react';
 import { getJiraCapabilities } from '@/lib/jira-capabilities';
 import { serializeJiraIssueReference } from '@/lib/jira-references';
 import { getAiSettings } from '@/lib/intelligence/ai/settings';
@@ -94,34 +94,27 @@ export default async function CreatePostmortemPage() {
   });
 
   return (
-    <div className="p-6">
-      <div className="mb-6">
-        <Link
-          href="/postmortems"
-          className="text-muted-foreground no-underline text-sm mb-2 inline-flex items-center gap-1 hover:text-foreground transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back to Postmortems
-        </Link>
-        <h1 className="text-2xl font-bold mt-2">Create Postmortem</h1>
-        <p className="text-muted-foreground">
-          Select a resolved incident and document the postmortem
-        </p>
-      </div>
+    <div className="w-full space-y-6">
+      <PageHeader
+        eyebrow="Learning & Reliability"
+        title="Create Postmortem"
+        description="Select a resolved incident and document what happened, why it occurred, and follow-up actions."
+        icon={FileWarning}
+        breadcrumbs={[{ label: 'Postmortems', href: '/postmortems' }, { label: 'Create' }]}
+      />
 
       {resolvedIncidents.length === 0 ? (
-        <Card className="bg-linear-to-br from-card to-ink-50 border-ink-200 shadow-md">
-          <CardContent className="py-8 text-center">
-            <h3 className="text-lg font-semibold mb-2">No Resolved Incidents Available</h3>
-            <p className="text-muted-foreground mb-4">
-              There are no resolved incidents without postmortems. Resolve an incident first to
-              create a postmortem.
-            </p>
-            <Link href="/incidents">
-              <Button>View Incidents</Button>
-            </Link>
-          </CardContent>
-        </Card>
+        <EmptyState
+          variant="dashed"
+          icon={<FileWarning />}
+          title="No Resolved Incidents Available"
+          description="There are no resolved incidents without postmortems. Resolve an incident first to create a postmortem."
+          action={
+            <Button asChild size="sm">
+              <Link href="/incidents">View Incidents</Link>
+            </Button>
+          }
+        />
       ) : (
         <PostmortemForm
           aiDraftAvailable={aiDraftAvailable}

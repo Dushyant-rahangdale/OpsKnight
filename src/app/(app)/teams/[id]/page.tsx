@@ -488,7 +488,7 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
   );
 
   return (
-    <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
+    <div className="w-full space-y-6">
       {/* Header with Breadcrumbs & Hero Banner */}
       <DetailHeroBanner
         breadcrumb={{
@@ -560,6 +560,6 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
         memberCount={team._count.members}
         serviceCount={team._count.services}
       />
-    </main>
+    </div>
   );
 }

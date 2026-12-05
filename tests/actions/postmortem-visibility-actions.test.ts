@@ -114,4 +114,21 @@ describe('getAllPostmortems status filter', () => {
     expect(JSON.stringify(clauses)).not.toContain('PUBLISHED');
     expect(clauses).toEqual(expect.arrayContaining([expect.objectContaining({ status: 'DRAFT' })]));
   });
+
+  it('filters by visibility independently while preserving draft-reader scope', async () => {
+    mocks.getCurrentAuthorizationActor.mockResolvedValue(responder);
+    await getAllPostmortems({ visibility: 'PRIVATE' });
+    expect(mocks.findMany.mock.calls[0][0].where.AND).toEqual(
+      expect.arrayContaining([expect.objectContaining({ isPublic: false })])
+    );
+
+    mocks.getCurrentAuthorizationActor.mockResolvedValue({ ...responder, role: 'USER' });
+    await getAllPostmortems({ visibility: 'PUBLIC' });
+    expect(mocks.findMany.mock.calls[1][0].where.AND).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ status: 'PUBLISHED' }),
+        expect.objectContaining({ isPublic: true }),
+      ])
+    );
+  });
 });

@@ -19,6 +19,7 @@ import { type LiveIncident } from '@/lib/dashboard/live-incidents-shared';
 import StatusBadge from '@/components/patterns/StatusBadge';
 import SeverityBadge from '@/components/patterns/SeverityBadge';
 import RelativeTime from '@/components/patterns/RelativeTime';
+import TruncatedText from '@/components/patterns/TruncatedText';
 import { SlaChip } from './LiveIncidentRow';
 import { cn } from '@/lib/utils';
 import { toneClasses } from '@/components/patterns/status-tone';
@@ -200,19 +201,20 @@ export function IncidentInspector({
         {/* Core Attributes */}
         <div className="space-y-2.5 rounded-md border border-border bg-muted/30 p-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-muted-foreground">Service</span>
+            <span className="shrink-0 text-muted-foreground">Service</span>
             <Link
               href={`/services/${incident.service.id}`}
-              className="font-semibold text-foreground hover:text-primary hover:underline truncate"
+              className="min-w-0 font-semibold text-foreground hover:text-primary hover:underline"
             >
-              {incident.service.name}
+              <TruncatedText text={incident.service.name} />
             </Link>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-muted-foreground">Team</span>
-            <span className="font-medium text-foreground truncate">
-              {incident.team?.name ?? '—'}
-            </span>
+            <span className="shrink-0 text-muted-foreground">Team</span>
+            <TruncatedText
+              text={incident.team?.name ?? '—'}
+              className="font-medium text-foreground"
+            />
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">Urgency</span>
@@ -230,7 +232,7 @@ export function IncidentInspector({
                   size="xs"
                   aria-hidden
                 />
-                <span className="truncate">{incident.assignee.name}</span>
+                <TruncatedText text={incident.assignee.name} />
               </span>
             ) : (
               <span className={cn(toneClasses('elevated').text, 'font-semibold')}>Unassigned</span>
@@ -250,21 +252,23 @@ export function IncidentInspector({
           </div>
           <div className="space-y-1.5 text-2xs text-muted-foreground">
             <div className="flex items-center justify-between gap-2">
-              <span>Routing match:</span>
+              <span className="shrink-0">Routing match:</span>
               {incident.routeRuleName ? (
-                <span className="font-medium text-foreground truncate max-w-[65%]">
-                  {incident.routeRuleName}
-                </span>
+                <TruncatedText
+                  text={incident.routeRuleName}
+                  className="max-w-[65%] font-medium text-foreground"
+                />
               ) : (
                 <span className="font-mono text-muted-foreground">Not configured</span>
               )}
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span>Escalation state:</span>
+              <span className="shrink-0">Escalation state:</span>
               {escalationState ? (
-                <span className="font-semibold text-foreground truncate max-w-[65%]">
-                  {escalationState}
-                </span>
+                <TruncatedText
+                  text={escalationState}
+                  className="max-w-[65%] font-semibold text-foreground"
+                />
               ) : (
                 <span className="font-mono text-muted-foreground">Not configured</span>
               )}

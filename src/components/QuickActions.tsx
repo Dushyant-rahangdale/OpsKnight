@@ -73,25 +73,25 @@ export default function QuickActions({ canCreate = true }: QuickActionsProps) {
     },
     {
       label: 'New Service',
-      href: '/services',
+      href: '/services?create=1',
       description: 'Register a new microservice',
       icon: <Server />,
     },
     {
       label: 'New Team',
-      href: '/teams',
+      href: '/teams?create=1',
       description: 'Create a response team',
       icon: <Users />,
     },
     {
       label: 'New Schedule',
-      href: '/schedules',
+      href: '/schedules?create=1',
       description: 'Set up on-call rotation',
       icon: <Calendar />,
     },
     {
       label: 'New Policy',
-      href: '/policies',
+      href: '/policies?create=1',
       description: 'Define escalation rules',
       icon: <Shield />,
       badge: 'Admin',
@@ -103,7 +103,7 @@ export default function QuickActions({ canCreate = true }: QuickActionsProps) {
       <DropdownMenuTrigger asChild>
         <Button
           variant="default"
-          className="h-8 sm:h-9 px-2.5 sm:px-3 gap-1.5 font-semibold text-xs sm:text-[13px] rounded-lg shadow-2xs transition-all duration-200 active:scale-95 bg-[#18181b] hover:bg-[#27272a] text-white border border-zinc-700/80 hover:border-zinc-500/80 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 select-none cursor-pointer"
+          className="h-8 sm:h-9 px-2.5 sm:px-3 gap-1.5 font-semibold text-xs sm:text-sm rounded-lg shadow-2xs transition-colors duration-200 bg-zinc-900 hover:bg-zinc-800 text-white border border-zinc-700/80 hover:border-zinc-500/80 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 select-none cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4 stroke-[2.5]" />
           <span className="hidden sm:inline tracking-tight">Create</span>
@@ -145,8 +145,7 @@ export default function QuickActions({ canCreate = true }: QuickActionsProps) {
         ))}
         <DropdownMenuSeparator />
         <p className="px-2 py-1.5 text-xs text-muted-foreground">
-          Press <kbd className="font-mono text-foreground">C</kbd> or{' '}
-          <kbd className="font-mono text-foreground">⌘C</kbd> to open
+          Press <kbd className="font-mono text-foreground">C</kbd> to open
         </p>
       </DropdownMenuContent>
     </DropdownMenu>

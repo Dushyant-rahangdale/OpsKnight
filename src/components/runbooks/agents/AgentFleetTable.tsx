@@ -11,6 +11,7 @@ import { RunbookStatusBadge } from '../RunbookStatusBadge';
 import { AgentCapabilitySummary } from './AgentCapabilitySummary';
 import { AgentDetailDrawer, type AgentItemData } from './AgentDetailDrawer';
 import { formatDateTime } from '@/lib/timezone';
+import TruncatedText from '@/components/patterns/TruncatedText';
 
 export type AgentFleetTableProps = {
   agents: AgentItemData[];
@@ -130,10 +131,10 @@ export function AgentFleetTable({
 
   return (
     <div>
-      <div className="hidden overflow-x-auto rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/50 backdrop-blur-xs shadow-2xs lg:block">
+      <div className="hidden overflow-x-auto rounded-lg border border-border bg-card shadow-xs lg:block">
         <table className="w-full text-left text-xs">
           <caption className="sr-only">Agent fleet</caption>
-          <thead className="border-b border-border/60 bg-muted/30 text-[11px] uppercase tracking-wider text-muted-foreground">
+          <thead className="border-b border-border bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
             <tr>
               {[
                 'Agent',
@@ -176,14 +177,16 @@ export function AgentFleetTable({
                           event.stopPropagation();
                           setSelectedId(agent.id);
                         }}
-                        className="truncate rounded-sm text-sm font-semibold text-foreground hover:text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                        className="min-w-0 max-w-full rounded-sm text-sm font-semibold text-foreground hover:text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        {agent.name}
+                        <TruncatedText text={agent.name} />
                       </button>
                     </div>
-                    <p className="mt-0.5 truncate pl-4 font-mono text-[11px] text-muted-foreground">
-                      {agent.hostname || 'Not reported'}
-                    </p>
+                    <TruncatedText
+                      as="p"
+                      text={agent.hostname || 'Not reported'}
+                      className="mt-0.5 pl-4 font-mono text-[11px] text-muted-foreground"
+                    />
                     {reasons.map((reason, index) => (
                       <p
                         key={index}
@@ -232,8 +235,8 @@ export function AgentFleetTable({
                       </span>
                     </span>
                   </td>
-                  <td className="max-w-48 truncate px-4 py-3" title={poolSummary(agent)}>
-                    {poolSummary(agent)}
+                  <td className="max-w-48 px-4 py-3">
+                    <TruncatedText text={poolSummary(agent)} />
                   </td>
                   <td className="px-4 py-3 text-right" onClick={event => event.stopPropagation()}>
                     <Button
@@ -259,19 +262,23 @@ export function AgentFleetTable({
           return (
             <li
               key={agent.id}
-              className="space-y-3.5 rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/50 backdrop-blur-xs p-5 shadow-2xs transition-all hover:border-primary/40 hover:shadow-md"
+              className="space-y-3.5 rounded-lg border border-border bg-card p-4 sm:p-5 shadow-xs transition-colors hover:border-primary/40"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <StatusDot status={agent.effectiveStatus} />
-                    <h3 className="truncate text-sm! leading-snug! font-semibold text-foreground">
-                      {agent.name}
-                    </h3>
+                    <TruncatedText
+                      as="h3"
+                      text={agent.name}
+                      className="text-sm! leading-snug! font-semibold text-foreground"
+                    />
                   </div>
-                  <p className="mt-0.5 truncate pl-4 font-mono text-[11px] text-muted-foreground">
-                    {agent.hostname || 'Awaiting enrollment handshake'}
-                  </p>
+                  <TruncatedText
+                    as="p"
+                    text={agent.hostname || 'Awaiting enrollment handshake'}
+                    className="mt-0.5 pl-4 font-mono text-[11px] text-muted-foreground"
+                  />
                 </div>
                 <RunbookStatusBadge status={agent.effectiveStatus} size="sm" />
               </div>

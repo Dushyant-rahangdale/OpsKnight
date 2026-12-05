@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import DetailHeroBanner, { type DetailStatItem } from '@/components/ui/DetailHeroBanner';
+import TruncatedText from './TruncatedText';
 
 export type BreadcrumbItem = { label: string; href?: string };
 
@@ -25,17 +26,19 @@ export function Breadcrumbs({ items, className }: { items: BreadcrumbItem[]; cla
               {crumb.href && !isLast ? (
                 <Link
                   href={crumb.href}
-                  className="truncate rounded-sm transition-colors duration-150 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  className="min-w-0 max-w-[220px] sm:max-w-xs rounded-sm transition-colors duration-150 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 >
-                  {crumb.label}
+                  <TruncatedText text={crumb.label} />
                 </Link>
               ) : (
-                <span
+                <TruncatedText
+                  text={crumb.label}
                   aria-current={isLast ? 'page' : undefined}
-                  className={cn('truncate', isLast && 'font-medium text-foreground')}
-                >
-                  {crumb.label}
-                </span>
+                  className={cn(
+                    'max-w-[240px] sm:max-w-sm',
+                    isLast && 'font-medium text-foreground'
+                  )}
+                />
               )}
             </li>
           );

@@ -1,7 +1,6 @@
 import prisma from '@/lib/prisma';
 import { getAuthenticationPolicy } from '@/lib/authentication-policy';
 import { redirect } from 'next/navigation';
-import Link from 'next/link';
 import type { Prisma, Role, UserStatus } from '@prisma/client';
 import { getServerSession } from 'next-auth';
 import { getAuthOptions } from '@/lib/auth';
@@ -21,7 +20,7 @@ import InviteUserModal from '@/components/users/InviteUserModal';
 import UserFilters from '@/components/users/UserFilters';
 import UserList from '@/components/users/UserList';
 import { Card, CardContent } from '@/components/ui/shadcn/card';
-import { Button } from '@/components/ui/shadcn/button';
+import TablePaginationFooter from '@/components/ui/TablePaginationFooter';
 import DetailHeroBanner from '@/components/ui/DetailHeroBanner';
 import { Users, UserCheck, UserPlus, UserX } from 'lucide-react';
 import { isAppRole } from '@/lib/authorization';
@@ -195,7 +194,7 @@ export default async function UsersPage({ searchParams }: UsersPageProps) {
   if (sortOrder !== 'desc') baseParams.set('sortOrder', sortOrder);
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
+    <div className="w-full space-y-5">
       {/* Centralized Hero Header with 4-Stat Capsule */}
       <DetailHeroBanner
         tag="Team & Member Access"
@@ -204,6 +203,17 @@ export default async function UsersPage({ searchParams }: UsersPageProps) {
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15 text-primary-foreground ring-1 ring-inset ring-primary-foreground/20">
             <Users className="h-6 w-6" aria-hidden="true" />
           </div>
+        }
+        actions={
+          <RestrictedAction allowed={isAdmin} anyOf="admin.manage">
+            <InviteUserModal
+              action={addUser}
+              disabled={!isAdmin}
+              variant="hero"
+              label="Invite User"
+              defaultOpen={awaitedSearchParams?.create === '1'}
+            />
+          </RestrictedAction>
         }
         subtitle={
           <p className="text-xs text-primary-foreground/85 leading-relaxed">
@@ -251,16 +261,6 @@ export default async function UsersPage({ searchParams }: UsersPageProps) {
               totalCount,
               'users'
             )}
-            actions={
-              <RestrictedAction allowed={isAdmin} anyOf="admin.manage">
-                <InviteUserModal
-                  action={addUser}
-                  disabled={!isAdmin}
-                  variant="topbar"
-                  label="Invite User"
-                />
-              </RestrictedAction>
-            }
             users={users}
             currentUserId={currentUserId}
             isAdmin={isAdmin}
@@ -279,34 +279,17 @@ export default async function UsersPage({ searchParams }: UsersPageProps) {
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="flex flex-col sm:flex-row items-center justify-between border-t px-4 py-4 gap-4">
-              <div className="text-sm text-muted-foreground">
-                Page {page} of {totalPages}
-              </div>
-              <div className="flex gap-2 flex-wrap justify-center">
-                <Link href={buildPaginationUrl(baseParams, 1)}>
-                  <Button variant="outline" size="sm" disabled={page === 1}>
-                    First
-                  </Button>
-                </Link>
-                <Link href={buildPaginationUrl(baseParams, Math.max(1, page - 1))}>
-                  <Button variant="outline" size="sm" disabled={page === 1}>
-                    <span className="hidden sm:inline">Previous</span>
-                    <span className="sm:hidden">Prev</span>
-                  </Button>
-                </Link>
-                <Link href={buildPaginationUrl(baseParams, Math.min(totalPages, page + 1))}>
-                  <Button variant="outline" size="sm" disabled={page === totalPages}>
-                    Next
-                  </Button>
-                </Link>
-                <Link href={buildPaginationUrl(baseParams, totalPages)}>
-                  <Button variant="outline" size="sm" disabled={page === totalPages}>
-                    Last
-                  </Button>
-                </Link>
-              </div>
-            </div>
+            <nav aria-label="User directory pages">
+              <TablePaginationFooter
+                page={page}
+                pageSize={USERS_PER_PAGE}
+                totalCount={totalCount}
+                itemLabel="user"
+                prevHref={page > 1 ? buildPaginationUrl(baseParams, page - 1) : undefined}
+                nextHref={page < totalPages ? buildPaginationUrl(baseParams, page + 1) : undefined}
+                keyboardHint="j/k navigate · o inspect · Enter open · x select"
+              />
+            </nav>
           )}
         </CardContent>
       </Card>

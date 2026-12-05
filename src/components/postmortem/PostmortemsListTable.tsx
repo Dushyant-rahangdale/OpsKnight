@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/shadcn/button';
+import { Badge } from '@/components/ui/shadcn/badge';
 import { Card, CardContent } from '@/components/ui/shadcn/card';
 
 import Pagination from '@/components/incident/Pagination';
@@ -17,6 +18,7 @@ import {
   DirectoryTable,
   RelativeTime,
   SeverityBadge,
+  TruncatedText,
   useDirectoryColumns,
   useDirectoryView,
   type DirectoryColumn,
@@ -87,23 +89,39 @@ type PostmortemsListTableProps = {
   canManage: boolean;
 };
 
-function Visibility({ isPublic }: { isPublic: boolean | null }) {
-  return isPublic ? (
-    <span
-      className="inline-flex items-center gap-1 text-xs text-muted-foreground"
-      title="Publicly visible"
+function Visibility({ isPublic, status }: { isPublic: boolean | null; status?: string }) {
+  if (!isPublic) {
+    return (
+      <Badge
+        variant="neutral"
+        size="xs"
+        className="w-fit whitespace-nowrap font-medium text-muted-foreground"
+        title="Private — internal workspace members only"
+      >
+        <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+        <span>Private</span>
+      </Badge>
+    );
+  }
+  const isLivePublic = status === 'PUBLISHED';
+  return (
+    <Badge
+      variant={isLivePublic ? 'success' : 'outline'}
+      size="xs"
+      className={
+        isLivePublic
+          ? 'w-fit whitespace-nowrap font-medium'
+          : 'w-fit whitespace-nowrap border-dashed font-medium text-muted-foreground'
+      }
+      title={
+        isLivePublic
+          ? 'Public — live on your status page'
+          : 'Public once published — will appear on your status page when published'
+      }
     >
-      <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-      Public
-    </span>
-  ) : (
-    <span
-      className="inline-flex items-center gap-1 text-xs text-muted-foreground/70"
-      title="Internal only"
-    >
-      <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-      Private
-    </span>
+      <Globe className="h-3 w-3 shrink-0" aria-hidden="true" />
+      <span>Public</span>
+    </Badge>
   );
 }
 
@@ -113,13 +131,15 @@ function IncidentLine({ pm }: { pm: PostmortemListItem }) {
     <span className="flex min-w-0 items-center gap-1.5">
       <Link
         href={`/incidents/${pm.incidentId}`}
-        className="truncate hover:text-primary hover:underline"
-        title={pm.incident.title}
+        className="min-w-0 hover:text-primary hover:underline"
       >
-        {pm.incident.title}
+        <TruncatedText text={pm.incident.title} />
       </Link>
       <span aria-hidden="true">·</span>
-      <span className="shrink-0 font-medium">{pm.incident.service.name}</span>
+      <TruncatedText
+        text={pm.incident.service.name}
+        className="max-w-[140px] shrink-0 font-medium"
+      />
       {pm.incident.status === 'RESOLVED' && (
         <span className="flex shrink-0 items-center gap-0.5 text-emerald-600 dark:text-emerald-400">
           <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> Resolved
@@ -139,9 +159,10 @@ function Author({ pm }: { pm: PostmortemListItem }) {
         size="sm"
         aria-hidden
       />
-      <span className="truncate text-xs text-foreground">
-        {pm.createdBy?.name || pm.createdBy?.email || 'Unknown'}
-      </span>
+      <TruncatedText
+        text={pm.createdBy?.name || pm.createdBy?.email || 'Unknown'}
+        className="text-xs text-foreground"
+      />
     </div>
   );
 }
@@ -314,13 +335,15 @@ export default function PostmortemsListTable({
       id: 'status',
       hideable: true,
       header: 'Status',
-      className: 'w-32',
-      cell: pm => (
-        <div className="flex flex-col items-start gap-0.5">
-          <StatusBadge status={pm.status} size="sm" showDot />
-          <Visibility isPublic={pm.isPublic} />
-        </div>
-      ),
+      className: 'w-28',
+      cell: pm => <StatusBadge status={pm.status} size="sm" showDot />,
+    },
+    {
+      id: 'visibility',
+      hideable: true,
+      header: 'Visibility',
+      className: 'hidden w-28 sm:table-cell',
+      cell: pm => <Visibility isPublic={pm.isPublic} status={pm.status} />,
     },
     {
       id: 'author',
@@ -450,7 +473,7 @@ export default function PostmortemsListTable({
                       size="xs"
                       abbreviate
                     />
-                    <Visibility isPublic={pm.isPublic} />
+                    <Visibility isPublic={pm.isPublic} status={pm.status} />
                     <ActionItemCount pm={pm} />
                   </div>
                   <div className="flex items-center justify-between gap-2 border-t border-border pt-2">
@@ -488,8 +511,9 @@ export default function PostmortemsListTable({
                   title={pm.title}
                   subtitle={pm.incident.title}
                 />
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge status={pm.status} size="sm" showDot />
+                  <Visibility isPublic={pm.isPublic} status={pm.status} />
                   <RelativeTime date={pm.createdAt} className="text-xs text-muted-foreground" />
                 </div>
               </div>
@@ -499,15 +523,13 @@ export default function PostmortemsListTable({
 
         {/* Pagination (the header summary already covers a single page) */}
         {pagination.totalPages > 1 && (
-          <div className="border-t border-border px-4 py-3">
-            <Pagination
-              currentPage={pagination.currentPage}
-              totalPages={pagination.totalPages}
-              totalItems={pagination.totalItems}
-              itemsPerPage={pagination.itemsPerPage}
-              itemLabel="postmortem"
-            />
-          </div>
+          <Pagination
+            currentPage={pagination.currentPage}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            itemsPerPage={pagination.itemsPerPage}
+            itemLabel="postmortem"
+          />
         )}
       </div>
 

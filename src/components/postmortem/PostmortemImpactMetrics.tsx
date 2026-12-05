@@ -13,7 +13,7 @@ interface PostmortemImpactMetricsProps {
 export default function PostmortemImpactMetrics({ metrics }: PostmortemImpactMetricsProps) {
   if (!metrics || Object.keys(metrics).length === 0) {
     return (
-      <Card className="bg-linear-to-br from-card to-ink-50">
+      <Card className="border-border bg-card shadow-xs">
         <CardContent className="py-8 text-center">
           <p className="text-muted-foreground">No impact metrics recorded</p>
         </CardContent>
@@ -73,7 +73,7 @@ export default function PostmortemImpactMetrics({ metrics }: PostmortemImpactMet
   ].filter(Boolean) as Array<{ label: string; value: number; color: string }>;
 
   return (
-    <Card className="bg-linear-to-br from-card to-ink-50 shadow-md">
+    <Card className="border-border bg-card shadow-xs">
       <CardHeader>
         <CardTitle className="text-xl">Impact Metrics</CardTitle>
       </CardHeader>
@@ -92,16 +92,16 @@ export default function PostmortemImpactMetrics({ metrics }: PostmortemImpactMet
         </div>
 
         {/* Charts */}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {servicesData.length > 0 && (
-            <div className="p-4 bg-card border border-ink-200 rounded-md">
+            <div className="p-4 bg-card border border-border rounded-md">
               <h4 className="text-base font-semibold mb-3">Services Affected</h4>
               <BarChart data={servicesData} maxValue={1} height={120} showValues={true} />
             </div>
           )}
 
           {impactDistribution.length > 0 && (
-            <div className="p-4 bg-card border border-ink-200 rounded-md">
+            <div className="p-4 bg-card border border-border rounded-md">
               <h4 className="text-base font-semibold mb-3">Impact Distribution</h4>
               <PieChart data={impactDistribution} size={150} showLegend={true} />
             </div>
@@ -110,7 +110,7 @@ export default function PostmortemImpactMetrics({ metrics }: PostmortemImpactMet
 
         {/* Additional Metrics */}
         {(metrics.apiErrors || metrics.performanceDegradation || metrics.revenueImpact) && (
-          <div className="mt-4 p-4 bg-card border border-ink-200 rounded-md">
+          <div className="mt-4 p-4 bg-card border border-border rounded-md">
             <h4 className="text-base font-semibold mb-3">Additional Metrics</h4>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
               {metrics.apiErrors && (

@@ -309,7 +309,7 @@ export default async function IncidentsPage({
   ].filter((value): value is string => Boolean(value));
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
+    <div className="w-full space-y-6">
       {/* Centralized Hero Header with 5-Stat Drilldown Pills */}
       <DetailHeroBanner
         tag="Real-Time Response Center"

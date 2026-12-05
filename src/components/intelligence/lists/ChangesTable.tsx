@@ -1,13 +1,22 @@
 'use client';
 
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { ArrowUpRight, Eye } from 'lucide-react';
 import {
   DirectoryHeader,
   DirectoryTable,
   useDirectoryColumns,
   type DirectoryColumn,
 } from '@/components/patterns/Directory';
+import { Button } from '@/components/ui/shadcn/button';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/shadcn/sheet';
 import type { ChangeListRow } from '@/lib/intelligence/lists/changes';
 import { RiskMeter } from '@/components/intelligence/overview/ChangePanel';
 import { ListChip, ListWhen, ListWhenCell, listLinkClass, listSubLinkClass } from './shared';
@@ -120,12 +129,24 @@ const buildColumns = (timeZone: string): readonly DirectoryColumn<ChangeListRow>
 ];
 
 /** Phone row: summary as a 44 px target, then kind, source, service, time, risk and linked incidents. */
-function mobileRow(row: ChangeListRow, timeZone: string) {
+function mobileRow(row: ChangeListRow, timeZone: string, onInspect: (row: ChangeListRow) => void) {
   return (
     <div className="min-w-0 space-y-1">
-      <Link href={`/changes/${encodeURIComponent(row.id)}`} className={listLinkClass}>
-        {row.summary}
-      </Link>
+      <div className="flex items-start justify-between gap-2">
+        <Link href={`/changes/${encodeURIComponent(row.id)}`} className={listLinkClass}>
+          {row.summary}
+        </Link>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => onInspect(row)}
+          aria-label={`Inspect change ${row.summary}`}
+          className="h-11 w-11 shrink-0 p-0 text-muted-foreground hover:text-foreground"
+        >
+          <Eye className="h-4 w-4" aria-hidden="true" />
+        </Button>
+      </div>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <ListChip>{kindLabel(row.kind)}</ListChip>
         {row.version && <span className="break-all">{row.version}</span>}
@@ -140,9 +161,8 @@ function mobileRow(row: ChangeListRow, timeZone: string) {
 }
 
 /**
- * The changes list card: directory header (summary, columns, density), the table (stacked rows on phones)
- * and the page's footer. Risk is a ranking signal, so its band label always accompanies the colour.
- * Sorting reorders the rows on this page; the server pages newest first.
+ * The changes list card: directory header (summary, columns, density), the table (stacked rows on phones),
+ * quick slide-over inspect drawer, and the page's footer.
  */
 export default function ChangesTable({
   rows,
@@ -160,8 +180,10 @@ export default function ChangesTable({
   empty?: ReactNode;
   footer?: ReactNode;
 }) {
+  const [inspected, setInspected] = useState<ChangeListRow | null>(null);
   const tableColumns = useMemo(() => buildColumns(timeZone), [timeZone]);
   const columns = useDirectoryColumns('changes', tableColumns);
+
   return (
     <section
       aria-label="Change list"
@@ -178,10 +200,99 @@ export default function ChangesTable({
           columns={tableColumns}
           hiddenColumns={columns.hidden}
           label="Changes, newest first"
-          mobileRow={row => mobileRow(row, timeZone)}
+          onInspect={setInspected}
+          rowActions={row => (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setInspected(row)}
+              aria-label={`Inspect change ${row.summary}`}
+              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Inspect</span>
+            </Button>
+          )}
+          mobileRow={row => mobileRow(row, timeZone, setInspected)}
         />
       )}
       {footer}
+
+      <Sheet open={Boolean(inspected)} onOpenChange={open => !open && setInspected(null)}>
+        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
+          {inspected && (
+            <>
+              <SheetHeader className="border-b border-border px-6 py-5 pr-12 text-left">
+                <div className="flex flex-wrap items-center gap-2">
+                  <ListChip>{kindLabel(inspected.kind)}</ListChip>
+                  {inspected.version && (
+                    <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+                      {inspected.version}
+                    </span>
+                  )}
+                </div>
+                <SheetTitle className="pt-1 text-base font-semibold leading-snug wrap-break-word">
+                  {inspected.summary}
+                </SheetTitle>
+                <SheetDescription className="text-xs text-muted-foreground">
+                  {inspected.source} · <ListWhen value={inspected.occurredAt} timeZone={timeZone} />
+                </SheetDescription>
+              </SheetHeader>
+
+              <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 text-sm">
+                <dl className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-muted/30 p-3.5 text-xs">
+                  <div>
+                    <dt className="text-muted-foreground">Service</dt>
+                    <dd className="mt-1 font-medium text-foreground">
+                      <ServiceCell row={inspected} />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Source</dt>
+                    <dd className="mt-1 font-medium text-foreground wrap-break-word">
+                      {inspected.source}
+                    </dd>
+                  </div>
+                </dl>
+
+                <div className="space-y-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Change Risk Signal
+                  </h3>
+                  <div className="rounded-lg border border-border bg-card p-3.5">
+                    <Risk score={inspected.riskScore} />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Linked Incidents ({inspected.linkedIncidentCount})
+                  </h3>
+                  {inspected.linkedIncidentCount === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      No follow-up incidents linked to this change.
+                    </p>
+                  ) : (
+                    <div className="rounded-lg border border-border bg-card p-3.5">
+                      <LinkedIncidents row={inspected} />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end border-t border-border bg-muted/30 px-6 py-4">
+                <Button asChild size="sm" className="gap-1.5">
+                  <Link href={`/changes/${encodeURIComponent(inspected.id)}`}>
+                    Open full change
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </Button>
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </section>
   );
 }

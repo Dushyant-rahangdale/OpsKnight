@@ -21,7 +21,13 @@ import type { AlertListRow } from '@/lib/intelligence/lists/alerts';
 import type { ChangeListRow } from '@/lib/intelligence/lists/changes';
 import type { AttentionItem } from '@/lib/intelligence/overview/attention-contract';
 
-beforeEach(() => push.mockReset());
+beforeEach(() => {
+  push.mockReset();
+  window.HTMLElement.prototype.hasPointerCapture = () => false;
+  window.HTMLElement.prototype.setPointerCapture = () => {};
+  window.HTMLElement.prototype.releasePointerCapture = () => {};
+  window.HTMLElement.prototype.scrollIntoView = () => {};
+});
 
 const alert = (overrides: Partial<AlertListRow> = {}): AlertListRow => ({
   id: 'alert-1',
@@ -210,6 +216,52 @@ describe('ChangesTable', () => {
     expect(screen.queryByRole('list', { name: 'Linked incidents' })).toBeNull();
     expect(screen.getAllByText('No service').length).toBeGreaterThan(0);
   });
+
+  it('opens the Alert and Change Inspect slide-over drawers cleanly', () => {
+    const labels = [
+      { key: 'env', value: 'prod' },
+      { key: 'region', value: 'us-east' },
+      { key: 'team', value: 'core' },
+    ];
+    const { rerender } = render(
+      <AlertsTable
+        timeZone="UTC"
+        rows={[
+          alert({
+            labels,
+            moreLabels: 0,
+            decision: {
+              kind: 'suppressed',
+              applied: true,
+              sourceName: 'Maintenance Rule',
+              reason: 'Matched nightly window',
+            },
+          }),
+        ]}
+      />
+    );
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Inspect alert Disk usage above 90%' })[0]
+    );
+    expect(screen.getByText('Matched nightly window')).toBeInTheDocument();
+    expect(screen.getByText('team=core')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Open full alert/i })).toHaveAttribute(
+      'href',
+      '/alerts/alert-1'
+    );
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByText('Matched nightly window')).toBeNull();
+
+    rerender(<ChangesTable timeZone="UTC" rows={[change()]} />);
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Inspect change checkout v43 rollout' })[0]
+    );
+    expect(screen.getByText('Change Risk Signal')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Open full change/i })).toHaveAttribute(
+      'href',
+      '/changes/chg-1'
+    );
+  });
 });
 
 describe('ListFilterBar', () => {
@@ -232,7 +284,12 @@ describe('ListFilterBar', () => {
     },
   ];
 
-  it('navigates on change, leaving defaults and the cursor out of the URL', () => {
+  async function pickSelect(label: string, option: string) {
+    fireEvent.keyDown(screen.getByRole('combobox', { name: label }), { key: 'ArrowDown' });
+    fireEvent.click(await screen.findByRole('option', { name: option }));
+  }
+
+  it('navigates on change, leaving defaults and the cursor out of the URL', async () => {
     render(
       <ListFilterBar
         basePath="/alerts"
@@ -241,12 +298,12 @@ describe('ListFilterBar', () => {
         defaults={{ window: '24h' }}
       />
     );
-    fireEvent.change(screen.getByLabelText('Service'), { target: { value: 'svc-1' } });
+    await pickSelect('Service', 'Checkout');
     expect(push).toHaveBeenLastCalledWith('/alerts?service=svc-1');
-    fireEvent.change(screen.getByLabelText('Time range'), { target: { value: '7d' } });
+    await pickSelect('Time range', 'Last 7 days');
     expect(push).toHaveBeenLastCalledWith('/alerts?service=svc-1&window=7d');
-    fireEvent.change(screen.getByLabelText('Service'), { target: { value: '' } });
-    fireEvent.change(screen.getByLabelText('Time range'), { target: { value: '24h' } });
+    await pickSelect('Service', 'All services');
+    await pickSelect('Time range', 'Last 24 hours');
     expect(push).toHaveBeenLastCalledWith('/alerts');
   });
 

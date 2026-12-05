@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/shadcn/sheet';
 import { Switch } from '@/components/ui/shadcn/switch';
 import { Textarea } from '@/components/ui/shadcn/textarea';
+import Select from '@/components/ui/Select';
 import { ANALYTICS_RANGES } from '@/lib/analytics/params';
 import {
   CATALOG,
@@ -343,21 +344,23 @@ export default function WidgetDrawer({
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label htmlFor="widget-range">Period</Label>
-                    <select
+                    <Select
                       id="widget-range"
                       value={ownRange(draft.config)}
                       onChange={event =>
                         setDraft({ ...draft, config: withRange(draft.config, event.target.value) })
                       }
-                      className="h-9 w-full rounded-md border bg-background px-3 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <option value="">Same as dashboard</option>
-                      {ANALYTICS_RANGES.map(range => (
-                        <option key={range} value={range}>
-                          {periodLabel(range)}
-                        </option>
-                      ))}
-                    </select>
+                      size="sm"
+                      fullWidth
+                      className="h-9"
+                      options={[
+                        { value: '', label: 'Same as dashboard' },
+                        ...ANALYTICS_RANGES.map(range => ({
+                          value: range,
+                          label: periodLabel(range),
+                        })),
+                      ]}
+                    />
                   </div>
                   <div className="flex items-end justify-between gap-3 rounded-md border px-3 py-2">
                     <Label htmlFor="widget-compare" className="text-sm font-normal">

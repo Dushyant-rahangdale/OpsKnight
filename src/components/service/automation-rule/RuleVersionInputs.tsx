@@ -21,22 +21,22 @@ export function RuleVersionInputs({
   return (
     <div className="space-y-4">
       <dl className="grid gap-2.5 sm:grid-cols-3">
-        <div className="rounded-xl border border-border/80 bg-card/60 backdrop-blur-xs p-3 shadow-2xs">
-          <dt className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+        <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
+          <dt className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
             Version
           </dt>
           <dd className="mt-0.5 text-sm font-bold text-foreground">
             {version === null ? 'Unavailable' : `v${version}`}
           </dd>
         </div>
-        <div className="rounded-xl border border-border/80 bg-card/60 backdrop-blur-xs p-3 shadow-2xs">
-          <dt className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+        <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
+          <dt className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
             Strategy
           </dt>
           <dd className="mt-0.5 text-sm font-bold text-foreground capitalize">{strategy}</dd>
         </div>
-        <div className="rounded-xl border border-border/80 bg-card/60 backdrop-blur-xs p-3 shadow-2xs">
-          <dt className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+        <div className="rounded-lg border border-border bg-card p-3 shadow-xs">
+          <dt className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
             Definition Checksum
           </dt>
           <dd className="mt-0.5 flex items-center justify-between gap-2">
@@ -64,11 +64,11 @@ export function RuleVersionInputs({
           </Link>
         </div>
         {inputs.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border/80 bg-muted/20 p-4 text-center">
+          <div className="rounded-lg border border-dashed border-border bg-muted/20 p-4 text-center">
             <p className="text-xs text-muted-foreground">No custom inputs configured.</p>
           </div>
         ) : (
-          <dl className="divide-y divide-border/60 rounded-xl border border-border/80 bg-card/60 backdrop-blur-xs shadow-2xs overflow-hidden">
+          <dl className="divide-y divide-border rounded-lg border border-border bg-card shadow-xs overflow-hidden">
             {inputs.map(input => (
               <div
                 key={input.key}
@@ -92,12 +92,12 @@ export function RuleVersionInputs({
             ))}
           </dl>
         )}
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Secret values and environment references remain masked in service summaries.
         </p>
       </div>
 
-      <details className="group rounded-xl border border-border/80 bg-card/60 backdrop-blur-xs shadow-2xs overflow-hidden [&_summary::-webkit-details-marker]:hidden">
+      <details className="group rounded-lg border border-border bg-card shadow-xs overflow-hidden [&_summary::-webkit-details-marker]:hidden">
         <summary className="flex min-h-10 cursor-pointer items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground">
           <span className="flex items-center gap-2">
             <Code2 className="h-3.5 w-3.5" />

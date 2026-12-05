@@ -68,7 +68,7 @@ export default async function AgentLifecyclePage({ params }: { params: Promise<{
 
   if (agent.status === 'REVOKED') {
     return (
-      <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
+      <div className="w-full space-y-6">
         <DetailHeroBanner
           breadcrumb={{
             label: 'Agent Fleet',
@@ -113,7 +113,7 @@ export default async function AgentLifecyclePage({ params }: { params: Promise<{
             </Button>
           }
         />
-      </main>
+      </div>
     );
   }
 
@@ -124,7 +124,7 @@ export default async function AgentLifecyclePage({ params }: { params: Promise<{
   ]);
 
   return (
-    <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
+    <div className="w-full space-y-6">
       {/* Centralized Flagship Hero Banner matching Services and Settings */}
       <DetailHeroBanner
         breadcrumb={{
@@ -314,6 +314,6 @@ export default async function AgentLifecyclePage({ params }: { params: Promise<{
           </Link>
         </Button>
       </div>
-    </main>
+    </div>
   );
 }

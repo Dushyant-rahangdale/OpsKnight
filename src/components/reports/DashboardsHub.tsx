@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState, useTransition } from 'react';
+import { Suspense, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Copy,
@@ -37,6 +37,7 @@ import type { GridPosition } from '@/lib/reports/dashboard-model';
 import { notify } from '@/lib/toast';
 import AiDashboardBuilder from './AiDashboardBuilder';
 import LayoutThumbnail from './LayoutThumbnail';
+import ReportsNav from './ReportsNav';
 import { useConfirm } from './useConfirm';
 
 export type HubDashboard = {
@@ -245,7 +246,12 @@ export default function DashboardsHub({
         icon={LayoutDashboard}
         primaryAction={
           canManage ? (
-            <Button onClick={createBlank} disabled={creating}>
+            <Button
+              size="sm"
+              onClick={createBlank}
+              disabled={creating}
+              className="gap-1.5 bg-white font-semibold text-zinc-950 shadow-2xs hover:bg-zinc-100"
+            >
               {creating ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
               ) : (
@@ -256,6 +262,10 @@ export default function DashboardsHub({
           ) : undefined
         }
       />
+
+      <Suspense fallback={<div className="h-10 border-b border-border" aria-hidden />}>
+        <ReportsNav />
+      </Suspense>
 
       {canManage && <AiDashboardBuilder aiAvailable={aiBuilder} />}
 

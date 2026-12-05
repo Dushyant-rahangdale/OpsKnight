@@ -63,3 +63,5 @@ export {
   type DirectoryGuideStep,
   type DirectoryGuideLink,
 } from './Directory';
+
+export { default as TruncatedText, type TruncatedTextProps } from './TruncatedText';

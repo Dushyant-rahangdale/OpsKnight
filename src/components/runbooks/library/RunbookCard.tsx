@@ -9,6 +9,7 @@ import { formatRelativeShort } from '@/lib/mobile-time';
 import { cn } from '@/lib/utils';
 import InsightBadge from '@/components/intelligence/insights/InsightBadge';
 import type { OpsInsightCount } from '@/lib/intelligence/ops-insights/contract';
+import TruncatedText from '@/components/patterns/TruncatedText';
 
 export type RunbookCardData = {
   id: string;
@@ -162,9 +163,14 @@ export function RunbookCard({ runbook, userTimeZone, updatedLabel }: RunbookCard
           </div>
         </div>
 
-        <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-          {runbook.description || 'No description yet.'}
-        </p>
+        <Link href={href} className="block focus-visible:outline-hidden">
+          <TruncatedText
+            as="p"
+            lines={2}
+            text={runbook.description || 'No description yet.'}
+            className="relative z-10 text-xs leading-relaxed text-muted-foreground"
+          />
+        </Link>
 
         <div className="relative z-10 flex flex-wrap items-center gap-1.5">
           {runbook.ownerTeam ? (

@@ -34,9 +34,9 @@ export default function PostmortemImpactInput({ metrics, onChange }: PostmortemI
   };
 
   return (
-    <Card className="bg-linear-to-br from-card to-ink-50">
+    <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg">Impact Assessment</CardTitle>
+        <CardTitle className="text-base">Impact Assessment</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-2 gap-4">

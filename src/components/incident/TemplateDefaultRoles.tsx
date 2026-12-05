@@ -1,6 +1,5 @@
 'use client';
 
-import { UsersRound } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -8,7 +7,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/shadcn/select';
+import TruncatedText from '@/components/patterns/TruncatedText';
 import { INCIDENT_ROLES, type IncidentRoleKey } from '@/lib/incidents/roles';
+import { cn } from '@/lib/utils';
 
 const NONE = '__none__';
 
@@ -19,32 +20,39 @@ export default function TemplateDefaultRoles({
   users,
   value,
   onChange,
+  embedded = false,
 }: {
   users: Array<{ id: string; name: string }>;
   value: TemplateDefaultRolesValue;
   onChange: (next: TemplateDefaultRolesValue) => void;
+  /** Omit outer card border when rendered inside a divided form container. */
+  embedded?: boolean;
 }) {
   const holderOf = (key: IncidentRoleKey) =>
     Object.entries(value).find(([roleKey]) => roleKey === key)?.[1];
+
   return (
-    <div className="rounded-2xl border border-border/80 bg-card text-card-foreground shadow-2xs p-5 sm:p-6 space-y-4">
-      <div className="flex items-center gap-2.5 pb-2 border-b border-border/70">
-        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 border border-primary/20 text-primary">
-          <UsersRound className="h-4 w-4" aria-hidden />
-        </div>
-        <div>
-          <h3 className="text-sm font-bold text-foreground">Default Roles</h3>
-          <p className="text-[11px] text-muted-foreground">
-            Optional. These people take the roles on every incident declared from this template.
-          </p>
-        </div>
+    <div
+      className={cn(
+        'space-y-4',
+        embedded
+          ? 'px-5 py-5 sm:px-6'
+          : 'rounded-lg border border-border bg-card p-5 text-card-foreground shadow-xs sm:p-6'
+      )}
+    >
+      <div>
+        <h3 className="text-sm font-semibold text-foreground">Default Roles</h3>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          Optional responders automatically assigned when an incident opens from this template.
+        </p>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {INCIDENT_ROLES.map(role => (
-          <div key={role.key} className="space-y-1">
+          <div key={role.key} className="space-y-1.5">
             <label
               htmlFor={`default-role-${role.key}`}
-              className="text-xs font-semibold text-foreground"
+              className="block text-xs font-medium text-foreground"
             >
               {role.label}
             </label>
@@ -58,20 +66,20 @@ export default function TemplateDefaultRoles({
               }}
             >
               <SelectTrigger id={`default-role-${role.key}`} className="h-9 text-xs">
-                <SelectValue placeholder="No default" />
+                <SelectValue placeholder="Unassigned" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={NONE} className="text-xs text-muted-foreground">
-                  No default
+                  Unassigned
                 </SelectItem>
                 {users.map(user => (
                   <SelectItem key={user.id} value={user.id} className="text-xs">
-                    {user.name}
+                    <TruncatedText text={user.name} />
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-[11px] text-muted-foreground">{role.description}</p>
+            <p className="text-xs text-muted-foreground">{role.description}</p>
           </div>
         ))}
       </div>

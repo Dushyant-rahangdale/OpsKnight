@@ -101,15 +101,15 @@ describe('CreateIncidentModal', () => {
     mockOpenOptions = null;
   });
 
-  it('renders modal header, fields, live preview, and templates after context loads', async () => {
+  it('renders modal header, fields, routing preview, and templates after context loads', async () => {
     render(<CreateIncidentModal />);
 
     // Wait for context to resolve and form to appear
     expect(await screen.findByText('Declare Incident')).toBeInTheDocument();
-    expect(screen.getByText('Triage Mode')).toBeInTheDocument();
+    expect(screen.queryByText('Triage Mode')).not.toBeInTheDocument();
 
     // Template Area
-    expect(screen.getByText('Incident Templates')).toBeInTheDocument();
+    expect(screen.getByText('Templates:')).toBeInTheDocument();
     expect(screen.getByText('Start from scratch')).toBeInTheDocument();
     expect(screen.getByText('High Latency Advisory')).toBeInTheDocument();
 
@@ -121,44 +121,39 @@ describe('CreateIncidentModal', () => {
     expect(screen.getByRole('combobox', { name: /Affected Service/i })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: /Responder Assignment/i })).toBeInTheDocument();
 
-    // Quick Impact Tagging
-    expect(screen.getByText('Customer-Facing Outage')).toBeInTheDocument();
-    expect(screen.getByText('Internal System Only')).toBeInTheDocument();
+    // Quick Visibility Toggle
+    expect(screen.getByRole('button', { name: /Customer-facing/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Internal only/i })).toBeInTheDocument();
 
     // War room creation is managed via policies and dedicated launcher, not ad-hoc modal toggle
     expect(screen.queryByText('Incident War Room')).not.toBeInTheDocument();
 
-    // Who Gets Paged
-    expect(screen.getByText('Who Gets Paged?')).toBeInTheDocument();
+    // Inline Escalation Routing
+    expect(screen.getByText(/Select a service above to preview/i)).toBeInTheDocument();
 
-    // Severity & Urgency
-    expect(screen.getByText(/Urgency \(Paging Speed\)/i)).toBeInTheDocument();
-    expect(screen.getByText('Immediate Paging')).toBeInTheDocument();
-    expect(screen.getByText(/Priority \(Severity\)/i)).toBeInTheDocument();
+    // Urgency & Priority
+    expect(screen.getByText('Urgency')).toBeInTheDocument();
+    expect(screen.getByText('Immediate paging')).toBeInTheDocument();
+    expect(screen.getByText('Priority')).toBeInTheDocument();
     expect(screen.getAllByText('P1').length).toBeGreaterThanOrEqual(1);
 
-    // Live Incident Card Preview
-    expect(screen.getByText('Live Incident Card Preview')).toBeInTheDocument();
-    expect(screen.getByText('#PREVIEW')).toBeInTheDocument();
+    // No artificial preview widget
+    expect(screen.queryByText('Live Incident Card Preview')).not.toBeInTheDocument();
 
     // Action buttons
     expect(screen.getByRole('button', { name: /^create incident$/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^cancel$/i })).toBeInTheDocument();
   });
 
-  it('updates the live card preview dynamically when typing title', async () => {
+  it('updates incident title input value as the user types', async () => {
     render(<CreateIncidentModal />);
 
-    const titleInput = await screen.findByPlaceholderText(
+    const titleInput = (await screen.findByPlaceholderText(
       /Primary database connection pool exhausted/i
-    );
+    )) as HTMLInputElement;
     fireEvent.change(titleInput, { target: { value: 'Global DNS Resolution Failure' } });
 
-    // Both input and preview should display the title
-    await waitFor(() => {
-      const matches = screen.getAllByText('Global DNS Resolution Failure');
-      expect(matches.length).toBeGreaterThanOrEqual(1);
-    });
+    expect(titleInput.value).toBe('Global DNS Resolution Failure');
   });
 
   it('prefills fields when a template is selected', async () => {
@@ -184,8 +179,11 @@ describe('CreateIncidentModal', () => {
     render(<CreateIncidentModal />);
     await waitFor(() =>
       expect(
-        (screen.getByPlaceholderText(/Primary database connection pool exhausted/i) as HTMLInputElement)
-          .value
+        (
+          screen.getByPlaceholderText(
+            /Primary database connection pool exhausted/i
+          ) as HTMLInputElement
+        ).value
       ).toBe('DB')
     );
     fireEvent.click(await screen.findByRole('button', { name: /^create incident$/i }));
@@ -234,16 +232,16 @@ describe('CreateIncidentModal', () => {
     expect(p2Btn.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('toggles visibility between Customer-Facing Outage and Internal System Only', async () => {
+  it('toggles visibility between Customer-facing and Internal only', async () => {
     render(<CreateIncidentModal />);
 
     await screen.findByText('Declare Incident');
 
-    const internalBtn = await screen.findByRole('button', { name: /Internal System Only/i });
+    const internalBtn = await screen.findByRole('button', { name: /Internal only/i });
     fireEvent.click(internalBtn);
     expect(internalBtn.getAttribute('aria-pressed')).toBe('true');
 
-    const customerBtn = await screen.findByRole('button', { name: /Customer-Facing Outage/i });
+    const customerBtn = await screen.findByRole('button', { name: /Customer-facing/i });
     fireEvent.click(customerBtn);
     expect(customerBtn.getAttribute('aria-pressed')).toBe('true');
   });
@@ -255,7 +253,7 @@ describe('CreateIncidentModal', () => {
     await screen.findByText('Declare Incident');
 
     await waitFor(() => {
-      const internalBtn = screen.getByRole('button', { name: /Internal System Only/i });
+      const internalBtn = screen.getByRole('button', { name: /Internal only/i });
       expect(internalBtn.getAttribute('aria-pressed')).toBe('true');
       expect(screen.getByText('Service Default')).toBeInTheDocument();
     });
@@ -267,7 +265,7 @@ describe('CreateIncidentModal', () => {
 
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: /Internal System Only/i }).getAttribute('aria-pressed')
+        screen.getByRole('button', { name: /Internal only/i }).getAttribute('aria-pressed')
       ).toBe('true')
     );
 
@@ -275,7 +273,7 @@ describe('CreateIncidentModal', () => {
 
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: /Internal System Only/i }).getAttribute('aria-pressed')
+        screen.getByRole('button', { name: /Internal only/i }).getAttribute('aria-pressed')
       ).toBe('true')
     );
   });
@@ -452,14 +450,24 @@ describe('CreateIncidentModal', () => {
     mockGetIncidentCreationContext.mockResolvedValueOnce({
       ...mockContextData,
       customFields: [
-        { id: 'cf-ack', name: 'Customer impact', key: 'impact', type: 'BOOLEAN', required: true, defaultValue: null },
+        {
+          id: 'cf-ack',
+          name: 'Customer impact',
+          key: 'impact',
+          type: 'BOOLEAN',
+          required: true,
+          defaultValue: null,
+        },
       ],
     });
 
     render(<CreateIncidentModal />);
-    fireEvent.change(await screen.findByPlaceholderText(/Primary database connection pool exhausted/i), {
-      target: { value: 'Checkout is down' },
-    });
+    fireEvent.change(
+      await screen.findByPlaceholderText(/Primary database connection pool exhausted/i),
+      {
+        target: { value: 'Checkout is down' },
+      }
+    );
     fireEvent.click(await screen.findByRole('button', { name: /^create incident$/i }));
 
     await waitFor(() => {

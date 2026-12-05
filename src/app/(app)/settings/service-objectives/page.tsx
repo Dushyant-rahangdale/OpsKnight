@@ -22,7 +22,7 @@ export const revalidate = 0;
 export default async function ServiceObjectivesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ after?: string }>;
+  searchParams: Promise<{ after?: string; create?: string }>;
 }) {
   await requirePageAccess('/settings/service-objectives');
   const actor = await getCurrentAuthorizationActor();
@@ -32,6 +32,7 @@ export default async function ServiceObjectivesPage({
         .string()
         .regex(/^[a-z0-9_-]{1,100}$/i)
         .optional(),
+      create: z.string().optional(),
     })
     .parse(await searchParams);
   const canReadHistory = hasCapability(actor.role, CAPABILITIES.METRICS_READ_ALL);
@@ -60,24 +61,24 @@ export default async function ServiceObjectivesPage({
   const items: ServiceObjectiveItem[] = rows.slice(0, 25).map(row => {
     const forecast = forecasts.get(row.id);
     return {
-    id: row.id,
-    lineageId: row.lineageId,
-    version: row.version,
-    name: row.name,
-    description: row.description,
-    serviceName: row.service?.name ?? null,
-    metricType: row.metricType,
-    target: row.target,
-    comparator: row.comparator,
-    windowType: row.windowType,
-    windowValue: row.windowValue,
-    ...summarizeObjective({
+      id: row.id,
+      lineageId: row.lineageId,
+      version: row.version,
+      name: row.name,
+      description: row.description,
+      serviceName: row.service?.name ?? null,
       metricType: row.metricType,
       target: row.target,
       comparator: row.comparator,
-      snapshot: row.snapshots?.[0] ?? null,
-      canReadHistory,
-    }),
+      windowType: row.windowType,
+      windowValue: row.windowValue,
+      ...summarizeObjective({
+        metricType: row.metricType,
+        target: row.target,
+        comparator: row.comparator,
+        snapshot: row.snapshots?.[0] ?? null,
+        canReadHistory,
+      }),
       forecast: forecast ? <ObjectiveBudgetForecast forecast={forecast} /> : undefined,
     };
   });
@@ -110,6 +111,9 @@ export default async function ServiceObjectivesPage({
         title="Service objectives"
         icon={Target}
         description="Versioned uptime and response-time targets for services, kept separate from incident response policies."
+        primaryAction={
+          admin ? <ServiceObjectiveCreate defaultOpen={query.create === '1'} /> : undefined
+        }
         statsPlacement="bottom"
         stats={[
           {
@@ -137,8 +141,6 @@ export default async function ServiceObjectivesPage({
           ),
         ]}
       />
-
-      {admin && <ServiceObjectiveCreate />}
 
       <ServiceObjectivesDirectory
         items={items}

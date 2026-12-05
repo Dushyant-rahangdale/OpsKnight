@@ -133,7 +133,6 @@ export function LibraryFilterBar({
           placeholder="All services"
           value={serviceId}
           className="sm:w-[200px]"
-          triggerClassName="rounded-md text-sm"
           onChange={val => navigate({ service: val })}
         />
       </FilterField>

@@ -1,13 +1,22 @@
 'use client';
 
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { ArrowUpRight, Eye } from 'lucide-react';
 import {
   DirectoryHeader,
   DirectoryTable,
   useDirectoryColumns,
   type DirectoryColumn,
 } from '@/components/patterns/Directory';
+import { Button } from '@/components/ui/shadcn/button';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/shadcn/sheet';
 import type { AlertListDecision, AlertListRow } from '@/lib/intelligence/lists/alerts';
 import { NOISE_DECISION_TONE } from '@/lib/intelligence/incident-ux/explain';
 import { ALERT_DECISION_LABELS, ALERT_SEVERITIES } from '@/lib/intelligence/lists/contract';
@@ -78,7 +87,9 @@ function Labels({ row }: { row: AlertListRow }) {
           </ListChip>
         </li>
       ))}
-      {more > 0 && <li className="whitespace-nowrap text-xs text-muted-foreground">+{more} more</li>}
+      {more > 0 && (
+        <li className="whitespace-nowrap text-xs text-muted-foreground">+{more} more</li>
+      )}
     </ul>
   );
 }
@@ -167,12 +178,24 @@ const buildColumns = (timeZone: string): readonly DirectoryColumn<AlertListRow>[
 ];
 
 /** Phone row: summary as a 44 px target, then service, severity, time, decision and the incident link. */
-function mobileRow(row: AlertListRow, timeZone: string) {
+function mobileRow(row: AlertListRow, timeZone: string, onInspect: (row: AlertListRow) => void) {
   return (
     <div className="min-w-0 space-y-1">
-      <Link href={`/alerts/${encodeURIComponent(row.id)}`} className={listLinkClass}>
-        {row.summary}
-      </Link>
+      <div className="flex items-start justify-between gap-2">
+        <Link href={`/alerts/${encodeURIComponent(row.id)}`} className={listLinkClass}>
+          {row.summary}
+        </Link>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => onInspect(row)}
+          aria-label={`Inspect alert ${row.summary}`}
+          className="h-11 w-11 shrink-0 p-0 text-muted-foreground hover:text-foreground"
+        >
+          <Eye className="h-4 w-4" aria-hidden="true" />
+        </Button>
+      </div>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <span className="wrap-break-word">{row.serviceName}</span>
         <SeverityChip severity={row.severity} />
@@ -185,8 +208,8 @@ function mobileRow(row: AlertListRow, timeZone: string) {
 }
 
 /**
- * The alerts list card: directory header (summary, columns, density), the table (stacked rows on phones)
- * and the page's footer. Sorting reorders the rows on this page; the server pages newest first.
+ * The alerts list card: directory header (summary, columns, density), the table (stacked rows on phones),
+ * quick slide-over inspection drawer, and the page's footer.
  */
 export default function AlertsTable({
   rows,
@@ -206,8 +229,10 @@ export default function AlertsTable({
   empty?: ReactNode;
   footer?: ReactNode;
 }) {
+  const [inspected, setInspected] = useState<AlertListRow | null>(null);
   const tableColumns = useMemo(() => buildColumns(timeZone), [timeZone]);
   const columns = useDirectoryColumns('alerts', tableColumns);
+
   return (
     <section
       aria-label="Alert list"
@@ -224,10 +249,129 @@ export default function AlertsTable({
           columns={tableColumns}
           hiddenColumns={columns.hidden}
           label="Alerts, newest first"
-          mobileRow={row => mobileRow(row, timeZone)}
+          onInspect={setInspected}
+          rowActions={row => (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setInspected(row)}
+              aria-label={`Inspect alert ${row.summary}`}
+              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Inspect</span>
+            </Button>
+          )}
+          mobileRow={row => mobileRow(row, timeZone, setInspected)}
         />
       )}
       {footer}
+
+      <Sheet open={Boolean(inspected)} onOpenChange={open => !open && setInspected(null)}>
+        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
+          {inspected && (
+            <>
+              <SheetHeader className="border-b border-border px-6 py-5 pr-12 text-left">
+                <div className="flex flex-wrap items-center gap-2">
+                  <SeverityChip severity={inspected.severity} />
+                  {inspected.status && (
+                    <ListChip tone="neutral">{inspected.status.toLowerCase()}</ListChip>
+                  )}
+                </div>
+                <SheetTitle className="pt-1 text-base font-semibold leading-snug wrap-break-word">
+                  {inspected.summary}
+                </SheetTitle>
+                <SheetDescription className="text-xs text-muted-foreground">
+                  <ListWhen value={inspected.receivedAt} timeZone={timeZone} />
+                </SheetDescription>
+              </SheetHeader>
+
+              <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 text-sm">
+                <dl className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-muted/30 p-3.5 text-xs">
+                  <div>
+                    <dt className="text-muted-foreground">Service</dt>
+                    <dd className="mt-1 font-medium text-foreground">
+                      <Link
+                        href={`/services/${encodeURIComponent(inspected.serviceId)}`}
+                        className="hover:underline"
+                      >
+                        {inspected.serviceName}
+                      </Link>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Received</dt>
+                    <dd className="mt-1">
+                      <ListWhenCell value={inspected.receivedAt} timeZone={timeZone} />
+                    </dd>
+                  </div>
+                </dl>
+
+                <div className="space-y-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Noise Control Decision
+                  </h3>
+                  {inspected.decision ? (
+                    <div className="space-y-2 rounded-lg border border-border bg-card p-3.5 text-xs">
+                      <DecisionChip decision={inspected.decision} />
+                      <p className="leading-relaxed text-muted-foreground">
+                        {inspected.decision.reason}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      No noise control acted on this alert; handled as received.
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Labels ({inspected.labels.length + inspected.moreLabels})
+                  </h3>
+                  {inspected.labels.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No labels attached.</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {inspected.labels.map(label => (
+                        <ListChip key={label.key}>
+                          <span className="font-mono">
+                            {label.key}={label.value}
+                          </span>
+                        </ListChip>
+                      ))}
+                      {inspected.moreLabels > 0 && (
+                        <span className="self-center text-xs text-muted-foreground">
+                          +{inspected.moreLabels} more on full record
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/30 px-6 py-4">
+                {inspected.incidentId ? (
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={`/incidents/${encodeURIComponent(inspected.incidentId)}`}>
+                      Open incident
+                    </Link>
+                  </Button>
+                ) : (
+                  <span className="text-xs text-muted-foreground">No incident linked</span>
+                )}
+                <Button asChild size="sm" className="gap-1.5">
+                  <Link href={`/alerts/${encodeURIComponent(inspected.id)}`}>
+                    Open full alert
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </Button>
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </section>
   );
 }

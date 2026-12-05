@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/shadcn/skeleton';
+import TruncatedText from '@/components/patterns/TruncatedText';
 
 export type DetailStatItem = {
   label: string;
@@ -45,10 +46,13 @@ export type DetailHeroBannerProps = {
 function HeroStat({ stat, layoutClass }: { stat: DetailStatItem; layoutClass?: string }) {
   const content = (
     <>
-      <span className="block truncate text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <TruncatedText
+        text={stat.label}
+        className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground"
+      >
         {stat.href && <span className="sr-only">Filter by </span>}
         {stat.label}
-      </span>
+      </TruncatedText>
       <span
         className={cn(
           'mt-0.5 flex min-w-0 items-center gap-1.5 text-base font-semibold leading-tight text-foreground tabular-nums',
@@ -60,15 +64,18 @@ function HeroStat({ stat, layoutClass }: { stat: DetailStatItem; layoutClass?: s
             {stat.icon}
           </span>
         )}
-        <span
-          className="truncate"
-          title={stat.tooltip ?? (typeof stat.value === 'string' ? stat.value : undefined)}
-        >
-          {stat.value}
-        </span>
+        {stat.tooltip ? (
+          <span className="truncate" title={stat.tooltip}>
+            {stat.value}
+          </span>
+        ) : typeof stat.value === 'string' || typeof stat.value === 'number' ? (
+          <TruncatedText text={String(stat.value)}>{stat.value}</TruncatedText>
+        ) : (
+          <span className="truncate">{stat.value}</span>
+        )}
       </span>
       {stat.subtext && (
-        <span className="mt-0.5 block truncate text-xs text-muted-foreground">{stat.subtext}</span>
+        <TruncatedText text={stat.subtext} className="mt-0.5 text-xs text-muted-foreground" />
       )}
     </>
   );
@@ -150,14 +157,17 @@ export default function DetailHeroBanner({
       {!breadcrumbSlot && breadcrumb && (
         <Link
           href={breadcrumb.href}
-          className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          className="inline-flex max-w-full items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span>{breadcrumb.label}</span>
-          <span className="opacity-40" aria-hidden="true">
+          <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <TruncatedText text={breadcrumb.label} className="max-w-[180px]" />
+          <span className="opacity-40 shrink-0" aria-hidden="true">
             /
           </span>
-          <span className="font-medium text-foreground">{breadcrumb.current}</span>
+          <TruncatedText
+            text={breadcrumb.current}
+            className="max-w-[260px] font-medium text-foreground"
+          />
         </Link>
       )}
 
@@ -181,11 +191,11 @@ export default function DetailHeroBanner({
                   {badges}
                 </div>
               )}
-              <h1 className="mt-0.5 text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+              <h1 className="mt-0.5 break-words text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
                 {title}
               </h1>
               {subtitle && (
-                <div className="mt-1 max-w-3xl text-sm leading-relaxed text-muted-foreground">
+                <div className="mt-1 max-w-3xl break-words text-sm leading-relaxed text-muted-foreground">
                   {subtitle}
                 </div>
               )}

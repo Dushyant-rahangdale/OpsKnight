@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/shadcn/dropdown-menu';
 import { updateIncidentStatus } from '@/app/(app)/incidents/actions';
 import { notify } from '@/lib/toast';
+import TruncatedText from '@/components/patterns/TruncatedText';
 
 // Helper to format relative time
 function formatDistanceToNow(date: Date, timeZone: string): string {
@@ -177,9 +178,13 @@ function IncidentList({ incidents, serviceId, serviceName }: IncidentListProps) 
                     {/* The title link stretches over the whole card; actions sit above it (z-10). */}
                     <Link
                       href={`/incidents/${incident.id}`}
-                      className="block max-w-full truncate text-sm font-bold leading-snug text-foreground transition-colors after:absolute after:inset-0 after:content-[''] group-hover:text-primary focus-visible:outline-none md:text-base"
+                      className="block min-w-0 max-w-full text-sm font-bold leading-snug text-foreground transition-colors after:absolute after:inset-0 after:content-[''] group-hover:text-primary focus-visible:outline-none md:text-base"
                     >
-                      {incident.title}
+                      <TruncatedText
+                        text={incident.title}
+                        lines={2}
+                        className="relative z-10 text-sm font-bold leading-snug md:text-base"
+                      />
                     </Link>
 
                     <div className="flex shrink-0 flex-wrap items-center gap-1.5">
@@ -225,13 +230,13 @@ function IncidentList({ incidents, serviceId, serviceName }: IncidentListProps) 
                         size="xs"
                         aria-hidden
                       />
-                      <span className="max-w-[100px] truncate">{incident.assignee.name}</span>
+                      <TruncatedText text={incident.assignee.name} className="max-w-[120px]" />
                     </div>
                   ) : incident.team ? (
                     <div className="flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2 py-0.5 text-xs font-medium text-foreground">
                       <UsersIcon className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
                       <span className="sr-only">Team </span>
-                      <span className="max-w-[100px] truncate">{incident.team.name}</span>
+                      <TruncatedText text={incident.team.name} className="max-w-[120px]" />
                     </div>
                   ) : (
                     <span className="px-1 text-xs text-muted-foreground">Unassigned</span>

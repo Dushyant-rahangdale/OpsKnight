@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { cn } from '@/lib/utils';
+import TruncatedText from '@/components/patterns/TruncatedText';
 
 export type AuditActionBadgeProps = {
   action: string;
@@ -55,35 +56,53 @@ export function getActionCategory(action: string): ActionCategory {
   return 'neutral';
 }
 
+function getCategoryTextClass(category: ActionCategory): string {
+  switch (category) {
+    case 'success':
+      return 'text-emerald-700 dark:text-emerald-200/95';
+    case 'info':
+      return 'text-blue-700 dark:text-blue-200/95';
+    case 'warning':
+      return 'text-amber-700 dark:text-amber-200/95';
+    case 'danger':
+      return 'text-rose-700 dark:text-rose-200/95';
+    case 'neutral':
+    default:
+      return 'text-foreground';
+  }
+}
+
 function getCategoryStyle(category: ActionCategory): string {
   switch (category) {
     case 'success':
-      return 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/30';
+      return 'bg-emerald-50 border-emerald-200/80 dark:bg-emerald-500/10 dark:border-emerald-500/22';
     case 'info':
-      return 'bg-blue-50 text-blue-700 border-blue-200/80 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-500/30';
+      return 'bg-blue-50 border-blue-200/80 dark:bg-blue-500/10 dark:border-blue-500/22';
     case 'warning':
-      return 'bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30';
+      return 'bg-amber-50 border-amber-200/80 dark:bg-amber-500/10 dark:border-amber-500/22';
     case 'danger':
-      return 'bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-500/10 dark:text-rose-300 dark:border-rose-500/30';
+      return 'bg-rose-50 border-rose-200/80 dark:bg-rose-500/10 dark:border-rose-500/22';
     case 'neutral':
     default:
-      return 'bg-ink-100 text-ink-700 border-ink-200/80';
+      return 'bg-muted border-border';
   }
 }
 
 function AuditActionBadge({ action, className }: AuditActionBadgeProps) {
   const category = getActionCategory(action);
   const styleClass = getCategoryStyle(category);
+  const textClass = getCategoryTextClass(category);
 
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-xs font-semibold tracking-tight',
+        'inline-flex max-w-full items-center overflow-hidden rounded-md border px-2 py-0.5 font-mono text-xs font-semibold tracking-tight',
         styleClass,
+        textClass,
         className
       )}
     >
-      {action}
+      <TruncatedText text={action} className={textClass} />
     </span>
   );
 }

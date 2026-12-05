@@ -27,7 +27,13 @@ import { actorHasCapability } from '@/lib/authorization-policy';
 export default async function PostmortemsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; search?: string; serviceId?: string; page?: string }>;
+  searchParams: Promise<{
+    status?: string;
+    visibility?: string;
+    search?: string;
+    serviceId?: string;
+    page?: string;
+  }>;
 }) {
   await requirePageAccess('/postmortems');
   const session = await getServerSession(await getAuthOptions());
@@ -41,6 +47,7 @@ export default async function PostmortemsPage({
     'PUBLISHED',
     'ARCHIVED',
   ] as const);
+  const requestedVisibility = parseEnumValue(params.visibility, ['PUBLIC', 'PRIVATE'] as const);
   const search = params.search;
   const serviceId = params.serviceId;
   const page = parsePageParam(params.page);
@@ -54,7 +61,7 @@ export default async function PostmortemsPage({
   const status = canViewDrafts || requestedStatus === 'PUBLISHED' ? requestedStatus : undefined;
 
   const [{ postmortems, pagination }, services] = await Promise.all([
-    getAllPostmortems({ status, search, serviceId, page }),
+    getAllPostmortems({ status, visibility: requestedVisibility, search, serviceId, page }),
     prisma.service.findMany({
       where: serviceReadWhere(actor),
       select: { id: true, name: true },
@@ -73,17 +80,20 @@ export default async function PostmortemsPage({
       })
     : 0;
 
-  // Fetch counts for metrics
+  // Fetch counts for metrics and quick-filter chips
   const postmortemAccess = postmortemReadWhere(actor);
-  const [totalCount, publishedCount, draftCount, archivedCount] = await Promise.all([
-    prisma.postmortem.count({ where: postmortemAccess }),
-    prisma.postmortem.count({ where: { AND: [postmortemAccess, { status: 'PUBLISHED' }] } }),
-    prisma.postmortem.count({ where: { AND: [postmortemAccess, { status: 'DRAFT' }] } }),
-    prisma.postmortem.count({ where: { AND: [postmortemAccess, { status: 'ARCHIVED' }] } }),
-  ]);
+  const [totalCount, publishedCount, draftCount, archivedCount, publicCount, privateCount] =
+    await Promise.all([
+      prisma.postmortem.count({ where: postmortemAccess }),
+      prisma.postmortem.count({ where: { AND: [postmortemAccess, { status: 'PUBLISHED' }] } }),
+      prisma.postmortem.count({ where: { AND: [postmortemAccess, { status: 'DRAFT' }] } }),
+      prisma.postmortem.count({ where: { AND: [postmortemAccess, { status: 'ARCHIVED' }] } }),
+      prisma.postmortem.count({ where: { AND: [postmortemAccess, { isPublic: true }] } }),
+      prisma.postmortem.count({ where: { AND: [postmortemAccess, { isPublic: false }] } }),
+    ]);
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
+    <div className="w-full space-y-5">
       {/* Centralized Hero Header */}
       <DetailHeroBanner
         tag="Incident Learning"
@@ -104,7 +114,7 @@ export default async function PostmortemsPage({
           canCreate && incidentsWithoutPostmortem > 0 ? (
             <Button
               asChild
-              className="gap-2 shadow-xs font-semibold bg-white text-zinc-950 hover:bg-zinc-100"
+              className="gap-2 shadow-2xs font-semibold bg-zinc-100 text-zinc-950 hover:bg-white dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-100"
             >
               <Link href="/postmortems/create">
                 <Plus className="h-4 w-4" />
@@ -163,10 +173,19 @@ export default async function PostmortemsPage({
         {/* Unified Search & Filters Toolbar */}
         <PostmortemsFilters
           currentStatus={status}
+          currentVisibility={requestedVisibility}
           canViewDrafts={canViewDrafts}
           currentSearch={search}
           currentServiceId={serviceId}
           services={services}
+          counts={{
+            all: totalCount,
+            published: publishedCount,
+            drafts: draftCount,
+            archived: archivedCount,
+            public: publicCount,
+            private: privateCount,
+          }}
           postmortemsData={postmortems}
         />
 

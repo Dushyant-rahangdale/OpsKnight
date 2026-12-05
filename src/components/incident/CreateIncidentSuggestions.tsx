@@ -11,7 +11,7 @@ import { formatRelativeShort } from '@/lib/mobile-time';
 const DEBOUNCE_MS = 500;
 const MIN_TITLE_CHARS = 8;
 const URGENCY_LABEL: Record<string, string> = { HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low' };
-const CHIP_CLASS = 'min-h-11 rounded-xl px-3 text-xs';
+const CHIP_CLASS = 'min-h-11 sm:min-h-8 rounded-md px-3 text-xs';
 
 type Urgency = 'HIGH' | 'MEDIUM' | 'LOW';
 

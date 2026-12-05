@@ -233,7 +233,6 @@ export default async function BusinessServicesPage({
         eyebrow="Service Catalog"
         title="Business services"
         icon={Boxes}
-        breadcrumbs={[{ label: 'Services', href: '/services' }, { label: 'Business services' }]}
         description="What customers rely on, like Checkout or Payments, and how it is doing right now."
         stats={stats}
         secondaryActions={
@@ -276,7 +275,11 @@ export default async function BusinessServicesPage({
         }
         primaryAction={
           canManage ? (
-            <Button asChild size="sm" className="gap-1.5">
+            <Button
+              asChild
+              size="sm"
+              className="gap-1.5 bg-zinc-100 font-semibold text-zinc-950 shadow-2xs hover:bg-white dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-100"
+            >
               <Link href="/services/business/new">
                 <Plus className="h-4 w-4" aria-hidden />
                 New business service

@@ -44,6 +44,7 @@ type Props = {
   action: (prevState: FormState, formData: FormData) => Promise<FormState>;
   className?: string;
   disabled?: boolean;
+  onCancel?: () => void;
 };
 
 // Role descriptions for better UX
@@ -55,31 +56,34 @@ const ROLE_DESCRIPTIONS = {
   STAKEHOLDER: 'Status dashboard and business services only; never paged',
 };
 
-function SubmitButton({ disabled }: { disabled?: boolean }) {
+function SubmitButton({ disabled, fullWidth }: { disabled?: boolean; fullWidth?: boolean }) {
   const { pending } = useFormStatus();
   return (
     <Button
       type="submit"
-      className="w-full max-w-full min-w-0 h-9 sm:h-10 font-semibold text-xs sm:text-sm transition-all duration-200 mt-2 gap-2 cursor-pointer"
+      size="sm"
+      className={cn('h-9 px-4 text-xs font-semibold cursor-pointer gap-1.5', fullWidth && 'w-full')}
       disabled={pending || disabled}
       variant={disabled ? 'secondary' : 'default'}
     >
       {pending ? (
         <>
-          <Loader2 className="h-4 w-4 animate-spin" />
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
           <span>Sending Invite...</span>
         </>
       ) : (
-        <>
-          <Mail className="h-4 w-4" />
-          <span>Send Invite</span>
-        </>
+        <span>Send Invite</span>
       )}
     </Button>
   );
 }
 
-export default function UserCreateForm({ action, className = '', disabled = false }: Props) {
+export default function UserCreateForm({
+  action,
+  className = '',
+  disabled = false,
+  onCancel,
+}: Props) {
   const [state, formAction] = useActionState(action, {
     error: null,
     success: false,
@@ -145,298 +149,295 @@ export default function UserCreateForm({ action, className = '', disabled = fals
     return (
       <div
         className={cn(
-          'relative w-full max-w-full min-w-0 space-y-4 animate-in fade-in zoom-in-98 duration-200',
+          'flex min-h-0 flex-1 flex-col justify-between overflow-y-auto px-5 py-5 sm:px-6',
           className
         )}
       >
-        {state.ssoOnly && (
-          <div role="status" className="rounded-xl border p-4 space-y-2">
-            <h3 className="font-semibold">SSO invitation ready</h3>
-            <p>
-              {targetEmail} must use the configured SSO connection within seven days. The first
-              verified sign-in links this existing account. No password setup token was created.
-            </p>
-            <Link className="underline" href={state.inviteUrl || '/login'}>
-              Workspace sign-in
-            </Link>
-            <p className="text-sm text-muted-foreground">
-              {state.emailSent
-                ? 'Invitation email delivered.'
-                : state.emailQueued
-                  ? 'Invitation email queued for delivery. You can also share the sign-in URL.'
-                  : state.providerConfigured
-                    ? 'Email delivery could not be queued. Share the sign-in URL manually.'
-                    : 'No email provider is configured. Share the sign-in URL manually.'}{' '}
-              A provider change or expired approval requires a renewed invitation.
-            </p>
-          </div>
-        )}
-        {/* CASE 1: Email Provider Configured & Email Sent */}
-        {isAutoEmailSent && (
-          <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 dark:bg-emerald-950/20 p-4 sm:p-5 space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/30">
-                <CheckCircle2 className="h-5 w-5" />
+        <div className="relative w-full max-w-full min-w-0 space-y-4 animate-in fade-in duration-150">
+          {state.ssoOnly && (
+            <div role="status" className="rounded-xl border p-4 space-y-2">
+              <h3 className="font-semibold">SSO invitation ready</h3>
+              <p>
+                {targetEmail} must use the configured SSO connection within seven days. The first
+                verified sign-in links this existing account. No password setup token was created.
+              </p>
+              <Link className="underline" href={state.inviteUrl || '/login'}>
+                Workspace sign-in
+              </Link>
+              <p className="text-sm text-muted-foreground">
+                {state.emailSent
+                  ? 'Invitation email delivered.'
+                  : state.emailQueued
+                    ? 'Invitation email queued for delivery. You can also share the sign-in URL.'
+                    : state.providerConfigured
+                      ? 'Email delivery could not be queued. Share the sign-in URL manually.'
+                      : 'No email provider is configured. Share the sign-in URL manually.'}{' '}
+                A provider change or expired approval requires a renewed invitation.
+              </p>
+            </div>
+          )}
+          {/* CASE 1: Email Provider Configured & Email Sent */}
+          {isAutoEmailSent && (
+            <div className="rounded-lg border border-border bg-muted/25 p-4 sm:p-5 space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-status-ok-border/30 bg-status-ok-soft text-status-ok-deep dark:border-status-ok/35 dark:bg-status-ok/15 dark:text-emerald-300">
+                  <CheckCircle2 className="h-4 w-4" />
+                </div>
+                <div className="space-y-1 min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-sm font-semibold text-foreground">Invitation Dispatched</h3>
+                    {state.providerName && (
+                      <Badge variant="success" size="xs">
+                        via {state.providerName}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    An automated onboarding email has been sent to{' '}
+                    <span className="font-semibold text-foreground">{targetEmail}</span>.
+                  </p>
+                </div>
               </div>
-              <div className="space-y-1 min-w-0 flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-sm font-bold text-foreground">Invitation Dispatched</h3>
-                  {state.providerName && (
-                    <Badge
-                      variant="outline"
-                      className="text-[10px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
-                    >
-                      via {state.providerName}
-                    </Badge>
+
+              <div className="flex items-start gap-2.5 p-3 rounded-md bg-card border border-border text-xs text-muted-foreground leading-relaxed">
+                <Mail className="h-4 w-4 shrink-0 text-status-ok-deep dark:text-emerald-300 mt-0.5" />
+                <span>
+                  Ask the user to check their inbox or spam folder. The password setup link is valid
+                  for 7 days.
+                </span>
+              </div>
+
+              {/* Collapsible Backup Link */}
+              {state.inviteUrl && (
+                <div className="space-y-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowBackupLink(prev => !prev)}
+                    className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer select-none"
+                  >
+                    <ChevronDown
+                      className={cn(
+                        'h-3.5 w-3.5 transition-transform duration-200',
+                        showBackupLink && 'rotate-180'
+                      )}
+                    />
+                    <span>
+                      {showBackupLink
+                        ? 'Hide direct setup link'
+                        : "Didn't receive the email? Copy backup link"}
+                    </span>
+                  </button>
+
+                  {showBackupLink && (
+                    <div className="p-3 rounded-md bg-card border border-border space-y-2">
+                      <p className="text-xs text-muted-foreground">
+                        Share this private setup link directly if their corporate email firewall
+                        delays incoming mail:
+                      </p>
+                      <div className="flex items-center gap-2 bg-muted/40 p-1.5 rounded-md border border-border">
+                        <code
+                          className="text-xs flex-1 min-w-0 truncate font-mono px-2 py-1 text-foreground/90 select-all"
+                          title={state.inviteUrl}
+                        >
+                          {state.inviteUrl}
+                        </code>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={copyToClipboard}
+                          className={cn(
+                            'h-7 px-2.5 shrink-0 text-xs font-medium gap-1.5 transition-colors cursor-pointer',
+                            isCopied && 'text-emerald-600 bg-emerald-500/15 border-emerald-500/30'
+                          )}
+                        >
+                          {isCopied ? (
+                            <>
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" />
+                              <span>Copy Link</span>
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    </div>
                   )}
                 </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  An automated onboarding email has been sent to{' '}
-                  <span className="font-semibold text-foreground">{targetEmail}</span>.
-                </p>
-              </div>
+              )}
             </div>
+          )}
 
-            <div className="flex items-start gap-2.5 p-3 rounded-xl bg-background/80 border border-border/70 text-xs text-muted-foreground leading-relaxed">
-              <Mail className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" />
-              <span>
-                Ask the user to check their inbox or spam folder. The password setup link is valid
-                for 7 days.
-              </span>
-            </div>
-
-            {/* Collapsible Backup Link */}
-            {state.inviteUrl && (
-              <div className="space-y-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setShowBackupLink(prev => !prev)}
-                  className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer select-none"
-                >
-                  <ChevronDown
-                    className={cn(
-                      'h-3.5 w-3.5 transition-transform duration-200',
-                      showBackupLink && 'rotate-180'
-                    )}
-                  />
-                  <span>
-                    {showBackupLink
-                      ? 'Hide direct setup link'
-                      : "Didn't receive the email? Copy backup link"}
-                  </span>
-                </button>
-
-                {showBackupLink && (
-                  <div className="p-3 rounded-xl bg-background border border-border/80 space-y-2 animate-in fade-in slide-in-from-top-1">
-                    <p className="text-[11px] text-muted-foreground">
-                      Share this private setup link directly if their corporate email firewall
-                      delays incoming mail:
-                    </p>
-                    <div className="flex items-center gap-2 bg-muted/40 p-1.5 rounded-lg border border-border/60">
-                      <code
-                        className="text-xs flex-1 min-w-0 truncate font-mono px-2 py-1 text-foreground/90 select-all"
-                        title={state.inviteUrl}
-                      >
-                        {state.inviteUrl}
-                      </code>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        onClick={copyToClipboard}
-                        className={cn(
-                          'h-7 px-2.5 shrink-0 text-xs font-medium gap-1.5 transition-all shadow-2xs cursor-pointer',
-                          isCopied && 'text-emerald-600 bg-emerald-500/15 border-emerald-500/30'
-                        )}
-                      >
-                        {isCopied ? (
-                          <>
-                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                            <span>Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5" />
-                            <span>Copy Link</span>
-                          </>
-                        )}
-                      </Button>
-                    </div>
+          {/* CASE 2: No Email Provider Configured (Manual Sharing Mode) */}
+          {isManualOnly && (
+            <div className="rounded-lg border border-border bg-muted/25 p-4 sm:p-5 space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-status-info-border/25 bg-status-info-soft text-status-info-deep dark:border-status-info/35 dark:bg-status-info/15 dark:text-blue-300">
+                  <LinkIcon className="h-4 w-4" />
+                </div>
+                <div className="space-y-1 min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-sm font-semibold text-foreground">User Invited</h3>
+                    <Badge variant="info" size="xs">
+                      Manual Delivery Required
+                    </Badge>
                   </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* CASE 2: No Email Provider Configured (Manual Sharing Mode) */}
-        {isManualOnly && (
-          <div className="rounded-2xl border border-blue-500/25 bg-blue-500/5 dark:bg-blue-950/20 p-4 sm:p-5 space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 ring-1 ring-inset ring-blue-500/30">
-                <LinkIcon className="h-5 w-5" />
-              </div>
-              <div className="space-y-1 min-w-0 flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-sm font-bold text-foreground">User Invited</h3>
-                  <Badge
-                    variant="outline"
-                    className="text-[10px] font-semibold bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30"
-                  >
-                    Manual Delivery Required
-                  </Badge>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    No email service is configured in this workspace. Share the one-time invitation
+                    link directly with{' '}
+                    <span className="font-semibold text-foreground">{targetEmail}</span>:
+                  </p>
                 </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  No email service is configured in this workspace. Share the one-time invitation
-                  link directly with{' '}
-                  <span className="font-semibold text-foreground">{targetEmail}</span>:
-                </p>
+              </div>
+
+              {/* High Visibility Copy Box */}
+              {state.inviteUrl && (
+                <div className="p-3 rounded-md bg-card border border-border space-y-2">
+                  <div className="flex items-center gap-2 bg-muted/40 p-1.5 rounded-md border border-border">
+                    <code
+                      className="text-xs flex-1 min-w-0 truncate font-mono px-2 py-1 text-foreground/90 select-all"
+                      title={state.inviteUrl}
+                    >
+                      {state.inviteUrl}
+                    </code>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={copyToClipboard}
+                      className={cn(
+                        'h-7 px-3 shrink-0 text-xs font-semibold gap-1.5 transition-colors cursor-pointer',
+                        isCopied && 'text-blue-600 bg-blue-500/15 border-blue-500/30'
+                      )}
+                    >
+                      {isCopied ? (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5 text-blue-600" />
+                          <span>Copied!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" />
+                          <span>Copy Link</span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Send this link via Slack, Teams, or direct message. Single-use and expires in 7
+                    days.
+                  </p>
+                </div>
+              )}
+
+              {/* Admin tip */}
+              <div className="flex items-center gap-2 p-2.5 rounded-md bg-card border border-border text-xs text-muted-foreground">
+                <Settings className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <span>
+                  Want automated emails? Configure an email provider in{' '}
+                  <Link
+                    href="/settings/notifications"
+                    className="font-semibold text-foreground hover:text-primary underline underline-offset-2"
+                  >
+                    Settings &gt; Notifications
+                  </Link>
+                  .
+                </span>
               </div>
             </div>
+          )}
 
-            {/* High Visibility Copy Box */}
-            {state.inviteUrl && (
-              <div className="p-3 rounded-xl bg-background border border-border/80 space-y-2 shadow-2xs">
-                <div className="flex items-center gap-2 bg-muted/40 p-1.5 rounded-lg border border-border/60">
-                  <code
-                    className="text-xs flex-1 min-w-0 truncate font-mono px-2 py-1 text-foreground/90 select-all"
-                    title={state.inviteUrl}
-                  >
-                    {state.inviteUrl}
-                  </code>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={copyToClipboard}
-                    className={cn(
-                      'h-7 px-3 shrink-0 text-xs font-semibold gap-1.5 transition-all shadow-2xs cursor-pointer',
-                      isCopied && 'text-blue-600 bg-blue-500/15 border-blue-500/30'
-                    )}
-                  >
-                    {isCopied ? (
-                      <>
-                        <CheckCircle2 className="h-3.5 w-3.5 text-blue-600" />
-                        <span>Copied!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" />
-                        <span>Copy Link</span>
-                      </>
-                    )}
-                  </Button>
+          {/* CASE 3: Provider Configured but Delivery Failed */}
+          {isDeliveryFailed && (
+            <div className="rounded-lg border border-border bg-muted/25 p-4 sm:p-5 space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-status-elevated-border/30 bg-status-elevated-soft text-status-elevated-deep dark:border-status-elevated/35 dark:bg-status-elevated/15 dark:text-amber-300">
+                  <AlertTriangle className="h-4 w-4" />
                 </div>
-                <p className="text-[11px] text-muted-foreground">
-                  Send this link via Slack, Teams, or direct message. Single-use and expires in 7
-                  days.
-                </p>
+                <div className="space-y-1 min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-sm font-semibold text-foreground">User Created</h3>
+                    <Badge variant="warning" size="xs">
+                      Email Delivery Failed
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    The account was registered, but{' '}
+                    <span className="font-semibold text-foreground">
+                      {state.providerName || 'the email provider'}
+                    </span>{' '}
+                    could not deliver to{' '}
+                    <span className="font-semibold text-foreground">{targetEmail}</span>.
+                  </p>
+                </div>
               </div>
-            )}
 
-            {/* Admin tip */}
-            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-background/60 border border-border/60 text-xs text-muted-foreground">
-              <Settings className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <span>
-                Want automated emails? Configure an email provider in{' '}
-                <Link
-                  href="/settings/notifications"
-                  className="font-semibold text-foreground hover:text-primary underline underline-offset-2"
-                >
-                  Settings &gt; Notifications
-                </Link>
-                .
-              </span>
+              {/* Manual Link Box */}
+              {state.inviteUrl && (
+                <div className="p-3 rounded-md bg-card border border-border space-y-2">
+                  <p className="text-xs text-muted-foreground">
+                    Share this setup link manually so the user is not blocked from joining:
+                  </p>
+                  <div className="flex items-center gap-2 bg-muted/40 p-1.5 rounded-md border border-border">
+                    <code
+                      className="text-xs flex-1 min-w-0 truncate font-mono px-2 py-1 text-foreground/90 select-all"
+                      title={state.inviteUrl}
+                    >
+                      {state.inviteUrl}
+                    </code>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={copyToClipboard}
+                      className={cn(
+                        'h-7 px-3 shrink-0 text-xs font-semibold gap-1.5 transition-colors cursor-pointer',
+                        isCopied && 'text-amber-600 bg-amber-500/15 border-amber-500/30'
+                      )}
+                    >
+                      {isCopied ? (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5 text-amber-600" />
+                          <span>Copied!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" />
+                          <span>Copy Link</span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
-        )}
+          )}
 
-        {/* CASE 3: Provider Configured but Delivery Failed */}
-        {isDeliveryFailed && (
-          <div className="rounded-2xl border border-amber-500/25 bg-amber-500/5 dark:bg-amber-950/20 p-4 sm:p-5 space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-1 ring-inset ring-amber-500/30">
-                <AlertTriangle className="h-5 w-5" />
-              </div>
-              <div className="space-y-1 min-w-0 flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-sm font-bold text-foreground">User Created</h3>
-                  <Badge
-                    variant="outline"
-                    className="text-[10px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
-                  >
-                    Email Delivery Failed
-                  </Badge>
-                </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  The account was registered, but{' '}
-                  <span className="font-semibold text-foreground">
-                    {state.providerName || 'the email provider'}
-                  </span>{' '}
-                  could not deliver to{' '}
-                  <span className="font-semibold text-foreground">{targetEmail}</span>.
-                </p>
-              </div>
-            </div>
-
-            {/* Manual Link Box */}
-            {state.inviteUrl && (
-              <div className="p-3 rounded-xl bg-background border border-border/80 space-y-2 shadow-2xs">
-                <p className="text-[11px] text-muted-foreground">
-                  Share this setup link manually so the user is not blocked from joining:
-                </p>
-                <div className="flex items-center gap-2 bg-muted/40 p-1.5 rounded-lg border border-border/60">
-                  <code
-                    className="text-xs flex-1 min-w-0 truncate font-mono px-2 py-1 text-foreground/90 select-all"
-                    title={state.inviteUrl}
-                  >
-                    {state.inviteUrl}
-                  </code>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={copyToClipboard}
-                    className={cn(
-                      'h-7 px-3 shrink-0 text-xs font-semibold gap-1.5 transition-all shadow-2xs cursor-pointer',
-                      isCopied && 'text-amber-600 bg-amber-500/15 border-amber-500/30'
-                    )}
-                  >
-                    {isCopied ? (
-                      <>
-                        <CheckCircle2 className="h-3.5 w-3.5 text-amber-600" />
-                        <span>Copied!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" />
-                        <span>Copy Link</span>
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Action Button: Invite Another Member */}
-        <Button
-          type="button"
-          variant="outline"
-          onClick={handleInviteAnother}
-          className="w-full h-9 font-semibold text-xs gap-2 shadow-2xs cursor-pointer"
-        >
-          <UserPlus className="h-3.5 w-3.5" />
-          <span>Invite Another Member</span>
-        </Button>
+          {/* Action Button: Invite Another Member */}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleInviteAnother}
+            className="w-full h-9 font-semibold text-xs gap-2 cursor-pointer"
+          >
+            <UserPlus className="h-3.5 w-3.5" />
+            <span>Invite Another Member</span>
+          </Button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className={cn('relative w-full max-w-full min-w-0', className)}>
-      <form ref={formRef} action={formAction} className="space-y-4 w-full max-w-full min-w-0">
+    <form
+      ref={formRef}
+      action={formAction}
+      className={cn('flex min-h-0 flex-1 flex-col', className)}
+    >
+      <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
         <fieldset
           disabled={disabled}
           className="space-y-4 border-none p-0 m-0 w-full max-w-full min-w-0 disabled:opacity-60"
@@ -444,18 +445,15 @@ export default function UserCreateForm({ action, className = '', disabled = fals
         >
           {/* Name Field */}
           <div className="space-y-1.5 w-full max-w-full min-w-0">
-            <Label
-              htmlFor="name"
-              className="text-xs font-semibold text-muted-foreground uppercase tracking-wider"
-            >
-              Full Name
+            <Label htmlFor="name" className="text-xs font-medium text-foreground">
+              Full Name <span className="text-destructive">*</span>
             </Label>
             <Input
               id="name"
               name="name"
               required
               placeholder="e.g. Sarah Connor"
-              className="h-9 sm:h-10 text-sm bg-background border-input transition-colors focus-visible:ring-1 focus-visible:ring-primary w-full min-w-0"
+              className="h-10 sm:h-9 text-sm bg-background border-input w-full min-w-0"
               maxLength={200}
             />
           </div>
@@ -463,14 +461,11 @@ export default function UserCreateForm({ action, className = '', disabled = fals
           {/* Email Field */}
           <div className="space-y-1.5 w-full max-w-full min-w-0">
             <div className="flex justify-between items-center">
-              <Label
-                htmlFor="email"
-                className="text-xs font-semibold text-muted-foreground uppercase tracking-wider"
-              >
-                Email Address
+              <Label htmlFor="email" className="text-xs font-medium text-foreground">
+                Email Address <span className="text-destructive">*</span>
               </Label>
               {email && !emailError && (
-                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium animate-in fade-in slide-in-from-left-2">
+                <span className="text-2xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
                   <CheckCircle2 className="h-3 w-3" /> Valid
                 </span>
               )}
@@ -482,7 +477,7 @@ export default function UserCreateForm({ action, className = '', disabled = fals
               type="email"
               placeholder="sarah@company.com"
               className={cn(
-                'h-9 sm:h-10 text-sm bg-background border-input transition-colors focus-visible:ring-1 focus-visible:ring-primary w-full min-w-0',
+                'h-10 sm:h-9 text-sm bg-background border-input w-full min-w-0',
                 emailError && 'border-destructive focus-visible:ring-destructive text-destructive'
               )}
               maxLength={320}
@@ -490,7 +485,7 @@ export default function UserCreateForm({ action, className = '', disabled = fals
               onChange={handleEmailChange}
             />
             {emailError && (
-              <p className="text-xs text-destructive font-medium flex items-center gap-1 mt-1 animate-in fade-in slide-in-from-top-1">
+              <p className="text-xs text-destructive font-medium flex items-center gap-1 mt-1">
                 <AlertCircle className="h-3 w-3 shrink-0" /> {emailError}
               </p>
             )}
@@ -498,74 +493,63 @@ export default function UserCreateForm({ action, className = '', disabled = fals
 
           {/* Role Field */}
           <div className="space-y-1.5 w-full max-w-full min-w-0">
-            <Label
-              htmlFor="role"
-              className="text-xs font-semibold text-muted-foreground uppercase tracking-wider"
-            >
+            <Label htmlFor="role" className="text-xs font-medium text-foreground">
               Role Permission
             </Label>
             <input type="hidden" name="role" value={selectedRole} />
             <Select value={selectedRole} onValueChange={setSelectedRole} disabled={disabled}>
-              <SelectTrigger className="h-auto py-2 px-3 w-full bg-background border-input items-center min-w-0">
+              <SelectTrigger className="min-h-11 sm:min-h-10 h-auto py-2 px-3 w-full bg-background border-input items-center min-w-0">
                 <div className="flex items-center gap-2.5 text-left min-w-0 flex-1">
-                  {selectedRole === 'ADMIN' ? (
-                    <div className="p-1.5 bg-purple-500/10 text-purple-600 dark:text-purple-400 rounded-md shrink-0">
-                      <ShieldAlert className="h-4 w-4" />
-                    </div>
-                  ) : selectedRole === 'RESPONDER' ? (
-                    <div className="p-1.5 bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded-md shrink-0">
-                      <Shield className="h-4 w-4" />
-                    </div>
-                  ) : selectedRole === 'AUDITOR' ? (
-                    <div className="p-1.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-md shrink-0">
-                      <Shield className="h-4 w-4" />
-                    </div>
-                  ) : (
-                    <div className="p-1.5 bg-muted text-muted-foreground rounded-md shrink-0">
-                      <Users className="h-4 w-4" />
-                    </div>
-                  )}
+                  <div className="flex h-6 w-6 items-center justify-center rounded-md border border-border bg-muted/60 text-foreground shrink-0">
+                    {selectedRole === 'ADMIN' ? (
+                      <ShieldAlert className="h-3.5 w-3.5 text-muted-foreground" />
+                    ) : selectedRole === 'RESPONDER' || selectedRole === 'AUDITOR' ? (
+                      <Shield className="h-3.5 w-3.5 text-muted-foreground" />
+                    ) : (
+                      <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                    )}
+                  </div>
                   <div className="flex flex-col min-w-0 flex-1">
-                    <span className="font-semibold text-xs text-foreground">
+                    <span className="font-medium text-xs text-foreground">
                       {selectedRole.charAt(0) + selectedRole.slice(1).toLowerCase()}
                     </span>
-                    <span className="text-[10px] text-muted-foreground truncate">
+                    <span className="text-2xs text-muted-foreground truncate">
                       {ROLE_DESCRIPTIONS[selectedRole as keyof typeof ROLE_DESCRIPTIONS]}
                     </span>
                   </div>
                 </div>
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="pointer-events-auto">
                 <SelectItem value="ADMIN">
                   <div className="flex items-center gap-2.5">
-                    <div className="p-1 bg-purple-500/10 text-purple-600 dark:text-purple-400 rounded-md shrink-0">
+                    <div className="flex h-6 w-6 items-center justify-center rounded-md border border-border bg-muted/60 text-muted-foreground shrink-0">
                       <ShieldAlert className="h-3.5 w-3.5" />
                     </div>
                     <div className="flex flex-col">
                       <span className="font-medium text-xs">Admin</span>
-                      <span className="text-[10px] text-muted-foreground">Full system control</span>
+                      <span className="text-2xs text-muted-foreground">Full system control</span>
                     </div>
                   </div>
                 </SelectItem>
                 <SelectItem value="RESPONDER">
                   <div className="flex items-center gap-2.5">
-                    <div className="p-1 bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded-md shrink-0">
+                    <div className="flex h-6 w-6 items-center justify-center rounded-md border border-border bg-muted/60 text-muted-foreground shrink-0">
                       <Shield className="h-3.5 w-3.5" />
                     </div>
                     <div className="flex flex-col">
                       <span className="font-medium text-xs">Responder</span>
-                      <span className="text-[10px] text-muted-foreground">Manage incidents</span>
+                      <span className="text-2xs text-muted-foreground">Manage incidents</span>
                     </div>
                   </div>
                 </SelectItem>
                 <SelectItem value="AUDITOR">
                   <div className="flex items-center gap-2.5">
-                    <div className="p-1 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-md shrink-0">
+                    <div className="flex h-6 w-6 items-center justify-center rounded-md border border-border bg-muted/60 text-muted-foreground shrink-0">
                       <Shield className="h-3.5 w-3.5" />
                     </div>
                     <div className="flex flex-col">
                       <span className="font-medium text-xs">Auditor</span>
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="text-2xs text-muted-foreground">
                         Organization-wide read access
                       </span>
                     </div>
@@ -573,23 +557,23 @@ export default function UserCreateForm({ action, className = '', disabled = fals
                 </SelectItem>
                 <SelectItem value="USER">
                   <div className="flex items-center gap-2.5">
-                    <div className="p-1 bg-muted text-muted-foreground rounded-md shrink-0">
+                    <div className="flex h-6 w-6 items-center justify-center rounded-md border border-border bg-muted/60 text-muted-foreground shrink-0">
                       <Users className="h-3.5 w-3.5" />
                     </div>
                     <div className="flex flex-col">
                       <span className="font-medium text-xs">User</span>
-                      <span className="text-[10px] text-muted-foreground">View only access</span>
+                      <span className="text-2xs text-muted-foreground">View only access</span>
                     </div>
                   </div>
                 </SelectItem>
                 <SelectItem value="STAKEHOLDER">
                   <div className="flex items-center gap-2.5">
-                    <div className="p-1 bg-muted text-muted-foreground rounded-md shrink-0">
+                    <div className="flex h-6 w-6 items-center justify-center rounded-md border border-border bg-muted/60 text-muted-foreground shrink-0">
                       <Users className="h-3.5 w-3.5" />
                     </div>
                     <div className="flex flex-col">
                       <span className="font-medium text-xs">Stakeholder</span>
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="text-2xs text-muted-foreground">
                         Business impact only, never paged
                       </span>
                     </div>
@@ -599,31 +583,46 @@ export default function UserCreateForm({ action, className = '', disabled = fals
             </Select>
           </div>
 
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" name="ssoOnly" className="mt-1" />
-            <span>
-              Invite with SSO only. No password setup token. Required SSO always uses this
+          <label className="flex items-start gap-2.5 rounded-md border border-border/80 bg-muted/25 px-3 py-2.5 text-xs text-muted-foreground cursor-pointer">
+            <input type="checkbox" name="ssoOnly" className="mt-0.5 accent-primary" />
+            <span className="leading-relaxed">
+              Invite with SSO only. No password setup token is issued; required SSO always uses this
               invitation type.
             </span>
           </label>
-          <SubmitButton disabled={disabled} />
+          {!onCancel && <SubmitButton disabled={disabled} fullWidth />}
         </fieldset>
 
         {disabled && (
-          <div className="bg-muted/50 rounded-lg p-3 text-center border border-dashed">
+          <div className="bg-muted/40 rounded-md p-3 text-center border border-dashed border-border">
             <p className="text-xs text-muted-foreground flex items-center justify-center gap-2">
-              <ShieldAlert className="h-3 w-3" /> Only admins can invite new users
+              <ShieldAlert className="h-3.5 w-3.5" /> Only admins can invite new users
             </p>
           </div>
         )}
 
         {state?.error && (
-          <div className="bg-destructive/10 text-destructive p-3 rounded-lg text-xs border border-destructive/20 flex items-start gap-2 animate-in fade-in slide-in-from-top-2 w-full max-w-full min-w-0">
+          <div className="bg-destructive/10 text-destructive p-3 rounded-md text-xs border border-destructive/20 flex items-start gap-2 w-full max-w-full min-w-0">
             <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
             <p className="leading-relaxed">{getUserFacingErrorMessage(state.error)}</p>
           </div>
         )}
-      </form>
-    </div>
+      </div>
+
+      {onCancel && (
+        <div className="sticky bottom-0 z-10 flex shrink-0 items-center justify-end gap-2 border-t border-border bg-card px-5 py-3.5 sm:px-6">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onCancel}
+            className="h-9 px-4 text-xs font-medium cursor-pointer"
+          >
+            Cancel
+          </Button>
+          <SubmitButton disabled={disabled} />
+        </div>
+      )}
+    </form>
   );
 }

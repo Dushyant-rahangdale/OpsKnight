@@ -9,10 +9,11 @@ import { postmortemEditWhere } from '@/lib/postmortems/authorization';
 import { dashboardUserReadWhere, incidentReadWhere } from '@/lib/authorization-filters';
 import prisma from '@/lib/prisma';
 import Link from 'next/link';
+import { PageHeader } from '@/components/patterns';
 import { Card, CardContent } from '@/components/ui/shadcn/card';
 import { Button } from '@/components/ui/shadcn/button';
 import { Alert, AlertDescription } from '@/components/ui/shadcn/alert';
-import { AlertTriangle, ArrowLeft } from 'lucide-react';
+import { AlertTriangle, FileWarning } from 'lucide-react';
 import { getJiraCapabilities } from '@/lib/jira-capabilities';
 import { serializeJiraIssueReference } from '@/lib/jira-references';
 import { getAiSettings } from '@/lib/intelligence/ai/settings';
@@ -98,7 +99,7 @@ export default async function PostmortemPage({
     // A draft the person cannot read is still there: offering "Create" would only fail on save.
     if (await prisma.postmortem.count({ where: { incidentId } })) {
       return (
-        <div className="p-6">
+        <div className="w-full py-2">
           <Card className="text-center">
             <CardContent className="py-8">
               <h2 className="text-xl font-semibold mb-2">Postmortem not visible</h2>
@@ -116,7 +117,7 @@ export default async function PostmortemPage({
     }
     if (incidentContext.status !== 'RESOLVED') {
       return (
-        <div className="p-6">
+        <div className="w-full py-2">
           <Card className="text-center">
             <CardContent className="py-8">
               <h2 className="text-xl font-semibold mb-2">Incident Not Resolved</h2>
@@ -133,18 +134,14 @@ export default async function PostmortemPage({
     }
 
     return (
-      <div className="p-6">
-        <div className="mb-6">
-          <Link
-            href="/postmortems"
-            className="text-muted-foreground no-underline text-sm mb-2 inline-flex items-center gap-1 hover:text-foreground transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back to Postmortems
-          </Link>
-          <h1 className="text-2xl font-bold mt-2">Create Postmortem</h1>
-          <p className="text-muted-foreground">For incident: {incidentContext.title}</p>
-        </div>
+      <div className="w-full space-y-6">
+        <PageHeader
+          eyebrow="Learning & Reliability"
+          title="Create Postmortem"
+          description={`Incident: ${incidentContext.title}`}
+          icon={FileWarning}
+          breadcrumbs={[{ label: 'Postmortems', href: '/postmortems' }, { label: 'Create' }]}
+        />
 
         {canEdit ? (
           <PostmortemForm
@@ -167,26 +164,24 @@ export default async function PostmortemPage({
   }
 
   return (
-    <div className="p-6">
-      <div className="mb-6">
-        <Link
-          href="/postmortems"
-          className="text-muted-foreground no-underline text-sm mb-2 inline-flex items-center gap-1 hover:text-foreground transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back to Postmortems
-        </Link>
-        <h1 className="text-2xl font-bold mt-2">{postmortem.title}</h1>
-        <p className="text-muted-foreground">
-          Postmortem for{' '}
-          <Link
-            href={`/incidents/${incidentId}`}
-            className="text-primary no-underline hover:underline"
-          >
-            {postmortem.incident.title}
-          </Link>
-        </p>
-      </div>
+    <div className="w-full space-y-6">
+      <PageHeader
+        eyebrow="Learning & Reliability"
+        title={postmortem.title}
+        description={
+          <>
+            Postmortem for{' '}
+            <Link
+              href={`/incidents/${incidentId}`}
+              className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
+            >
+              {postmortem.incident.title}
+            </Link>
+          </>
+        }
+        icon={FileWarning}
+        breadcrumbs={[{ label: 'Postmortems', href: '/postmortems' }, { label: postmortem.title }]}
+      />
 
       {canView ? (
         editMode && canEdit ? (

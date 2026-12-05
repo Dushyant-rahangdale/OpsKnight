@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { EXECUTION_COLUMNS, EXECUTION_GRID, ExecutionRow } from './ExecutionRow';
 import { ExecutionDetailDrawer, type ExecutionItemData } from './ExecutionDetailDrawer';
 import { ACTIVE_EXECUTION_STATUSES } from '@/lib/runbooks/presentation/contracts';
+import { useListKeyboardNav } from '@/hooks/useListKeyboardNav';
 
 export type ExecutionListProps = {
   executions: ExecutionItemData[];
@@ -32,6 +33,11 @@ export function ExecutionList({
 }: ExecutionListProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selectedExecution = executions.find(item => item.id === selectedId) ?? null;
+  const { focusedIndex } = useListKeyboardNav({
+    items: executions,
+    disabled: Boolean(selectedExecution),
+    onInspect: item => setSelectedId(item.id),
+  });
   const router = useRouter();
 
   const activeCount =
@@ -62,12 +68,12 @@ export function ExecutionList({
       </div>
 
       {executions.length > 0 ? (
-        <div className="overflow-hidden lg:rounded-2xl lg:border lg:border-border/80 dark:lg:border-border/60 lg:bg-card/90 dark:lg:bg-card/50 lg:backdrop-blur-xs lg:shadow-2xs">
+        <div className="overflow-hidden lg:rounded-lg lg:border lg:border-border lg:bg-card lg:shadow-xs">
           <div
             aria-hidden="true"
             className={cn(
               EXECUTION_GRID,
-              'sticky top-0 z-10 hidden gap-x-4 border-b border-border/60 bg-muted/60 px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground backdrop-blur-xs lg:grid'
+              'sticky top-0 z-10 hidden gap-x-4 border-b border-border bg-muted/40 px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-muted-foreground lg:grid'
             )}
           >
             {EXECUTION_COLUMNS.map(column => (
@@ -76,13 +82,14 @@ export function ExecutionList({
             <span className="text-right">Actions</span>
           </div>
           <ul className="space-y-3 lg:space-y-0 lg:divide-y lg:divide-border/60">
-            {executions.map(execution => (
+            {executions.map((execution, index) => (
               <ExecutionRow
                 key={execution.id}
                 execution={execution}
                 userTimeZone={userTimeZone}
                 nowIso={nowIso}
                 canExecute={canExecute}
+                focused={focusedIndex === index}
                 onSelect={item => setSelectedId(item.id)}
               />
             ))}

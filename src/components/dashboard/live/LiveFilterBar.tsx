@@ -2,15 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import {
-  Briefcase,
-  Check,
-  ChevronsUpDown,
-  Search,
-  SlidersHorizontal,
-  Users,
-  X,
-} from 'lucide-react';
+import { Briefcase, Check, ChevronDown, Search, SlidersHorizontal, Users, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toneClasses } from '@/components/patterns/status-tone';
 import { Button } from '@/components/ui/shadcn/button';
@@ -35,7 +27,8 @@ import { useLiveDashboard } from './LiveDashboardProvider';
 export type LiveDirectoryOption = { id: string; name: string };
 
 const SEARCH_DEBOUNCE_MS = 250;
-const controlClass = 'h-8 rounded-md border-border bg-card px-2.5 text-xs hover:bg-muted';
+const controlClass =
+  'h-8 rounded-md border-input bg-background px-2.5 text-xs shadow-2xs transition-colors hover:border-foreground/25 hover:bg-background';
 
 /** Facet options with live counts first, then the rest of the viewer's directory at zero. */
 function mergeOptions(directory: LiveDirectoryOption[], facets: LiveFacetOption[]) {
@@ -91,7 +84,13 @@ function FacetCombobox({
               {selected?.name ?? (compactLabel ? label : `All ${label.toLowerCase()}s`)}
             </span>
           </span>
-          <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-50" aria-hidden />
+          <ChevronDown
+            className={cn(
+              'h-3.5 w-3.5 shrink-0 opacity-50 transition-transform duration-150',
+              open && 'rotate-180'
+            )}
+            aria-hidden
+          />
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-84 overflow-hidden border p-0" align="start">

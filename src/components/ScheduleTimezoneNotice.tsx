@@ -129,44 +129,42 @@ export default function ScheduleTimezoneNotice({
         </div>
 
         {/* Right: Live Clocks & Dismiss */}
-        <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-center">
-          <div className="flex items-center gap-1.5 rounded-lg border bg-background/80 px-2.5 py-1.5 text-xs shadow-2xs backdrop-blur-xs">
-            <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-            <div className="flex items-center gap-1.5 font-medium tabular-nums">
+        <div className="flex w-full sm:w-auto flex-wrap items-center justify-between sm:justify-end gap-2 min-w-0 shrink-0">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs">
+            <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5 font-medium tabular-nums">
               <span className="text-foreground font-semibold">{scheduleTimeStr}</span>
-              <Badge
-                variant="secondary"
-                size="xs"
-                className="px-1.5 py-0 text-[10px] font-semibold"
-              >
+              <Badge variant="secondary" size="xs" className="px-1.5 py-0 text-2xs font-semibold">
                 {scheduleTimeZone}
               </Badge>
-              <ArrowRight className="h-3 w-3 text-muted-foreground/60" />
+              <ArrowRight className="h-3 w-3 shrink-0 text-muted-foreground/60" />
               <span className="text-muted-foreground">{localTimeStr}</span>
-              <Badge variant="outline" size="xs" className="px-1.5 py-0 text-[10px]">
+              <Badge variant="outline" size="xs" className="px-1.5 py-0 text-2xs">
                 {localTz.split('/').pop()?.replace('_', ' ') || localTz}
               </Badge>
             </div>
           </div>
 
-          {hasProfileMismatch && (
-            <Link
-              href="/settings/profile"
-              className="text-xs font-medium text-primary underline underline-offset-2 hover:opacity-80 px-1"
-            >
-              Sync Profile
-            </Link>
-          )}
+          <div className="flex items-center gap-2 shrink-0">
+            {hasProfileMismatch && (
+              <Link
+                href="/settings/profile"
+                className="text-xs font-medium text-primary underline underline-offset-2 hover:opacity-80 px-1"
+              >
+                Sync Profile
+              </Link>
+            )}
 
-          <button
-            type="button"
-            onClick={handleDismiss}
-            aria-label="Dismiss timezone notice"
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-900 border border-slate-200/80 transition-all duration-150 active:scale-95 cursor-pointer dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-100 dark:border-zinc-700 shrink-0"
-            title="Dismiss notice"
-          >
-            <X className="h-3.5 w-3.5 stroke-[2.25]" />
-          </button>
+            <button
+              type="button"
+              onClick={handleDismiss}
+              aria-label="Dismiss timezone notice"
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer shrink-0"
+              title="Dismiss notice"
+            >
+              <X className="h-3.5 w-3.5 stroke-[2.25]" />
+            </button>
+          </div>
         </div>
       </div>
     </div>

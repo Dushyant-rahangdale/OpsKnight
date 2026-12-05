@@ -1,5 +1,9 @@
 import 'dotenv/config';
-import { IncidentUrgency as PrismaIncidentUrgency, IncidentEventType, type Prisma } from '@prisma/client';
+import {
+  IncidentUrgency as PrismaIncidentUrgency,
+  IncidentEventType,
+  type Prisma,
+} from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { createPrismaClient } from '../src/lib/db/create-client';
@@ -874,6 +878,1814 @@ async function seedDegradedStatusPage(input: {
   await publishSeededStatusPage(statusPage.id, 'degraded');
 }
 
+type SeedUserRef = { id: string; name: string; email: string; status: string };
+type SeedTeamRef = { id: string; name: string; leadId: string };
+type SeedScheduleRef = { id: string; teamId: string; layerUserIds: string[] };
+type SeedPolicyRef = { id: string; teamId: string };
+type SeedServiceRef = { id: string; name: string; teamId: string; status: ServiceStatus };
+type SeedIncidentRef = {
+  id: string;
+  title: string;
+  urgency: IncidentUrgency;
+  status: IncidentStatus;
+  serviceId: string;
+  serviceName: string;
+  createdAt: Date;
+  resolvedAt: Date | null;
+  priority: string;
+};
+
+const SEED_POSTMORTEM_VARIANTS = [
+  {
+    status: 'PUBLISHED',
+    isPublic: true,
+    titlePrefix: 'Postmortem',
+    summary:
+      'Traffic surge exhausted primary connection pools; mitigation held after scaling read replicas.',
+    rootCause: 'Connection pool limit did not scale proportionally during regional failover.',
+    resolution: 'Raised pool ceiling, added circuit breaking, and rebalanced read traffic.',
+  },
+  {
+    status: 'PUBLISHED',
+    isPublic: false,
+    titlePrefix: 'Internal Review',
+    summary: 'Internal token-signing key rotation missed one edge cluster node during rollout.',
+    rootCause: 'Key propagation cron exited quietly when Vault lease renewal hit rate limits.',
+    resolution:
+      'Added jittered backoff and pre-flight key parity checks before activating new keys.',
+  },
+  {
+    status: 'DRAFT',
+    isPublic: true,
+    titlePrefix: 'Draft Postmortem',
+    summary: 'Initial draft covering regional cache cold-start latency spike after config reload.',
+    rootCause:
+      'Eviction batch cleared hot shard keys simultaneously across two availability zones.',
+    resolution: 'Rolled back cache TTL adjustment and enabled staggered warmup jobs.',
+  },
+  {
+    status: 'DRAFT',
+    isPublic: false,
+    titlePrefix: 'Private Draft',
+    summary: 'Confidential security & rate-limiter tuning follow-up from webhook replay storm.',
+    rootCause: 'Retry amplification in third-party webhook worker saturated ingress workers.',
+    resolution: 'Enforced per-tenant token bucket limits and dead-letter queue isolation.',
+  },
+  {
+    status: 'ARCHIVED',
+    isPublic: false,
+    titlePrefix: 'Archived Postmortem',
+    summary:
+      'Historical investigation preserved after deprecating legacy synchronous batch exporter.',
+    rootCause: 'Single-threaded CSV serializer blocked worker event loop on large exports.',
+    resolution: 'Replaced with streaming export pipeline and archived legacy worker.',
+  },
+  {
+    status: 'PUBLISHED',
+    isPublic: true,
+    titlePrefix:
+      'Comprehensive Multi-Region EdgeFailover & Control Plane Recovery Postmortem — Customer SLA, Failback Verification, and Backlog Remediation',
+    summary:
+      'End-to-end review of control-plane failover latency and automated health probe tuning.',
+    rootCause:
+      'DNS health probe threshold triggered asymmetric draining under transient packet loss.',
+    resolution: 'Calibrated quorum probe requirements and verified automated failback in staging.',
+  },
+] as const;
+
+async function seedPostmortemEcosystem(input: {
+  adminId: string;
+  activeUsers: SeedUserRef[];
+  incidents: SeedIncidentRef[];
+}) {
+  const resolvedIncidents = input.incidents.filter(item => item.resolvedAt !== null);
+  const createdPostmortems: Array<{
+    id: string;
+    incidentId: string;
+    title: string;
+    status: string;
+  }> = [];
+
+  for (const [idx, incident] of resolvedIncidents.entries()) {
+    const variant =
+      SEED_POSTMORTEM_VARIANTS.at(idx % SEED_POSTMORTEM_VARIANTS.length) ??
+      SEED_POSTMORTEM_VARIANTS[0];
+    const resolvedAt = incident.resolvedAt ?? incident.createdAt;
+    const isPublished = variant.status === 'PUBLISHED';
+    const isArchived = variant.status === 'ARCHIVED';
+    const title = `${variant.titlePrefix}: ${incident.title}`;
+
+    const postmortem = await prisma.postmortem.create({
+      data: {
+        incidentId: incident.id,
+        title,
+        summary: variant.summary,
+        rootCause: variant.rootCause,
+        resolution: variant.resolution,
+        lessons:
+          'Add synthetic failover checks and rehearse runbook approvals before peak release windows.',
+        timeline: [
+          { time: '00:00', event: `Alert triggered on ${incident.serviceName}` },
+          { time: '00:06', event: 'On-call responder acknowledged and opened war room' },
+          { time: '00:24', event: variant.resolution },
+        ],
+        impact: {
+          durationMinutes: 24 + (idx % 3) * 15,
+          servicesAffected: [incident.serviceName],
+          severity: incident.priority,
+        },
+        contributingFactors: ['Burst traffic above baseline', 'Delayed cache invalidation'],
+        fiveWhys: [
+          { why: 'Requests timed out', answer: 'Backend connection pool saturated' },
+          { why: 'Pool saturated', answer: 'Slow downstream query plan regression' },
+        ],
+        actionItems: [
+          { owner: 'Platform SRE', action: 'Tune pool limits and alerts', dueDate: '2026-12-20' },
+          { owner: 'Core API', action: 'Add canary latency gate', dueDate: '2026-12-28' },
+        ],
+        status: variant.status,
+        isPublic: variant.isPublic,
+        publishedAt: isPublished || isArchived ? minutesFrom(resolvedAt, 15) : null,
+        createdById: input.adminId,
+      },
+    });
+
+    createdPostmortems.push({
+      id: postmortem.id,
+      incidentId: incident.id,
+      title: postmortem.title,
+      status: postmortem.status,
+    });
+
+    const author = input.activeUsers.at(idx % input.activeUsers.length)?.id ?? input.adminId;
+    const reviewer =
+      input.activeUsers.at((idx + 1) % input.activeUsers.length)?.id ?? input.adminId;
+    await prisma.postmortemContributor.createMany({
+      data: [
+        { postmortemId: postmortem.id, userId: author, role: 'AUTHOR' },
+        ...(reviewer !== author
+          ? [{ postmortemId: postmortem.id, userId: reviewer, role: 'REVIEWER' as const }]
+          : []),
+      ],
+    });
+
+    await prisma.postmortemVersion.createMany({
+      data: [
+        {
+          postmortemId: postmortem.id,
+          revision: 1,
+          snapshot: {
+            title,
+            summary: variant.summary,
+            status: 'DRAFT',
+            isPublic: variant.isPublic,
+          },
+          createdAt: resolvedAt,
+        },
+        ...(isPublished
+          ? [
+              {
+                postmortemId: postmortem.id,
+                revision: 2,
+                snapshot: {
+                  title,
+                  summary: variant.summary,
+                  rootCause: variant.rootCause,
+                  resolution: variant.resolution,
+                  status: variant.status,
+                  isPublic: variant.isPublic,
+                },
+                createdAt: minutesFrom(resolvedAt, 15),
+              },
+            ]
+          : []),
+      ],
+    });
+
+    const itemStatuses = ['OPEN', 'IN_PROGRESS', 'COMPLETED', 'BLOCKED'] as const;
+    const itemPriorities = ['HIGH', 'MEDIUM', 'LOW'] as const;
+    for (let itemIdx = 0; itemIdx < 2; itemIdx++) {
+      const actionStatus = itemStatuses.at((idx + itemIdx) % itemStatuses.length) ?? 'OPEN';
+      const actionPriority = itemPriorities.at((idx + itemIdx) % itemPriorities.length) ?? 'MEDIUM';
+      const isOverdue = actionStatus !== 'COMPLETED' && idx % 2 === 0 && itemIdx === 0;
+      const dueDate = isOverdue
+        ? daysAgo(3)
+        : minutesFrom(new Date(), 60 * 24 * (5 + idx + itemIdx));
+
+      const actionItem = await prisma.actionItem.create({
+        data: {
+          postmortemId: postmortem.id,
+          incidentId: incident.id,
+          title:
+            itemIdx === 0
+              ? `Automate safeguard for ${incident.serviceName}`
+              : `Update ${incident.serviceName} operational runbook`,
+          description: 'Follow-up tracked in OpsKnight and synced for sprint triage.',
+          ownerId: reviewer,
+          dueDate,
+          status: actionStatus,
+          priority: actionPriority,
+          source: itemIdx === 0 ? 'POSTMORTEM' : 'MANUAL',
+          completedAt: actionStatus === 'COMPLETED' ? hoursAgo(6) : null,
+        },
+      });
+
+      if (idx === 0 && itemIdx === 0) {
+        await prisma.externalIssueLink.create({
+          data: {
+            provider: 'JIRA',
+            incidentId: incident.id,
+            actionItemId: actionItem.id,
+            externalId: `jira-ops-${1042 + idx}`,
+            externalKey: `OPS-${1042 + idx}`,
+            externalUrl: `https://jira.example.com/browse/OPS-${1042 + idx}`,
+            externalStatus: 'In Progress',
+            syncState: 'SYNCED',
+            lastSyncedAt: hoursAgo(2),
+          },
+        });
+      }
+    }
+  }
+
+  return createdPostmortems;
+}
+
+async function seedBusinessAndDependencyCatalog(input: {
+  adminId: string;
+  teams: SeedTeamRef[];
+  policies: SeedPolicyRef[];
+  services: SeedServiceRef[];
+  incidents: SeedIncidentRef[];
+}) {
+  const specs = [
+    {
+      name: 'Checkout & Payments',
+      description: 'End-to-end storefront checkout, card authorization, and settlement pipelines.',
+      statusPageSummary: 'Order checkout, card tokenization, and settlement webhooks.',
+      criticality: 'TIER_0' as const,
+      lifecycle: 'ACTIVE' as const,
+      sloTarget: 99.95,
+      sloWindowDays: 30,
+      quorumPartialPct: 25,
+      quorumMajorPct: 60,
+      tags: ['revenue', 'pci', 'tier-0'],
+      impactMinUrgency: PrismaIncidentUrgency.MEDIUM,
+      impactMaxPriority: 'P2',
+    },
+    {
+      name: 'Customer Identity & SSO',
+      description: 'OIDC federation, session tokens, SCIM provisioning, and MFA verification.',
+      statusPageSummary: 'Single sign-on, session refresh, and API token verification.',
+      criticality: 'TIER_1' as const,
+      lifecycle: 'ACTIVE' as const,
+      sloTarget: 99.9,
+      sloWindowDays: 30,
+      quorumPartialPct: 33,
+      quorumMajorPct: 66,
+      tags: ['identity', 'security'],
+      impactMinUrgency: PrismaIncidentUrgency.HIGH,
+      impactMaxPriority: 'P1',
+    },
+    {
+      name: 'Merchant Analytics Portal',
+      description:
+        'Live settlement dashboards, latency histograms, and scheduled executive exports.',
+      statusPageSummary: 'Merchant reporting UI and scheduled analytics exports.',
+      criticality: 'TIER_2' as const,
+      lifecycle: 'BETA' as const,
+      sloTarget: 99.5,
+      sloWindowDays: 30,
+      quorumPartialPct: null,
+      quorumMajorPct: null,
+      tags: ['analytics', 'portal'],
+      impactMinUrgency: PrismaIncidentUrgency.HIGH,
+      impactMaxPriority: 'P2',
+    },
+    {
+      name: 'Legacy CSV Batch Exporter',
+      description: 'Scheduled nightly reconciliation archive maintained during migration window.',
+      statusPageSummary: 'Nightly CSV reconciliation archives.',
+      criticality: 'TIER_3' as const,
+      lifecycle: 'DEPRECATED' as const,
+      sloTarget: 98.0,
+      sloWindowDays: 90,
+      quorumPartialPct: null,
+      quorumMajorPct: null,
+      tags: ['legacy', 'batch'],
+      impactMinUrgency: PrismaIncidentUrgency.LOW,
+      impactMaxPriority: 'P3',
+    },
+  ];
+
+  const businessServices: Array<{ id: string; name: string }> = [];
+
+  for (const [idx, spec] of specs.entries()) {
+    const team = input.teams.at(idx % input.teams.length);
+    const policy = input.policies.at(idx % input.policies.length);
+    const bs = await prisma.businessService.create({
+      data: {
+        name: spec.name,
+        description: spec.description,
+        statusPageSummary: spec.statusPageSummary,
+        tier: spec.criticality,
+        criticality: spec.criticality,
+        lifecycle: spec.lifecycle,
+        sloTarget: spec.sloTarget,
+        sloWindowDays: spec.sloWindowDays,
+        impactMinUrgency: spec.impactMinUrgency,
+        impactMaxPriority: spec.impactMaxPriority,
+        quorumPartialPct: spec.quorumPartialPct,
+        quorumMajorPct: spec.quorumMajorPct,
+        dependencyHopDepth: 3,
+        environment: 'production',
+        ownerTeamId: team?.id ?? null,
+        ownerUserId: team?.leadId ?? input.adminId,
+        escalationPolicyId: policy?.id ?? null,
+        contactChannel: '#ops-business-services',
+        tags: spec.tags,
+        links: [
+          { label: 'Architecture Runbook', url: 'https://docs.opsknight.local/architecture' },
+        ],
+        customAttributes: { costCenter: `CC-${100 + idx}`, customerFacing: idx < 3 },
+        lastReviewedAt: daysAgo(10 + idx * 5),
+      },
+    });
+    businessServices.push({ id: bs.id, name: bs.name });
+
+    const firstSvc = input.services.at((idx * 2) % input.services.length);
+    const secondSvc = input.services.at((idx * 2 + 1) % input.services.length);
+    if (firstSvc) {
+      await prisma.businessServiceMember.create({
+        data: { businessServiceId: bs.id, serviceId: firstSvc.id, critical: true },
+      });
+    }
+    if (secondSvc && secondSvc.id !== firstSvc?.id) {
+      await prisma.businessServiceMember.create({
+        data: { businessServiceId: bs.id, serviceId: secondSvc.id, critical: false },
+      });
+    }
+
+    await prisma.businessServiceFollower.create({
+      data: { businessServiceId: bs.id, userId: input.adminId },
+    });
+  }
+
+  for (const [idx, incident] of input.incidents.slice(0, 3).entries()) {
+    const bs = businessServices.at(idx % businessServices.length);
+    if (!bs) continue;
+    await prisma.incidentBusinessServiceImpact.create({
+      data: {
+        incidentId: incident.id,
+        businessServiceId: bs.id,
+        source: idx === 0 ? 'DIRECT' : idx === 1 ? 'DEPENDENCY' : 'MANUAL',
+        startedAt: incident.createdAt,
+        endedAt: incident.resolvedAt,
+        createdById: input.adminId,
+      },
+    });
+  }
+
+  await prisma.businessServiceReviewRun.create({
+    data: {
+      period: new Date().toISOString().slice(0, 7),
+      kind: 'SUMMARY',
+      recipientKey: input.adminId,
+      status: 'SENT',
+      serviceCount: businessServices.length,
+    },
+  });
+
+  // Service dependency topology graph
+  const edgePairs: Array<
+    [number, number, 'DECLARED' | 'OBSERVED', 'ACTIVE' | 'SUGGESTED', 'HARD' | 'SOFT']
+  > = [
+    [0, 1, 'DECLARED', 'ACTIVE', 'HARD'],
+    [0, 2, 'DECLARED', 'ACTIVE', 'HARD'],
+    [1, 3, 'DECLARED', 'ACTIVE', 'SOFT'],
+    [2, 4, 'OBSERVED', 'ACTIVE', 'HARD'],
+    [3, 5, 'OBSERVED', 'SUGGESTED', 'SOFT'],
+    [4, 6, 'DECLARED', 'ACTIVE', 'HARD'],
+    [5, 7, 'OBSERVED', 'SUGGESTED', 'SOFT'],
+  ];
+
+  const windowStart = hoursAgo(1);
+  for (const [upIdx, downIdx, origin, status, dependencyType] of edgePairs) {
+    const upstream = input.services.at(upIdx);
+    const downstream = input.services.at(downIdx);
+    if (!upstream || !downstream || upstream.id === downstream.id) continue;
+
+    await prisma.serviceDependency.create({
+      data: {
+        upstreamServiceId: upstream.id,
+        downstreamServiceId: downstream.id,
+        origin,
+        status,
+        confidence: origin === 'DECLARED' ? 1 : 0.87,
+        evidence: {
+          source: origin === 'DECLARED' ? 'service-catalog' : 'otel-span-graph',
+          sampleCount: 1420,
+        },
+        dependencyType,
+        criticality: dependencyType === 'HARD' ? 'HIGH' : 'MEDIUM',
+        note: `${upstream.name} -> ${downstream.name}`,
+      },
+    });
+
+    if (status === 'ACTIVE') {
+      await prisma.serviceDependencyEdgeStats.create({
+        data: {
+          upstreamServiceId: upstream.id,
+          downstreamServiceId: downstream.id,
+          source: 'otel-gateway',
+          windowStart,
+          windowSeconds: 3600,
+          requestCount: 12400 + upIdx * 800,
+          errorCount: upIdx % 2 === 0 ? 18 : 3,
+        },
+      });
+    }
+  }
+
+  if (input.services[0]) {
+    await prisma.savedGraphView.createMany({
+      data: [
+        {
+          name: 'Production Critical Path',
+          ownerId: input.adminId,
+          teamId: input.teams[0]?.id ?? null,
+          visibility: 'ORG',
+          config: {
+            focus: `svc:${input.services[0].id}`,
+            hops: 2,
+            filters: { origins: ['DECLARED', 'OBSERVED'], includeSuggested: true },
+            mode: 'graph',
+            pinned: [],
+          },
+        },
+        {
+          name: 'Declared Hard Dependencies',
+          ownerId: input.adminId,
+          teamId: input.teams[0]?.id ?? null,
+          visibility: 'TEAM',
+          config: {
+            focus: `svc:${input.services[0].id}`,
+            hops: 3,
+            filters: { origins: ['DECLARED'], includeSuggested: false },
+            mode: 'graph',
+            pinned: [],
+          },
+        },
+      ],
+    });
+  }
+
+  return businessServices;
+}
+
+async function seedNoiseAndChangeIntelligence(input: {
+  adminId: string;
+  services: SeedServiceRef[];
+  incidents: SeedIncidentRef[];
+}) {
+  const activeWindow = await prisma.maintenanceWindow.create({
+    data: {
+      title: 'US-East Read Replica Index Rebuild',
+      description: 'Rolling non-blocking B-tree reindex across payment read replicas.',
+      startsAt: hoursAgo(1),
+      endsAt: minutesFrom(new Date(), 180),
+      endBehavior: 'RESUME_FIRING',
+      publishToStatusPage: false,
+      createdById: input.adminId,
+    },
+  });
+
+  const upcomingWindow = await prisma.maintenanceWindow.create({
+    data: {
+      title: 'Core Gateway TLS Certificate Rotation',
+      description: 'Planned zero-downtime edge TLS rotation across North America POPs.',
+      startsAt: minutesFrom(new Date(), 60 * 24),
+      endsAt: minutesFrom(new Date(), 60 * 26),
+      endBehavior: 'RESOLVE_HELD',
+      publishToStatusPage: true,
+      createdById: input.adminId,
+    },
+  });
+
+  for (const [idx, service] of input.services.slice(0, 3).entries()) {
+    const win = idx < 2 ? activeWindow : upcomingWindow;
+    await prisma.maintenanceWindowService.create({
+      data: {
+        windowId: win.id,
+        serviceId: service.id,
+        startsAt: win.startsAt,
+        endsAt: win.endsAt,
+      },
+    });
+  }
+
+  const suppressedIncident = input.incidents.find(item => item.status === 'SUPPRESSED');
+  if (suppressedIncident) {
+    await prisma.incident.update({
+      where: { id: suppressedIncident.id },
+      data: { maintenanceWindowId: activeWindow.id },
+    });
+  }
+
+  const defaultNoiseDef = { schemaVersion: 1 };
+  const globalVersion = await prisma.noiseControlPolicyVersion.create({
+    data: {
+      scopeKey: 'GLOBAL',
+      serviceId: null,
+      versionNumber: 1,
+      schemaVersion: 1,
+      mode: 'ON',
+      definition: defaultNoiseDef,
+      pipelineOrder: 'ON',
+      checksum: sha256(JSON.stringify({ mode: 'ON', definition: defaultNoiseDef })),
+      policyRevision: 1,
+      origin: 'PUBLISH',
+      publishedById: input.adminId,
+    },
+  });
+
+  await prisma.noiseControlPolicy.create({
+    data: {
+      scopeKey: 'GLOBAL',
+      serviceId: null,
+      mode: 'ON',
+      pipelineOrder: 'ON',
+      definition: defaultNoiseDef,
+      revision: 1,
+      updatedById: input.adminId,
+      activeVersionId: globalVersion.id,
+    },
+  });
+
+  if (input.services[0]) {
+    const svcScope = `SERVICE:${input.services[0].id}`;
+    const svcVersion = await prisma.noiseControlPolicyVersion.create({
+      data: {
+        scopeKey: svcScope,
+        serviceId: input.services[0].id,
+        versionNumber: 1,
+        schemaVersion: 1,
+        mode: 'SHADOW',
+        definition: defaultNoiseDef,
+        pipelineOrder: 'SHADOW',
+        checksum: sha256(JSON.stringify({ mode: 'SHADOW', definition: defaultNoiseDef })),
+        policyRevision: 1,
+        origin: 'PUBLISH',
+        publishedById: input.adminId,
+      },
+    });
+
+    await prisma.noiseControlPolicy.create({
+      data: {
+        scopeKey: svcScope,
+        serviceId: input.services[0].id,
+        mode: 'SHADOW',
+        pipelineOrder: 'SHADOW',
+        definition: defaultNoiseDef,
+        revision: 1,
+        updatedById: input.adminId,
+        activeVersionId: svcVersion.id,
+      },
+    });
+  }
+
+  await prisma.suppressionRule.createMany({
+    data: [
+      {
+        name: 'Suppress Staging Synthetic Probes',
+        description: 'Silence ephemeral Canary probes firing inside staging clusters.',
+        serviceId: input.services[0]?.id ?? null,
+        matchers: [{ field: 'label', key: 'env', op: 'eq', value: 'staging' }],
+        effect: 'SUPPRESS',
+        coversCritical: false,
+        ownerId: input.adminId,
+        enabled: true,
+        origin: 'MANUAL',
+        createdById: input.adminId,
+      },
+      {
+        name: 'Downgrade Info-Only Disk Telemetry',
+        description: 'Reduce informational disk watermark warnings to LOW urgency.',
+        serviceId: input.services[1]?.id ?? null,
+        matchers: [{ field: 'severity', op: 'eq', value: 'info' }],
+        effect: 'DOWNGRADE',
+        downgradeUrgency: 'LOW',
+        coversCritical: false,
+        ownerId: input.adminId,
+        enabled: true,
+        origin: 'SUGGESTED',
+        suggestion: { matchedAlertsLast30d: 42, incidentResolutionRate: 0.96 },
+        createdById: input.adminId,
+      },
+    ],
+  });
+
+  if (input.services[0] && input.services[1] && input.services[2]) {
+    await prisma.heartbeatMonitor.createMany({
+      data: [
+        {
+          name: 'Settlement Reconciliation Cron',
+          description: 'Expects ping every 5 minutes from nightly/hourly settlement worker.',
+          serviceId: input.services[0].id,
+          tokenHash: sha256('seed-hb-settlement-token'),
+          tokenPrefix: 'hb_settl',
+          intervalSeconds: 300,
+          graceSeconds: 60,
+          urgency: 'HIGH',
+          enabled: true,
+          state: 'HEALTHY',
+          lastPingAt: minutesFrom(new Date(), -2),
+          createdById: input.adminId,
+        },
+        {
+          name: 'Audit Log Compaction Job',
+          description: 'Monitors hourly archive compaction heartbeat.',
+          serviceId: input.services[1].id,
+          tokenHash: sha256('seed-hb-audit-token'),
+          tokenPrefix: 'hb_audit',
+          intervalSeconds: 3600,
+          graceSeconds: 300,
+          urgency: 'MEDIUM',
+          enabled: true,
+          state: 'LATE',
+          lastPingAt: minutesFrom(new Date(), -68),
+          missingSince: minutesFrom(new Date(), -3),
+          createdById: input.adminId,
+        },
+        {
+          name: 'Search Reindex Scheduler',
+          description: 'Missing heartbeat sample triggering alert detection.',
+          serviceId: input.services[2].id,
+          tokenHash: sha256('seed-hb-search-token'),
+          tokenPrefix: 'hb_srch1',
+          intervalSeconds: 600,
+          graceSeconds: 120,
+          urgency: 'HIGH',
+          enabled: true,
+          state: 'MISSING',
+          lastPingAt: hoursAgo(2),
+          missingSince: minutesFrom(new Date(), -108),
+          lastIncidentId: input.incidents[0]?.id ?? null,
+          createdById: input.adminId,
+        },
+      ],
+    });
+  }
+
+  const decisionSpecs = [
+    {
+      control: 'SUPPRESSION',
+      action: 'SUPPRESS',
+      mode: 'ON',
+      applied: true,
+      reason: 'Matched staging synthetic probe suppression rule',
+    },
+    {
+      control: 'CONTENT_DEDUP',
+      action: 'APPEND',
+      mode: 'ON',
+      applied: true,
+      reason: 'Folded duplicate latency alert into active incident',
+    },
+    {
+      control: 'FLAPPING',
+      action: 'DOWNGRADE',
+      mode: 'SHADOW',
+      applied: false,
+      reason: 'Observed 4 open/resolve transitions within 20 minutes',
+    },
+    {
+      control: 'MAINTENANCE',
+      action: 'HOLD',
+      mode: 'ON',
+      applied: true,
+      reason: 'Held alert inside active database maintenance window',
+    },
+  ] as const;
+
+  for (const [idx, spec] of decisionSpecs.entries()) {
+    const svc = input.services.at(idx % input.services.length);
+    const inc = input.incidents.at(idx % input.incidents.length);
+    if (!svc) continue;
+    await prisma.prePagingDecision.create({
+      data: {
+        serviceId: svc.id,
+        incidentId: inc?.id ?? null,
+        control: spec.control,
+        action: spec.action,
+        mode: spec.mode,
+        applied: spec.applied,
+        sourceName: 'Prometheus Alertmanager',
+        reason: spec.reason,
+        evidence: { signalCount: 3 + idx, windowMinutes: 15 },
+        createdAt: hoursAgo(idx * 2 + 1),
+      },
+    });
+  }
+
+  // Unattached / suppressed alerts for Alert Explorer and noise analysis
+  for (const [idx, svc] of input.services.slice(0, 4).entries()) {
+    await prisma.alert.create({
+      data: {
+        serviceId: svc.id,
+        incidentId: null,
+        status: idx % 2 === 0 ? 'SUPPRESSED' : 'RESOLVED',
+        severity: idx % 2 === 0 ? 'warning' : 'info',
+        resourceKey: `pod/${svc.name.toLowerCase().replace(/\s+/g, '-')}-canary-${idx + 1}`,
+        labels: { env: idx % 2 === 0 ? 'staging' : 'production', region: 'us-east-1' },
+        fingerprintHash: sha256(`unattached-alert-${svc.id}-${idx}`).slice(0, 32),
+        dedupKey: `suppressed-canary-${svc.id}-${idx}`,
+        payload: {
+          source: 'prometheus',
+          alertname: 'CanaryLatencyProbe',
+          summary: `Suppressed noisy probe on ${svc.name}`,
+        },
+        createdAt: hoursAgo(idx + 1),
+      },
+    });
+  }
+
+  const changeSpecs = [
+    {
+      kind: 'DEPLOY',
+      summary: 'Deploy api-gateway v2.48.0 (connection pool tuning)',
+      version: 'v2.48.0',
+      component: 'api-gateway',
+      riskScore: 0.72,
+    },
+    {
+      kind: 'CONFIG',
+      summary: 'Raise Redis maxclients & circuit-breaker timeout',
+      version: 'cfg-918',
+      component: 'cache-cluster',
+      riskScore: 0.44,
+    },
+    {
+      kind: 'FEATURE_FLAG',
+      summary: 'Enable adaptive_retry_backoff to 25% traffic',
+      version: 'ff-v12',
+      component: 'checkout-service',
+      riskScore: 0.35,
+    },
+    {
+      kind: 'INFRA',
+      summary: 'Migrate us-east-1 NAT gateway egress pool',
+      version: 'tf-2026.12',
+      component: 'network-edge',
+      riskScore: 0.84,
+    },
+    {
+      kind: 'DEPLOY',
+      summary: 'Deploy auth-worker v4.11.2 (JWT leeway fix)',
+      version: 'v4.11.2',
+      component: 'auth-worker',
+      riskScore: 0.18,
+    },
+    {
+      kind: 'CONFIG',
+      summary: 'Update Kafka consumer prefetch buffer size',
+      version: 'cfg-920',
+      component: 'event-ingestor',
+      riskScore: 0.56,
+    },
+  ] as const;
+
+  for (const [idx, spec] of changeSpecs.entries()) {
+    const svc = input.services.at(idx % input.services.length);
+    if (!svc) continue;
+    await prisma.changeEvent.create({
+      data: {
+        serviceId: svc.id,
+        source: idx % 2 === 0 ? 'github-actions' : 'terraform-cloud',
+        kind: spec.kind,
+        summary: spec.summary,
+        version: spec.version,
+        component: spec.component,
+        labels: { env: 'production', actor: 'ci-bot' },
+        url: `https://github.com/opsknight-demo/platform/releases/tag/${spec.version}`,
+        dedupKey: `seed-change-${idx}-${spec.version}`,
+        occurredAt: hoursAgo(idx * 3 + 1),
+        riskScore: spec.riskScore,
+        riskEvidence: { recentIncidentsOnService: 2, blastRadiusServices: 3 },
+        riskComputedAt: hoursAgo(idx * 3 + 1),
+      },
+    });
+  }
+}
+
+async function seedRunbookAutomation(input: {
+  adminId: string;
+  teams: SeedTeamRef[];
+  services: SeedServiceRef[];
+  incidents: SeedIncidentRef[];
+}) {
+  const now = new Date();
+  const prodUs = await prisma.runbookAgent.create({
+    data: {
+      name: 'prod-runner-us-east-1',
+      hostname: 'runner-use1-01.internal',
+      status: 'ONLINE',
+      enrolledAt: daysAgo(14),
+      lastHeartbeatAt: minutesFrom(now, -1),
+      version: '1.14.2',
+      platform: 'linux/amd64',
+      labels: { env: 'prod', region: 'us-east-1', runtime: 'systemd' },
+      capabilities: ['systemd', 'linux_diagnostics', 'docker', 'kubernetes', 'http'],
+      capabilityReport: ['systemd', 'linux_diagnostics', 'docker', 'kubernetes'],
+      createdById: input.adminId,
+    },
+  });
+
+  const prodEu = await prisma.runbookAgent.create({
+    data: {
+      name: 'prod-runner-eu-west-1',
+      hostname: 'runner-euw1-01.internal',
+      status: 'ONLINE',
+      enrolledAt: daysAgo(10),
+      lastHeartbeatAt: minutesFrom(now, -2),
+      version: '1.14.2',
+      platform: 'linux/amd64',
+      labels: { env: 'prod', region: 'eu-west-1', runtime: 'kubernetes' },
+      capabilities: ['kubernetes', 'linux_diagnostics', 'http'],
+      createdById: input.adminId,
+    },
+  });
+
+  const stagingAgent = await prisma.runbookAgent.create({
+    data: {
+      name: 'staging-runner-01',
+      hostname: 'runner-stg-01.internal',
+      status: 'DEGRADED',
+      enrolledAt: daysAgo(7),
+      lastHeartbeatAt: minutesFrom(now, -9),
+      version: '1.13.9',
+      platform: 'linux/amd64',
+      labels: { env: 'staging', region: 'us-east-1' },
+      capabilities: ['docker', 'linux_diagnostics'],
+      spoolDepth: 2,
+      lastError: 'Intermittent Docker socket latency (>1200ms)',
+      createdById: input.adminId,
+    },
+  });
+
+  await prisma.runbookAgent.create({
+    data: {
+      name: 'dr-standby-runner',
+      hostname: 'runner-dr-01.internal',
+      status: 'OFFLINE',
+      enrolledAt: daysAgo(30),
+      lastHeartbeatAt: hoursAgo(6),
+      version: '1.13.5',
+      platform: 'linux/arm64',
+      labels: { env: 'dr', region: 'us-west-2' },
+      capabilities: ['systemd', 'http'],
+      createdById: input.adminId,
+    },
+  });
+
+  const corePool = await prisma.runbookAgentPool.create({
+    data: {
+      name: 'Production Core Runners',
+      description: 'Highly available regional runners for automated triage and approved recovery.',
+      mode: 'SHARED_TARGET',
+      matchLabels: { env: 'prod' },
+      createdById: input.adminId,
+      members: {
+        create: [
+          { agentId: prodUs.id, source: 'EXPLICIT' },
+          { agentId: prodEu.id, source: 'LABEL_MATCH' },
+        ],
+      },
+    },
+  });
+
+  await prisma.runbookAgentPool.create({
+    data: {
+      name: 'Edge & Staging Hosts',
+      description: 'Targeted host diagnostics pool.',
+      mode: 'LOCAL_HOSTS',
+      matchLabels: { region: 'us-east-1' },
+      createdById: input.adminId,
+      members: {
+        create: [
+          { agentId: prodUs.id, source: 'EXPLICIT' },
+          { agentId: stagingAgent.id, source: 'EXPLICIT' },
+        ],
+      },
+    },
+  });
+
+  await prisma.runbookSecret.create({
+    data: {
+      name: 'K8S_READONLY_TOKEN',
+      valueEncrypted: sha256('seed-secret-placeholder'),
+      description: 'Scoped service-account token used for read-only pod & deployment inspection.',
+      createdById: input.adminId,
+    },
+  });
+
+  const recoveryDef = {
+    steps: [
+      {
+        key: 'baseline',
+        name: 'Capture baseline diagnostics',
+        type: 'LINUX_DIAGNOSTICS',
+        riskClass: 'READ_ONLY',
+        config: { diagnostic: 'summary' },
+      },
+      {
+        key: 'status',
+        name: 'Check systemd unit status',
+        type: 'SYSTEMD',
+        riskClass: 'READ_ONLY',
+        config: { action: 'status', unit: '${{ inputs.unit_name }}' },
+      },
+      {
+        key: 'restart',
+        name: 'Restart degraded service',
+        type: 'SYSTEMD',
+        riskClass: 'NON_IDEMPOTENT',
+        requiresApproval: true,
+        config: { action: 'restart', unit: '${{ inputs.unit_name }}' },
+      },
+      {
+        key: 'verify',
+        name: 'Verify unit health',
+        type: 'SYSTEMD',
+        riskClass: 'READ_ONLY',
+        config: { action: 'status', unit: '${{ inputs.unit_name }}' },
+      },
+    ],
+  };
+
+  const k8sDef = {
+    steps: [
+      {
+        key: 'inspect',
+        name: 'Inspect deployment rollout',
+        type: 'KUBERNETES',
+        riskClass: 'READ_ONLY',
+        config: { action: 'get', namespace: '${{ inputs.namespace }}', resource: 'deployment' },
+      },
+      {
+        key: 'restart',
+        name: 'Rollout restart deployment',
+        type: 'KUBERNETES',
+        riskClass: 'NON_IDEMPOTENT',
+        requiresApproval: true,
+        config: { action: 'rollout-restart', namespace: '${{ inputs.namespace }}' },
+      },
+    ],
+  };
+
+  const diagDef = {
+    steps: [
+      {
+        key: 'summary',
+        name: 'Collect host CPU, memory, and socket snapshot',
+        type: 'LINUX_DIAGNOSTICS',
+        riskClass: 'READ_ONLY',
+        config: { diagnostic: 'summary' },
+      },
+      {
+        key: 'probe',
+        name: 'Verify downstream HTTPS health endpoint',
+        type: 'HTTP',
+        riskClass: 'READ_ONLY',
+        config: { method: 'GET', url: 'https://status.opsknight.local/healthz' },
+      },
+    ],
+  };
+
+  const rbRecovery = await prisma.runbook.create({
+    data: {
+      name: 'Linux Service Safe Recovery',
+      slug: 'linux-service-safe-recovery',
+      description:
+        'Captures host diagnostics, waits for responder approval, and restarts the affected unit.',
+      createdById: input.adminId,
+      ownerTeamId: input.teams[0]?.id ?? null,
+      tags: ['linux', 'systemd', 'remediation'],
+    },
+  });
+
+  const rbRecoveryPub = await prisma.runbookVersion.create({
+    data: {
+      runbookId: rbRecovery.id,
+      version: 1,
+      state: 'PUBLISHED',
+      definition: recoveryDef,
+      checksum: sha256(JSON.stringify(recoveryDef)),
+      createdById: input.adminId,
+      publishedById: input.adminId,
+      publishedAt: daysAgo(8),
+      inputs: {
+        create: [
+          {
+            key: 'unit_name',
+            label: 'Systemd unit name',
+            type: 'STRING',
+            required: true,
+            defaultValue: 'api-gateway.service',
+            description: 'Target Linux systemd service unit to inspect and restart.',
+            sequence: 0,
+          },
+        ],
+      },
+    },
+  });
+
+  await prisma.runbook.update({
+    where: { id: rbRecovery.id },
+    data: { publishedVersionId: rbRecoveryPub.id },
+  });
+
+  const rbK8s = await prisma.runbook.create({
+    data: {
+      name: 'Kubernetes Deployment Restart',
+      slug: 'kubernetes-deployment-restart',
+      description:
+        'Inspects pod readiness and triggers a controlled rollout restart after approval.',
+      createdById: input.adminId,
+      ownerTeamId: input.teams[1]?.id ?? null,
+      tags: ['kubernetes', 'rollout'],
+    },
+  });
+
+  const rbK8sPub = await prisma.runbookVersion.create({
+    data: {
+      runbookId: rbK8s.id,
+      version: 1,
+      state: 'PUBLISHED',
+      definition: k8sDef,
+      checksum: sha256(JSON.stringify(k8sDef)),
+      createdById: input.adminId,
+      publishedById: input.adminId,
+      publishedAt: daysAgo(5),
+      inputs: {
+        create: [
+          {
+            key: 'namespace',
+            label: 'Kubernetes namespace',
+            type: 'STRING',
+            required: true,
+            defaultValue: 'production',
+            sequence: 0,
+          },
+        ],
+      },
+    },
+  });
+
+  await prisma.runbook.update({
+    where: { id: rbK8s.id },
+    data: { publishedVersionId: rbK8sPub.id },
+  });
+
+  const rbDiag = await prisma.runbook.create({
+    data: {
+      name: 'Auto-Triage Host & HTTP Diagnostics',
+      slug: 'auto-triage-host-http-diagnostics',
+      description: 'Read-only evidence gathering executed automatically on P1/high-urgency alerts.',
+      createdById: input.adminId,
+      ownerTeamId: input.teams[0]?.id ?? null,
+      tags: ['diagnostics', 'auto-triage'],
+    },
+  });
+
+  const rbDiagPub = await prisma.runbookVersion.create({
+    data: {
+      runbookId: rbDiag.id,
+      version: 1,
+      state: 'PUBLISHED',
+      definition: diagDef,
+      checksum: sha256(JSON.stringify(diagDef)),
+      createdById: input.adminId,
+      publishedById: input.adminId,
+      publishedAt: daysAgo(6),
+    },
+  });
+
+  await prisma.runbook.update({
+    where: { id: rbDiag.id },
+    data: { publishedVersionId: rbDiagPub.id },
+  });
+
+  // Draft-only runbook to populate Draft filter state
+  const rbDraft = await prisma.runbook.create({
+    data: {
+      name: 'Database Replica Promotion Drill',
+      slug: 'database-replica-promotion-drill',
+      description: 'Draft failover procedure awaiting peer review before publishing.',
+      createdById: input.adminId,
+      ownerTeamId: input.teams[2]?.id ?? null,
+      tags: ['postgres', 'failover'],
+    },
+  });
+
+  const rbDraftVer = await prisma.runbookVersion.create({
+    data: {
+      runbookId: rbDraft.id,
+      version: 1,
+      state: 'DRAFT',
+      definition: diagDef,
+      checksum: sha256(JSON.stringify(diagDef)),
+      createdById: input.adminId,
+    },
+  });
+
+  await prisma.runbook.update({
+    where: { id: rbDraft.id },
+    data: { draftVersionId: rbDraftVer.id },
+  });
+
+  const svc0 = input.services[0];
+  let bindingId: string | null = null;
+  let triggerId: string | null = null;
+  if (svc0) {
+    const binding = await prisma.serviceAutomationRule.create({
+      data: {
+        name: 'Auto-collect P1 diagnostics',
+        serviceId: svc0.id,
+        runbookId: rbDiag.id,
+        runbookVersionId: rbDiagPub.id,
+        enabled: true,
+        mode: 'AUTOMATIC',
+        versionStrategy: 'LATEST_PUBLISHED',
+        defaultAgentPoolId: corePool.id,
+        createdById: input.adminId,
+      },
+    });
+    bindingId = binding.id;
+
+    const trigger = await prisma.runbookTrigger.create({
+      data: {
+        bindingId: binding.id,
+        event: 'INCIDENT_CREATED',
+        conditionLogic: 'AND',
+        enabled: true,
+        createdById: input.adminId,
+        conditions: {
+          create: [{ field: 'incident.urgency', operator: 'EQUALS', value: 'HIGH', sequence: 0 }],
+        },
+      },
+    });
+    triggerId = trigger.id;
+  }
+
+  // Seed diverse executions across SUCCEEDED, WAITING_APPROVAL, FAILED, RUNNING
+  if (input.incidents[0] && svc0) {
+    await prisma.runbookExecution.create({
+      data: {
+        runbookId: rbDiag.id,
+        runbookVersionId: rbDiagPub.id,
+        incidentId: input.incidents[0].id,
+        serviceId: svc0.id,
+        bindingId,
+        triggerId,
+        status: 'SUCCEEDED',
+        startedAt: hoursAgo(5),
+        completedAt: minutesFrom(hoursAgo(5), 2),
+        deadlineAt: hoursAgo(4),
+        triggeredByType: 'TRIGGER',
+        triggeredByUserId: input.adminId,
+        definitionChecksum: rbDiagPub.checksum,
+        resolvedTargetAgentId: prodUs.id,
+        resolvedTargetAgentPoolId: corePool.id,
+        steps: {
+          create: [
+            {
+              stepKey: 'summary',
+              sequence: 0,
+              name: 'Collect host CPU, memory, and socket snapshot',
+              type: 'LINUX_DIAGNOSTICS',
+              riskClass: 'READ_ONLY',
+              status: 'SUCCEEDED',
+              startedAt: hoursAgo(5),
+              completedAt: minutesFrom(hoursAgo(5), 1),
+              outputPreview: 'loadavg=4.12 mem_used=71% tcp_time_wait=1840',
+              attemptCount: 1,
+            },
+            {
+              stepKey: 'probe',
+              sequence: 1,
+              name: 'Verify downstream HTTPS health endpoint',
+              type: 'HTTP',
+              riskClass: 'READ_ONLY',
+              status: 'SUCCEEDED',
+              startedAt: minutesFrom(hoursAgo(5), 1),
+              completedAt: minutesFrom(hoursAgo(5), 2),
+              outputPreview: 'HTTP 200 OK (42ms)',
+              attemptCount: 1,
+            },
+          ],
+        },
+      },
+    });
+
+    await prisma.runbookExecution.create({
+      data: {
+        runbookId: rbRecovery.id,
+        runbookVersionId: rbRecoveryPub.id,
+        incidentId: input.incidents[0].id,
+        serviceId: svc0.id,
+        status: 'WAITING_APPROVAL',
+        startedAt: minutesFrom(now, -8),
+        deadlineAt: minutesFrom(now, 52),
+        triggeredByType: 'USER',
+        triggeredByUserId: input.adminId,
+        inputValues: { unit_name: 'api-gateway.service' },
+        definitionChecksum: rbRecoveryPub.checksum,
+        resolvedTargetAgentId: prodUs.id,
+        resolvedTargetAgentPoolId: corePool.id,
+        steps: {
+          create: [
+            {
+              stepKey: 'baseline',
+              sequence: 0,
+              name: 'Capture baseline diagnostics',
+              type: 'LINUX_DIAGNOSTICS',
+              riskClass: 'READ_ONLY',
+              status: 'SUCCEEDED',
+              startedAt: minutesFrom(now, -8),
+              completedAt: minutesFrom(now, -7),
+              outputPreview: 'api-gateway RSS=1.84GB open_fds=4012/4096',
+              attemptCount: 1,
+            },
+            {
+              stepKey: 'status',
+              sequence: 1,
+              name: 'Check systemd unit status',
+              type: 'SYSTEMD',
+              riskClass: 'READ_ONLY',
+              status: 'SUCCEEDED',
+              startedAt: minutesFrom(now, -7),
+              completedAt: minutesFrom(now, -6),
+              outputPreview: 'active (running) — memory high watermark warning',
+              attemptCount: 1,
+            },
+            {
+              stepKey: 'restart',
+              sequence: 2,
+              name: 'Restart degraded service',
+              type: 'SYSTEMD',
+              riskClass: 'NON_IDEMPOTENT',
+              status: 'WAITING_APPROVAL',
+              requiresApproval: true,
+            },
+            {
+              stepKey: 'verify',
+              sequence: 3,
+              name: 'Verify unit health',
+              type: 'SYSTEMD',
+              riskClass: 'READ_ONLY',
+              status: 'PENDING',
+            },
+          ],
+        },
+      },
+    });
+  }
+
+  if (input.incidents[1] && input.services[1]) {
+    await prisma.runbookExecution.create({
+      data: {
+        runbookId: rbK8s.id,
+        runbookVersionId: rbK8sPub.id,
+        incidentId: input.incidents[1].id,
+        serviceId: input.services[1].id,
+        status: 'FAILED',
+        startedAt: hoursAgo(10),
+        completedAt: minutesFrom(hoursAgo(10), 4),
+        deadlineAt: hoursAgo(9),
+        triggeredByType: 'USER',
+        triggeredByUserId: input.adminId,
+        failureCode: 'COMMAND_TIMEOUT',
+        failureMessage: 'kubectl rollout status exceeded 180s deadline waiting on pod readiness.',
+        inputValues: { namespace: 'production' },
+        definitionChecksum: rbK8sPub.checksum,
+        resolvedTargetAgentId: prodEu.id,
+        resolvedTargetAgentPoolId: corePool.id,
+        steps: {
+          create: [
+            {
+              stepKey: 'inspect',
+              sequence: 0,
+              name: 'Inspect deployment rollout',
+              type: 'KUBERNETES',
+              riskClass: 'READ_ONLY',
+              status: 'SUCCEEDED',
+              startedAt: hoursAgo(10),
+              completedAt: minutesFrom(hoursAgo(10), 1),
+              outputPreview: '2/4 replicas ready',
+              attemptCount: 1,
+            },
+            {
+              stepKey: 'restart',
+              sequence: 1,
+              name: 'Rollout restart deployment',
+              type: 'KUBERNETES',
+              riskClass: 'NON_IDEMPOTENT',
+              status: 'FAILED',
+              requiresApproval: true,
+              approvedById: input.adminId,
+              approvedAt: minutesFrom(hoursAgo(10), 1),
+              startedAt: minutesFrom(hoursAgo(10), 1),
+              completedAt: minutesFrom(hoursAgo(10), 4),
+              errorCode: 'COMMAND_TIMEOUT',
+              errorMessage: 'Pod readiness probe failed after 3 attempts.',
+              attemptCount: 1,
+            },
+          ],
+        },
+      },
+    });
+  }
+
+  if (input.incidents[2] && input.services[2]) {
+    await prisma.runbookExecution.create({
+      data: {
+        runbookId: rbDiag.id,
+        runbookVersionId: rbDiagPub.id,
+        incidentId: input.incidents[2].id,
+        serviceId: input.services[2].id,
+        status: 'RUNNING',
+        startedAt: minutesFrom(now, -2),
+        deadlineAt: minutesFrom(now, 58),
+        triggeredByType: 'API',
+        triggeredByUserId: input.adminId,
+        definitionChecksum: rbDiagPub.checksum,
+        resolvedTargetAgentId: prodUs.id,
+        steps: {
+          create: [
+            {
+              stepKey: 'summary',
+              sequence: 0,
+              name: 'Collect host CPU, memory, and socket snapshot',
+              type: 'LINUX_DIAGNOSTICS',
+              riskClass: 'READ_ONLY',
+              status: 'RUNNING',
+              startedAt: minutesFrom(now, -2),
+              attemptCount: 1,
+            },
+          ],
+        },
+      },
+    });
+  }
+
+  return { rbRecovery, rbK8s, rbDiag, corePool, prodUs };
+}
+
+async function seedGovernanceAndInsights(input: {
+  adminId: string;
+  activeUsers: SeedUserRef[];
+  teams: SeedTeamRef[];
+  schedules: SeedScheduleRef[];
+  services: SeedServiceRef[];
+  incidents: SeedIncidentRef[];
+  businessServiceIds: string[];
+}) {
+  // Major incident & incident command roles
+  const primaryIncident =
+    input.incidents.find(item => item.status !== 'RESOLVED') ?? input.incidents[0];
+  if (primaryIncident) {
+    await prisma.incident.update({
+      where: { id: primaryIncident.id },
+      data: {
+        majorDeclaredAt: hoursAgo(2),
+        majorDeclaredById: input.adminId,
+      },
+    });
+  }
+
+  for (const [idx, incident] of input.incidents.slice(0, 4).entries()) {
+    const cmdUser = input.activeUsers.at(idx % input.activeUsers.length)?.id ?? input.adminId;
+    const opsUser = input.activeUsers.at((idx + 1) % input.activeUsers.length)?.id ?? input.adminId;
+    const commsUser =
+      input.activeUsers.at((idx + 2) % input.activeUsers.length)?.id ?? input.adminId;
+
+    await prisma.incidentRoleAssignment.createMany({
+      data: [
+        {
+          incidentId: incident.id,
+          roleKey: 'COMMANDER',
+          userId: cmdUser,
+          assignedById: input.adminId,
+        },
+        {
+          incidentId: incident.id,
+          roleKey: 'OPS_LEAD',
+          userId: opsUser,
+          assignedById: input.adminId,
+        },
+        ...(idx === 0
+          ? [
+              {
+                incidentId: incident.id,
+                roleKey: 'COMMS_LEAD',
+                userId: commsUser,
+                assignedById: input.adminId,
+              },
+            ]
+          : []),
+      ],
+    });
+  }
+
+  if (input.services[0]) {
+    await prisma.userIncidentSubscription.create({
+      data: {
+        userId: input.adminId,
+        scope: 'SERVICE',
+        serviceId: input.services[0].id,
+        urgencies: ['HIGH', 'MEDIUM'],
+        events: ['TRIGGERED', 'ACKNOWLEDGED', 'RESOLVED'],
+        channels: ['EMAIL', 'SLACK'],
+      },
+    });
+  }
+
+  // On-call cover requests
+  const sched0 = input.schedules[0];
+  if (sched0 && sched0.layerUserIds.length >= 2) {
+    const reqUser = sched0.layerUserIds[0] ?? input.adminId;
+    const targetUser = sched0.layerUserIds[1] ?? input.adminId;
+    await prisma.onCallCoverRequest.createMany({
+      data: [
+        {
+          scheduleId: sched0.id,
+          requesterId: reqUser,
+          targetUserId: targetUser,
+          start: minutesFrom(new Date(), 60 * 48),
+          end: minutesFrom(new Date(), 60 * 60),
+          note: 'Doctor appointment — requesting evening primary shift swap.',
+          status: 'REQUESTED',
+        },
+        {
+          scheduleId: sched0.id,
+          requesterId: targetUser,
+          targetUserId: reqUser,
+          start: hoursAgo(48),
+          end: hoursAgo(36),
+          note: 'Travel window cover — thank you!',
+          status: 'ACCEPTED',
+          acceptedById: reqUser,
+          respondedAt: hoursAgo(50),
+        },
+      ],
+    });
+  }
+
+  // Custom Roles, Access Grants & Access Requests
+  const commanderRole = await prisma.customRole.create({
+    data: {
+      name: 'Incident Commander',
+      description: 'Cross-service responder permissions plus runbook execution and reports.',
+      capabilities: [
+        'incident.create.all',
+        'incident.read.all',
+        'incident.acknowledge.scoped',
+        'incident.resolve.scoped',
+        'runbook.execute',
+        'report.read',
+      ],
+      createdById: input.adminId,
+    },
+  });
+
+  await prisma.customRole.create({
+    data: {
+      name: 'Compliance & Audit Reviewer',
+      description: 'Read-only access to compliance checks, audit history, and privacy exports.',
+      capabilities: [
+        'audit.read',
+        'audit.export',
+        'compliance.read',
+        'compliance.evidence.read',
+        'privacy.read',
+        'report.read',
+      ],
+      createdById: input.adminId,
+    },
+  });
+
+  const requester = input.activeUsers.at(1) ?? input.activeUsers[0];
+  if (requester) {
+    await prisma.user.update({
+      where: { id: requester.id },
+      data: { customRoleId: commanderRole.id },
+    });
+
+    await prisma.accessGrant.create({
+      data: {
+        userId: requester.id,
+        source: 'REQUEST',
+        role: 'RESPONDER',
+        teamId: input.teams[0]?.id ?? null,
+        teamRole: 'ADMIN',
+        reason: 'Primary release captain coverage during Q4 migration week.',
+        grantedById: input.adminId,
+        expiresAt: minutesFrom(new Date(), 60 * 24 * 3),
+      },
+    });
+  }
+
+  const pendingUser = input.activeUsers.at(2) ?? input.activeUsers[0];
+  if (pendingUser && input.teams[0]) {
+    await prisma.accessRequest.create({
+      data: {
+        requesterId: pendingUser.id,
+        kind: 'TEAM_ROLE',
+        teamId: input.teams[0].id,
+        requestedTeamRole: 'ADMIN',
+        reason: 'Need elevated team escalation edit access while covering on-call rotation.',
+        durationMinutes: 720,
+        originPath: '/settings/escalation-policies',
+        requiredCapability: 'operations.manage',
+        status: 'PENDING',
+        expiresAt: minutesFrom(new Date(), 60 * 24 * 7),
+      },
+    });
+  }
+
+  // Dashboards, Widgets & Report Schedule
+  const execDashboard = await prisma.dashboard.create({
+    data: {
+      name: 'Executive Reliability Overview',
+      description: 'Service SLO posture, incident volume, and SLA attainment across tiers.',
+      visibility: 'PUBLIC',
+      isDefault: true,
+      layout: { metricsVersion: 2 },
+      config: { filters: 'range=30d', refreshSeconds: 300, metricsVersion: 2 },
+      userId: input.adminId,
+      teamId: input.teams[0]?.id ?? null,
+      widgets: {
+        create: [
+          {
+            widgetType: 'number',
+            metricKey: 'openNow',
+            title: 'Open incidents',
+            position: { x: 0, y: 0, w: 3, h: 2 },
+            config: {},
+          },
+          {
+            widgetType: 'number',
+            metricKey: 'incidents',
+            title: 'Total incidents (30d)',
+            position: { x: 3, y: 0, w: 3, h: 2 },
+            config: {},
+          },
+          {
+            widgetType: 'gauge',
+            metricKey: 'ackSla',
+            title: 'Ack SLA attainment',
+            position: { x: 6, y: 0, w: 3, h: 2 },
+            config: { viz: 'gauge', target: 95 },
+          },
+          {
+            widgetType: 'gauge',
+            metricKey: 'resolveSla',
+            title: 'Resolve SLA attainment',
+            position: { x: 9, y: 0, w: 3, h: 2 },
+            config: { viz: 'gauge', target: 95 },
+          },
+          {
+            widgetType: 'area',
+            metricKey: 'incidentVolume',
+            title: 'Incident trend',
+            position: { x: 0, y: 2, w: 8, h: 4 },
+            config: { viz: 'area' },
+          },
+          {
+            widgetType: 'number',
+            metricKey: 'bizImpactedServices',
+            title: 'Impacted business services',
+            position: { x: 8, y: 2, w: 4, h: 4 },
+            config: {},
+          },
+          {
+            widgetType: 'table',
+            metricKey: 'serviceTable',
+            title: 'Service breakdown',
+            position: { x: 0, y: 6, w: 12, h: 4 },
+            config: { viz: 'table' },
+          },
+        ],
+      },
+    },
+  });
+
+  await prisma.dashboard.create({
+    data: {
+      name: 'Operations Command Center',
+      description: 'Live on-call load, escalation depth, and noisy alert sources.',
+      visibility: 'TEAM',
+      isDefault: false,
+      layout: { metricsVersion: 2 },
+      config: { filters: 'range=7d', refreshSeconds: 60, metricsVersion: 2 },
+      userId: input.adminId,
+      teamId: input.teams[0]?.id ?? null,
+      widgets: {
+        create: [
+          {
+            widgetType: 'number',
+            metricKey: 'escalationRate',
+            position: { x: 0, y: 0, w: 4, h: 2 },
+            config: {},
+          },
+          {
+            widgetType: 'number',
+            metricKey: 'afterHoursRate',
+            position: { x: 4, y: 0, w: 4, h: 2 },
+            config: {},
+          },
+          {
+            widgetType: 'number',
+            metricKey: 'changeLinkedRate',
+            position: { x: 8, y: 0, w: 4, h: 2 },
+            config: {},
+          },
+          {
+            widgetType: 'hbar',
+            metricKey: 'noisyServices',
+            position: { x: 0, y: 2, w: 12, h: 4 },
+            config: { viz: 'hbar' },
+          },
+        ],
+      },
+    },
+  });
+
+  await prisma.reportSchedule.create({
+    data: {
+      dashboardId: execDashboard.id,
+      ownerId: input.adminId,
+      cadence: 'WEEKLY',
+      hour: 9,
+      weekday: 1,
+      timeZone: 'UTC',
+      filters: 'range=7d',
+      recipientUserIds: [input.adminId],
+      enabled: true,
+      nextRunAt: minutesFrom(new Date(), 60 * 24 * 3),
+      lastRunAt: daysAgo(4),
+      lastStatus: 'SENT',
+      aiSummary: true,
+    },
+  });
+
+  // Auto-Investigation Policy & Decisions + Squire Service Policies
+  const autoInvDef = {
+    rules: [
+      {
+        id: 'p1-p2',
+        label: 'P1 or P2 critical triage',
+        enabled: true,
+        match: { priority: { in: ['P1', 'P2'] } },
+        action: {
+          depth: 'INVESTIGATE',
+          startDelaySeconds: 20,
+          onlyIfStillOpen: true,
+          delivery: {
+            targets: ['ALERT_THREAD', 'WAR_ROOM'],
+            content: 'VERDICT',
+            updates: 'EDIT_IN_PLACE',
+            minConfidence: 0,
+            suppressInconclusive: false,
+            suppressIfResolved: true,
+            maxPostsPerHour: 6,
+          },
+        },
+      },
+      {
+        id: 'high-urgency',
+        label: 'High urgency escalation summary',
+        enabled: true,
+        match: { urgency: { in: ['HIGH'] } },
+        action: {
+          depth: 'ESCALATING',
+          startDelaySeconds: 20,
+          onlyIfStillOpen: true,
+          delivery: {
+            targets: ['ALERT_THREAD'],
+            content: 'VERDICT',
+            updates: 'EDIT_IN_PLACE',
+            minConfidence: 0,
+            suppressInconclusive: true,
+            suppressIfResolved: true,
+            maxPostsPerHour: 6,
+          },
+        },
+      },
+    ],
+    extraction: [],
+    stormCap: { maxRuns: 30, windowMinutes: 10 },
+  };
+
+  const autoInvPolicy = await prisma.autoInvestigationPolicy.create({
+    data: {
+      scopeKey: 'WORKSPACE',
+      mode: 'ON',
+      inheritParent: false,
+      definition: autoInvDef,
+      revision: 1,
+      updatedById: input.adminId,
+    },
+  });
+
+  for (const [idx, incident] of input.incidents.slice(0, 3).entries()) {
+    await prisma.autoInvestigationDecision.create({
+      data: {
+        incidentId: incident.id,
+        policyId: autoInvPolicy.id,
+        policyRevision: 1,
+        scopeKey: 'WORKSPACE',
+        ruleId: idx === 0 ? 'p1-p2' : 'high-urgency',
+        mode: 'ON',
+        trigger: 'OPENED',
+        depth: idx === 0 ? 'INVESTIGATE' : 'ESCALATING',
+        ranDepth: idx === 0 ? 'INVESTIGATE' : 'SUMMARY',
+        urgency: incident.urgency,
+        priority: incident.priority,
+        facts: {
+          incidentId: incident.id,
+          urgency: incident.urgency,
+          priority: incident.priority,
+          severity: 'critical',
+          rawSeverity: 'critical',
+          source: 'prometheus',
+          serviceId: incident.serviceId,
+          teamId: input.teams[0]?.id ?? null,
+          environment: 'production',
+          labels: { env: 'production' },
+          trigger: 'OPENED',
+          storm: 'NONE',
+          inMaintenance: false,
+          visibility: 'PUBLIC',
+          businessServiceIds: input.businessServiceIds.slice(0, 1),
+        },
+        estimatedCostMicros: 42000,
+        costMicros: 36500 + idx * 4000,
+        outcome: idx === 2 ? 'SKIPPED_BUDGET' : 'RAN',
+        serviceId: incident.serviceId,
+        teamId: input.teams[0]?.id ?? null,
+        evidenceMs: 1850 + idx * 420,
+        inputTokens: 6400 + idx * 900,
+        cacheReadTokens: 3100,
+        feedback: idx === 0 ? 'HELPFUL' : null,
+        feedbackById: idx === 0 ? input.adminId : null,
+        feedbackAt: idx === 0 ? hoursAgo(1) : null,
+        createdAt: incident.createdAt,
+        completedAt: minutesFrom(incident.createdAt, 1),
+      },
+    });
+  }
+
+  for (const svc of input.services.slice(0, 3)) {
+    await prisma.squireServicePolicy.create({
+      data: {
+        serviceId: svc.id,
+        briefingEnabled: true,
+        nudgeAfterMinutes: 30,
+        postmortemDraftEnabled: true,
+        investigationEnabled: true,
+      },
+    });
+  }
+
+  if (sched0) {
+    await prisma.squireHeadsUp.create({
+      data: {
+        userId: input.adminId,
+        shiftKey: `${sched0.id}:${hoursAgo(24).toISOString().slice(0, 13)}`,
+        channels: ['IN_APP', 'SLACK'],
+        deliveredAt: hoursAgo(2),
+      },
+    });
+  }
+
+  // System Health Samples across last 12 hours
+  for (let h = 11; h >= 0; h--) {
+    const isDegraded = h === 4;
+    await prisma.systemHealthSample.create({
+      data: {
+        at: hoursAgo(h),
+        overall: isDegraded ? 'degraded' : 'healthy',
+        scorePercent: isDegraded ? 87.5 : 100,
+        failingCheckIds: isDegraded ? ['notification-worker-lag'] : [],
+      },
+    });
+  }
+
+  return { execDashboard, commanderRole };
+}
+
 async function clearDatabase() {
   const deleteOperations: Prisma.PrismaPromise<unknown>[] = [
     prisma.statusPageWebhook.deleteMany(),
@@ -905,9 +2717,58 @@ async function clearDatabase() {
     prisma.tag.deleteMany(),
     prisma.incidentNote.deleteMany(),
     prisma.incidentEvent.deleteMany(),
+    prisma.externalIssueLink.deleteMany(),
+    prisma.actionItem.deleteMany(),
+    prisma.postmortemVersion.deleteMany(),
+    prisma.postmortemContributor.deleteMany(),
     prisma.postmortem.deleteMany(),
+    prisma.incidentRoleAssignment.deleteMany(),
+    prisma.userIncidentSubscription.deleteMany(),
+    prisma.incidentBusinessServiceImpact.deleteMany(),
+    prisma.businessServiceFollower.deleteMany(),
+    prisma.businessServiceMember.deleteMany(),
+    prisma.businessServiceReviewRun.deleteMany(),
+    prisma.businessService.deleteMany(),
+    prisma.serviceDependencyEdgeStats.deleteMany(),
+    prisma.serviceDependency.deleteMany(),
+    prisma.savedGraphView.deleteMany(),
+    prisma.prePagingDecision.deleteMany(),
+    prisma.noiseControlPolicy.deleteMany(),
+    prisma.noiseControlPolicyVersion.deleteMany(),
+    prisma.suppressionRule.deleteMany(),
+    prisma.heartbeatMonitor.deleteMany(),
+    prisma.changeServiceMapping.deleteMany(),
+    prisma.changeEvent.deleteMany(),
+    prisma.autoInvestigationDecision.deleteMany(),
+    prisma.autoInvestigationPolicy.deleteMany(),
+    prisma.squireServicePolicy.deleteMany(),
+    prisma.squireHeadsUp.deleteMany(),
+    prisma.systemHealthSample.deleteMany(),
+    prisma.reportSchedule.deleteMany(),
+    prisma.dashboardShareLink.deleteMany(),
+    prisma.dashboardWidget.deleteMany(),
+    prisma.dashboard.deleteMany(),
+    prisma.runbookStepAttempt.deleteMany(),
+    prisma.runbookExecutionStep.deleteMany(),
+    prisma.runbookExecution.deleteMany(),
+    prisma.runbookTriggerCondition.deleteMany(),
+    prisma.runbookTrigger.deleteMany(),
+    prisma.serviceAutomationRule.deleteMany(),
+    prisma.runbookInput.deleteMany(),
+    prisma.runbookAgentPoolMember.deleteMany(),
+    prisma.runbookSecret.deleteMany(),
+    prisma.runbook.updateMany({ data: { draftVersionId: null, publishedVersionId: null } }),
+    prisma.$executeRaw`TRUNCATE TABLE "RunbookVersion" CASCADE`,
+    prisma.runbook.deleteMany(),
+    prisma.runbookAgentPool.deleteMany(),
+    prisma.runbookAgent.deleteMany(),
     prisma.alert.deleteMany(),
     prisma.incident.deleteMany(),
+    prisma.maintenanceWindowService.deleteMany(),
+    prisma.maintenanceWindow.deleteMany(),
+    prisma.onCallCoverRequest.deleteMany(),
+    prisma.accessRequest.deleteMany(),
+    prisma.accessGrant.deleteMany(),
     prisma.integration.deleteMany(),
     prisma.webhookIntegration.deleteMany(),
     prisma.slackIntegration.deleteMany(),
@@ -933,6 +2794,7 @@ async function clearDatabase() {
     prisma.systemSettings.deleteMany(),
     prisma.systemConfig.deleteMany(),
     prisma.user.deleteMany(),
+    prisma.customRole.deleteMany(),
   ];
 
   await prisma.$transaction(deleteOperations);
@@ -1357,12 +3219,8 @@ async function main() {
     });
   }
 
-  const incidents: Array<{
-    id: string;
-    urgency: IncidentUrgency;
-    status: IncidentStatus;
-    createdAt: Date;
-  }> = [];
+  const incidents: SeedIncidentRef[] = [];
+  const activeUsers = seededUsers.filter(u => u.status === 'ACTIVE');
 
   for (let i = 0; i < seedConfig.incidents; i++) {
     const service = services[i % services.length];
@@ -1391,17 +3249,18 @@ async function main() {
         ? clampToNow(minutesFrom(acknowledgedAt ?? createdAt, resolveDelay))
         : null;
 
-    const activeUsers = seededUsers.filter(u => u.status === 'ACTIVE');
     const assignedUser = activeUsers[(i % (activeUsers.length - 1)) + 1] ?? admin;
     const isUserAssigned = i % 3 === 0;
+    const priority = urgency === 'HIGH' ? 'P1' : urgency === 'MEDIUM' ? 'P2' : 'P3';
+    const title = `${service.name}: ${scenario.title}`;
 
     const incident = await prisma.incident.create({
       data: {
-        title: `${service.name}: ${scenario.title}`,
+        title,
         description: scenario.desc,
         status,
         urgency,
-        priority: urgency === 'HIGH' ? 'P1' : urgency === 'MEDIUM' ? 'P2' : 'P3',
+        priority,
         serviceId: service.id,
         teamId: isUserAssigned ? null : service.teamId,
         assigneeId: isUserAssigned ? assignedUser.id : null,
@@ -1425,7 +3284,17 @@ async function main() {
       },
     });
 
-    incidents.push({ id: incident.id, urgency, status, createdAt });
+    incidents.push({
+      id: incident.id,
+      title,
+      urgency,
+      status,
+      serviceId: service.id,
+      serviceName: service.name,
+      createdAt,
+      resolvedAt,
+      priority,
+    });
 
     await prisma.incidentEvent.create({
       data: { incidentId: incident.id, message: 'Incident triggered', createdAt },
@@ -1476,6 +3345,10 @@ async function main() {
         incidentId: incident.id,
         serviceId: service.id,
         status: resolvedAt ? 'RESOLVED' : 'TRIGGERED',
+        severity: urgency === 'HIGH' ? 'critical' : urgency === 'MEDIUM' ? 'warning' : 'info',
+        resourceKey: `svc/${service.name.toLowerCase().replace(/\s+/g, '-')}`,
+        labels: { env: 'production', region: i % 2 === 0 ? 'us-east-1' : 'eu-west-1' },
+        fingerprintHash: sha256(`alert-${incident.id}`).slice(0, 32),
         dedupKey: `alert-${incident.id}`,
         payload: {
           source: 'cloudwatch',
@@ -1499,26 +3372,6 @@ async function main() {
         attempts: 1,
       },
     });
-
-    if (resolvedAt && urgency !== 'LOW' && i % 3 === 0) {
-      await prisma.postmortem.create({
-        data: {
-          incidentId: incident.id,
-          title: `Postmortem: ${scenario.title}`,
-          summary: 'Summary of impact and recovery steps.',
-          rootCause: 'Capacity planning shortfall',
-          resolution: 'Scaled primary database cluster',
-          actionItems: [
-            { owner: 'Platform', action: 'Add capacity alerts', dueDate: '2025-03-01' },
-            { owner: 'SRE', action: 'Update runbook', dueDate: '2025-03-10' },
-          ],
-          status: 'PUBLISHED',
-          isPublic: true,
-          publishedAt: minutesFrom(resolvedAt, 10),
-          createdById: admin.id,
-        },
-      });
-    }
   }
 
   const customFields = await prisma.customField.createMany({
@@ -1709,13 +3562,52 @@ async function main() {
     },
   });
 
+  await seedPostmortemEcosystem({
+    adminId: admin.id,
+    activeUsers,
+    incidents,
+  });
+
+  const businessServices = await seedBusinessAndDependencyCatalog({
+    adminId: admin.id,
+    teams,
+    policies,
+    services,
+    incidents,
+  });
+
+  await seedNoiseAndChangeIntelligence({
+    adminId: admin.id,
+    services,
+    incidents,
+  });
+
+  const { rbRecovery } = await seedRunbookAutomation({
+    adminId: admin.id,
+    teams,
+    services,
+    incidents,
+  });
+
+  const { execDashboard, commanderRole } = await seedGovernanceAndInsights({
+    adminId: admin.id,
+    activeUsers,
+    teams,
+    schedules,
+    services,
+    incidents,
+    businessServiceIds: businessServices.map(item => item.id),
+  });
+
   await prisma.auditLog.createMany({
     data: [
       {
         action: 'INCIDENT_CREATED',
-        entityType: 'SERVICE',
-        entityId: services[0]?.id,
+        entityType: 'INCIDENT',
+        entityId: incidents[0]?.id,
         actorId: admin.id,
+        actorEmail: admin.email,
+        actorName: admin.name,
         details: { source: 'seed' },
       },
       {
@@ -1723,6 +3615,8 @@ async function main() {
         entityType: 'SERVICE',
         entityId: services[0]?.id,
         actorId: admin.id,
+        actorEmail: admin.email,
+        actorName: admin.name,
         details: { status: services[0]?.status },
       },
       {
@@ -1730,7 +3624,45 @@ async function main() {
         entityType: 'ESCALATION_POLICY',
         entityId: policies[0]?.id,
         actorId: admin.id,
+        actorEmail: admin.email,
+        actorName: admin.name,
         details: { name: policies[0]?.id },
+      },
+      {
+        action: 'BUSINESS_SERVICE_CREATED',
+        entityType: 'BUSINESS_SERVICE',
+        entityId: businessServices[0]?.id,
+        actorId: admin.id,
+        actorEmail: admin.email,
+        actorName: admin.name,
+        details: { name: businessServices[0]?.name },
+      },
+      {
+        action: 'RUNBOOK_PUBLISHED',
+        entityType: 'RUNBOOK',
+        entityId: rbRecovery.id,
+        actorId: admin.id,
+        actorEmail: admin.email,
+        actorName: admin.name,
+        details: { slug: rbRecovery.slug },
+      },
+      {
+        action: 'DASHBOARD_CREATED',
+        entityType: 'DASHBOARD',
+        entityId: execDashboard.id,
+        actorId: admin.id,
+        actorEmail: admin.email,
+        actorName: admin.name,
+        details: { visibility: execDashboard.visibility },
+      },
+      {
+        action: 'CUSTOM_ROLE_CREATED',
+        entityType: 'CUSTOM_ROLE',
+        entityId: commanderRole.id,
+        actorId: admin.id,
+        actorEmail: admin.email,
+        actorName: admin.name,
+        details: { name: commanderRole.name },
       },
     ],
   });

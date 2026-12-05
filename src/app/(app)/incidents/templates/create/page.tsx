@@ -1,14 +1,19 @@
-import prisma from '@/lib/prisma';
-import { PAGEABLE_USER_WHERE } from '@/lib/authorization';
 import Link from 'next/link';
-import { getUserPermissions } from '@/lib/rbac';
+import { getCurrentAuthorizationActor, getUserPermissions } from '@/lib/rbac';
+import { loadTemplateEditorOptions } from '@/lib/incidents/template-editor-options';
 import { redirect } from 'next/navigation';
 import TemplateCreateForm from '@/components/incident/TemplateCreateForm';
-import DetailHeroBanner from '@/components/ui/DetailHeroBanner';
-import { createTemplateAction } from '../../template-actions';
+import { PageHeader } from '@/components/patterns';
+import { pageHeaderActionClass } from '@/components/patterns/PageHeader';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/shadcn/alert';
 import { Button } from '@/components/ui/shadcn/button';
-import { LayoutTemplate, ArrowLeft, AlertCircle } from 'lucide-react';
+import { createTemplateAction } from '../../template-actions';
+import { AlertCircle, ArrowLeft, LayoutTemplate } from 'lucide-react';
 import { requirePageAccess } from '@/lib/access/server';
+
+export const metadata = {
+  title: 'Create Incident Template | OpsKnight',
+};
 
 export default async function CreateTemplatePage({
   searchParams,
@@ -17,67 +22,51 @@ export default async function CreateTemplatePage({
 }) {
   await requirePageAccess('/incidents/templates/create');
   const permissions = await getUserPermissions();
-  const canManageTemplates = permissions.isResponderOrAbove;
 
-  if (!canManageTemplates) {
+  if (!permissions.isResponderOrAbove) {
     redirect('/incidents/templates');
   }
 
-  const [services, users] = await Promise.all([
-    prisma.service.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
-    prisma.user.findMany({
-      where: { status: 'ACTIVE', ...PAGEABLE_USER_WHERE },
-      orderBy: { name: 'asc' },
-      select: { id: true, name: true },
-    }),
+  const [{ services, users }, resolvedSearchParams] = await Promise.all([
+    getCurrentAuthorizationActor().then(loadTemplateEditorOptions),
+    searchParams,
   ]);
-  const resolvedSearchParams = await searchParams;
   const errorCode = resolvedSearchParams?.error;
 
   return (
-    <main className="w-full px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-6">
-      {/* Unified Hero Banner */}
-      <DetailHeroBanner
-        breadcrumb={{
-          label: 'Templates',
-          href: '/incidents/templates',
-          current: 'New Template',
-        }}
-        tag="Configuration"
+    <div className="w-full space-y-6">
+      <PageHeader
+        eyebrow="Incident management"
         title="Create Incident Template"
-        subtitle="Configure reusable defaults for common outage scenarios to dispatch responders with zero lag."
-        icon={
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-zinc-800/80 text-white border border-zinc-700/80 shadow-2xs">
-            <LayoutTemplate className="h-6 w-6 text-rose-500" />
-          </div>
-        }
-        actions={
-          <Link href="/incidents/templates">
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5 border-zinc-700 bg-zinc-800/60 text-zinc-200 hover:bg-zinc-700 hover:text-white cursor-pointer"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
+        description="Configure reusable defaults for incident title, severity, affected service, and initial roles."
+        icon={LayoutTemplate}
+        breadcrumbs={[
+          { label: 'Incidents', href: '/incidents' },
+          { label: 'Templates', href: '/incidents/templates' },
+          { label: 'Create' },
+        ]}
+        secondaryActions={
+          <Button asChild variant="outline" size="sm" className={pageHeaderActionClass}>
+            <Link href="/incidents/templates">
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Back to Templates
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         }
       />
 
       {errorCode === 'duplicate-template' && (
-        <div className="flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-destructive shadow-2xs animate-in fade-in slide-in-from-top-2">
-          <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
-          <div>
-            <h4 className="text-sm font-bold">Template Name Conflict</h4>
-            <p className="text-xs opacity-90 mt-0.5">
-              An incident template with this name already exists. Please choose a unique name.
-            </p>
-          </div>
-        </div>
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" aria-hidden="true" />
+          <AlertTitle>Template name already in use</AlertTitle>
+          <AlertDescription>
+            An incident template with this name already exists. Choose a distinct template name and
+            try saving again.
+          </AlertDescription>
+        </Alert>
       )}
 
       <TemplateCreateForm services={services} users={users} action={createTemplateAction} />
-    </main>
+    </div>
   );
 }

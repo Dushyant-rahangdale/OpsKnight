@@ -710,7 +710,7 @@ export default function DashboardHistorySection() {
             role="radiogroup"
             aria-label="Reporting period"
             data-testid="command-period"
-            className="inline-flex h-8 items-center rounded-md border border-border bg-muted/60 p-0.5 text-xs font-medium"
+            className="inline-flex items-center rounded-md border border-border bg-muted/60 p-0.5 text-xs font-medium sm:h-8"
           >
             {HISTORY_RANGES.map(range => (
               <button
@@ -721,7 +721,7 @@ export default function DashboardHistorySection() {
                 data-testid={`period-${range}`}
                 onClick={() => setQuery({ range })}
                 className={cn(
-                  'h-full rounded-sm px-3 tabular-nums outline-hidden transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring',
+                  'min-h-11 sm:min-h-0 sm:h-full rounded-sm px-3 tabular-nums outline-hidden transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring',
                   query.range === range
                     ? 'bg-card text-foreground shadow-2xs'
                     : 'text-muted-foreground hover:text-foreground'
@@ -733,7 +733,7 @@ export default function DashboardHistorySection() {
           </div>
           <Link
             href={`/reports?range=${query.range}d`}
-            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground outline-hidden transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-11 sm:min-h-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground outline-hidden transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             Full analytics
             <ArrowRight className="h-3 w-3 shrink-0" aria-hidden />

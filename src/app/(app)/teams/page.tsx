@@ -13,13 +13,20 @@ import { requirePageAccess } from '@/lib/access/server';
 export default async function TeamsPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ page?: string; q?: string; search?: string; status?: string }>;
+  searchParams?: Promise<{
+    page?: string;
+    q?: string;
+    search?: string;
+    status?: string;
+    create?: string;
+  }>;
 }) {
   await requirePageAccess('/teams');
   const params = await searchParams;
   const requestedPage = parsePageParam(params?.page);
   const searchQuery = (params?.q || params?.search || '').trim();
   const statusFilter = params?.status || 'all';
+  const openCreate = params?.create === '1';
   const teamScope = await getViewableTeamWhere();
 
   const filterConditions: Prisma.TeamWhereInput[] = [teamScope];
@@ -145,10 +152,13 @@ export default async function TeamsPage({
   const canCreateTeam = permissions.isAdminOrResponder;
 
   return (
-    <main className="mx-auto w-full max-w-[1600px] space-y-6 p-4 md:p-6">
+    <div className="w-full space-y-5">
       <DetailHeroBanner
         tag="Organization & Ownership"
         title="Teams"
+        actions={
+          <TeamCreateForm action={createTeam} canCreate={canCreateTeam} defaultOpen={openCreate} />
+        }
         icon={
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15 text-primary-foreground ring-1 ring-inset ring-primary-foreground/20">
             <Users className="h-6 w-6" aria-hidden="true" />
@@ -179,9 +189,6 @@ export default async function TeamsPage({
         ]}
       />
 
-      {/* Top Action: Create Team Dashed Expander */}
-      <TeamCreateForm action={createTeam} canCreate={canCreateTeam} />
-
       <TeamDirectoryList
         teams={teams}
         pagination={{
@@ -198,6 +205,6 @@ export default async function TeamsPage({
         currentSearch={searchQuery}
         currentStatus={statusFilter}
       />
-    </main>
+    </div>
   );
 }

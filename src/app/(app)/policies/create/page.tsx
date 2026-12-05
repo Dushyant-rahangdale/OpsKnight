@@ -1,9 +1,8 @@
 import { redirect } from 'next/navigation';
 import { getUserPermissions } from '@/lib/rbac';
 import PolicyForm from '@/components/policies/PolicyForm';
-import { Button } from '@/components/ui/shadcn/button';
-import { ArrowLeft } from 'lucide-react';
-import Link from 'next/link';
+import { PageHeader } from '@/components/patterns';
+import { ShieldAlert } from 'lucide-react';
 import { requirePageAccess } from '@/lib/access/server';
 
 export const metadata = {
@@ -19,21 +18,16 @@ export default async function CreatePolicyPage() {
   }
 
   return (
-    <div className="w-full px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-8 space-y-4 sm:space-y-6">
-      <div>
-        <Link href="/policies">
-          <Button variant="ghost" size="sm" className="pl-0 text-ink-500 mb-4 hover:text-ink-900">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Policies
-          </Button>
-        </Link>
-        <h1 className="text-2xl font-extrabold tracking-tight tracking-tight text-ink-900">
-          Create Escalation Policy
-        </h1>
-        <p className="text-ink-500 mt-1">Set up a new policy to manage incident notifications.</p>
-      </div>
+    <div className="w-full space-y-6">
+      <PageHeader
+        eyebrow="Incident response routing"
+        title="Create Escalation Policy"
+        description="Set up a new policy to manage incident notifications."
+        icon={ShieldAlert}
+        breadcrumbs={[{ label: 'Escalation Policies', href: '/policies' }, { label: 'Create' }]}
+      />
 
-      <div className="rounded-xl border border-ink-200 bg-card p-6 shadow-xs">
+      <div className="max-w-3xl rounded-lg border border-border bg-card p-4 shadow-xs sm:p-6">
         <PolicyForm />
       </div>
     </div>

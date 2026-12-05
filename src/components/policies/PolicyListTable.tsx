@@ -65,10 +65,9 @@ export default function PolicyListTable({ policies, canManagePolicies }: PolicyL
         <div
           key={policy.id}
           className={cn(
-            'group relative rounded-2xl border bg-card shadow-[0_1px_0_rgba(0,0,0,0.03)] transition-all',
-            'hover:shadow-md hover:-translate-y-px',
-            'focus-within:ring-2 focus-within:ring-primary/20',
-            'border-ink-200',
+            'group relative rounded-xl border border-border bg-card shadow-2xs transition-colors',
+            'hover:border-foreground/25',
+            'focus-within:ring-2 focus-within:ring-ring',
             navigatingId === policy.id && 'opacity-70 pointer-events-none'
           )}
           onClick={e => {
@@ -93,8 +92,8 @@ export default function PolicyListTable({ policies, canManagePolicies }: PolicyL
         >
           {/* Loading overlay */}
           {navigatingId === policy.id && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/60 backdrop-blur-[1px] rounded-2xl">
-              <div className="flex items-center gap-2 px-4 py-2 bg-primary/10 rounded-full">
+            <div className="absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-card/75 backdrop-blur-xs">
+              <div className="flex items-center gap-2 rounded-full bg-primary/10 px-4 py-2">
                 <Loader2 className="h-4 w-4 animate-spin text-primary" />
                 <span className="text-sm font-medium text-primary">Opening...</span>
               </div>
@@ -109,7 +108,7 @@ export default function PolicyListTable({ policies, canManagePolicies }: PolicyL
                   data-no-row-nav="true"
                   onClick={e => e.stopPropagation()}
                   className={cn(
-                    'block font-extrabold text-ink-900 leading-tight truncate',
+                    'block font-semibold text-foreground leading-tight truncate',
                     titleText,
                     'group-hover:text-primary transition-colors'
                   )}
@@ -119,14 +118,19 @@ export default function PolicyListTable({ policies, canManagePolicies }: PolicyL
               </div>
 
               {policy.description && (
-                <p className="text-sm text-ink-600 line-clamp-1">{policy.description}</p>
+                <p className="text-sm text-muted-foreground line-clamp-1">{policy.description}</p>
               )}
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <div className={cn('flex flex-wrap items-center gap-3 text-ink-500', metaText)}>
+                <div
+                  className={cn(
+                    'flex flex-wrap items-center gap-3 text-muted-foreground',
+                    metaText
+                  )}
+                >
                   {/* Steps Badge */}
-                  <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-ink-100 border border-ink-200 text-ink-700 font-medium">
-                    <Clock className="h-3 w-3" />
+                  <div className="flex items-center gap-1.5 rounded-md border border-border bg-muted px-2 py-0.5 font-medium text-foreground">
+                    <Clock className="h-3 w-3 text-muted-foreground" />
                     {policy.stepCount} step{policy.stepCount !== 1 ? 's' : ''}
                   </div>
 
@@ -134,7 +138,7 @@ export default function PolicyListTable({ policies, canManagePolicies }: PolicyL
 
                   {/* Services Badge */}
                   <div className="flex items-center gap-1.5">
-                    <ShieldCheck className="h-3.5 w-3.5 text-ink-400" />
+                    <ShieldCheck className="h-3.5 w-3.5 text-muted-foreground" />
                     <span>
                       {policy.serviceCount} service{policy.serviceCount !== 1 ? 's' : ''}
                     </span>
@@ -151,11 +155,14 @@ export default function PolicyListTable({ policies, canManagePolicies }: PolicyL
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-8 w-8 p-0 rounded-full bg-ink-50 hover:bg-ink-100 border border-ink-200"
+                      className="h-9 w-9 sm:h-8 sm:w-8 p-0 rounded-full border border-border bg-muted/50 hover:bg-muted"
                       onClick={e => e.stopPropagation()}
                       aria-label={`Actions for ${policy.name}`}
                     >
-                      <MoreHorizontal className="h-4 w-4 text-ink-600" aria-hidden="true" />
+                      <MoreHorizontal
+                        className="h-4 w-4 text-muted-foreground"
+                        aria-hidden="true"
+                      />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">

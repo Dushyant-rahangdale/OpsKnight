@@ -8,7 +8,6 @@ import {
   KeyRound,
   Clock,
   Link2,
-  Sparkles,
   ArrowRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
@@ -156,8 +155,8 @@ export default function AuthenticationOverview({
       <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-0.5 min-w-0">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-primary shrink-0" />
-            <span className="text-xs font-bold uppercase tracking-wider text-primary">
+            <ArrowRight className="h-4 w-4 text-primary shrink-0" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-primary">
               Next Step
             </span>
           </div>
@@ -328,9 +327,9 @@ export default function AuthenticationOverview({
       )}
 
       {/* Interactive Workflow & Navigation Guide */}
-      <div className="rounded-xl border border-border/80 bg-card p-4 sm:p-5 shadow-2xs space-y-3">
+      <div className="rounded-lg border border-border bg-card p-4 sm:p-5 shadow-xs space-y-3">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-primary" />
+          <Shield className="h-4 w-4 text-muted-foreground" />
           <h3 className="text-sm font-semibold text-foreground">How setup works</h3>
         </div>
         <div className="grid gap-2.5 sm:grid-cols-2 text-xs leading-relaxed">
@@ -346,7 +345,7 @@ export default function AuthenticationOverview({
               body: 'Choose whether new people get an account automatically, which email domains are allowed, and approve existing accounts in bulk.',
             },
             {
-              icon: <Sparkles className="h-3.5 w-3.5 text-primary" />,
+              icon: <KeyRound className="h-3.5 w-3.5 text-primary" />,
               title: AUTH_TAB_LABELS.roles,
               body: 'Optional. Give people a role and teams from their identity provider groups, and try your rules with sample claims.',
             },

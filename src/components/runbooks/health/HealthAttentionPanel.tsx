@@ -33,11 +33,11 @@ export function HealthAttentionPanel({
     return (
       <section
         aria-label="Automation health status"
-        className="flex flex-col gap-4 rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/50 backdrop-blur-xs p-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between"
+        className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between"
       >
         <div className="flex items-start gap-3.5">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground border border-border/60 shadow-2xs">
-            <Bot className="h-5 w-5" aria-hidden="true" />
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground border border-border">
+            <Bot className="h-4 w-4" aria-hidden="true" />
           </span>
           <div className="space-y-0.5">
             <h3 className="text-sm font-semibold tracking-tight text-foreground">
@@ -74,15 +74,13 @@ export function HealthAttentionPanel({
       <section
         aria-label="Automation health status"
         className={cn(
-          'flex items-center gap-3.5 rounded-2xl border p-4.5 shadow-2xs backdrop-blur-xs',
-          isHealthy
-            ? 'border-emerald-500/30 bg-emerald-500/4'
-            : 'border-border/80 bg-card/90 dark:bg-card/50'
+          'flex items-center gap-3.5 rounded-lg border p-4 shadow-xs',
+          isHealthy ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-border bg-card'
         )}
       >
         <span
           className={cn(
-            'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border shadow-2xs',
+            'flex h-8 w-8 shrink-0 items-center justify-center rounded-md border',
             isHealthy
               ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
               : 'border-border bg-muted text-muted-foreground'
@@ -167,10 +165,10 @@ export function HealthAttentionPanel({
             <div
               key={issue.id}
               className={cn(
-                'group relative flex flex-col justify-between rounded-2xl border p-5 shadow-2xs transition-all hover:shadow-xs backdrop-blur-xs',
+                'group relative flex flex-col justify-between rounded-lg border bg-card p-5 shadow-xs transition-colors',
                 isDanger
-                  ? 'border-rose-500/35 bg-card/90 dark:bg-card/50 hover:border-rose-500/60'
-                  : 'border-amber-500/35 bg-card/90 dark:bg-card/50 hover:border-amber-500/60'
+                  ? 'border-rose-500/35 hover:border-rose-500/60'
+                  : 'border-amber-500/35 hover:border-amber-500/60'
               )}
             >
               <div>
@@ -178,7 +176,7 @@ export function HealthAttentionPanel({
                 <div className="flex items-center justify-between gap-3">
                   <span
                     className={cn(
-                      'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border shadow-2xs',
+                      'flex h-8 w-8 shrink-0 items-center justify-center rounded-md border',
                       isDanger
                         ? 'border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400'
                         : 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400'
@@ -189,15 +187,13 @@ export function HealthAttentionPanel({
 
                   <span
                     className={cn(
-                      'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide uppercase ring-1 ring-inset',
+                      'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-2xs font-bold tracking-wide uppercase ring-1 ring-inset',
                       isDanger
                         ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 ring-rose-500/30'
                         : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 ring-amber-500/30'
                     )}
                   >
-                    {isDanger && (
-                      <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse" />
-                    )}
+                    {isDanger && <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />}
                     {isDanger ? 'Critical' : 'Warning'}
                   </span>
                 </div>

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { LogPagination, LogTimestamp, MonoId } from '@/components/audit/LogTable';
+import AuditLogTable from '@/components/audit/AuditLogTable';
 
 describe('log table kit', () => {
   it('copies the full id from a shortened monospace id and confirms it', async () => {
@@ -34,5 +35,30 @@ describe('log table kit', () => {
     );
     const nav = screen.getByRole('navigation', { name: 'Audit log pages' });
     expect(nav).toHaveTextContent('Page 2 of 3');
+  });
+
+  it('renders mobile cards and opens slide-over sheet with recorded fields on audit entry inspect', () => {
+    const log = {
+      id: 'audit-1',
+      createdAt: '2026-10-01T12:00:00.000Z',
+      action: 'SERVICE_UPDATED',
+      entityType: 'SERVICE',
+      entityId: 'svc-1',
+      actorName: 'Priya',
+      actorEmail: 'priya@example.com',
+      actor: { id: 'u-1', name: 'Priya', email: 'priya@example.com', avatarUrl: null },
+      details: '{"name":"Checkout API","slaTier":"Gold"}',
+    };
+
+    render(<AuditLogTable logs={[log]} userTimeZone="UTC" page={1} pageSize={50} totalCount={1} />);
+
+    const mobileList = screen.getByRole('list', { name: 'Audit log entries' });
+    expect(within(mobileList).getByText('Priya')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Inspect details for SERVICE_UPDATED/ }));
+    const sheet = screen.getByRole('dialog');
+    expect(within(sheet).getByText('Recorded Fields')).toBeInTheDocument();
+    expect(within(sheet).getByText('Checkout API')).toBeInTheDocument();
+    expect(within(sheet).getByText('Raw JSON Payload')).toBeInTheDocument();
   });
 });

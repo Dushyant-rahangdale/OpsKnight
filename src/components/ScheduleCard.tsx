@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Badge } from '@/components/ui/shadcn/badge';
 import UserAvatar from '@/components/UserAvatar';
-import { RelativeTime } from '@/components/patterns';
+import { RelativeTime, TruncatedText } from '@/components/patterns';
 import { Clock, Layers, Users, Calendar } from 'lucide-react';
 import InsightBadge from '@/components/intelligence/insights/InsightBadge';
 import type { OpsInsightCount } from '@/lib/intelligence/ops-insights/contract';
@@ -90,66 +90,65 @@ export default function ScheduleCard({
   return (
     <Link
       href={`/schedules/${schedule.id}`}
-      className="group block rounded-lg border border-border bg-card p-3 transition-colors duration-150 hover:border-primary/30 hover:bg-muted/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+      className="group flex flex-col justify-between overflow-hidden rounded-lg border border-border bg-card shadow-xs transition-colors hover:border-foreground/25 hover:bg-muted/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-            <Calendar className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <span
-            className="truncate text-sm font-semibold text-foreground group-hover:text-primary"
-            title={schedule.name}
-          >
-            {schedule.name}
-          </span>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <InsightBadge count={insights} />
-          <Badge variant="outline" size="xs" className="gap-1.5">
-            <Clock className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
-            {schedule.timeZone}
-          </Badge>
-        </div>
-      </div>
-
-      <div className="mt-2 space-y-0.5 text-xs text-muted-foreground">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className="shrink-0">On call now:</span>
-          {schedule.onCallNow && (
-            <UserAvatar
-              userId={schedule.onCallNow.userId}
-              avatarUrl={schedule.onCallNow.avatarUrl}
-              name={schedule.onCallNow.name}
-              gender={schedule.onCallNow.gender}
-              size="xs"
-              aria-hidden
-            />
-          )}
-          <span className="truncate font-medium text-foreground">
-            {schedule.onCallNow?.name ?? (uniqueUsers.length ? 'No one' : '—')}
-          </span>
-        </div>
-        {schedule.next && (
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span className="shrink-0">Next:</span>
-            <UserAvatar
-              userId={schedule.next.userId}
-              avatarUrl={schedule.next.avatarUrl}
-              name={schedule.next.name}
-              gender={schedule.next.gender}
-              size="xs"
-              aria-hidden
-            />
-            <span className="truncate">
-              <span className="font-medium text-foreground">{schedule.next.name}</span>{' '}
-              <RelativeTime date={schedule.next.start} format="long" />
+      <div className="space-y-2.5 p-3.5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40 text-foreground">
+              <Calendar className="h-4 w-4" aria-hidden="true" />
             </span>
+            <TruncatedText
+              text={schedule.name}
+              className="relative z-10 text-sm font-semibold text-foreground group-hover:text-primary"
+            />
           </div>
-        )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            <InsightBadge count={insights} />
+            <Badge variant="outline" size="xs" className="gap-1.5">
+              <Clock className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+              {schedule.timeZone}
+            </Badge>
+          </div>
+        </div>
+
+        <div className="space-y-1 text-xs text-muted-foreground">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="shrink-0">On call now:</span>
+            {schedule.onCallNow && (
+              <UserAvatar
+                userId={schedule.onCallNow.userId}
+                avatarUrl={schedule.onCallNow.avatarUrl}
+                name={schedule.onCallNow.name}
+                gender={schedule.onCallNow.gender}
+                size="xs"
+                aria-hidden
+              />
+            )}
+            <TruncatedText
+              text={schedule.onCallNow?.name ?? (uniqueUsers.length ? 'No one' : '—')}
+              className="font-medium text-foreground"
+            />
+          </div>
+          {schedule.next && (
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="shrink-0">Next:</span>
+              <UserAvatar
+                userId={schedule.next.userId}
+                avatarUrl={schedule.next.avatarUrl}
+                name={schedule.next.name}
+                gender={schedule.next.gender}
+                size="xs"
+                aria-hidden
+              />
+              <TruncatedText text={schedule.next.name} className="font-medium text-foreground" />
+              <RelativeTime date={schedule.next.start} format="long" className="shrink-0" />
+            </div>
+          )}
+        </div>
       </div>
 
-      <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
+      <div className="flex items-center justify-between border-t border-border bg-muted/20 px-3.5 py-2 text-xs text-muted-foreground">
         <div className="flex items-center gap-3">
           <span className="flex items-center gap-1.5">
             <Layers className="h-3.5 w-3.5" aria-hidden="true" />

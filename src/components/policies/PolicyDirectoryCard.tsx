@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/shadcn/dropdown-menu';
 import InsightBadge from '@/components/intelligence/insights/InsightBadge';
 import type { OpsInsightCount } from '@/lib/intelligence/ops-insights/contract';
-import { RelativeTime } from '@/components/patterns';
+import { RelativeTime, TruncatedText } from '@/components/patterns';
 import {
   ShieldAlert,
   Clock,
@@ -82,7 +82,7 @@ export function PolicyActionsMenu({ policy }: { policy: PolicyDirectoryItem }) {
         <Button
           variant="ghost"
           size="icon"
-          className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+          className="h-11 w-11 sm:h-7 sm:w-7 shrink-0 text-muted-foreground hover:text-foreground"
         >
           <MoreVertical className="h-4 w-4" />
           <span className="sr-only">Actions for {policy.name}</span>
@@ -105,116 +105,119 @@ export default function PolicyDirectoryCard({ policy }: { policy: PolicyDirector
   const remainingServicesCount = policy.services.length - visibleServices.length;
 
   return (
-    <Card className="group flex flex-col justify-between border-border bg-card transition-colors hover:border-primary/40">
-      <CardContent className="space-y-2.5 p-3.5">
-        {/* Header: Title, Description & Action Menu */}
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-center gap-2">
-              <Link
-                href={`/policies/${policy.id}`}
-                className="block truncate text-sm font-semibold text-foreground transition-colors group-hover:text-primary"
-              >
-                {policy.name}
-              </Link>
-              <InsightBadge count={policy.insights} />
+    <Card className="group flex flex-col justify-between overflow-hidden border-border bg-card shadow-xs transition-colors hover:border-foreground/25 hover:bg-muted/20">
+      <CardContent className="flex flex-1 flex-col justify-between space-y-2.5 p-0">
+        <div className="space-y-2.5 p-3.5">
+          {/* Header: Title, Description & Action Menu */}
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-2">
+                <Link
+                  href={`/policies/${policy.id}`}
+                  className="min-w-0 text-sm font-semibold text-foreground transition-colors group-hover:text-primary"
+                >
+                  <TruncatedText text={policy.name} />
+                </Link>
+                <InsightBadge count={policy.insights} />
+              </div>
+              {policy.description && (
+                <TruncatedText
+                  as="p"
+                  lines={2}
+                  text={policy.description}
+                  className="mt-0.5 text-xs text-muted-foreground"
+                />
+              )}
             </div>
-            {policy.description ? (
-              <p className="line-clamp-1 text-xs text-muted-foreground" title={policy.description}>
-                {policy.description}
-              </p>
-            ) : (
-              <p className="text-xs italic text-muted-foreground/60">No description provided</p>
-            )}
+            <div className="-mr-1.5 -mt-1.5">
+              <PolicyActionsMenu policy={policy} />
+            </div>
           </div>
-          <PolicyActionsMenu policy={policy} />
-        </div>
 
-        {/* Step Flow Breakdown */}
-        <div className="space-y-1.5 rounded-md border border-border bg-muted/40 px-2.5 py-2">
-          <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
-            <span className="flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5 text-primary" />
-              <span>
-                {policy.stepCount} Escalation Step{policy.stepCount !== 1 ? 's' : ''}
+          {/* Step Flow Breakdown */}
+          <div className="space-y-1.5 rounded-md border border-border bg-muted/30 px-2.5 py-2">
+            <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+                <span>
+                  {policy.stepCount} Escalation Step{policy.stepCount !== 1 ? 's' : ''}
+                </span>
               </span>
-            </span>
-            <span className="text-[10px]">
-              {policy.stepCount === 0
-                ? 'No steps defined'
-                : `Total duration ~${policyTotalMinutes(policy)}m`}
-            </span>
-          </div>
+              <span className="text-xs">
+                {policy.stepCount === 0
+                  ? 'No steps defined'
+                  : `Total duration ~${policyTotalMinutes(policy)}m`}
+              </span>
+            </div>
 
-          {policy.stepCount > 0 ? (
-            <div className="flex flex-wrap items-center gap-1">
-              {policy.steps.slice(0, 4).map((step, idx) => (
-                <div key={step.id || idx} className="flex items-center gap-1">
-                  <div className="flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 text-[10px] font-medium text-foreground">
-                    <StepTargetIcon targetType={step.targetType} />
-                    <span>{stepTargetName(step, idx)}</span>
-                    {step.delayMinutes > 0 && (
-                      <span className="font-mono text-[9px] text-muted-foreground">
-                        +{step.delayMinutes}m
-                      </span>
+            {policy.stepCount > 0 ? (
+              <div className="flex flex-wrap items-center gap-1">
+                {policy.steps.slice(0, 4).map((step, idx) => (
+                  <div key={step.id || idx} className="flex items-center gap-1">
+                    <div className="flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 text-xs font-medium text-foreground">
+                      <StepTargetIcon targetType={step.targetType} />
+                      <span>{stepTargetName(step, idx)}</span>
+                      {step.delayMinutes > 0 && (
+                        <span className="font-mono text-2xs text-muted-foreground">
+                          +{step.delayMinutes}m
+                        </span>
+                      )}
+                    </div>
+                    {idx < Math.min(policy.steps.length - 1, 3) && (
+                      <ArrowRight className="h-2.5 w-2.5 shrink-0 text-muted-foreground/60" />
                     )}
                   </div>
-                  {idx < Math.min(policy.steps.length - 1, 3) && (
-                    <ArrowRight className="h-2.5 w-2.5 shrink-0 text-muted-foreground/60" />
-                  )}
-                </div>
-              ))}
-              {policy.stepCount > 4 && (
-                <span className="font-mono text-[10px] text-muted-foreground">
-                  +{policy.stepCount - 4} more
-                </span>
-              )}
-            </div>
-          ) : (
-            <p className="rounded border border-amber-100/60 bg-amber-50/50 px-2 py-1 text-[11px] text-amber-700/80 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-              Needs setup: add at least one notification step
-            </p>
-          )}
-        </div>
-
-        {/* Linked Services Section */}
-        <div className="space-y-1">
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            <Server className="h-3 w-3" />
-            <span>Assigned Services ({policy.serviceCount})</span>
+                ))}
+                {policy.stepCount > 4 && (
+                  <span className="font-mono text-xs text-muted-foreground">
+                    +{policy.stepCount - 4} more
+                  </span>
+                )}
+              </div>
+            ) : (
+              <p className="rounded border border-status-elevated-border/30 bg-status-elevated-soft px-2 py-1 text-xs text-status-elevated-deep dark:border-status-elevated/40 dark:bg-status-elevated/15 dark:text-amber-300">
+                Needs setup: add at least one notification step
+              </p>
+            )}
           </div>
 
-          {policy.serviceCount > 0 ? (
-            <div className="flex flex-wrap items-center gap-1">
-              {visibleServices.map(service => (
-                <Link key={service.id} href={`/services/${service.id}`} className="inline-flex">
-                  <Badge
-                    variant="secondary"
-                    className="cursor-pointer border border-border px-1.5 py-0 text-[10px] transition-colors hover:bg-primary/10 hover:text-primary"
-                  >
-                    {service.name}
+          {/* Linked Services Section */}
+          <div className="space-y-1">
+            <div className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <Server className="h-3 w-3" />
+              <span>Assigned Services ({policy.serviceCount})</span>
+            </div>
+
+            {policy.serviceCount > 0 ? (
+              <div className="flex flex-wrap items-center gap-1">
+                {visibleServices.map(service => (
+                  <Link key={service.id} href={`/services/${service.id}`} className="inline-flex">
+                    <Badge
+                      variant="secondary"
+                      size="xs"
+                      className="cursor-pointer border border-border transition-colors hover:bg-primary/10 hover:text-primary"
+                    >
+                      {service.name}
+                    </Badge>
+                  </Link>
+                ))}
+                {remainingServicesCount > 0 && (
+                  <Badge variant="outline" size="xs" className="font-normal text-muted-foreground">
+                    +{remainingServicesCount} more
                   </Badge>
-                </Link>
-              ))}
-              {remainingServicesCount > 0 && (
-                <Badge
-                  variant="outline"
-                  className="px-1.5 py-0 text-[10px] font-normal text-muted-foreground"
-                >
-                  +{remainingServicesCount} more
-                </Badge>
-              )}
-            </div>
-          ) : (
-            <div className="flex items-center gap-1 text-[11px] text-muted-foreground/80">
-              <ShieldAlert className="h-3 w-3" />
-              <span>Unassigned (no services routing here)</span>
-            </div>
-          )}
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                <ShieldAlert className="h-3 w-3" />
+                <span>Unassigned (no services routing here)</span>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Card Footer: Detail Link */}
-        <div className="flex items-center justify-between border-t border-border pt-2 text-[11px]">
+        <div className="flex items-center justify-between border-t border-border bg-muted/20 px-3.5 py-2 text-xs">
           <span className="text-muted-foreground">
             {policy.serviceCount > 0 ? 'Active routing' : 'Standby'} · Updated{' '}
             <RelativeTime date={policy.updatedAt} />

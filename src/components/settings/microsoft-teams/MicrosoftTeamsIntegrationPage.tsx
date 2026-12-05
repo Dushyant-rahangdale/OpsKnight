@@ -34,7 +34,6 @@ import {
   Trash2,
   Shield,
   ArrowUpRight,
-  Sparkles,
   Layers,
   ShieldCheck,
 } from 'lucide-react';
@@ -273,7 +272,7 @@ export default function MicrosoftTeamsIntegrationPage({
     {
       id: 'setup',
       label: 'Setup & Credentials',
-      icon: <Sparkles className="h-3.5 w-3.5" />,
+      icon: <Shield className="h-3.5 w-3.5" />,
       badge: isConfigured ? (
         <Badge
           variant="outline"

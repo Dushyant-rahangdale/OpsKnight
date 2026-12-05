@@ -2,7 +2,8 @@
 
 import { useTransition } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { usePendingQueryParams } from '@/hooks/usePendingQueryParams';
 import { cn } from '@/lib/utils';
 import {
   Table,
@@ -72,15 +73,16 @@ export default function EventsListTable({
   totalCount,
 }: EventsListTableProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const { searchParams, buildQuery, resetPendingQuery } = usePendingQueryParams();
   const [, startTransition] = useTransition();
 
   const updateParam = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (!value || value === 'ALL') params.delete(key);
-    else params.set(key, value);
-    params.delete('page');
-    startTransition(() => router.push(`/events?${params.toString()}`));
+    const { nextQuery } = buildQuery(params => {
+      if (!value || value === 'ALL') params.delete(key);
+      else params.set(key, value);
+      params.delete('page');
+    });
+    startTransition(() => router.push(nextQuery ? `/events?${nextQuery}` : '/events'));
   };
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
@@ -109,6 +111,7 @@ export default function EventsListTable({
   const hasActiveFilters = Boolean(currentSearch) || Boolean(currentService);
 
   const handleResetFilters = () => {
+    resetPendingQuery();
     startTransition(() => router.push('/events'));
   };
 
@@ -197,58 +200,97 @@ export default function EventsListTable({
             }
           />
         ) : (
-          <LogTableScroll label="Event log entries">
-            <Table className="min-w-[860px]">
-              <TableHeader className="bg-muted/40">
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className={cn(logHeadClass, 'w-[180px]')}>Time</TableHead>
-                  <TableHead className={cn(logHeadClass, 'w-[140px]')}>Type</TableHead>
-                  <TableHead className={logHeadClass}>Incident</TableHead>
-                  <TableHead className={logHeadClass}>Message</TableHead>
-                  <TableHead className={cn(logHeadClass, 'w-[150px]')}>Event ID</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {initialEvents.map(event => (
-                  <TableRow key={event.id} className={logRowClass}>
-                    <TableCell className={logCellClass}>
-                      <LogTimestamp date={event.createdAt} timeZone={userTimeZone} />
-                    </TableCell>
-                    <TableCell className={logCellClass}>
-                      <EventLifecycleBadge message={event.message} type={event.type} />
-                    </TableCell>
-                    <TableCell className={cn(logCellClass, 'max-w-[320px]')}>
-                      <Link
-                        href={`/incidents/${event.incident.id}`}
-                        className="block truncate rounded-sm font-medium text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {event.incident.title}
-                      </Link>
-                      <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                        <code className="font-mono">
-                          #{event.incident.id.slice(-5).toUpperCase()}
-                        </code>
-                        <span aria-hidden="true">·</span>
-                        <span className="truncate">{event.incident.service.name}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell className={cn(logCellClass, 'max-w-md')}>
-                      <span className="line-clamp-2 text-foreground">
-                        {formatScheduledAtTokens(event.message, userTimeZone)}
-                      </span>
-                    </TableCell>
-                    <TableCell className={logCellClass}>
-                      <MonoId
-                        value={event.id}
-                        display={`${event.id.slice(0, 10)}…`}
-                        label="event ID"
-                      />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </LogTableScroll>
+          <>
+            <ul aria-label="Event log entries" className="divide-y divide-border sm:hidden">
+              {initialEvents.map(event => (
+                <li key={event.id} className="space-y-2 px-4 py-3.5 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <EventLifecycleBadge message={event.message} type={event.type} />
+                    <span className="font-mono text-xs text-muted-foreground">
+                      #{event.incident.id.slice(-5).toUpperCase()}
+                    </span>
+                  </div>
+                  <div className="min-w-0 space-y-0.5">
+                    <Link
+                      href={`/incidents/${event.incident.id}`}
+                      className="block truncate font-semibold text-foreground hover:underline"
+                    >
+                      {event.incident.title}
+                    </Link>
+                    <div className="text-xs text-muted-foreground">
+                      {event.incident.service.name}
+                    </div>
+                  </div>
+                  <p className="line-clamp-2 text-xs leading-relaxed text-foreground">
+                    {formatScheduledAtTokens(event.message, userTimeZone)}
+                  </p>
+                  <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <LogTimestamp date={event.createdAt} timeZone={userTimeZone} />
+                    <MonoId
+                      value={event.id}
+                      display={`${event.id.slice(0, 8)}…`}
+                      label="event ID"
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            <div className="hidden sm:block">
+              <LogTableScroll label="Event log entries">
+                <Table className="min-w-[860px]">
+                  <TableHeader className="bg-muted/40">
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className={cn(logHeadClass, 'w-[180px]')}>Time</TableHead>
+                      <TableHead className={cn(logHeadClass, 'w-[140px]')}>Type</TableHead>
+                      <TableHead className={logHeadClass}>Incident</TableHead>
+                      <TableHead className={logHeadClass}>Message</TableHead>
+                      <TableHead className={cn(logHeadClass, 'w-[150px]')}>Event ID</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {initialEvents.map(event => (
+                      <TableRow key={event.id} className={logRowClass}>
+                        <TableCell className={logCellClass}>
+                          <LogTimestamp date={event.createdAt} timeZone={userTimeZone} />
+                        </TableCell>
+                        <TableCell className={logCellClass}>
+                          <EventLifecycleBadge message={event.message} type={event.type} />
+                        </TableCell>
+                        <TableCell className={cn(logCellClass, 'max-w-[320px]')}>
+                          <Link
+                            href={`/incidents/${event.incident.id}`}
+                            className="block truncate rounded-sm font-medium text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            {event.incident.title}
+                          </Link>
+                          <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                            <code className="font-mono">
+                              #{event.incident.id.slice(-5).toUpperCase()}
+                            </code>
+                            <span aria-hidden="true">·</span>
+                            <span className="truncate">{event.incident.service.name}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className={cn(logCellClass, 'max-w-md')}>
+                          <span className="line-clamp-2 text-foreground">
+                            {formatScheduledAtTokens(event.message, userTimeZone)}
+                          </span>
+                        </TableCell>
+                        <TableCell className={logCellClass}>
+                          <MonoId
+                            value={event.id}
+                            display={`${event.id.slice(0, 10)}…`}
+                            label="event ID"
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </LogTableScroll>
+            </div>
+          </>
         )}
       </LogTableCard>
     </div>

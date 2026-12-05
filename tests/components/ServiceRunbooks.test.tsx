@@ -1,8 +1,19 @@
 // @vitest-environment jsdom
 import type { ComponentProps } from 'react';
-import { fireEvent, cleanup, render, screen } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { act, fireEvent, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import ServiceRunbooks from '@/components/service/ServiceRunbooks';
+
+const routerPush = vi.fn();
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    push: routerPush,
+    replace: vi.fn(),
+    prefetch: vi.fn(),
+    back: vi.fn(),
+  }),
+}));
 
 vi.mock('@/app/(app)/services/[id]/runbook-actions', () => ({
   checkRulePolicyAction: vi.fn(),
@@ -15,7 +26,13 @@ vi.mock('@/app/(app)/services/[id]/runbook-actions', () => ({
   authorizeUnattendedWritesAction: vi.fn(),
   revokeUnattendedWritesAction: vi.fn(),
 }));
-afterEach(cleanup);
+beforeEach(() => {
+  routerPush.mockClear();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+});
 function fixture() {
   return {
     id: 'binding',
@@ -232,4 +249,37 @@ it('keeps workflow and target searches available before a service has any rules'
   expect(screen.getByRole('textbox', { name: 'Workflow search' })).toBeVisible();
   expect(screen.getByRole('textbox', { name: 'Agent / pool search' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Search options' })).toBeVisible();
+});
+
+it('navigates with rulesSearch and resets the pagination cursor when searching rules', () => {
+  vi.useFakeTimers();
+  render(
+    <ServiceRunbooks
+      serviceId="svc-1"
+      bindings={[fixture()]}
+      availableRunbooks={[]}
+      availableAgents={[]}
+      availableAgentPools={[]}
+      canManage={true}
+      rulesSearch="initial"
+      pagination={{ after: 'cursor-page-2', nextCursor: 'cursor-page-3', hasNext: true }}
+    />
+  );
+
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search rules' }), {
+    target: { value: 'restart' },
+  });
+  act(() => {
+    vi.advanceTimersByTime(300);
+  });
+
+  expect(routerPush).toHaveBeenCalledWith(
+    '/services/svc-1?tab=runbooks&rulesState=active&rulesSearch=restart',
+    { scroll: false }
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+  expect(routerPush).toHaveBeenLastCalledWith('/services/svc-1?tab=runbooks&rulesState=active', {
+    scroll: false,
+  });
 });

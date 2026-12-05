@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import AuditLogTable from './AuditLogTable';
 
@@ -35,12 +35,13 @@ describe('AuditLogTable', () => {
       />
     );
 
-    expect(screen.getByText('Dushyant')).toBeInTheDocument();
-    expect(screen.getByText('LOGIN_SUCCESS')).toBeInTheDocument();
-    expect(screen.getByText('usr_1')).toBeInTheDocument();
+    const table = within(screen.getByRole('table'));
+    expect(table.getByText('Dushyant')).toBeInTheDocument();
+    expect(table.getByText('LOGIN_SUCCESS')).toBeInTheDocument();
+    expect(table.getByText('usr_1')).toBeInTheDocument();
 
     expect(screen.getByRole('navigation', { name: 'Audit log pages' })).toBeInTheDocument();
-    const viewButton = screen.getByRole('button', {
+    const viewButton = table.getByRole('button', {
       name: 'View details for LOGIN_SUCCESS by Dushyant',
     });
     fireEvent.click(viewButton);

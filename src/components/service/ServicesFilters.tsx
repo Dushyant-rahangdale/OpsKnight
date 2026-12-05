@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useTransition } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { usePendingQueryParams } from '@/hooks/usePendingQueryParams';
 import {
   Select,
   SelectContent,
@@ -22,33 +23,31 @@ type ServicesFiltersProps = {
 
 export function useServicesParams() {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const { buildQuery, resetPendingQuery } = usePendingQueryParams();
   const [, startTransition] = useTransition();
 
   const updateParams = useCallback(
     (updates: Record<string, string>) => {
-      const currentQuery = searchParams.toString();
-      const params = new URLSearchParams(currentQuery);
-
-      Object.entries(updates).forEach(([key, value]) => {
-        if (value === 'all' || value === '' || value === 'name_asc') {
-          params.delete(key);
-        } else {
-          params.set(key, value);
-        }
+      const { prevQuery, nextQuery } = buildQuery(params => {
+        Object.entries(updates).forEach(([key, value]) => {
+          if (value === 'all' || value === '' || value === 'name_asc') {
+            params.delete(key);
+          } else {
+            params.set(key, value);
+          }
+        });
       });
 
-      const nextQuery = params.toString();
-      if (nextQuery === currentQuery) return;
+      if (nextQuery === prevQuery) return;
 
       startTransition(() => {
         const nextUrl = nextQuery ? `/services?${nextQuery}` : '/services';
         router.push(nextUrl);
       });
     },
-    [router, searchParams]
+    [buildQuery, router]
   );
-  return { updateParams, startTransition, router };
+  return { updateParams, resetPendingQuery, startTransition, router };
 }
 
 export default function ServicesFilters({
@@ -58,9 +57,10 @@ export default function ServicesFilters({
   currentSort = 'name_asc',
   teams,
 }: ServicesFiltersProps) {
-  const { updateParams, startTransition, router } = useServicesParams();
+  const { updateParams, resetPendingQuery, startTransition, router } = useServicesParams();
 
   const clearFilters = () => {
+    resetPendingQuery();
     startTransition(() => {
       router.push('/services');
     });

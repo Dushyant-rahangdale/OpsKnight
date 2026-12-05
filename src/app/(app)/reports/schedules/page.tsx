@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { CalendarClock } from 'lucide-react';
 import { PageHeader } from '@/components/patterns';
+import ReportsNav from '@/components/reports/ReportsNav';
 import SchedulesList from '@/components/reports/SchedulesList';
 import { requirePageAccess } from '@/lib/access/server';
 import { CAPABILITIES } from '@/lib/authorization';
@@ -33,6 +35,9 @@ export default async function SchedulesPage() {
         description="Dashboards and views delivered by email, Slack and Teams."
         icon={CalendarClock}
       />
+      <Suspense fallback={<div className="h-10 border-b border-border" aria-hidden />}>
+        <ReportsNav />
+      </Suspense>
       <SchedulesList
         schedules={schedules.map(schedule => ({
           ...schedule,

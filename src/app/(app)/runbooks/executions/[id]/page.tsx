@@ -225,7 +225,7 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
   });
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
+    <div className="w-full space-y-6">
       <DetailHeroBanner
         breadcrumb={{
           label: 'Executions',
@@ -246,7 +246,7 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
                     ? 'border-rose-500/30 bg-rose-500/10 text-rose-400'
                     : execution.status === 'WAITING_APPROVAL'
                       ? 'border-amber-500/30 bg-amber-500/10 text-amber-400'
-                      : 'border-zinc-700 bg-zinc-800 text-slate-300'
+                      : 'border-zinc-700 bg-zinc-800 text-zinc-300'
             )}
           >
             {execution.status === 'SUCCEEDED' ? (
@@ -267,23 +267,23 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
             <RunbookStatusBadge status={execution.status} />
             <Badge
               variant="outline"
-              className="border-white/20 bg-white/5 text-slate-300 font-mono text-[11px] font-normal shadow-2xs"
+              className="border-white/20 bg-white/5 text-zinc-200 font-mono text-2xs font-normal shadow-2xs"
             >
               v{execution.runbookVersion.version}
             </Badge>
             <Badge
               variant="outline"
-              className="border-white/10 bg-white/5 text-ink-400 font-mono text-[11px] gap-1 shadow-2xs"
+              className="border-white/10 bg-white/5 text-zinc-300 font-mono text-2xs gap-1 shadow-2xs"
               title={`Execution ID: ${execution.id}`}
             >
-              <Terminal className="h-3 w-3 text-ink-400" aria-hidden="true" />
+              <Terminal className="h-3 w-3 text-zinc-400" aria-hidden="true" />
               <span className="hidden sm:inline">ID: </span>
               {execution.id}
             </Badge>
             {execution.incident && (
               <Badge
                 variant="outline"
-                className="border-rose-500/40 bg-rose-500/10 text-rose-300 text-[11px] font-medium gap-1 shadow-2xs"
+                className="border-rose-500/40 bg-rose-500/10 text-rose-300 text-2xs font-medium gap-1 shadow-2xs"
               >
                 <Flame className="h-3 w-3 text-rose-400" aria-hidden="true" />
                 Incident Linked
@@ -292,7 +292,7 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
           </div>
         }
         subtitle={
-          <p className="text-xs text-slate-300 leading-relaxed">
+          <p className="text-xs text-zinc-300 leading-relaxed">
             <span>
               Runbook{' '}
               <Link
@@ -302,11 +302,11 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
                 {runbookName}
               </Link>
             </span>
-            <span className="text-ink-500"> · </span>
+            <span className="text-zinc-500"> · </span>
             <span>Queued {fmt(execution.createdAt, 'at an unrecorded time')}</span>
             {execution.startedAt && (
               <>
-                <span className="text-ink-500"> · </span>
+                <span className="text-zinc-500"> · </span>
                 <span>Started {fmt(execution.startedAt, '')}</span>
               </>
             )}
@@ -413,14 +413,14 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
               ) : isFailure ? (
                 <XCircle className="h-3.5 w-3.5 text-rose-400" />
               ) : (
-                <Clock className="h-3.5 w-3.5 text-ink-400" />
+                <Clock className="h-3.5 w-3.5 text-zinc-400" />
               ),
           },
           {
             label: 'Progress',
             value: totalSteps > 0 ? `${completedSteps} of ${totalSteps} Steps` : '0 Steps',
             subtext: `${totalSteps > 0 ? Math.round((completedSteps / totalSteps) * 100) : 0}% completed`,
-            icon: <Workflow className="h-3.5 w-3.5 text-ink-400" />,
+            icon: <Workflow className="h-3.5 w-3.5 text-zinc-400" />,
           },
           {
             label: 'Duration',
@@ -452,10 +452,10 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
       {waitingStep && (
         <section
           aria-label="Approval needed"
-          className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/5 backdrop-blur-xs p-5 shadow-2xs"
+          className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-5 shadow-xs"
         >
           <div className="flex min-w-0 items-start gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-700 ring-1 ring-inset ring-amber-500/25 dark:text-amber-300 border border-amber-500/20 shadow-2xs">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-amber-500/15 text-amber-700 border border-amber-500/25 dark:text-amber-300">
               <ShieldAlert className="h-4 w-4" aria-hidden />
             </span>
             <div className="min-w-0">
@@ -471,12 +471,7 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
               </p>
             </div>
           </div>
-          <Button
-            asChild
-            size="sm"
-            variant="outline"
-            className="border-amber-500/50 bg-background/80 shadow-2xs"
-          >
+          <Button asChild size="sm" variant="outline" className="border-amber-500/50 bg-background">
             <a href={`#step-${waitingStep.id}`}>Review plan</a>
           </Button>
         </section>
@@ -485,7 +480,7 @@ export default async function ExecutionDetailPage({ params }: { params: Promise<
       {(isFailure || execution.failureCode || execution.failureMessage) && (
         <section
           aria-label="Failure details"
-          className="space-y-3 rounded-2xl border border-rose-500/40 bg-rose-500/5 backdrop-blur-xs p-5 text-sm shadow-2xs"
+          className="space-y-3 rounded-lg border border-rose-500/40 bg-rose-500/5 p-5 text-sm shadow-xs"
         >
           <div className="flex items-start gap-3">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-rose-500/15 text-rose-700 ring-1 ring-inset ring-rose-500/25 dark:text-rose-300">

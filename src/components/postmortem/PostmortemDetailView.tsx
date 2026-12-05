@@ -18,7 +18,7 @@ import { formatDateTime } from '@/lib/timezone';
 import UserAvatar from '@/components/UserAvatar';
 import { cn } from '@/lib/utils';
 import { notify } from '@/lib/toast';
-import { Pencil, Globe, Eye, EyeOff, Sparkles } from 'lucide-react';
+import { Pencil, Globe, Eye, EyeOff, GitBranch } from 'lucide-react';
 import { normalizeLegacyActionItems } from '@/lib/action-items';
 import type { JiraCapability } from '@/lib/jira-capabilities';
 import type { JiraIssueReference } from '@/lib/jira-references';
@@ -283,7 +283,7 @@ export default function PostmortemDetailView({
         </div>
       )}
 
-      <Card className="bg-linear-to-br from-card to-ink-50 shadow-md overflow-hidden relative border-ink-200">
+      <Card className="relative overflow-hidden border-border bg-card shadow-xs">
         <div className="absolute top-0 right-0 w-72 h-72 bg-[radial-gradient(circle,rgba(211,47,47,0.05)_0%,transparent_70%)] rounded-full translate-x-[30%] translate-y-[-30%] pointer-events-none" />
 
         <CardContent className="p-6 md:p-8">
@@ -292,12 +292,12 @@ export default function PostmortemDetailView({
               <div className="flex items-center gap-2 mb-2">
                 <Badge variant={statusConfig.variant}>{statusConfig.label}</Badge>
                 {isPublic && isPublished ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/30">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/30">
                     <Globe className="h-3 w-3" />
                     <span>Public on Status Page</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-ink-100 text-ink-600 border border-ink-200">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-border bg-muted px-2 text-xs font-medium text-muted-foreground">
                     <span>{isPublic ? 'Public once published' : 'Internal Only'}</span>
                   </span>
                 )}
@@ -374,7 +374,7 @@ export default function PostmortemDetailView({
             )}
           </div>
 
-          <div className="flex gap-4 pt-4 border-t border-ink-200 text-xs text-muted-foreground flex-wrap items-center">
+          <div className="flex gap-4 pt-4 border-t border-border text-xs text-muted-foreground flex-wrap items-center">
             <span className="flex items-center gap-1.5">
               {!effectivePublicView && postmortem.createdBy && (
                 <UserAvatar
@@ -418,7 +418,7 @@ export default function PostmortemDetailView({
       </Card>
 
       {postmortem.summary && (
-        <Card className="bg-card shadow-xs border-ink-200">
+        <Card className="bg-card shadow-xs border-border">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2 font-bold text-foreground">
               <span className="w-1.5 h-4 bg-primary rounded-sm" />
@@ -445,10 +445,10 @@ export default function PostmortemDetailView({
 
       {Object.keys(impactMetrics).length > 0 && <PostmortemImpactMetrics metrics={impactMetrics} />}
 
-      <Card className="bg-card shadow-xs border-ink-200">
+      <Card className="bg-card shadow-xs border-border">
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2 font-bold text-foreground">
-            <Sparkles className="h-4 w-4 text-primary" />
+            <GitBranch className="h-4 w-4 text-primary" />
             Root Cause Analysis & Contributing Factors
           </CardTitle>
         </CardHeader>
@@ -460,12 +460,12 @@ export default function PostmortemDetailView({
             <ContributingFactorsSelector selectedFactors={getInferredFactors()} />
           </div>
 
-          <div className="pt-4 border-t border-ink-100">
+          <div className="pt-4 border-t border-border">
             <FiveWhysBuilder initialSteps={parseFiveWhys()} isEditable={false} />
           </div>
 
           {getCleanRootCauseNarrative() && (
-            <div className="pt-4 border-t border-ink-100 space-y-2">
+            <div className="pt-4 border-t border-border space-y-2">
               <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Root Cause Analysis Narrative
               </div>
@@ -476,7 +476,7 @@ export default function PostmortemDetailView({
           )}
 
           {postmortem.resolution && (
-            <div className="pt-4 border-t border-ink-100 space-y-2">
+            <div className="pt-4 border-t border-border space-y-2">
               <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Mitigation & Resolution Summary
               </div>
@@ -489,14 +489,14 @@ export default function PostmortemDetailView({
       </Card>
 
       {actionItems.length > 0 && (
-        <Card className="bg-card shadow-xs border-ink-200">
+        <Card className="bg-card shadow-xs border-border">
           <CardHeader className="pb-3">
             <div className="flex justify-between items-center">
               <CardTitle className="text-base font-bold text-foreground">
                 Preventative Action Items ({completedActions}/{totalActions} Completed)
               </CardTitle>
               <div className="flex items-center gap-2">
-                <div className="w-28 h-2 bg-ink-100 rounded-full overflow-hidden border border-ink-200/60">
+                <div className="w-28 h-2 bg-muted rounded-full overflow-hidden border border-border">
                   <div
                     className={cn(
                       'h-full transition-all duration-300',
@@ -604,7 +604,7 @@ export default function PostmortemDetailView({
       )}
 
       {postmortem.lessons && (
-        <Card className="bg-card shadow-xs border-ink-200">
+        <Card className="bg-card shadow-xs border-border">
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-bold text-foreground">
               Lessons Learned & Future Resiliency

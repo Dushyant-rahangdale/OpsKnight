@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { FileStack, MoreHorizontal, Plus } from 'lucide-react';
+import { FileStack, Loader2, MoreHorizontal, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import {
@@ -20,7 +20,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/shadcn/dropdown-menu';
-import { EmptyState } from '@/components/patterns';
+import { EmptyState, TruncatedText } from '@/components/patterns';
 import { CRITICALITY_LABEL } from './HealthBadge';
 import { notify } from '@/lib/toast';
 import {
@@ -157,8 +157,17 @@ export default function TemplateManager({
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
-      <section aria-label="Templates" className="rounded-lg border bg-card">
+    <div className="grid items-start gap-6 lg:grid-cols-[1fr_24rem]">
+      <section
+        aria-label="Templates"
+        className="overflow-hidden rounded-lg border border-border bg-card shadow-xs"
+      >
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <h2 className="text-sm font-semibold text-foreground">Saved templates</h2>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {templates.length} {templates.length === 1 ? 'template' : 'templates'}
+          </span>
+        </div>
         {templates.length === 0 ? (
           <div className="p-6">
             <EmptyState
@@ -170,21 +179,27 @@ export default function TemplateManager({
             />
           </div>
         ) : (
-          <ul className="divide-y">
+          <ul className="divide-y divide-border">
             {templates.map(template => (
-              <li key={template.id} className="flex items-center gap-2 px-4 py-3 text-sm">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{template.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {[
-                      template.criticality ? CRITICALITY_LABEL[template.criticality] : null,
-                      template.sloTarget === null ? null : `${template.sloTarget}% SLO`,
-                      template.ownerTeamName,
-                      template.tags.length ? template.tags.join(', ') : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ') || 'No defaults set'}
-                  </p>
+              <li
+                key={template.id}
+                className="flex items-center gap-3 px-4 py-3 text-sm transition-colors hover:bg-muted/30"
+              >
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <TruncatedText text={template.name} className="font-medium text-foreground" />
+                  <TruncatedText
+                    text={
+                      [
+                        template.criticality ? CRITICALITY_LABEL[template.criticality] : null,
+                        template.sloTarget === null ? null : `${template.sloTarget}% SLO`,
+                        template.ownerTeamName,
+                        template.tags.length ? template.tags.join(', ') : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ') || 'No defaults set'
+                    }
+                    className="text-xs text-muted-foreground"
+                  />
                 </div>
                 <Button asChild size="sm" variant="outline" className="h-8">
                   <Link
@@ -242,10 +257,19 @@ export default function TemplateManager({
       <form
         onSubmit={save}
         noValidate
-        className="h-fit space-y-3 rounded-lg border bg-card p-4 text-sm"
+        className="h-fit space-y-3.5 rounded-lg border border-border bg-card p-5 text-sm shadow-xs"
         aria-label={editing ? 'Edit template' : 'New template'}
       >
-        <h2 className="font-semibold">{editing ? 'Edit template' : 'New template'}</h2>
+        <div className="border-b border-border pb-3">
+          <h2 className="text-sm font-semibold text-foreground">
+            {editing ? 'Edit template' : 'New template'}
+          </h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {editing
+              ? 'Update defaults applied when creating a business service.'
+              : 'Configure reusable business service defaults.'}
+          </p>
+        </div>
         <div className="space-y-1">
           <label htmlFor="tpl-name" className="text-xs font-semibold">
             Name
@@ -369,10 +393,14 @@ export default function TemplateManager({
             {error}
           </p>
         )}
-        <div className="flex gap-2">
+        <div className="flex gap-2 pt-1">
           <Button type="submit" size="sm" disabled={isPending} className="gap-1.5">
-            <Plus className="h-4 w-4" aria-hidden />
-            {editing ? 'Save template' : 'Create template'}
+            {isPending ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+            ) : (
+              <Plus className="h-3.5 w-3.5" aria-hidden />
+            )}
+            {isPending ? 'Saving...' : editing ? 'Save template' : 'Create template'}
           </Button>
           {editing && (
             <Button type="button" size="sm" variant="ghost" onClick={reset}>

@@ -47,7 +47,7 @@ export function ExecutionStatusChips({ query, counts, selected }: ExecutionStatu
             className={cn(
               'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
               isSelected
-                ? 'border-foreground/80 bg-foreground text-background'
+                ? 'border-foreground/80 bg-foreground text-background dark:border-zinc-500/80 dark:bg-zinc-800 dark:text-zinc-100 dark:ring-1 dark:ring-inset dark:ring-white/10'
                 : 'bg-background text-muted-foreground hover:border-foreground/30 hover:text-foreground'
             )}
           >
@@ -64,7 +64,7 @@ export function ExecutionStatusChips({ query, counts, selected }: ExecutionStatu
             <span
               className={cn(
                 'rounded-full px-1.5 text-[10px] tabular-nums',
-                isSelected ? 'bg-background/20' : 'bg-muted'
+                isSelected ? 'bg-background/20 dark:bg-white/12' : 'bg-muted'
               )}
             >
               {chip.count}

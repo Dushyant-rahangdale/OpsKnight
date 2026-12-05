@@ -266,7 +266,7 @@ export default async function ActionItemsPage({
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 md:px-6 md:py-8">
+    <div className="w-full space-y-5">
       <DetailHeroBanner
         tag="Postmortem Follow-Up"
         title="Action Items"

@@ -203,26 +203,25 @@
 .dark,
 [data-theme='dark'] {
    --ui-background: 240 10% 3.9%;
-   --ui-foreground: 210 40% 98%;
+   --ui-foreground: 240 5% 91%;
    --ui-muted: 240 3.7% 15.9%;
-   --ui-muted-foreground: 240 5% 64.9%;
+   --ui-muted-foreground: 240 5% 69%;
    --ui-popover: 240 5.9% 7.5%;
-   --ui-popover-foreground: 210 40% 98%;
+   --ui-popover-foreground: 240 5% 91%;
    --ui-card: 240 5.9% 7.5%;
-   --ui-card-foreground: 210 40% 98%;
-   --ui-border: 240 3.7% 15.9%;
-   --ui-input: 240 3.7% 15.9%;
-   --ui-primary: 210 40% 98%;
-   --ui-primary-foreground: 222.2 47.4% 11.2%;
+   --ui-card-foreground: 240 5% 91%;
+   --ui-border: 240 4% 17.5%;
+   --ui-input: 240 4.5% 22%;
+   --ui-primary: 240 5% 86%;
+   --ui-primary-foreground: 240 10% 6%;
    --ui-secondary: 240 3.7% 15.9%;
-   --ui-secondary-foreground: 210 40% 98%;
+   --ui-secondary-foreground: 240 5% 91%;
    --ui-accent: 240 3.7% 15.9%;
-   --ui-accent-foreground: 210 40% 98%;
-   /* Light red so error text reads at 7:1 on the page; filled red
-      buttons and badges carry dark text instead of white. */
-   --ui-destructive: 0 90.6% 70.8%;
+   --ui-accent-foreground: 240 5% 91%;
+   /* Calmer coral-red so errors keep >7:1 contrast without neon glare on dark zinc. */
+   --ui-destructive: 0 76% 71%;
    --ui-destructive-foreground: 240 10% 3.9%;
-   --ui-ring: 240 4.9% 83.9%;
+   --ui-ring: 240 5% 74%;
 
    /* Data-viz (dark steps chosen for the dark surface, validated separately). */
    --chart-series-1: #14b8a6;

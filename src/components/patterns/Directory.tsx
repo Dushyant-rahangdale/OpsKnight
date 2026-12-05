@@ -9,12 +9,14 @@ import {
   ArrowUpRight,
   CircleHelp,
   Columns3,
+  Eye,
   LayoutGrid,
   List,
   Rows3,
   Rows4,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import TruncatedText from './TruncatedText';
 import { Button } from '@/components/ui/shadcn/button';
 import { Checkbox } from '@/components/ui/shadcn/checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/shadcn/popover';
@@ -227,7 +229,7 @@ function SegmentedToggle<V extends string>({
           title={optionLabel}
           onClick={() => onChange(option)}
           className={cn(
-            'inline-flex h-7 w-8 items-center justify-center rounded-[5px]',
+            'inline-flex min-h-11 min-w-11 sm:min-h-0 sm:h-7 sm:w-8 items-center justify-center rounded-[5px]',
             motion,
             'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
             value === option
@@ -249,7 +251,11 @@ export function DirectoryColumnsMenu({ items, hidden, onToggle }: DirectoryColum
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs font-medium">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-11 sm:h-7 gap-1.5 px-2.5 text-xs font-medium text-muted-foreground hover:bg-background hover:text-foreground"
+        >
           <Columns3 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
           Columns
           {hidden.size > 0 && (
@@ -320,31 +326,37 @@ export function DirectoryHeader({
   return (
     <div
       className={cn(
-        'flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between',
+        'flex flex-col gap-3 border-b border-border px-4 py-3 lg:flex-row lg:items-center lg:justify-between',
         className
       )}
     >
-      <div className="min-w-0">
+      <div className="min-w-0 shrink-0">
         <h2 className="text-sm font-semibold text-foreground">{title}</h2>
         {summary && <p className="text-xs text-muted-foreground tabular-nums">{summary}</p>}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {guide}
-        {selectAll && (
-          <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-xs font-medium text-muted-foreground hover:text-foreground motion-safe:transition-colors motion-safe:duration-150">
-            <Checkbox
-              checked={selectAll.indeterminate ? 'indeterminate' : selectAll.checked}
-              onCheckedChange={state => selectAll.onCheckedChange(state === true)}
-              aria-label={selectAll.label ?? 'Select all'}
-            />
-            <span aria-hidden="true">{selectAll.label ?? 'Select all'}</span>
-          </label>
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {guide}
+          {selectAll && (
+            <label className="inline-flex h-11 sm:h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-xs font-medium text-muted-foreground hover:text-foreground motion-safe:transition-colors motion-safe:duration-150">
+              <Checkbox
+                checked={selectAll.indeterminate ? 'indeterminate' : selectAll.checked}
+                onCheckedChange={state => selectAll.onCheckedChange(state === true)}
+                aria-label={selectAll.label ?? 'Select all'}
+              />
+              <span aria-hidden="true">{selectAll.label ?? 'Select all'}</span>
+            </label>
+          )}
+          {sort}
+        </div>
+        {(columns || density || view) && (
+          <div className="inline-flex flex-wrap items-center gap-1 rounded-md border border-border bg-muted/30 p-0.5">
+            {columns && <DirectoryColumnsMenu {...columns} />}
+            {density && <DirectoryDensityToggle />}
+            {view && <DirectoryViewToggle {...view} />}
+          </div>
         )}
-        {sort}
-        {columns && <DirectoryColumnsMenu {...columns} />}
-        {density && <DirectoryDensityToggle />}
-        {view && <DirectoryViewToggle {...view} />}
-        {actions}
+        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
       </div>
     </div>
   );
@@ -436,7 +448,7 @@ export function DirectoryGuide({
       ))}
       <Popover>
         <PopoverTrigger asChild>
-          <Button variant="ghost" size="sm" className="h-8 gap-1.5 px-2 text-xs">
+          <Button variant="ghost" size="sm" className="h-11 sm:h-8 gap-1.5 px-2 text-xs">
             <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />
             {title}
           </Button>
@@ -490,13 +502,17 @@ export type DirectoryTableProps<T> = {
   /** Server-side sort: the current sort and a handler that updates the URL. Omit both to sort `rows` client-side. */
   sort?: DirectorySort | null;
   onSortChange?: (sort: DirectorySort) => void;
+  /** Optional quick-inspect handler invoked when pressing `o` on a focused row or clicking Inspect. */
+  onInspect?: (row: T) => void;
+  /** Accessible label for the quick-inspect action button. */
+  inspectLabel?: (row: T) => string;
 };
 
 const TYPING_TARGET = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
 
 /**
  * Dense directory table: sticky header, divided rows, hover and focus states; stacked rows on phones.
- * Keyboard: j/k or ↓/↑ move between rows, Enter opens the row's first link, x toggles its checkbox.
+ * Keyboard: j/k or ↓/↑ move between rows, Enter opens the row's first link, o quick-inspects, x toggles checkbox.
  */
 export function DirectoryTable<T>({
   rows,
@@ -511,6 +527,8 @@ export function DirectoryTable<T>({
   hiddenColumns,
   sort: controlledSort,
   onSortChange,
+  onInspect,
+  inspectLabel,
 }: DirectoryTableProps<T>) {
   const [density] = useDirectoryDensity();
   const enter = useViewSwitchEnter();
@@ -518,8 +536,12 @@ export function DirectoryTable<T>({
   const [activeId, setActiveId] = useState<string | null>(null);
 
   const sort = onSortChange ? (controlledSort ?? null) : localSort;
-  const visibleColumns = columns.filter(
-    (column, index) => index === 0 || !column.hideable || !hiddenColumns?.has(column.id)
+  const visibleColumns = useMemo(
+    () =>
+      columns.filter(
+        (column, index) => index === 0 || !column.hideable || !hiddenColumns?.has(column.id)
+      ),
+    [columns, hiddenColumns]
   );
   const sortColumn = onSortChange ? undefined : columns.find(c => c.sortKey === sort?.key);
   const sortedRows = useMemo(() => {
@@ -541,6 +563,11 @@ export function DirectoryTable<T>({
     });
   }, [rows, sort, sortColumn]);
 
+  const rowById = useMemo(
+    () => new Map(sortedRows.map(row => [getRowId(row), row])),
+    [sortedRows, getRowId]
+  );
+
   if (rows.length === 0 && empty) return <>{empty}</>;
 
   const toggleSort = (key: string) => {
@@ -552,7 +579,6 @@ export function DirectoryTable<T>({
     else setLocalSort(next);
   };
 
-  const rowById = new Map(sortedRows.map(row => [getRowId(row), row]));
   const focusId =
     activeId && rowById.has(activeId)
       ? activeId
@@ -587,6 +613,13 @@ export function DirectoryTable<T>({
         event.preventDefault();
         link.click();
       }
+    } else if (key.toLowerCase() === 'o' && onInspect) {
+      const id = tr.dataset.rowId!;
+      const row = rowById.get(id);
+      if (row) {
+        event.preventDefault();
+        onInspect(row);
+      }
     } else if (key === 'x' && selection) {
       const id = tr.dataset.rowId!;
       const row = rowById.get(id);
@@ -610,7 +643,8 @@ export function DirectoryTable<T>({
   };
 
   const compact = density === 'compact';
-  const cellY = compact ? 'py-1' : 'py-2.5';
+  const cellY = compact ? 'py-1.5' : 'py-2.5';
+  const hasTrailingColumn = Boolean(rowActions || onInspect);
 
   return (
     <div className={cn(enter, className)} data-density={density}>
@@ -618,20 +652,36 @@ export function DirectoryTable<T>({
         {sortedRows.map(row => (
           <li
             key={getRowId(row)}
-            className={cn('flex items-center gap-3 px-4', compact ? 'py-2' : 'py-3')}
+            className={cn('flex items-start gap-2.5 px-4', compact ? 'py-2.5' : 'py-3.5')}
           >
-            {checkbox(row)}
+            {checkbox(row) && <div className="pt-0.5">{checkbox(row)}</div>}
             <div className="min-w-0 flex-1">{mobileRow(row)}</div>
-            {rowActions?.(row)}
+            {(onInspect || rowActions) && (
+              <div className="-mr-1.5 flex shrink-0 items-center gap-0.5">
+                {onInspect && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => onInspect(row)}
+                    aria-label={inspectLabel?.(row) ?? 'Quick inspect'}
+                    className="h-11 w-11 text-muted-foreground hover:text-foreground"
+                  >
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                )}
+                {rowActions?.(row)}
+              </div>
+            )}
           </li>
         ))}
       </ul>
 
       <table aria-label={label} className="hidden w-full caption-bottom text-sm sm:table">
-        <thead className="sticky top-0 z-10 bg-card">
+        <thead className="sticky top-0 z-10 bg-muted/45">
           {/* The header line is drawn per cell: a collapsed-table row border doesn't stick with the header. */}
           <tr className="[&>th]:relative [&>th]:after:absolute [&>th]:after:inset-x-0 [&>th]:after:bottom-0 [&>th]:after:h-px [&>th]:after:bg-border">
-            {selection && <th scope="col" className="w-10 px-4 py-2" />}
+            {selection && <th scope="col" className="w-10 px-4 py-2.5" />}
             {visibleColumns.map(column => {
               const direction = sort?.key === column.sortKey ? sort?.direction : undefined;
               const sortable =
@@ -650,7 +700,7 @@ export function DirectoryTable<T>({
                         : undefined
                   }
                   className={cn(
-                    'px-3 py-2 text-left text-2xs font-semibold uppercase tracking-wider text-muted-foreground',
+                    'px-3 py-2.5 text-left text-2xs font-semibold uppercase tracking-wider text-muted-foreground',
                     column.className
                   )}
                 >
@@ -677,8 +727,8 @@ export function DirectoryTable<T>({
                 </th>
               );
             })}
-            {rowActions && (
-              <th scope="col" className="w-12 px-3 py-2">
+            {hasTrailingColumn && (
+              <th scope="col" className={cn('px-3 py-2.5', onInspect ? 'w-20' : 'w-12')}>
                 <span className="sr-only">Actions</span>
               </th>
             )}
@@ -696,6 +746,7 @@ export function DirectoryTable<T>({
                 tabIndex={id === focusId ? 0 : -1}
                 onFocus={() => setActiveId(id)}
                 className={cn(
+                  'group/row',
                   motion,
                   compact ? 'h-10' : 'h-13',
                   'hover:bg-muted/50 focus-within:bg-muted/40 data-[state=selected]:bg-primary/5',
@@ -710,8 +761,31 @@ export function DirectoryTable<T>({
                     {column.cell(row)}
                   </td>
                 ))}
-                {rowActions && (
-                  <td className={cn('w-12 px-3 text-right', cellY)}>{rowActions(row)}</td>
+                {hasTrailingColumn && (
+                  <td
+                    className={cn(
+                      'px-3 text-right align-middle',
+                      cellY,
+                      onInspect ? 'w-20' : 'w-12'
+                    )}
+                  >
+                    <div className="inline-flex items-center justify-end gap-1">
+                      {onInspect && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => onInspect(row)}
+                          aria-label={inspectLabel?.(row) ?? 'Quick inspect'}
+                          title="Quick inspect (o)"
+                          className="h-7 w-7 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100"
+                        >
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                      )}
+                      {rowActions?.(row)}
+                    </div>
+                  </td>
                 )}
               </tr>
             );
@@ -745,18 +819,27 @@ export function DirectoryPrimaryCell({
           {href ? (
             <Link
               href={href}
-              className="truncate font-medium text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-w-0 max-w-full font-medium text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {title}
+              {typeof title === 'string' ? (
+                <TruncatedText text={title} />
+              ) : (
+                <span className="block truncate">{title}</span>
+              )}
             </Link>
+          ) : typeof title === 'string' ? (
+            <TruncatedText text={title} className="font-medium text-foreground" />
           ) : (
             <span className="truncate font-medium text-foreground">{title}</span>
           )}
           {titleAddon}
         </div>
-        {subtitle && (
-          <span className="block truncate text-xs text-muted-foreground">{subtitle}</span>
-        )}
+        {subtitle &&
+          (typeof subtitle === 'string' ? (
+            <TruncatedText text={subtitle} className="text-xs text-muted-foreground" />
+          ) : (
+            <span className="block truncate text-xs text-muted-foreground">{subtitle}</span>
+          ))}
       </div>
     </div>
   );

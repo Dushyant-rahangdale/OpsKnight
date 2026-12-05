@@ -12,7 +12,11 @@ function Probe() {
 
 describe('IncidentCreationModalProvider deep link', () => {
   it('opens the modal from the /incidents/create redirect params and drops them', () => {
-    window.history.replaceState(null, '', '/incidents?create=1&createTemplateId=t1&createServiceId=s1&page=2');
+    window.history.replaceState(
+      null,
+      '',
+      '/incidents?create=1&createTemplateId=t1&createServiceId=s1&page=2'
+    );
     render(
       <IncidentCreationModalProvider>
         <Probe />
@@ -33,5 +37,16 @@ describe('IncidentCreationModalProvider deep link', () => {
       </IncidentCreationModalProvider>
     );
     expect(screen.getByRole('status').textContent).toBe('closed');
+  });
+
+  it('ignores ?create=1 on directory routes that own their own creation drawer', () => {
+    window.history.replaceState(null, '', '/teams?create=1');
+    render(
+      <IncidentCreationModalProvider>
+        <Probe />
+      </IncidentCreationModalProvider>
+    );
+    expect(screen.getByRole('status').textContent).toBe('closed');
+    expect(window.location.search).toBe('?create=1');
   });
 });

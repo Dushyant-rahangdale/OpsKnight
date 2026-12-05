@@ -110,7 +110,7 @@ export default async function AlertReferencePage({ params }: { params: Promise<{
   const decision = listed?.decision ?? null;
 
   return (
-    <article className="mx-auto w-full max-w-5xl space-y-4 sm:space-y-6">
+    <article className="w-full space-y-4 sm:space-y-6">
       <PageHeader
         breadcrumbs={[{ label: 'Alerts', href: '/alerts' }, { label: summary }]}
         eyebrow="Recorded alert"

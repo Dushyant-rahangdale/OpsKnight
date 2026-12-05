@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/shadcn/button';
-import { Card, CardContent, CardHeader } from '@/components/ui/shadcn/card';
 import {
   Dialog,
   DialogContent,
@@ -24,8 +23,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/shadcn/dialog';
+import { HeroCreateSheet, useCreateParamState } from '@/components/patterns/CreateSheet';
 import {
-  CreateTrigger,
   DirectoryCardGrid,
   DirectoryGuide,
   DirectoryHeader,
@@ -445,30 +444,25 @@ const GUIDE_LINKS = [
   },
 ];
 
-/** Admin-only "Create New Objective" row that expands into the create form. */
-export function ServiceObjectiveCreate() {
-  const [open, setOpen] = useState(false);
-  if (!open) {
-    return (
-      <CreateTrigger
-        title="Create New Objective"
-        description="Add an uptime, availability, MTTA or MTTR target. Saving creates version 1."
-        onClick={() => setOpen(true)}
-      />
-    );
-  }
+/** Admin-only button in the hero opening a slide-over sheet to create a service objective. */
+export function ServiceObjectiveCreate({ defaultOpen = false }: { defaultOpen?: boolean }) {
+  const [open, onOpenChange] = useCreateParamState(defaultOpen);
   return (
-    <Card className="border-primary/20 shadow-xs">
-      <CardHeader className="space-y-1 pb-4">
-        <h2 className="text-base font-semibold text-foreground">Create objective</h2>
-        <p className="text-xs text-muted-foreground">
-          Add a target for a service. Saving creates version 1; later edits create new versions.
-        </p>
-      </CardHeader>
-      <CardContent>
-        <ServiceObjectiveForm onSaved={() => setOpen(false)} onCancel={() => setOpen(false)} />
-      </CardContent>
-    </Card>
+    <HeroCreateSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      triggerLabel="Create New Objective"
+      title="Create service objective"
+      description="Add an uptime, availability, MTTA or MTTR target. Saving creates version 1; later edits create new versions."
+      icon={<Target className="h-5 w-5" aria-hidden="true" />}
+    >
+      <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+        <ServiceObjectiveForm
+          onSaved={() => onOpenChange(false)}
+          onCancel={() => onOpenChange(false)}
+        />
+      </div>
+    </HeroCreateSheet>
   );
 }
 

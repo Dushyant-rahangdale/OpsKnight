@@ -19,6 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/shadcn/
 import { useOptionalRealtime } from '@/hooks/useRealtime';
 import { useTimezone } from '@/contexts/TimezoneContext';
 import { cn } from '@/lib/utils';
+import TruncatedText from '@/components/patterns/TruncatedText';
 import {
   EMPTY_HEALTH,
   MY_INCIDENTS_HREF,
@@ -113,13 +114,14 @@ const OnCallItem = memo(function OnCallItem({
       href={`/schedules/${state.scheduleId}`}
       prefetch={false}
       className={cn(item, interactive, 'min-w-0')}
-      title={onCallTitle(state, label)}
     >
       <CalendarClock className={icon} aria-hidden="true" />
       {state.kind === 'on' && (
         <span className="size-1.5 shrink-0 rounded-full bg-status-shift" aria-hidden="true" />
       )}
-      <span className="max-w-64 truncate tabular-nums">{label}</span>
+      <TruncatedText text={onCallTitle(state, label)} side="top" className="max-w-64 tabular-nums">
+        {label}
+      </TruncatedText>
     </Link>
   );
 });
@@ -307,23 +309,23 @@ function SignalItem({ signal, className }: { signal: Signal; className?: string 
   const body = (
     <>
       <Icon className={icon} aria-hidden="true" />
-      <span className="max-w-56 truncate tabular-nums">{signal.label}</span>
+      <TruncatedText
+        text={`${signal.label} — ${signal.detail}`}
+        side="top"
+        className="max-w-56 tabular-nums"
+      >
+        {signal.label}
+      </TruncatedText>
     </>
   );
   const common = cn(item, TONE_CLASS[signal.tone], className);
   const name = `${signal.label}: ${signal.detail}`;
   return signal.href ? (
-    <Link
-      href={signal.href}
-      prefetch={false}
-      className={cn(common, interactive)}
-      title={signal.detail}
-      aria-label={name}
-    >
+    <Link href={signal.href} prefetch={false} className={cn(common, interactive)} aria-label={name}>
       {body}
     </Link>
   ) : (
-    <span className={common} title={signal.detail}>
+    <span className={common}>
       {body}
       <span className="sr-only">: {signal.detail}</span>
     </span>

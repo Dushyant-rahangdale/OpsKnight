@@ -36,6 +36,7 @@ export function IncidentCreationModalProvider({ children }: { children: React.Re
   // Deep link from /incidents/create?template=&serviceId=: open once, then drop the params.
   useEffect(() => {
     const url = new URL(window.location.href);
+    if (url.pathname !== '/incidents' && url.pathname !== '/') return;
     if (url.searchParams.get('create') !== '1') return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the URL is only readable on the client after mount
     openCreateIncident({

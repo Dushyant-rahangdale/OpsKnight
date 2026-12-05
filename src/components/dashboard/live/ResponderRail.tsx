@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toneClasses } from '@/components/patterns/status-tone';
+import TruncatedText from '@/components/patterns/TruncatedText';
 import UserAvatar from '@/components/UserAvatar';
 import { buildIncidentListHref } from '@/lib/incident-links';
 import {
@@ -140,10 +141,16 @@ function IncidentLine({
         )}
       />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-xs font-medium text-foreground">{incident.title}</span>
-        <span className="block truncate text-2xs tabular-nums text-muted-foreground">
-          {incident.service.name} · {formatIncidentAge(incident.createdAt, now)}
-        </span>
+        <TruncatedText
+          text={incident.title}
+          side="left"
+          className="text-xs font-medium text-foreground"
+        />
+        <TruncatedText
+          text={`${incident.service.name} · ${formatIncidentAge(incident.createdAt, now)}`}
+          side="left"
+          className="text-2xs tabular-nums text-muted-foreground"
+        />
       </span>
       {trailing}
     </Link>
@@ -241,12 +248,14 @@ export function OnCallCard() {
                   <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-status-shift ring-2 ring-card" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-medium text-foreground">
-                    {shift.user.name}
-                  </span>
-                  <span className="flex items-center gap-1 truncate text-2xs text-muted-foreground">
+                  <TruncatedText
+                    text={shift.user.name}
+                    side="left"
+                    className="text-xs font-medium text-foreground"
+                  />
+                  <span className="flex min-w-0 items-center gap-1 text-2xs text-muted-foreground">
                     <Calendar className="h-3 w-3 shrink-0" aria-hidden />
-                    {shift.scheduleName}
+                    <TruncatedText text={shift.scheduleName} side="left" />
                   </span>
                 </span>
               </Link>
@@ -419,9 +428,11 @@ export function OpsPulsePanel({ aiops }: { aiops?: ReactNode } = {}) {
                     >
                       {item.label}
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
-                      {item.incident.title}
-                    </span>
+                    <TruncatedText
+                      text={item.incident.title}
+                      side="left"
+                      className="flex-1 text-xs font-medium text-foreground"
+                    />
                     <ArrowUpRight
                       className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
                       aria-hidden
@@ -464,7 +475,11 @@ export function OpsPulsePanel({ aiops }: { aiops?: ReactNode } = {}) {
                       )}
                     >
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="truncate font-medium text-foreground">{service.name}</span>
+                        <TruncatedText
+                          text={service.name}
+                          side="left"
+                          className="font-medium text-foreground"
+                        />
                         <span className="flex shrink-0 items-center gap-1.5 text-2xs tabular-nums text-muted-foreground">
                           {service.critical > 0 && (
                             <span

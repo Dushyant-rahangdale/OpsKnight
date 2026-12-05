@@ -242,11 +242,11 @@ const ACTIONS: Entry[] = [
   action(
     'create-service',
     'Create service',
-    'Opens Services to add one',
+    'Open the Create Service drawer',
     Plus,
     ['new service', 'add', 'create'],
     {
-      href: '/services',
+      href: '/services?create=1',
     }
   ),
   action(
@@ -272,21 +272,31 @@ const ACTIONS: Entry[] = [
   action(
     'create-team',
     'Create team',
-    'Opens Teams to add one',
+    'Open the Create Team drawer',
     Plus,
     ['new team', 'add', 'create'],
     {
-      href: '/teams',
+      href: '/teams?create=1',
     }
   ),
   action(
     'create-schedule',
     'Create schedule',
-    'Opens Schedules to add one',
+    'Open the Create Schedule drawer',
     Plus,
     ['new schedule', 'rotation', 'add', 'create'],
     {
-      href: '/schedules',
+      href: '/schedules?create=1',
+    }
+  ),
+  action(
+    'create-policy',
+    'Create escalation policy',
+    'Open the Create Policy drawer',
+    Plus,
+    ['new policy', 'escalation', 'add', 'create'],
+    {
+      href: '/policies?create=1',
     }
   ),
   action(

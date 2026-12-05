@@ -65,15 +65,15 @@ export function ActiveKeyBox({
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-foreground">Pinned execution public key</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-2xs font-semibold text-emerald-600 dark:text-emerald-400">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 ACTIVE
               </span>
-              <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground border border-border/60">
+              <span className="rounded-md bg-muted px-1.5 py-0.5 text-2xs font-mono text-muted-foreground border border-border/60">
                 ED25519
               </span>
             </div>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Required on every Agent via{' '}
               <code className="font-mono text-foreground">OPSKNIGHT_EXECUTION_PUBLIC_KEY</code>
             </p>

@@ -36,7 +36,7 @@ export default async function ChangeReferencePage({ params }: { params: Promise<
   const followHours = FOLLOW_WINDOW_MINUTES / 60;
 
   return (
-    <article className="mx-auto w-full max-w-5xl space-y-4 sm:space-y-6">
+    <article className="w-full space-y-4 sm:space-y-6">
       <PageHeader
         breadcrumbs={[{ label: 'Changes', href: '/changes' }, { label: change.summary }]}
         eyebrow="Recorded change"

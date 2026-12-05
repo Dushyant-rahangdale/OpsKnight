@@ -162,7 +162,9 @@ export default function EscalationStepItem({
         <div
           className={cn(
             'shrink-0 w-8 h-8 rounded-full border flex items-center justify-center font-bold text-sm bg-card shadow-2xs z-10',
-            step.stepOrder === 0 ? 'border-primary text-primary' : 'border-ink-300 text-ink-600'
+            step.stepOrder === 0
+              ? 'border-primary text-primary'
+              : 'border-border text-muted-foreground'
           )}
         >
           {step.stepOrder + 1}
@@ -171,13 +173,12 @@ export default function EscalationStepItem({
         {/* Card Content */}
         <div
           className={cn(
-            'flex-1 group relative rounded-xl border bg-card shadow-2xs transition-all',
-            'hover:shadow-md hover:border-ink-300',
-            'border-ink-200'
+            'flex-1 group relative rounded-xl border border-border bg-card shadow-2xs transition-colors',
+            'hover:border-foreground/25'
           )}
         >
-          <div className="flex items-center justify-between p-3.5 md:p-4">
-            <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 md:p-4">
+            <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
               {/* Avatar/Icon */}
               <div className="shrink-0">
                 {step.targetType === 'USER' && step.targetUser ? (
@@ -190,34 +191,37 @@ export default function EscalationStepItem({
                     aria-hidden
                   />
                 ) : (
-                  <div className="w-10 h-10 rounded-full bg-ink-100 flex items-center justify-center text-ink-500">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
                     {icon}
                   </div>
                 )}
               </div>
 
               {/* Info */}
-              <div>
-                <div className="text-sm font-bold text-ink-900 leading-tight">{label}</div>
-                <div className="text-xs text-ink-500 mt-0.5">{subLabel}</div>
+              <div className="min-w-0">
+                <div className="truncate text-sm font-semibold text-foreground leading-tight">
+                  {label}
+                </div>
+                <div className="truncate text-xs text-muted-foreground mt-0.5">{subLabel}</div>
                 <StepOutcomeStrip stat={stat} />
               </div>
             </div>
 
             {/* Meta & Actions */}
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3 sm:gap-4">
               {/* Delay Badge */}
               {step.delayMinutes > 0 ? (
                 <Badge
                   variant="outline"
                   className={cn(
-                    'text-ink-600 font-normal bg-ink-50 border-ink-200',
-                    canManage && 'cursor-pointer hover:bg-ink-100 transition-colors'
+                    'border-border bg-muted/50 font-normal text-muted-foreground',
+                    canManage &&
+                      'cursor-pointer hover:bg-muted hover:text-foreground transition-colors'
                   )}
                   onClick={() => canManage && setIsEditOpen(true)}
                   title={canManage ? 'Click to edit step delay' : undefined}
                 >
-                  <Clock className="mr-1.5 h-3 w-3 text-ink-400" />
+                  <Clock className="mr-1.5 h-3 w-3 text-muted-foreground" />
                   Wait {step.delayMinutes}m
                 </Badge>
               ) : (
@@ -241,7 +245,7 @@ export default function EscalationStepItem({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-8 w-8 p-0 rounded-full text-ink-400 hover:text-ink-600"
+                      className="h-8 w-8 p-0 rounded-full text-muted-foreground hover:text-foreground"
                       aria-label={`Actions for step ${step.stepOrder + 1}`}
                     >
                       <MoreHorizontal className="h-4 w-4" aria-hidden="true" />

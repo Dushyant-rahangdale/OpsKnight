@@ -24,11 +24,7 @@ export default function PageLoadingSkeleton({
         {/* Stats row */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div
-              key={i}
-              className="relative overflow-hidden rounded-xl border border-ink-200 bg-linear-to-br from-card to-ink-50 p-4"
-            >
-              <div className="absolute inset-0 bg-linear-to-r from-transparent via-white/60 to-transparent animate-shimmer" />
+            <div key={i} className="rounded-lg border border-border bg-card p-4 shadow-xs">
               <Skeleton className="h-4 w-16 mb-2" />
               <Skeleton className="h-8 w-20" />
             </div>
@@ -36,8 +32,7 @@ export default function PageLoadingSkeleton({
         </div>
 
         {/* Chart placeholder */}
-        <div className="relative overflow-hidden rounded-2xl border border-ink-200 bg-linear-to-br from-card to-ink-50 p-6">
-          <div className="absolute inset-0 bg-linear-to-r from-transparent via-white/60 to-transparent animate-shimmer" />
+        <div className="rounded-lg border border-border bg-card p-6 shadow-xs">
           <Skeleton className="h-6 w-40 mb-4" />
           <Skeleton className="h-64 w-full rounded-lg" />
         </div>
@@ -56,8 +51,7 @@ export default function PageLoadingSkeleton({
     return (
       <div className={cn('w-full px-4 md:px-6 lg:px-8 py-6 space-y-6', className)}>
         {/* Header */}
-        <div className="relative overflow-hidden rounded-xl border border-ink-200 bg-linear-to-br from-card to-ink-50 p-6">
-          <div className="absolute inset-0 bg-linear-to-r from-transparent via-white/60 to-transparent animate-shimmer" />
+        <div className="rounded-lg border border-border bg-card p-6 shadow-xs">
           <div className="flex items-start justify-between">
             <div className="space-y-3">
               <Skeleton className="h-8 w-64" />
@@ -78,11 +72,7 @@ export default function PageLoadingSkeleton({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-4">
             {Array.from({ length: 3 }).map((_, i) => (
-              <div
-                key={i}
-                className="relative overflow-hidden rounded-xl border border-ink-200 bg-linear-to-br from-card to-ink-50 p-5"
-              >
-                <div className="absolute inset-0 bg-linear-to-r from-transparent via-white/60 to-transparent animate-shimmer" />
+              <div key={i} className="rounded-lg border border-border bg-card p-5 shadow-xs">
                 <Skeleton className="h-5 w-32 mb-3" />
                 <div className="space-y-2">
                   <Skeleton className="h-4 w-full" />
@@ -94,11 +84,7 @@ export default function PageLoadingSkeleton({
           </div>
           <div className="space-y-4">
             {Array.from({ length: 2 }).map((_, i) => (
-              <div
-                key={i}
-                className="relative overflow-hidden rounded-xl border border-ink-200 bg-linear-to-br from-card to-ink-50 p-5"
-              >
-                <div className="absolute inset-0 bg-linear-to-r from-transparent via-white/60 to-transparent animate-shimmer" />
+              <div key={i} className="rounded-lg border border-border bg-card p-5 shadow-xs">
                 <Skeleton className="h-5 w-24 mb-3" />
                 <Skeleton className="h-16 w-full rounded-lg" />
               </div>
@@ -119,8 +105,7 @@ export default function PageLoadingSkeleton({
         </div>
 
         {/* Form fields */}
-        <div className="relative overflow-hidden rounded-2xl border border-ink-200 bg-linear-to-br from-card to-ink-50 p-6 space-y-6">
-          <div className="absolute inset-0 bg-linear-to-r from-transparent via-white/60 to-transparent animate-shimmer" />
+        <div className="rounded-lg border border-border bg-card p-6 space-y-6 shadow-xs">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="space-y-2">
               <Skeleton className="h-4 w-24" />
@@ -139,9 +124,8 @@ export default function PageLoadingSkeleton({
   // Default: list type
   return (
     <div className={cn('w-full px-4 md:px-6 lg:px-8 py-6 space-y-6', className)}>
-      {/* Header section with gradient */}
-      <div className="relative overflow-hidden rounded-xl border border-zinc-800/80 bg-linear-to-b from-[#121216] to-[#09090b] p-6 shadow-xl ring-1 ring-white/5">
-        <div className="absolute inset-0 bg-linear-to-r from-transparent via-white/5 to-transparent animate-shimmer" />
+      {/* Header section */}
+      <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-6 shadow-xs">
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
           <div className="space-y-2">
             <Skeleton className="h-8 w-48 bg-zinc-800/80" />
@@ -149,10 +133,7 @@ export default function PageLoadingSkeleton({
           </div>
           <div className="flex gap-3">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div
-                key={i}
-                className="bg-zinc-900/60 border border-zinc-800/80 rounded-xl p-3 shadow-2xs"
-              >
+              <div key={i} className="bg-zinc-900 border border-zinc-800 rounded-lg p-3">
                 <Skeleton className="h-6 w-12 bg-zinc-800/90 mb-1" />
                 <Skeleton className="h-3 w-10 bg-zinc-800/70" />
               </div>
@@ -172,12 +153,9 @@ export default function PageLoadingSkeleton({
       </div>
 
       {/* List items */}
-      <div className="relative overflow-hidden rounded-2xl border border-ink-200 bg-linear-to-br from-card to-ink-50">
-        <div className="absolute inset-0 bg-linear-to-r from-transparent via-white/60 to-transparent animate-shimmer" />
-        <div className="absolute top-0 left-0 right-0 h-1 bg-linear-to-r from-primary to-primary/60" />
-
+      <div className="rounded-lg border border-border bg-card shadow-xs">
         {/* List header */}
-        <div className="px-5 py-4 border-b border-ink-100">
+        <div className="px-5 py-4 border-b border-border">
           <div className="flex justify-between items-center">
             <Skeleton className="h-4 w-40" />
             <Skeleton className="h-8 w-24 rounded-lg" />
@@ -187,11 +165,7 @@ export default function PageLoadingSkeleton({
         {/* List items */}
         <div className="p-4 space-y-3">
           {Array.from({ length: itemCount }).map((_, i) => (
-            <div
-              key={i}
-              className="rounded-2xl border border-ink-200 border-l-4 border-l-ink-300 bg-card p-4"
-              style={{ animationDelay: `${i * 100}ms` }}
-            >
+            <div key={i} className="rounded-lg border border-border bg-card p-4">
               <div className="flex gap-3 items-start">
                 <Skeleton className="h-4 w-4 rounded mt-1" />
                 <div className="flex-1 space-y-2">
@@ -216,7 +190,7 @@ export default function PageLoadingSkeleton({
         </div>
 
         {/* Pagination */}
-        <div className="px-5 py-4 border-t border-ink-100 flex justify-between items-center">
+        <div className="px-5 py-4 border-t border-border flex justify-between items-center">
           <Skeleton className="h-4 w-32" />
           <div className="flex gap-2">
             <Skeleton className="h-9 w-9 rounded-lg" />

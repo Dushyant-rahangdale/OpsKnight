@@ -595,7 +595,7 @@ function NestedChecks({
     <section
       aria-label={sectionLabel}
       data-testid={testId}
-      className="rounded-2xl border border-border/80 dark:border-border/60 bg-muted/20 backdrop-blur-xs p-4 sm:p-5"
+      className="rounded-lg border border-border bg-muted/20 p-4 sm:p-5"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2.5">
@@ -636,7 +636,7 @@ function NestedChecks({
             return (
               <li
                 key={identities.at(index) ?? check.key}
-                className="rounded-xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/50 backdrop-blur-xs shadow-2xs transition-all hover:border-primary/40"
+                className="rounded-lg border border-border bg-card shadow-xs transition-colors hover:border-primary/40"
               >
                 <details
                   open={issueCount > 0 || expandedChecks?.has(check.key) || undefined}

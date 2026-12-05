@@ -28,6 +28,7 @@ import type { JiraCapability } from '@/lib/jira-capabilities';
 import type { JiraIssueReference } from '@/lib/jira-references';
 import { ActionItemStatus } from '@prisma/client';
 import ActionItemJiraContext from '@/components/action-items/ActionItemJiraContext';
+import TruncatedText from '@/components/patterns/TruncatedText';
 import IncidentJiraContext from '@/components/jira/IncidentJiraContext';
 import DueDateBadge, { getDueDateStatus } from '@/components/action-items/DueDateBadge';
 import {
@@ -35,6 +36,7 @@ import {
   DirectoryHeader,
   DirectoryPrimaryCell,
   DirectoryTable,
+  FilterField,
   RelativeTime,
   useDirectoryColumns,
   useDirectoryView,
@@ -48,6 +50,13 @@ import { updateActionItemStatus } from '@/app/(app)/action-items/actions';
 import { notify } from '@/lib/toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/shadcn/popover';
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/shadcn/sheet';
+import {
   Command,
   CommandEmpty,
   CommandGroup,
@@ -57,6 +66,7 @@ import {
 } from '@/components/ui/shadcn/command';
 import {
   Download,
+  Eye,
   LayoutGrid,
   Columns3,
   CheckCircle2,
@@ -67,7 +77,7 @@ import {
   AlertOctagon,
   Circle,
   MoreVertical,
-  ChevronsUpDown,
+  ChevronDown,
   Check,
   Loader2,
   RotateCcw,
@@ -93,7 +103,7 @@ export interface BoardActionItem extends ActionItem {
 function CauseRecurredBadge() {
   return (
     <span
-      className="inline-flex items-center gap-1 rounded border border-amber-200/80 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+      className="inline-flex items-center gap-1 rounded border border-amber-200/80 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
       title="The problem behind this follow-up happened again on the same service after it was written"
     >
       <RotateCcw aria-hidden="true" className="h-3 w-3" />
@@ -128,6 +138,7 @@ interface ActionItemCardProps {
   userTimeZone: string;
   canManage: boolean;
   onStatusChange: (itemId: string, status: ActionItemStatus) => void;
+  onInspect: (item: BoardActionItem) => void;
   isUpdating?: boolean;
   jiraCapability: JiraCapability;
 }
@@ -212,7 +223,7 @@ function OwnerLabel({
   className?: string;
 }) {
   const name = getOwnerName(item.owner, users, item.ownerName);
-  if (!item.owner) return <span className={cn('truncate', className)}>{name}</span>;
+  if (!item.owner) return <TruncatedText text={name} className={className} />;
   return (
     <span className={cn('flex min-w-0 items-center gap-1.5', className)}>
       <UserAvatar
@@ -223,7 +234,7 @@ function OwnerLabel({
         size="xs"
         aria-hidden
       />
-      <span className="truncate">{name}</span>
+      <TruncatedText text={name} />
     </span>
   );
 }
@@ -314,7 +325,7 @@ function PriorityPill({ item }: { item: BoardActionItem }) {
   return (
     <span
       className={cn(
-        'inline-flex rounded border px-1.5 py-0.5 text-[11px] font-semibold',
+        'inline-flex rounded border px-1.5 py-0.5 text-xs font-semibold',
         config.bgColor,
         config.color
       )}
@@ -351,10 +362,10 @@ function ActionItemCard({
   userTimeZone,
   canManage,
   onStatusChange,
+  onInspect,
   isUpdating = false,
   jiraCapability,
 }: ActionItemCardProps) {
-  const router = useRouter();
   const statusConfig = STATUS_CONFIG[item.status] || STATUS_CONFIG.OPEN;
   const inheritedIssues = item.incidentJiraIssues.filter(
     issue => issue.key !== item.externalIssue?.key
@@ -363,18 +374,18 @@ function ActionItemCard({
   return (
     <div
       className={cn(
-        'group p-2.5 bg-card rounded-md border shadow-2xs transition-all duration-200',
+        'group p-2.5 bg-card rounded-md border shadow-2xs transition-colors duration-150 cursor-pointer',
         statusConfig.borderColor,
         statusConfig.hoverBorderColor,
-        'hover:shadow-xs relative',
+        'hover:bg-muted/30 relative',
         isUpdating && 'opacity-60 pointer-events-none'
       )}
-      onClick={() => router.push(`/postmortems/${item.incidentId}`)}
+      onClick={() => onInspect(item)}
       onKeyDown={event => {
         if (event.target !== event.currentTarget) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
-          router.push(`/postmortems/${item.incidentId}`);
+          onInspect(item);
         }
       }}
       role="button"
@@ -392,35 +403,54 @@ function ActionItemCard({
           {item.causeRecurred && <CauseRecurredBadge />}
         </div>
 
-        {canManage && (
-          <div onClick={event => event.stopPropagation()}>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground opacity-60 group-hover:opacity-100 transition-opacity"
-                  title="Change status"
-                >
-                  <MoreVertical className="h-3.5 w-3.5" />
-                  <span className="sr-only">Actions</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <StatusMenuItems item={item} onStatusChange={onStatusChange} />
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        )}
+        <div onClick={event => event.stopPropagation()}>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-11 w-11 sm:h-6 sm:w-6 p-0 text-muted-foreground hover:text-foreground sm:opacity-60 group-hover:opacity-100 transition-opacity"
+                title="Action item actions"
+              >
+                <MoreVertical className="h-3.5 w-3.5" />
+                <span className="sr-only">Actions</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => onInspect(item)}>
+                <Eye />
+                <span>Quick inspect</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href={`/postmortems/${item.incidentId}`}>
+                  <FileText />
+                  <span>Open postmortem</span>
+                </Link>
+              </DropdownMenuItem>
+              {canManage && (
+                <>
+                  <DropdownMenuSeparator />
+                  <StatusMenuItems item={item} onStatusChange={onStatusChange} />
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
 
-      <h4 className="text-[13px] font-semibold text-foreground mb-0.5 leading-snug line-clamp-2">
-        {item.title}
-      </h4>
+      <TruncatedText
+        as="h4"
+        lines={2}
+        text={item.title}
+        className="text-sm font-semibold text-foreground mb-0.5 leading-snug"
+      />
       {item.description && (
-        <p className="text-xs text-muted-foreground line-clamp-1 mb-1.5" title={item.description}>
-          {item.description}
-        </p>
+        <TruncatedText
+          as="p"
+          lines={2}
+          text={item.description}
+          className="text-xs text-muted-foreground mb-1.5"
+        />
       )}
 
       <div className="mb-1.5 flex flex-col gap-1 empty:hidden">
@@ -434,25 +464,26 @@ function ActionItemCard({
         />
       </div>
 
-      <div className="pt-1.5 border-t border-border flex flex-col gap-0.5 text-[11px] text-muted-foreground">
+      <div className="pt-1.5 border-t border-border flex flex-col gap-0.5 text-xs text-muted-foreground">
         <div className="flex items-center justify-between gap-2">
           <OwnerLabel
             item={item}
             users={users}
             className="max-w-[150px] font-medium text-foreground"
           />
-          <span className="bg-muted px-1.5 py-0.5 rounded text-[10px] font-mono text-muted-foreground truncate max-w-[100px]">
-            {item.serviceName}
-          </span>
+          <TruncatedText
+            text={item.serviceName}
+            className="bg-muted px-1.5 py-0.5 rounded text-2xs font-mono text-muted-foreground max-w-[110px]"
+          />
         </div>
-        <div className="truncate">
-          From{' '}
+        <div className="flex min-w-0 items-center gap-1">
+          <span className="shrink-0">From</span>
           <Link
             href={`/postmortems/${item.incidentId}`}
-            className="hover:underline text-primary"
+            className="min-w-0 flex-1 hover:underline text-primary"
             onClick={event => event.stopPropagation()}
           >
-            {item.incidentTitle}
+            <TruncatedText text={item.incidentTitle} />
           </Link>
         </div>
       </div>
@@ -516,6 +547,11 @@ export default function ActionItemsBoard({
   const [ownerOptions, setOwnerOptions] =
     useState<Array<{ id: string; name: string; email: string }>>(users);
   const [isSearchingOwners, setIsSearchingOwners] = useState(false);
+  const [inspectedItemId, setInspectedItemId] = useState<string | null>(null);
+  const inspectedItem = useMemo(
+    () => items.find(item => item.id === inspectedItemId) ?? null,
+    [items, inspectedItemId]
+  );
   const jiraCapabilities = useMemo(
     () => new Map<string, JiraCapability>(Object.entries(jiraCapabilitiesByServiceId)),
     [jiraCapabilitiesByServiceId]
@@ -733,13 +769,17 @@ export default function ActionItemsBoard({
         <Button
           variant="ghost"
           size="sm"
-          className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+          className="h-11 w-11 sm:h-7 sm:w-7 p-0 text-muted-foreground hover:text-foreground"
         >
           <MoreVertical className="h-4 w-4" />
           <span className="sr-only">Actions for {item.title}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => setInspectedItemId(item.id)}>
+          <Eye />
+          <span>Quick inspect</span>
+        </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href={`/postmortems/${item.incidentId}`}>
             <FileText />
@@ -881,130 +921,141 @@ export default function ActionItemsBoard({
         onResetFilters={handleReset}
         filters={
           <>
-            <Select
-              value={selectedStatus || 'all'}
-              onValueChange={value => {
-                const next = value === 'all' ? '' : value;
-                setSelectedStatus(next);
-                startTransition(() => router.push(buildFilterUrl({ status: next })));
-              }}
-            >
-              <SelectTrigger className="h-9 w-[130px] bg-ink-50/60 text-xs">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="OPEN">Open</SelectItem>
-                <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
-                <SelectItem value="COMPLETED">Completed</SelectItem>
-                <SelectItem value="BLOCKED">Blocked</SelectItem>
-              </SelectContent>
-            </Select>
+            <FilterField label="Status" htmlFor="action-items-filter-status">
+              <Select
+                value={selectedStatus || 'all'}
+                onValueChange={value => {
+                  const next = value === 'all' ? '' : value;
+                  setSelectedStatus(next);
+                  startTransition(() => router.push(buildFilterUrl({ status: next })));
+                }}
+              >
+                <SelectTrigger id="action-items-filter-status" className="h-9 w-[150px] text-sm">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Statuses</SelectItem>
+                  <SelectItem value="OPEN">Open</SelectItem>
+                  <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
+                  <SelectItem value="COMPLETED">Completed</SelectItem>
+                  <SelectItem value="BLOCKED">Blocked</SelectItem>
+                </SelectContent>
+              </Select>
+            </FilterField>
 
-            <Popover open={ownerPopoverOpen} onOpenChange={setOwnerPopoverOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  role="combobox"
-                  aria-expanded={ownerPopoverOpen}
-                  aria-label="Filter by owner"
-                  className="h-9 w-[150px] justify-between bg-ink-50/60 text-xs font-normal border-ink-200 hover:bg-ink-100/60"
-                >
-                  <span className="truncate">
-                    {selectedOwner
-                      ? users.find(u => u.id === selectedOwner)?.name ||
-                        ownerOptions.find(u => u.id === selectedOwner)?.name ||
-                        'Owner'
-                      : 'All Owners'}
-                  </span>
-                  <ChevronsUpDown className="ml-1 h-3.5 w-3.5 shrink-0 opacity-50" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-[240px] p-0" align="start">
-                <Command shouldFilter={false}>
-                  <CommandInput
-                    placeholder="Search owners..."
-                    value={ownerSearch}
-                    onValueChange={setOwnerSearch}
-                    className="h-8 text-xs"
-                  />
-                  <CommandList className="max-h-[220px]">
-                    {isSearchingOwners ? (
-                      <div className="flex items-center justify-center p-4 text-xs text-muted-foreground gap-2">
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Searching owners...
-                      </div>
-                    ) : ownerOptions.length === 0 ? (
-                      <CommandEmpty className="py-4 text-center text-xs text-muted-foreground">
-                        No owners found.
-                      </CommandEmpty>
-                    ) : (
-                      <CommandGroup>
-                        <CommandItem
-                          value="all"
-                          onSelect={() => {
-                            setSelectedOwner('');
-                            setOwnerPopoverOpen(false);
-                            startTransition(() => router.push(buildFilterUrl({ owner: '' })));
-                          }}
-                          className="cursor-pointer text-xs flex items-center justify-between"
-                        >
-                          <span>All Owners</span>
-                          {!selectedOwner && (
-                            <Check className="h-3.5 w-3.5 text-primary ml-2 shrink-0" />
-                          )}
-                        </CommandItem>
-                        {ownerOptions.map(user => (
+            <FilterField label="Owner">
+              <Popover open={ownerPopoverOpen} onOpenChange={setOwnerPopoverOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={ownerPopoverOpen}
+                    aria-label="Filter by owner"
+                    className="h-9 w-[170px] justify-between px-3 text-sm font-normal bg-background hover:border-foreground/25 hover:bg-background"
+                  >
+                    <span className="truncate">
+                      {selectedOwner
+                        ? users.find(u => u.id === selectedOwner)?.name ||
+                          ownerOptions.find(u => u.id === selectedOwner)?.name ||
+                          'Owner'
+                        : 'All Owners'}
+                    </span>
+                    <ChevronDown
+                      className={cn(
+                        'ml-2 h-4 w-4 shrink-0 opacity-50 transition-transform duration-150',
+                        ownerPopoverOpen && 'rotate-180'
+                      )}
+                    />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[240px] p-0" align="start">
+                  <Command shouldFilter={false}>
+                    <CommandInput
+                      placeholder="Search owners..."
+                      value={ownerSearch}
+                      onValueChange={setOwnerSearch}
+                      className="h-8 text-xs"
+                    />
+                    <CommandList className="max-h-[220px]">
+                      {isSearchingOwners ? (
+                        <div className="flex items-center justify-center p-4 text-xs text-muted-foreground gap-2">
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Searching owners...
+                        </div>
+                      ) : ownerOptions.length === 0 ? (
+                        <CommandEmpty className="py-4 text-center text-xs text-muted-foreground">
+                          No owners found.
+                        </CommandEmpty>
+                      ) : (
+                        <CommandGroup>
                           <CommandItem
-                            key={user.id}
-                            value={user.id}
+                            value="all"
                             onSelect={() => {
-                              setSelectedOwner(user.id);
+                              setSelectedOwner('');
                               setOwnerPopoverOpen(false);
-                              startTransition(() =>
-                                router.push(buildFilterUrl({ owner: user.id }))
-                              );
+                              startTransition(() => router.push(buildFilterUrl({ owner: '' })));
                             }}
                             className="cursor-pointer text-xs flex items-center justify-between"
                           >
-                            <div className="flex flex-col min-w-0">
-                              <span className="truncate font-medium">{user.name}</span>
-                              {user.email && (
-                                <span className="truncate text-[10px] text-muted-foreground">
-                                  {user.email}
-                                </span>
-                              )}
-                            </div>
-                            {selectedOwner === user.id && (
+                            <span>All Owners</span>
+                            {!selectedOwner && (
                               <Check className="h-3.5 w-3.5 text-primary ml-2 shrink-0" />
                             )}
                           </CommandItem>
-                        ))}
-                      </CommandGroup>
-                    )}
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
+                          {ownerOptions.map(user => (
+                            <CommandItem
+                              key={user.id}
+                              value={user.id}
+                              onSelect={() => {
+                                setSelectedOwner(user.id);
+                                setOwnerPopoverOpen(false);
+                                startTransition(() =>
+                                  router.push(buildFilterUrl({ owner: user.id }))
+                                );
+                              }}
+                              className="cursor-pointer text-xs flex items-center justify-between"
+                            >
+                              <div className="flex flex-col min-w-0">
+                                <span className="truncate font-medium">{user.name}</span>
+                                {user.email && (
+                                  <span className="truncate text-2xs text-muted-foreground">
+                                    {user.email}
+                                  </span>
+                                )}
+                              </div>
+                              {selectedOwner === user.id && (
+                                <Check className="h-3.5 w-3.5 text-primary ml-2 shrink-0" />
+                              )}
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      )}
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
+            </FilterField>
 
-            <Select
-              value={selectedPriority || 'all'}
-              onValueChange={value => {
-                const next = value === 'all' ? '' : value;
-                setSelectedPriority(next);
-                startTransition(() => router.push(buildFilterUrl({ priority: next })));
-              }}
-            >
-              <SelectTrigger className="h-9 w-[130px] bg-ink-50/60 text-xs">
-                <SelectValue placeholder="Priority" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Priorities</SelectItem>
-                <SelectItem value="HIGH">High</SelectItem>
-                <SelectItem value="MEDIUM">Medium</SelectItem>
-                <SelectItem value="LOW">Low</SelectItem>
-              </SelectContent>
-            </Select>
+            <FilterField label="Priority" htmlFor="action-items-filter-priority">
+              <Select
+                value={selectedPriority || 'all'}
+                onValueChange={value => {
+                  const next = value === 'all' ? '' : value;
+                  setSelectedPriority(next);
+                  startTransition(() => router.push(buildFilterUrl({ priority: next })));
+                }}
+              >
+                <SelectTrigger id="action-items-filter-priority" className="h-9 w-[150px] text-sm">
+                  <SelectValue placeholder="Priority" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Priorities</SelectItem>
+                  <SelectItem value="HIGH">High</SelectItem>
+                  <SelectItem value="MEDIUM">Medium</SelectItem>
+                  <SelectItem value="LOW">Low</SelectItem>
+                </SelectContent>
+              </Select>
+            </FilterField>
           </>
         }
         actions={
@@ -1014,7 +1065,7 @@ export default function ActionItemsBoard({
               size="sm"
               onClick={handleExportCsv}
               disabled={filteredItems.length === 0}
-              className="h-9 gap-1.5 text-xs shadow-xs hover:bg-ink-100"
+              className="h-9 gap-1.5 text-xs shadow-2xs"
             >
               <Download className="h-3.5 w-3.5 text-muted-foreground" />
               {/* The export holds the loaded page only; say so when there are more pages. */}
@@ -1088,6 +1139,7 @@ export default function ActionItemsBoard({
                           userTimeZone={userTimeZone}
                           canManage={canManage}
                           onStatusChange={handleStatusChange}
+                          onInspect={entry => setInspectedItemId(entry.id)}
                           isUpdating={updatingIds.has(item.id)}
                           jiraCapability={requireJiraCapability(jiraCapabilities, item.serviceId)}
                         />
@@ -1146,6 +1198,124 @@ export default function ActionItemsBoard({
           />
         )}
       </div>
+
+      <Sheet open={Boolean(inspectedItem)} onOpenChange={open => !open && setInspectedItemId(null)}>
+        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
+          {inspectedItem && (
+            <>
+              <SheetHeader className="border-b border-border px-6 py-5 pr-12 text-left">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={statusConfigFor(inspectedItem).badgeVariant} size="xs">
+                    {statusConfigFor(inspectedItem).label}
+                  </Badge>
+                  <PriorityPill item={inspectedItem} />
+                  <DueDateBadge
+                    dueDate={inspectedItem.dueDate}
+                    completedAt={inspectedItem.completedAt}
+                    status={inspectedItem.status}
+                    userTimeZone={userTimeZone}
+                  />
+                  {inspectedItem.causeRecurred && <CauseRecurredBadge />}
+                </div>
+                <SheetTitle className="pt-1 text-base font-semibold leading-snug wrap-break-word">
+                  {inspectedItem.title}
+                </SheetTitle>
+                <SheetDescription className="text-xs text-muted-foreground">
+                  From {inspectedItem.postmortemTitle} · {inspectedItem.serviceName}
+                </SheetDescription>
+              </SheetHeader>
+
+              <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 text-sm">
+                <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-muted/30 p-3.5 text-xs">
+                  <div>
+                    <p className="text-muted-foreground">Owner</p>
+                    <div className="mt-1">
+                      <OwnerLabel item={inspectedItem} users={users} />
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Status</p>
+                    <div className="mt-1">
+                      {canManage ? (
+                        <Select
+                          value={inspectedItem.status}
+                          onValueChange={value =>
+                            handleStatusChange(inspectedItem.id, value as ActionItemStatus)
+                          }
+                          disabled={updatingIds.has(inspectedItem.id)}
+                        >
+                          <SelectTrigger className="h-8 w-full text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="OPEN">Open</SelectItem>
+                            <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
+                            <SelectItem value="COMPLETED">Completed</SelectItem>
+                            <SelectItem value="BLOCKED">Blocked</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <span className="font-medium text-foreground">
+                          {statusConfigFor(inspectedItem).label}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Description
+                  </h3>
+                  <p className="whitespace-pre-wrap rounded-lg border border-border bg-card p-3.5 text-xs leading-relaxed text-foreground">
+                    {inspectedItem.description || 'No description provided.'}
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Linked Incident & Jira Context
+                  </h3>
+                  <div className="space-y-2 rounded-lg border border-border bg-card p-3.5 text-xs">
+                    <p className="font-medium text-foreground">{inspectedItem.incidentTitle}</p>
+                    <div className="flex flex-wrap gap-1.5 empty:hidden">
+                      <IncidentJiraContext
+                        issues={inspectedItem.incidentJiraIssues.filter(
+                          issue => issue.key !== inspectedItem.externalIssue?.key
+                        )}
+                      />
+                      <ActionItemJiraContext
+                        actionItemId={inspectedItem.id}
+                        externalIssue={inspectedItem.externalIssue}
+                        canManage={canManage}
+                        jiraCapability={requireJiraCapability(
+                          jiraCapabilities,
+                          inspectedItem.serviceId
+                        )}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-muted/30 px-6 py-4">
+                <Button asChild variant="outline" size="sm" className="gap-1.5">
+                  <Link href={`/incidents/${inspectedItem.incidentId}`}>
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    Open incident
+                  </Link>
+                </Button>
+                <Button asChild size="sm" className="gap-1.5">
+                  <Link href={`/postmortems/${inspectedItem.incidentId}`}>
+                    <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                    Open postmortem
+                  </Link>
+                </Button>
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

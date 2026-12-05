@@ -72,7 +72,7 @@ export default function GetStartedChecklist({ steps }: { steps: OnboardingStep[]
                 aria-hidden="true"
                 className={
                   step.done
-                    ? 'flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-status-success text-white'
+                    ? 'flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-status-ok text-white'
                     : 'h-5 w-5 shrink-0 rounded-full border border-border'
                 }
               >

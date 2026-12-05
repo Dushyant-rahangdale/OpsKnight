@@ -134,12 +134,12 @@ export function HealthDetailCards({
       {/* 3 Diagnostic Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {/* Card 1: Execution Plane */}
-        <div className="flex flex-col justify-between rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/50 backdrop-blur-xs p-4 sm:p-5 shadow-2xs hover:border-border transition-colors">
+        <div className="flex flex-col justify-between rounded-lg border border-border bg-card p-4 sm:p-5 shadow-xs">
           <div className="space-y-4">
             {/* Header */}
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-muted/60 text-foreground/80 shadow-2xs">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-foreground/80">
                   <Terminal className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <h3 className="text-sm font-bold tracking-tight text-foreground truncate">
@@ -231,12 +231,12 @@ export function HealthDetailCards({
         </div>
 
         {/* Card 2: Queue & Storage */}
-        <div className="flex flex-col justify-between rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/50 backdrop-blur-xs p-4 sm:p-5 shadow-2xs hover:border-border transition-colors">
+        <div className="flex flex-col justify-between rounded-lg border border-border bg-card p-4 sm:p-5 shadow-xs">
           <div className="space-y-4">
             {/* Header */}
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-muted/60 text-foreground/80 shadow-2xs">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-foreground/80">
                   <HardDrive className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <h3 className="text-sm font-bold tracking-tight text-foreground truncate">
@@ -245,7 +245,7 @@ export function HealthDetailCards({
               </div>
               <span
                 className={cn(
-                  'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset',
+                  'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset',
                   isQueueDegraded
                     ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-amber-500/25'
                     : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-emerald-500/25'
@@ -290,12 +290,12 @@ export function HealthDetailCards({
         </div>
 
         {/* Card 3: Safety & Circuit Controls */}
-        <div className="flex flex-col justify-between rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/50 backdrop-blur-xs p-4 sm:p-5 shadow-2xs hover:border-border transition-colors">
+        <div className="flex flex-col justify-between rounded-lg border border-border bg-card p-4 sm:p-5 shadow-xs">
           <div className="space-y-4">
             {/* Header */}
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-muted/60 text-foreground/80 shadow-2xs">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-foreground/80">
                   <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <h3 className="text-sm font-bold tracking-tight text-foreground truncate">
@@ -304,7 +304,7 @@ export function HealthDetailCards({
               </div>
               <span
                 className={cn(
-                  'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset',
+                  'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset',
                   isSafetyDegraded
                     ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300 ring-rose-500/25'
                     : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-emerald-500/25'
@@ -354,12 +354,12 @@ export function HealthDetailCards({
       {/* Agents Requiring Operator Attention Section */}
       <section
         aria-label="Agents requiring operator attention"
-        className="rounded-2xl border border-border/80 dark:border-border/60 bg-card/90 dark:bg-card/50 backdrop-blur-xs p-4 sm:p-5 shadow-2xs space-y-4"
+        className="rounded-lg border border-border bg-card p-4 sm:p-5 shadow-xs space-y-4"
       >
         {/* Section Header with Filter Tabs and Search */}
-        <div className="flex flex-col gap-3.5 border-b border-border/60 pb-4 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-col gap-3.5 border-b border-border pb-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-muted/60 text-foreground/80 shadow-2xs">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-foreground/80">
               <Bot className="h-4 w-4" aria-hidden="true" />
             </span>
             <div className="space-y-0.5 min-w-0">

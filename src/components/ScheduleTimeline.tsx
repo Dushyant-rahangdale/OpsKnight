@@ -295,7 +295,7 @@ export default function ScheduleTimeline({
                   </div>
                   <div
                     className={cn(
-                      'text-[10px] font-medium',
+                      'text-2xs font-medium',
                       isCurrentDay ? 'text-primary' : 'text-muted-foreground'
                     )}
                   >
@@ -303,7 +303,7 @@ export default function ScheduleTimeline({
                   </div>
                   {isCurrentDay && (
                     <div className="mt-1">
-                      <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
+                      <span className="inline-block h-1.5 w-1.5 rounded-full bg-primary" />
                     </div>
                   )}
                 </div>
@@ -416,8 +416,8 @@ export default function ScheduleTimeline({
                               <TooltipTrigger asChild>
                                 <div
                                   className={cn(
-                                    'absolute h-12 rounded-xl flex items-center gap-2 px-3 cursor-pointer transition-all duration-200',
-                                    'bg-linear-to-r shadow-md hover:shadow-lg hover:scale-[1.02] hover:-translate-y-0.5',
+                                    'absolute h-12 rounded-lg flex items-center gap-2 px-3 cursor-pointer transition-colors shadow-xs',
+                                    'bg-linear-to-r',
                                     color.bg,
                                     isOverride && 'ring-2 ring-orange-400 ring-offset-2'
                                   )}
@@ -573,11 +573,9 @@ export default function ScheduleTimeline({
                           <TooltipTrigger asChild>
                             <div
                               className={cn(
-                                'absolute h-12 rounded-xl flex items-center gap-2 px-3 cursor-pointer transition-all duration-200',
-                                'bg-linear-to-r from-foreground/85 to-foreground shadow-lg hover:shadow-xl hover:scale-[1.02] hover:-translate-y-0.5',
-                                // Foreground is near-white in dark mode; use the coverage timeline's dark slate instead.
-                                'dark:from-zinc-600 dark:to-zinc-700',
-                                'ring-2 ring-foreground/25 dark:ring-zinc-500/40'
+                                'absolute h-12 rounded-lg flex items-center gap-2 px-3 cursor-pointer transition-colors shadow-xs',
+                                'bg-zinc-900 text-white dark:bg-zinc-700',
+                                'ring-1 ring-zinc-700 dark:ring-zinc-500/50'
                               )}
                               style={{
                                 left: `${leftPercent}%`,

@@ -89,22 +89,20 @@ export function RunbookStatusBadge({
       data-status={normalized || undefined}
       className={cn(
         'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full font-medium ring-1 ring-inset transition-colors',
-        size === 'sm' ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-0.5 text-xs',
+        size === 'sm' ? 'px-2 py-0.5 text-2xs' : 'px-2.5 py-0.5 text-xs',
         SURFACE.get(tone),
         className
       )}
     >
       {showIcon && (
         <span aria-hidden="true" className="relative flex h-1.5 w-1.5 shrink-0">
-          {pulse && (
-            <span
-              className={cn(
-                'absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 motion-reduce:hidden',
-                dot
-              )}
-            />
-          )}
-          <span className={cn('relative inline-flex h-1.5 w-1.5 rounded-full', dot)} />
+          <span
+            className={cn(
+              'relative inline-flex h-1.5 w-1.5 rounded-full',
+              pulse && 'motion-safe:animate-pulse',
+              dot
+            )}
+          />
         </span>
       )}
       <span>{label}</span>

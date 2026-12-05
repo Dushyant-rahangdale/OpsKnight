@@ -1,4 +1,4 @@
-import { Archive, Hand, PauseCircle, Sparkles, Zap, type LucideIcon } from 'lucide-react';
+import { Archive, Hand, Lightbulb, PauseCircle, Zap, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { RuleStatusKind } from './rule-presentation';
 
@@ -17,7 +17,7 @@ export const RULE_STATUS_STYLE = new Map<RuleStatusKind, StatusStyle & { accent:
     'SUGGESTED',
     {
       label: 'Suggested',
-      icon: Sparkles,
+      icon: Lightbulb,
       className: 'bg-amber-500/10 text-amber-700 ring-amber-500/25 dark:text-amber-300',
       accent: 'bg-amber-500',
     },

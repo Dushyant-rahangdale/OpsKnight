@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
  * `<KpiBody>`, and may add their own overlay or footer inside the `li`.
  */
 export const KPI_GRID = 'grid grid-cols-2 gap-3 lg:grid-cols-4';
-export const KPI_CARD = 'min-w-0 rounded-lg border bg-card p-3 shadow-xs sm:p-4';
+export const KPI_CARD = 'min-w-0 rounded-lg border bg-card p-3 shadow-xs sm:p-3.5';
 
 /** Label and info button, the display numeral, then the delta / secondary line. */
 export function KpiBody({
@@ -36,7 +36,7 @@ export function KpiBody({
       </div>
       <p
         className={cn(
-          'mt-1 font-display text-2xl font-semibold tabular-nums sm:text-3xl',
+          'mt-1 font-display text-xl font-semibold tabular-nums sm:text-2xl',
           empty && 'text-muted-foreground',
           valueClassName
         )}
