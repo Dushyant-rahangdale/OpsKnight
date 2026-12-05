@@ -370,12 +370,10 @@ export default function TemplatesListClient({
                 <Info />
                 View Details
               </DropdownMenuItem>
-              {services.length > 0 && (
-                <DropdownMenuItem onSelect={() => setInspected({ template: tpl, mode: 'edit' })}>
-                  <Pencil />
-                  Edit Template
-                </DropdownMenuItem>
-              )}
+              <DropdownMenuItem onSelect={() => setInspected({ template: tpl, mode: 'edit' })}>
+                <Pencil />
+                Edit Template
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"
@@ -672,19 +670,17 @@ export default function TemplatesListClient({
                   <CreateIncidentButton templateId={inspected.template.id} size="sm">
                     Use Template
                   </CreateIncidentButton>
-                  {canModifyTemplate(inspected.template) &&
-                    services.length > 0 &&
-                    inspected.mode === 'view' && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setInspected({ template: inspected.template, mode: 'edit' })}
-                      >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                        Edit
-                      </Button>
-                    )}
+                  {canModifyTemplate(inspected.template) && inspected.mode === 'view' && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setInspected({ template: inspected.template, mode: 'edit' })}
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      Edit
+                    </Button>
+                  )}
                   {inspected.mode === 'edit' && (
                     <Button
                       type="button"

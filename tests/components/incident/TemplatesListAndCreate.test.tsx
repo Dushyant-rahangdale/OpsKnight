@@ -221,6 +221,30 @@ describe('TemplatesListClient', () => {
       serviceId: undefined,
     });
   });
+
+  it('allows template owners to edit templates even when no readable services are provided', async () => {
+    render(
+      <TemplatesListClient
+        templates={sampleTemplates}
+        services={[]}
+        currentUserId="user-1"
+        canManageTemplates={true}
+      />
+    );
+
+    const table = within(screen.getByRole('table', { name: 'Incident templates' }));
+    fireEvent.pointerDown(table.getByLabelText('More options for template Database Outage SOP'), {
+      button: 0,
+      pointerType: 'mouse',
+    });
+    const editMenuItem = await screen.findByRole('menuitem', { name: 'Edit Template' });
+    fireEvent.click(editMenuItem);
+
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Back to details' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Edit' }));
+    expect(within(dialog).getByRole('button', { name: 'Back to details' })).toBeInTheDocument();
+  });
 });
 
 describe('TemplateCreateForm', () => {

@@ -21,22 +21,55 @@ export async function getServiceRulePage(
     }
   }
   const total = await db.serviceAutomationRule.count({ where: { serviceId, detachedAt: null } });
+  const searchTerm = options.search?.trim().slice(0, 100);
   const rows = await db.serviceAutomationRule.findMany({
     where: {
       serviceId,
       detachedAt: options.state === 'archived' ? { not: null } : null,
-      ...(options.search?.trim()
+      ...(searchTerm
         ? {
             AND: [
               {
                 OR: [
                   {
-                    name: { contains: options.search.slice(0, 100), mode: 'insensitive' as const },
+                    name: { contains: searchTerm, mode: 'insensitive' as const },
                   },
                   {
                     runbook: {
                       name: {
-                        contains: options.search.slice(0, 100),
+                        contains: searchTerm,
+                        mode: 'insensitive' as const,
+                      },
+                    },
+                  },
+                  {
+                    runbook: {
+                      description: {
+                        contains: searchTerm,
+                        mode: 'insensitive' as const,
+                      },
+                    },
+                  },
+                  {
+                    defaultAgent: {
+                      name: {
+                        contains: searchTerm,
+                        mode: 'insensitive' as const,
+                      },
+                    },
+                  },
+                  {
+                    defaultAgent: {
+                      hostname: {
+                        contains: searchTerm,
+                        mode: 'insensitive' as const,
+                      },
+                    },
+                  },
+                  {
+                    defaultAgentPool: {
+                      name: {
+                        contains: searchTerm,
                         mode: 'insensitive' as const,
                       },
                     },
